@@ -1,0 +1,133 @@
+package dev.kore.bff.registration
+
+import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.RSASSASigner
+import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.RSAKey
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
+import com.nimbusds.jwt.JWTClaimsSet
+import com.nimbusds.jwt.PlainJWT
+import com.nimbusds.jwt.SignedJWT
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.shouldBe
+import java.time.Duration
+import java.time.Instant
+import java.util.Date
+
+private const val ISSUER = "http://127.0.0.1:9443"
+private const val SUBJECT = "lanes"
+private val ALLOWED = setOf(SUBJECT)
+
+private fun keyWithId(kid: String): RSAKey = RSAKeyGenerator(2048).keyID(kid).generate()
+
+private fun claims(
+    issuer: String = ISSUER,
+    audience: String = REGISTRATION_AUDIENCE,
+    subject: String = SUBJECT,
+    expiresAt: Instant = Instant.now().plusSeconds(300),
+    notBefore: Instant? = null,
+): JWTClaimsSet =
+    JWTClaimsSet.Builder()
+        .issuer(issuer)
+        .subject(subject)
+        .audience(audience)
+        .issueTime(Date.from(Instant.now()))
+        .expirationTime(Date.from(expiresAt))
+        .apply { notBefore?.let { notBeforeTime(Date.from(it)) } }
+        .build()
+
+private fun signedWith(key: RSAKey, claims: JWTClaimsSet): String {
+    val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build()
+    return SignedJWT(header, claims).apply { sign(RSASSASigner(key)) }.serialize()
+}
+
+private fun bearer(token: String): String = "Bearer $token"
+
+private fun checkServing(keys: JWKSet, allowed: Set<String> = ALLOWED): RegistrationCredentialCheck =
+    RegistrationCredentialCheck(
+        registrationJwtDecoder(
+            CachedKeySet(fetch = { keys }, cooldown = Duration.ZERO),
+            ISSUER,
+            allowed,
+        )
+    )
+
+class RegistrationCredentialTest :
+    DescribeSpec({
+        val key = keyWithId("lanes-2026-12")
+        val keys = JWKSet(listOf(key.toPublicJWK()))
+
+        describe("the registration credential") {
+            it("accepts a token from an allowed subject with the audience, the issuer and the signature") {
+                checkServing(keys).accepts(bearer(signedWith(key, claims()))) shouldBe true
+            }
+
+            it("refuses a request with no credential") {
+                checkServing(keys).accepts(null) shouldBe false
+            }
+
+            it("refuses a credential that is not a bearer token") {
+                checkServing(keys).accepts("Basic abc") shouldBe false
+            }
+
+            it("refuses a token for another audience") {
+                val token = signedWith(key, claims(audience = "undercurrent-publisher"))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a token from another issuer") {
+                val token = signedWith(key, claims(issuer = "http://127.0.0.1:9999"))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses an expired token") {
+                val token = signedWith(key, claims(expiresAt = Instant.now().minusSeconds(3600)))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a token that is not yet valid") {
+                val token =
+                    signedWith(key, claims(notBefore = Instant.now().plusSeconds(3600)))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a token whose signature does not match the key set") {
+                val forged = keyWithId("lanes-2026-12")
+                checkServing(keys).accepts(bearer(signedWith(forged, claims()))) shouldBe false
+            }
+
+            it("refuses an unsigned token with the alg none") {
+                val token = PlainJWT(claims()).serialize()
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses a subject that is not on the allowed list") {
+                val token = signedWith(key, claims(subject = "stranger"))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
+            it("refuses every token when no subject is allowed") {
+                val token = signedWith(key, claims())
+                checkServing(keys, allowed = emptySet()).accepts(bearer(token)) shouldBe false
+            }
+
+            it("takes a key with a new kid on the next request, with no restart") {
+                var current = JWKSet(listOf(key.toPublicJWK()))
+                val check =
+                    RegistrationCredentialCheck(
+                        registrationJwtDecoder(
+                            CachedKeySet(fetch = { current }, cooldown = Duration.ZERO),
+                            ISSUER,
+                            ALLOWED,
+                        )
+                    )
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe true
+
+                val rotated = keyWithId("lanes-2026-12-run-2")
+                current = JWKSet(listOf(rotated.toPublicJWK()))
+
+                check.accepts(bearer(signedWith(rotated, claims()))) shouldBe true
+            }
+        }
+    })
