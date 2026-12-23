@@ -1442,4 +1442,9 @@
       "home": "agent-runtime",
       "why": "Records the one sign-in that can exist inside an agent sandbox, which only the agent runtime owns.",
     },
+  "0359":
+    {
+      "home": "agent-runtime",
+      "why": "Chooses the sandbox class of Agent Substrate for the first lane of the agent runtime, which only the agent runtime owns.",
+    },
 }
