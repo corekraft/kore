@@ -36,6 +36,9 @@ private const val REVOKE_TRIES_BEFORE_ALARM = 10
 private val REVOKE_ALARM_AFTER = Duration.ofHours(1)
 private const val IDENTITIES_USED_UP =
     "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key"
+private const val SUSPEND_OFF =
+    "blocked: suspend is off on this service, because a suspend writes the memory of an agent sandbox " +
+        "to a snapshot; leave it running, or stop it"
 
 class SandboxService(
     private val cluster: SandboxCluster,
@@ -288,7 +291,11 @@ class SandboxService(
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
-    fun suspend(id: String) = locked(sandboxLocks, id) { acting(id).suspend(id) }
+    fun suspend(id: String) = locked(sandboxLocks, id) {
+        val actions = acting(id)
+        if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
+        actions.suspend(id)
+    }
 
     fun resume(id: String) = locked(sandboxLocks, id) {
         refuseFaulted(id)

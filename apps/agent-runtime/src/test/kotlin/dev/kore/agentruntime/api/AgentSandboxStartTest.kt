@@ -41,7 +41,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 
-private val settings = AgentRuntimeSettings(
+private fun settings(suspendEnabled: Boolean) = AgentRuntimeSettings(
     sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(2, 4), AgentRuntimeSettings.Dimensions(4, 8)),
     warmPool = 0,
     quotas = mapOf("factory" to 5, "full" to 0),
@@ -50,6 +50,7 @@ private val settings = AgentRuntimeSettings(
     links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
     kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/tmp/token-file"),
     pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
+    suspendEnabled = suspendEnabled,
 )
 
 class Api(val mvc: MockMvc, val service: SandboxService)
@@ -63,14 +64,16 @@ fun withApi(
     cluster: SandboxCluster = FakeSandboxCluster(),
     clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
     notices: ServiceHistory = ServiceHistory(),
+    suspendEnabled: Boolean = false,
     check: Api.() -> Unit,
 ) {
     var issued = 0
     val ids = object : SandboxIds {
         override fun next() = "sbx-${++issued}"
     }
+    val configured = settings(suspendEnabled)
     val service = SandboxService(
-        cluster, settings, clock, ids, archive, admission = admission, identity = identity, history = notices,
+        cluster, configured, clock, ids, archive, admission = admission, identity = identity, history = notices,
     )
     WebApplicationContextRunner()
         .withConfiguration(
