@@ -51,6 +51,7 @@ tasks.test {
 
 tasks.processResources {
     from("flags.yaml")
+    from("migrations") { into("db/migration") }
 }
 
 val graalvmBase =
