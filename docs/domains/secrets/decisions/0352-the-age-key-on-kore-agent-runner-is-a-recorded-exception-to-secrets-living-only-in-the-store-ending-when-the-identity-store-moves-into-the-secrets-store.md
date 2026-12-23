@@ -14,7 +14,10 @@ Source: [`infra/plans/27-github-app-per-lane.md` § Where a key lives today](../
 Refs #7802
 Refs #8006
 
-The two requests are [decision(secrets): record the age key on kore-agent-runner as an exception, or move the identity store into the secrets store](https://github.com/corekraft/kore/issues/7802) and [Decide the key file of the agent host: record an exception for it or remove it](https://github.com/corekraft/kore/issues/8006).
+There are two requests:
+
+- [decision(secrets): record the age key on kore-agent-runner as an exception, or move the identity store into the secrets store](https://github.com/corekraft/kore/issues/7802)
+- [Decide the key file of the agent host: record an exception for it or remove it](https://github.com/corekraft/kore/issues/8006)
 
 Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). The principle allows a key outside the store only when a recorded exception names it. This record is that exception.
 
@@ -41,7 +44,7 @@ The first lane App key on this host is a separate request. This record does not 
   1. Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`.
   2. If the key file is missing, create it on the host: `age-keygen -o ~/.config/sops/age/keys.txt`.
   3. On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run`, then the same command without `--dry-run`. The transfer reads the host's public key and replaces the identity store whole, encrypted to that key. Add `--no-judge` to keep the judge items off the host.
-  4. After any item is rotated on the Mac, run step 3 again.
+  4. After you rotate any item on the Mac, run step 3 again.
 
   The wizard does not delete an existing key file, and it has no step that rotates the key. This record adds no step.
 - **Handling.** The key is never printed, logged or committed. Git holds no copy of it, not even encrypted.
