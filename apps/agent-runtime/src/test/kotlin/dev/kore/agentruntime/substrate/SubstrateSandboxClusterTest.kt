@@ -19,6 +19,7 @@ private class FakeAte : AteCommand {
     val broken = mutableSetOf<String>()
     val lostAnswers = mutableSetOf<String>()
     var garbled = false
+    var refused = false
 
     override fun run(arguments: List<String>): AteResult {
         calls += arguments.joinToString(" ")
@@ -26,6 +27,7 @@ private class FakeAte : AteCommand {
         assertEquals("actor", kind)
         assertEquals(listOf("-a", "trial-space"), arguments.dropWhile { it != "-a" }.take(2))
         val name = arguments[2].takeUnless { it == "-a" }
+        if (refused) return failed("failed to $verb actor: rpc error: code = PermissionDenied desc = no")
         if (garbled && verb == "get") return AteResult(0, "not json", "")
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
         if (verb == "create") {
@@ -128,6 +130,7 @@ class SubstrateSandboxClusterTest {
         val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
 
         assertTrue("did not confirm that the actor sandbox-7 is deleted" in failed.message.orEmpty(), failed.message)
+        assertEquals(false, failed.retry)
         assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })
         ate.broken.clear()
         cluster.delete("7")
@@ -204,6 +207,18 @@ class SubstrateSandboxClusterTest {
 
         assertTrue("kubectl-ate get actor sandbox-7 -a trial-space" in one, one)
         assertTrue("kubectl-ate get actor -a trial-space" in all, all)
+    }
+
+    @Test
+    fun `a failure that a retry cannot fix says so`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.broken += "get"
+        assertTrue(assertThrows(SubstrateFailed::class.java) { cluster.find("7") }.retry)
+
+        ate.broken.clear()
+        ate.refused = true
+
+        assertEquals(false, assertThrows(SubstrateFailed::class.java) { cluster.find("7") }.retry)
     }
 
     @Test

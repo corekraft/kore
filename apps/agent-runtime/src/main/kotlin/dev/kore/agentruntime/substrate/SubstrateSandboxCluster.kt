@@ -21,13 +21,14 @@ fun interface AteCommand {
     fun run(arguments: List<String>): AteResult
 }
 
-class SubstrateFailed(message: String) : SandboxActionFailed(message)
+class SubstrateFailed(message: String, retry: Boolean = true) : SandboxActionFailed(message, retry)
 
 private const val DETAIL_LIMIT = 300
 private const val NOT_FOUND = "code = NotFound"
 private const val ALREADY_EXISTS = "code = AlreadyExists"
 private const val DEFAULT_SIZE_NAME = "standard"
 private const val CRASHED = "ACTOR_STATE_CRASHED"
+private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgument", "FailedPrecondition", "NotFound")
 
 class SubstrateSandboxCluster(
     private val ate: AteCommand,
@@ -78,7 +79,7 @@ class SubstrateSandboxCluster(
         }
         val left = "${failure.message} Substrate did not confirm that the actor $name is deleted; it can still " +
             "be there. Stop the agent sandbox $id; SandboxNotFound then means that no actor remains."
-        throw SubstrateFailed(left).apply { addSuppressed(failure) }
+        throw SubstrateFailed(left, retry = false).apply { addSuppressed(failure) }
     }
 
     override fun find(id: String): SandboxRecord? {
@@ -152,7 +153,8 @@ class SubstrateSandboxCluster(
 
     private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
-        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}")
+        val retry = LASTING.none { "code = $it" in answer.stderr }
+        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}", retry)
     }
 
     private fun lookAt(name: String): String {

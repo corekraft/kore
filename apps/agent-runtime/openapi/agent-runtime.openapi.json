@@ -17,7 +17,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: Substrate did not do the call. The call may be sent again.",
+            "description": "ACTION_FAILED: Substrate did not do the call. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -77,7 +77,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: Substrate did not do the call. The call may be sent again.",
+            "description": "ACTION_FAILED: Substrate did not do the call. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -105,7 +105,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: Substrate did not do the call. The call may be sent again.",
+            "description": "ACTION_FAILED: Substrate did not do the call. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -135,7 +135,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "ACTION_FAILED: Substrate did not do the call. The call may be sent again.",
+            "description": "ACTION_FAILED: Substrate did not do the call. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }

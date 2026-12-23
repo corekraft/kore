@@ -63,7 +63,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> =
-        refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", error, emptyMap(), retry = true)
+        refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", error, emptyMap(), retry = error.retry)
 
     @ExceptionHandler
     fun requestKeyHidden(error: RequestKeyHidden): ResponseEntity<ApiError> =

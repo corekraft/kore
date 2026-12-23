@@ -1,10 +1,13 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.io.File
+import java.nio.file.Path
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 class AteProcessTest {
     private fun process(command: String, endpoint: String = "", tokenFile: String = "") = AteProcess(
@@ -38,5 +41,33 @@ class AteProcessTest {
         val failed = assertThrows(SubstrateFailed::class.java) { process("/nonexistent/kubectl-ate").run(listOf("get")) }
 
         assertTrue("agent-runtime.substrate.command" in failed.message.orEmpty(), failed.message)
+        assertEquals(false, failed.retry)
+    }
+
+    @TempDir
+    lateinit var folder: Path
+
+    private fun script(body: String): String {
+        val file = File(folder.toFile(), "kubectl-ate")
+        file.writeText("#!/bin/sh\n$body\n")
+        file.setExecutable(true)
+        return file.path
+    }
+
+    @Test
+    fun `a call with no answer in the time limit is ended and is a failure`() {
+        val settings = AgentRuntimeSettings.Substrate(command = script("exec sleep 30"), timeoutSeconds = 1)
+
+        assertEquals(AteResult(1, "", "Error: no answer after 1 seconds"), AteProcess(settings).run(listOf("get")))
+    }
+
+    @Test
+    fun `the environment of the service does not reach kubectl-ate`() {
+        val names = process(script("exec env")).run(emptyList()).stdout.lines()
+            .filter { it.isNotBlank() }
+            .map { it.substringBefore('=') }
+            .toSet()
+
+        assertEquals(setOf("HOME", "KUBECONFIG", "PATH"), names - setOf("PWD", "SHLVL", "_", "OLDPWD"))
     }
 }

@@ -32,6 +32,7 @@ class AteProcess(
                     throw SubstrateFailed(
                         "The command $program cannot run. " +
                             "Set agent-runtime.substrate.command to the path of kubectl-ate.",
+                        retry = false,
                     )
                 }
             if (!process.waitFor(settings.timeoutSeconds, TimeUnit.SECONDS)) {
