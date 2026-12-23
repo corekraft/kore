@@ -21,6 +21,10 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
 }
 
+tasks.processResources {
+    from("flags.yaml")
+}
+
 tasks.test {
     useJUnitPlatform()
 }

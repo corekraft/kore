@@ -7,6 +7,10 @@ import dev.kore.agentruntime.api.CallerUnknown
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
+import dev.kore.agentruntime.flags.FlagManifest
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
@@ -19,15 +23,16 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = ["agent-runtime.api.enabled"], havingValue = "true")
 class AgentRuntimeConfiguration {
     @Bean
     fun clock(): Clock = Clock.systemUTC()
+
+    @Bean
+    fun flagSource(): FlagSource = FlagManifest.bundled()
 
     @Bean
     fun sandboxIds(): SandboxIds = object : SandboxIds {
@@ -52,7 +57,8 @@ class AgentRuntimeConfiguration {
         clock: Clock,
         ids: SandboxIds,
         admission: AdmissionPort,
-    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission)
+        flags: FlagSource,
+    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
 
     @Bean
     fun sandboxService(

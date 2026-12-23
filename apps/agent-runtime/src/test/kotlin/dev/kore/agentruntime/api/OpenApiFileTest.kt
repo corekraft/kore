@@ -61,6 +61,11 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the answer 404 of a start names the code STARTS_OFF`() {
+        assertTrue("STARTS_OFF" in start().path("responses").path("404").path("description").asString())
+    }
+
+    @Test
     fun `the answer 422 names each code of a refused shape`() {
         val description = start().path("responses").path("422").path("description").asString()
         val codes = listOf(
