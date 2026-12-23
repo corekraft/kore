@@ -26,9 +26,19 @@ export const copies: Record<string, string[]> = {
   ],
 };
 
+export interface Rule {
+  apiGroups?: string[];
+  resources?: string[];
+  resourceNames?: string[];
+  verbs: string[];
+}
+
 export interface Manifest {
   kind: string;
   metadata: { name: string; namespace?: string; finalizers?: string[] };
+  rules?: Rule[];
+  roleRef?: { kind: string; name: string };
+  subjects?: { kind: string; name: string; namespace?: string }[];
   spec?: Record<string, unknown> & { ingress?: { from?: unknown[] }[] };
 }
 
@@ -69,3 +79,11 @@ export function byName(manifests: Manifest[]): Manifest[] {
 }
 
 export const workers = "agent-sandbox-workers";
+
+export const roleKinds = ["Role", "ClusterRole"];
+
+export const rbacKinds = [...roleKinds, "RoleBinding", "ClusterRoleBinding"];
+
+export const narrowed = ["ClusterRole/ate-controller", "ClusterRole/atelet"];
+
+export const id = ({ kind, metadata }: Manifest) => `${kind}/${metadata.name}`;
