@@ -14,6 +14,7 @@ COMMAND_SECONDS = 60
 LINE_LIMIT = 500
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
 ACT = "End the session in the account settings."
+ASKS_TO_END = "session in the account settings"
 DEFAULT_SENDS = ["hc send owner-main", "hc send owner-relay"]
 DEFAULT_WATCHDOG_SENDS = ["hc send owner-relay"]
 
@@ -77,9 +78,9 @@ class Watcher:
                 failed += self._write(state, now, notice["sandboxId"], notice["message"], written)
         present = {one["id"] for one in listed["sandboxes"]}
         ended = {one["id"]: one["signedOut"] for one in listed["ended"]}
-        noticed = {one["sandboxId"] for one in listed["notices"]}
+        asked = {one["sandboxId"] for one in listed["notices"] if ASKS_TO_END in one["message"]}
         for name in state["marked"]:
-            failure_is_told = ended.get(name) is False and name in noticed
+            failure_is_told = ended.get(name) is False and name in asked
             if name not in present and not ended.get(name) and not failure_is_told:
                 message = f"the list no longer holds it and no sign-out is confirmed. {ACT}"
                 if [name, message] not in state["written"]:

@@ -182,6 +182,14 @@ class WatcherTest(unittest.TestCase):
         self.assertEqual(["second", "first"], [name for name, _ in self.sent])
         self.assertEqual(1, len(self.inbox))
 
+    def test_a_lost_sandbox_whose_notice_does_not_ask_to_end_the_session_gives_its_own_entry(self):
+        deleted = "The agent sandbox sbx-1 is deleted at its last end with no archive."
+        self.check(listing([sandbox("sbx-1")]))
+        self.check(listing(told=[("sbx-1", deleted)], ended=[("sbx-1", False)]))
+
+        self.assertEqual(2, len(self.inbox), self.inbox)
+        self.assertIn("no sign-out is confirmed", self.inbox[1])
+
     def test_an_earlier_notice_hides_no_sandbox_that_is_gone_with_no_recorded_sign_out(self):
         self.check(listing([sandbox("sbx-1")], told=[("sbx-1", "Sign in again.")]))
         self.check(listing())
