@@ -82,8 +82,8 @@ The first lane App key on this host is a separate request. This record does not 
 
         The main run always asks for a judge token. On the first main run after step a, make the new judge token as the wizard directs, then paste it at the prompt. On a repeat main run, copy the keychain item `kore.judge.pat` to the clipboard, paste it at the judge token prompt, then clear the clipboard. Run `security find-generic-password -s kore.judge.pat -a kore -w | pbcopy` to copy it. If the item does not exist, make a new judge token as the wizard directs, then paste it at the prompt. Sub-step 1 deleted that item, and the wizard stores the new token only after the prompt.
 
-        A repeat main run asks for a kore-writer .pem file again, and sub-step 5 deleted the last one. Before each repeat main run, make a new private key in the settings of the kore-writer App. Give the new file to the wizard, and delete the file as sub-step 5 says. After the wizard prints `✓ stored keychain item kore.writer.private-key`, delete each older kore-writer key in the App settings, so that only the newest key stays.
-     4. Check each private key after the main run. Run `security find-generic-password -s <item> -a kore >/dev/null` for each of kore.writer.private-key, kore.reviewer.private-key, kore.orchestrator.private-key and kore.judge.private-key. Each command must succeed. The wizard clears the screen between stages. You cannot read its `stored` and `kept` lines on the screen. Do not use them as the check.
+        A repeat main run asks for a kore-writer .pem file again, and sub-step 5 deleted the last one. Before each repeat main run, make a new private key in the settings of the kore-writer App. Give the new file to the wizard, and delete the file as sub-step 5 says. After the wizard prints `✓ stored keychain item kore.writer.private-key`, read that line at the `Delete <path> now?` prompt. Then delete each older kore-writer key in the App settings, so that only the newest key stays.
+     4. Check each private key after the main run. Run `security find-generic-password -s <item> -a kore >/dev/null` for each of kore.writer.private-key, kore.reviewer.private-key, kore.orchestrator.private-key and kore.judge.private-key. Each command must succeed. The wizard clears the screen between stages. The `stored` and `kept` lines from earlier stages are not on the screen. Do not use those lines as the check.
 
         If a command fails, the main run did not store that key. Do sub-step 3 again.
 
@@ -105,7 +105,7 @@ The first lane App key on this host is a separate request. This record does not 
 
      8. Do not send the judge items yet. No judge host answers `identities.sh --judge` until a playbook makes one, as [Role identities on a Linux delivery host](../../../operations/role-identities.md) states. The new judge items stay in the Mac keychain until then.
 
-  e) Prove one token for each App key that the store holds. Each session start mints its token inside the wrapper: `harness session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, in [`tools/harness/src/session/exec.ts`](../../../../tools/harness/src/session/exec.ts). A start that cannot mint a token refuses and names the reason.
+  e) Prove one token for the kore-reviewer, kore-orchestrator and kore-reader keys. Step e ends when these three pass. The kore-writer key has no proof yet. Each session start mints its token inside the wrapper: `harness session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, in [`tools/harness/src/session/exec.ts`](../../../../tools/harness/src/session/exec.ts). A start that cannot mint a token refuses and names the reason.
 
      Use `--role principles-review` to prove kore-reviewer, and `--role advisor` to prove kore-orchestrator. The roles `reviewer` and `orchestrator` have no role file, so `session exec` refuses them.
 
