@@ -45,18 +45,22 @@ class SessionLimitFilter(
     }
 
     private fun endOverdueSession(request: HttpServletRequest) {
-        val session = request.getSession(false) ?: return
-        val authentication = SecurityContextHolder.getContext().authentication ?: return
-        val signedInAt = (authentication.principal as? OidcUser)?.authenticatedAt
+        val session = request.getSession(false)
+        val authentication = SecurityContextHolder.getContext().authentication
+        if (session != null && authentication != null && isOverdue(authentication.principal)) {
+            session.invalidate()
+            SecurityContextHolder.clearContext()
+        }
+    }
+
+    private fun isOverdue(principal: Any?): Boolean {
+        val signedInAt = (principal as? OidcUser)?.authenticatedAt
         if (signedInAt == null) {
             LOG.warn(
                 "A signed-in session has no auth_time claim, so it ends now. Give the Keycloak " +
                     "client of this service the client scope `basic`, which adds the claim."
             )
-        } else if (now().isBefore(signedInAt.plus(SESSION_LIMIT))) {
-            return
         }
-        session.invalidate()
-        SecurityContextHolder.clearContext()
+        return signedInAt == null || !now().isBefore(signedInAt.plus(SESSION_LIMIT))
     }
 }

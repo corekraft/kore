@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
 import { readActivation, readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
-import { COCKPIT_FACTORY_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
+import { COCKPIT_FACTORY_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG, FLAGS_KEY, SESSION_END_FLAG } from './flags';
 import { LaneRows } from './LaneRows';
 import { Ribbon } from './Ribbon';
+import { SessionEnded } from './SessionEnded';
 import { TopLine } from './TopLine';
 import { createQueryClient } from './query-client';
 import { HEARTBEAT_FLAG } from './heartbeat';
 import { useHeartbeat } from './use-heartbeat';
+import { useSessionEnded } from './use-session';
 
 const COCKPIT_KEY = ['cockpit-snapshot'] as const;
 const AVAILABILITY_KEY = ['cockpit-availability'] as const;
@@ -22,12 +24,17 @@ const PENDING_AVAILABILITY = { kind: 'pending' } as const;
 
 const currentFetch = (): typeof fetch => globalThis.fetch;
 
-function useCockpit() {
-  const client = useQueryClient();
+function useOnFlags(): readonly string[] {
   const { data: onFlags = [] } = useQuery({
     queryKey: FLAGS_KEY,
     queryFn: () => readOnFlags(globalThis.fetch),
   });
+  return onFlags;
+}
+
+function useCockpit() {
+  const client = useQueryClient();
+  const onFlags = useOnFlags();
   const cockpitOn = onFlags.includes(COCKPIT_SCREEN_FLAG);
   const availabilityOn = onFlags.includes(AVAILABILITY_FLAG);
   const heartbeat = useHeartbeat(cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG), currentFetch);
@@ -81,7 +88,7 @@ function FailedBlocks({ topLine, lanes }: { readonly topLine: boolean; readonly 
   );
 }
 
-function Page() {
+function Screen() {
   const { cockpitOn, reading, availability, heartbeat, activation, lanes, topLine } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
     return (
@@ -105,6 +112,12 @@ function Page() {
       <BoardView />
     </>
   );
+}
+
+function Page() {
+  const onFlags = useOnFlags();
+  const ended = useSessionEnded(onFlags.includes(SESSION_END_FLAG), onFlags.includes(COCKPIT_SCREEN_FLAG), currentFetch);
+  return ended ? <SessionEnded /> : <Screen />;
 }
 
 export function App() {
