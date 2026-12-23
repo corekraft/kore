@@ -977,6 +977,11 @@
       { "name": "review-at-open", "kind": "harness", "applies": ["local"] },
       { "name": "review-delta", "kind": "harness", "applies": ["local"] },
       {
+        "name": "runner-access-token",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "unit-spec-mock-lint",
         "kind": "harness",
         "applies": ["local"]
