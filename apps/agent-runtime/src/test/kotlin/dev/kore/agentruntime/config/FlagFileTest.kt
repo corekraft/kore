@@ -4,13 +4,13 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import dev.kore.agentruntime.Application
+import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.nio.file.Files
 import java.nio.file.Path
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -120,10 +120,10 @@ class FlagFileTest {
             logger.detachAppender(lines)
         }
 
-        assertEquals(
-            listOf("flags at start: $SANDBOX_API=on, $SUBSTRATE=off"),
-            lines.list.map { it.formattedMessage },
-        )
+        val line = lines.list.single().formattedMessage
+        assertTrue(line.startsWith("flags at start: "), line)
+        assertTrue("$SANDBOX_API=on" in line, line)
+        (FlagManifest.bundled().names - SANDBOX_API).forEach { assertTrue("$it=off" in line, line) }
     }
 
     @Test
