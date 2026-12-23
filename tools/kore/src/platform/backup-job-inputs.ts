@@ -85,7 +85,7 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
     );
   }
   const databases = backedUpDatabases(sources, backupFacts);
-  refuseUnknownTargets(environment, databases);
+  refuseUnmatchedTargets(environment, databases);
   return {
     schedule,
     credentialSecret,
@@ -155,7 +155,7 @@ function ownTarget(
   };
 }
 
-function refuseUnknownTargets(
+function refuseUnmatchedTargets(
   environment: Environment,
   databases: readonly BackedUpDatabase[],
 ): void {
@@ -167,6 +167,14 @@ function refuseUnknownTargets(
     throw new Error(
       `backup.databaseTargets names ${unknown.join(", ")}, which the ${environment.name} backup job does not back up: use one of ${known.join(", ")}, set backup: true on the database, or remove the entry`,
     );
+  }
+  for (const { database } of environment.backup?.databaseTargets ?? []) {
+    const sharing = databases.filter(({ cluster }) => cluster === database);
+    if (sharing.length > 1) {
+      throw new Error(
+        `backup.databaseTargets names ${database}, which ${sharing.length} databases of the ${environment.name} backup job share (${sharing.map(({ namespace }) => namespace).join(", ")}): the path of a backup holds no namespace, so their backups would mix; rename one database, or remove the entry`,
+      );
+    }
   }
 }
 

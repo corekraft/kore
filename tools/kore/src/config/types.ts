@@ -1,10 +1,10 @@
-import type { BackupDeclaration, BackupFacts } from "./backup-types.js";
+import type { BackupDeclaration, BackupFacts } from "./backup-target.js";
 export type {
   BackupDatabaseTarget,
   BackupDeclaration,
   BackupFacts,
   BackupTargetDeclaration,
-} from "./backup-types.js";
+} from "./backup-target.js";
 import type { ChartDeliveryValues, SealedSecrets } from "./chart-delivery.js";
 import type { GoldenPathIngressValues } from "./golden-path-ingress.js";
 export type Phase =

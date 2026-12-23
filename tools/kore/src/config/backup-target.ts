@@ -5,7 +5,43 @@ import {
 } from "./backup-database-targets.js";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 import { isAgeRecipient, PLACEHOLDER_RECIPIENT } from "./sops-recipients.js";
-import type { BackupDeclaration, Environment, Repository } from "./types.js";
+import type { Environment, Repository } from "./types.js";
+
+export interface BackupTargetDeclaration {
+  endpoint: string;
+  bucket: string;
+  region: string;
+  pathStyle: boolean;
+  caBundle?: string;
+  credentials: { secret: string };
+  kind: "interim" | "off-host";
+}
+
+export interface BackupFacts {
+  targetKind: BackupTargetDeclaration["kind"];
+  services: Record<
+    string,
+    { hasData: boolean; backedUpDatabases?: readonly string[] | undefined }
+  >;
+}
+
+export interface BackupDatabaseTarget {
+  database: string;
+  bucket: string;
+  credentials: { secret: string };
+  servicePath: {
+    organization: string;
+    suborganization: string;
+    service: string;
+  };
+}
+
+export interface BackupDeclaration {
+  target: BackupTargetDeclaration;
+  databaseTargets?: BackupDatabaseTarget[];
+  retention: { daily: number };
+  schedule: string;
+}
 
 export const backupFlags = ["database-backups", "openbao-snapshots"];
 

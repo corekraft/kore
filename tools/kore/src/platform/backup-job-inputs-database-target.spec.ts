@@ -99,3 +99,13 @@ test("a declaration that validation refuses is refused here too", () => {
     "backup.databaseTargets names flag-service-db twice",
   );
 });
+
+test("a target whose database name two services share is refused, since the path holds no namespace and their backups would mix", () => {
+  const shared = repository([FLAGGER]);
+  shared.backupFacts!.services["leads"]!.backedUpDatabases = [
+    "flag-service-db",
+  ];
+  expect(() => backupJobInputs(shared)).toThrow(
+    "backup.databaseTargets names flag-service-db, which 2 databases of the nonprod backup job share (flag-service--nonprod, leads--nonprod)",
+  );
+});
