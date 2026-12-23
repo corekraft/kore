@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Undercurrent lane subject",
+  "description": "The body that Lanes pushes for one product to the registration API of Undercurrent: the true count of each of the five stations and the requests of the product. A title, a key and a sign hold no path, no email and no token. The schema does not check that a spend and its currency are both null or both set. A document is at most 16 KiB. Unknown fields are refused.",
+  "x-maxFileBytes": 16384,
+  "x-schemaFile": "schema/lane-subject.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "product", "observedAt", "stations", "requests"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
+    "kind": { "type": "string", "enum": ["lane"] },
+    "product": { "$ref": "#/$defs/product" },
+    "observedAt": { "$ref": "#/$defs/utcDateTime" },
+    "stations": { "$ref": "#/$defs/stations" },
+    "requests": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/request" }
+    }
+  },
+  "$defs": {
+    "product": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "utcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["received", "grilling", "specced", "delivering", "live"],
+      "properties": {
+        "received": { "$ref": "#/$defs/count" },
+        "grilling": { "$ref": "#/$defs/count" },
+        "specced": { "$ref": "#/$defs/count" },
+        "delivering": { "$ref": "#/$defs/count" },
+        "live": { "$ref": "#/$defs/count" }
+      }
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "link": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/[^/\\s]+/(issues|pull)/[0-9]+$"
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "title", "link", "station", "spendCents", "currency", "band", "sign"],
+      "properties": {
+        "key": { "$ref": "#/$defs/key" },
+        "title": { "$ref": "#/$defs/title" },
+        "link": { "$ref": "#/$defs/link" },
+        "station": { "type": "string", "enum": ["received", "grilling", "specced", "delivering", "live"] },
+        "spendCents": { "type": ["integer", "null"], "minimum": 0 },
+        "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$" },
+        "band": { "type": "string", "enum": ["normal", "late", "old", "unknown"] },
+        "sign": { "type": "string", "enum": ["ok", "late", "old", "?"] }
+      }
+    }
+  }
+}

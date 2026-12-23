@@ -1,0 +1,229 @@
+import { execFile } from "node:child_process";
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  X509Certificate,
+} from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import { expect, test } from "vitest";
+import { parseAllDocuments } from "yaml";
+import { findRoot } from "../../src/config/index.js";
+
+const run = promisify(execFile);
+const chart = "infra/charts/platform-substrate-pools";
+const signer = "podcertificate-controller-system";
+
+interface Secret {
+  metadata: { name: string; namespace: string };
+  data: { pool: string };
+}
+
+type Reply = (secret: Secret) => { status: number; message?: string };
+
+async function createPools(reply: Reply = () => ({ status: 201 })) {
+  const root = await findRoot();
+  const script = await import(
+    pathToFileURL(join(root, chart, "files/pools.mjs")).href
+  );
+  const sent: {
+    method: string;
+    url: string;
+    authorization: string;
+    secret: Secret;
+  }[] = [];
+  const lines: string[] = [];
+  const done = script.createPools({
+    token: "sa-token",
+    log: (line: string) => lines.push(line),
+    fetch: async (
+      url: string,
+      init: {
+        method: string;
+        headers: Record<string, string>;
+        body: string;
+      },
+    ) => {
+      const secret = JSON.parse(init.body) as Secret;
+      sent.push({
+        method: init.method,
+        url,
+        authorization: init.headers.authorization!,
+        secret,
+      });
+      const { status, message } = reply(secret);
+      return { status, json: async () => ({ message }) };
+    },
+  });
+  const error = await done.then(
+    () => undefined,
+    (cause: Error) => cause.message,
+  );
+  return { sent, lines, error };
+}
+
+const poolOf = (secret: Secret) =>
+  JSON.parse(Buffer.from(secret.data.pool, "base64").toString());
+
+const privateKeyOf = (pkcs8: string) =>
+  createPrivateKey({
+    key: Buffer.from(pkcs8, "base64"),
+    format: "der",
+    type: "pkcs8",
+  });
+
+const spki = (key: ReturnType<typeof createPublicKey>) =>
+  key.export({ format: "der", type: "spki" });
+
+test("creates the three signer pools and the actor JWT pool with the token of the Job", async () => {
+  const { sent, lines } = await createPools();
+  const secrets = (namespace: string) =>
+    `https://kubernetes.default.svc/api/v1/namespaces/${namespace}/secrets`;
+  expect(sent.map(({ url, secret }) => [url, secret.metadata.name])).toEqual([
+    [secrets(signer), "service-dns-ca-pool"],
+    [secrets(signer), "pod-identity-ca-pool"],
+    [secrets(signer), "postgres-ca-pool"],
+    [secrets("ate-system"), "actor-id-jwt-pool"],
+  ]);
+  expect(new Set(sent.map((s) => s.authorization))).toEqual(
+    new Set(["Bearer sa-token"]),
+  );
+  expect(lines).toEqual([
+    `created ${signer}/service-dns-ca-pool`,
+    `created ${signer}/pod-identity-ca-pool`,
+    `created ${signer}/postgres-ca-pool`,
+    "created ate-system/actor-id-jwt-pool",
+  ]);
+});
+
+test("each CA pool holds one active self-signed Ed25519 CA for one year, in the format of the signer", async () => {
+  const pools = (await createPools()).sent.slice(0, 3);
+  const subjects = pools.map(({ secret }) => {
+    const pool = poolOf(secret);
+    expect(pool.ActiveForSigning).toBe("1");
+    expect(pool.CAs).toHaveLength(1);
+    const [ca] = pool.CAs;
+    expect(ca.ID).toBe("1");
+    const certificate = new X509Certificate(
+      Buffer.from(ca.RootCertificateDER, "base64"),
+    );
+    expect(certificate.ca).toBe(true);
+    expect(certificate.publicKey.asymmetricKeyType).toBe("ed25519");
+    expect(certificate.verify(certificate.publicKey)).toBe(true);
+    expect(spki(certificate.publicKey)).toEqual(
+      spki(createPublicKey(privateKeyOf(ca.SigningKeyPKCS8))),
+    );
+    const days =
+      (Date.parse(certificate.validTo) - Date.parse(certificate.validFrom)) /
+      86_400_000;
+    expect(days).toBe(365);
+    return certificate.subject;
+  });
+  expect(new Set(subjects).size).toBe(3);
+});
+
+test("the JWT pool holds one active ES256 key, named by the SHA-256 of its public key", async () => {
+  const pool = poolOf((await createPools()).sent[3]!.secret);
+  const [authority] = pool.Authorities;
+  const publicKey = createPublicKey(privateKeyOf(authority.SigningKeyPKCS8));
+  expect(publicKey.asymmetricKeyDetails?.namedCurve).toBe("prime256v1");
+  expect(authority.Algorithm).toBe("ES256");
+  expect(authority.ID).toBe(
+    createHash("sha256").update(spki(publicKey)).digest("base64url"),
+  );
+  expect(pool.ActiveForSigning).toBe(authority.ID);
+  expect(pool.Authorities).toHaveLength(1);
+});
+
+test("keeps each Secret that exists, and sends no request but the four creates", async () => {
+  const { sent, lines } = await createPools(() => ({ status: 409 }));
+  expect(sent.map(({ method }) => method)).toEqual(Array(4).fill("POST"));
+  expect(lines).toEqual([
+    `kept ${signer}/service-dns-ca-pool`,
+    `kept ${signer}/pod-identity-ca-pool`,
+    `kept ${signer}/postgres-ca-pool`,
+    "kept ate-system/actor-id-jwt-pool",
+  ]);
+});
+
+test("a run after a partial run keeps what it made and creates the rest", async () => {
+  const cluster = new Map<string, string>();
+  const store = (failOn?: string) => (secret: Secret) => {
+    const { name } = secret.metadata;
+    if (name === failOn) return { status: 500 };
+    if (cluster.has(name)) return { status: 409 };
+    cluster.set(name, secret.data.pool);
+    return { status: 201 };
+  };
+  await createPools(store("postgres-ca-pool"));
+  const first = new Map(cluster);
+  const { lines } = await createPools(store());
+  expect(lines.map((line) => line.split(" ")[0])).toEqual([
+    "kept",
+    "kept",
+    "created",
+    "created",
+  ]);
+  for (const [name, pool] of first) {
+    expect(cluster.get(name)).toBe(pool);
+  }
+});
+
+const refused = `the cluster refused the create of Secret ${signer}/service-dns-ca-pool with status`;
+
+test.each([
+  [
+    403,
+    `check that the Role substrate-pools in ${signer} lets the Job create Secrets`,
+  ],
+  [404, `check that the namespace ${signer} exists`],
+  [500, "fix that cause"],
+])(
+  "a create refused with status %i names the Secret, the cause and the next step",
+  async (status, step) => {
+    const { error } = await createPools(() => ({ status, message: "why" }));
+    expect(error).toBe(
+      `${refused} ${status}: why; ${step}, then run the Job again, which keeps each Secret that exists`,
+    );
+  },
+);
+
+test("an error message of the cluster that repeats the pool does not print it", async () => {
+  const { error, sent } = await createPools((secret) => ({
+    status: 422,
+    message: `bad value ${secret.data.pool}`,
+  }));
+  expect(error).toContain("bad value <redacted>");
+  expect(error).not.toContain(sent[0]!.secret.data.pool);
+});
+
+async function manifests() {
+  const root = await findRoot();
+  const { stdout } = await run("helm", [
+    "template",
+    "kore-agent-substrate-pools",
+    join(root, chart),
+    "--namespace",
+    signer,
+  ]);
+  return parseAllDocuments(stdout).map((d) => d.toJS());
+}
+
+test("the chart carries each script of the Job in one ConfigMap", async () => {
+  const [configMap, ...others] = await manifests();
+  expect(others).toEqual([]);
+  expect(configMap.metadata).toEqual({
+    name: "substrate-pools-script",
+    namespace: signer,
+  });
+  const root = await findRoot();
+  expect(Object.keys(configMap.data).sort()).toEqual(["main.mjs", "pools.mjs"]);
+  for (const [file, text] of Object.entries(configMap.data)) {
+    expect((text as string).trim()).toBe(
+      (await readFile(join(root, chart, "files", file), "utf8")).trim(),
+    );
+  }
+});
