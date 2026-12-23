@@ -21,7 +21,7 @@ internal object ProtectedFiles {
         )
     private val namePrefixes = listOf(".env.", ".trufflehog-exclude", ".lintstagedrc", ".commitlintrc")
     private val hookConfiguration = Regex("""(lint-staged|commitlint)\.config\.[cm]?[jt]s""")
-    private val miseConfiguration = Regex("""\.?mise(\.[a-z0-9_-]+)*\.toml""")
+    private val miseConfiguration = Regex("""\.?mise(rc)?(\.[a-z0-9_-]+)*\.toml""")
 
     fun holds(path: String): Boolean {
         val lower = path.lowercase()
