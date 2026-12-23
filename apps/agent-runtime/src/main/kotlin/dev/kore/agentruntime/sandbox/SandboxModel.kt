@@ -33,6 +33,7 @@ data class SandboxRecord(
     val transcriptUrl: String? = null,
     val telemetryUrl: String? = null,
     val earlyArchive: ArchiveResult.Confirmed? = null,
+    val unfinished: Boolean = false,
 )
 
 data class SandboxRequest(

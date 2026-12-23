@@ -90,23 +90,25 @@ class SubstrateSandboxCluster(
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
-        val unfinished = records.write(spec.id) { before ->
+        val stored = records.write(spec.id) { before ->
             if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
             if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
             record.copy(
                 spec = record.spec.copy(requestKey = null),
                 startedAt = before?.startedAt ?: startedAt,
                 lastActiveAt = before?.lastActiveAt ?: startedAt,
+                unfinished = before?.unfinished ?: true,
             )
         }
-        val started = record.copy(startedAt = unfinished.startedAt, lastActiveAt = unfinished.lastActiveAt)
+        val started = record.copy(startedAt = stored.startedAt, lastActiveAt = stored.lastActiveAt)
         var ours = false
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
-            records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey)) } ?: records.put(started)
+            records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey), unfinished = false) }
+                ?: records.put(started)
         } catch (failure: RuntimeException) {
             if (ours) discard(spec.id, failure)
             throw failure

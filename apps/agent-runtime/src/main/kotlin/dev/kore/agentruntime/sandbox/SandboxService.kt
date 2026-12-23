@@ -355,7 +355,9 @@ class SandboxService(
         cluster.lost(suborg).forEach { candidate ->
             val id = candidate.spec.id
             try {
-                locked(sandboxLocks, id) { stillLost(suborg, id)?.let { endAtOnce(merged(it)) } }
+                locked(sandboxLocks, id) {
+                    stillLost(suborg, id)?.let { if (it.unfinished) drop(it) else endAtOnce(merged(it)) }
+                }
             } catch (failed: SandboxActionFailed) {
                 finishedLater(id, failed)
             } catch (unrevoked: WorkerNotRevoked) {
@@ -367,10 +369,17 @@ class SandboxService(
     private fun stillLost(suborg: String, id: String): SandboxRecord? =
         if (id in history.pendingEnds()) null else cluster.lost(suborg).firstOrNull { it.spec.id == id }
 
+    private fun drop(record: SandboxRecord) {
+        revoke(record.spec)
+        cluster.delete(record.spec.id)
+        admission?.release(record.spec.id)
+    }
+
     internal fun endFaulted(suborg: String, id: String): Boolean = locked(suborgLocks, suborg) {
         locked(sandboxLocks, id) {
             val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return@locked false
             val fault = cluster.fault(id) ?: return@locked false
+            if (fault == ActorFault.SUSPENDED && record.unfinished) return@locked false
             when (fault) {
                 ActorFault.SUSPENDED -> alarm(record)
                 ActorFault.CRASHED -> tell(record, NoticeKind.CrashedAndDeleted)
