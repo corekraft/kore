@@ -1442,4 +1442,9 @@
       "home": "agent-runtime",
       "why": "Records the one sign-in that can exist inside an agent sandbox, which only the agent runtime owns.",
     },
+  "0362":
+    {
+      "home": "agent-runtime",
+      "why": "Records the GitHub App key that only the agent-runtime service uses.",
+    },
 }
