@@ -60,7 +60,9 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    atelet keeps only the host paths /var/lib/ate and /var/lib/atelet. It loses the kubelet plugin
    folders, /dev and the image credential provider of the node, with their arguments. Thus it
    pulls only public images, offers no host device and mounts no CSI volume. Its
-   objectstore-plugin gets the store and the writer keys as in item 7. Reason: a sandbox of the
+   objectstore-plugin gets the store and the writer keys as in item 7, and an upload memory budget
+   of 256 MiB from values.yaml, because the default of 512 MiB would fill the memory limit of the
+   container. Reason: a sandbox of the
    class gVisor needs none of these paths, and each one is a way into the node.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above

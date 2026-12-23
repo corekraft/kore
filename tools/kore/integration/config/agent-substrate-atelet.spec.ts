@@ -76,6 +76,14 @@ test("points the object-store plugin of atelet at the store that the values name
   });
 });
 
+test("leaves half of the memory limit of atelet's plugin outside its upload buffers", async () => {
+  const [plugin] = podOf(await atelet()).initContainers;
+  expect(plugin!.resources).toMatchObject({ limits: { memory: "512Mi" } });
+  expect(
+    plugin!.args!.filter((arg) => arg.startsWith("--upload-memory-budget")),
+  ).toEqual(["--upload-memory-budget=256Mi"]);
+});
+
 test("gives atelet no image credential provider of the node", async () => {
   const daemonSet = await atelet();
   const found = containersOf(daemonSet).flatMap(({ args, volumeMounts }) => [
@@ -127,7 +135,8 @@ test("changes in the upstream atelet only the images, the memory, the host paths
       container.image = "";
       if (container.args) {
         container.args = container.args.filter(
-          (arg) => !arg.startsWith("--image-credential-provider-"),
+          (arg) =>
+            !/^--(image-credential-provider-|upload-memory-budget=)/.test(arg),
         );
       }
       if (container.env) {

@@ -69,6 +69,9 @@
 {{- $env = append $env (dict "name" (index $entry 0) "valueFrom" (dict "secretKeyRef" (dict "name" $.Values.store.secretName "key" (index $entry 1)))) }}
 {{- end }}
 {{- $_ := set $container "env" $env }}
+{{- if eq $object.kind "DaemonSet" }}
+{{- $_ := set $container "args" (append $container.args (printf "--upload-memory-budget=%s" $.Values.uploadMemoryBudget)) }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- $metadata := $object.spec.template.metadata }}
