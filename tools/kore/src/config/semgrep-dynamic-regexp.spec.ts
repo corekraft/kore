@@ -22,10 +22,15 @@ function excludedPaths(rule: string): string[] {
   return [...block.matchAll(/^\s+- (\S+)$/gm)].map((match) => match[1]!);
 }
 
-test("the dynamic-regexp rule excludes no file of apps/undercurrent", async () => {
+test("the dynamic-regexp rule excludes no file of apps/undercurrent, by name or by pattern", async () => {
   const paths = excludedPaths(await dynamicRegexpRule());
   assert.deepEqual(
-    paths.filter((path) => path.startsWith("/apps/undercurrent/")),
+    paths.filter(
+      (path) =>
+        path.includes("undercurrent") ||
+        path.includes("*") ||
+        path.startsWith("/apps/"),
+    ),
     [],
   );
 });
