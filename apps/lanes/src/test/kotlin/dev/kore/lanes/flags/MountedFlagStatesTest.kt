@@ -31,7 +31,11 @@ class MountedFlagStatesTest {
 
         states().isOn("lanes-view")
 
-        assertThat(logLines.single()).contains("lanes.flags.state-file", "Permission denied", "Every flag reads off")
+        assertThat(logLines.single()).contains(
+            "lanes.flags.state-file",
+            "Permission denied",
+            "Every flag reads off. Make the file readable at its path, then wait 30 seconds for the next read.",
+        )
     }
 
     @Test
@@ -40,7 +44,11 @@ class MountedFlagStatesTest {
 
         states().isOn("lanes-view")
 
-        assertThat(logLines.single()).contains("lanes.flags.state-file", "JSON object")
+        assertThat(logLines.single()).contains(
+            "lanes.flags.state-file",
+            "JSON object",
+            "Every flag reads off. Write one JSON object, such as {\"lanes-view\": true}, then wait 30 seconds for the next read.",
+        )
     }
 
     @Test
@@ -64,7 +72,11 @@ class MountedFlagStatesTest {
 
         states().isOn("lanes-view")
 
-        assertThat(logLines.single()).contains(STATE_FILE, "missing", "Every flag reads off")
+        assertThat(logLines.single()).contains(
+            STATE_FILE,
+            "missing",
+            "Every flag reads off. Write the file at its path, then wait 30 seconds for the next read.",
+        )
     }
 
     @Test
@@ -73,7 +85,11 @@ class MountedFlagStatesTest {
 
         states().isOn("lanes-view")
 
-        assertThat(logLines.single()).contains("lanes.flags.state-file", "Unexpected character")
+        assertThat(logLines.single()).contains(
+            "lanes.flags.state-file",
+            "Unexpected character",
+            "Every flag reads off. Write one JSON object, such as {\"lanes-view\": true}, then wait 30 seconds for the next read.",
+        )
     }
 
     @Test
@@ -83,7 +99,11 @@ class MountedFlagStatesTest {
         val on = states().isOn("lanes-view")
 
         assertThat(on).isFalse()
-        assertThat(logLines.single()).contains("lanes-view", "true or false")
+        assertThat(logLines.single()).contains(
+            "lanes-view",
+            "The flag lanes-view in $STATE_FILE holds",
+            "Set it to true or false, then wait 30 seconds for the next read.",
+        )
     }
 
     @Test
