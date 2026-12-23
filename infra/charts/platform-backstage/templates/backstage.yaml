@@ -163,6 +163,7 @@ spec:
                 secretKeyRef:
                   name: backstage-db-connection
                   key: database
+{{- if .Values.startupProbe }}
           startupProbe:
             exec:
               command:
@@ -172,6 +173,7 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 30
+{{- end }}
           readinessProbe:
             exec:
               command:
