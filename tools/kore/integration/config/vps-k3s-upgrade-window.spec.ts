@@ -174,19 +174,16 @@ test("both window refusals name the VM play of epyc.yaml as the place that holds
   }
 });
 
-test("the window refusal names the VM play's k3s_upgrade_window as the switch, since the overlay flag does not reach that play", async () => {
+test("the window refusal tells the reader to correct the keys in the VM play or set its k3s_upgrade_window false, and never claims the overlay flag turns the check on there", async () => {
   const tasks = await readRole("tasks/main.yaml");
   const block = oneLine(
     taskBlock(tasks, "Refuse a maintenance window the role cannot read"),
   );
   assert.match(
     block,
-    /The check runs only while k3s_upgrade_window is true in the VM play of infra\/hosts\/vps\/epyc\.yaml/,
+    /Correct these keys there, or set k3s_upgrade_window false for this play\./,
   );
-  assert.match(
-    block,
-    /sets it false, so the 'k3s-upgrade-window' flag .* does not turn the check on/,
-  );
+  assert.doesNotMatch(block, /k3s-upgrade-window/);
 });
 
 test("a pin that skips a minor version is refused before any host change, and no override reaches that check", async () => {
