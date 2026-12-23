@@ -10,6 +10,7 @@ import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoMoreInteractions
 
 class WeightBoardConcurrencyTest {
     @Test
@@ -26,6 +27,7 @@ class WeightBoardConcurrencyTest {
             callers.forEach { it.join() }
 
             verify(audit, times(1)).audit("set-weight", "weight/alpha", "0", "3", "owner sets alpha $round")
+            verifyNoMoreInteractions(audit)
         }
     }
 
