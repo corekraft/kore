@@ -162,6 +162,7 @@ describe("gatedBody signs the body and returns the repository it targets", () =>
       "/repo",
       "corekraft/kore",
       "feature-flagged",
+      "Summary.\n",
     );
   });
 

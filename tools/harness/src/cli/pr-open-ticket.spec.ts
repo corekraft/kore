@@ -95,7 +95,7 @@ describe("readTicketPattern returns the safety pattern the ticket names", () => 
     await expect(
       readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
     ).rejects.toThrow(
-      'the ticket\'s Safety pattern line names "yolo", which is not a safety pattern. Fix that line to one of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction, expand-contract, or none, then rerun `harness pr open`.',
+      'the ticket\'s Safety pattern line names "yolo", which is not a safety pattern. Fix that line to one of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction, expand-contract, staged-release, or none, then rerun `harness pr open`.',
     );
   });
 });
