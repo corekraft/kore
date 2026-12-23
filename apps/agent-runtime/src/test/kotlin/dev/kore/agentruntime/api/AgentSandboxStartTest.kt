@@ -106,6 +106,20 @@ class AgentSandboxStartTest {
     }
 
     @Test
+    fun `with the flag off, a repeat of a start that succeeded still answers with its agent sandbox`() {
+        var on = true
+        withApi(flags = FlagSource { _, _ -> on }) {
+            start(requestKey = "key-a").andExpect(status().isCreated)
+            on = false
+
+            start(requestKey = "key-a").andExpect(status().isCreated).andExpect(jsonPath("$.id").value("sbx-1"))
+            start(requestKey = "key-b").andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("STARTS_OFF"))
+
+            assertEquals(1, service.list("factory").size)
+        }
+    }
+
+    @Test
     fun `each start reads the flag again, for the caller that starts`() {
         var on = false
         val asked = mutableListOf<Pair<String, String>>()
