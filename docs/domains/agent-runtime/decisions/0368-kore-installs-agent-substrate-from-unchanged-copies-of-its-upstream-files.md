@@ -146,7 +146,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     The cost: the kubelet can evict `atelet`. While a node is under disk
     pressure, the kubelet then refuses the new `atelet` pod, and only `atelet`
-    removes files below `/var/lib/ate`. So a person may have to free the disk.
+    removes files below `/var/lib/ate`. So a person may have to free the disk, with
+    the steps in the `NOTICE` of the chart.
     Owner-main agreed on 2026-12-23.
 
 The certificate signer chart came first. It edits one template, and its

@@ -88,6 +88,25 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    person may have to free the disk. On a full node atelet stays Pending. No sandbox starts or
    stops on that node until atelet runs again.
 
+To free the disk by hand when the kubelet refuses atelet under disk pressure. No run tested
+these steps yet. <context> is the kubeContext of the environment. <host> is the SSH name of its
+node.
+
+1. Note the replica count of each pool: kubectl --context <context> -n agent-sandbox-workers get workerpool
+2. Stop each sandbox, also when ate-controller does not run:
+    kubectl --context <context> -n agent-sandbox-workers scale workerpool --all --replicas=0
+    kubectl --context <context> -n agent-sandbox-workers scale deployment --all --replicas=0
+3. ssh <host> "findmnt -rno TARGET | grep ^/var/lib/ate/". If it prints a line, stop here.
+4. Delete the actor state and the image cache. Each actor loses its state, so its owner signs in
+   again:
+    ssh <host> sudo find /var/lib/ate/actors /var/lib/ate/image-cache -xdev -mindepth 1 -delete
+5. Wait until the condition DiskPressure of the node is False, about 5 minutes after the space is
+   free. If it stays True, these files are not the cause.
+6. kubectl --context <context> -n ate-system delete pod -l app=atelet
+    kubectl --context <context> -n ate-system rollout status daemonset/atelet
+7. Set each pool back to its count:
+    kubectl --context <context> -n agent-sandbox-workers scale workerpool <pool> --replicas=<count>
+
 To rebuild after the loss of the database: the golden tags are in the database, so the golden
 snapshots in the store are then orphans. Rebuild the store and the database together.
 
