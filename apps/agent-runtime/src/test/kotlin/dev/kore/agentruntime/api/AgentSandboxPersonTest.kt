@@ -4,6 +4,7 @@ import com.nimbusds.jwt.JWTClaimsSet
 import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import java.util.Base64
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -37,6 +38,9 @@ private fun personToken(change: JWTClaimsSet.Builder.() -> Unit = {}) = token {
 private fun Api.sandbox(signIn: Boolean = true) =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "lane-writer", false, signIn = signIn)).id
 
+private fun terminal(id: String) =
+    get("$SANDBOXES/$id/terminal").header("Sec-WebSocket-Key", Base64.getEncoder().encodeToString(ByteArray(16)))
+
 private fun Api.with(token: String, request: MockHttpServletRequestBuilder): ResultActions =
     mvc.perform(request.header("Authorization", "Bearer $token"))
 
@@ -67,6 +71,29 @@ class AgentSandboxPersonTest {
             "The agent sandbox $id is not marked for sign-in, so a person has no right in it. " +
                 "Send the id of a marked agent sandbox.",
         )
+    }
+
+    @Test
+    fun `the person opens no terminal in an agent sandbox without the mark`() =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox(signIn = false)
+
+            with(personToken(), terminal(id))
+                .andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_MARKED"))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `another sub opens no terminal`() = withRealm(person = person, cluster = cluster) {
+        val id = sandbox()
+
+        with(personToken { subject("made-up-second-person") }, terminal(id))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value("PERSON_REFUSED"))
+
+        assertEquals(emptyList<String>(), cluster.done)
     }
 
     @ParameterizedTest(name = "refuses the token of the person to {0}")

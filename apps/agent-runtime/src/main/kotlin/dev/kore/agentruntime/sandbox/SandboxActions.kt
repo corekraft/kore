@@ -22,8 +22,14 @@ interface SandboxActions {
 
     fun run(id: String, command: String): CommandResult
 
-    fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
-        throw SandboxActionUnavailable(NO_TERMINALS)
+    fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean = false,
+    ): SandboxTerminal = throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
 open class SandboxActionFailed(
@@ -40,6 +46,11 @@ class SandboxActionUnavailable(
 class SandboxMarked(val id: String) : RuntimeException(
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
         "terminal in it; start an agent sandbox without signIn to run commands, or get, list or stop this one",
+)
+
+class NotMarkedForAPerson(val id: String) : RuntimeException(
+    "The agent sandbox $id is not marked for sign-in, so a person has no right in it. " +
+        "Send the id of a marked agent sandbox.",
 )
 
 class TerminalsFull(val limit: Int) : RuntimeException(

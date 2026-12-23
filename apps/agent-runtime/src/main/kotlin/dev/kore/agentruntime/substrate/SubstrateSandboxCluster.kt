@@ -30,8 +30,14 @@ fun interface AteCommand {
 fun interface ActorChannel {
     fun run(actor: String, command: String): CommandResult
 
-    fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
-        throw SandboxActionUnavailable(NO_TERMINALS)
+    fun terminal(
+        actor: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean = false,
+    ): SandboxTerminal = throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
 class SubstrateFailed(
@@ -70,8 +76,14 @@ class SubstrateSandboxCluster(
 
     override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
 
-    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
-        channel.terminal(actorOf(id), name, key, rows, cols)
+    override fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean,
+    ): SandboxTerminal = channel.terminal(actorOf(id), name, key, rows, cols, person)
 
     private fun change(verb: String, action: String, id: String) {
         val name = actorOf(id)

@@ -12,9 +12,12 @@ class ExpirySweeper(
 ) {
     private val log = LoggerFactory.getLogger(ExpirySweeper::class.java)
 
-    fun sweep(): List<ArchiveNotConfirmed> = (settings.quotas.keys + service.startedSuborgs())
-        .flatMap { service.records(it) }
-        .mapNotNull { sweep(it) }
+    fun sweep(): List<ArchiveNotConfirmed> {
+        service.closePersonTerminals()
+        return (settings.quotas.keys + service.startedSuborgs())
+            .flatMap { service.records(it) }
+            .mapNotNull { sweep(it) }
+    }
 
     private fun mustStop(record: SandboxRecord): Boolean = when (record.state) {
         SandboxState.HELD -> service.runEnded(record.spec.id)

@@ -269,7 +269,7 @@
     "/api/v1/agent-sandboxes/{id}/terminal": {
       "get": {
         "operationId": "openAgentSandboxTerminal",
-        "summary": "Open a terminal of a held agent sandbox over a websocket. Only the holder may.",
+        "summary": "Open a terminal of a held agent sandbox over a websocket. Only the holder may, and in a marked agent sandbox only the one named person.",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
           { "name": "name", "in": "query", "schema": { "type": "string", "default": "main" } },

@@ -5,6 +5,7 @@ import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -53,11 +54,6 @@ class PersonNotAllowed : RuntimeException(
 )
 
 class PersonRefused(reason: String) : RuntimeException(reason)
-
-class NotMarkedForAPerson(val id: String) : RuntimeException(
-    "The agent sandbox $id is not marked for sign-in, so a person has no right in it. " +
-        "Send the id of a marked agent sandbox.",
-)
 
 class NotTheHolder(id: String) :
     RuntimeException(
@@ -134,7 +130,9 @@ class AgentSandboxController(
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
-        requireHolder(id, request)
+        val person = callers.isPerson(request)
+        if (!person) requireHolder(id, request)
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
         if (key == null || !SOCKET_KEY.matches(key)) {
             throw FieldInvalid(
                 SOCKET_KEY_HEADER,
@@ -148,7 +146,12 @@ class AgentSandboxController(
                 "Send a name of 1 to 63 letters, digits, - and _ that starts with a letter or a digit.",
             )
         }
-        val terminal = service.openTerminal(id, name, key, rows, cols)
+        val terminal =
+            if (person) {
+                service.openPersonTerminal(id, name, key, rows, cols)
+            } else {
+                service.openTerminal(id, name, key, rows, cols)
+            }
         response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
         response.setHeader("Upgrade", "websocket")
         response.setHeader("Connection", "Upgrade")

@@ -14,6 +14,8 @@ import dev.kore.agentruntime.settings.SandboxSize
 import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
+import jakarta.annotation.PreDestroy
+import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -21,7 +23,6 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import org.slf4j.LoggerFactory
 
 interface SandboxIds {
     fun next(): String
@@ -42,6 +43,7 @@ class SandboxService(
     pool: WarmPool? = null,
     private val admission: AdmissionPort? = null,
     private val identity: WorkerIdentityPort? = null,
+    private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
 ) {
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
@@ -278,6 +280,22 @@ class SandboxService(
         return terminal
     }
 
+    fun openPersonTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+        locked(sandboxLocks, id) {
+            val record = find(id)
+            if (!view(record).signIn) throw NotMarkedForAPerson(id)
+            val actions = held(record) { SandboxActionUnavailable(NO_TERMINALS) }
+            persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) }
+        }
+
+    fun closePersonTerminals() = persons.closeStale { id ->
+        val record = runCatching { find(id) }.getOrNull()
+        record != null && record.state == SandboxState.HELD && view(record).signIn
+    }
+
+    @PreDestroy
+    fun stopPersonTerminals() = persons.closeAll()
+
     private fun acting(id: String, unavailable: () -> SandboxActionUnavailable): SandboxActions {
         val record = find(id)
         return held(record, unavailable).also { requireUnmarked(view(record)) }
@@ -310,8 +328,14 @@ class SandboxService(
     ): SandboxRecord = locked(sandboxLocks, id) {
         val record = find(id)
         when {
-            record.state == SandboxState.GONE -> record.also { freePlace(it.spec) }
-            stillDue(record) -> archiveAndDelete(record, cause)
+            record.state == SandboxState.GONE -> record.also {
+                persons.close(id)
+                freePlace(it.spec)
+            }
+            stillDue(record) -> {
+                persons.close(id)
+                archiveAndDelete(record, cause)
+            }
             else -> record
         }
     }
