@@ -11,7 +11,6 @@ import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.KubernetesTokenUnreadable
 import dev.kore.agentruntime.cluster.RecordingKubernetesApi
 import dev.kore.agentruntime.cluster.RestKubernetesApi
-import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.identity.FakeWorkerIdentityPort
@@ -69,21 +68,17 @@ class FakeIdentityConfig {
     fun fakeSandboxCluster(): SandboxCluster = FakeSandboxCluster()
 }
 
-@TestConfiguration(proxyBeanMethods = false)
-class CallerTokensOnConfig {
-    @Bean
-    @Primary
-    fun callerTokensOn(): FlagSource = FlagSource { flag, _ -> flag == CALLER_TOKENS }
-}
-
 class AgentRuntimeWiringTest {
-    private fun started(vararg fakes: Class<*>, check: ConfigurableApplicationContext.() -> Unit) {
+    private fun started(
+        vararg fakes: Class<*>,
+        args: Array<String> = emptyArray(),
+        check: ConfigurableApplicationContext.() -> Unit,
+    ) {
         SpringApplicationBuilder(Application::class.java, *fakes)
             .run(
                 "--server.port=0",
                 "--agent-runtime.kubernetes.token-file=/nonexistent/token",
-                "--agent-runtime.caller-tokens.issuer=https://keycloak.invalid/realms/platform",
-                "--agent-runtime.caller-tokens.jwk-set-uri=https://keycloak.invalid/certs",
+                *args,
             )
             .use { it.check() }
     }
@@ -137,14 +132,20 @@ class AgentRuntimeWiringTest {
             Api(mvc, getBean(SandboxService::class.java)).start().refuses(
                 401,
                 "CALLER_UNKNOWN",
-                "The service cannot tell who calls, because the flag agent-runtime.caller-tokens is off. " +
-                    "Ask the owner of agent-runtime to turn the flag on.",
+                "The service cannot tell who calls, because its caller check is off. Ask the owner of " +
+                    "agent-runtime to set agent-runtime.caller-tokens.issuer and jwk-set-uri, and to turn on the " +
+                    "flag agent-runtime.caller-tokens.",
             )
         }
 
     @Test
-    fun `with the flag on, the wired service takes the realm from its settings and asks for a token`() =
-        started(CallerTokensOnConfig::class.java) {
+    fun `the wired service takes the realm from its settings and asks for a token`() =
+        started(
+            args = arrayOf(
+                "--agent-runtime.caller-tokens.issuer=https://keycloak.invalid/realms/platform",
+                "--agent-runtime.caller-tokens.jwk-set-uri=https://keycloak.invalid/certs",
+            ),
+        ) {
             val mvc = MockMvcBuilders.webAppContextSetup(this as WebApplicationContext).build()
 
             Api(mvc, getBean(SandboxService::class.java)).start()

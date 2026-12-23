@@ -20,7 +20,7 @@ class FlagManifestTest {
         val manifest = FlagManifest.bundled()
 
         assertTrue(CALLER_TOKENS in manifest.names)
-        assertFalse(manifest.isOn(CALLER_TOKENS, CALLERS_SUBJECT))
+        assertFalse(manifest.isOn(CALLER_TOKENS, "lane-writer"))
     }
 
     @Test

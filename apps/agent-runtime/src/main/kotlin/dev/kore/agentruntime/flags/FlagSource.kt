@@ -5,7 +5,6 @@ const val WARM_POOL_SUBJECT = "warm-pool"
 const val SUBSTRATE = "agent-runtime.substrate"
 const val CLUSTER_SUBJECT = "cluster"
 const val CALLER_TOKENS = "agent-runtime.caller-tokens"
-const val CALLERS_SUBJECT = "callers"
 
 fun interface FlagSource {
     fun isOn(flag: String, subject: String): Boolean

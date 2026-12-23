@@ -8,7 +8,6 @@ import dev.kore.agentruntime.api.PlatformTokenCallers
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
-import dev.kore.agentruntime.flags.CALLERS_SUBJECT
 import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
@@ -38,8 +37,9 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
-private const val CALLERS_OFF = "The service cannot tell who calls, because the flag $CALLER_TOKENS is off. " +
-    "Ask the owner of agent-runtime to turn the flag on."
+private const val CALLERS_OFF = "The service cannot tell who calls, because its caller check is off. Ask the " +
+    "owner of agent-runtime to set agent-runtime.caller-tokens.issuer and jwk-set-uri, and to turn on the flag " +
+    "$CALLER_TOKENS."
 
 @Configuration(proxyBeanMethods = false)
 class AgentRuntimeConfiguration {
@@ -131,15 +131,16 @@ class AgentRuntimeConfiguration {
         @Value("\${agent-runtime.caller-tokens.issuer:}") issuer: String,
         @Value("\${agent-runtime.caller-tokens.jwk-set-uri:}") jwkSetUri: String,
     ): CallerResolver {
-        if (!flags.isOn(CALLER_TOKENS, CALLERS_SUBJECT)) return CallerResolver { throw CallerUnknown(CALLERS_OFF) }
+        if (issuer.isBlank() && jwkSetUri.isBlank()) return CallerResolver { throw CallerUnknown(CALLERS_OFF) }
         check(issuer.isNotBlank()) {
-            "The flag $CALLER_TOKENS is on and agent-runtime.caller-tokens.issuer is not set. " +
-                "Set it to the URL of the realm platform of Keycloak."
+            "agent-runtime.caller-tokens.issuer is not set. Set it to the URL of the realm platform of Keycloak."
         }
         check(jwkSetUri.isNotBlank()) {
-            "The flag $CALLER_TOKENS is on and agent-runtime.caller-tokens.jwk-set-uri is not set. " +
-                "Set it to the key set URL of the realm platform."
+            "agent-runtime.caller-tokens.jwk-set-uri is not set. Set it to the key set URL of the realm platform."
         }
-        return PlatformTokenCallers.of(issuer, jwkSetUri)
+        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri)
+        return CallerResolver { request ->
+            tokens.resolve(request).also { if (!flags.isOn(CALLER_TOKENS, it.id)) throw CallerUnknown(CALLERS_OFF) }
+        }
     }
 }

@@ -16,6 +16,7 @@ import java.net.InetSocketAddress
 import java.time.Instant
 import java.util.Date
 import java.util.UUID
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -58,7 +59,7 @@ private fun token(key: RSAKey = realmKey, change: JWTClaimsSet.Builder.() -> Uni
         .serialize()
 }
 
-private fun withRealm(flagOn: Boolean = true, keysStatus: Int = 200, check: Api.() -> Unit) {
+private fun withRealm(onlyFor: String? = null, keysStatus: Int = 200, check: Api.() -> Unit) {
     val keys = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     keys.createContext("/certs") { exchange ->
         val body = JWKSet(realmKey.toPublicJWK()).toString().toByteArray()
@@ -67,7 +68,7 @@ private fun withRealm(flagOn: Boolean = true, keysStatus: Int = 200, check: Api.
     }
     keys.start()
     try {
-        val flags = FlagSource { flag, _ -> flagOn && flag == CALLER_TOKENS }
+        val flags = FlagSource { flag, subject -> flag == CALLER_TOKENS && (onlyFor == null || subject == onlyFor) }
         val url = "http://127.0.0.1:${keys.address.port}/certs"
         withApi(callers = AgentRuntimeConfiguration().callerResolver(flags, ISSUER, url), check = check)
     } finally {
@@ -168,13 +169,12 @@ class AgentSandboxCallerTokenTest {
     }
 
     @Test
-    fun `with the flag off, a valid token is refused`() = withRealm(flagOn = false) {
-        send(token(), list()).refuses(
-            401,
-            "CALLER_UNKNOWN",
-            "The service cannot tell who calls, because the flag agent-runtime.caller-tokens is off. " +
-                "Ask the owner of agent-runtime to turn the flag on.",
-        )
+    fun `the flag admits one caller and refuses each other one`() = withRealm(onlyFor = "lane-writer") {
+        send(token(), list()).andExpect(status().isOk)
+
+        send(token { claim("azp", "judge") }, list())
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.message", containsString("its caller check is off")))
     }
 
     @Test
@@ -189,7 +189,7 @@ class AgentSandboxCallerTokenTest {
             )
         }
 
-    @ParameterizedTest(name = "with the flag on and no {0}, the service does not start")
+    @ParameterizedTest(name = "with one realm setting and no {0}, the service does not start")
     @ValueSource(strings = ["issuer", "jwk-set-uri"])
     fun missingSetting(setting: String) {
         val failure = assertThrows(IllegalStateException::class.java) {
