@@ -177,6 +177,21 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `the installer runs as the install step, which has its own time limit`() {
+        val steps = mutableListOf<String>()
+        val channel = object : ActorChannel {
+            override fun run(actor: String, command: String) = installed.also { steps += "command" }
+
+            override fun install(actor: String, command: String) = installed.also { steps += "install" }
+        }
+        val settings = AgentRuntimeSettings.Substrate(atespace = "trial-space")
+
+        SubstrateSandboxCluster(ate, settings, channel).create(spec("7"), "session-1", started)
+
+        assertEquals(listOf("install"), steps)
+    }
+
+    @Test
     fun `a start returns only after the installer ran`() {
         cluster.create(spec("7"), "session-1", started)
 

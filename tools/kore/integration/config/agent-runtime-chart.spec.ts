@@ -34,7 +34,7 @@ interface PodSpec {
   containers: { env: { name: string; value?: string }[] }[];
 }
 
-async function render(): Promise<Manifest[]> {
+async function render(...values: string[]): Promise<Manifest[]> {
   const root = await findRoot();
   const { stdout } = await run("helm", [
     "template",
@@ -42,6 +42,7 @@ async function render(): Promise<Manifest[]> {
     join(root, "apps/agent-runtime/charts/workload"),
     "--namespace",
     serviceNamespace,
+    ...values.flatMap((value) => ["--set", value]),
   ]);
   return parseAllDocuments(stdout)
     .map((document) => document.toJS() as Manifest | null)
@@ -112,6 +113,19 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
     name: "AGENT_RUNTIME_API_ENABLED",
     value: "false",
   });
+});
+
+test("the chart value substrate.installTimeoutSeconds sets the time limit of the Claude Code install", async () => {
+  const limit = async (...values: string[]) =>
+    only(
+      await render(...values),
+      "Deployment",
+    ).spec?.template?.spec.containers[0]?.env.find(
+      ({ name }) => name === "AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS",
+    )?.value;
+
+  expect(await limit()).toBe("270");
+  expect(await limit("substrate.installTimeoutSeconds=200")).toBe("200");
 });
 
 test("the ServiceAccount token is mounted into the service pod only", async () => {

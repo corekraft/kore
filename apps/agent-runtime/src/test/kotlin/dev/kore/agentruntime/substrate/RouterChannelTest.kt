@@ -137,6 +137,48 @@ class RouterChannelTest {
         assertTrue("raise agent-runtime.substrate.timeout-seconds" in failed.message.orEmpty(), failed.message)
     }
 
+    private val slowInstall = AgentRuntimeSettings.Substrate(timeoutSeconds = 1, installTimeoutSeconds = 10)
+
+    private fun answersAfter(millis: Long): FakeRouter {
+        val body = answer("200 OK", """{"stdout": "ok", "stderr": "", "exitCode": 0}""").toByteArray()
+        return FakeRouter(object : ByteArrayInputStream(body) {
+            private var waited = false
+
+            override fun read(): Int {
+                if (!waited) Thread.sleep(millis).also { waited = true }
+                return super.read()
+            }
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (!waited) Thread.sleep(millis).also { waited = true }
+                return super.read(buffer, offset, length)
+            }
+        })
+    }
+
+    @Test
+    fun `the install step waits for its own limit, longer than the limit of a command`() {
+        val slow = answersAfter(1500)
+        val channel = RouterChannel({ slow }, "router.invalid", slowInstall)
+
+        assertEquals(CommandResult("ok", "", 0), channel.install("sandbox-7", "install"))
+        assertEquals(10_000, slow.lastTimeout)
+
+        val command = RouterChannel({ answersAfter(1500) }, "router.invalid", slowInstall)
+        assertThrows(SubstrateFailed::class.java) { command.run("sandbox-7", "true") }
+    }
+
+    @Test
+    fun `an install over its limit names the setting of the install step`() {
+        val shortInstall = AgentRuntimeSettings.Substrate(installTimeoutSeconds = 1)
+        val channel = RouterChannel({ answersAfter(3000) }, "router.invalid", shortInstall)
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.install("sandbox-7", "install") }
+
+        val message = failed.message.orEmpty()
+        assertTrue("raise agent-runtime.substrate.install-timeout-seconds" in message, message)
+    }
+
     @Test
     fun `an answer over the limit, with a length or with none, or a chunked one is named`() {
         val long = " ".repeat(8 * 1024 * 1024 + 1)
