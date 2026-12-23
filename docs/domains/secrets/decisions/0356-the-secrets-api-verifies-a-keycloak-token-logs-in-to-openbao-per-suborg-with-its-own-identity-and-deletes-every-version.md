@@ -25,7 +25,7 @@ The secrets API takes an application value in a request body. It writes the valu
 2. **The caller.** The server verifies a token of the Keycloak realm `platform`: its signature, its issuer, its expiry and its own audience. The server's configuration holds a table. The table maps a verified group or client to exactly one suborg and to its read or write roles. The server refuses a token that matches no row, and a token that matches two rows.
 3. **The OpenBao login.** For each request the server logs in through OpenBao's Kubernetes auth. It presents its own projected ServiceAccount token, with the audience `openbao`, to the role `secrets-api-<suborg>`. The OpenBao token lives 60 seconds and carries no default policy.
 4. **The OpenBao policy.** A Secrets OpenTofu stack declares one role and one policy for each suborg in an input list. The policy allows create and update on `secret/data/<suborg>/*`. It allows read and list on the metadata of `<suborg>`, and delete below it. It allows no read of a value. Removing a suborg from the list removes its role.
-5. **The DELETE route.** `DELETE /v1/suborgs/<suborg>/secrets/<service>/<name>` removes every version of the secret. It needs the write role. It takes no value, and its answer names the secret only. It is not gated by the first-value facts, so that a removal never waits for them.
+5. **The DELETE route.** `DELETE /v1/suborgs/<suborg>/secrets/<service>/<name>` removes every version of the secret. It needs the write role. It takes no value, and its answer names the secret only. It waits for the same three first-value facts as a write. So a removal never runs without the restore proof.
 
 ## Why
 
@@ -48,6 +48,7 @@ The secrets API takes an application value in a request body. It writes the valu
 
   [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](0351-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md)
 
+- **Open for the owner: a stale delete.** DELETE names no version, because the decision names none. When the caller sends a delete again after a newer write, the delete removes that newer value. A version check, such as an `If-Match` header, would close this. It changes the contract, so the owner decides it.
 - Other products own parts of the wiring: the image build, the deploy wiring in the environment overlays, and the gates in the flag catalog. Those need requests to their owners. This record changes none of them.
 - A live proof on kore-nonprod also needs OpenBao's memory-only seal and the secret mount and Kubernetes auth method of the OpenTofu vault config. Neither is on main at the time of this record.
 - This record applies nothing and turns no flag on.
