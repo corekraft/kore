@@ -135,10 +135,11 @@ class CommandSignInTest {
     @Test
     fun `the log names why a sign-out and a check in the sandbox failed`(output: CapturedOutput) {
         signOutExit = 1
-        val service = service()
-        service.stop(service.started())
+        val failing = service()
+        failing.stop(failing.started())
         checkExit = 127
-        service.stop(service.started())
+        val unknowing = service()
+        unknowing.stop(unknowing.started())
 
         assertTrue("The sign-out in the agent sandbox 7 ended with exit code 1." in output.out, output.out)
         val unchecked = "The check for a sign-in in the agent sandbox 7 ended with exit code 127."
