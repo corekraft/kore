@@ -6,7 +6,10 @@ import dev.kore.bff.cockpit.slugShape
 import java.time.OffsetDateTime
 import tools.jackson.databind.JsonNode
 
-data class RegistrationRefusal(val pointer: String, val rule: String)
+data class RegistrationRefusal(
+    val pointer: String,
+    val rule: String,
+)
 
 internal val REGISTRATION_FIELDS = setOf("schemaVersion", "kind", "product", "observedAt")
 private const val REGISTRATION_KIND = "lane"
@@ -49,32 +52,57 @@ object RegistrationCheck {
         }
     }
 
-    private fun textRefusals(node: JsonNode, pointer: String): List<RegistrationRefusal> =
+    private fun textRefusals(
+        node: JsonNode,
+        pointer: String,
+    ): List<RegistrationRefusal> =
         when {
-            node.isString ->
+            node.isString -> {
                 listOfNotNull(textRule(node.asString())?.let { RegistrationRefusal(pointer, it) })
-            node.isObject ->
+            }
+
+            node.isObject -> {
                 node.properties().flatMap { property ->
-                    val holder = listOfNotNull(
-                        textRule(property.key)?.let { RegistrationRefusal(pointer, it) }
-                    )
+                    val holder =
+                        listOfNotNull(
+                            textRule(property.key)?.let { RegistrationRefusal(pointer, it) }
+                        )
                     val child = pointer + "/" + escapePointerToken(property.key)
                     holder + textRefusals(property.value, child)
                 }
-            node.isArray ->
+            }
+
+            node.isArray -> {
                 node.mapIndexed { index, child -> textRefusals(child, "$pointer/$index") }.flatten()
-            else -> emptyList()
+            }
+
+            else -> {
+                emptyList()
+            }
         }
 
     private fun textRule(text: String): String? =
         when {
-            text.any { it.code < FIRST_PRINTABLE_CHARACTER } -> "no-control-character"
-            containsRedaction(text) -> "no-secret-in-report"
-            jwtShape.containsMatchIn(text) || tokenPrefixes.any { text.contains(it) } ->
+            text.any { it.code < FIRST_PRINTABLE_CHARACTER } -> {
+                "no-control-character"
+            }
+
+            containsRedaction(text) -> {
+                "no-secret-in-report"
+            }
+
+            jwtShape.containsMatchIn(text) || tokenPrefixes.any { text.contains(it) } -> {
                 "no-token-in-report"
+            }
+
             emailShape.containsMatchIn(text) ||
                 ipv4Shape.containsMatchIn(text) ||
-                ipv6Shape.containsMatchIn(text) -> "no-address-or-email-in-report"
-            else -> null
+                ipv6Shape.containsMatchIn(text) -> {
+                "no-address-or-email-in-report"
+            }
+
+            else -> {
+                null
+            }
         }
 }
