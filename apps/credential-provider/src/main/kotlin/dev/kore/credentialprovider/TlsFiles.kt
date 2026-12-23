@@ -12,6 +12,7 @@ import java.security.KeyStore
 import java.security.Principal
 import java.security.PrivateKey
 import java.security.Security
+import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.security.spec.InvalidKeySpecException
 import java.security.spec.PKCS8EncodedKeySpec
@@ -89,7 +90,19 @@ internal class BundleKeyManager(bundle: Path, writeLine: (String) -> Unit) : X50
     override fun getPrivateKey(alias: String?): PrivateKey = current.get().key
 }
 
-internal class ClientCaTrustManager(caFile: Path, writeLine: (String) -> Unit) : X509ExtendedTrustManager() {
+private inline fun refusedWith(writeLine: (String) -> Unit, check: () -> Unit) {
+    try {
+        check()
+    } catch (refusal: CertificateException) {
+        writeLine(
+            "A client certificate was refused by the client CA: ${refusal.javaClass.simpleName}. " +
+                "Check that the client certificate is signed by the CA in ${ProviderSettings.CLIENT_CA} and has not expired.",
+        )
+        throw refusal
+    }
+}
+
+internal class ClientCaTrustManager(caFile: Path, private val writeLine: (String) -> Unit) : X509ExtendedTrustManager() {
     private val current = CurrentFile(
         caFile,
         ProviderSettings.CLIENT_CA,
@@ -99,13 +112,13 @@ internal class ClientCaTrustManager(caFile: Path, writeLine: (String) -> Unit) :
     )
 
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
-        current.get().checkClientTrusted(chain, authType, socket)
+        refusedWith(writeLine) { current.get().checkClientTrusted(chain, authType, socket) }
 
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) =
-        current.get().checkClientTrusted(chain, authType, engine)
+        refusedWith(writeLine) { current.get().checkClientTrusted(chain, authType, engine) }
 
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) =
-        current.get().checkClientTrusted(chain, authType)
+        refusedWith(writeLine) { current.get().checkClientTrusted(chain, authType) }
 
     override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
         current.get().checkServerTrusted(chain, authType, socket)

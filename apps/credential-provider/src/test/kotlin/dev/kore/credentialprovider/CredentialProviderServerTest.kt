@@ -60,6 +60,25 @@ class CredentialProviderServerTest {
     }
 
     @Test
+    fun `writes one line for a client certificate that the client CA refuses, and the line holds no certificate`() {
+        val pki = TestPki(dir)
+        val other = TestPki(Files.createDirectory(dir.resolve("other-ca-for-line")))
+        val foreign = other.clientCredentials(CLIENT_IDENTITY)
+        val lines = mutableListOf<String>()
+
+        assertThrows(StatusRuntimeException::class.java) {
+            withFetch(pki, FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))), storeHolding(freshSecret()), foreign, lines) {
+                it.fetchSecret(request("alpha"))
+            }
+        }
+
+        val refusals = lines.filter { it.startsWith("A client certificate was refused") }
+        assertTrue(refusals.isNotEmpty(), lines.toString())
+        assertEquals(1, refusals.toSet().size, lines.toString())
+        assertFalse(refusals.any { it.contains("CERTIFICATE") }, lines.toString())
+    }
+
+    @Test
     fun `gives PERMISSION_DENIED to a refused fetch`() {
         val pki = TestPki(dir)
         val right = pki.clientCredentials(CLIENT_IDENTITY)
