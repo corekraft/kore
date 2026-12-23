@@ -97,8 +97,12 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     and also the copy on a node.
 
     The `record` mode adds a snapshot and never changes an entry. The `verify`
-    mode fails on each difference. A person starts each run from a suspended
-    CronJob, directly after the writes close. A run by the service is a
+    mode fails on each difference.
+
+    A person starts each run from a suspended
+    CronJob. `record` runs directly after the golden build, while the writes
+    are open. `verify` runs after the writes close. When `verify` does not
+    pass, no sandbox starts. A run by the service is a
     condition before a second agent sandbox, because it needs the reader key
     beside `agent-runtime`.
 

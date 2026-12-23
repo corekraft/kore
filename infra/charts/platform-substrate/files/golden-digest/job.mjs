@@ -3,7 +3,7 @@ import { digestRun } from "./record.mjs";
 import { openStore } from "./store.mjs";
 
 const api =
-  "Set goldenDigest.apiServerCidrs in the values of kore-agent-substrate to the addresses that `kubectl get service kubernetes -n default` and `kubectl get endpointslices -n default` show.";
+  "Set goldenDigest.apiServerCidrs in the values of kore-agent-substrate to the addresses that `kubectl get service kubernetes -n default` and `kubectl get endpointslices -n default` show, each with /32.";
 const storePod = "Check that the pod of ate-golden-store is ready.";
 
 const reach = (fetch, what, action) => async (url, init) => {

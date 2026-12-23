@@ -63,7 +63,7 @@ test("says what to do when the record in the ConfigMap is not JSON", async () =>
     answer(configMap({ "digests.json": "edited by hand" })),
   );
   await expect(opened.read()).rejects.toThrow(
-    "The key digests.json of the ConfigMap setup/golden-snapshot-digests is not valid JSON. Nothing was written. Find out who changed it. To record again, close the writes of the store, build the golden snapshot again, remove the key and run record.",
+    "The key digests.json of the ConfigMap setup/golden-snapshot-digests is not valid JSON. Nothing was written. Find out who changed it. To record again, remove the key, open the writes of the store, build the golden snapshot again, run record, close the writes and run verify.",
   );
 });
 

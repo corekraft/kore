@@ -29,7 +29,7 @@ export function openLedger({ api, token, namespace, name, fetch }) {
       return JSON.parse(text);
     } catch (error) {
       throw new Error(
-        `The key ${dataKey} of ${where} is not valid JSON. Nothing was written. Find out who changed it. To record again, close the writes of the store, build the golden snapshot again, remove the key and run record.`,
+        `The key ${dataKey} of ${where} is not valid JSON. Nothing was written. Find out who changed it. To record again, remove the key, open the writes of the store, build the golden snapshot again, run record, close the writes and run verify.`,
         { cause: error },
       );
     }
