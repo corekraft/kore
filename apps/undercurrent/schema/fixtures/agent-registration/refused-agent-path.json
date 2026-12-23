@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kind": "agent",
+  "role": "builder",
+  "lane": "/home/agent/lane",
+  "product": "undercurrent",
+  "workItem": {
+    "link": "https://github.com/corekraft/kore/issues/6803",
+    "capability": "undercurrent/product-card"
+  }
+}
