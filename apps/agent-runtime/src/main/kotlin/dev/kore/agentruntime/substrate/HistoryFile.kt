@@ -29,7 +29,7 @@ class HistoryFile(private val file: Path) : HistoryStore {
     }
 
     override fun load(): History {
-        if (!Files.exists(file)) return History()
+        if (Files.notExists(file)) return History()
         return try {
             json.readValue<History>(Files.readString(file))
         } catch (unparsed: JacksonException) {
@@ -42,6 +42,12 @@ class HistoryFile(private val file: Path) : HistoryStore {
                 unparsed.originalMessage,
             )
             History()
+        } catch (unreadable: IOException) {
+            throw IllegalStateException(
+                "The history file $file cannot be read, so the service does not start. Make the file and the " +
+                    "directory of agent-runtime.substrate.records readable, and start the service again.",
+                unreadable,
+            )
         }
     }
 
