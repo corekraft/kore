@@ -14,7 +14,7 @@ Refines:
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
 - [docs(agent-runtime): record the exception for the Substrate signing keys that a Job makes in kore-nonprod](https://github.com/corekraft/kore/pull/8542).
   Its record says what the egress gateway can decrypt.
-- [docs(agent-runtime): record the one exception for the owner's Claude sign-in inside an agent sandbox](https://github.com/corekraft/kore/pull/8498).
+- [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
   GitHub leaves its list of hosts.
 
 ## Context
@@ -23,9 +23,9 @@ The Substrate record is
 [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
 It keeps the choice between the gVisor class and the microVM class open. The first sign-in of the owner needs one class.
 
-One marked agent sandbox can hold that sign-in. A separate record permits it:
-[docs(agent-runtime): record the one exception for the owner's Claude sign-in inside an agent sandbox](https://github.com/corekraft/kore/pull/8498).
-It is not on `main` yet. Owner-main decided the points below on 2026-12-23.
+One marked agent sandbox can hold that sign-in.
+[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
+permits it. Owner-main decided the points below on 2026-12-23.
 
 ## Decision
 
@@ -50,10 +50,10 @@ reaches the other workloads and the Secrets of kore-nonprod.
 
 ### Conditions of the first sign-in
 
-Each condition holds before the first sign-in. These conditions add to the
-conditions and the output limits of
-[docs(agent-runtime): record the one exception for the owner's Claude sign-in inside an agent sandbox](https://github.com/corekraft/kore/pull/8498).
-All of them must hold.
+Each condition holds before the first sign-in. All of them must hold. They add
+to the conditions and the output limits of the record that follows:
+
+- [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
 
 1. The agent sandbox runs as a non-root user. It has no privilege, no host path
    and no added capability. A spec or the rendered list shows each of these. The
@@ -140,7 +140,7 @@ command in each agent sandbox through the router. So a template gives it little
 more. The fixed list keeps the way out closed.
 
 Before the second lane, a filter in front of the Substrate API passes to
-agent-runtime only the calls for agent sandboxes that it makes. That filter blocks the second lane.
+agent-runtime only the calls for agent sandboxes that it makes. No second lane starts before this filter is in place.
 
 ### The golden snapshot
 
@@ -173,7 +173,8 @@ a path of the store, `*` also matches `/`, so the path names the atespace.
 A Job that can only create a Secret makes their keys. This record gives no
 exception to
 [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md)
-for these keys. A separate record names that exception.
+for these keys. A separate record names that exception. That record is not
+written yet. No install makes these keys before it is on `main`.
 
 A local test of SeaweedFS 4.58 on 2026-12-23 examined the second identity. It
 reads the golden tags of its atespace. It reads no actor snapshot and writes
