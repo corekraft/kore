@@ -3,10 +3,11 @@ set -euo pipefail
 image=${1:?"Usage: bash apps/agent-runtime/image/check.sh <image> <commit of corekraft/kore that built it>"}
 commit=${2:?"Usage: bash apps/agent-runtime/image/check.sh <image> <commit of corekraft/kore that built it>"}
 here=$(dirname "$(readlink -f "$0")")
+root=$(git -C "$here" rev-parse --show-toplevel)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/source" "$work/scan"
-git -C "$here" archive --format=tar "$commit:" | tar -x -C "$work/source"
+git -C "$root" archive --format=tar "$commit" | tar -x -C "$work/source"
 chmod -R a+rX "$work"
 
 docker run --rm --network none -v "$work/source:/source:ro" -v "$here/check_tools.py:/check_tools.py:ro" "$image" sh -ec '
