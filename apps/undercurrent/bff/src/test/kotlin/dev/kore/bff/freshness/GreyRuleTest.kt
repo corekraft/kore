@@ -48,6 +48,12 @@ class GreyRuleTest :
                 verdictOf(healthyAgo(10), healthyAgo(120)) shouldBe Verdict.GREY
             }
 
+            it("shows grey, never green, for a healthy report dated after the clock") {
+                val futureReport = Report(now.plus(Duration.ofMinutes(5)), ReportedState.HEALTHY)
+
+                verdictOf(futureReport) shouldBe Verdict.GREY
+            }
+
             it("shows grey for a late bad report, because a late report says nothing fresh") {
                 verdictOf(badAgo(120)) shouldBe Verdict.GREY
             }
