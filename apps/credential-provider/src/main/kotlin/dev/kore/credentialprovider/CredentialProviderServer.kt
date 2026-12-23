@@ -14,6 +14,7 @@ import io.grpc.stub.StreamObserver
 import substrate.credprovider.v1.CredentialProviderGrpc
 import substrate.credprovider.v1.FetchSecretRequest
 import substrate.credprovider.v1.FetchSecretResponse
+import java.io.IOException
 import java.nio.file.Path
 import java.security.cert.X509Certificate
 import java.time.Clock
@@ -51,22 +52,29 @@ fun startIfEnabled(
     val bundle = settings.bundlePath!!
     val clientCa = settings.clientCaPath!!
     checkTlsFile(ProviderSettings.TLS_BUNDLE, bundle, "a PEM file that holds the server certificate and its key") {
-        BundleKeyManager(bundle).getCertificateChain(null)
-        BundleKeyManager(bundle).getPrivateKey(null)
+        BundleKeyManager(bundle, writeLine).getCertificateChain(null)
+        BundleKeyManager(bundle, writeLine).getPrivateKey(null)
     }
     checkTlsFile(ProviderSettings.CLIENT_CA, clientCa, "a PEM file of the CA that signs client certificates") {
-        ClientCaTrustManager(clientCa).acceptedIssuers
+        ClientCaTrustManager(clientCa, writeLine).acceptedIssuers
     }
     val provider = CredentialProvider(grants, store, settings.atespace, Clock.systemUTC(), writeLine)
     val service = ServerInterceptors.intercept(
         CredentialProviderService(provider, writeLine),
         ClientIdentityInterceptor(settings.clientSpiffeId, writeLine),
     )
-    val server = NettyServerBuilder.forPort(settings.port)
-        .sslContext(serverSslContext(bundle, clientCa))
-        .addService(service)
-        .build()
-        .start()
+    val server = try {
+        NettyServerBuilder.forPort(settings.port)
+            .sslContext(serverSslContext(bundle, clientCa, writeLine))
+            .addService(service)
+            .build()
+            .start()
+    } catch (bind: IOException) {
+        throw IllegalStateException(
+            "${ProviderSettings.PORT} is ${settings.port}, which cannot be bound: ${bind.message}. Set it to a free port.",
+            bind,
+        )
+    }
     return RunningServer(server)
 }
 
@@ -93,8 +101,9 @@ internal class CredentialProviderService(
                 .get(FETCH_LIMIT_MILLIS, TimeUnit.MILLISECONDS)
         } catch (limit: TimeoutException) {
             writeLine(
-                "credential fetch: the fetch did not finish within $FETCH_LIMIT_MILLIS milliseconds, " +
-                    "so the caller got no value. Check that Grants and OpenBao answer in time.",
+                "credential fetch of ${request.uri} for ${request.actorSpiffeId} did not finish within " +
+                    "$FETCH_LIMIT_MILLIS milliseconds, so the caller got no value. A decision line of this fetch " +
+                    "that follows reached no caller. Check that Grants and OpenBao answer in time.",
             )
             null
         } catch (failed: ExecutionException) {

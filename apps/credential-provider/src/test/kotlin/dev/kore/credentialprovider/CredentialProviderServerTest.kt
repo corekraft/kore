@@ -15,8 +15,11 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import substrate.credprovider.v1.CredentialProviderGrpc
 import substrate.credprovider.v1.FetchSecretRequest
+import substrate.credprovider.v1.FetchSecretResponse
+import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.time.Instant
 import java.security.PrivateKey
@@ -143,7 +146,7 @@ class CredentialProviderServerTest {
         val env = serverEnv(pki) + (ProviderSettings.TLS_BUNDLE to dir.resolve("no-such-bundle.pem").toString())
 
         val failure = assertThrows(IllegalStateException::class.java) {
-            startIfEnabled(ProviderSettings.from(env), FakeGrants(), FakeStore()) {}
+            startIfEnabled(settingsOf(env), FakeGrants(), FakeStore()) {}
         }
 
         assertTrue(failure.message!!.contains(ProviderSettings.TLS_BUNDLE), failure.message)
@@ -156,10 +159,67 @@ class CredentialProviderServerTest {
         val env = serverEnv(pki) + (ProviderSettings.CLIENT_CA to emptyCa.toString())
 
         val failure = assertThrows(IllegalStateException::class.java) {
-            startIfEnabled(ProviderSettings.from(env), FakeGrants(), FakeStore()) {}
+            startIfEnabled(settingsOf(env), FakeGrants(), FakeStore()) {}
         }
 
         assertTrue(failure.message!!.contains(ProviderSettings.CLIENT_CA), failure.message)
+    }
+
+    @Test
+    fun `refuses to start on a port that is in use, and names the setting`() {
+        val pki = TestPki(dir)
+
+        ServerSocket(0).use { taken ->
+            val env = serverEnv(pki) + (ProviderSettings.PORT to taken.localPort.toString())
+            val failure = assertThrows(IllegalStateException::class.java) {
+                startIfEnabled(ProviderSettings.from(env), FakeGrants(), FakeStore()) {}
+            }
+
+            assertTrue(failure.message!!.contains(ProviderSettings.PORT), failure.message)
+        }
+    }
+
+    @Test
+    fun `refuses a client that offers only TLS 1.2`() {
+        val pki = TestPki(dir)
+        val right = pki.clientCredentials(CLIENT_IDENTITY)
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), FakeGrants(), FakeStore()) {}!!
+        val builder = GrpcSslContexts.forClient().trustManager(pki.caCert).protocols("TLSv1.2")
+        builder.keyManager(right.first, *right.second)
+        val channel = NettyChannelBuilder.forAddress("localhost", running.port).sslContext(builder.build()).build()
+
+        try {
+            val error = assertThrows(StatusRuntimeException::class.java) {
+                CredentialProviderGrpc.newBlockingStub(channel).fetchSecret(request("alpha"))
+            }
+
+            assertNotEquals(Status.Code.OK, error.status.code)
+        } finally {
+            channel.shutdownNow()
+            running.close()
+        }
+    }
+
+    @Test
+    fun `reads the client CA file again for new connections`() {
+        val pki = TestPki(dir)
+        val other = TestPki(Files.createDirectory(dir.resolve("rotated")))
+        val oldClient = pki.clientCredentials(CLIENT_IDENTITY)
+        val newClient = other.clientCredentials(CLIENT_IDENTITY)
+        val secret = freshSecret()
+        val grants = FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600)))
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), grants, storeHolding(secret)) {}!!
+
+        try {
+            assertEquals(secret, fetchOn(running.port, pki, oldClient).opaqueBytes.toStringUtf8())
+
+            Files.copy(other.caFile, pki.caFile, StandardCopyOption.REPLACE_EXISTING)
+
+            assertEquals(secret, fetchOn(running.port, pki, newClient).opaqueBytes.toStringUtf8())
+            assertThrows(StatusRuntimeException::class.java) { fetchOn(running.port, pki, oldClient) }
+        } finally {
+            running.close()
+        }
     }
 
     @Test
@@ -186,7 +246,6 @@ class CredentialProviderServerTest {
 
     private fun serverEnv(pki: TestPki, enabled: String = "true") = mapOf(
         "KORE_CREDENTIAL_PROVIDER_ENABLED" to enabled,
-        "KORE_CREDENTIAL_PROVIDER_PORT" to "0",
         "KORE_CREDENTIAL_PROVIDER_TLS_BUNDLE" to pki.bundle.toString(),
         "KORE_CREDENTIAL_PROVIDER_CLIENT_CA" to pki.caFile.toString(),
         "KORE_CREDENTIAL_PROVIDER_ATESPACE" to ATESPACE,
@@ -203,13 +262,24 @@ class CredentialProviderServerTest {
         lines: MutableList<String> = mutableListOf(),
         block: (CredentialProviderGrpc.CredentialProviderBlockingStub) -> T,
     ): T {
-        val running = startIfEnabled(ProviderSettings.from(serverEnv(pki)), grants, store) { lines.add(it) }!!
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), grants, store) { lines.add(it) }!!
         val channel = channel(running.port, pki, client)
         try {
             return block(CredentialProviderGrpc.newBlockingStub(channel))
         } finally {
             channel.shutdownNow()
             running.close()
+        }
+    }
+
+    private fun settingsOf(env: Map<String, String>): ProviderSettings = ProviderSettings.from(env).copy(port = 0)
+
+    private fun fetchOn(port: Int, pki: TestPki, client: Pair<PrivateKey, Array<X509Certificate>>): FetchSecretResponse {
+        val channel = channel(port, pki, client)
+        try {
+            return CredentialProviderGrpc.newBlockingStub(channel).fetchSecret(request("alpha"))
+        } finally {
+            channel.shutdownNow()
         }
     }
 

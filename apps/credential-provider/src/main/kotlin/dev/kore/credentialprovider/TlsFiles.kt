@@ -30,29 +30,49 @@ import javax.net.ssl.X509ExtendedTrustManager
 private val PEM_BLOCK = Regex("-----BEGIN ([A-Z ]+)-----([A-Za-z0-9+/=\\s]+?)-----END \\1-----")
 private const val SERVER_ALIAS = "credential-provider"
 
-internal fun serverSslContext(bundle: Path, clientCa: Path): SslContext =
+internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext =
     GrpcSslContexts.configure(
-        SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle)))
-            .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa)))
+        SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle, writeLine)))
+            .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa, writeLine)))
             .clientAuth(ClientAuth.REQUIRE)
             .protocols("TLSv1.3"),
     ).build()
 
-internal class CurrentFile<T>(private val path: Path, private val load: (String) -> T) {
+internal class CurrentFile<T>(
+    private val path: Path,
+    private val variable: String,
+    private val whatItHolds: String,
+    private val writeLine: (String) -> Unit,
+    private val load: (String) -> T,
+) {
     private var loaded: Pair<String, T>? = null
 
     @Synchronized
     fun get(): T {
-        val text = Files.readString(path)
-        loaded?.let { if (it.first == text) return it.second }
-        val value = load(text)
-        loaded = text to value
-        return value
+        try {
+            val text = Files.readString(path)
+            loaded?.let { if (it.first == text) return it.second }
+            val value = load(text)
+            loaded = text to value
+            return value
+        } catch (failure: Exception) {
+            writeLine(
+                "$variable names \"$path\", which cannot be used for a new connection: ${failure.message}. " +
+                    "Set $variable to $whatItHolds.",
+            )
+            throw failure
+        }
     }
 }
 
-internal class BundleKeyManager(bundle: Path) : X509ExtendedKeyManager() {
-    private val current = CurrentFile(bundle, ::identityOf)
+internal class BundleKeyManager(bundle: Path, writeLine: (String) -> Unit) : X509ExtendedKeyManager() {
+    private val current = CurrentFile(
+        bundle,
+        ProviderSettings.TLS_BUNDLE,
+        "a PEM file that holds the server certificate and its key",
+        writeLine,
+        ::identityOf,
+    )
 
     override fun getClientAliases(keyType: String?, issuers: Array<Principal>?): Array<String>? = null
 
@@ -71,8 +91,14 @@ internal class BundleKeyManager(bundle: Path) : X509ExtendedKeyManager() {
     override fun getPrivateKey(alias: String?): PrivateKey = current.get().key
 }
 
-internal class ClientCaTrustManager(caFile: Path) : X509ExtendedTrustManager() {
-    private val current = CurrentFile(caFile, ::trustManagerOf)
+internal class ClientCaTrustManager(caFile: Path, writeLine: (String) -> Unit) : X509ExtendedTrustManager() {
+    private val current = CurrentFile(
+        caFile,
+        ProviderSettings.CLIENT_CA,
+        "a PEM file of the CA that signs client certificates",
+        writeLine,
+        ::trustManagerOf,
+    )
 
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
         current.get().checkClientTrusted(chain, authType, socket)
