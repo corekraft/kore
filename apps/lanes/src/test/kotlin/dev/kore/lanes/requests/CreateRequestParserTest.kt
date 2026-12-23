@@ -38,6 +38,28 @@ class CreateRequestParserTest {
         assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "example.test/i/1")) }.error.message).contains("source link")
     }
 
+    @Test
+    fun `refuses a source link with a user name or password, a token, or a home path, and accepts a commit link`() {
+        val token = listOf("ghp", "a".repeat(24)).joinToString("_")
+
+        assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "https://user:secret@example.test/i/1")) }.error.message)
+            .contains("no credentials")
+        assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "https://example.test/$token")) }.error.message)
+            .contains("token-shape")
+        assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "file:///home/agent/i.md")) }.error.message)
+            .contains("private-path")
+        val commit = "https://github.com/corekraft/kore/commit/" + "0123456789abcdef".repeat(3)
+        assertThat(parseCreateRequest(body(sourceLink = commit)).sourceLink).isEqualTo(commit)
+    }
+
+    @Test
+    fun `refuses a product filter that is not a slug, and a state that no request holds, and accepts none`() {
+        assertThrows<RequestRefused> { checkRequestFilter(product = "Alpha Beta", state = null) }
+        assertThrows<RequestRefused> { checkRequestFilter(product = null, state = "shipped") }
+        checkRequestFilter(product = null, state = null)
+        checkRequestFilter(product = "lanes", state = "closed")
+    }
+
     private fun body(title: String = "An idea", product: String = "lanes", sourceLink: String = "https://example.test/i/1") =
         """{"title":"$title","product":"$product","sourceLink":"$sourceLink"}"""
 }

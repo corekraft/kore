@@ -49,10 +49,16 @@ fun parseCreateRequest(body: String?): CreateRequestDraft {
         )
     }
     val sourceLink = node.textOf("sourceLink")
-    if (sourceLink == null || !hasScheme(sourceLink)) {
+    if (sourceLink == null || !isPlainLink(sourceLink)) {
         badRequest(
-            "The source link is not a URI with a scheme.",
-            "Send the request again with a full source link such as `https://...`.",
+            "The source link is not a URI with a scheme and no credentials.",
+            "Send the request again with a full source link such as `https://...`, without user name or password.",
+        )
+    }
+    refusal(sourceLink.replace(commitHash, ""))?.let {
+        badRequest(
+            "The source link holds a $it, which Lanes does not store.",
+            "Send the request again with a link that holds no token and no path of a home folder.",
         )
     }
     return CreateRequestDraft(title, product, sourceLink)
@@ -75,9 +81,12 @@ fun checkRequestFilter(product: String?, state: String?) {
 
 private fun JsonNode.textOf(field: String): String? = get(field)?.takeIf { it.isString }?.asString()
 
-private fun hasScheme(sourceLink: String): Boolean =
+private val commitHash = Regex("[0-9a-fA-F]{32,}")
+
+private fun isPlainLink(sourceLink: String): Boolean =
     try {
-        URI(sourceLink).scheme != null
+        val uri = URI(sourceLink)
+        uri.scheme != null && uri.userInfo == null
     } catch (failure: URISyntaxException) {
         false
     }
