@@ -18,7 +18,7 @@ Refines:
 
 ## Context
 
-A marked agent sandbox is an agent sandbox with the mark for sign-in. The owner signs in to Claude Code in it. So one credential is inside it, as the record of that exception permits. The second item under "Refines:" names it.
+A marked agent sandbox is an agent sandbox with the mark for sign-in. The owner signs in to Claude Code in it. So one credential is inside it, as [the recorded exception for the Claude sign-in of the owner](https://github.com/corekraft/kore/pull/8498) permits.
 
 No agent client runs a command in such a sandbox. It gets its work by [a call that takes only the number of a ticket](https://github.com/corekraft/kore/issues/8519). The work must still come out.
 
@@ -81,9 +81,11 @@ The script stops for each of these, and a test shows each one:
 - a deletion of a file that does not exist
 - a path outside the tree.
 
-### The sign-in exception
+### What this record changes in the two records
 
-The second record under "Refines:" lists GitHub as an allowed destination. It is in an open pull request. This record removes GitHub for a marked agent sandbox. The other conditions of that exception stay.
+[The record that adopts Agent Substrate](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md) says that the egress gateway adds a credential to a request of a sandbox. For GitHub and a marked agent sandbox, that does not apply. The gateway adds no credential of GitHub. The sandbox reaches no host of GitHub. agent-runtime does that work itself, as one more part of the one API.
+
+Also, [the recorded exception for the Claude sign-in of the owner](https://github.com/corekraft/kore/pull/8498) lists GitHub as an allowed destination. That record is in an open pull request. This record removes GitHub for a marked agent sandbox. Its other conditions stay.
 
 ## Why the Git Data API can hold the commit
 
