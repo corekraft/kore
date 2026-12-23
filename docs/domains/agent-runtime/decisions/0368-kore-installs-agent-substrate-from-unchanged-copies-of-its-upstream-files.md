@@ -100,6 +100,7 @@ The certificate signer chart came first. It edits one template, and its
   pods and services of the cluster have private addresses.
 - The gateway reads the address of its node from the pod status. An environment
   gives each other address of a node in `egress.nodeRanges`.
+- The gateway starts only when the address of its node is an IPv4 address.
 - A listed host is still a way out for data. The list limits where a sandbox
   sends data, not what it sends.
 - `atunnel` keeps the old policy of an actor while `atelet` does not answer. To

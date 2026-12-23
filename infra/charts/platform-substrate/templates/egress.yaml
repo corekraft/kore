@@ -122,6 +122,12 @@
 {{- end }}
 {{- $_ := set $pod "volumes" $volumes }}
 {{- include "substrate.pin" (dict "pod" $pod "workload" $name "values" $.Values) }}
+{{- range $proxy := $pod.containers }}
+{{- if eq $proxy.name "envoy" }}
+{{- $check := dict "name" "node-address" "image" $proxy.image "command" (list "sh" "-c" $patch.nodeAddressCheck) "env" $proxy.env "resources" $proxy.resources "securityContext" $proxy.securityContext }}
+{{- $_ := set $pod "initContainers" (list $check) }}
+{{- end }}
+{{- end }}
 {{- $metadata := $object.spec.template.metadata }}
 {{- $_ := set $metadata "annotations" (merge (dict "checksum/config" (sha256sum $config)) (default dict $metadata.annotations)) }}
 ---

@@ -19,6 +19,7 @@ export const approvedHosts = [
 export interface Container {
   name: string;
   image: string;
+  command?: string[];
   args?: string[];
   env?: unknown[];
   resources?: unknown;

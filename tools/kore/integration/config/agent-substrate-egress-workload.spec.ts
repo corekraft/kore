@@ -67,6 +67,13 @@ test("runs Envoy and the policy server from approved images pinned by digest, wi
   const running = await containers();
   expect(running.map(({ name, resources }) => ({ name, resources }))).toEqual([
     {
+      name: "node-address",
+      resources: {
+        requests: { cpu: "100m", memory: "512Mi" },
+        limits: { cpu: "1", memory: "512Mi" },
+      },
+    },
+    {
       name: "envoy",
       resources: {
         requests: { cpu: "100m", memory: "512Mi" },
@@ -96,7 +103,7 @@ test("runs each container of the gateway as a user that is not root, with no cap
       dropped: securityContext!.capabilities!.drop,
     })),
   ).toEqual(
-    ["envoy", "ext-proc"].map((name) => ({
+    ["node-address", "envoy", "ext-proc"].map((name) => ({
       name,
       escalation: false,
       nonRoot: true,

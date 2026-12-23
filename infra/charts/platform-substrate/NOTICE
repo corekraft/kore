@@ -69,8 +69,9 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    egress.hosts, which is empty by default, and dials that name on port 443. It resolves over IPv4 only,
    refuses the ranges of the patch and of egress.nodeRanges, and refuses the address of its own
    node, which the pod reads from status.hostIP. The Envoy configuration is an argument of the pod,
-   so that the kubelet can put this address into it. With no address, Envoy does not start. Each refusal has its own chain, so
-   Envoy counts it by its reason. No access log holds a destination, and the policy server logs
+   so that the kubelet can put this address into it. The init container node-address runs first and
+   stops the pod unless this address is an IPv4 address, so no rule matches nothing. Each refusal has
+   its own chain, so Envoy counts it by its reason. No access log holds a destination, and the policy server logs
    only errors. From the Secret actor-id-ca-pool it mounts only the entry ca.crt. Each container
    runs as a user that is not root and has a CPU limit, and a change of the Envoy configuration
    restarts the pod. Reason: a sandbox reaches only the hosts of a list in git, and no part of Kore reads its traffic.
