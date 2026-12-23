@@ -192,6 +192,9 @@ This command must then show false:
 
     grep '"agent-substrate"' infra/environments/<environment>/environment.yaml
 
+If the flag is on in the main branch, also merge a pull request that turns it off there. If you do
+not, a later `kore platform up` from another checkout installs the release again.
+
 Then remove the release:
 
     kore platform uninstall kore-agent-substrate --environment <environment> --yes
