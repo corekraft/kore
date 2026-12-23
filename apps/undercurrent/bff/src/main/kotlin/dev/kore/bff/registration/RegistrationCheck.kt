@@ -11,6 +11,7 @@ data class RegistrationRefusal(val pointer: String, val rule: String)
 internal val REGISTRATION_FIELDS = setOf("schemaVersion", "kind", "product", "observedAt")
 private const val REGISTRATION_KIND = "lane"
 private const val SCHEMA_VERSION_MAX = 1000
+private const val FIRST_PRINTABLE_CHARACTER = 0x20
 
 private val emailShape = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 private val ipv4Shape = Regex("""\b\d{1,3}(?:\.\d{1,3}){3}\b""")
@@ -67,7 +68,7 @@ object RegistrationCheck {
 
     private fun textRule(text: String): String? =
         when {
-            text.any { it.code < 0x20 } -> "no-control-character"
+            text.any { it.code < FIRST_PRINTABLE_CHARACTER } -> "no-control-character"
             containsRedaction(text) -> "no-secret-in-report"
             jwtShape.containsMatchIn(text) || tokenPrefixes.any { text.contains(it) } ->
                 "no-token-in-report"
