@@ -84,6 +84,10 @@ function summaryOf(result: StepRun): string {
   return readFileSync(join(result.root, "summary"), "utf8");
 }
 
+function outputOf(result: StepRun): string {
+  return readFileSync(join(result.root, "output"), "utf8");
+}
+
 function ghCallsOf(result: StepRun): string {
   return readFileSync(join(result.root, "gh-calls"), "utf8");
 }
@@ -146,6 +150,8 @@ describe("the probe reports the address up only when it answers a success status
 
     expect(result.status).toBe(0);
     expect(summaryOf(result)).toMatch(/up 0\.142s HTTP 200/);
+    expect(outputOf(result)).toMatch(/^result=up$/m);
+    expect(outputOf(result)).toMatch(/^line=.* up 0\.142s HTTP 200$/m);
   });
 
   it("reports down when the probe times out, even though curl wrote no status", () => {
@@ -168,6 +174,18 @@ describe("the probe reports the address up only when it answers a success status
 
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toMatch(/UNDERCURRENT_PUBLIC_URL/);
+  });
+});
+
+describe("the log and failure steps run on the probe's result", () => {
+  it("writes the daily line whenever the probe produced one, down days included", () => {
+    expect(body).toMatch(/if: always\(\) && steps\.probe\.outputs\.line != ''/);
+  });
+
+  it("opens the failure issue only on a down result", () => {
+    expect(body).toMatch(
+      /if: always\(\) && steps\.probe\.outputs\.result == 'down'/,
+    );
   });
 });
 
@@ -243,6 +261,8 @@ describe("a failure opens one failure issue that names the probe and the run", (
 
     expect(ghCallsOf(result)).toContain(LINE);
     expect(ghCallsOf(result)).toContain(RUN_URL);
+    expect(ghCallsOf(result)).toContain("Restore the public address");
+    expect(ghCallsOf(result)).toContain("workflow_dispatch");
   });
 
   it("does not open a second failure issue while one is open", () => {

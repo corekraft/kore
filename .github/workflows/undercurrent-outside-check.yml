@@ -91,4 +91,4 @@ jobs:
           if grep -Fxq "$FAILED_TITLE" <<< "$open"; then
             exit 0
           fi
-          gh issue create --title "$FAILED_TITLE" --body "The daily outside check of the public address of Undercurrent found it down. Probe: $LINE. Run: $RUN_URL. This issue stays open until someone closes it; the check does not open another while it is open."
+          gh issue create --title "$FAILED_TITLE" --body "Restore the public address of Undercurrent, run the undercurrent-outside-check workflow with workflow_dispatch, and close this issue when that run reports up. Probe: $LINE. Run: $RUN_URL. The check opens no other failure issue while this one is open."
