@@ -1442,4 +1442,9 @@
       "home": "agent-runtime",
       "why": "Records the one sign-in that can exist inside an agent sandbox, which only the agent runtime owns.",
     },
+  "0361":
+    {
+      "home": "agent-runtime",
+      "why": "Records the keys of the object store that only Agent Substrate of the agent runtime uses.",
+    },
 }
