@@ -118,7 +118,7 @@ class LaneSubjectCheckTest :
                     .shouldContainExactly(SubjectRefusal("/requests/0", "unknown-field"))
             }
 
-            it("refuses an owner name in a title with the rule redaction, taking the name from the factory redaction list") {
+            it("refuses an owner name in a title with the rule redaction, from the factory list") {
                 val body = undercurrent()
                 body.firstRequest().put("title", "Ship for $ownerName")
 

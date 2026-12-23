@@ -61,17 +61,17 @@ private val linkShape = Regex("""https://github\.com/corekraft/[^/\s]+/(issues|p
 private val currencyShape = Regex("[A-Z]{3}")
 private val tailnetShape = Regex("""\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2}\b""")
 
-private val timeFix = "Send a UTC time that ends in Z, such as 2026-12-23T08:00:00Z."
-private val linkFix =
+private const val TIME_FIX = "Send a UTC time that ends in Z, such as 2026-12-23T08:00:00Z."
+private const val LINK_FIX =
     "Send a link to an issue or a pull request of https://github.com/corekraft/, " +
         "such as https://github.com/corekraft/kore/issues/1."
-private val countFix = "Send a whole number of 0 or more."
+private const val COUNT_FIX = "Send a whole number of 0 or more."
 private val stationFix = "Send one of ${stationNames.joinToString(", ")}."
 private val bandFix = "Send one of ${bandWords.joinToString(", ")}."
 private val signFix = "Send one of ${signWords.joinToString(", ")}."
-private val stringFix = "Send the value as a JSON string."
-private val currencyFix = "Send a JSON string of three capital letters, or null."
-private val requestsFix = "Send requests as a JSON array of request objects."
+private const val STRING_FIX = "Send the value as a JSON string."
+private const val CURRENCY_FIX = "Send a JSON string of three capital letters, or null."
+private const val REQUESTS_FIX = "Send requests as a JSON array of request objects."
 
 private val fieldFixes: Map<String, Map<String, String>> =
     mapOf(
@@ -82,47 +82,47 @@ private val fieldFixes: Map<String, Map<String, String>> =
                 "pattern" to
                     "Send a product of 1 to $PRODUCT_MAX characters: lower-case letters, " +
                     "digits and hyphens, such as undercurrent.",
-                "type" to stringFix,
+                "type" to STRING_FIX,
             ),
         "observedAt" to
             mapOf(
-                "minLength" to timeFix,
+                "minLength" to TIME_FIX,
                 "maxLength" to
                     "Send a UTC time of at most $TEXT_MAX characters, ending in Z, " +
                     "such as 2026-12-23T08:00:00Z.",
-                "pattern" to timeFix,
-                "type" to stringFix,
+                "pattern" to TIME_FIX,
+                "type" to STRING_FIX,
             ),
         "title" to
             mapOf(
                 "minLength" to "Send a title of at least one character.",
                 "maxLength" to "Shorten the title to $TITLE_MAX characters or fewer.",
-                "type" to stringFix,
+                "type" to STRING_FIX,
             ),
         "key" to
             mapOf(
                 "minLength" to "Send a key of at least one character.",
                 "maxLength" to "Shorten the key to $KEY_MAX characters or fewer.",
-                "type" to stringFix,
+                "type" to STRING_FIX,
             ),
         "link" to
             mapOf(
-                "minLength" to linkFix,
+                "minLength" to LINK_FIX,
                 "maxLength" to "Shorten the link to $TEXT_MAX characters or fewer.",
-                "pattern" to linkFix,
-                "type" to stringFix,
+                "pattern" to LINK_FIX,
+                "type" to STRING_FIX,
             ),
         "currency" to
             mapOf(
                 "pattern" to "Send three capital letters, such as USD, or null.",
-                "type" to currencyFix,
+                "type" to CURRENCY_FIX,
             ),
-        "requests" to mapOf("type" to requestsFix),
+        "requests" to mapOf("type" to REQUESTS_FIX),
         "station" to mapOf("enum" to stationFix),
         "band" to mapOf("enum" to bandFix),
         "sign" to mapOf("enum" to signFix),
-        "spendCents" to mapOf("type" to countFix, "minimum" to countFix),
-    ) + stationNames.associateWith { mapOf("type" to countFix, "minimum" to countFix) }
+        "spendCents" to mapOf("type" to COUNT_FIX, "minimum" to COUNT_FIX),
+    ) + stationNames.associateWith { mapOf("type" to COUNT_FIX, "minimum" to COUNT_FIX) }
 
 private val laneRunShape = Regex("""[A-Za-z0-9+_=]{32,}""")
 
@@ -148,18 +148,14 @@ private class SubjectWalk {
         field(node, "", "observedAt") { value, pointer ->
             text(value, pointer, 1, TEXT_MAX) { UtcDateTime.isValid(it) }
         }
-        field(node, "", "stations") { value, pointer -> stations(value, pointer) }
-        field(node, "", "requests") { value, pointer -> requests(value, pointer) }
-    }
-
-    private fun stations(
-        node: JsonNode,
-        pointer: String,
-    ) {
-        if (!fields(node, pointer, stationNames)) return
-        stationNames.forEach { name ->
-            field(node, pointer, name) { value, path -> count(value, path) }
+        field(node, "", "stations") { value, pointer ->
+            if (fields(value, pointer, stationNames)) {
+                stationNames.forEach { name ->
+                    field(value, pointer, name) { child, path -> count(child, path) }
+                }
+            }
         }
+        field(node, "", "requests") { value, pointer -> requests(value, pointer) }
     }
 
     private fun requests(
