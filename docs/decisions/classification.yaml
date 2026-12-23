@@ -1437,4 +1437,14 @@
       "home": "agent-runtime",
       "why": "Adopts Agent Substrate under the one API of the agent runtime, which only the agent runtime owns.",
     },
+  "0353":
+    {
+      "home": "agent-runtime",
+      "why": "Records the one sign-in that can exist inside an agent sandbox, which only the agent runtime owns.",
+    },
+  "0363":
+    {
+      "home": "agent-runtime",
+      "why": "Sets two temporary exceptions for how kore-nonprod runs the agent runtime service, which only the agent runtime owns.",
+    },
 }
