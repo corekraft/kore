@@ -97,7 +97,7 @@ Refinements of 2026-11-29). #2594 asks for the decision on
 [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
 and
 [One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md),
-and on the one maintenance window's day and hour, which the owner answered on #2594 as every Sunday at 03:00 UTC. The kore-vps entry that held that window was removed on 2026-12-22. The VM play of `infra/hosts/vps/epyc.yaml` holds the window for kore-prod and kore-nonprod now, marked `confirmed: false`. Much of it is built behind
+and on the one maintenance window's day and hour, which [the owner's decision on the maintenance window](https://github.com/corekraft/kore/issues/2594) answered as every Sunday at 03:00 UTC. The kore-vps entry that held that window was removed on 2026-12-22. The VM play of `infra/hosts/vps/epyc.yaml` holds the window for kore-prod and kore-nonprod now, marked `confirmed: true`, as the owner answered. Much of it is built behind
 flags that are off everywhere, and
 [CAPABILITIES.md](CAPABILITIES.md#not-yet-a-capability) lists each with its
 items.
@@ -364,7 +364,7 @@ Filed while drafting this charter:
   (#1500). It sat in the kore-vps inventory entry, which the removal of kore-vps
   took away on 2026-12-22. The kernel reboot ticket #1539 proposed Sunday 04:00 in
   the owner's time. It is held now in the VM play of `epyc.yaml`
-  for kore-prod and kore-nonprod, marked `confirmed: false` until the owner confirms it. The open question of
+  for kore-prod and kore-nonprod, marked `confirmed: true`, as the owner answered. The open question of
   [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175) still covers the kernel reboot and the other roles.
 - **Who owns the suborg quota render?** `config/app-sizing*` renders each
   suborg's ResourceQuota and LimitRange from the same sums the budget judges

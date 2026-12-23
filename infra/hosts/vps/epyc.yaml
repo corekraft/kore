@@ -49,7 +49,7 @@
     k3s_maintenance_window:
       weekday: sunday
       hour_utc: 3
-      confirmed: false
+      confirmed: true
     k3s_kubelet_reserves: false
   roles:
     - base

@@ -72,11 +72,11 @@ test("the VM play leaves the packaged add-ons to the vps overlay, as kore-vps ha
   assert.doesNotMatch(play, /k3s_packaged_addons_off/);
 });
 
-test("the VM play holds the k3s maintenance window of every Sunday at 03:00 UTC, marked unconfirmed, and no day of the month", async () => {
+test("the VM play holds the k3s maintenance window of every Sunday at 03:00 UTC, marked confirmed as the owner answered, and no day of the month", async () => {
   const play = vmPlay(await readRoot("infra/hosts/vps/epyc.yaml"));
   assert.match(
     play,
-    /^ {4}k3s_maintenance_window:\n {6}weekday: sunday\n {6}hour_utc: 3\n {6}confirmed: false$/m,
+    /^ {4}k3s_maintenance_window:\n {6}weekday: sunday\n {6}hour_utc: 3\n {6}confirmed: true$/m,
   );
   assert.doesNotMatch(play, /day_of_month/);
   assert.match(play, /^ {4}k3s_upgrade_window: false$/m);
