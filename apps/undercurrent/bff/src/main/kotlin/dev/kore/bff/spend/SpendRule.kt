@@ -34,9 +34,7 @@ sealed interface SpendProjection {
         val note: String,
     ) : SpendProjection
 
-    data class NotMeasured(
-        val models: Set<String>,
-    ) : SpendProjection
+    data class NotMeasured(val models: Set<String>) : SpendProjection
 }
 
 object SpendRule {

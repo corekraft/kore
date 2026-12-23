@@ -76,8 +76,7 @@ class SpendRuleTest :
             }
 
             it("shows not measured for a model with no price, never zero") {
-                val unpriced =
-                    UsageRecord(HALF_HOUR_AGO, UNPRICED, TokenCounts(input = MILLION))
+                val unpriced = UsageRecord(HALF_HOUR_AGO, UNPRICED, TokenCounts(input = MILLION))
 
                 projectOf(listOf(unpriced)) shouldBe SpendProjection.NotMeasured(setOf(UNPRICED))
             }

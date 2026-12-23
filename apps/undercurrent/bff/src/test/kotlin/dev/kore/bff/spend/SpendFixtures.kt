@@ -33,5 +33,5 @@ internal val PROJECTION_FIXTURES: List<ProjectionFixture> =
                 ),
             spentToday = "0.20",
             projectedToday = "1.40",
-        ),
+        )
     )
