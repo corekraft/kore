@@ -42,6 +42,11 @@ class SandboxMarked(val id: String) : RuntimeException(
         "terminal in it; start an agent sandbox without signIn to run commands, or get, list or stop this one",
 )
 
+class TerminalsFull(val limit: Int) : RuntimeException(
+    "blocked: this service has $limit terminals open, for all callers. Send the call again after a terminal " +
+        "of the service closes, or ask the owner of agent-runtime to raise agent-runtime.substrate.terminal-sessions.",
+)
+
 class SandboxNotHeld(val id: String, state: SandboxState) : RuntimeException(
     if (state == SandboxState.ARCHIVING) {
         "blocked: the agent sandbox $id is not stopped yet, because its archive is not confirmed; send the stop again"

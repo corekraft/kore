@@ -306,6 +306,10 @@
             "description": "ACTION_NOT_AVAILABLE: this cluster opens no terminal now.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "429": {
+            "description": "TERMINALS_FULL: the service holds as many open terminals as it allows, for all callers. Send the call again after one of them closes.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "502": {
             "description": "ACTION_FAILED: the sandbox cluster did not open the terminal. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
