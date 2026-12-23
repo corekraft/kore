@@ -1,5 +1,5 @@
 const refusal =
-  "kore app-secret refuses to write an application secret into git: an application secret never enters git, not even encrypted. The secrets API has no route now, so no other way to enter an application secret exists yet. Do not write the file and do not commit a value. Stop and report to the owner of the Secrets product, who names the route when the secrets API ships. The runbook docs/domains/secrets/runbooks/enter-an-application-secret.md says the same.";
+  "kore app-secret refuses to write. No route exists yet for an application secret, because the secrets API has no route. An application secret never enters git, not even encrypted: read the decision Application secrets never enter git, not even encrypted at docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md. The secrets API route is tracked in https://github.com/corekraft/kore/issues/6369. Do not write a file and do not commit a value. The runbook docs/domains/secrets/runbooks/enter-an-application-secret.md says the same.";
 
 export async function appSecretCommand(): Promise<number> {
   throw new Error(refusal);
