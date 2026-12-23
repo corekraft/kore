@@ -20,6 +20,6 @@ export function checkUpload(check: UploadCheck): UploadDecision {
   }
   return {
     allowed: false,
-    message: `the backup bucket holds ${check.listedBytes} bytes; this dump of ${check.dumpBytes} bytes and the stage-ledger reserve of ${reserve} bytes make ${total} bytes, over the limit of ${limit} bytes, so the upload is refused; only objects past the 13-day bucket lock can be removed; a limit above the free 10 GB costs money, so ask the owner before raising it`,
+    message: `the backup buckets of the account hold ${check.listedBytes} bytes; this dump of ${check.dumpBytes} bytes and the stage-ledger reserve of ${reserve} bytes make ${total} bytes, over the limit of ${limit} bytes, so the upload is refused; only objects past the 13-day bucket lock can be removed; a limit above the free 10 GB costs money, so ask the owner before raising it`,
   };
 }

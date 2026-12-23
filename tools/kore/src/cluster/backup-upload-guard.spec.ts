@@ -38,7 +38,7 @@ test("an upload whose total is over the limit is refused with the total and the 
   ).toEqual({
     allowed: false,
     message:
-      "the backup bucket holds 8000000000 bytes; this dump of 1000000000 bytes and the stage-ledger reserve of 500000000 bytes make 9500000000 bytes, over the limit of 9000000000 bytes, so the upload is refused; only objects past the 13-day bucket lock can be removed; a limit above the free 10 GB costs money, so ask the owner before raising it",
+      "the backup buckets of the account hold 8000000000 bytes; this dump of 1000000000 bytes and the stage-ledger reserve of 500000000 bytes make 9500000000 bytes, over the limit of 9000000000 bytes, so the upload is refused; only objects past the 13-day bucket lock can be removed; a limit above the free 10 GB costs money, so ask the owner before raising it",
   });
 });
 
