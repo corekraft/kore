@@ -1,13 +1,18 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.KeptNotices
+import dev.kore.agentruntime.sandbox.OwnerNotice
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.FakeAte
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.nio.file.Path
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -62,6 +67,32 @@ class AgentSandboxSignInTest {
     @Test
     fun `a repeat that drops the mark of a start is refused, and no agent sandbox is made or changed`() =
         repeatIsRefused(first = true, second = false)
+
+    @Test
+    fun `the list tells the caller each owner notice`() = withApi(cluster = cluster()) {
+        start(startBody().dropLast(1) + ""","signIn":true}""").andExpect(status().isCreated)
+        mvc.perform(delete("/api/v1/agent-sandboxes/sbx-1"))
+
+        mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory"))
+            .andExpect(jsonPath("$.notices[0].sandboxId").value("sbx-1"))
+            .andExpect(jsonPath("$.notices[0].message").value(containsString("account settings")))
+    }
+
+    @Test
+    fun `a message told through OwnerNotice is in the list of a caller who can see its agent sandbox`() {
+        val notices = KeptNotices()
+        val port: OwnerNotice = notices
+        withApi(cluster = cluster(), notices = notices) {
+            start().andExpect(status().isCreated)
+
+            port.tell("factory", "sbx-1", "Sign in again.")
+            port.tell("factory", "sbx-9", "Not yours.")
+
+            mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory"))
+                .andExpect(jsonPath("$.notices.length()").value(1))
+                .andExpect(jsonPath("$.notices[0].message").value("Sign in again."))
+        }
+    }
 
     @Test
     fun `a start with no field signIn is not marked, and its holder suspends it`() = withApi(cluster = cluster()) {

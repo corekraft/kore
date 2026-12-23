@@ -8,8 +8,12 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 private class HandClock(private val start: Instant = Instant.parse("2026-12-23T08:00:00Z")) : Clock() {
     private var now = start
@@ -33,11 +37,13 @@ private class LoggedCluster(
     }
 }
 
+@ExtendWith(OutputCaptureExtension::class)
 class SignInEndRulesTest {
     private val clock = HandClock()
     private val done = mutableListOf<String>()
     private var signedIn = true
     private var signOutFails = false
+    private var archives = true
 
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String): Boolean = signedIn
@@ -63,9 +69,15 @@ class SignInEndRulesTest {
         val ids = object : SandboxIds {
             override fun next(): String = "7"
         }
-        val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
-        return SandboxService(cluster, settings, clock, ids, confirming, signIns = signIns)
+        val archive = ArchivePort {
+            done += "archive ${it.spec.id}"
+            if (archives) ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b")
+            else ArchiveResult.Failed("no answer")
+        }
+        return SandboxService(cluster, settings, clock, ids, archive, signIns = signIns)
     }
+
+    private fun SandboxService.told() = notices("factory").map { it.message }
 
     private fun SandboxService.started(signIn: Boolean = true) =
         start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false, signIn = signIn)).id
@@ -165,14 +177,14 @@ class SignInEndRulesTest {
     fun `a stop at any time signs out before the delete, and so does an expiry`() {
         val service = service()
         service.stop(service.started())
-        assertEquals(listOf("sign out 7", "delete 7"), done)
+        assertEquals(listOf("sign out 7", "archive 7", "delete 7"), done)
         done.clear()
         val expiring = service()
         expiring.started()
 
         expiring.stateAt(24)
 
-        assertEquals(listOf("sign out 7", "delete 7"), done)
+        assertEquals(listOf("sign out 7", "archive 7", "delete 7"), done)
     }
 
     @Test
@@ -182,7 +194,7 @@ class SignInEndRulesTest {
 
         service.stop(service.started())
 
-        assertEquals(listOf("sign out 7", "delete 7"), done)
+        assertEquals(listOf("sign out 7", "archive 7", "delete 7"), done)
     }
 
     @Test
@@ -195,6 +207,100 @@ class SignInEndRulesTest {
         assertEquals(SandboxState.HELD, service.stateAt(1, 59))
         assertEquals(SandboxState.GONE, service.stateAt(2))
 
-        assertEquals(listOf("delete 7"), done)
+        assertEquals(listOf("archive 7", "delete 7"), done)
+        assertEquals(emptyList<String>(), service.told())
+    }
+
+    @Test
+    fun `each end of a signed-in agent sandbox tells the owner to end the session`() {
+        val service = service()
+
+        service.stop(service.started())
+
+        assertEquals(
+            listOf("The agent sandbox 7 ends and is signed out. End its session in the account settings."),
+            service.told(),
+        )
+    }
+
+    @Test
+    fun `each owner notice writes one log line with no text of an adapter, so a restart leaves a record`(
+        output: CapturedOutput,
+    ) {
+        signOutFails = true
+        val service = service()
+
+        service.stop(service.started())
+
+        val line = "The sign-out of the agent sandbox 7 failed. End its session in the account settings now."
+        assertEquals(1, output.out.lines().count { line in it })
+        assertTrue("no answer" !in output.out, output.out)
+    }
+
+    @Test
+    fun `a failed sign-out tells the owner at once, also before the archive is confirmed`() {
+        signOutFails = true
+        archives = false
+        val service = service()
+        val id = service.started()
+
+        assertThrows(ArchiveNotConfirmed::class.java) { service.stop(id) }
+
+        assertEquals(
+            listOf("The sign-out of the agent sandbox 7 failed. End its session in the account settings now."),
+            service.told(),
+        )
+    }
+
+    @Test
+    fun `with no confirmed archive it stays signed out, takes no work, and the archive is tried again`() {
+        archives = false
+        val service = service()
+        val id = service.started()
+
+        assertEquals(SandboxState.ARCHIVING, service.stateAt(24))
+        assertThrows(SandboxNotHeld::class.java) { service.runCommand(id, "id") }
+        assertEquals(SandboxState.ARCHIVING, service.stateAt(25))
+
+        assertEquals(listOf("sign out 7", "archive 7", "archive 7"), done)
+    }
+
+    @Test
+    fun `at the 7 day limit it is deleted with no archive, and the owner is told, with each sign-out result`() {
+        listOf(false, true).forEach { fails ->
+            signOutFails = fails
+            archives = false
+            done.clear()
+            clock.atHour(0)
+            val service = service()
+            service.started()
+            assertEquals(SandboxState.ARCHIVING, service.stateAt(24))
+            assertEquals(SandboxState.ARCHIVING, service.stateAt(167, 59))
+
+            assertEquals(SandboxState.GONE, service.stateAt(168))
+
+            assertEquals("delete 7", done.last())
+            val missing = "The agent sandbox 7 is deleted at its last end with no archive."
+            assertEquals(missing, service.told().last())
+        }
+    }
+
+    @Test
+    fun `the archive starts at the warning before the last end, and again at that end`() {
+        val service = service()
+        val id = service.started()
+        (20L..160L step 20).forEach {
+            clock.atHour(it)
+            service.touch(id)
+        }
+        service.stateAt(165, 59)
+        assertEquals(emptyList<String>(), done)
+
+        service.stateAt(166)
+        service.stateAt(167)
+        assertEquals(listOf("archive 7"), done)
+        service.stateAt(168)
+
+        assertEquals(listOf("archive 7", "sign out 7", "archive 7", "delete 7"), done)
     }
 }

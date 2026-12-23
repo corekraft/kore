@@ -43,6 +43,7 @@ class SandboxService(
     private val admission: AdmissionPort? = null,
     private val identity: WorkerIdentityPort? = null,
     private val signIns: SignInPort = NoSignIn,
+    private val notices: KeptNotices = KeptNotices(),
 ) {
     private val ends = EndRules(settings.expiry)
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
@@ -51,6 +52,7 @@ class SandboxService(
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
+    private val archivedEarly = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
 
@@ -278,6 +280,15 @@ class SandboxService(
 
     internal fun hasSignedIn(id: String): Boolean = signIns.hasSignedIn(id)
 
+    fun notices(suborg: String, canSee: (holder: String?, sandboxId: String) -> Boolean = { _, _ -> true }): List<Notice> {
+        val holders = (cluster.list(suborg) + kept.values).associate { it.spec.id to it.holder }
+        return notices.of(suborg).filter { canSee(holders[it.sandboxId], it.sandboxId) }
+    }
+
+    internal fun archiveAtWarning(id: String) = locked(sandboxLocks, id) {
+        if (id !in archivedEarly && archive.archive(find(id)) is ArchiveResult.Confirmed) archivedEarly += id
+    }
+
     internal fun records(suborg: String): List<SandboxRecord> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }
         .map { merged(it) }
@@ -305,35 +316,49 @@ class SandboxService(
     private fun archiveAndDelete(record: SandboxRecord, cause: SandboxEnd?): SandboxRecord {
         val id = record.spec.id
         val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
+        if (record.spec.signIn && record.state == SandboxState.HELD) signOut(record)
         val archiving = keep(record) {
             it.copy(state = state, endedBy = if (record.state == SandboxState.HELD) cause else it.endedBy)
         }
         cluster.setState(id, state, record.holder)
-        if (record.spec.signIn) signOut(id)
         val confirmed = when (val result = archive.archive(archiving)) {
             is ArchiveResult.Confirmed -> result
-            is ArchiveResult.Failed -> throw ArchiveNotConfirmed(id, result.reason)
+            is ArchiveResult.Failed -> {
+                if (!record.spec.signIn || !ends.pastLastEnd(record, clock.instant())) {
+                    throw ArchiveNotConfirmed(id, result.reason)
+                }
+                tell(record, "The agent sandbox $id is deleted at its last end with no archive.")
+                null
+            }
         }
         revoke(record.spec)
         cluster.delete(id)
         val gone = keep(archiving) {
             it.copy(
                 state = SandboxTransitions.next(it.state, SandboxEvent.ARCHIVE_CONFIRMED),
-                transcriptUrl = confirmed.transcript,
-                telemetryUrl = confirmed.telemetry,
+                transcriptUrl = confirmed?.transcript,
+                telemetryUrl = confirmed?.telemetry,
             )
         }
         freePlace(record.spec)
         return gone
     }
 
-    private fun signOut(id: String) {
+    private fun signOut(record: SandboxRecord) {
+        val id = record.spec.id
         try {
+            val signedIn = signIns.hasSignedIn(id)
             signIns.signOut(id)
-        } catch (failed: RuntimeException) {
-            log.warn("The sign-out of the agent sandbox {} failed. End its session in the account settings.", id, failed)
+            if (signedIn) {
+                tell(record, "The agent sandbox $id ends and is signed out. End its session in the account settings.")
+            }
+        } catch (_: RuntimeException) {
+            tell(record, "The sign-out of the agent sandbox $id failed. End its session in the account settings now.")
         }
     }
+
+    private fun tell(record: SandboxRecord, message: String) =
+        notices.tell(record.spec.suborg, record.spec.id, message)
 
     fun list(suborg: String): List<SandboxView> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }

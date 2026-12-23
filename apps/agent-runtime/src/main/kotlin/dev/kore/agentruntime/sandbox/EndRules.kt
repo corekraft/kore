@@ -29,6 +29,8 @@ internal class EndRules(private val expiry: AgentRuntimeSettings.Expiry) {
     fun takesNewTickets(record: SandboxRecord, now: Instant): Boolean =
         !record.spec.signIn || now < lastEnd(record) - WARNING
 
+    fun pastLastEnd(record: SandboxRecord, now: Instant): Boolean = now >= lastEnd(record)
+
     private fun idleEnd(record: SandboxRecord): Instant =
         after(record.lastActiveAt, if (record.spec.signIn) expiry.signInIdleHours else expiry.idleHours)
 

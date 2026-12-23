@@ -8,6 +8,7 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.KeptNotices
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
@@ -61,13 +62,16 @@ fun withApi(
     identity: WorkerIdentityPort? = null,
     cluster: SandboxCluster = FakeSandboxCluster(),
     clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
+    notices: KeptNotices = KeptNotices(),
     check: Api.() -> Unit,
 ) {
     var issued = 0
     val ids = object : SandboxIds {
         override fun next() = "sbx-${++issued}"
     }
-    val service = SandboxService(cluster, settings, clock, ids, archive, admission = admission, identity = identity)
+    val service = SandboxService(
+        cluster, settings, clock, ids, archive, admission = admission, identity = identity, notices = notices,
+    )
     WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(

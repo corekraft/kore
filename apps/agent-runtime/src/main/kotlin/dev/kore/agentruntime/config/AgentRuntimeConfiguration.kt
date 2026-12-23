@@ -18,6 +18,7 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.KeptNotices
 import dev.kore.agentruntime.sandbox.NoSignIn
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
@@ -103,6 +104,9 @@ class AgentRuntimeConfiguration {
     ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
 
     @Bean
+    fun ownerNotice(): KeptNotices = KeptNotices()
+
+    @Bean
     fun sandboxService(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
@@ -113,6 +117,7 @@ class AgentRuntimeConfiguration {
         admission: AdmissionPort,
         identity: ObjectProvider<WorkerIdentityPort>,
         signIns: ObjectProvider<SignInPort>,
+        notices: KeptNotices,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -123,6 +128,7 @@ class AgentRuntimeConfiguration {
         admission,
         identity = identity.getIfAvailable(),
         signIns = signIns.getIfAvailable { NoSignIn },
+        notices = notices,
     )
 
     @Bean
