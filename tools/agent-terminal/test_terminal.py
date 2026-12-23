@@ -5,6 +5,7 @@ import struct
 import sys
 import tempfile
 import termios
+import time
 import unittest
 
 import access
@@ -66,11 +67,20 @@ class TerminalTest(unittest.TestCase):
             self.addCleanup(os.close, descriptor)
         self.before = termios.tcgetattr(self.keys)
         self.clock = Clock()
+        self.said = []
+        self.presses = []
+        self.requests_at_each_question = []
         url = "https://agents.test:%d" % self.service.port
         self.client = access.service(url, self.authority.ca, "127.0.0.1:%d" % self.service.port)
 
+    def say(self, message):
+        self.said.append(message)
+        if terminal.ASK in message:
+            self.requests_at_each_question.append(len(self.service.requests))
+            os.write(self.person, self.presses.pop(0) if self.presses else b"\x04")
+
     def open(self):
-        terminal.session(self.client, "sbx-1", TOKEN, self.keys, self.screen, self.clock)
+        terminal.session(self.client, "sbx-1", TOKEN, self.keys, self.screen, self.say, self.clock)
 
     def shown(self):
         os.set_blocking(self.screen_end, False)
@@ -102,32 +112,126 @@ class TerminalTest(unittest.TestCase):
         self.assertEqual("Bearer " + TOKEN, headers["Authorization"])
         self.assert_normal_again()
 
-    def test_says_that_the_connection_was_cut_and_how_to_get_the_terminal_again(self):
-        self.service.terminals = [cut]
+    def test_answers_each_ping_and_keeps_one_terminal_open_for_30_minutes(self):
+        answered = []
 
-        with self.assertRaises(access.Refused) as refused:
-            self.open()
+        def relay(connection, reader):
+            for number in range(60):
+                self.clock.now += 30
+                connection.send(terminal.ws.PING, b"%d" % number)
+                answered.append(frame(reader))
+                time.sleep(terminal.POLL_SECONDS / 10)
+            ends(connection, reader)
 
-        self.assertEqual("The connection was cut. " + terminal.AGAIN, str(refused.exception))
+        self.service.terminals = [relay]
+
+        self.open()
+
+        self.assertEqual([(terminal.ws.PONG, b"%d" % number) for number in range(60)], answered)
+        self.assertEqual(1800, self.clock.now)
+        self.assertEqual(1, len(self.service.requests))
+
+    def test_connects_to_the_same_sandbox_again_only_after_the_person_presses_enter(self):
+        def back(connection, reader):
+            connection.send(terminal.ws.BINARY, b"back")
+            ends(connection, reader)
+
+        self.service.terminals = [cut, back]
+        self.presses = [b"\r"]
+
+        self.open()
+
+        self.assertEqual([1], self.requests_at_each_question)
+        self.assertEqual(2, len(self.service.requests))
+        self.assertEqual(self.service.requests[0][1], self.service.requests[1][1])
+        self.assertEqual(b"back", self.shown())
+        self.assertEqual(["The connection was cut. " + terminal.ASK], self.said)
         self.assert_normal_again()
+
+    def test_opens_no_terminal_again_when_the_person_presses_no_enter(self):
+        self.service.terminals = [cut, ends]
+
+        self.open()
+
+        self.assertEqual(1, len(self.service.requests))
+        self.assert_normal_again()
+
+    def test_asks_again_when_the_service_cannot_be_reached_after_a_cut(self):
+        reached = self.client.address
+
+        def ask(message):
+            if terminal.ASK in message:
+                self.client.address = reached if len(self.presses) == 1 else ("127.0.0.1", 1)
+            self.say(message)
+
+        self.service.terminals = [cut, ends]
+        self.presses = [b"\r", b"\r", b"\r"]
+
+        terminal.session(self.client, "sbx-1", TOKEN, self.keys, self.screen, ask, self.clock)
+
+        self.assertEqual([1, 1, 1], self.requests_at_each_question)
+        self.assertEqual(2, len(self.service.requests))
+
+    def test_a_key_typed_before_the_question_does_not_connect_again(self):
+        real = self.client.open
+        attempts = []
+
+        def open_while_the_person_types():
+            attempts.append(True)
+            if len(attempts) == 2:
+                os.write(self.person, b"\r")
+                raise access.Refused("agents.test did not answer.")
+            return real()
+
+        self.client.open = open_while_the_person_types
+        self.service.terminals = [cut, ends]
+        self.presses = [b"\r"]
+
+        self.open()
+
+        self.assertEqual(2, len(attempts))
+        self.assertEqual(1, len(self.service.requests))
+        self.assert_normal_again()
+
+    def test_asks_for_the_end_warning_before_each_opening_with_the_terminal_still_normal(self):
+        asked = []
+
+        def warn():
+            asked.append((len(self.service.requests), termios.tcgetattr(self.keys) == self.before))
+
+        self.service.terminals = [cut, ends]
+        self.presses = [b"\r"]
+
+        terminal.session(self.client, "sbx-1", TOKEN, self.keys, self.screen, self.say, self.clock, warn)
+
+        self.assertEqual([(0, True), (1, True)], asked)
 
     def silent(self, connection, reader):
         self.clock.now += terminal.SILENT_SECONDS + 1
         frame(reader)
 
-    def test_says_that_the_terminal_ended_when_nothing_comes_from_the_service(self):
-        self.service.terminals = [self.silent]
+    def test_says_that_the_terminal_ended_and_asks_when_nothing_comes_from_the_service(self):
+        self.service.terminals = [self.silent, ends]
+        self.presses = [b"\r"]
 
-        with self.assertRaises(access.Refused) as refused:
-            self.open()
+        self.open()
 
+        self.assertEqual(2, len(self.service.requests))
         self.assertEqual(
-            "The terminal ended: nothing came from the service for 90 seconds. " + terminal.AGAIN,
-            str(refused.exception),
+            ["The terminal ended: nothing came from the service for 90 seconds. " + terminal.ASK], self.said
         )
         self.assert_normal_again()
 
-    def test_says_why_the_service_refuses_the_terminal(self):
+    def test_says_that_the_terminal_ended_before_the_service_refuses_the_next_connection(self):
+        self.service.terminals = [self.silent]
+        self.presses = [b"\r"]
+
+        with self.assertRaises(access.Refused):
+            self.open()
+
+        self.assertIn("The terminal ended: nothing came from the service", " ".join(self.said))
+
+    def test_does_not_try_again_when_the_service_refuses_the_terminal(self):
         with self.assertRaises(access.Refused) as refused:
             self.open()
 
@@ -182,6 +286,7 @@ class TerminalTest(unittest.TestCase):
             seen, watched = watched, None
 
         self.assertEqual([], seen)
+        self.assertNotIn(TOKEN, " ".join(self.said))
 
 
 if __name__ == "__main__":

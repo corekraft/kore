@@ -21,9 +21,14 @@ SIZE = (24, 80)
 CHUNK = 65536
 POLL_SECONDS = 0.1
 SILENT_SECONDS = 90
+NOT_REACHED = (502, 503, 504)
 CUT = "The connection was cut."
 SILENT = "The terminal ended: nothing came from the service for %d seconds." % SILENT_SECONDS
-AGAIN = "Run the command again: the agent sandbox keeps the terminal."
+ASK = "Press Enter to connect to the same agent sandbox again, or Ctrl+C to stop."
+
+
+class Unanswered(access.Refused):
+    pass
 
 
 class Waiting(Exception):
@@ -73,7 +78,10 @@ def connect(client, sandbox, token, size, clock):
         NAME,
         *size,
     )
-    stream = client.open()
+    try:
+        stream = client.open()
+    except access.Refused as failure:
+        raise Unanswered(str(failure)) from None
     reader = Reader(stream, clock)
     key = base64.b64encode(os.urandom(16)).decode()
     request = [
@@ -94,9 +102,10 @@ def connect(client, sandbox, token, size, clock):
         view = access.json_object(answer.read())
     except (OSError, http.client.HTTPException) as failure:
         stream.close()
-        raise access.Refused("%s did not open the terminal: %s. Run the command again." % (client.host, failure)) from None
+        raise Unanswered("%s did not open the terminal: %s. Run the command again." % (client.host, failure)) from None
     stream.close()
-    raise access.Refused(
+    refusal = Unanswered if answer.status in NOT_REACHED else access.Refused
+    raise refusal(
         "The service answered %d %s and opened no terminal. %s"
         % (answer.status, view.get("code"), view.get("message", "Run the command again."))
     )
@@ -138,7 +147,13 @@ def carry(stream, reader, keys, screen, resized, clock):
     return False
 
 
-def session(client, sandbox, token, keys, screen, clock):
+def pressed_enter(keys, say, told):
+    termios.tcflush(keys, termios.TCIFLUSH)
+    say("%s %s" % (told, ASK))
+    return os.read(keys, CHUNK) != b""
+
+
+def session(client, sandbox, token, keys, screen, say, clock, warn=lambda: None):
     normal = termios.tcgetattr(keys)
     resized = []
 
@@ -148,13 +163,27 @@ def session(client, sandbox, token, keys, screen, clock):
     handlers = {signal.SIGTERM: stop, signal.SIGHUP: stop, signal.SIGWINCH: lambda *_: resized.append(True)}
     before = {number: signal.signal(number, handler) for number, handler in handlers.items()}
     try:
-        tty.setraw(keys, termios.TCSADRAIN)
-        stream, reader = connect(client, sandbox, token, window(keys), clock)
-        with stream:
-            ended = carry(stream, reader, keys, screen, resized, clock)
+        connected = False
+        while True:
+            told = CUT
+            try:
+                warn()
+                tty.setraw(keys, termios.TCSADRAIN)
+                stream, reader = connect(client, sandbox, token, window(keys), clock)
+                connected = True
+                with stream:
+                    if carry(stream, reader, keys, screen, resized, clock):
+                        return
+                if clock() - reader.heard > SILENT_SECONDS:
+                    told = SILENT
+            except Unanswered as failure:
+                if not connected:
+                    raise
+                told = str(failure)
+            finally:
+                termios.tcsetattr(keys, termios.TCSADRAIN, normal)
+            if not pressed_enter(keys, say, told):
+                return
     finally:
-        termios.tcsetattr(keys, termios.TCSADRAIN, normal)
         for number, handler in before.items():
             signal.signal(number, handler)
-    if not ended:
-        raise access.Refused("%s %s" % (SILENT if clock() - reader.heard > SILENT_SECONDS else CUT, AGAIN))
