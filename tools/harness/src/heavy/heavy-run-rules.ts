@@ -9,14 +9,33 @@ export const EXIT_NOT_RUN = 75;
 
 const HARNESS_SCRIPT = /(^|\/)harness(\.mjs)?$/;
 
-export function heavyRunTail(segment: readonly string[]): string[] | undefined {
-  const at = segment.findIndex(
-    (word, index) =>
-      HARNESS_SCRIPT.test(word) &&
-      segment[index + 1] === "harness" &&
-      segment[index + 2] === "heavy-run",
+const ASSIGNMENT = /^[A-Za-z_]\w*=/;
+
+function launchesHere(segment: readonly string[], at: number): boolean {
+  return (
+    HARNESS_SCRIPT.test(segment[at] ?? "") &&
+    segment[at + 1] === "harness" &&
+    segment[at + 2] === "heavy-run"
   );
-  if (at < 0) {
+}
+
+function runsAProgram(word: string): boolean {
+  return word === "mise" || word === "node" || RUNS_OTHER_PROGRAMS.has(word);
+}
+
+function launchIndex(segment: readonly string[]): number | undefined {
+  const headAt = segment.findIndex((word) => !ASSIGNMENT.test(word));
+  const head = segment[headAt] ?? "";
+  if (headAt < 0 || !(runsAProgram(head) || launchesHere(segment, headAt))) {
+    return undefined;
+  }
+  const at = segment.findIndex((_, index) => launchesHere(segment, index));
+  return at < 0 ? undefined : at;
+}
+
+export function heavyRunTail(segment: readonly string[]): string[] | undefined {
+  const at = launchIndex(segment);
+  if (at === undefined) {
     return undefined;
   }
   const args = segment.slice(at + 3);

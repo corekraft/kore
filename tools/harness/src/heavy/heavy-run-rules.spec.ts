@@ -39,6 +39,46 @@ describe("heavyRunTail", () => {
       ]),
     ).toEqual(["make"]);
   });
+});
+
+describe("heavyRunTail reads a launch only in command position", () => {
+  it("reads no tail from a heavy run written as text after another command", () => {
+    expect(
+      heavyRunTail([
+        "echo",
+        "harness",
+        "harness",
+        "heavy-run",
+        "--",
+        "rm",
+        "-f",
+        "x",
+      ]),
+    ).toBeUndefined();
+  });
+
+  it("still reads a heavy run behind an assignment, a timeout, sudo or a flag", () => {
+    const tail = ["rm", "-f", "x"];
+    const launch = ["harness", "harness", "heavy-run", "--", ...tail];
+    expect(heavyRunTail(["FOO=1", ...launch])).toEqual(tail);
+    expect(heavyRunTail(["timeout", "5", ...launch])).toEqual(tail);
+    expect(heavyRunTail(["sudo", "-u", "root", ...launch])).toEqual(tail);
+    expect(heavyRunTail(["env", "-i", ...launch])).toEqual(tail);
+  });
+
+  it("reads no tail from a heavy run written as an argument of a program that runs nothing", () => {
+    expect(
+      heavyRunTail([
+        "grep",
+        "-n",
+        "harness",
+        "harness",
+        "heavy-run",
+        "--",
+        "x",
+      ]),
+    ).toBeUndefined();
+  });
 
   it("reads no tail from a heavy run without a separator", () => {
     expect(
