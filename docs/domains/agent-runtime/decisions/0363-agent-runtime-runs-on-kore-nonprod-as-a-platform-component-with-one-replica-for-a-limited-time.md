@@ -59,7 +59,8 @@ An update has these effects:
 - With Substrate, the records of the agent sandboxes stay on a retained volume of
   the chart. The new pod reads them, so get, stop, the quota and the expiry sweep
   still see the actors. No signed-in agent sandbox starts before this volume is
-  there.
+  there. The platform component installs only that chart, a removal of the
+  release keeps the claim, and only a person deletes it.
 - The count against the limits of the node is in memory. The new pod does not
   count the actors that started before the update.
 
