@@ -126,7 +126,7 @@ describe("writeEvidence binds the section to its head with a kore/evidence statu
     vi.mocked(runsOf).mockResolvedValue([failing]);
     const runner = new FakeRunner([view()]);
     await writeEvidence(runner, input(["npm run lint"]));
-    expect(vi.mocked(stateOf)).toHaveBeenCalledWith([failing], []);
+    expect(vi.mocked(stateOf)).toHaveBeenCalledWith([failing]);
   });
 
   it("posts no status when the body edit fails, so a status never names a body that is not there", async () => {

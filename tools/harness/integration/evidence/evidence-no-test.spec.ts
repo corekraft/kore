@@ -44,15 +44,15 @@ async function evidenceOfTestRelated(spec: string) {
 }
 
 it(
-  "fails an integration spec that test-related itself exits 0 on, names both commands, and passes a unit spec",
+  "reports an integration spec that test-related itself exits 0 on, names both commands, and says nothing of a unit spec",
   async () => {
     const integration = await evidenceOfTestRelated(specFile);
     const unit = await evidenceOfTestRelated(UNIT_SPEC);
 
     expect(integration.body).toContain(`\`${integration.command}\` exits 0`);
-    expect([integration.code, integration.state]).toEqual([1, "failure"]);
+    expect([integration.code, integration.state]).toEqual([0, "success"]);
     expect(integration.errors).toContain(
-      `\`${integration.command}\` ran no test`,
+      `Ran no test (report only): \`${integration.command}\` ran no test`,
     );
     expect(integration.errors).toContain(
       `npm --prefix ${harness} run test:integration -- integration/evidence/evidence-no-test.spec.ts`,

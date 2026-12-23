@@ -76,7 +76,7 @@ describe("pr open warns about a command that ran no test", () => {
       runs: [{ command: "npm test", code: 0, output: "none\n" }],
     });
     expect(await evidenceAfterOpen(context, URL, ["npm test"])).toEqual([
-      "This evidence run fails: `npm test` ran no test.",
+      "Ran no test (report only): `npm test` ran no test.",
     ]);
   });
 });

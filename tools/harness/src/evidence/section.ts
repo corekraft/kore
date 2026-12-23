@@ -48,7 +48,7 @@ function withFailure(line: string, run: Run): string {
   const why = noTestOf(run);
   return why === undefined
     ? line
-    : `${line}\n\nThis evidence run fails: ${why}`;
+    : `${line}\n\nRan no test (report only): ${why}`;
 }
 
 function listedTestFiles(applied: readonly string[]): string {

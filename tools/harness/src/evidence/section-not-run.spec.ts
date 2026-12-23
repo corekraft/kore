@@ -53,7 +53,7 @@ describe("renderSection says a named test that could not run at the merge base d
   });
 });
 
-it("says under a run and a named test that ran no test that the evidence run fails, and why", () => {
+it("says under a run and a named test that ran no test which command ran none", () => {
   vi.mocked(noTestOf).mockReturnValue("`empty` ran no test.");
   const empty = { command: "empty", code: 0, output: "none\n" };
   const section = renderSection({
@@ -66,7 +66,7 @@ it("says under a run and a named test that ran no test that the evidence run fai
     },
   });
   const why =
-    "This evidence run fails: `empty` ran no test.\n\n<output none\n>";
+    "Ran no test (report only): `empty` ran no test.\n\n<output none\n>";
   expect(section).toContain(`<code empty> exits 0\n\n${why}`);
   expect(section).toContain(`so it does not prove the change.\n\n${why}`);
 });

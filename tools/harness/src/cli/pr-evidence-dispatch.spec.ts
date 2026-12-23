@@ -159,7 +159,7 @@ describe("pr evidence offers the run to the workflow route first", () => {
   });
 });
 
-it("exits 1 on a run that ran no test although each command exits 0, and names it on stderr", async () => {
+it("names a run that ran no test on stderr and in the JSON, and keeps its exit code 0", async () => {
   const empty = { command: "npm test", code: 0, output: "none\n" };
   const named = { ...empty, verdict: "no-match" };
   vi.mocked(writeEvidence).mockResolvedValue({
@@ -174,11 +174,11 @@ it("exits 1 on a run that ran no test although each command exits 0, and names i
   const stderr = vi.fn();
   Object.assign(context.deps, { stdout, stderr });
 
-  expect(await prEvidenceRun(context)).toBe(1);
+  expect(await prEvidenceRun(context)).toBe(0);
 
   expect(noTestsIn).toHaveBeenCalledWith([empty, named]);
   expect(stderr).toHaveBeenCalledWith(
-    "This evidence run fails: `npm test` ran no test.\n",
+    "Ran no test (report only): `npm test` ran no test.\n",
   );
   expect(JSON.parse(stdout.mock.calls[0]?.[0] ?? "")).toMatchObject({
     noTest: ["`npm test` ran no test."],

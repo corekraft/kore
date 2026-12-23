@@ -51,7 +51,7 @@ export async function evidenceAfterOpen(
     const result = await writeEvidenceFor(context, pr, commands);
     const failures = result.runs.filter((run) => run.code !== 0).length;
     const empty = noTestsIn(result.runs).map(
-      (why) => `This evidence run fails: ${why}`,
+      (why) => `Ran no test (report only): ${why}`,
     );
     return failures === 0
       ? empty

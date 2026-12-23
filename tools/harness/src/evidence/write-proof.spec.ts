@@ -191,7 +191,7 @@ describe("writeEvidence hands the named tests and their setup to the merge base"
 });
 
 describe("writeEvidence hands each named test's verdict to the section", () => {
-  it("passes each test's run and its verdict into the section and the status, and returns them with the base", async () => {
+  it("passes each test's run and its verdict into the section, and returns them with the base", async () => {
     const runner = new FakeRunner([view()]);
     const result = await writeEvidence(
       runner,
@@ -211,7 +211,6 @@ describe("writeEvidence hands each named test's verdict to the section", () => {
       proof: VERDICT_PROOF,
     });
     expect(result.proof).toEqual(VERDICT_PROOF);
-    expect(vi.mocked(stateOf).mock.calls[0]?.[1]).toEqual(VERDICT_PROOF.runs);
   });
 
   it("does no merge-base work and renders no proof when no test is named, for a decision", async () => {
