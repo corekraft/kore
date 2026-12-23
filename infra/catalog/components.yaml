@@ -777,6 +777,19 @@
         "readiness": ["clusterrole/crossplane-postgresql-composition"]
       },
       {
+        "name": "kore-agent-substrate-signer",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-signer",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "5m",
+        "readiness": ["deployment/podcertificate-controller"]
+      },
+      {
         "name": "kore-crossplane-functions",
         "phase": "core",
         "namespace": "crossplane-system",

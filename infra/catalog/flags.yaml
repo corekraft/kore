@@ -772,6 +772,11 @@
         "reason": "only the agent sandbox node of kore-nonprod gets the handler of these RuntimeClass objects; each other environment keeps the key false."
       },
       {
+        "name": "agent-substrate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
         "applies": ["nonprod"],

@@ -69,6 +69,7 @@
       "autoscaling-defaults": false,
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,
+      "agent-substrate": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
