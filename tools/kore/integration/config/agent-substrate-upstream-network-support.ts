@@ -114,17 +114,23 @@ export function callerPolicyTests() {
   });
 
   test("changes no other network policy of upstream", async () => {
-    const changed = ["ate-api-server", "atenet-router"];
+    const changed = [
+      "ate-api-server",
+      "atenet-router",
+      "atenet-egress",
+      "ate-system-observability",
+    ];
+    const added = ["ate-golden-store", "atenet-egress-outbound"];
     const others = (all: Record<string, Manifest>) =>
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();
     const original = await upstreamPolicies();
     expect(Object.keys(installed).sort()).toEqual(
-      [...Object.keys(original), "ate-golden-store"].sort(),
+      [...Object.keys(original), ...added].sort(),
     );
-    expect(
-      others(installed).filter(([name]) => name !== "ate-golden-store"),
-    ).toEqual(others(original));
+    expect(others(installed).filter(([name]) => !added.includes(name))).toEqual(
+      others(original),
+    );
     expect(installed["ate-api-server"]!.spec!.ingress!.slice(1)).toEqual(
       original["ate-api-server"]!.spec!.ingress!.slice(1),
     );

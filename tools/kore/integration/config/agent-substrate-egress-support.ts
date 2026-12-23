@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { parseAllDocuments } from "yaml";
@@ -111,6 +112,15 @@ export async function rendered(values: string[] = []): Promise<Manifest[]> {
     ...values,
   ]);
   return documents(stdout);
+}
+
+export async function upstream(): Promise<Manifest[]> {
+  return documents(
+    await readFile(
+      join(await chart(), "upstream/manifests/ate-install/atenet-egress.yaml"),
+      "utf8",
+    ),
+  );
 }
 
 export async function object(
