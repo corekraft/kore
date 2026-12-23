@@ -1,15 +1,17 @@
-import { execFile } from "node:child_process";
 import { resolve4 } from "node:dns/promises";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { BlockList } from "node:net";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { parse, parseAllDocuments } from "yaml";
-import { findRoot } from "../../src/config/index.js";
+import { parse } from "yaml";
+import { findRoot, loadRepository } from "../../src/config/index.js";
+import {
+  digest,
+  rendered,
+  withService,
+} from "./agent-runtime-component-support.js";
 
-const run = promisify(execFile);
 const valuesFile = "infra/environments/nonprod/values/agent-runtime.yaml";
 const hostList = "apps/agent-runtime/src/main/resources/github-hosts.txt";
 const compare = process.env["KORE_CHECK_GITHUB_RANGES"] === "1";
@@ -20,18 +22,18 @@ interface EgressRule {
   ports: { protocol: string; port: number }[];
 }
 
-async function egress(...args: string[]): Promise<EgressRule[]> {
-  const root = await findRoot();
-  const { stdout } = await run("helm", [
-    "template",
-    "agent-runtime",
-    join(root, "apps/agent-runtime/charts/workload"),
-    ...args,
-  ]);
-  const policy = parseAllDocuments(stdout)
-    .map((document) => document.toJS() as Record<string, unknown> | null)
-    .find((manifest) => manifest?.["kind"] === "NetworkPolicy");
-  return (policy?.["spec"] as { egress: EgressRule[] }).egress;
+async function addressRules(environment: string): Promise<EgressRule[]> {
+  const repository = withService(await loadRepository(environment));
+  const manifests = await rendered(
+    repository,
+    "kore-agent-runtime",
+    "--set-string",
+    `image.digest=${digest}`,
+  );
+  const policy = manifests.find(({ kind }) => kind === "NetworkPolicy");
+  return (policy?.spec as { egress: EgressRule[] }).egress.filter((rule) =>
+    rule.to.some((peer) => peer.ipBlock),
+  );
 }
 
 async function ranges(): Promise<string[]> {
@@ -44,14 +46,8 @@ async function ranges(): Promise<string[]> {
   );
 }
 
-test("on kore-nonprod the service also reaches four GitHub ranges on TCP 443, and no other address", async () => {
-  const root = await findRoot();
-  const everywhere = await egress();
-
-  const onNonprod = await egress("-f", join(root, valuesFile));
-
-  expect(onNonprod).toEqual([
-    ...everywhere,
+test("the platform plan of nonprod lets the service reach four GitHub ranges on TCP 443, and no other address", async () => {
+  expect(await addressRules("nonprod")).toEqual([
     {
       to: [
         { ipBlock: { cidr: "140.82.112.0/20" } },
@@ -63,6 +59,13 @@ test("on kore-nonprod the service also reaches four GitHub ranges on TCP 443, an
     },
   ]);
 });
+
+test.each(["vps", "prod"])(
+  "the platform plan of %s gives the service no rule to an address",
+  async (environment) => {
+    expect(await addressRules(environment)).toEqual([]);
+  },
+);
 
 test.runIf(compare)(
   "api.github.com/meta still names each GitHub range of kore-nonprod",
