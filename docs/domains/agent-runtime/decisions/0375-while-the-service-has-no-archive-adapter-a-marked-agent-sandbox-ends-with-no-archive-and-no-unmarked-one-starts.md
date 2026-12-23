@@ -46,6 +46,9 @@ succeeds or the identity ends by itself. See
 The owner gets a notice with that end. A second notice tells the owner the
 result.
 
+This holds at each end of a marked agent sandbox, also a crashed, a suspended
+and a lost one.
+
 In this state, no agent sandbox with no mark starts. The service makes nothing
 for such a start, and the warm pool starts none. The service says that it has no
 archive adapter. It says this at its start, in the list of agent sandboxes and in

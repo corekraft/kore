@@ -4,6 +4,8 @@ import java.time.Instant
 
 data class SuborgNotice(val suborg: String, val notice: Notice, val over: Boolean = false)
 
+enum class EndReason { CRASHED, SUSPENDED, LOST }
+
 data class EndedSandbox(
     val id: String,
     val suborg: String,
@@ -11,6 +13,7 @@ data class EndedSandbox(
     val lane: String,
     val endedAt: Instant,
     val signedOut: Boolean,
+    val endedBecause: EndReason? = null,
 )
 
 enum class LastEnd(val kind: (signedOut: Boolean, unchecked: Boolean) -> NoticeKind) {
@@ -27,7 +30,13 @@ data class PendingEnd(
     val unchecked: Boolean = false,
 )
 
-data class OpenRevoke(val suborg: String, val workerIdentityId: String, val endsAt: Instant)
+data class OpenRevoke(
+    val suborg: String,
+    val workerIdentityId: String,
+    val endsAt: Instant,
+    val since: Instant,
+    val tries: Int = 1,
+)
 
 data class History(
     val notices: List<SuborgNotice> = emptyList(),

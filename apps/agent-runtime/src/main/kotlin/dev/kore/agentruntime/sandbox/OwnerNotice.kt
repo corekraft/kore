@@ -14,7 +14,7 @@ sealed interface NoticeKind {
 
     data object SignOutFailed : NoticeKind {
         override fun message(sandboxId: String) =
-            "The sign-out of the agent sandbox $sandboxId failed. End its session in the account settings now."
+            "The service could not sign out the agent sandbox $sandboxId. End its session in the account settings now."
     }
 
     data object SuspendedAndDeleted : NoticeKind {
@@ -41,8 +41,8 @@ sealed interface NoticeKind {
 
     data object SignInUnchecked : NoticeKind {
         override fun message(sandboxId: String) =
-            "The service could not check for a sign-in in the agent sandbox $sandboxId. If you signed in there, " +
-                "end its session in the account settings."
+            "The service could not check for a sign-in in the agent sandbox $sandboxId, and it could not sign " +
+                "out. If you signed in there, end its session in the account settings."
     }
 
     data class DeletedUnarchived(
@@ -136,8 +136,16 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
 
     @Synchronized
     fun keepRevoke(id: String, open: OpenRevoke) {
-        keep(history.copy(openRevokes = history.openRevokes + (id to open)))
+        keep(history.copy(openRevokes = mapOf(id to open) + history.openRevokes))
         tell(open.suborg, id, NoticeKind.IdentityNotRevoked(open.endsAt))
+    }
+
+    @Synchronized
+    fun revokeFailed(id: String): OpenRevoke? {
+        val open = history.openRevokes[id] ?: return null
+        val tried = open.copy(tries = open.tries + 1)
+        keep(history.copy(openRevokes = history.openRevokes + (id to tried)))
+        return tried
     }
 
     @Synchronized
