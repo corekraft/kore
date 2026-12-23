@@ -122,9 +122,8 @@ internal fun registrationValidator(
         when {
             timing.hasErrors() -> timing
             token.expiresAt == null -> refusal("The token names no exp claim, so it is refused.")
-            !token.getClaimAsStringList(JwtClaimNames.AUD).orEmpty()
-                .contains(REGISTRATION_AUDIENCE) ->
-                refusal("The token does not name the audience undercurrent-registration.")
+            token.getClaimAsStringList(JwtClaimNames.AUD) != listOf(REGISTRATION_AUDIENCE) ->
+                refusal("The token must name only the audience undercurrent-registration.")
             subject == null || subject !in allowed ->
                 refusal("The token's subject is not on the allowed subjects setting.")
             else -> OAuth2TokenValidatorResult.success()
