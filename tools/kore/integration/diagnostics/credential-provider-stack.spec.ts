@@ -36,6 +36,18 @@ function resourceCount(text: string, type: string): number {
   return [...text.matchAll(new RegExp(`^resource "${type}" "`, "gm"))].length;
 }
 
+function isProcessFailure(
+  error: unknown,
+): error is Error & { stdout: string; stderr: string } {
+  return (
+    error instanceof Error &&
+    "stdout" in error &&
+    "stderr" in error &&
+    typeof error.stdout === "string" &&
+    typeof error.stderr === "string"
+  );
+}
+
 async function tofu(args: readonly string[]): Promise<void> {
   try {
     await execFileAsync(
@@ -44,9 +56,11 @@ async function tofu(args: readonly string[]): Promise<void> {
       { timeout: 280_000, maxBuffer: 16 * 1024 * 1024 },
     );
   } catch (error) {
-    const failure = error as { stdout?: string; stderr?: string };
+    if (!isProcessFailure(error)) {
+      throw error;
+    }
     throw new Error(
-      `tofu ${args.join(" ")} failed in the credential-provider stack. Run the same command there to see the failing run.\n${failure.stdout ?? ""}${failure.stderr ?? ""}`,
+      `tofu ${args.join(" ")} failed in the credential-provider stack. Run the same command there to see the failing run.\n${error.stdout}${error.stderr}`,
     );
   }
 }

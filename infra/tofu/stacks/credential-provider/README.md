@@ -5,6 +5,7 @@ on kore-nonprod: one policy and one Kubernetes-auth role. The provider is the
 service in `apps/credential-provider` that reads a worker's credential for the
 egress gateway. The contract is
 [the worker credential](../../../../docs/domains/secrets/contracts/worker-credential.md).
+The decision is [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](../../../../docs/domains/secrets/decisions/0325-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md).
 
 The stack holds no mount and no auth method. The pinned OpenTofu vault config
 owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
