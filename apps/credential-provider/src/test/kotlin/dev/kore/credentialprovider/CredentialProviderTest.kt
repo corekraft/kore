@@ -53,6 +53,27 @@ class CredentialProviderTest {
     }
 
     @Test
+    fun `logs a revoked worker identity as not active, with the three reasons`() {
+        val grants = FakeGrants("alpha" to identity("alpha"))
+        grants.revoke("alpha")
+        val lines = mutableListOf<String>()
+
+        providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
+
+        assertTrue(lines.single().contains("is not active (revoked, expired or unknown)"), lines.single())
+    }
+
+    @Test
+    fun `logs an expired worker identity as not active, with the three reasons`() {
+        val grants = FakeGrants("alpha" to identity("alpha", endsAt = NOW.minusSeconds(1)))
+        val lines = mutableListOf<String>()
+
+        providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
+
+        assertTrue(lines.single().contains("is not active (revoked, expired or unknown)"), lines.single())
+    }
+
+    @Test
     fun `refuses a URI that names another suborg`() {
         val store = storeHolding(freshSecret())
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())

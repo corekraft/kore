@@ -53,15 +53,9 @@ class CredentialProvider(
             )
         trail.workerIdentityId = identity.workerIdentityId
 
-        if (identity.revoked) {
+        if (identity.revoked || !clock.instant().isBefore(identity.endsAt)) {
             throw Refusal(
-                "worker identity ${identity.workerIdentityId} was revoked",
-                "Start a new sandbox with a new sandbox id, which gets a new worker identity.",
-            )
-        }
-        if (!clock.instant().isBefore(identity.endsAt)) {
-            throw Refusal(
-                "worker identity ${identity.workerIdentityId} ended at ${identity.endsAt}",
+                "worker identity ${identity.workerIdentityId} is not active (revoked, expired or unknown)",
                 "Start a new sandbox with a new sandbox id, which gets a new worker identity.",
             )
         }

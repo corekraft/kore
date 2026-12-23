@@ -19,13 +19,16 @@ import java.util.concurrent.TimeoutException
 
 class GrantsFailure(message: String, fix: String) : PortFailure(message, fix, message)
 
+internal fun grantsHttpClient(): HttpClient = HttpClient.newBuilder()
+    .followRedirects(HttpClient.Redirect.NEVER)
+    .connectTimeout(Duration.ofSeconds(2))
+    .proxy(HttpClient.Builder.NO_PROXY)
+    .build()
+
 class GrantsWorkerGrants(
     private val baseUrl: URI,
     private val bearerToken: () -> String? = { null },
-    private val http: HttpClient = HttpClient.newBuilder()
-        .followRedirects(HttpClient.Redirect.NEVER)
-        .connectTimeout(Duration.ofSeconds(2))
-        .build(),
+    private val http: HttpClient = grantsHttpClient(),
 ) : WorkerGrants {
     private val mapper = ObjectMapper()
 

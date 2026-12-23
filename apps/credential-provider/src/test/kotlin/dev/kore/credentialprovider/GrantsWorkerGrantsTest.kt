@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test
 import java.net.Authenticator
 import java.net.CookieHandler
 import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.ProxySelector
 import java.net.ServerSocket
 import java.net.http.HttpClient
@@ -305,5 +306,14 @@ class GrantsWorkerGrantsTest {
         )
 
         assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `sends no read to Grants through a proxy`() {
+        val selector = grantsHttpClient().proxy().orElseThrow()
+
+        val route = selector.select(java.net.URI.create("http://credential-grants.kore-credential-provider.svc:8080"))
+
+        assertEquals(listOf(Proxy.NO_PROXY), route)
     }
 }
