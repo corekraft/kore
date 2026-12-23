@@ -1437,4 +1437,9 @@
       "home": "agent-runtime",
       "why": "Adopts Agent Substrate under the one API of the agent runtime, which only the agent runtime owns.",
     },
+  "0352":
+    {
+      "home": "platform",
+      "why": "Sets which safety pattern a nonprod release bump declares for every domain, and the activation proof it still owes.",
+    },
 }
