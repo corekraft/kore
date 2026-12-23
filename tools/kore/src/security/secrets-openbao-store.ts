@@ -173,7 +173,7 @@ function checkSuborg(suborg: string): void {
 function checkScope(scope: string | undefined, target: string): void {
   const suborg = target.split("/")[0]!;
   if (scope !== undefined && suborg !== scope) {
-    throw new Error(
+    throw new SecretStoreRefusal(
       `This store serves the suborg ${scope}, so it refuses ${target}. Use the store of the suborg of ${target}, then try again.`,
     );
   }
