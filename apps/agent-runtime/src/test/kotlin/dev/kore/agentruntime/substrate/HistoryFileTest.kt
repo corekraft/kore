@@ -70,6 +70,15 @@ class HistoryFileTest {
     }
 
     @Test
+    fun `an aside file that cannot be checked counts as a damaged history`() {
+        val aside = file.resolveSibling("history.json.unreadable")
+        Files.createDirectories(file.parent)
+        Files.createSymbolicLink(aside, aside)
+
+        assertTrue("$aside" in HistoryFile(file).damaged().orEmpty(), HistoryFile(file).damaged())
+    }
+
+    @Test
     fun `a history that cannot be saved stops no end, and the log says how to fix it`(output: CapturedOutput) {
         Files.writeString(directory.resolve("history"), "a file where the directory belongs")
 

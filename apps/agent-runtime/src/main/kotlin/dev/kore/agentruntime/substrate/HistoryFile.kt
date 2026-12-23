@@ -20,7 +20,7 @@ class HistoryFile(private val file: Path) : HistoryStore {
     private val log = LoggerFactory.getLogger(HistoryFile::class.java)
     private val aside = file.resolveSibling("${file.fileName}.unreadable")
 
-    override fun damaged(): String? = if (!Files.exists(aside)) {
+    override fun damaged(): String? = if (Files.notExists(aside)) {
         null
     } else {
         "The history of the ended agent sandboxes does not parse, so a marked start can repeat an ended one. " +
