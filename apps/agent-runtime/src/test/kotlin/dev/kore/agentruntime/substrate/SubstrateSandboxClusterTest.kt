@@ -8,6 +8,7 @@ import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -65,11 +66,8 @@ internal class FakeAte : AteCommand {
 class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
 
-    @TempDir
-    lateinit var directory: Path
-
-    private val records by lazy { SandboxRecordFiles(directory) }
-    private val cluster by lazy { SubstrateSandboxCluster(
+    private val records = SandboxRecordFiles(Files.createTempDirectory(shared, "records"))
+    private val cluster = SubstrateSandboxCluster(
         ate,
         AgentRuntimeSettings.Substrate(
             atespace = "trial-space",
@@ -78,7 +76,7 @@ class SubstrateSandboxClusterTest {
             memoryGiB = 1,
         ),
         records,
-    ) }
+    )
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
     private fun spec(
@@ -330,5 +328,11 @@ class SubstrateSandboxClusterTest {
         )
         assertEquals("session-1", cluster.find("7")?.holder)
         assertTrue(ate.calls.none { it.startsWith("delete") })
+    }
+
+    companion object {
+        @TempDir
+        @JvmStatic
+        lateinit var shared: Path
     }
 }

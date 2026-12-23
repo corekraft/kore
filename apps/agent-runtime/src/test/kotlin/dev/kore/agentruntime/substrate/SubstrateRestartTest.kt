@@ -154,6 +154,20 @@ class SubstrateRestartTest {
     }
 
     @Test
+    fun `a stop during a repeated start is not undone`() {
+        ate.broken += listOf("resume", "delete")
+        val service = started()
+        assertThrows(SubstrateFailed::class.java) { service.start(request(key = "key-a")) }
+        ate.broken.clear()
+        val id = service.list("factory").single().id
+        fault = { if (it == "resume") assertThrows(ArchiveNotConfirmed::class.java) { service.stop(id) } }
+
+        service.start(request(key = "key-a"))
+
+        assertEquals(SandboxState.ARCHIVING, service.list("factory").single().state)
+    }
+
+    @Test
     fun `a start that a restart cut off is done again by its repeat, not reported as done`() {
         fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request("single", key = "key-a")) }
