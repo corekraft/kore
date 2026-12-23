@@ -38,6 +38,10 @@ enum class WorkRefusal(val nextStep: String) {
     ANOTHER_TICKET_OPEN("Another ticket of this agent sandbox is open. Send this number when that one is done."),
     SANDBOX_BUSY("The sandbox does not take this number now. Ask the owner to look at its terminal, then send again."),
     SANDBOX_NOT_ANSWERING("The agent sandbox did not answer. Wait a minute, then send the number again."),
+    TICKET_HOLDS_SECRET(
+        "The ticket or a comment holds a value that looks like a credential, so no work starts. " +
+            "Revoke it and remove it from the ticket, then send the number again.",
+    ),
     SOURCE_NOT_READ("GitHub did not give the source. Wait some minutes, then send the number again."),
     SOURCE_TOO_LARGE("The source of main is too large for the sandbox. Report this to the owner of agent-runtime."),
     HOLDING_NOT_SET("No holding repository or GitHub App is set. Ask the owner of agent-runtime to set them."),
@@ -218,11 +222,13 @@ class TicketWork(
                 is TicketRead.Refused -> throw WorkRefused(read.refusal.name, read.refusal.nextStep)
                 is TicketRead.Ticket -> read
             }
+        val text = textOf(ticket)
+        if (SecretForms.foundIn(text.toByteArray())) refuse(WorkRefusal.TICKET_HOLDS_SECRET)
         val main = source.read() ?: refuse(WorkRefusal.SOURCE_NOT_READ)
         val view = WorkView(number, WorkPhase.STARTING)
         val sent = WorkRecord(sandbox.suborg, sandbox.id, main.commit, view, requestKey = requestKey)
         records.keep(sent)
-        return when (relay.start(sandbox.id, number, textOf(ticket), main.tarGz)) {
+        return when (relay.start(sandbox.id, number, text, main.tarGz)) {
             WorkState.Busy -> drop(sent, WorkRefusal.SANDBOX_BUSY)
             WorkState.SourceTooLarge -> drop(sent, WorkRefusal.SOURCE_TOO_LARGE)
             WorkState.AskAgain, WorkState.Unknown -> refuse(WorkRefusal.SANDBOX_NOT_ANSWERING)

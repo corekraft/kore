@@ -55,7 +55,7 @@ class HoldingPush(
     ): PushOutcome =
         when (val verdict = check.check(changes, baseContent)) {
             is ResultVerdict.Refused -> PushOutcome.Refused(verdict.refusal)
-            is ResultVerdict.Accepted -> write(ticket, changes, manifest(ticket, base, changes, verdict.namedToReader))
+            is ResultVerdict.Accepted -> write(ticket, changes, manifest(ticket, base, changes, verdict))
         }
 
     private fun write(
@@ -79,14 +79,15 @@ class HoldingPush(
         ticket: Int,
         base: String,
         changes: List<FileChange>,
-        namedToReader: List<String>,
+        verdict: ResultVerdict.Accepted,
     ): ByteArray =
         mapper.writeValueAsBytes(
             mapOf(
                 "ticket" to ticket,
                 "base" to base,
                 "files" to changes.sortedBy { it.path }.map(::entryOf),
-                "namedToReader" to namedToReader,
+                "namedToReader" to verdict.namedToReader,
+                "randomStrings" to verdict.randomStrings,
             ),
         )
 
