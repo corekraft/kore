@@ -4,7 +4,7 @@ export interface LoginOptions {
   address: string;
   mount?: string;
   readServiceAccountToken: () => Promise<string>;
-  transport?: Transport;
+  transport?: Transport | undefined;
 }
 
 function roleFor(suborg: string): string {

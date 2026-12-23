@@ -6,7 +6,7 @@ export interface OpenBaoStoreOptions {
   address: string;
   token: () => string | Promise<string>;
   flagOn: () => boolean;
-  transport?: Transport;
+  transport?: Transport | undefined;
   mount?: string;
   suborg?: string;
 }
