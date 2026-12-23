@@ -317,6 +317,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/config
 description = "Run the integration spec of the fstrim timer drop-in of the agent runner: its daily schedule outside the quiet hour, its weekly reset, its no-catch-up setting, and the play that applies the role. It renders a template to a temporary file, with no host, cluster or Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim.spec.ts"
 
+[tasks.test-integration-vps-agents-housekeeping-fstrim-flag]
+description = "Run the integration spec of the flag that gates the fstrim drop-in on kore-agent-runner: its catalog entry for prod, its false value in the prod overlay, the play's default-false read, and the flag-off skip of every new task. It reads files only: no playbook, no host, no cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim-flag.spec.ts"
+
 [tasks.test-integration-secrets-api-flag]
 description = "Run the integration spec of the secrets-api flag alone: its catalog entry, and its off value in each overlay it applies to. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-flag.spec.ts"

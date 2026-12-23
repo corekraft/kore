@@ -5,6 +5,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: agents_housekeeping_fstrim_daily_flag | bool
 
 - name: Write the fstrim timer drop-in that trims every day, outside the quiet hour
   ansible.builtin.template:
@@ -14,15 +15,18 @@
     group: root
     mode: "0644"
   notify: Reload systemd
+  when: agents_housekeeping_fstrim_daily_flag | bool
 
 - name: Reload systemd before the fstrim timer starts
   ansible.builtin.meta: flush_handlers
+  when: agents_housekeeping_fstrim_daily_flag | bool
 
 - name: Reload systemd so the fstrim timer reads its drop-in on every run
   ansible.builtin.systemd_service:
     daemon_reload: true
+  when: agents_housekeeping_fstrim_daily_flag | bool
 
-- name: Trim freed blocks back to the thin pool every day
+- name: Enable and start the fstrim timer
   ansible.builtin.systemd_service:
     name: fstrim.timer
     enabled: true
@@ -32,6 +36,7 @@
   ansible.builtin.systemd_service:
     name: fstrim.timer
     state: restarted
+  when: agents_housekeeping_fstrim_daily_flag | bool
 
 - name: Write the worktree prune units
   ansible.builtin.template:
