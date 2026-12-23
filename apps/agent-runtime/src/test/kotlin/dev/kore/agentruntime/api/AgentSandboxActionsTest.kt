@@ -12,6 +12,7 @@ import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxTerminal
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import java.net.URI
 import java.time.Clock
 import java.time.Instant
@@ -37,6 +38,7 @@ internal class ActingCluster(
     var broken = false
     var sends = true
     var mute = false
+    var full = false
 
     override fun suspend(id: String) {
         record("suspend $id")
@@ -56,6 +58,7 @@ internal class ActingCluster(
 
     override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
         record("terminal $id $name")
+        if (full) throw TerminalsFull(8)
         throw SandboxActionFailed("Run kubectl-ate get actor.")
     }
 
@@ -117,6 +120,16 @@ class AgentSandboxActionsTest {
         terminal(id, "?name=build").andExpect(status().isBadGateway).andExpect(jsonPath("$.retry").value(true))
 
         assertEquals(listOf("terminal $id build"), cluster.done)
+    }
+
+    @Test
+    fun `a terminal past the cap answers 429, and says when to send the call again`() = withApi(cluster = cluster) {
+        cluster.full = true
+
+        terminal(held()).andExpect(status().isTooManyRequests)
+            .andExpect(jsonPath("$.code").value("TERMINALS_FULL"))
+            .andExpect(jsonPath("$.retry").value(true))
+            .andExpect(jsonPath("$.message", containsString("after a terminal of the service closes")))
     }
 
     @Test
