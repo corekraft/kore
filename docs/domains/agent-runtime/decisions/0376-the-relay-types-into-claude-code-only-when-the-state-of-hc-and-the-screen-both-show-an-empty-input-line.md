@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0369: The relay types into Claude Code only when the state of hc and the screen both show an empty input line
+# ADR 0376: The relay types into Claude Code only when the state of hc and the screen both show an empty input line
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 

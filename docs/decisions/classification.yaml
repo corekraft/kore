@@ -1467,7 +1467,7 @@
       "home": "agent-runtime",
       "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
     },
-  "0369":
+  "0376":
     {
       "home": "agent-runtime",
       "why": "Sets when the relay of an agent sandbox types into Claude Code, which only the agent runtime owns.",
