@@ -28,10 +28,11 @@ let tmp: string;
 let remote: string;
 
 function buildOnly(extra: Record<string, string> = {}) {
+  const searchPath = `${bin}:${process.env["PATH"] ?? ""}`;
   return spawnSync("bash", [script, "build-only", koreSha], {
     encoding: "utf8",
     env: cleanGitEnv({
-      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+      PATH: searchPath,
       HOME: dir,
       STUB_DIR: dir,
       STUB_LOG: join(dir, "calls.log"),
