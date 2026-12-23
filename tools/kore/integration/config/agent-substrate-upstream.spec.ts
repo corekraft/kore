@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
@@ -74,6 +75,46 @@ async function upstream(chart: string): Promise<Manifest[]> {
   );
   return byName(sources.flatMap(documents));
 }
+
+const compare = process.env["KORE_CHECK_SUBSTRATE_UPSTREAM"] === "1";
+
+test.runIf(compare)(
+  "holds each copy equal to its file at the pinned upstream commit",
+  async () => {
+    const clone = await mkdtemp(join(tmpdir(), "substrate-upstream-"));
+    const git = async (...args: string[]) =>
+      (await run("git", ["-C", clone, ...args], { maxBuffer: 1 << 26 })).stdout;
+    try {
+      await git("init", "--quiet");
+      for (const [chart, paths] of Object.entries(copies)) {
+        const folder = await chartPath(chart);
+        const { repository, tag, commit } = JSON.parse(
+          await readFile(join(folder, "upstream.json"), "utf8"),
+        ) as Record<string, string>;
+        await git(
+          "fetch",
+          "--quiet",
+          "--depth=1",
+          repository!,
+          `refs/tags/${tag}`,
+        );
+        expect((await git("rev-parse", "FETCH_HEAD^{commit}")).trim()).toBe(
+          commit,
+        );
+        for (const path of paths) {
+          const copy = await readFile(join(folder, "upstream", path), "utf8");
+          expect(copy, `${chart}: ${path}`).toBe(
+            await git("show", `${commit}:${path}`),
+          );
+          console.log(`no difference: ${chart} ${path} at ${commit}`);
+        }
+      }
+    } finally {
+      await rm(clone, { recursive: true, force: true });
+    }
+  },
+  300_000,
+);
 
 function byName(manifests: Manifest[]): Manifest[] {
   const key = ({ kind, metadata }: Manifest) =>
@@ -198,7 +239,8 @@ test("renders each role binding, each other role and the admission policy as ups
         ![...narrowed, "SandboxConfig/gvisor-default"].includes(id(manifest)) &&
         manifest.metadata.namespace !== workers &&
         (rbacKinds.includes(manifest.kind) ||
-          manifest.kind.startsWith("ValidatingAdmission")),
+          manifest.kind.startsWith("ValidatingAdmission")) &&
+        !manifest.metadata.name.startsWith("agent-substrate-"),
     );
   expect(kept(await rendered("platform-substrate"))).toEqual(
     kept(await upstream("platform-substrate")),

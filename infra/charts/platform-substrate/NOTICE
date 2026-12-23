@@ -23,3 +23,14 @@ Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
    ate-api-server admits the pods of agent-runtime in place of each namespace with the label
    ate.dev/api-access=true, and atenet-router admits the pods of agent-runtime in place of each
    source. values.yaml names agent-runtime.
+5. patches/admission.yaml is new. It admits in agent-sandbox-workers only the worker pod that
+   ate-controller makes: the pinned worker image, the ten capabilities, the host paths
+   /var/lib/ate and /dev/net/tun, the pod certificate, and no Secret, ConfigMap or token. In
+   each namespace, only atelet and the worker pods mount /var/lib/ate or a folder above it. A persistent volume of those paths is refused too.
+
+To remove the component: first delete each WorkerPool while ate-controller still runs. Then
+remove its protection finalizer from the sandbox configuration by hand:
+
+    kubectl patch sandboxconfig gvisor-default --type merge -p '{"metadata":{"finalizers":null}}'
+
+Without this step the sandbox configuration and its definition stay in Terminating.
