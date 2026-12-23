@@ -8,6 +8,21 @@ private val ACTOR_FORM = Regex("spiffe://substrate-actor\\.local/actor/([^/]+)/s
 internal val NAME_FORM = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 private val LINE_BREAKS = setOf('\r'.code.toByte(), '\n'.code.toByte())
 
+class FetchTicket {
+    private val lock = Any()
+    private var open = true
+
+    fun close() {
+        synchronized(lock) { open = false }
+    }
+
+    fun write(writeLine: (String) -> Unit, line: String) {
+        synchronized(lock) {
+            if (open) writeLine(line)
+        }
+    }
+}
+
 class CredentialProvider(
     private val grants: WorkerGrants,
     private val store: SecretStore,
@@ -21,32 +36,37 @@ class CredentialProvider(
         }
     }
 
-    fun fetch(credentialUri: String, actor: String): FetchResult {
+    fun fetch(
+        credentialUri: String,
+        actor: String,
+        ticket: FetchTicket = FetchTicket(),
+        deadline: Deadline = Deadline.unlimited,
+    ): FetchResult {
         val trail = DecisionTrail()
         val result = try {
-            decide(credentialUri, actor, trail)
+            decide(credentialUri, actor, trail, deadline)
         } catch (refusal: Refusal) {
             FetchResult.Refused(refusal.reason, refusal.fix)
         } catch (outage: Outage) {
             FetchResult.Unavailable(outage.reason, outage.fix)
         } catch (unexpected: UnexpectedPortFault) {
             val exception = unexpected.fault::class.simpleName
-            writeLine(trail.line("fault port=${unexpected.port} exception=$exception"))
+            ticket.write(writeLine, trail.line("fault port=${unexpected.port} exception=$exception"))
             throw ProviderFault("${unexpected.port} failed with $exception. Report this fault of the credential provider to Identity.")
                 .apply { stackTrace = unexpected.fault.stackTrace }
         }
-        writeLine(trail.line(outcomeOf(result)))
+        ticket.write(writeLine, trail.line(outcomeOf(result)))
         return result
     }
 
-    private fun decide(credentialUri: String, actor: String, trail: DecisionTrail): FetchResult {
+    private fun decide(credentialUri: String, actor: String, trail: DecisionTrail, deadline: Deadline): FetchResult {
         val uri = CredentialUri.parse(credentialUri)
         trail.suborg = uri.suborg
         trail.grantName = uri.grantName
         val sandboxId = sandboxIdOf(actor)
         trail.sandboxId = sandboxId
 
-        val identity = port("WorkerGrants") { grants.findBySandbox(sandboxId) }
+        val identity = port("WorkerGrants", deadline) { grants.findBySandbox(sandboxId, deadline) }
             ?: throw Refusal(
                 "no worker identity holds sandbox-$sandboxId",
                 "Ask Identity to issue a worker identity for sandbox-$sandboxId.",
@@ -78,7 +98,7 @@ class CredentialProvider(
             )
         }
 
-        val bytes = port("SecretStore") { store.read(uri.suborg, uri.grantName) }
+        val bytes = port("SecretStore", deadline) { store.read(uri.suborg, uri.grantName, deadline) }
             ?: throw Refusal(
                 "the secret store holds no value for grant ${uri.grantName} in suborg ${uri.suborg}",
                 "Write the value through the secrets API of the Secrets product.",
@@ -105,6 +125,16 @@ class CredentialProvider(
             )
         }
         return checkName(sandbox, "sandbox ID")
+    }
+
+    private fun <T> port(name: String, deadline: Deadline, call: () -> T): T {
+        if (deadline.passed()) {
+            throw Outage(
+                "the fetch reached its time limit before $name was asked",
+                "Retry the fetch. The whole fetch has a time limit of 3.5 seconds.",
+            )
+        }
+        return port(name, call)
     }
 
     private fun <T> port(name: String, call: () -> T): T =

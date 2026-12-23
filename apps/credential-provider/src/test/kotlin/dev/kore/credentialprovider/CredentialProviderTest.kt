@@ -75,6 +75,30 @@ class CredentialProviderTest {
     }
 
     @Test
+    fun `asks no port once the deadline has passed, and writes no value line`() {
+        val store = storeHolding(freshSecret())
+        val lines = mutableListOf<String>()
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, lines)
+
+        val result = provider.fetch(URI, actorOf("alpha"), deadline = Deadline.afterMillis(-1))
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertTrue(store.reads.isEmpty())
+        assertFalse(lines.any { it.contains("result=value") })
+    }
+
+    @Test
+    fun `writes no decision line once the caller has closed its ticket`() {
+        val lines = mutableListOf<String>()
+        val ticket = FetchTicket().also { it.close() }
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), storeHolding(freshSecret()), lines)
+
+        provider.fetch(URI, actorOf("alpha"), ticket = ticket)
+
+        assertTrue(lines.isEmpty(), lines.toString())
+    }
+
+    @Test
     fun `refuses a URI that names another suborg`() {
         val store = storeHolding(freshSecret())
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())

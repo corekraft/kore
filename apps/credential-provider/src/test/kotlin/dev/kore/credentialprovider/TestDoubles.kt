@@ -30,7 +30,7 @@ internal class FakeGrants(vararg identities: Pair<String, WorkerIdentity>) : Wor
     val identities = mutableMapOf(*identities)
     var failure: RuntimeException? = null
 
-    override fun findBySandbox(sandboxId: String): WorkerIdentity? {
+    override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
         failure?.let { throw it }
         return identities[sandboxId]
     }
@@ -44,7 +44,7 @@ internal class FakeStore(private val values: Map<Pair<String, String>, ByteArray
     val reads = mutableListOf<Pair<String, String>>()
     var failure: RuntimeException? = null
 
-    override fun read(suborg: String, grantName: String): ByteArray? {
+    override fun read(suborg: String, grantName: String, deadline: Deadline): ByteArray? {
         reads += suborg to grantName
         failure?.let { throw it }
         return values[suborg to grantName]

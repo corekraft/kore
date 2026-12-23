@@ -255,7 +255,7 @@ class OpenBaoSecretStoreTest {
         stand.readStatus = 500
         val lines = mutableListOf<String>()
         val grants = object : WorkerGrants {
-            override fun findBySandbox(sandboxId: String): WorkerIdentity = WorkerIdentity(
+            override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity = WorkerIdentity(
                 workerIdentityId = "worker-alpha",
                 suborg = "acme",
                 secretNames = setOf("payments"),
@@ -328,7 +328,7 @@ class OpenBaoSecretStoreTest {
     fun `reports an empty stored value as unavailable, and gives no value`() {
         stand.readBody = """{"data":{"data":{"value":""}}}"""
         val grants = object : WorkerGrants {
-            override fun findBySandbox(sandboxId: String): WorkerIdentity = WorkerIdentity(
+            override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity = WorkerIdentity(
                 workerIdentityId = "worker-alpha",
                 suborg = "acme",
                 secretNames = setOf("payments"),

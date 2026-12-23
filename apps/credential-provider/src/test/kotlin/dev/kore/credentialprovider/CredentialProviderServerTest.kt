@@ -43,6 +43,7 @@ class CredentialProviderServerTest {
         }
 
         assertEquals(Status.Code.PERMISSION_DENIED, error.status.code)
+        assertNull(error.status.description)
     }
 
     @Test
@@ -119,7 +120,7 @@ class CredentialProviderServerTest {
         val right = pki.clientCredentials(CLIENT_IDENTITY)
         val release = CountDownLatch(1)
         val stalled = object : WorkerGrants {
-            override fun findBySandbox(sandboxId: String): WorkerIdentity? {
+            override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
                 release.await(10, TimeUnit.SECONDS)
                 return null
             }
@@ -138,6 +139,7 @@ class CredentialProviderServerTest {
             assertEquals(Status.Code.UNAVAILABLE, error.status.code)
             assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(4))
             assertTrue(lines.any { it.contains("got no value") }, lines.toString())
+            assertFalse(lines.any { it.contains("result=value") }, lines.toString())
         } finally {
             release.countDown()
         }

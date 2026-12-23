@@ -96,14 +96,17 @@ internal class CredentialProviderService(
     private val fetches = Executors.newCachedThreadPool { task -> Thread(task).apply { isDaemon = true } }
 
     override fun fetchSecret(request: FetchSecretRequest, responder: StreamObserver<FetchSecretResponse>) {
+        val ticket = FetchTicket()
+        val deadline = Deadline.afterMillis(FETCH_LIMIT_MILLIS)
         val result = try {
-            CompletableFuture.supplyAsync({ provider.fetch(request.uri, request.actorSpiffeId) }, fetches)
-                .get(FETCH_LIMIT_MILLIS, TimeUnit.MILLISECONDS)
+            CompletableFuture.supplyAsync({ provider.fetch(request.uri, request.actorSpiffeId, ticket, deadline) }, fetches)
+                .get(deadline.remainingMillis(), TimeUnit.MILLISECONDS)
         } catch (limit: TimeoutException) {
+            ticket.close()
             writeLine(
                 "credential fetch of ${request.uri} for ${request.actorSpiffeId} did not finish within " +
-                    "$FETCH_LIMIT_MILLIS milliseconds, so the caller got no value. A decision line of this fetch " +
-                    "that follows reached no caller. Check that Grants and OpenBao answer in time.",
+                    "$FETCH_LIMIT_MILLIS milliseconds, so the caller got no value. No decision line of this fetch " +
+                    "is written after this line. Check that Grants and OpenBao answer in time.",
             )
             null
         } catch (failed: ExecutionException) {
@@ -138,10 +141,7 @@ internal class ClientIdentityInterceptor(
                     "Set ${ProviderSettings.CLIENT_SPIFFE_ID} to the SPIFFE ID of the client, " +
                     "or give the client a certificate with that SPIFFE ID.",
             )
-            call.close(
-                Status.PERMISSION_DENIED.withDescription("the client certificate names another identity"),
-                Metadata(),
-            )
+            call.close(Status.PERMISSION_DENIED, Metadata())
             return object : ServerCall.Listener<Req>() {}
         }
         return next.startCall(call, headers)

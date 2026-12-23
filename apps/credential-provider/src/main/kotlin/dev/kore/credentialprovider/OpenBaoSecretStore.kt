@@ -51,13 +51,13 @@ class OpenBaoSecretStore(
         )
     }
 
-    override fun read(suborg: String, grantName: String): ByteArray? {
+    override fun read(suborg: String, grantName: String, deadline: Deadline): ByteArray? {
         require(NAME_FORM.matches(suborg) && NAME_FORM.matches(grantName)) {
             "the suborg \"$suborg\" and the grant name \"$grantName\" must each be one DNS label of at most 63 characters. Fix the URI before it reaches the store."
         }
-        val deadline = System.nanoTime() + settings.timeout.toNanos()
-        val token = login(deadline)
-        return readValue(suborg, grantName, token, deadline)
+        val end = deadline.capNanos(System.nanoTime() + settings.timeout.toNanos())
+        val token = login(end)
+        return readValue(suborg, grantName, token, end)
     }
 
     private fun login(deadline: Long): String {
