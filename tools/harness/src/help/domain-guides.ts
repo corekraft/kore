@@ -5,7 +5,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   harness: {
     purpose:
       "The harness itself: its version, and the one background wait over pull requests, panes and idea state.",
-    flow: "Run the wait command in the background with --pr, --session or --idea; when it settles, act on the state it names and start it again.",
+    flow: "Run the wait command in the background with --pr, --session or --idea; when it settles, act on the state it names and start it again. Run harness harness heavy-run -- <command> to run a heavy local command under the shared heavy lock, after the same guard check as a direct call.",
   },
   plan: {
     purpose:

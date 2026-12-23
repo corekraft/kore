@@ -1,3 +1,9 @@
+import {
+  expansionRefusal,
+  heavyRunTail,
+  joinWords,
+  wrapperRefusal,
+} from "../heavy/index.js";
 import { checkBashSegment } from "./guard-bash-segment.js";
 import { bareGlob } from "./guard-bare-glob.js";
 import { unquotedGlob } from "./guard-unquoted-glob.js";
@@ -53,6 +59,25 @@ function equalsWord(command: string): Finding {
     : null;
 }
 
+async function heavyFindings(
+  segment: readonly string[],
+  ctx: GuardContext,
+): Promise<Finding[]> {
+  const tail = heavyRunTail(segment);
+  if (tail === undefined) {
+    return [];
+  }
+  const refusal = wrapperRefusal(tail) ?? expansionRefusal(tail);
+  if (refusal !== undefined) {
+    return [block("heavy-run", refusal)];
+  }
+  const verdict = await evaluateBash(joinWords(tail), {
+    ...ctx,
+    cwd: ctx.root,
+  });
+  return verdict.action === "allow" ? [] : [verdict];
+}
+
 export async function evaluateBash(
   command: string,
   ctx: GuardContext,
@@ -64,6 +89,7 @@ export async function evaluateBash(
   ];
   for (const segment of splitSegments(command)) {
     found.push(...(await checkBashSegment(segment, ctx)));
+    found.push(...(await heavyFindings(segment, ctx)));
   }
   if (zsh) {
     found.push(await bareGlob(command, ctx), equalsWord(command));
