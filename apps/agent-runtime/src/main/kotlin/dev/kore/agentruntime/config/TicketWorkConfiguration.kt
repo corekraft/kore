@@ -28,6 +28,7 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -57,8 +58,12 @@ class ResultSweep(private val work: TicketWork) {
     fun sweep() = work.takeResults()
 }
 
+private fun yesOrNo(set: Boolean) = if (set) "yes" else "no"
+
 @Configuration(proxyBeanMethods = false)
 class TicketWorkConfiguration {
+    private val log = LoggerFactory.getLogger(TicketWorkConfiguration::class.java)
+
     @Bean
     fun workRecords(
         cluster: SandboxCluster,
@@ -80,6 +85,8 @@ class TicketWorkConfiguration {
         hosts: ObjectProvider<GitHubHosts>,
     ): TicketWork {
         val github = settings.github
+        log.info("GitHub App id set: {}", yesOrNo(github.appId.isNotBlank()))
+        log.info("GitHub installation id set: {}", yesOrNo(github.installationId.isNotBlank()))
         val reach = hosts.getIfAvailable { GitHubHosts.PUBLIC }
         val app = GitHubApp(github.appId, github.installationId, github.holdingRepository.substringAfter('/'))
         val asTheApp = { bearer: String -> HttpGitHubTransport(reach.api) { bearer } }
