@@ -1,10 +1,20 @@
 package dev.kore.lanes.weights
 
+import dev.kore.lanes.audit.AuditLog
+
 data class ProductWeight(val product: String, val weight: Long, val share: Double, val realShare: Double)
 
-class WeightBoard(private val store: WeightStore, private val claims: OpenClaimCounter) {
+class WeightBoard(
+    private val store: WeightStore,
+    private val claims: OpenClaimCounter,
+    private val audit: AuditLog,
+) {
     fun setWeight(product: String, weight: Long, reason: String) {
+        val last = store.entries().lastOrNull { it.product == product }
+        if (last != null && last.weight == weight && last.reason == reason) return
+        val before = store.currentWeights()[product] ?: 0L
         store.append(WeightEntry(product, weight, reason))
+        audit.audit(caller = CALLER, before = before.toString(), after = weight.toString(), reason = reason)
     }
 
     fun listWeights(): List<ProductWeight> {
@@ -26,4 +36,8 @@ class WeightBoard(private val store: WeightStore, private val claims: OpenClaimC
     }
 
     private fun ratio(part: Long, total: Long): Double = if (total == 0L) 0.0 else part.toDouble() / total
+
+    companion object {
+        const val CALLER = "set-weight"
+    }
 }
