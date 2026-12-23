@@ -25,7 +25,7 @@ The guard adds one rule, `heavy-run`. It refuses a command after the separator t
 
 The rule `heavy-run` starts in audit. In audit, the rule gives a warning and the command still runs, as [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) says for a changed guardrail. Each rule that judges the command keeps its own mode. The rules that already apply to a direct call are not in audit because of this decision.
 
-The audit window ends when the audit shows no false refusal, and the owner moves the rule to enforce by its own pull request.
+The audit window ends when the audit shows no false refusal, and the loop moves the rule to enforce by its own pull request, as rule 5 of [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) allows, under [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md).
 
 ## Consequences
 

@@ -1,0 +1,43 @@
+import {
+  expansionRefusal,
+  heavyRunTail,
+  joinWords,
+  wrapperRefusal,
+} from "../heavy/index.js";
+import {
+  block,
+  type Finding,
+  type GuardContext,
+  type Verdict,
+} from "./guard-verdict.js";
+
+const HARNESS_WORD = /(^|\/)harness(\.mjs|\.sh)?$/;
+
+const SEPARATOR_MESSAGE =
+  "The heavy run has no command to run: no `--` comes before its command, or nothing follows the `--`. " +
+  "Without the command, the guard cannot judge what would run. " +
+  "Instead, put `--` before the command to run, then its arguments, and send the whole line again.";
+
+function namesHeavyRun(segment: readonly string[]): boolean {
+  return segment.some(
+    (word, at) => HARNESS_WORD.test(word) && segment[at + 1] === "heavy-run",
+  );
+}
+
+export async function heavyRunFindings(
+  segment: readonly string[],
+  ctx: GuardContext,
+  judge: (command: string, ctx: GuardContext) => Promise<Verdict>,
+): Promise<Finding[]> {
+  const tail = heavyRunTail(segment);
+  if (tail === undefined || tail.length === 0) {
+    return namesHeavyRun(segment)
+      ? [block("heavy-run-form", SEPARATOR_MESSAGE)]
+      : [];
+  }
+  const refusal = wrapperRefusal(tail) ?? expansionRefusal(tail);
+  const verdict = await judge(joinWords(tail), ctx);
+  const found: Finding[] =
+    refusal === undefined ? [] : [block("heavy-run", refusal)];
+  return verdict.action === "allow" ? found : [...found, verdict];
+}
