@@ -25,7 +25,7 @@ class NoticeKindTest {
                 "End the sandbox, and end its session in the account settings.",
             NoticeKind.TicketEndedWithSandbox(7) to
                 "The work of ticket 7 in the agent sandbox sbx-1 is interrupted. The sandbox ended before the " +
-                "service took its result. It is not started again.",
+                "service took its result, so unsent work is lost. It is not started again.",
             NoticeKind.TicketLostBySandbox(7) to
                 "The work of ticket 7 in the agent sandbox sbx-1 is interrupted. The sandbox holds no work of it " +
                 "any more. It is not started again.",
