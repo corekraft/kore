@@ -26,7 +26,7 @@ On 2026-12-23 that trigger was met. Owner-main's comment says that agent-runtime
   - It is for the platform realm of kore-nonprod only, never prod.
   - It is one client, for one role, with only the audience `agent-runtime`.
   - The secret goes through the Secrets API. It is in no file, unless owner-main accepts a recorded exception first.
-  - Owner-main can rotate and delete it.
+  - It can be rotated and deleted, and its request shows how.
   - The client and its secret come to owner-main as their own request, with scope, place, undo and proof. The request waits for [the API knows its caller from a verified platform token](https://github.com/corekraft/kore/issues/8456) to merge.
 - The next review comes before the second lane moves to a sandbox. Two lanes of one role would share one client, so the API could not tell them apart. At that review, owner-main compares a SPIRE server with a caller that runs inside the cluster and uses its ServiceAccount token. Owner-main then decides what happens to the secret.
 
