@@ -1,3 +1,4 @@
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -51,20 +52,14 @@ function report(checked: Checked, built: Built): string {
     : `${made}. But main did not merge: ${built.mergeProblem}\nResolve it and commit it in ${built.worktree}.\n`;
 }
 
-async function applied(
+async function moved(
   context: CommandContext,
-  operand: string,
+  root: string,
+  checked: Checked,
+  build: HoldingBuild,
 ): Promise<number> {
   const { deps, json, options } = context;
-  const root = await deps.root();
-  const checked = await new Holding(deps.runner, root).check(operand);
   const { commit: holdingCommit, ticket, base } = checked;
-  const build = new HoldingBuild(
-    deps.runner,
-    root,
-    withoutGitEnv(deps.env),
-    join(tmpdir(), `holding-index-${holdingCommit}`),
-  );
   const print = (fields: object, text: string): void =>
     deps.stdout(
       json
@@ -88,6 +83,24 @@ async function applied(
   const built = await build.commit(checked, title, worktree);
   print(built, report(checked, built));
   return built.mergeProblem === undefined ? 0 : FAILED;
+}
+
+async function applied(
+  context: CommandContext,
+  operand: string,
+): Promise<number> {
+  const { deps } = context;
+  const root = await deps.root();
+  const checked = await new Holding(deps.runner, root).check(operand);
+  const scratch = await mkdtemp(join(tmpdir(), "holding-index-"));
+  try {
+    const env = withoutGitEnv(deps.env);
+    const index = join(scratch, "index");
+    const build = new HoldingBuild(deps.runner, root, env, index);
+    return await moved(context, root, checked, build);
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
 }
 
 const applyHelp: CommandHelp = {

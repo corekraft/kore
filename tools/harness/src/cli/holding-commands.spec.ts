@@ -1,8 +1,10 @@
+import { mkdtemp, rm } from "node:fs/promises";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Holding, HoldingBuild, HoldingError } from "../holding/index.js";
 import { fakeContext } from "./command-support.js";
 import { holdingCommands } from "./holding-commands.js";
 
+vi.mock("node:fs/promises", () => ({ mkdtemp: vi.fn(), rm: vi.fn() }));
 vi.mock("../holding/index.js", () => ({
   Holding: vi.fn(),
   HoldingBuild: vi.fn(),
@@ -28,6 +30,7 @@ beforeEach(() => {
   vi.mocked(HoldingBuild).mockImplementation(function () {
     return { diff, commit } as unknown as HoldingBuild;
   });
+  vi.mocked(mkdtemp).mockResolvedValue("/tmp/holding-index-1");
   check.mockResolvedValue(checked);
   diff.mockResolvedValue("the diff\n");
   commit.mockResolvedValue(built);
@@ -148,6 +151,20 @@ describe("harness holding apply: what stops it", () => {
       "`gh issue view 7` failed: not found. Check that 7 is an issue of corekraft/kore, then run this again.",
     );
     expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("gives each run its own index directory and removes it, also after a failure", async () => {
+    diff.mockRejectedValue(new HoldingError("read-tree failed."));
+
+    await apply.run(setup().context);
+
+    expect(vi.mocked(HoldingBuild).mock.calls[0]?.[3]).toBe(
+      "/tmp/holding-index-1/index",
+    );
+    expect(rm).toHaveBeenCalledWith("/tmp/holding-index-1", {
+      recursive: true,
+      force: true,
+    });
   });
 
   it("does not hide an error that it did not expect", async () => {
