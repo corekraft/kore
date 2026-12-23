@@ -21,6 +21,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import org.slf4j.LoggerFactory
 
 interface SandboxIds {
     fun next(): String
@@ -45,6 +46,7 @@ class SandboxService(
     private val admission: AdmissionPort? = null,
     private val identity: WorkerIdentityPort? = null,
 ) {
+    private val log = LoggerFactory.getLogger(SandboxService::class.java)
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
@@ -68,7 +70,11 @@ class SandboxService(
         val services = knownServices(request.services)
         val size = sizeOf(request)
         val quota = settings.quotaOf(request.suborg)
-        val counted = existing.count { it.spec.suborg == request.suborg && it.state != SandboxState.GONE }
+        val leftOfThisStart = request.requestKey?.let { keyedIds(request.suborg, it) }.orEmpty()
+        val counted = existing.count {
+            it.spec.suborg == request.suborg && it.state != SandboxState.GONE &&
+                !(it.state == SandboxState.HELD && it.spec.id in leftOfThisStart)
+        }
         if (counted >= quota) throw QuotaExceeded(request.suborg, quota)
         val spec = SandboxSpec(
             idFor(request),
@@ -96,7 +102,7 @@ class SandboxService(
                     "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key",
                 )
             }
-            createAdmitted(spec.copy(id = derivedId("attempt-$attempt\n${spec.suborg}/$key")), holder, attempt + 1)
+            createAdmitted(spec.copy(id = keyedIds(spec.suborg, key)[attempt]), holder, attempt + 1)
         }
     }
 
@@ -162,7 +168,11 @@ class SandboxService(
     private fun idFor(request: SandboxRequest): String {
         val key = request.requestKey
         if (admission == null || key == null) return ids.next()
-        return derivedId("${request.suborg}/$key")
+        return keyedIds(request.suborg, key).first()
+    }
+
+    private fun keyedIds(suborg: String, key: String): List<String> = List(MAX_IDENTITY_ATTEMPTS) { attempt ->
+        derivedId(if (attempt == 0) "$suborg/$key" else "attempt-$attempt\n$suborg/$key")
     }
 
     private fun derivedId(name: String): String = UUID.nameUUIDFromBytes(name.toByteArray()).toString()
@@ -241,7 +251,13 @@ class SandboxService(
 
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
-        return actions.run(id, command).also { touch(id) }
+        val result = actions.run(id, command)
+        try {
+            touch(id)
+        } catch (failed: RuntimeException) {
+            log.warn("The command ran in the agent sandbox {}, and its time of use is not stored.", id, failed)
+        }
+        return result
     }
 
     private fun acting(
@@ -328,7 +344,7 @@ class SandboxService(
 
     private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
         val changed = kept.compute(record.spec.id) { _, own -> change(own?.let { over(record, it) } ?: record) }
-        return checkNotNull(changed)
+        return checkNotNull(changed).also(cluster::remember)
     }
 
     private fun view(record: SandboxRecord): SandboxView = SandboxView(
