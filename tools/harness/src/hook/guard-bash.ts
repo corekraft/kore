@@ -2,6 +2,7 @@ import { checkBashSegment } from "./guard-bash-segment.js";
 import { bareGlob } from "./guard-bare-glob.js";
 import { unquotedGlob } from "./guard-unquoted-glob.js";
 import { domainLeak } from "./guard-leak.js";
+import { checkProcessKill } from "./guard-process-kill.js";
 import {
   execGlobQualifier,
   rawWords,
@@ -68,5 +69,6 @@ export async function evaluateBash(
     found.push(await bareGlob(command, ctx), equalsWord(command));
   }
   found.push(domainLeak(command, ctx.platformDomain));
+  found.push(checkProcessKill(command));
   return weigh(found.map((finding) => applyMode(finding, ctx)));
 }

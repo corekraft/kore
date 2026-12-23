@@ -170,6 +170,10 @@ A repeat of a start cannot change the mark: the service refuses it. A start that
 waits has no record, so the service keeps its mark in memory. A restart loses
 that memory.
 
+A start with `signIn` true asks for no worker identity, so that agent sandbox
+gets no outbound credential. The sandbox holds the sign-in of the owner, so it
+gets no other credential.
+
 No agent client runs a command in a marked agent sandbox or opens its terminal.
 The sessions on one host share one agent client. So without this rule, each
 session can read the sign-in. The rule refines
