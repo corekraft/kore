@@ -82,6 +82,7 @@ export const vpsAppliedFlags = [
   "policy-inventory",
   "pvc-ownership-admission",
   "release-recovery-argocd-refusal",
+  "backstage-startup-probe",
   "host-published-ports",
   "gateway-namespace-marks",
   "openbao",
