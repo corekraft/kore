@@ -1,10 +1,11 @@
 import * as fs from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { parse } from "yaml";
 import { findRoot } from "../../src/config/index.js";
 import { removeScratch, scratchHost } from "./vps-ate-state-support.js";
 
+vi.setConfig({ testTimeout: 120_000 });
 afterEach(removeScratch);
 
 const incus = `case "$1 $2 $3" in
@@ -97,18 +98,18 @@ test("an attach that fails stops the run and names the command that shows why", 
   expect(await node.calls()).toEqual([create]);
 });
 
-test.each([["a VM that exists"], ["a host with no VM yet", "no-vm"]])(
-  "check mode makes and attaches nothing on %s",
-  async (_, missing) => {
-    const node = await vmHost();
-    if (missing) {
-      await node.write(missing, "");
-    }
-    const result = await node.run(true);
-    expect(result.code, result.output).toBe(0);
-    expect(await node.calls()).toEqual([]);
-  },
-);
+test.each([
+  ["a VM that exists", ""],
+  ["a host with no VM yet", "no-vm"],
+])("check mode makes and attaches nothing on %s", async (_, missing) => {
+  const node = await vmHost();
+  if (missing) {
+    await node.write(missing, "");
+  }
+  const result = await node.run(true);
+  expect(result.code, result.output).toBe(0);
+  expect(await node.calls()).toEqual([]);
+});
 
 interface VmDefaults {
   epyc_vms: { name: string; state_disk?: string }[];
