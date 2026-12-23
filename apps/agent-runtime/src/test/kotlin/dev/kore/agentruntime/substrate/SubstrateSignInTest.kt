@@ -25,9 +25,14 @@ import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
+@ExtendWith(OutputCaptureExtension::class)
 class SubstrateSignInTest {
     @TempDir
     lateinit var directory: Path
@@ -67,12 +72,16 @@ class SubstrateSignInTest {
         SandboxRecordFiles(directory),
     )
 
-    private fun service(command: AteCommand = ate, identity: WorkerIdentityPort? = null) = SandboxService(
+    private fun service(
+        command: AteCommand = ate,
+        identity: WorkerIdentityPort? = null,
+        archive: ArchivePort = confirming,
+    ) = SandboxService(
         cluster(command),
         settings,
         Clock.fixed(started, ZoneOffset.UTC),
         ids,
-        confirming,
+        archive,
         identity = identity,
         signIns = signIns,
     )
@@ -86,6 +95,65 @@ class SubstrateSignInTest {
     )
 
     private fun suspends() = ate.calls.filter { it.startsWith("suspend") }
+
+    private val mayBeCopied = "The agent sandbox 7 was suspended, so a copy of its memory can exist. " +
+        "End its session in the account settings."
+
+    private fun SandboxService.told() = notices("factory").map { it.message }
+
+    @Test
+    fun `the sweep deletes a marked agent sandbox that Substrate suspended, raises the alarm and tells the owner`(
+        output: CapturedOutput,
+    ) {
+        val service = service()
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+        assertTrue(mayBeCopied in service.told(), service.told().toString())
+        assertTrue("ALARM: Substrate suspended the marked agent sandbox 7" in output.out)
+        assertEquals(listOf("7"), service.ended("factory").map { it.id })
+        assertEquals(emptyList<String>(), suspends())
+    }
+
+    @Test
+    fun `the sweep deletes a marked agent sandbox that is suspending, also with no confirmed archive`() {
+        val service = service(archive = ArchivePort { ArchiveResult.Failed("no archive adapter is set") })
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDING"
+
+        service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+        assertTrue(mayBeCopied in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `the sweep deletes a crashed marked agent sandbox at once, with a sign-out and no wait for an archive`() {
+        val service = service(archive = ArchivePort { ArchiveResult.Failed("no archive adapter is set") })
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_CRASHED"
+
+        val unconfirmed = service.sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+        assertEquals(emptyList<Any>(), unconfirmed)
+        assertEquals(listOf("7"), signedOut)
+        assertTrue(mayBeCopied !in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `the sweep leaves a suspended agent sandbox with no mark`() {
+        val service = service()
+        service.start(marked.copy(signIn = false, requestKey = "key-b"))
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        service.sweep()
+
+        assertEquals(setOf("sandbox-7"), ate.actors.keys)
+    }
 
     @Test
     fun `the mark stays after a restart, and a suspend is still refused`() {
