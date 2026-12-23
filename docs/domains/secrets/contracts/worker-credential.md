@@ -64,9 +64,8 @@ A name in `shape.secrets` is a grant name. It is also the secret name in the sto
 
 ## What stays open
 
-- The store adapter is not on main. Its path and its settings are open until it is on main.
+- The store adapter is not on main. Its settings are open until it is on main.
 - The rule for grant names waits for agent-runtime and Identity to confirm it.
-- How the sandbox's actor identity reaches the provider is open. The record for it is [docs(agent-runtime): the record of how the token proxy identifies one worker with no secret in the sandbox](https://github.com/corekraft/kore/issues/8319).
 - The secrets API returns names and versions only, never a value. See [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369).
 
 ## The tests
