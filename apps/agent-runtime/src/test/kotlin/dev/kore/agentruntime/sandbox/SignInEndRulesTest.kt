@@ -320,7 +320,7 @@ class SignInEndRulesTest {
         clock.atHour(166)
 
         val warning = service.listed().endWarning.orEmpty()
-        assertEquals("ends at 2026-12-30T07:00:00Z with no work; a command in it is work", warning)
+        assertEquals("ends at 2026-12-30T07:00:00Z with no work; an opening of its terminal is work", warning)
         assertEquals(false, service.listed().takesNewTickets)
     }
 
