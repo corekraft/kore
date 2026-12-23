@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0352: No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner
+# ADR 0366: No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner
 
 Source: [`infra/plans/26-access-and-grants.md` § Step 6](../../../../infra/plans/26-access-and-grants.md#step-6-spire-for-callers-outside-the-cluster)
 
