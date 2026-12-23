@@ -107,6 +107,52 @@ class JdbcLatestView(dataSource: DataSource) : LatestView {
         )
 }
 
+private object FeatureBuilder {
+    fun byService(records: List<LatestRecord>): Map<String, List<ObjectNode>> {
+        val activations =
+            records
+                .filter { it.kind == SubjectKind.ACTIVATION.wire }
+                .groupBy { it.body.path("service").asString() to it.body.path("feature").asString() }
+        return records
+            .filter { it.kind == SubjectKind.FLAG.wire }
+            .mapNotNull { flag ->
+                val key = flag.body.path("service").asString() to flag.body.path("name").asString()
+                feature(flag, activations[key].orEmpty())?.let { key.first to it }
+            }
+            .groupBy({ it.first }, { it.second })
+    }
+
+    private fun feature(
+        flag: LatestRecord,
+        rows: List<LatestRecord>,
+    ): ObjectNode? {
+        if (rows.isEmpty()) return null
+        val newest =
+            rows
+                .groupBy { it.body.path("env").asString() }
+                .toSortedMap()
+                .mapValues { (_, envRows) ->
+                    envRows.maxWith(compareBy<LatestRecord> { it.observedAt }.thenBy { it.recordId })
+                }
+        return MAPPER.createObjectNode().apply {
+            put("name", flag.body.path("name").asString())
+            set("group", flag.body.get("group") ?: NullNode.instance)
+            set(
+                "cells",
+                MAPPER.createObjectNode().apply { newest.forEach { (env, row) -> set(env, cell(row.body)) } },
+            )
+            put("asOf", (newest.values + flag).maxOf { it.observedAt }.toString())
+        }
+    }
+
+    private fun cell(body: JsonNode): ObjectNode =
+        MAPPER.createObjectNode().apply {
+            set("cell", body.get("cell") ?: NullNode.instance)
+            set("since", body.get("since") ?: NullNode.instance)
+            set("reason", body.get("reason") ?: NullNode.instance)
+        }
+}
+
 object SnapshotBuilder {
     fun build(
         records: List<LatestRecord>,
@@ -144,8 +190,9 @@ object SnapshotBuilder {
             records
                 .filter { it.kind == SubjectKind.UPTIMEDAY.wire }
                 .groupBy { it.body.path("service").asString() }
+        val features = FeatureBuilder.byService(records)
         return MAPPER.createArrayNode().apply {
-            (ideas.keys + planned).toSortedSet().forEach { name ->
+            (ideas.keys + planned + features.keys).toSortedSet().forEach { name ->
                 add(
                     MAPPER.createObjectNode().apply {
                         put("name", name)
@@ -155,7 +202,12 @@ object SnapshotBuilder {
                                 ideas[name].orEmpty().forEach { add(withAsOf(it.body, lastPostAt)) }
                             },
                         )
-                        putArray("features")
+                        set(
+                            "features",
+                            MAPPER.createArrayNode().apply {
+                                features[name].orEmpty().forEach { add(it) }
+                            },
+                        )
                         set("uptime", uptime(uptimes[name].orEmpty()))
                     }
                 )
