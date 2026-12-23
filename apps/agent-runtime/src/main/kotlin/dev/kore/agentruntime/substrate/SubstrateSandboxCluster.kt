@@ -9,6 +9,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
@@ -16,7 +17,6 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -57,6 +57,7 @@ private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgu
 class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
+    private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
 ) : SandboxCluster, SandboxActions {
     override fun suspend(id: String) = change("suspend", "suspend the actor", id)
@@ -78,7 +79,6 @@ class SubstrateSandboxCluster(
         if (answer.exit != 0) throw failed(action, name, answer)
     }
 
-    private val records = ConcurrentHashMap<String, SandboxRecord>()
     private val json = JsonMapper.builder().build()
     private val egress = EgressPolicy.listed()
 
@@ -88,7 +88,9 @@ class SubstrateSandboxCluster(
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
-        records[spec.id] = record
+        if (records.get(spec.id)?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
+        val unfinished = record.copy(spec = record.spec.copy(requestKey = null))
+        records.put(unfinished)
         var ours = false
         try {
             ours = actor(spec.id) == null
@@ -97,8 +99,8 @@ class SubstrateSandboxCluster(
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
             install(spec.id, kept = !ours)
+            records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey)) } ?: records.put(record)
         } catch (failure: RuntimeException) {
-            records[spec.id] = record.copy(spec = record.spec.copy(requestKey = null))
             if (ours) discard(spec.id, failure)
             throw failure
         }
@@ -181,7 +183,7 @@ class SubstrateSandboxCluster(
     }
 
     override fun find(id: String): SandboxRecord? {
-        val record = records[id] ?: return null
+        val record = records.get(id) ?: return null
         if (actor(id) != null) return record
         records.remove(id)
         return null
@@ -194,12 +196,15 @@ class SubstrateSandboxCluster(
         val present = parsed(answer, name).path("actors").values()
             .map { it.path("metadata").path("name").asString("") }
             .toSet()
-        return records.values.filter { it.spec.suborg == suborg && actorOf(it.spec.id) in present }
+        return records.all().filter { it.spec.suborg == suborg && actorOf(it.spec.id) in present }
     }
 
     override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord =
-        records.computeIfPresent(id) { _, record -> record.copy(state = state, holder = holder) }
-            ?: throw SandboxNotFound(id)
+        records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)
+
+    override fun remember(record: SandboxRecord) {
+        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy) }
+    }
 
     override fun delete(id: String) {
         val name = actorOf(id)
