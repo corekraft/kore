@@ -77,7 +77,11 @@ class SandboxService(
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
         if (request.signIn) {
             if (!cluster.keepsRecords) throw SandboxActionUnavailable(NO_MARK)
-            history.damaged()?.let { throw SandboxActionFailed("blocked: $it", retry = false) }
+            history.damaged()?.let {
+                log.warn("No marked agent sandbox starts: {}", it)
+                throw SandboxActionUnavailable(DAMAGED_HISTORY)
+            }
+            request.requestKey?.let { refuseEnded(request.suborg, it) }
         }
         requireStartsOn()
         val services = knownServices(request.services)
@@ -109,6 +113,12 @@ class SandboxService(
         }
         asked?.let(waitingMarks::remove)
         return StartResult(view(created), false)
+    }
+
+    private fun refuseEnded(suborg: String, key: String) {
+        val ids = keyedIds(suborg, key)
+        val ended = history.endedOf(suborg).any { it.id in ids }
+        if (ended || cluster.lost(suborg).any { it.spec.requestKey == key }) throw StartEnded()
     }
 
     private fun createAdmitted(spec: SandboxSpec, holder: String, attempt: Int = 1): SandboxRecord {
@@ -308,15 +318,20 @@ class SandboxService(
 
     internal fun finishEnds() = history.pendingEnds().forEach { id ->
         try {
-            locked(sandboxLocks, id) {
-                if (cluster.find(id) == null) {
-                    cluster.delete(id)
-                    history.finishEnd(id)
-                }
+            if (locked(sandboxLocks, id) { finishEnd(id) }) {
+                kept[id]?.let { freePlace(it.spec) } ?: admission?.release(id)
             }
         } catch (failed: SandboxActionFailed) {
             finishedLater(id, failed)
         }
+    }
+
+    private fun finishEnd(id: String): Boolean {
+        if (cluster.find(id) != null) return false
+        cluster.delete(id)
+        history.finishEnd(id)
+        kept[id]?.let { record -> keep(record) { it.copy(state = SandboxState.GONE) } }
+        return true
     }
 
     internal fun endLost(suborg: String) = locked(suborgLocks, suborg) {
@@ -429,9 +444,8 @@ class SandboxService(
 
     private fun signOut(record: SandboxRecord) {
         val id = record.spec.id
+        val signedIn = mayHaveSignedIn(id)
         try {
-            val signedIn = signIns.hasSignedIn(id) || history.hadSignIn(id)
-            if (signedIn) history.sawSignIn(id)
             signIns.signOut(id)
             signedOut += id
             if (signedIn) {
@@ -444,6 +458,19 @@ class SandboxService(
                 tell(record, NoticeKind.SignOutFailed)
             }
         }
+    }
+
+    private fun mayHaveSignedIn(id: String): Boolean = try {
+        val seen = signIns.hasSignedIn(id) || history.hadSignIn(id)
+        if (seen) history.sawSignIn(id)
+        seen
+    } catch (unknown: RuntimeException) {
+        log.warn(
+            "The service cannot tell if a sign-in was made in the agent sandbox {}, so it takes it as made: {}",
+            id,
+            unknown.javaClass.simpleName,
+        )
+        true
     }
 
     private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =
@@ -504,6 +531,9 @@ class SandboxService(
 
     private companion object {
         val ENDING = setOf(SandboxState.ARCHIVING, SandboxState.GONE)
+        const val DAMAGED_HISTORY =
+            "blocked: the history of the marked agent sandboxes of this service is damaged, so it starts no " +
+                "marked one. Ask the owner of the service to repair it; the service log names the file."
         const val NO_MARK =
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
                 "not keep records through a restart; turn on the flag agent-runtime.substrate, or start with " +

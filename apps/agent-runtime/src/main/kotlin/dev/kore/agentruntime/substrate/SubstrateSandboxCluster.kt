@@ -17,6 +17,7 @@ import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Instant
+import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -56,6 +57,8 @@ class SubstrateSandboxCluster(
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
 ) : SandboxCluster, SandboxActions {
+    private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
+
     override fun suspend(id: String) {
         if (records.get(id)?.spec?.signIn == true) {
             throw SandboxActionUnavailable(
@@ -150,8 +153,21 @@ class SubstrateSandboxCluster(
         val marked = records.all().filter { it.spec.suborg == suborg && it.spec.signIn }
         if (marked.isEmpty()) return emptyList()
         val present = actors()
-        return marked.filter { actorOf(it.spec.id) !in present && actor(it.spec.id) == null }
+        return marked.filter { actorOf(it.spec.id) !in present && confirmedGone(it.spec.id) }
     }
+
+    private fun confirmedGone(id: String): Boolean =
+        try {
+            actor(id) == null
+        } catch (unanswered: SubstrateFailed) {
+            log.warn(
+                "The agent sandbox {} is not in the list of actors, and Substrate does not report its actor, " +
+                    "so it does not end now. The next sweep asks again: {}",
+                id,
+                unanswered.message,
+            )
+            false
+        }
 
     private fun actors(): Set<String> {
         val name = "every actor"
