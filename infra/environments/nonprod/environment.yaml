@@ -71,6 +71,7 @@
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
+      "agent-runtime-operator-client": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
@@ -165,6 +166,8 @@
     {
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
+      "kore-platform-keycloak":
+        ["infra/environments/nonprod/values/platform-keycloak.yaml"],
       "kore-image-policy":
         ["infra/environments/nonprod/values/image-policy.yaml"],
       "kore-storage":

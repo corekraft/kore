@@ -167,6 +167,16 @@
         }
       }
     },
+    "agentRuntimeOperatorClient": {
+      "description": "The confidential Keycloak client agent-runtime-operator in the platform realm, which the sign-in proof uses to start, read and stop agent sandboxes. The chart renders it while the flag agent-runtime-operator-client is on. clientId is the SPIFFE id of the client, set per environment.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clientId": {
+          "type": "string"
+        }
+      }
+    },
     "cliClient": {
       "description": "The public Keycloak client of the Kore CLI in the platform realm. The chart renders it while enabled is true. The default is false, and the render holds no kore-cli client while it is false.",
       "type": "object",
