@@ -11,4 +11,7 @@ RUN set -eux; \
     rm /tmp/hc.tar.gz
 COPY relay.py ws.py /usr/local/lib/kore/
 USER 1000:1000
-RUN hc --version
+RUN git config --global --unset user.name \
+    && git config --global --unset user.email \
+    && hc --version
+CMD ["python3", "/usr/local/lib/kore/relay.py"]
