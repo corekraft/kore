@@ -36,6 +36,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 internal const val REGISTRATION_AUDIENCE = "undercurrent-registration"
 internal const val KEY_SET_MAX_BYTES = 64 * 1024
 private const val BEARER = "Bearer "
+private const val OK_STATUS = 200
 private val KEY_SET_DEADLINE: Duration = Duration.ofSeconds(5)
 private val KEY_SET_MAX_AGE: Duration = Duration.ofMinutes(5)
 private val KEY_SET_COOLDOWN: Duration = Duration.ofSeconds(10)
@@ -61,37 +62,45 @@ class CachedKeySet(
         selectFresh(jwkSelector) ?: synchronized(refreshLock) { refresh(jwkSelector) }
 
     private fun selectFresh(jwkSelector: JWKSelector): List<JWK>? {
-        val held = snapshot ?: return null
-        if (Duration.between(held.fetchedAt, clock()) >= maxAge) return null
+        val held = snapshot?.takeIf { isFresh(it) } ?: return null
         return jwkSelector.select(held.keys).takeIf { it.isNotEmpty() }
     }
 
-    private fun refresh(jwkSelector: JWKSelector): List<JWK> {
-        selectFresh(jwkSelector)?.let { return it }
-        val now = clock()
-        val last = lastAttempt
-        if (last != null && Duration.between(last, now) < cooldown) return emptyList()
-        lastAttempt = now
-        val keys =
-            try {
-                fetch()
-            } catch (interrupted: InterruptedException) {
-                Thread.currentThread().interrupt()
-                throw interrupted
-            } catch (failure: ExecutionException) {
-                return unreachable(failure.cause ?: failure)
-            } catch (failure: IllegalStateException) {
-                return unreachable(failure)
-            } catch (failure: ParseException) {
-                return unreachable(failure)
-            } catch (timeout: TimeoutException) {
-                return unreachable(timeout)
-            }
+    private fun isFresh(held: Snapshot): Boolean =
+        Duration.between(held.fetchedAt, clock()) < maxAge
+
+    private fun refresh(jwkSelector: JWKSelector): List<JWK> =
+        selectFresh(jwkSelector) ?: if (cooling()) emptyList() else fetchAndSelect(jwkSelector)
+
+    private fun cooling(): Boolean {
+        val last = lastAttempt ?: return false
+        return Duration.between(last, clock()) < cooldown
+    }
+
+    private fun fetchAndSelect(jwkSelector: JWKSelector): List<JWK> {
+        lastAttempt = clock()
+        val keys = fetchKeys() ?: return emptyList()
         snapshot = Snapshot(keys, clock())
         return jwkSelector.select(keys)
     }
 
-    private fun unreachable(cause: Throwable): List<JWK> {
+    private fun fetchKeys(): JWKSet? =
+        try {
+            fetch()
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw interrupted
+        } catch (failure: ExecutionException) {
+            unreachable(failure.cause ?: failure)
+        } catch (failure: IllegalStateException) {
+            unreachable(failure)
+        } catch (failure: ParseException) {
+            unreachable(failure)
+        } catch (timeout: TimeoutException) {
+            unreachable(timeout)
+        }
+
+    private fun unreachable(cause: Throwable): JWKSet? {
         keySetLog.warn(
             "The key set could not be fetched: {}: {}. Check UNDERCURRENT_REGISTRATION_JWKS " +
                 "and the key set it names. Every request is refused until then.",
@@ -99,7 +108,7 @@ class CachedKeySet(
             cause.message,
         )
         snapshot = null
-        return emptyList()
+        return null
     }
 }
 
@@ -160,7 +169,9 @@ internal fun keySetFetcher(
         val request = HttpRequest.newBuilder(address).timeout(deadline).GET().build()
         val answer = send(request).get(deadline.toMillis(), TimeUnit.MILLISECONDS)
         answer.body.use { body ->
-            check(answer.status == 200) { "The key set answered ${answer.status}, not 200." }
+            check(answer.status == OK_STATUS) {
+                "The key set answered ${answer.status}, not $OK_STATUS."
+            }
             val left = deadline.minusNanos(System.nanoTime() - started)
             val bytes = readWithin(body, left)
             check(bytes.size <= KEY_SET_MAX_BYTES) {
@@ -188,19 +199,26 @@ private fun sendKeySetRequest(request: HttpRequest): CompletableFuture<KeySetAns
 
 class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
     fun accepts(authorization: String?): Boolean {
-        if (decoder == null) {
-            refusalLog.warn(
-                "Every registration request is refused until the settings are complete. " +
-                    "Set UNDERCURRENT_REGISTRATION_ISSUER, UNDERCURRENT_REGISTRATION_JWKS and " +
-                    "UNDERCURRENT_REGISTRATION_SUBJECTS."
-            )
-            return false
-        }
-        if (authorization == null) return false
-        if (!authorization.startsWith(BEARER, ignoreCase = true)) return false
-        val token = authorization.substring(BEARER.length)
-        return try {
-            decoder.decode(token)
+        val checked = decoder ?: return refuseUnconfigured()
+        return bearerToken(authorization)?.let { decodes(checked, it) } ?: false
+    }
+
+    private fun refuseUnconfigured(): Boolean {
+        refusalLog.warn(
+            "Every registration request is refused until the settings are complete. " +
+                "Set UNDERCURRENT_REGISTRATION_ISSUER, UNDERCURRENT_REGISTRATION_JWKS and " +
+                "UNDERCURRENT_REGISTRATION_SUBJECTS."
+        )
+        return false
+    }
+
+    private fun bearerToken(authorization: String?): String? =
+        authorization?.takeIf { it.startsWith(BEARER, ignoreCase = true) }
+            ?.substring(BEARER.length)
+
+    private fun decodes(jwt: JwtDecoder, token: String): Boolean =
+        try {
+            jwt.decode(token)
             true
         } catch (refused: JwtException) {
             val reason = refused.message.orEmpty().takeIf { !it.contains(token) }.orEmpty()
@@ -213,5 +231,4 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
             )
             false
         }
-    }
 }
