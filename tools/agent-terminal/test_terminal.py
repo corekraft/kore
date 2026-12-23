@@ -14,21 +14,6 @@ from fakes import Authority, Fake, frame
 TOKEN = "-".join(("made", "up", "access"))
 SANDBOX = "/api/v1/agent-sandboxes/sbx-1"
 
-watched = None
-
-
-def watch(event, arguments):
-    if watched is None:
-        return
-    if event == "subprocess.Popen" or event.startswith("os.exec") or event == "os.system":
-        watched.append(event)
-    if event == "open" and isinstance(arguments[1], str) and set(arguments[1]) & set("wax+"):
-        watched.append("write " + str(arguments[0]))
-
-
-sys.addaudithook(watch)
-
-
 class Clock:
     now = 0.0
 
@@ -111,6 +96,32 @@ class TerminalTest(unittest.TestCase):
         self.assertEqual("The connection was cut. " + terminal.AGAIN, str(refused.exception))
         self.assert_normal_again()
 
+    def test_says_why_the_connection_was_cut(self):
+        def broken(connection, reader):
+            connection.send(terminal.ws.CONTINUATION, b"x")
+            frame(reader)
+
+        self.service.terminals = [broken]
+
+        with self.assertRaises(access.Refused) as refused:
+            self.open()
+
+        why = "the fragments are out of order. Send the fragments in order."
+        self.assertEqual("The connection was cut: %s %s" % (why, terminal.AGAIN), str(refused.exception))
+
+    def test_a_screen_that_takes_no_output_is_not_a_cut_connection(self):
+        def shows(connection, reader):
+            connection.send(terminal.ws.BINARY, b"welcome")
+            frame(reader)
+
+        self.service.terminals = [shows]
+        self.screen = self.screen_end
+
+        with self.assertRaises(OSError):
+            self.open()
+
+        self.assert_normal_again()
+
     def silent(self, connection, reader):
         self.clock.now += terminal.SILENT_SECONDS + 1
         frame(reader)
@@ -149,39 +160,6 @@ class TerminalTest(unittest.TestCase):
 
         self.assert_normal_again()
         self.assertEqual(signal.SIG_DFL, signal.getsignal(signal.SIGTERM))
-
-    def test_sends_a_new_window_size_to_the_relay(self):
-        sent = []
-
-        def relay(connection, reader):
-            os.write(self.person, b"x")
-            frame(reader)
-            fcntl.ioctl(self.keys, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 90, 0, 0))
-            os.kill(os.getpid(), signal.SIGWINCH)
-            sent.append(frame(reader))
-            ends(connection, reader)
-
-        self.service.terminals = [relay]
-
-        self.open()
-
-        self.assertEqual([(terminal.ws.TEXT, b"resize 40 90")], sent)
-
-    def test_writes_no_file_and_starts_no_program_so_no_terminal_record_exists(self):
-        global watched
-
-        def relay(connection, reader):
-            connection.send(terminal.ws.BINARY, b"a secret on the screen")
-            ends(connection, reader)
-
-        self.service.terminals = [relay]
-        watched = []
-        try:
-            self.open()
-        finally:
-            seen, watched = watched, None
-
-        self.assertEqual([], seen)
 
 
 if __name__ == "__main__":

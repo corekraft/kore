@@ -30,6 +30,18 @@ class Waiting(Exception):
     pass
 
 
+class Cut(Exception):
+    pass
+
+
+@contextlib.contextmanager
+def on_the_connection():
+    try:
+        yield
+    except (OSError, ValueError) as failure:
+        raise Cut("The connection was cut: %s." % str(failure).rstrip(".")) from None
+
+
 class Unbuffered:
     def __init__(self, stream):
         self.stream = stream
@@ -107,54 +119,56 @@ def write_all(screen, data):
         data = data[os.write(screen, data) :]
 
 
-def carry(stream, reader, keys, screen, resized, clock):
+def send(connection, opcode, payload=b""):
+    with on_the_connection():
+        connection.send(opcode, payload)
+
+
+def carry(stream, reader, keys, screen, clock):
     connection = ws.Connection(reader, stream.sendall, masks=True, arm=reader.arm)
     try:
         while clock() - reader.heard <= SILENT_SECONDS:
-            if resized:
-                resized.clear()
-                connection.send(ws.TEXT, b"resize %d %d" % window(keys))
             ready = select.select([stream, keys], [], [], 0 if stream.pending() else POLL_SECONDS)[0]
             if keys in ready:
                 typed = os.read(keys, CHUNK)
                 if not typed:
-                    connection.send(ws.CLOSE)
-                    return True
-                connection.send(ws.BINARY, typed)
+                    send(connection, ws.CLOSE)
+                    return None
+                send(connection, ws.BINARY, typed)
             if stream in ready or stream.pending():
                 try:
-                    opcode, payload = connection.receive()
+                    with on_the_connection():
+                        opcode, payload = connection.receive()
                 except Waiting:
                     continue
                 if opcode == ws.CLOSE:
                     if reader.ended:
-                        return False
+                        return CUT
                     with contextlib.suppress(OSError):
                         connection.send(ws.CLOSE)
-                    return True
+                    return None
                 write_all(screen, payload)
-    except (OSError, ValueError):
-        pass
-    return False
+    except Cut as cut:
+        return str(cut)
+    return SILENT
 
 
 def session(client, sandbox, token, keys, screen, clock):
     normal = termios.tcgetattr(keys)
-    resized = []
 
     def stop(number, frame):
         sys.exit("The command was stopped. The agent sandbox keeps the terminal.")
 
-    handlers = {signal.SIGTERM: stop, signal.SIGHUP: stop, signal.SIGWINCH: lambda *_: resized.append(True)}
+    handlers = {signal.SIGTERM: stop, signal.SIGHUP: stop}
     before = {number: signal.signal(number, handler) for number, handler in handlers.items()}
     try:
         tty.setraw(keys, termios.TCSADRAIN)
         stream, reader = connect(client, sandbox, token, window(keys), clock)
         with stream:
-            ended = carry(stream, reader, keys, screen, resized, clock)
+            lost = carry(stream, reader, keys, screen, clock)
     finally:
         termios.tcsetattr(keys, termios.TCSADRAIN, normal)
         for number, handler in before.items():
             signal.signal(number, handler)
-    if not ended:
-        raise access.Refused("%s %s" % (SILENT if clock() - reader.heard > SILENT_SECONDS else CUT, AGAIN))
+    if lost:
+        raise access.Refused("%s %s" % (lost, AGAIN))
