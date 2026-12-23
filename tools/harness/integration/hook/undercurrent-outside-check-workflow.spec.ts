@@ -202,7 +202,7 @@ describe("the daily line is one line a day, and its log issue is found by label"
     const result = logStep({ list: "12" });
 
     expect(ghCallsOf(result)).toMatch(
-      /issue list --state open --label outside-check-log/,
+      /issue list --state open --label undercurrent-outside-check-log/,
     );
     expect(ghCallsOf(result)).not.toMatch(/--search/);
   });
@@ -220,7 +220,7 @@ describe("the daily line is one line a day, and its log issue is found by label"
     const result = logStep({ list: "" });
     const calls = ghCallsOf(result).trim().split("\n");
     const label = calls.findIndex((line) =>
-      line.startsWith("label create outside-check-log"),
+      line.startsWith("label create undercurrent-outside-check-log"),
     );
     const create = calls.findIndex((line) =>
       line.startsWith(`issue create --title ${LOG_TITLE}`),
@@ -317,7 +317,7 @@ describe("a failure opens one failure issue that names the probe and the run", (
       new RegExp(`issue create --title ${FAILED_TITLE}`),
     );
     expect(ghCallsOf(result)).toMatch(
-      /issue list --state open --label outside-check-failure/,
+      /issue list --state open --label undercurrent-outside-check-failure/,
     );
     expect(ghCallsOf(result)).not.toMatch(/--search/);
   });
