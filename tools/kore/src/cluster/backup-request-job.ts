@@ -9,6 +9,7 @@ import {
   jobNameOf,
   type JobSummary,
   Refusal,
+  type StartedRun,
   requestLabel,
   runLabel,
 } from "./backup-request.js";
@@ -223,16 +224,25 @@ async function clearFinishedJob(
   return undefined;
 }
 
+function createdUID(response: ApiResponse): string | undefined {
+  try {
+    const uid = (JSON.parse(response.body) as JobSummary).metadata?.uid;
+    return typeof uid === "string" && uid !== "" ? uid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function startBackupRun(
   request: ApiRequest,
   item: BackupRequestObject,
-): Promise<string> {
+): Promise<StartedRun> {
   const { namespace, name } = item.metadata;
   const job = jobNameOf(item);
   const path = `${jobsPath}/${job}`;
   const own = await clearFinishedJob(request, item, path);
   if (own !== undefined) {
-    return own;
+    return { job: own };
   }
   const template = await readJobTemplate(request);
   refuseUnpinnedTemplate(template);
@@ -249,11 +259,11 @@ export async function startBackupRun(
   });
   if (response.status !== 409) {
     expectOk(response, `starting the backup job ${job}`);
-    return job;
+    return { job, uid: createdUID(response) };
   }
   const holder = await readJob(request, path);
   if (holder !== undefined && isOwnRun(item, holder)) {
-    return job;
+    return { job };
   }
   const holderName =
     holder?.metadata.labels?.[requestLabel] ?? "named on no label";
