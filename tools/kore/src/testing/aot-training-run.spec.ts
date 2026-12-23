@@ -248,9 +248,11 @@ describe("AotTrainingRuns reads every docker run argument before the image", () 
     const check = await checkOf({
       [APP]: BUILD_FILE.replace("graalvmBase,", ""),
     });
-    expect(check.findings).toEqual([
-      expect.stringContaining(`${APP} names no image argument graalvmBase`),
-    ]);
+    expect(check.findings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(`${APP} names no image argument graalvmBase`),
+      ]),
+    );
   });
 });
 

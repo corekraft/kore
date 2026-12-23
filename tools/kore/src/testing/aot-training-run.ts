@@ -14,7 +14,7 @@ interface FlagOccurrence {
 }
 
 const AOT_MARKER = "AOTCacheOutput";
-const DOCKER_IMAGE = "graalvmBase";
+const DOCKER_IMAGE_PATTERN = /\bgraalvmBase\b/;
 const APP_FOLDER_SOURCE = 'imageStage.get().dir("app").asFile';
 const APP_FOLDER_MOUNT = "$appMount:/app";
 const APP_FOLDER_MOUNT_ARGS = `"--volume", "${APP_FOLDER_MOUNT}"`;
@@ -43,13 +43,31 @@ export class AotTrainingRuns {
 }
 
 function refusalsOf(path: string, text: string): string[] {
-  const options = dockerRunOptions(quotedTokens(text));
-  const refusals = dockerRunRegions(text)
-    .flatMap(nonLiteralArguments)
-    .map(
-      (argument) =>
-        `${path} passes ${argument} as a docker run argument, which is not a string literal. Write each docker run argument as a string literal: the check reads only literals, so a spread or an appended list can hide an environment value or a mount.`,
+  const runs = dockerRuns(text);
+  const regions = runs.map((run) => run.region);
+  const options = regions.flatMap(quotedTokens);
+  const refusals: string[] = [];
+  if (runs.some((run) => !run.hasImage)) {
+    refusals.push(
+      `${path} names no image argument graalvmBase in a docker run. Name the image as graalvmBase, so the check reads every docker run argument before it.`,
     );
+  }
+  refusals.push(
+    ...regions
+      .flatMap(nonLiteralArguments)
+      .map(
+        (argument) =>
+          `${path} passes ${argument} as a docker run argument, which is not a string literal. Write each docker run argument as a string literal: the check reads only literals, so a spread or an appended list can hide an environment value or a mount.`,
+      ),
+  );
+  refusals.push(
+    ...options
+      .filter((option) => option.includes("$") && option !== APP_FOLDER_MOUNT)
+      .map(
+        (option) =>
+          `${path} passes ${option} as a docker run argument, which is a Kotlin template. Write each docker run argument as a plain string: the check cannot read what a template expands to.`,
+      ),
+  );
   refusals.push(
     ...occurrencesOf(
       options,
@@ -100,11 +118,18 @@ function quotedTokens(text: string): string[] {
   );
 }
 
-function dockerRunRegions(text: string): string[] {
+interface DockerRun {
+  readonly region: string;
+  readonly hasImage: boolean;
+}
+
+function dockerRuns(text: string): DockerRun[] {
   return [...text.matchAll(/"docker"\s*,\s*"run"/g)].map((match) => {
     const rest = text.slice((match.index ?? 0) + match[0].length);
-    const java = rest.search(/"java"/);
-    return java === -1 ? rest : rest.slice(0, java);
+    const image = rest.search(DOCKER_IMAGE_PATTERN);
+    return image === -1
+      ? { region: "", hasImage: false }
+      : { region: rest.slice(0, image), hasImage: true };
   });
 }
 
@@ -112,24 +137,7 @@ function nonLiteralArguments(region: string): string[] {
   return region
     .replace(/"(?:\\.|[^"\\\n])*"/g, " ")
     .split(/[\s,]+/)
-    .filter((token) => token !== "" && token !== DOCKER_IMAGE);
-}
-
-function dockerRunOptions(tokens: readonly string[]): string[] {
-  const options: string[] = [];
-  for (let start = 0; start + 1 < tokens.length; start++) {
-    if (tokens[start] !== "docker" || tokens[start + 1] !== "run") {
-      continue;
-    }
-    for (
-      let at = start + 2;
-      at < tokens.length && tokens[at] !== "java";
-      at++
-    ) {
-      options.push(tokens[at] ?? "");
-    }
-  }
-  return options;
+    .filter((token) => token !== "");
 }
 
 function occurrencesOf(
