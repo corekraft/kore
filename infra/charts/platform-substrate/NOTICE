@@ -172,8 +172,8 @@ checks it.
    actor template that git renders" gives each choice. It also makes the ServiceAccount
    agent-runtime-template-reader, which the access policy names as a viewer. It has no Secret, no
    token in a pod and no right in Kubernetes. A person makes a token for it for 10 minutes, with the
-   audience api.ate-system.svc, to read the template that runs. Before the flag is on in nonprod, a
-   readiness check must cover the pool.
+   audience api.ate-system.svc, to read the template that runs. The readiness check of the component
+   covers the pool.
 19. templates/agent-runtime-golden-digest.yaml is ours: a Job that records the size and SHA-256
    of each golden snapshot object, and of the file that the object unpacks to, in the ConfigMap
    golden-snapshot-digests. In verify mode it fails when the store and the record differ. It never

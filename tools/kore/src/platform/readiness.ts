@@ -52,12 +52,10 @@ interface Context {
   runner: Runner;
   base: string[];
   capture: boolean;
+  checkWithBase: (base: string[], resource: string) => Check;
 }
 
-interface Check {
-  condition: string;
-  run: (timeout: string) => Promise<void>;
-}
+type Check = NonNullable<ReturnType<typeof customCheck>>;
 
 async function waitForTLSSecret(
   { repository, runner, base }: Context,
@@ -261,6 +259,7 @@ async function runChecks(
       component.namespace,
     ],
     capture,
+    checkWithBase: (base, resource) => checkFor({ ...context, base }, resource),
   };
   const named = (resource: string) => ({
     resource,

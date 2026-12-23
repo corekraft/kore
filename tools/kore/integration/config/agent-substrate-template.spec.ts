@@ -104,6 +104,18 @@ test("makes one worker pool of the agent sandboxes from the pinned worker image"
   ).toContain(workerImage);
 });
 
+test("reports the component ready only when the Deployment of the worker pool is", async () => {
+  const { metadata } = await one(rendered(), "WorkerPool");
+  const { catalog } = await loadRepository("local");
+  const component = catalog.components.find(
+    ({ name }) => name === "kore-agent-substrate",
+  )!;
+
+  expect(component.readiness).toContain(
+    `${metadata.namespace}:deployment/${metadata.name}`,
+  );
+});
+
 test("gives the pool room for one sandbox, so that a golden build never runs beside a sandbox", async () => {
   const pool = await one(withImage(), "WorkerPool");
   const { resources } = pool.spec!.template as {
