@@ -105,6 +105,18 @@ describe("the ingest answer of a finished run", () => {
     expect(reader.stderr).toEqual([]);
   });
 
+  it("prints a run that logs 202 but ends with a failure, and goes on", async () => {
+    const reader = fake({
+      snapshots: [[run(6, "completed", "failure")]],
+      log: ACCEPTED("202"),
+    });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.stderr.join("")).toContain(
+      "The ingest API answered 202 in https://github.com/corekraft/kore/actions/runs/6, but the run ended with conclusion failure. Read the failed steps with gh run view 6 --log-failed.",
+    );
+  });
+
   it("prints the run URL and returns 1 for an answer other than 202", async () => {
     const reader = fake({
       snapshots: [[run(6, "completed")]],
@@ -140,7 +152,9 @@ describe("the ingest answer of a finished run", () => {
       `The ${LANE} run did not finish in 10 minutes.`,
     );
   });
+});
 
+describe("a run that cannot be read cleanly", () => {
   it("says that no new run appeared in 10 minutes, and does not say it did not finish", async () => {
     const reader = fake({ snapshots: [[run(5, "completed")]] });
 

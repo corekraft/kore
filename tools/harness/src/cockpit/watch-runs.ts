@@ -119,6 +119,11 @@ export async function answerOf(
     return undefined;
   }
   if (answer === "202") {
+    if (run.conclusion !== "success") {
+      input.stderr(
+        `The ingest API answered 202 in ${run.url}, but the run ended with conclusion ${run.conclusion}. Read the failed steps with gh run view ${run.databaseId} --log-failed. The watch goes on.\n`,
+      );
+    }
     return undefined;
   }
   input.stderr(
