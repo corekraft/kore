@@ -7,7 +7,21 @@ import {
   breaksNamespaceRuleKind,
   breaksValueRuleKind,
   secretReferenceKind,
+  type SecretReferenceKind,
 } from "./secret-reference-kind-support.js";
+
+const providerKindModule = "../../../src/security/secret-reference-kind.js";
+
+function exportsSecretReferenceKind(
+  candidate: unknown,
+): candidate is { secretReferenceKind: SecretReferenceKind } {
+  return (
+    typeof candidate === "object" &&
+    candidate !== null &&
+    "secretReferenceKind" in candidate &&
+    typeof candidate.secretReferenceKind === "function"
+  );
+}
 
 describe("secret reference kind: Secrets wrote this test for the absent requester, the Kore API lane", () => {
   test("a secret reference lives in the namespace of its service and holds the secret name only", () => {
@@ -31,5 +45,16 @@ describe("secret reference kind: Secrets wrote this test for the absent requeste
       () => assertRefusesOtherNamespace(breaksNamespaceRuleKind),
       /accepted/,
     );
+  });
+
+  test.skip("the provider's secret reference kind keeps all three rules, loaded from its named module, skipped until the secrets build of https://github.com/corekraft/kore/issues/5228 lands behind its flag", async () => {
+    const loaded: unknown = await import(providerKindModule);
+    assert.ok(
+      exportsSecretReferenceKind(loaded),
+      "the provider module exports secretReferenceKind, a function that takes a secret reference request",
+    );
+    assertReferenceHoldsNamesOnly(loaded.secretReferenceKind);
+    assertRefusesValue(loaded.secretReferenceKind);
+    assertRefusesOtherNamespace(loaded.secretReferenceKind);
   });
 });

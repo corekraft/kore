@@ -9,7 +9,22 @@ import {
   breaksRotationRuleStore,
   breaksSuborgRuleStore,
   suborgTokenStore,
+  type SuborgTokenStore,
 } from "./suborg-api-token-store-support.js";
+
+const providerStoreModule = "../../../src/security/suborg-api-token-store.js";
+
+function exportsSuborgTokenStore(
+  candidate: unknown,
+): candidate is { suborgTokenStore: SuborgTokenStore } {
+  return (
+    typeof candidate === "object" &&
+    candidate !== null &&
+    "suborgTokenStore" in candidate &&
+    typeof candidate.suborgTokenStore === "object" &&
+    candidate.suborgTokenStore !== null
+  );
+}
 
 describe("suborg API token store: Secrets wrote this test for the absent requester, the Kore API lane", () => {
   test("an API token for one suborg is kept in the suborg store of that suborg", () => {
@@ -50,5 +65,16 @@ describe("suborg API token store: Secrets wrote this test for the absent request
       () => assertRotationRollsOnlyConsumers(breaksRotationRuleStore),
       /rolled/,
     );
+  });
+
+  test.skip("the provider's suborg token store keeps all three rules, loaded from its named module, skipped until the secrets build of https://github.com/corekraft/kore/issues/5229 lands behind its flag", async () => {
+    const loaded: unknown = await import(providerStoreModule);
+    assert.ok(
+      exportsSuborgTokenStore(loaded),
+      "the provider module exports suborgTokenStore, an object with keep, use and rotate",
+    );
+    assertKeptInOwnStore(loaded.suborgTokenStore);
+    assertRefusesOtherSuborg(loaded.suborgTokenStore);
+    assertRotationRollsOnlyConsumers(loaded.suborgTokenStore);
   });
 });
