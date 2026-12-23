@@ -172,7 +172,9 @@ async function deleteSecret(
   }
   const missing = await firstValueMissing(deps.firstValue);
   if (missing.length > 0) {
-    return reply(deps, request, 409, { error: describeMissingFacts(missing) });
+    return reply(deps, request, 409, {
+      error: describeMissingFacts(missing, "delete"),
+    });
   }
   try {
     await deps.store.delete(`${suborg}/${service}/${name}`);
