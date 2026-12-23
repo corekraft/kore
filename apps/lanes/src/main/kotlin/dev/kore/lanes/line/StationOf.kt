@@ -86,7 +86,10 @@ private fun closedSlot(issue: IssueRecord, now: Instant): Slot {
     }
     val closedAt =
         issue.closedAt
-            ?: return Slot.Off("is closed as completed with no close time, so its live window cannot be checked.")
+            ?: return Slot.Off(
+                "is closed as completed with no close time, so its live window cannot be checked. " +
+                    "Read the issue from GitHub again. If it still has no close time, reopen it and close it as completed.",
+            )
     if (closedAt.isBefore(now.minus(LIVE_WINDOW))) {
         return Slot.Off("was closed as completed more than 7 days ago, so it is not on the line.")
     }
@@ -94,4 +97,4 @@ private fun closedSlot(issue: IssueRecord, now: Instant): Slot {
 }
 
 private fun skip(issue: IssueRecord, reason: String): Placement.Skipped =
-    Placement.Skipped("Issue ${issue.number} $reason")
+    Placement.Skipped("\"${issue.title}\" (${issue.link}) $reason")
