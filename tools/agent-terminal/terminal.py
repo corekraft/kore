@@ -119,7 +119,7 @@ def connect(client, sandbox, token, size, clock):
     refusal = Unanswered if answer.status in NOT_REACHED else access.Refused
     raise refusal(
         "The service answered %d %s and opened no terminal. %s"
-        % (answer.status, view.get("code"), view.get("message", "Run the command again."))
+        % (answer.status, view.get("code"), view.get("message", access.REMEDIES.get(answer.status, access.SERVICE_REMEDY)))
     )
 
 
