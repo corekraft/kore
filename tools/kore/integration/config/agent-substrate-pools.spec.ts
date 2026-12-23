@@ -186,7 +186,7 @@ test.each([
   async (status, step) => {
     const { error } = await createPools(() => ({ status, message: "why" }));
     expect(error).toBe(
-      `${refused} ${status}: why; ${step}, then run the Job again, which keeps each Secret that exists`,
+      `${refused} ${status}: why; ${step}, then run \`kore platform up --environment <environment>\` again, which keeps each Secret that exists`,
     );
   },
 );
@@ -239,6 +239,9 @@ test("the Job runs the scripts of the chart after each install and upgrade", asy
   expect(job.metadata.annotations["helm.sh/hook"]).toBe(
     "post-install,post-upgrade",
   );
+  const { backoffLimit, activeDeadlineSeconds } = job.spec;
+  const delays = 10 * (2 ** backoffLimit - 1);
+  expect(delays).toBeLessThan(activeDeadlineSeconds / 2);
   expect(job.spec.template.spec.containers[0].args).toEqual([
     "/script/main.mjs",
   ]);

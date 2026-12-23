@@ -776,7 +776,7 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "reason": "no recorded run proved the parts of Agent Substrate, and the recorded exception for their signing keys covers kore-nonprod only; the change that brings the proof removes nonprod from this mark"
+        "reason": "no recorded run proved the parts of Agent Substrate, and docs/domains/agent-runtime/decisions/0358 permits their signing keys on kore-nonprod only; the change that brings the proof removes nonprod from this mark"
       },
       {
         "name": "signin-test-user-proof",
