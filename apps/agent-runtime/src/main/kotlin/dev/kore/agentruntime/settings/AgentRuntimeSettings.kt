@@ -21,6 +21,7 @@ class AgentRuntimeSettings(
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
     val flagger: Flagger = Flagger(),
     val substrate: Substrate = Substrate(),
+    val github: Github = Github(),
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {
@@ -47,6 +48,15 @@ class AgentRuntimeSettings(
     class Kubernetes(val baseUrl: String, val tokenFile: String)
 
     class Pod(val namespace: String, val runtimeClassName: String, val image: String)
+
+    class Github(
+        val apiUrl: String = "https://api.github.com",
+        val appId: String = "",
+        val installationId: String = "",
+        val holdingRepository: String = "",
+        val ownerLogin: String = "",
+        val keyFile: String = "/var/run/secrets/agent-runtime-github-app/private-key.pem",
+    )
 
     class Flagger(val baseUrl: String = "", val keyFile: String = "")
 

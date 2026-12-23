@@ -34,6 +34,7 @@ enum class WorkRefusal(val nextStep: String) {
     SANDBOX_NOT_ANSWERING("The agent sandbox did not answer. Wait a minute, then send the number again."),
     SOURCE_NOT_READ("GitHub did not give the source. Wait some minutes, then send the number again."),
     SOURCE_TOO_LARGE("The source of main is too large for the sandbox. Report this to the owner of agent-runtime."),
+    HOLDING_NOT_SET("No holding repository or GitHub App is set. Ask the owner of agent-runtime to set them."),
     WORK_NOT_KNOWN("The sandbox holds work of this ticket that the service has no record of. Start a new one."),
 }
 
@@ -86,6 +87,13 @@ class WorkRecords : PromptPort {
     }
 }
 
+fun interface TicketCalls {
+    fun give(
+        sandbox: SandboxView,
+        number: Int,
+    ): WorkView
+}
+
 class TicketWork(
     private val tickets: TicketReader,
     private val source: SourceReader,
@@ -95,11 +103,12 @@ class TicketWork(
     private val records: WorkRecords,
     private val holdingRepository: String,
     private val sandboxes: WorkSandboxes,
-) {
+    private val requireHolding: () -> Unit = {},
+) : TicketCalls {
     private val log = LoggerFactory.getLogger(TicketWork::class.java)
     private val locks = ConcurrentHashMap<String, ReentrantLock>()
 
-    fun give(
+    override fun give(
         sandbox: SandboxView,
         number: Int,
     ): WorkView =
@@ -135,6 +144,7 @@ class TicketWork(
         sandbox: SandboxView,
         number: Int,
     ): WorkView {
+        requireHolding()
         val ticket =
             when (val read = tickets.read(number, sandbox.product)) {
                 is TicketRead.Refused -> throw WorkRefused(read.refusal.name, read.refusal.nextStep)

@@ -25,6 +25,7 @@ class TicketWorkTest {
     private val written = mutableListOf<ByteArray>()
     private val gone = mutableSetOf<String>()
     private var pushFails = false
+    private var keyIsMissing = false
 
     private val github =
         GitHubTransport { _, path, _ ->
@@ -102,7 +103,7 @@ class TicketWorkTest {
 
                     override fun isGone(sandboxId: String) = sandboxId in gone
                 },
-        )
+        ) { if (keyIsMissing) throw AppKeyMissing("no key") }
 
     private fun sandbox(
         signIn: Boolean = true,
@@ -182,6 +183,15 @@ class TicketWorkTest {
         putAnswer = RelayAnswer(500, ByteArray(0))
         assertEquals("SANDBOX_NOT_ANSWERING", refusalOf { give() })
         assertEquals(emptyList<String>(), started)
+    }
+
+    @Test
+    fun `starts nothing when the key of the App is missing, so no work is lost`() {
+        keyIsMissing = true
+
+        assertThrows(AppKeyMissing::class.java) { give() }
+
+        assertEquals(0, puts.size)
     }
 
     @Test
