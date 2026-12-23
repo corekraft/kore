@@ -31,6 +31,11 @@ type Task = {
   name: string;
   when?: unknown;
   "ansible.builtin.file"?: { path?: string; state?: string };
+  "ansible.builtin.systemd_service"?: {
+    daemon_reload?: boolean;
+    name?: string;
+    state?: string;
+  };
 };
 type Play = { hosts: string; vars?: Record<string, unknown> };
 
@@ -125,6 +130,16 @@ test("with the flag off, the role removes the drop-in, reloads systemd and resta
   assert.equal(removal.when, flagOffWhen);
   assert.equal(removal["ansible.builtin.file"]?.path, dropInPath);
   assert.equal(removal["ansible.builtin.file"]?.state, "absent");
+  assert.equal(
+    taskNamed(tasks, reloadAfterRemoval)["ansible.builtin.systemd_service"]
+      ?.daemon_reload,
+    true,
+  );
+  const restart = taskNamed(tasks, restartWhileOff)[
+    "ansible.builtin.systemd_service"
+  ];
+  assert.equal(restart?.name, "fstrim.timer");
+  assert.equal(restart?.state, "restarted");
 });
 
 test("with the flag off on a host with no drop-in loaded, the role neither reloads systemd nor restarts fstrim.timer", async () => {
