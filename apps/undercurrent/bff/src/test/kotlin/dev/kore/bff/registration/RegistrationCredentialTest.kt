@@ -150,7 +150,9 @@ class RegistrationCredentialTest :
                 }
                 val logged = appender.list.map { it.formattedMessage }
                 logged.any { it.contains("A registration token was refused") } shouldBe true
-                logged.any { it.contains(token) } shouldBe false
+                token.split(".").filter { it.isNotEmpty() }.forEach { segment ->
+                    logged.any { it.contains(segment) } shouldBe false
+                }
             }
 
             it("refuses every token when the key set cannot be fetched") {

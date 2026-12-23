@@ -221,7 +221,7 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
             jwt.decode(token)
             true
         } catch (refused: JwtException) {
-            val reason = refused.message.orEmpty().takeIf { !it.contains(token) }.orEmpty()
+            val reason = refused.message.orEmpty().takeUnless { leaksSegment(it, token) }.orEmpty()
             refusalLog.info(
                 "A registration token was refused: {}. {} Send the token with audience " +
                     "undercurrent-registration, with an expiry, from a subject that is on " +
@@ -231,4 +231,7 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
             )
             false
         }
+
+    private fun leaksSegment(message: String, token: String): Boolean =
+        token.split(".").any { it.isNotEmpty() && message.contains(it) }
 }
