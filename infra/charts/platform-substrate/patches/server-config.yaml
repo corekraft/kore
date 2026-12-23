@@ -36,9 +36,9 @@ data:
 {{- $bundle := printf "/run/postgres.podcert.ate.dev/%s.pem" $user }}
   {{ $key }}: {{ printf "postgresql://%s@postgres.ate-system.svc:5432/atepg?sslmode=verify-full&sslrootcert=/run/servicedns.podcert.ate.dev/trust-bundle.pem&sslcert=%s&sslkey=%s" $user $bundle $bundle | quote }}
 {{- end }}
-  ATE_API_POSTGRES_READ_WRITE_ROLE: ate_readwrite
-  ATE_API_POSTGRES_OWNER_ROLE: ate_owner
-  ATE_API_POSTGRES_SCHEMA: ate
+  ATE_API_POSTGRES_READ_WRITE_ROLE: substrate_readwrite
+  ATE_API_POSTGRES_OWNER_ROLE: substrate_owner
+  ATE_API_POSTGRES_SCHEMA: substrate
   ATE_API_ACTOR_JWT_ISSUER: https://idp.ate-system.svc
   ATE_API_SNAPSHOT_TRANSFER_SERVICE_ACCOUNT: ""
   ATE_API_SNAPSHOT_LOCATION: {{ .Values.store.snapshotLocation | quote }}
