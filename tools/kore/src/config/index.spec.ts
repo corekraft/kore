@@ -47,6 +47,7 @@ const entryPoints = [
   "databaseBackupsDeliveryArgs",
   "databaseBackupsFlag",
   "databaseRoutesDeliveryArgs",
+  "databaseTargetErrors",
   "driftListingMappingsFlag",
   "enabledComponents",
   "environmentRecipients",

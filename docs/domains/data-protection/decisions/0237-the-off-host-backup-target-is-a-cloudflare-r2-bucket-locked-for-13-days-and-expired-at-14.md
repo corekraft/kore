@@ -127,6 +127,20 @@ database keeps
 keys that start with the environment, so it does not find a service path. R2
 expires those objects at 14 days, so they need no prune.
 
-No environment names a `servicePath` yet, and the job writes to one bucket with
-one key. A backup of Flagger needs a change that sends its database to
-`kore-flagger-backups` with that bucket's own key.
+The overlay gives a database its own bucket with an entry in
+`backup.databaseTargets`. The entry names the database claim, the bucket, the
+Secret that holds the key of that bucket, and the service path. The endpoint,
+the region, the path style and the kind come from `backup.target`. So a service
+path and an own bucket always go together.
+
+- **The key.** The job mounts the Secret of each entry as files. The key is in no
+  argument and in no log. When the Secret is missing, the backup of that database
+  fails by name, and the other databases are still backed up. The job never
+  writes that database to the shared bucket instead.
+- **Restore.** `kore data restore` finds the bucket of a service path through the
+  entry. It reads with the credential `<Secret name>-read` of the controller, as
+  it does for the shared bucket. A service path with no entry is refused.
+- **The write key.** `kore backup write-credential --database <claim name>`
+  applies the Secret of the entry from stdin.
+
+No environment declares an entry yet, and `database-backups` is off.

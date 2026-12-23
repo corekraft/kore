@@ -71,6 +71,12 @@ environment with a kind, `interim` or `off-host`. The box holds only a
 credential that creates objects; reading and deleting stay on the controller.
 _Avoid_: Backup bucket, backup destination
 
+**Database target**:
+An entry of the overlay that sends one **Backed-up database** to a bucket of its
+own, with its own credential and service path. It shares the endpoint and the
+kind of the **Backup target** ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
+_Avoid_: Second backup target, override bucket
+
 **Interim target**:
 A **Backup target** that does not survive the loss of the box: today a pinned
 SeaweedFS in its own Incus container on the host. Backups written to it prove

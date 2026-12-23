@@ -222,8 +222,27 @@ test("a manifest of another database beside a service path is refused", () => {
 test("a service path names a cluster, not the live PostgreSQL database, so --into may use that name", () => {
   enabled();
   vi.mocked(parseBackupObject).mockReturnValue(SERVICE_OBJECT);
+  const declaring = {
+    environment: {
+      name: "nonprod",
+      backup: {
+        target: TARGET,
+        databaseTargets: [
+          {
+            database: "flag-service-db",
+            bucket: "kore-flagger-backups",
+            credentials: { secret: "flagger-backup-write" },
+            servicePath: {
+              organization: "corekraft",
+              suborganization: "platform",
+              service: "flagger",
+            },
+          },
+        ],
+      },
+    },
+  } as unknown as Repository;
   expect(
-    checkTargetRestore(repository(), options({ into: "flag-service-db" }))
-      .object,
+    checkTargetRestore(declaring, options({ into: "flag-service-db" })).object,
   ).toEqual(SERVICE_OBJECT);
 });

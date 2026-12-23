@@ -9,9 +9,9 @@ import type { BackupManifest } from "./backup-manifest.js";
 
 const RESTORE = "kore data restore";
 
-type BackupTargetDeclaration = NonNullable<
-  Repository["environment"]["backup"]
->["target"];
+type BackupDeclaration = NonNullable<Repository["environment"]["backup"]>;
+
+type BackupTargetDeclaration = BackupDeclaration["target"];
 
 export interface TargetRestoreOptions {
   from: string;
@@ -77,7 +77,35 @@ export function checkTargetRestore(
       "restore needs your age identity: pass --identity <path to your age key file> or set SOPS_AGE_KEY_FILE; Kore passes the path to age and never reads the key",
     );
   }
-  return { object, identity, target: declared.target };
+  return { object, identity, target: targetOf(environment, declared, object) };
+}
+
+function targetOf(
+  environment: Repository["environment"],
+  declared: BackupDeclaration,
+  object: ParsedObject,
+): BackupTargetDeclaration {
+  if (!hasServicePath(object)) {
+    return declared.target;
+  }
+  const { organization, suborganization, service, database } = object;
+  const own = declared.databaseTargets?.find(
+    (entry) =>
+      entry.database === database &&
+      entry.servicePath.organization === organization &&
+      entry.servicePath.suborganization === suborganization &&
+      entry.servicePath.service === service,
+  );
+  if (own === undefined) {
+    throw new Error(
+      `no backup.databaseTargets entry in the ${environment.name} overlay names ${database} under ${organization}/${suborganization}/svc/${service}, so its bucket is unknown; declare the entry that the backup was made with, then rerun ${RESTORE}; nothing was read, decrypted or written`,
+    );
+  }
+  return {
+    ...declared.target,
+    bucket: own.bucket,
+    credentials: own.credentials,
+  };
 }
 
 function sameDatabase(

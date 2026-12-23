@@ -29,6 +29,16 @@ async function readRunTimeValues(): Promise<Record<string, string>> {
   return runTimeValues(await loadRunTimeFile(runTimeFilePath(homedir())));
 }
 
+function databaseFlag({ flags }: CommandContext["parsed"]): string | undefined {
+  const database = flags.get("database");
+  if (typeof database === "boolean" || database === "") {
+    throw new Error(
+      "--database needs a database name: pass --database <claim name>, or drop --database to write the credential of the shared target",
+    );
+  }
+  return database;
+}
+
 export async function backupCommand(
   context: CommandContext,
   loadValues: RunTimeLoader = readRunTimeValues,
@@ -63,7 +73,16 @@ export async function backupCommand(
       print(await ledgerCopy(repository, runner), json);
     },
     "write-credential": async (_context, runner) => {
-      print(await writeBackupWriteCredential(repository, runner), json);
+      const database = databaseFlag(context.parsed);
+      print(
+        await writeBackupWriteCredential(
+          repository,
+          runner,
+          undefined,
+          database,
+        ),
+        json,
+      );
     },
     prune: async (_context, runner) => {
       print(
