@@ -102,12 +102,12 @@ test("lets the pod reach only the store while no address of the API server is se
 test("adds the API server at the addresses that the environment sets, and nothing else", async () => {
   const policy = await object("NetworkPolicy", name, [
     "--set",
-    "goldenDigest.apiServerCidrs={10.43.0.1/32,192.0.2.10/32}",
+    "goldenDigest.apiServerCidrs={10.43.0.1/32,192.168.0.10/32}",
   ]);
   expect(policy.spec.egress[1]).toEqual({
     to: [
       { ipBlock: { cidr: "10.43.0.1/32" } },
-      { ipBlock: { cidr: "192.0.2.10/32" } },
+      { ipBlock: { cidr: "192.168.0.10/32" } },
     ],
     ports: [
       { protocol: "TCP", port: 443 },
@@ -115,6 +115,42 @@ test("adds the API server at the addresses that the environment sets, and nothin
     ],
   });
   expect(policy.spec.egress).toHaveLength(2);
+});
+
+test.each([
+  "0.0.0.0/0",
+  "8.8.8.8/32",
+  "192.0.2.10/32",
+  "172.32.0.1/32",
+  "192.169.0.1/32",
+  "10.0.0.0/8",
+  "10.43.0.1/24",
+  "10.0.0.256/32",
+  "10.43.0.1",
+  "fd00::1/128",
+])("refuses %s as an address of the API server", async (cidr) => {
+  await expect(
+    manifests(["--set", `goldenDigest.apiServerCidrs={${cidr}}`]),
+  ).rejects.toThrow(
+    `goldenDigest.apiServerCidrs holds ${cidr}. Set each entry to one private IPv4 address of the API server with /32.`,
+  );
+});
+
+test.each(["172.16.0.1/32", "172.31.255.254/32", "10.255.255.255/32"])(
+  "takes %s as an address of the API server",
+  async (cidr) => {
+    const policy = await object("NetworkPolicy", name, [
+      "--set",
+      `goldenDigest.apiServerCidrs={${cidr}}`,
+    ]);
+    expect(policy.spec.egress).toHaveLength(2);
+  },
+);
+
+test("says to give a list when the addresses are one string", async () => {
+  await expect(
+    manifests(["--set-string", "goldenDigest.apiServerCidrs=10.43.0.1/32"]),
+  ).rejects.toThrow("goldenDigest.apiServerCidrs is not a list.");
 });
 
 test("lets the store admit the Job by the label of its pod", async () => {

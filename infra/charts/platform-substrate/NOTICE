@@ -71,11 +71,14 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 
        kubectl --context <context> --namespace ate-system create job <name> --from=cronjob/golden-digest-record
 
-   Record directly after the writes of the store close. It reads the store with the reader keys.
+   Do these steps in this order: open the writes of the store, build the golden snapshot, run
+   record, close the writes, run verify. store.substrateWrites opens and closes the writes. When
+   verify does not end with result equal, start no sandbox. It reads the store with the reader keys.
    Its own ServiceAccount can only get and update that ConfigMap. Its network policy lets it reach
    the store and, at the addresses of goldenDigest.apiServerCidrs, the Kubernetes API. With no
-   address it cannot reach the API, and it says so. The removal of the release removes the record,
-   so record again only after you close the writes and build the golden snapshot again.
+   address it cannot reach the API, and it says so. goldenDigest.apiServerCidrs takes only
+   private IPv4 addresses with /32. The removal of the release removes the record, so a later
+   install does these steps again.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
@@ -116,7 +119,17 @@ one that is still there:
 
     kubectl --context <context> delete namespace agent-runtime-substrate-setup agent-sandbox-workers --ignore-not-found
 
-The removal keeps the volumes in ate-system and their data, so a later install finds them. This
-command lists them:
+The removal keeps the volumes in ate-system and their data. This command lists them:
 
     kubectl --context <context> --namespace ate-system get persistentvolumeclaim
+
+Do not install again on these volumes. Before a later install, delete them. This deletes the data
+of the database and the golden snapshots, and nothing brings it back. On kore-nonprod this step
+needs its own approval of owner-main.
+
+    kubectl --context <context> --namespace ate-system delete persistentvolumeclaim --all
+
+Delete all the volumes or none, because the database names snapshots that are in the store. Then
+install as for a first install, with apiServer.bootstrapOwners set to the setup Job for its first
+run. The setup Job makes the atespace, the access policy and the actor template again, and a golden
+build makes the snapshot again. Then record its digests. No run proved this way back yet.
