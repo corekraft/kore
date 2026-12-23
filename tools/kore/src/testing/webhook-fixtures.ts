@@ -21,6 +21,8 @@ const gatedOffReleases = [
   "kore-canary-prober",
   "kore-agent-sandbox-runtime-classes",
   "kore-agent-substrate-signer",
+  "kore-agent-substrate-crds",
+  "kore-agent-substrate",
   "external-dns",
   "openbao",
   "metrics-server",

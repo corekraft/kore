@@ -97,8 +97,8 @@ description = "Run the config spec of the Grants image: its Jib plugin, base ima
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image.spec.ts"
 
 [tasks.test-integration-agent-substrate]
-description = "Run the config spec of the Agent Substrate component: each part has a memory limit and an approved image pinned by digest, and no environment turns it on. Helm only, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate.spec.ts"
+description = "Run the config spec of the Agent Substrate component: each part has a memory limit and an approved image pinned by digest, no environment turns it on, and the copied files of the release are unchanged. Helm only, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate.spec.ts integration/config/agent-substrate-upstream.spec.ts"
 
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"

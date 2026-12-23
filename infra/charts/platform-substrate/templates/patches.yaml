@@ -1,0 +1,3 @@
+{{ .Files.Get "patches/narrowed-roles.yaml" }}
+---
+{{ .Files.Get "patches/worker-namespace.yaml" }}

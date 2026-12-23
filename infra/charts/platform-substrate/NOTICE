@@ -1,0 +1,25 @@
+The folder upstream/ holds files of https://github.com/agent-substrate/substrate
+at v1.1.0, commit 16a64bfcacc70d0c151d3a4be810fe87632f34a5, copied with no change. upstream.json gives the
+checksum of each file. upstream/LICENSE is the licence of these files.
+Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
+
+The chart renders the upstream bindings, the ClusterRole ate-api-server, each Role and the
+admission policy as upstream wrote them. It takes no workload from these files.
+
+Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
+
+1. patches/narrowed-roles.yaml replaces the ClusterRoles ate-controller and atelet. Neither has a
+   verb that writes. Their writes are in Roles of the namespace agent-sandbox-workers, one verb for
+   each call of the code. ate-controller gets no write of a NetworkPolicy, a ClusterTrustBundle or
+   a SandboxConfig, and no signer. Reason: the upstream role could change each Deployment,
+   ServiceAccount and NetworkPolicy of the cluster.
+2. patches/sandboxconfig-finalizer.yaml puts the protection finalizer of ate-controller on the
+   sandbox configuration. Reason: ate-controller then has no write of this cluster object. To
+   remove the component, remove the finalizer by hand.
+3. patches/worker-namespace.yaml makes the namespace agent-sandbox-workers and holds its network
+   policies in git. ate-controller logs a refused write of its own policy. The policy of Kore
+   admits DNS only to kube-dns, where upstream admits port 53 of each address.
+4. templates/network-policies.yaml changes two upstream policies of ate-system:
+   ate-api-server admits the pods of agent-runtime in place of each namespace with the label
+   ate.dev/api-access=true, and atenet-router admits the pods of agent-runtime in place of each
+   source. values.yaml names agent-runtime.

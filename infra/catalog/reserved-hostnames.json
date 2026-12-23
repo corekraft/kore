@@ -2,9 +2,11 @@
   "$schema": "./schemas/reserved-hostnames.schema.json",
   "names": [
     "acme",
+    "agent-sandbox-workers",
     "agent-sandboxes",
     "agentgateway-system",
     "argocd",
+    "ate-system",
     "autodiscover",
     "backstage",
     "backup-canary",

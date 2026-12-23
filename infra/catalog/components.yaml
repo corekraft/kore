@@ -790,6 +790,32 @@
         "readiness": ["deployment/podcertificate-controller"]
       },
       {
+        "name": "kore-agent-substrate-crds",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-crds",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": ["sandboxconfigs.ate.dev", "workerpools.ate.dev"],
+        "dependencies": [],
+        "timeout": "5m",
+        "readiness": ["crd/workerpools.ate.dev", "crd/sandboxconfigs.ate.dev"]
+      },
+      {
+        "name": "kore-agent-substrate",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": [],
+        "dependencies": ["kore-agent-substrate-crds"],
+        "timeout": "5m",
+        "readiness": ["clusterrole/ate-controller"]
+      },
+      {
         "name": "kore-crossplane-functions",
         "phase": "core",
         "namespace": "crossplane-system",
@@ -1305,10 +1331,11 @@
         "repository": "oci://registry-1.docker.io/bitnamicharts/sealed-secrets",
         "chart": "sealed-secrets",
         "version": "sealed-secrets",
-        "archive": {
-          "path": "infra/catalog/charts/sealed-secrets-2.22.0.tgz",
-          "sha256": "500d28a71d372a1a91ca3d4d66336f702129807bb377c39f67335579411fb5c8"
-        },
+        "archive":
+          {
+            "path": "infra/catalog/charts/sealed-secrets-2.22.0.tgz",
+            "sha256": "500d28a71d372a1a91ca3d4d66336f702129807bb377c39f67335579411fb5c8"
+          },
         "featureFlag": "sealed-secrets",
         "ownsCRDs": [],
         "dependencies": [],

@@ -116,7 +116,11 @@ test("no environment turns Agent Substrate on", async () => {
   const names = await environments();
   expect(names).toEqual(["local", "managed-example", "nonprod", "prod", "vps"]);
   const components = (await parts()).map(({ name }) => name);
-  expect(components).toEqual(["kore-agent-substrate-signer"]);
+  expect(components).toEqual([
+    "kore-agent-substrate-signer",
+    "kore-agent-substrate-crds",
+    "kore-agent-substrate",
+  ]);
   for (const name of names) {
     const repository = await loadRepository(name);
     expect(repository.environment.features?.[flag], name).toBe(false);
