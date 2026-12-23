@@ -69,6 +69,16 @@ class CreateRequestParserTest {
         checkRequestFilter(product = "lanes", state = "closed")
     }
 
+    @Test
+    fun `refuses a state filter without echoing the value that was sent`() {
+        val token = listOf("ghp", "a".repeat(24)).joinToString("_")
+
+        val refusal = assertThrows<RequestRefused> { checkRequestFilter(product = null, state = token) }
+
+        assertThat(refusal.error.message).doesNotContain(token)
+        assertThat(refusal.error.message).contains("state")
+    }
+
     private fun body(title: String = "An idea", product: String = "lanes", sourceLink: String = "https://example.test/i/1") =
         """{"title":"$title","product":"$product","sourceLink":"$sourceLink"}"""
 }

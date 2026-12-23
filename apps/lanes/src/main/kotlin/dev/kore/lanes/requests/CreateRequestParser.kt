@@ -73,7 +73,7 @@ fun checkRequestFilter(product: String?, state: String?) {
     }
     if (state != null && state !in REQUEST_STATES) {
         badRequest(
-            "The state query `$state` is not a state of a request. Send one of ${REQUEST_STATES.joinToString()}.",
+            "The state query is not a state of a request. Send one of ${REQUEST_STATES.joinToString()}.",
             "Send the query parameter state as one of the six states, such as `received`.",
         )
     }
