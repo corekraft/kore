@@ -6,3 +6,6 @@ http://www.apache.org/licenses/LICENSE-2.0
 Changes: the image comes from values.yaml, pinned by digest, the container has a memory limit, and the Namespace object
 and the comments are removed. The ClusterRole names each signer
 as <domain>/identity, where upstream permits sign and attest for each name of the domain.
+It permits update of a ClusterTrustBundle only for the three bundles that the signer keeps,
+<domain>:identity:primary-bundle, and it permits no delete, because the code deletes none.
+The create of a ClusterTrustBundle has no name limit: Kubernetes cannot limit create by name.

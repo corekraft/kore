@@ -787,6 +787,19 @@
         "readiness": ["clusterrole/crossplane-postgresql-composition"]
       },
       {
+        "name": "kore-agent-substrate-pools",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-pools",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "5m",
+        "readiness": ["configmap/substrate-pools-script"]
+      },
+      {
         "name": "kore-agent-substrate-signer",
         "phase": "core",
         "namespace": "podcertificate-controller-system",
@@ -795,9 +808,46 @@
         "version": "local",
         "featureFlag": "agent-substrate",
         "ownsCRDs": [],
-        "dependencies": [],
+        "dependencies": ["kore-agent-substrate-pools"],
         "timeout": "5m",
         "readiness": ["deployment/podcertificate-controller"]
+      },
+      {
+        "name": "kore-agent-substrate-crds",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-crds",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": ["sandboxconfigs.ate.dev", "workerpools.ate.dev"],
+        "dependencies": ["kore-agent-substrate-pools"],
+        "timeout": "5m",
+        "readiness": ["crd/workerpools.ate.dev", "crd/sandboxconfigs.ate.dev"]
+      },
+      {
+        "name": "kore-agent-substrate",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": [],
+        "dependencies":
+          [
+            "kore-agent-substrate-crds",
+            "kore-agent-substrate-signer",
+            "kore-storage"
+          ],
+        "timeout": "5m",
+        "readiness":
+          [
+            "sandboxconfig/gvisor-default",
+            "deployment/ate-api-server",
+            "deployment/ate-controller",
+            "statefulset/ate-golden-store"
+          ]
       },
       {
         "name": "kore-crossplane-functions",

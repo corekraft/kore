@@ -6,6 +6,8 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
 import java.net.Socket
 import java.time.Duration
 import java.io.IOException
@@ -16,6 +18,10 @@ import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.function.ThrowingSupplier
+
+private const val RFC_KEY = "dGhlIHNhbXBsZSBub25jZQ=="
+private const val RFC_ACCEPT = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+private const val ACCEPTED = "HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $RFC_ACCEPT\r\n\r\n"
 
 private class FakeRouter(private val incoming: InputStream) : Socket() {
     constructor(answer: String) : this(ByteArrayInputStream(answer.toByteArray()))
@@ -33,6 +39,12 @@ private class FakeRouter(private val incoming: InputStream) : Socket() {
         lastTimeout = timeout
     }
 
+    var keptAlive = false
+
+    override fun setKeepAlive(on: Boolean) {
+        keptAlive = on
+    }
+
     override fun close() {
         closed = true
     }
@@ -46,7 +58,11 @@ class RouterChannelTest {
 
     private fun channel(response: String): RouterChannel {
         router = FakeRouter(response)
-        return RouterChannel({ router }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space"))
+        return RouterChannel(
+            { router },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalIdleSeconds = 60),
+        )
     }
 
     @Test
@@ -150,19 +166,109 @@ class RouterChannelTest {
     }
 
     @Test
-    fun `a terminal is the bytes of a websocket to the named actor`() {
-        val channel = channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: abc\r\n\r\nscreen")
+    fun `a router whose websocket accept does not match the key is refused, and the connection closes`() {
+        val channel = channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: abc\r\n\r\n")
 
-        val terminal = channel.terminal("sandbox-7", "build", "dGhlIHNhbXBsZSBub25jZQ==", 40, 90)
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80) }
+
+        assertTrue(router.closed && !failed.retry && !failed.mayHaveRun, failed.message)
+    }
+
+    @Test
+    fun `a caller interrupted while the router is silent closes the connection`() {
+        val silent = FakeRouter(PipedInputStream(PipedOutputStream()))
+        val channel = RouterChannel({ silent }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space"))
+        val caller = Thread.currentThread()
+        Thread.ofPlatform().start {
+            Thread.sleep(200)
+            caller.interrupt()
+        }
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80) }
+        Thread.interrupted()
+
+        assertTrue(silent.closed && !failed.mayHaveRun, failed.message)
+    }
+
+    @Test
+    fun `an interrupted command that reached the router may have run, and is not sent again`() {
+        val silent = FakeRouter(PipedInputStream(PipedOutputStream()))
+        val channel = RouterChannel({ silent }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space"))
+        val caller = Thread.currentThread()
+        Thread.ofPlatform().start {
+            Thread.sleep(200)
+            caller.interrupt()
+        }
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "uname -r") }
+        Thread.interrupted()
+
+        assertTrue(failed.mayHaveRun && !failed.retry && "may have run" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
+    fun `a terminal is the bytes of a websocket to the named actor`() {
+        val channel = channel("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: $RFC_ACCEPT\r\n\r\nscreen")
+
+        val terminal = channel.terminal("sandbox-7", "build", RFC_KEY, 40, 90)
         terminal.toSandbox.write("typed".toByteArray())
 
-        assertEquals("abc", terminal.accept)
+        assertEquals(RFC_ACCEPT, terminal.accept)
         assertEquals("screen", terminal.fromSandbox.readAllBytes().decodeToString())
         val sent = router.sent.toString()
         assertTrue(sent.startsWith("GET /terminal?name=build&rows=40&cols=90 HTTP/1.1\r\n"), sent)
         assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in sent, sent)
         assertTrue("\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n" in sent && sent.endsWith("\r\n\r\ntyped"), sent)
-        assertEquals(0, router.lastTimeout)
+        assertEquals(60_000, router.lastTimeout)
+        assertTrue(router.keptAlive)
+    }
+
+    @Test
+    fun `a terminal past the session cap is refused, and a closed terminal frees its session`() {
+        var opened = 0
+        val channel = RouterChannel(
+            {
+                opened++
+                FakeRouter(ACCEPTED)
+            },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+        )
+        val first = channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
+
+        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
+        assertEquals(1, opened)
+
+        first.close()
+        channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
+    }
+
+    @Test
+    fun `a terminal that fails to open frees its session for the next one`() {
+        val answers = ArrayDeque(listOf("HTTP/1.1 403 Forbidden\r\ncontent-length: 2\r\n\r\nno", ACCEPTED))
+        val channel = RouterChannel(
+            { FakeRouter(answers.removeFirst()) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+        )
+        assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80) }
+
+        channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
+    }
+
+    @Test
+    fun `closing a terminal twice frees one session, not two`() {
+        val channel = RouterChannel(
+            { FakeRouter(ACCEPTED) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+        )
+        val first = channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
+        first.close()
+        first.close()
+
+        channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
+        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80) }
     }
 
     @Test
