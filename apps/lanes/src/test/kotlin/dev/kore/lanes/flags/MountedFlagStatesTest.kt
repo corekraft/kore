@@ -19,7 +19,11 @@ class MountedFlagStatesTest {
     private var read: () -> String? = { null }
     private val logLines = mutableListOf<String>()
 
-    private fun states() = MountedFlagStates(manifest, now = { now }, readStateFile = { read() }, log = { logLines += it })
+    private companion object {
+        const val STATE_FILE = "/etc/kore/flags/flags.json"
+    }
+
+    private fun states() = MountedFlagStates(manifest, STATE_FILE, now = { now }, readStateFile = { read() }, log = { logLines += it })
 
     @Test
     fun `logs the cause and the fix when the state file cannot be read`() {
@@ -60,7 +64,7 @@ class MountedFlagStatesTest {
 
         states().isOn("lanes-view")
 
-        assertThat(logLines.single()).contains("lanes.flags.state-file", "missing", "Every flag reads off")
+        assertThat(logLines.single()).contains(STATE_FILE, "missing", "Every flag reads off")
     }
 
     @Test

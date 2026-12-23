@@ -27,6 +27,7 @@ class FlagConfiguration {
         val states =
             MountedFlagStates(
                 manifest = FlagManifest.bundled(),
+                stateFile = stateFile,
                 now = { Instant.now() },
                 readStateFile = mountedStateFile(Path.of(stateFile)),
                 log = { message -> log.warn(message) },

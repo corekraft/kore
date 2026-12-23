@@ -9,6 +9,7 @@ import java.time.Instant
 
 class MountedFlagStates(
     private val manifest: FlagManifest,
+    private val stateFile: String,
     private val now: () -> Instant,
     private val readStateFile: () -> String?,
     private val log: (String) -> Unit,
@@ -33,13 +34,13 @@ class MountedFlagStates(
         try {
             val text = readStateFile()
             if (text == null) {
-                log("The flag state file of $SETTING is missing. Every flag reads off. Write the file at its path, then wait 30 seconds for the next read.")
+                log("The flag state file $stateFile, set by $SETTING, is missing. Every flag reads off. Write the file at its path, then wait 30 seconds for the next read.")
                 emptySet()
             } else {
                 parseNamedOn(text)
             }
         } catch (failure: IOException) {
-            log("The flag state file of $SETTING cannot be read: ${failure.message}. Every flag reads off. Make the file readable at its path, then wait 30 seconds for the next read.")
+            log("The flag state file $stateFile, set by $SETTING, cannot be read: ${failure.message}. Every flag reads off. Make the file readable at its path, then wait 30 seconds for the next read.")
             emptySet()
         }
 
@@ -48,17 +49,17 @@ class MountedFlagStates(
             try {
                 MAPPER.readTree(text)
             } catch (failure: JacksonException) {
-                log("The flag state file of $SETTING is not correct JSON: ${failure.message}. Every flag reads off. Write one JSON object, such as {\"lanes-view\": true}, then wait 30 seconds for the next read.")
+                log("The flag state file $stateFile, set by $SETTING, is not correct JSON: ${failure.message}. Every flag reads off. Write one JSON object, such as {\"lanes-view\": true}, then wait 30 seconds for the next read.")
                 return emptySet()
             }
         if (!root.isObject) {
-            log("The flag state file of $SETTING is not a JSON object of flag names to booleans. Every flag reads off. Write one JSON object, such as {\"lanes-view\": true}, then wait 30 seconds for the next read.")
+            log("The flag state file $stateFile, set by $SETTING, is not a JSON object of flag names to booleans. Every flag reads off. Write one JSON object, such as {\"lanes-view\": true}, then wait 30 seconds for the next read.")
             return emptySet()
         }
         val on = linkedSetOf<String>()
         for ((name, state) in root.properties()) {
             if (!state.isBoolean) {
-                log("The flag $name in $SETTING holds ${state.toString()}, which is not true or false. The flag reads off. Set it to true or false, then wait 30 seconds for the next read.")
+                log("The flag $name in $stateFile holds ${state.toString()}, which is not true or false. The flag reads off. Set it to true or false, then wait 30 seconds for the next read.")
             } else if (state.booleanValue()) {
                 on += name
             }
