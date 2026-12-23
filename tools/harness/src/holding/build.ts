@@ -100,20 +100,24 @@ export class HoldingBuild {
         `The branch ${branch} does not hold this holding commit. ${removal(branch, held)}`,
       );
     }
+    const merged = await this.git.out([
+      "rev-list",
+      "--merges",
+      "--max-count=1",
+      `${commit}..refs/heads/${branch}`,
+    ]);
     if (held === undefined) {
       await this.git.out(["worktree", "add", worktree, branch]);
-      return await this.merge({ commit, branch, worktree });
     }
-    const open = ["-C", held, "rev-parse", "--verify", "--quiet", "MERGE_HEAD"];
-    if (await this.answers(open)) {
+    const built = { commit, branch, worktree: held ?? worktree };
+    const open = ["-C", built.worktree, "rev-parse", "--verify", "--quiet"];
+    if (await this.answers([...open, "MERGE_HEAD"])) {
       return {
-        commit,
-        branch,
-        worktree: held,
-        mergeProblem: `A merge is open in ${held}. Resolve it and commit it there.`,
+        ...built,
+        mergeProblem: `A merge is open in ${built.worktree}. Resolve it and commit it there.`,
       };
     }
-    return await this.merge({ commit, branch, worktree: held });
+    return merged === "" ? await this.merge(built) : built;
   }
 
   private async merge(built: Built): Promise<Built> {
