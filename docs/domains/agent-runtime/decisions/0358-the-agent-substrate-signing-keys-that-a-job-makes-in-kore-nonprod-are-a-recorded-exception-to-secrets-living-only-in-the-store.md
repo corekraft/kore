@@ -58,8 +58,9 @@ Only `ate-controller` reads one through the Kubernetes API, and only
 ### Who makes the keys
 
 - A Job named `substrate-pools` in the cluster makes each key.
-- The Job never prints a key. No key goes into git, to a runner, to a
-  workstation or into a log.
+- The Job never prints a key. No key goes into git or into a log. A key of
+  kore-nonprod never goes to a runner or a workstation. The keys of the
+  [local proof cluster](#the-local-proof-cluster) stay in that cluster.
 - The Job can only create a Secret. It cannot read, change or delete one. So a
   second run keeps each key that exists.
 
@@ -77,18 +78,21 @@ pool there.
 ### Rotate
 
 Rotate each key after a suspected leak. Rotate a CA before its certificate is
-300 days old. The certificate lives one year.
+300 days old. The certificate lives one year. Do a planned rotation only when
+no agent sandbox runs.
 
 1. Get the approval of owner-main for the work in kore-nonprod.
-2. Stop each agent sandbox.
+2. Confirm that no agent sandbox runs. After a suspected leak, stop each one.
 3. Delete the Secret of the key.
 4. Run the Job again. It makes a new key and keeps each other key.
 5. Restart each part that mounts the Secret.
 6. Restart each pod that holds a certificate from the old CA.
 7. Confirm that each part is ready and that one actor runs.
 
-A rotation replaces the old key. Certificates and tokens of the old key fail,
-so the work stops the agent sandboxes.
+A rotation replaces the old key, so certificates and tokens of the old key
+fail. The stop of an agent sandbox after a suspected leak is a recorded
+exception to
+[It just works](../../../principles/platform/it-just-works.md).
 
 ### When it ends
 
@@ -98,7 +102,9 @@ The exception ends at the first of these events:
   store gets new keys and External Secrets makes each Secret. The change that
   moves the keys deletes the old ones.
 - Kore removes Agent Substrate. The change that removes it deletes each Secret.
-- 2027-03-31. Only owner-main can renew the exception.
+- 2027-03-31. Only owner-main can renew the exception. Without a renewal, the
+  agent runtime lane removes Agent Substrate from kore-nonprod and deletes each
+  Secret before that date, with the approval of owner-main.
 
 ### The local proof cluster
 
@@ -109,6 +115,8 @@ limits:
 - No person or program copies a key out of the cluster, prints it or logs it.
 - Nothing outside the cluster trusts these keys.
 - The cluster holds no real account, token or sign-in.
+- The cluster runs on one machine, which the proof names. Its disk holds the
+  keys. root there, and each user of its container runtime, can read them.
 - The API and each port of the cluster listen on the loopback address only.
 - The cluster ends at most 24 hours after its start. The proof shows that no
   cluster, container or volume of the run stays.
