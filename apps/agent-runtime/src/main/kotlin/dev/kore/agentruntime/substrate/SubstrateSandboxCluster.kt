@@ -150,7 +150,7 @@ class SubstrateSandboxCluster(
         val marked = records.all().filter { it.spec.suborg == suborg && it.spec.signIn }
         if (marked.isEmpty()) return emptyList()
         val present = actors()
-        return marked.filter { actorOf(it.spec.id) !in present }
+        return marked.filter { actorOf(it.spec.id) !in present && actor(it.spec.id) == null }
     }
 
     private fun actors(): Set<String> {

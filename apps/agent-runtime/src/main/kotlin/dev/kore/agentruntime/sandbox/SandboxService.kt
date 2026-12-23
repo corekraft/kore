@@ -320,17 +320,20 @@ class SandboxService(
     }
 
     internal fun endLost(suborg: String) = locked(suborgLocks, suborg) {
-        val ending = history.pendingEnds()
-        cluster.lost(suborg).filter { it.spec.id !in ending }.forEach { record ->
+        cluster.lost(suborg).forEach { candidate ->
+            val id = candidate.spec.id
             try {
-                endWithoutActor(merged(record))
+                locked(sandboxLocks, id) { stillLost(suborg, id)?.let { endWithoutActor(merged(it)) } }
             } catch (failed: SandboxActionFailed) {
-                finishedLater(record.spec.id, failed)
+                finishedLater(id, failed)
             } catch (unrevoked: WorkerNotRevoked) {
-                finishedLater(record.spec.id, unrevoked)
+                finishedLater(id, unrevoked)
             }
         }
     }
+
+    private fun stillLost(suborg: String, id: String): SandboxRecord? =
+        if (id in history.pendingEnds()) null else cluster.lost(suborg).firstOrNull { it.spec.id == id }
 
     private fun endWithoutActor(record: SandboxRecord) {
         val spec = record.spec
@@ -376,13 +379,13 @@ class SandboxService(
         id: String,
         cause: SandboxEnd?,
         stillDue: (SandboxRecord) -> Boolean = { true },
-    ): SandboxRecord = locked(sandboxLocks, id) {
-        val record = find(id)
-        when {
-            record.state == SandboxState.GONE -> record.also { freePlace(it.spec) }
-            stillDue(record) -> archiveAndDelete(record, cause)
-            else -> record
+    ): SandboxRecord {
+        val after = locked(sandboxLocks, id) {
+            val record = find(id)
+            if (record.state != SandboxState.GONE && stillDue(record)) archiveAndDelete(record, cause) else record
         }
+        if (after.state == SandboxState.GONE) freePlace(after.spec)
+        return after
     }
 
     private fun freePlace(spec: SandboxSpec) {
@@ -405,13 +408,13 @@ class SandboxService(
             throw ArchiveNotConfirmed(id, archived.reason)
         }
         val confirmed = archived as? ArchiveResult.Confirmed ?: record.earlyArchive
+        revoke(record.spec)
         if (record.spec.signIn) {
             val spec = record.spec
             val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
             val lastEnd = if (archived is ArchiveResult.Failed) lastEndOf(confirmed) else null
             history.ending(PendingEnd(ended, spec.requestKey, lastEnd))
         }
-        revoke(record.spec)
         cluster.delete(id)
         history.finishEnd(id)
         val gone = keep(archiving) {
@@ -421,7 +424,6 @@ class SandboxService(
                 telemetryUrl = confirmed?.telemetry,
             )
         }
-        freePlace(record.spec)
         return gone
     }
 
