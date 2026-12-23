@@ -99,6 +99,7 @@ domain's glossary ([Each domain keeps its own charter, capabilities, glossary an
 
 - [Agent runtime](docs/domains/agent-runtime/GLOSSARY.md): Agent runtime
 - [Agent sandbox](docs/domains/agent-runtime/GLOSSARY.md): Agent runtime
+- [Marked agent sandbox](docs/domains/agent-runtime/GLOSSARY.md): Agent runtime
 - [Holder](docs/domains/agent-runtime/GLOSSARY.md): Agent runtime
 - [Warm pool](docs/domains/agent-runtime/GLOSSARY.md): Agent runtime
 
