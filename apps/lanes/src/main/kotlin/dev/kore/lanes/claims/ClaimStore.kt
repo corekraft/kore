@@ -13,6 +13,9 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         require(requestId.isNotBlank()) {
             "The request ID is blank. Send the same request ID on every retry of one open, and a new one for each new open."
         }
+        require(requestId.length <= MAX_REQUEST_ID_LENGTH) {
+            "The request ID is longer than $MAX_REQUEST_ID_LENGTH characters. Send a shorter request ID for this open."
+        }
         byRequest(requestId)?.let { return sameRequestOrThrow(it, leaf, sandbox, role, requestId) }
         return try {
             val key = jdbc.queryForObject(OPEN_SQL, String::class.java, leaf, leaf, sandbox, role.wire, requestId)!!
@@ -51,6 +54,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
             jdbc.update(END_SQL, reason.wire, key)
             ClaimOutcome.Done(byKey(key)!!)
         } catch (clash: DuplicateKeyException) {
+            if (!clash.message.orEmpty().contains(END_INDEX)) throw clash
             ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED)
         }
     }
@@ -94,6 +98,8 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         const val CLAIMS_FLAG = "lanes-claims"
         const val LEAF_INDEX = "claims_one_open_claim_per_leaf"
         const val REQUEST_INDEX = "claims_one_open_row_per_request"
+        const val END_INDEX = "claims_one_end_row_per_key"
+        const val MAX_REQUEST_ID_LENGTH = 64
 
         const val OPEN_SQL =
             """
