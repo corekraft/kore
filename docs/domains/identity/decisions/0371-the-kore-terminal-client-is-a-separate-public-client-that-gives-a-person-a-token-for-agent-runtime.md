@@ -23,11 +23,18 @@ The Kore CLI already has its own public client, `kore-cli`. It has no audience m
 - The access token lives five minutes. Refresh tokens stay on, under the realm's session limits. The client offers no `offline_access`, and no optional scope gives it.
 - Its default scopes are `basic` only. A token of a person holds `aud`, `azp`, `sub` and `exp`. It holds no `kore_suborg` claim.
 - The service checks the named person, by `azp` and `sub`. The client does not perform that check. The words "each claim that the caller check reads" in the ticket are replaced by these claims. Until the owner right that admits a person by `azp` and `sub` is on `main`, a person gets 401.
-- The live proof must show each provider object of the client Ready before anyone turns the client on.
+- The four objects of the client are kept with `deletionPolicy: Orphan` and the `Prune=false` annotation, as every Keycloak client of the platform is.
+- The flag `agent-runtime-owner-client` gates the render, and it is off in every environment.
+- A declared value, `agentRuntimeOwnerClient.disabled`, is `false` by default. While it is `true`, the four objects still render, and the Client renders with `enabled: false`. A disabled client gets no new token.
+- Turning the flag off alone does not end a client that was on. Setting `disabled` to `true` does. An access token issued before that can stay usable until it expires, at most 300 seconds later.
+- To end an active client, an environment adds `infra/environments/<env>/values/platform-keycloak.yaml` with `agentRuntimeOwnerClient.disabled: true`, and lists it under `componentValues` for `kore-platform-keycloak` in its `environment.yaml`. The value stays declared.
+- The live proof must show each provider object of the client Ready before anyone turns the client on. With `disabled` set to `true`, the proof must also show the realm holds the client disabled, and that a device request and a refresh are both refused.
+- [feat(identity): an agent client with the audience has token exchange off, and a switch ends it](https://github.com/corekraft/kore/pull/8507) proposes the same switch for agent clients. It is not merged, and this decision does not depend on it.
 
 ## Consequences
 
 - `kore-cli` keeps its claims, its life and its flag. A change to `kore-terminal` does not reach it, and the reverse holds too.
 - The five-minute access token limits what a stolen access token can do. The refresh token lets a terminal keep its session without `offline_access`.
 - A person gets 401 from `agent-runtime` until the owner right is on `main`. That is the intended state.
+- The criterion "with the flag off the realm has no such client" holds for an environment where the client was never on. An environment where it was on keeps the client, disabled, after the flag goes off, until its declared `disabled` value is `true`.
 - A change to the claims, the life or the scopes of `kore-terminal` needs a new decision in this domain.
