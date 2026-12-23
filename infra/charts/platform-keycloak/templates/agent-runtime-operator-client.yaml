@@ -1,4 +1,7 @@
-{{- if index (.Values.features | default dict) "agent-runtime-operator-client" }}
+{{- if or (index (.Values.features | default dict) "agent-runtime-operator-client") .Values.agentRuntimeOperatorClient.disabled }}
+{{- if not (regexMatch "^spiffe://[^/]+/ns/[^/]+/sa/agent-runtime-operator$" (.Values.agentRuntimeOperatorClient.clientId | default "")) }}
+{{- fail "The agent-runtime-operator client has no SPIFFE client id. Set agentRuntimeOperatorClient.clientId to spiffe://cluster.local/ns/<agents namespace>/sa/agent-runtime-operator in the environment's infra/environments/<env>/values/platform-keycloak.yaml, as the nonprod overlay does." }}
+{{- end }}
 apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: Client
 metadata:
@@ -17,7 +20,7 @@ spec:
     realmId: platform
     clientId: {{ .Values.agentRuntimeOperatorClient.clientId | quote }}
     name: Agent runtime operator
-    enabled: true
+    enabled: {{ not .Values.agentRuntimeOperatorClient.disabled }}
     accessType: CONFIDENTIAL
     standardFlowEnabled: false
     implicitFlowEnabled: false
