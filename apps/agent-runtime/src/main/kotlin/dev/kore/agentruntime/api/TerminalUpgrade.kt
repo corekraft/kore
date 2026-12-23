@@ -12,8 +12,6 @@ import kotlin.concurrent.thread
 import org.slf4j.LoggerFactory
 
 private const val CHUNK = 8192
-private const val CALLER_SILENT =
-    "the caller sent nothing, not even a websocket pong, for the connection timeout of the HTTP server"
 private const val ROUTER_SILENT = "the router sent nothing for agent-runtime.substrate.terminal-idle-seconds"
 
 class TerminalUpgrade : HttpUpgradeHandler {
@@ -30,13 +28,13 @@ class TerminalUpgrade : HttpUpgradeHandler {
     override fun init(connection: WebConnection) {
         val caller = connection.inputStream
         val screen = connection.outputStream
-        thread(isDaemon = true) { pass(caller, terminal.toSandbox, connection, CALLER_SILENT) }
+        thread(isDaemon = true) { pass(caller, terminal.toSandbox, connection) }
         thread(isDaemon = true) { pass(terminal.fromSandbox, screen, connection, ROUTER_SILENT) }
     }
 
     override fun destroy() = terminal.close()
 
-    private fun pass(from: InputStream, to: OutputStream, connection: WebConnection, silence: String) {
+    private fun pass(from: InputStream, to: OutputStream, connection: WebConnection, silence: String? = null) {
         val chunk = ByteArray(CHUNK)
         var failure: IOException? = null
         try {
@@ -44,7 +42,7 @@ class TerminalUpgrade : HttpUpgradeHandler {
                 val size = try {
                     from.read(chunk)
                 } catch (timeout: SocketTimeoutException) {
-                    throw IOException(silence, timeout)
+                    throw silence?.let { IOException(it, timeout) } ?: timeout
                 }
                 if (size < 0) break
                 to.write(chunk, 0, size)
