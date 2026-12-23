@@ -34,7 +34,7 @@ The store path is `secret/data/kore-workers/<suborg>/<grant-name>`, in the field
 
 ## The store read
 
-The provider reads one value with `read(suborg, grantName)`. The store path is `secret/data/kore-workers/<suborg>/<grant-name>`, in the field `value`. The adapter that makes this path is not on main.
+The provider reads one value with `read(suborg, grantName)`. The adapter that makes the store path is not on main.
 
 The provider refuses the request when the store holds no value.
 
