@@ -131,7 +131,7 @@ test("returns the name when the create loses to this request's own Job", async (
   ).resolves.toBe(jobName);
 });
 
-test("refuses when the create loses to a Job that holds this request's labels but runs another pod, and deletes nothing", async () => {
+test("refuses when the create loses to a Job that holds this request's labels but runs another pod", async () => {
   const foreign = template();
   (
     foreign.template as { spec: { serviceAccountName: string } }

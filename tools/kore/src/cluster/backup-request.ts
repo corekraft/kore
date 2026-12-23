@@ -236,7 +236,7 @@ async function decide(
   item: BackupRequestObject,
   active: JobSummary[],
   fixed: JobSummary | undefined,
-): Promise<{ phase: RequestPhase; message: string }> {
+): Promise<{ phase: RequestPhase | undefined; message: string }> {
   try {
     refuseNamedFields(item);
     refuseRunning(item, active);
@@ -247,7 +247,17 @@ async function decide(
     const runs = fixed === undefined ? active : [...active, fixed];
     const own = runs.find((run) => isOwnRun(item, run));
     if (own !== undefined) {
-      await options.confirmOwn(options.request, own);
+      try {
+        await options.confirmOwn(options.request, own);
+      } catch (error) {
+        if (error instanceof Refusal) {
+          throw error;
+        }
+        return {
+          phase: undefined,
+          message: `${errorText(error)}. No result is recorded, so the next pass checks this request again while its run is in progress.`,
+        };
+      }
       return {
         phase: "Started",
         message: `the backup job ${jobNameOf(item)} is this request's run, so no second run starts`,
@@ -285,6 +295,10 @@ export async function serveBackupRequests(
     const active = await activeRuns(options.request);
     const fixed = await readFixedJob(options.request, item);
     const { phase, message } = await decide(options, item, active, fixed);
+    if (phase === undefined) {
+      served.push({ request: name, phase: "Unrecorded", message });
+      continue;
+    }
     const unrecorded = await recordStatus(
       options.request,
       item,

@@ -118,3 +118,25 @@ test("records its own run as started when the Job runs the pod that the CronJob 
   expect(calls.some((call) => call.method === "POST")).toBe(false);
   expect(writtenStatus(calls)).toMatchObject({ phase: "Started" });
 });
+
+test("leaves the request unrecorded when the CronJob cannot be read for its own run, so the next pass retries", async () => {
+  const { controller, pause } = stopAfterPass();
+  const run = runWithPod(() => {});
+  const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [run] }),
+    [`GET ${listPath}`]: json(200, { items: [pendingRequest()] }),
+    [`GET ${cronJobPath}`]: json(503, { message: "unavailable" }),
+    [`GET ${jobsPath}/${jobName}`]: json(200, run),
+    [`PUT ${statusPath}`]: json(200, {}),
+  });
+
+  await watchBackupRequests({
+    request,
+    start: startBackupRun,
+    signal: controller.signal,
+    pause,
+  });
+
+  expect(calls.some((call) => call.method === "PUT")).toBe(false);
+  expect(calls.some((call) => call.method === "POST")).toBe(false);
+});
