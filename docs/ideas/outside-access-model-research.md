@@ -1,5 +1,5 @@
 ---
-summary: An outside person gets a grant to one app only. Keycloak holds that person in the platform realm, in a group of its own. The owner removes the grant. Recommendation: measure further.
+summary: An outside person gets a grant to one app only. One option to measure first holds that person in the platform realm, in a group of its own; where outside people live is not decided. The owner removes the grant. Recommendation: measure further.
 last-verified: 2026-12-23
 ---
 
