@@ -3,7 +3,7 @@ package dev.kore.bff.cockpit
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import tools.jackson.databind.ObjectMapper
@@ -126,18 +126,58 @@ class LaneSubjectCheckTest :
                     .shouldContainExactly(SubjectRefusal("/requests/0/title", "redaction"))
             }
 
-            it("gives each refusal a fix that names its remedy") {
-                LaneSubjectCheck.check(subject("refused-subject-long-title")).single().fix shouldContain "120"
-                LaneSubjectCheck.check(subject("refused-subject-unknown-field")).single().fix shouldContain "Remove"
+            it("gives the title of 121 characters the fix that names its limit") {
+                LaneSubjectCheck.check(subject("refused-subject-long-title")).single().fix shouldBe
+                    "Shorten the title to 120 characters or fewer."
+            }
+
+            it("gives the unknown field the fix that tells the sender to remove it") {
+                LaneSubjectCheck.check(subject("refused-subject-unknown-field")).single().fix shouldBe
+                    "Remove the field, because the layout does not name it."
+            }
+
+            it("refuses a currency of two letters with the rule pattern, and gives the fix that names its shape") {
+                val body = undercurrent()
+                body.firstRequest().put("currency", "US")
+
+                val refused = LaneSubjectCheck.check(body)
+
+                refused.shouldContainExactly(SubjectRefusal("/requests/0/currency", "pattern"))
+                refused.single().fix shouldBe "Send three capital letters, such as USD, or null."
+            }
+
+            it("refuses a currency of four letters with the rule pattern, and never the currency") {
+                val body = undercurrent()
+                body.firstRequest().put("currency", "USDX")
+
+                val refused = LaneSubjectCheck.check(body)
+
+                refused.shouldContainExactly(SubjectRefusal("/requests/0/currency", "pattern"))
+                refused.toString() shouldNotContain "USDX"
+            }
+
+            it("refuses a product of 41 characters with the rule pattern, and gives the fix that names its shape") {
+                val body = undercurrent()
+                body.put("product", "a".repeat(41))
+
+                val refused = LaneSubjectCheck.check(body)
+
+                refused.shouldContainExactly(SubjectRefusal("/product", "pattern"))
+                refused.single().fix shouldBe
+                    "Send a product of 1 to 40 characters: lower-case letters, digits and hyphens, such as undercurrent."
+            }
+
+            it("refuses a link whose repository holds a token shape with the rule redaction, and never the link") {
+                val token = listOf("gh", "p_", "A1b2C3d4E5f6G7h8").joinToString("")
+                val body = undercurrent()
+                body.firstRequest().put("link", "https://github.com/corekraft/$token/issues/1")
+
+                val refused = LaneSubjectCheck.check(body)
+
+                refused.shouldContainExactly(SubjectRefusal("/requests/0/link", "redaction"))
+                refused.toString() shouldNotContain token
             }
         }
     })
 
-private val ownerName: String =
-    Regex("\"([^\"]*)\"")
-        .find(
-            File("src/main/kotlin/dev/kore/bff/cockpit/FactoryRedaction.kt")
-                .readText()
-                .substringAfter("private val ownerNames = listOf("),
-        )!!
-        .groupValues[1]
+private val ownerName: String = ownerNames.first()
