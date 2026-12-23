@@ -61,7 +61,7 @@ them only when no actor has a sign-in, no actor has the state suspended and no
 local snapshot waits for an upload. Close them when the build ends.
 
 Writes stay closed so that the memory of an agent sandbox does not go to the
-store. A suspend still succeeds when the store takes no writes. The memory then stays on
+store. This does not refuse a suspend. The memory then stays on
 the disk of the node. The three conditions prevent an upload of the memory of a
 signed-in agent sandbox when writes open. While the store takes no writes, the Substrate
 key cannot change a golden snapshot.
