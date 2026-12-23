@@ -4,7 +4,7 @@
 
 ## Rules
 
-- A text field holds at most 80 characters (`maxLength` in `$defs`).
+- A text field holds at most 80 characters (`maxLength` in `$defs`). The exception is the title of a lane subject request, which holds at most 120 characters. Its layout is in `lane-subject.schema.json`.
 - A document is at most 64 KiB (`x-maxFileBytes`).
 - The checker refuses an unknown field. The refusal names the field.
 - A nullable field lists `null` in its type. Every other field must be present, except the optional fields below.
