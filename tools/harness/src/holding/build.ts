@@ -100,12 +100,6 @@ export class HoldingBuild {
         `The branch ${branch} does not hold this holding commit. ${removal(branch, held)}`,
       );
     }
-    const merged = await this.git.out([
-      "rev-list",
-      "--merges",
-      "--max-count=1",
-      `${commit}..refs/heads/${branch}`,
-    ]);
     if (held === undefined) {
       await this.git.out(["worktree", "add", worktree, branch]);
     }
@@ -117,11 +111,16 @@ export class HoldingBuild {
         mergeProblem: `A merge is open in ${built.worktree}. Resolve it and commit it there.`,
       };
     }
-    return merged === "" ? await this.merge(built) : built;
+    return await this.merge(built);
   }
 
   private async merge(built: Built): Promise<Built> {
-    const args = ["-C", built.worktree, "merge", "--no-edit", "origin/main"];
+    const main = await this.mainToMerge(built.branch);
+    const ref = `refs/heads/${built.branch}`;
+    if (await this.answers(["merge-base", "--is-ancestor", main, ref])) {
+      return built;
+    }
+    const args = ["-C", built.worktree, "merge", "--no-edit", main];
     const done = await this.git.run(args);
     if (done.code === 0) {
       return built;
@@ -130,6 +129,17 @@ export class HoldingBuild {
       throw gitFailed(args, done);
     }
     return { ...built, mergeProblem: `${done.stdout}${done.stderr}`.trim() };
+  }
+
+  private async mainToMerge(branch: string): Promise<string> {
+    const key = `branch.${branch}.holdingMain`;
+    const recorded = (await this.git.run(["config", "--get", key])).stdout;
+    if (recorded.trim() !== "") {
+      return recorded.trim();
+    }
+    const main = (await this.git.out(["rev-parse", "origin/main"])).trim();
+    await this.git.out(["config", key, main]);
+    return main;
   }
 
   private async answers(args: string[]): Promise<boolean> {
