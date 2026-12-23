@@ -12,6 +12,21 @@
         "criteria": ["a live run on kore-nonprod starts one agent sandbox through the API"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "agent-runtime.substrate",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "the adapter keeps its records through a restart (issue 8400)",
+          "a live run on kore-nonprod starts one agent sandbox on Substrate through the API"
+        ],
+        "soakHours": 24
+      }
     }
   ]
 }

@@ -106,6 +106,37 @@ one. The glossary changes with the result of this test.
   the default shape of the API stays. The RuntimeClass overhead and the count of
   sandboxes on the node fall away, because they are Kata measurements.
 
+## The route for commands and the terminal
+
+The router of Substrate with the SPIFFE ID of agent-runtime is the one route for
+commands and for the terminal.
+
+- A small relay in the agent image listens in the agent sandbox. It only forwards
+  to the hc server in the agent sandbox, because hc has no network listener.
+- agent-runtime needs no `pods/exec` and no Role. This route replaces the trial
+  method that ran a command with `pods/exec` into the worker pod. That right is
+  close to root on the node.
+- The router has one list of allowed SPIFFE IDs for all actors. It holds only the
+  ID of agent-runtime. So agent-runtime checks the caller: only the holder of an
+  agent sandbox runs a command in it or opens its terminal.
+
+A trial of 2026-12-22 showed this route. The router admitted the ID of
+agent-runtime and refused another ServiceAccount and `kubectl ate proxy actor`.
+An interactive attach kept the same shell through suspend and resume. A terminal
+stayed open for 396 seconds. A second actor with no egress policy, and a pod that
+went direct to the worker, got no connection.
+
+The limits of this route:
+
+- The relay gives a shell. A change of the router list opens it. A new install of
+  Substrate sets the list back to the ID of its own client.
+- A person or a service that can change the router, or can create pods or
+  PodCertificateRequests in the namespace of agent-runtime, gets that identity.
+- A cluster administrator still reaches each agent sandbox.
+- No test showed the reach between actors with an egress policy.
+- The trial had one fixed local caller. Tests of agent-runtime prove the check of
+  the holder, not a trial with real callers.
+
 ## Consequences
 
 - Worker pods run as uid 0. They are not privileged. They have no seccomp
@@ -121,18 +152,14 @@ one. The glossary changes with the result of this test.
   two machines.
 - Substrate has no idle timeout and no quota for a suborg that we found, so
   agent-runtime keeps both.
-- Substrate gives no route to run a command in an agent sandbox. The trial runs a
-  command with `pods/exec` into the worker pod. The worker pod runs as root with
-  SYS_ADMIN and holds each agent sandbox of its node. This right is close to
-  root on the node. It is a trial method and not the design for nonprod.
-- Test this first for nonprod: commands and the terminal go to the hc server in
-  the agent sandbox through the router of Substrate. The router admits only the
-  SPIFFE identity of agent-runtime. No test shows yet that the router can do it.
-- A process that a command starts stops at suspend. The main process of the agent
-  image starts the hc server, so a terminal stays. No test shows an interactive
-  attach yet.
-- The trial called Substrate as one shared service account. The authorization of
-  the Substrate API needs a design.
+- Commands and the terminal go to the agent sandbox through the router of
+  Substrate. [The route for commands and the terminal](#the-route-for-commands-and-the-terminal)
+  gives the rule and its limits.
+- A process that a command starts in the worker pod stops at suspend. The main
+  process of the agent image starts the hc server, so a terminal stays.
+- The first trial called Substrate as one shared service account. A later trial
+  gave agent-runtime its own ServiceAccount and the role `editor` on one
+  atespace. The authorization of the Substrate API for nonprod needs a design.
 - A shape maps to an actor template and a worker pool. A limit per container does
   not apply on gVisor. PostgreSQL beside the agent, and default-deny networking
   for each agent sandbox, are not tested.
