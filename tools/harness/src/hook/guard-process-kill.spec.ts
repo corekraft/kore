@@ -218,9 +218,11 @@ describe("the refusal", () => {
     );
   });
 
-  it("names a kill that a search feeds", () => {
-    expect(checkProcessKill("kill $(pgrep x)")?.message).toMatch(
-      /^`kill` fed by a process search stops /,
+  it("says that the target is not proven, and to run the kill on its own", () => {
+    const message = checkProcessKill("kill $SERVER_PID; lsof -i:3000")?.message;
+    expect(message).toMatch(
+      /^This `kill` has a target that is not proven to be your pid, in a command that runs a process search/,
     );
+    expect(message).toContain("in its own command, with no process search");
   });
 });

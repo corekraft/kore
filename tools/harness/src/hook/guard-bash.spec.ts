@@ -108,13 +108,16 @@ describe("evaluateBash weighing", () => {
     );
   });
 
-  it("weighs a stop by name or by process search, for bash and for zsh", async () => {
-    const stop = hit("process-kill");
-    vi.mocked(checkProcessKill).mockReturnValue(stop);
-    await evaluateBash("pkill x", { ...ctx, verifiedBash: true });
-    expect(checkProcessKill).toHaveBeenCalledWith("pkill x");
-    expect(vi.mocked(weigh).mock.calls[0]?.[0]).toContain(stop);
-  });
+  it.each([true, false])(
+    "weighs a stop by name or by process search, with a verified bash: %s",
+    async (verifiedBash) => {
+      const stop = hit("process-kill");
+      vi.mocked(checkProcessKill).mockReturnValue(stop);
+      await evaluateBash("pkill x", { ...ctx, verifiedBash });
+      expect(checkProcessKill).toHaveBeenCalledWith("pkill x");
+      expect(vi.mocked(weigh).mock.calls[0]?.[0]).toContain(stop);
+    },
+  );
 
   it("applies each finding's mode before weighing it", async () => {
     vi.mocked(unquotedGlob).mockReturnValue(hit("unquoted-glob"));

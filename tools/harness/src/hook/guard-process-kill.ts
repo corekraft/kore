@@ -326,8 +326,8 @@ export function checkProcessKill(command: string): Finding {
   }
   return found.some(searches) && found.some(killsUnnamed(namedBy(found)))
     ? refusal(
-        "`kill` fed by a process search stops each process that matches",
-        ", in a command that runs no process search",
+        "This `kill` has a target that is not proven to be your pid, in a command that runs a process search, so it can stop each process that matches",
+        ", in its own command, with no process search",
       )
     : null;
 }
