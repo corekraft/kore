@@ -96,12 +96,22 @@ spec:
             - name: AGENTRUNTIME_CALLERTOKENS_JWKSETURI
               value: {{ . | quote }}
             {{- end }}
+            {{- if .Values.tls.issuer }}
+            - name: SERVER_SSL_BUNDLE
+              value: serving
+            - name: SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_CERTIFICATE
+              value: file:/var/run/secrets/agent-runtime-tls/tls.crt
+            - name: SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_PRIVATEKEY
+              value: file:/var/run/secrets/agent-runtime-tls/tls.key
+            - name: SPRING_SSL_BUNDLE_PEM_SERVING_RELOADONUPDATE
+              value: "true"
+            {{- end }}
           livenessProbe:
-            httpGet: {path: /actuator/health/liveness, port: http}
+            httpGet: {path: /actuator/health/liveness, port: http{{ if .Values.tls.issuer }}, scheme: HTTPS{{ end }}}
             initialDelaySeconds: 10
             periodSeconds: 10
           readinessProbe:
-            httpGet: {path: /actuator/health/readiness, port: http}
+            httpGet: {path: /actuator/health/readiness, port: http{{ if .Values.tls.issuer }}, scheme: HTTPS{{ end }}}
             initialDelaySeconds: 5
             periodSeconds: 5
           resources: {{ toYaml .Values.resources | nindent 12 }}
@@ -110,6 +120,9 @@ spec:
             - {name: records, mountPath: /var/lib/agent-runtime/records}
             - {name: github-app, mountPath: /var/run/secrets/agent-runtime-github-app, readOnly: true}
             - {name: person, mountPath: /etc/agent-runtime/person, readOnly: true}
+            {{- if .Values.tls.issuer }}
+            - {name: tls, mountPath: /var/run/secrets/agent-runtime-tls, readOnly: true}
+            {{- end }}
             {{- if $substrate }}
             - {name: substrate, mountPath: /var/run/secrets/agent-runtime-substrate, readOnly: true}
             {{- end }}
@@ -131,6 +144,10 @@ spec:
           secret: {secretName: agent-runtime-github-app, optional: true}
         - name: person
           configMap: {name: agent-runtime-person, optional: true}
+        {{- if .Values.tls.issuer }}
+        - name: tls
+          secret: {secretName: agent-runtime-tls}
+        {{- end }}
         {{- if $substrate }}
         - name: substrate
           projected:
@@ -236,3 +253,19 @@ metadata:
 spec:
   selector: {app.kubernetes.io/name: agent-runtime}
   ports: [{name: http, port: 8080, targetPort: http}]
+{{- with .Values.tls.issuer }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: agent-runtime-tls
+spec:
+  secretName: agent-runtime-tls
+  duration: 24h
+  renewBefore: 8h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  dnsNames:
+    - agent-runtime.{{ $.Release.Namespace }}.svc
+    - agent-runtime.{{ $.Release.Namespace }}.svc.cluster.local
+  issuerRef: {kind: ClusterIssuer, name: {{ . | quote }}}
+{{- end }}
