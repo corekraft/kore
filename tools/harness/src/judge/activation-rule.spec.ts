@@ -195,3 +195,66 @@ describe("activationRule refuses an unreadable or unchanged overlay", () => {
     expect(result.refusals.join(" ")).toContain("turns no flag on");
   });
 });
+
+const RECORDS = "infra/activations.yaml";
+const ENTRY = {
+  flag: "in-cluster-ca",
+  environment: "vps",
+  activatedAt: "2026-12-23T10:00:00.000Z",
+  proof: "0100",
+};
+
+describe("activationRule accepts the activations file as its one added entry", () => {
+  const records = {
+    path: RECORDS,
+    before: { activations: [] },
+    after: { activations: [ENTRY] },
+  };
+
+  it("passes a flip beside one added entry that matches it, and returns the entry", () => {
+    const result = activationRule(
+      [file(VPS), file(RECORDS)],
+      [
+        pair(
+          "vps",
+          { features: { "in-cluster-ca": false }, production: true },
+          { features: { "in-cluster-ca": true }, production: true },
+        ),
+      ],
+      records,
+    );
+    expect(result.refusals).toEqual([]);
+    expect(result.entries).toEqual([ENTRY]);
+  });
+
+  it("refuses the activations file when it is deleted", () => {
+    const result = activationRule(
+      [file(VPS), file(RECORDS, { deleted: true })],
+      [
+        pair(
+          "vps",
+          { features: { "in-cluster-ca": false } },
+          { features: { "in-cluster-ca": true } },
+        ),
+      ],
+      records,
+    );
+    expect(result.flips).toEqual([]);
+    expect(result.refusals.join(" ")).toContain(`${RECORDS} is deleted`);
+  });
+
+  it("refuses the activations file when no pair of its entries was read", () => {
+    const result = activationRule(
+      [file(VPS), file(RECORDS)],
+      [
+        pair(
+          "vps",
+          { features: { "in-cluster-ca": false } },
+          { features: { "in-cluster-ca": true } },
+        ),
+      ],
+      undefined,
+    );
+    expect(result.refusals.join(" ")).toContain(`${RECORDS} cannot be read`);
+  });
+});

@@ -1,8 +1,10 @@
 import {
+  ACTIVATION_RECORDS,
   assertMayTurnOn,
   type Overlay,
   type OutcomeRecords,
 } from "../flag/index.js";
+import type { ActivationEntry, EntryPair } from "./activation-entry.js";
 import { activationGate } from "./activation-gate.js";
 import {
   activationRule,
@@ -15,6 +17,7 @@ export interface ActivationInput {
   files: readonly ChangedFile[];
   body: string;
   overlays: readonly OverlayPair[];
+  records?: EntryPair | undefined;
   requires(flag: string): Promise<string[]>;
   outcomes: OutcomeRecords;
   clearance(): Promise<boolean>;
@@ -96,10 +99,9 @@ function headOverlay(pair: OverlayPair | undefined, flip: Flip): Overlay {
   };
 }
 
-async function proofRefusal(
-  input: ActivationInput,
-  flip: Flip,
-): Promise<string | undefined> {
+type Proven = { ok: true; idea: string } | { ok: false; refusal: string };
+
+async function provenOf(input: ActivationInput, flip: Flip): Promise<Proven> {
   const found = await attempt(() =>
     activationGate(input.outcomes, {
       flag: flip.flag,
@@ -111,19 +113,47 @@ async function proofRefusal(
     }),
   );
   if (!found.ok) {
-    return `${flip.flag} in ${flip.environment}: the outcome records cannot be read: ${found.error}`;
+    return {
+      ok: false,
+      refusal: `${flip.flag} in ${flip.environment}: the outcome records cannot be read: ${found.error}`,
+    };
   }
-  if (found.value.proof !== undefined) {
-    return undefined;
+  if (found.value.proof === undefined) {
+    const why =
+      found.value.refused.length > 0
+        ? `: ${found.value.refused.join("; ")}`
+        : "";
+    return {
+      ok: false,
+      refusal: `No confirmed verification outcome of ${flip.flag} in ${flip.environment} is recorded on the head${why}`,
+    };
   }
-  const why =
-    found.value.refused.length > 0 ? `: ${found.value.refused.join("; ")}` : "";
-  return `No confirmed verification outcome of ${flip.flag} in ${flip.environment} is recorded on the head${why}`;
+  return { ok: true, idea: found.value.proof.idea };
+}
+
+function entryRefusals(
+  flip: Flip,
+  entry: ActivationEntry | undefined,
+  idea: string,
+): string[] {
+  if (entry === undefined) {
+    return flip.production
+      ? [
+          `${flip.flag} in ${flip.environment} is a production overlay, so its activation needs an entry in ${ACTIVATION_RECORDS} whose proof is ${idea}, the confirmed outcome on the head. Add that entry, then rerun`,
+        ]
+      : [];
+  }
+  return entry.proof === idea
+    ? []
+    : [
+        `The ${ACTIVATION_RECORDS} entry for ${flip.flag} in ${flip.environment} names proof ${entry.proof}, but the confirmed outcome on the head is ${idea}. Set its proof to ${idea}, then rerun`,
+      ];
 }
 
 async function flipRefusals(
   input: ActivationInput,
   flip: Flip,
+  entries: readonly ActivationEntry[],
 ): Promise<string[]> {
   const pair = input.overlays.find((o) => o.environment === flip.environment);
   const requires = await attempt(() => input.requires(flip.flag));
@@ -135,14 +165,17 @@ async function flipRefusals(
   } catch (cause) {
     return [cause instanceof Error ? cause.message : String(cause)];
   }
-  const proof = await proofRefusal(input, flip);
-  return proof === undefined ? [] : [proof];
+  const proven = await provenOf(input, flip);
+  const entry = entries.find(
+    (e) => e.flag === flip.flag && e.environment === flip.environment,
+  );
+  return proven.ok ? entryRefusals(flip, entry, proven.idea) : [proven.refusal];
 }
 
 export async function activationCheck(
   input: ActivationInput,
 ): Promise<ActivationResult> {
-  const rule = activationRule(input.files, input.overlays);
+  const rule = activationRule(input.files, input.overlays, input.records);
   if (rule.refusals.length > 0) {
     return { flips: [], refusals: rule.refusals };
   }
@@ -155,7 +188,7 @@ export async function activationCheck(
   }
   const refusals = await decisionRefusals(input, rule.flips);
   for (const flip of rule.flips) {
-    refusals.push(...(await flipRefusals(input, flip)));
+    refusals.push(...(await flipRefusals(input, flip, rule.entries ?? [])));
   }
   return refusals.length === 0
     ? { flips: rule.flips, refusals }
