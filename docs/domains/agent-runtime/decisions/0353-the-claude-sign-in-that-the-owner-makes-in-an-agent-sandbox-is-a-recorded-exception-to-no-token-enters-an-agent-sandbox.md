@@ -113,15 +113,15 @@ the only door.
 
 - In: the service reads the ticket and the source. It puts them into the sandbox
   through the router, as one compressed archive of at most 32 MiB. The archive
-  holds no secret and no private note. The sandbox makes a local git repository
-  with no remote.
+  holds no secret and no private note, and a scan of the ticket text for the
+  forms of a secret shows this. The sandbox makes a local git repository with no
+  remote.
 - Out: the service reads the changed files only. The limits are 200 files, 1 MiB
   for each file and 5 MiB in total. They count the bytes after unpacking. The
   service checks them again.
 - The service treats the answer as hostile. It refuses a link, a device, an
-  absolute path, a path with `..` and a path into `.git`. A change in `.github`,
-  in a hook or in an agent instruction file goes through only with a mark for
-  the reader.
+  absolute path, a path with `..` and a path into `.git`. It also refuses a
+  change to `.github`, a hook, an agent instruction file or agent configuration.
 - Only the service writes into the private holding repository.
 
 The filter on the result knows the forms of a Claude credential, a GitHub token,
