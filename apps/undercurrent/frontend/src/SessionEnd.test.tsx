@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { actedEventSource, fakeFetch, reply } from './board-test-support';
-import { COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, SIGN_IN_ADDRESS, WHOAMI_PATH } from './api';
+import { COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, SIGN_IN_ADDRESS, TILES_PATH, WHOAMI_PATH } from './api';
 import { COCKPIT_SCREEN_FLAG, SESSION_END_FLAG } from './flags';
 
 const COCKPIT_FILE_TEXT = readFileSync(
@@ -41,6 +41,8 @@ async function openScreen(flags: Record<string, boolean>) {
   await passTime(0);
   return {
     asked: (): number => calls.filter((call) => call.url === WHOAMI_PATH).length,
+    sent: (): number => calls.length,
+    tilesRead: (): number => calls.filter((call) => call.url === TILES_PATH).length,
     whoamiAnswers(next: () => Response): void {
       whoami = next;
     },
@@ -49,6 +51,14 @@ async function openScreen(flags: Record<string, boolean>) {
 
 const PLAIN_BOARD = { [SESSION_END_FLAG]: true };
 const COCKPIT = { [SESSION_END_FLAG]: true, [COCKPIT_SCREEN_FLAG]: true };
+const EVERY_COCKPIT_READ = {
+  ...COCKPIT,
+  'undercurrent.cockpit-availability': true,
+  'undercurrent.cockpit-heartbeat': true,
+  'undercurrent.cockpit-activation-source': true,
+  'undercurrent.cockpit-lanes': true,
+  'undercurrent.cockpit-factory': true,
+};
 
 const notice = (): string | null | undefined => document.querySelector('.session-ended p')?.textContent;
 const signInLink = (): string | null | undefined => document.querySelector('.session-ended a')?.getAttribute('href');
@@ -171,13 +181,43 @@ test('a screen asks nothing about the session while the session end flag is off'
   expect(cards()).toBe(1);
 });
 
+const hideTab = () => vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
 test('a hidden cockpit sends nothing that could keep its session alive for 30 minutes', async () => {
-  const screen = await openScreen(COCKPIT);
-  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-  const asked = screen.asked();
+  const screen = await openScreen(EVERY_COCKPIT_READ);
+  const visibility = hideTab();
+  showTab();
+  await passTime(0);
+  const sent = screen.sent();
 
   await passTime(30 * MINUTE);
 
-  expect(screen.asked()).toBe(asked);
+  expect(screen.sent()).toBe(sent);
+  visibility.mockRestore();
+});
+
+test('a cockpit checks the application again as soon as its tab is shown', async () => {
+  const screen = await openScreen(EVERY_COCKPIT_READ);
+  const visibility = hideTab();
+  showTab();
+  await passTime(10 * MINUTE);
+  const read = screen.tilesRead();
+  visibility.mockRestore();
+
+  showTab();
+  await passTime(0);
+
+  expect(screen.tilesRead()).toBe(read + 1);
+});
+
+test('a hidden cockpit goes on checking the application while the session end flag is off', async () => {
+  const screen = await openScreen({ ...EVERY_COCKPIT_READ, [SESSION_END_FLAG]: false });
+  const visibility = hideTab();
+  showTab();
+  const read = screen.tilesRead();
+
+  await passTime(MINUTE);
+
+  expect(screen.tilesRead()).toBe(read + 2);
   visibility.mockRestore();
 });

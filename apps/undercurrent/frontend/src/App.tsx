@@ -38,7 +38,11 @@ function useCockpit() {
   const onFlags = useOnFlags();
   const cockpitOn = onFlags.includes(COCKPIT_SCREEN_FLAG);
   const availabilityOn = onFlags.includes(AVAILABILITY_FLAG);
-  const heartbeat = useHeartbeat(cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG), currentFetch);
+  const heartbeat = useHeartbeat(
+    cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG),
+    currentFetch,
+    onFlags.includes(SESSION_END_FLAG),
+  );
   const { data: reading, isError: readingFailed } = useQuery({
     queryKey: COCKPIT_KEY,
     queryFn: async () => {
