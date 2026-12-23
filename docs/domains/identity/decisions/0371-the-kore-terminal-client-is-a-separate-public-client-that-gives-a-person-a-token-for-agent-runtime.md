@@ -7,7 +7,7 @@ last-verified: 2026-12-23
 
 # ADR 0371: The kore-terminal client is a separate public client that gives a person a token for agent-runtime
 
-Source: [`infra/plans/26-access-and-grants.md` § Step 2](../../../../infra/plans/26-access-and-grants.md#step-2-token-checks-with-hand-written-grants)
+Source: [`infra/plans/26-access-and-grants.md` § Step 2: Token checks with hand-written grants](../../../../infra/plans/26-access-and-grants.md#step-2-token-checks-with-hand-written-grants)
 
 ## Context
 
