@@ -1,5 +1,6 @@
 import gzip
 import io
+import json
 import os
 import shutil
 import stat
@@ -16,7 +17,8 @@ SENTENCE = (
     "When the work is complete, create the empty file {marker}."
 )
 GIT_SECONDS = 120
-KEPT = ("number", "state", "base", "said")
+CUT_OFF = "The relay stopped before it saw Claude Code start. Read terminal main before another call."
+KEPT = ("number", "state", "base", "said", "started")
 
 
 class Busy(Exception):
@@ -35,41 +37,79 @@ class Work:
         self.state = None
         self.base = None
         self.said = None
+        self.started = set()
         self.lock = threading.Lock()
         self.last = folder + ".last"
+        self.record = folder + ".json"
+        self.load()
 
     def path(self, name):
         return os.path.join(self.folder, name)
 
+    def load(self):
+        if os.path.exists(self.record):
+            with open(self.record, encoding="utf-8") as file:
+                kept = json.load(file)
+            self.__dict__.update(kept, started=set(kept["started"]))
+
+    def save(self):
+        kept = {name: getattr(self, name) for name in KEPT}
+        with open(self.record + ".new", "w", encoding="utf-8") as file:
+            json.dump({**kept, "started": sorted(self.started)}, file)
+        os.replace(self.record + ".new", self.record)
+
     def start(self, number, ticket, archive):
         with self.lock:
+            self.see_a_start()
             if self.state == "working":
                 ended = os.path.lexists(self.path("done"))
                 if number == self.number:
                     return {"state": "ended" if ended else "working"}
                 if not ended:
                     raise Busy("The work of ticket %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
+            if number in self.started:
+                raise Busy("A later ticket replaced ticket %d in the relay. It takes no ticket twice: drop this request." % number)
             self.claude.ensure_waiting()
             return self.begin(number, ticket, archive)
 
     def begin(self, number, ticket, archive):
-        before = {name: getattr(self, name) for name in KEPT}
+        before = {name: getattr(self, name) for name in KEPT if name != "started"}
         base = self.place(ticket, archive)
         self.number, self.base, self.state = number, base, "notStarted"
+        self.said = {"state": "notStarted", "error": CUT_OFF}
+        self.save()
         names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
         try:
             self.claude.say(SENTENCE.format(**names))
         except claude_input.NotWaiting:
             self.take_back()
             self.__dict__.update(before)
+            self.save()
             raise
         except claude_input.NotStarted as failed:
             sys.stderr.write("%s\n" % failed)
             self.said = {"state": "notStarted", "error": str(failed)}
         else:
             self.state, self.said = "working", {"state": "working"}
+            self.started.add(number)
+        if before["number"] not in (None, number):
+            self.started.add(before["number"])
+        self.save()
         remove(self.last)
         return self.said
+
+    def see_a_start(self):
+        if self.state != "notStarted":
+            return
+        source = self.path("source")
+        if (
+            os.path.lexists(self.path("done"))
+            or git(source, "rev-parse", "HEAD").strip() != self.base
+            or git(source, "status", "--porcelain")
+        ):
+            self.state = "working"
+            self.started.add(self.number)
+            self.save()
 
     def take_back(self):
         remove(self.folder)

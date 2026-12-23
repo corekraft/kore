@@ -67,6 +67,9 @@ class WorkCase(unittest.TestCase):
     def end(self):
         open(self.path("done"), "w").close()
 
+    def restart(self):
+        self.work = work.Work(self.folder, self.claude)
+
 
 class WorkTest(WorkCase):
     def test_puts_the_source_below_its_top_folder_and_the_ticket_text_in_a_file(self):
@@ -140,6 +143,24 @@ class WorkTest(WorkCase):
         self.assertEqual(["new"], self.git("ls-files").split())
         self.assertFalse(os.path.exists(self.path("done")))
 
+    def test_types_nothing_again_when_work_that_looked_not_started_did_start(self):
+        for sign, state in ((self.end, "ended"), (lambda: open(self.path("source", "new"), "w").close(), "working")):
+            with self.subTest(state=state):
+                self.setUp()
+                self.claude.starts = False
+                self.work.start(8519, TICKET, SOURCE)
+                sign()
+                self.claude.starts = True
+                self.assertEqual({"state": state}, self.work.start(8519, TICKET, SOURCE))
+                self.assertEqual(1, len(self.claude.said))
+
+    def test_sees_a_commit_of_the_agent_as_a_start(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+        self.git("commit", "--allow-empty", "--quiet", "-m", "work")
+        with self.assertRaises(work.Busy):
+            self.work.start(8520, "other", SOURCE)
+
     def test_keeps_the_last_ticket_when_a_dialog_opens_before_the_sentence(self):
         self.work.start(8519, TICKET, SOURCE)
         self.end()
@@ -152,6 +173,64 @@ class WorkTest(WorkCase):
             self.work.start(8520, "other", archive({"other": "x"}))
         self.assertEqual(TICKET, self.read("ticket.md"))
         self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+
+    def test_keeps_the_ticket_and_the_taken_numbers_over_a_restart(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+        self.restart()
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+        self.work.start(8520, "next", archive({"new": "x"}))
+        self.end()
+        self.restart()
+        with self.assertRaises(work.Busy):
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertEqual("next", self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
+
+    def test_takes_a_sentence_that_a_restart_cut_off_as_not_started_until_a_start_shows(self):
+        class Killed(BaseException):
+            pass
+
+        def killed(sentence):
+            raise Killed()
+
+        for shows, said in ((False, 1), (True, 0)):
+            with self.subTest(shows=shows):
+                self.setUp()
+                self.claude.say = killed
+                with self.assertRaises(Killed):
+                    self.work.start(8519, TICKET, SOURCE)
+                del self.claude.say
+                if shows:
+                    self.end()
+                self.restart()
+                self.assertEqual({"state": "ended" if shows else "working"}, self.work.start(8519, TICKET, SOURCE))
+                self.assertEqual(said, len(self.claude.said))
+
+    def test_takes_no_ticket_again_that_a_later_one_replaced_before_it_started(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+        self.claude.starts = True
+        self.work.start(8520, "next", archive({"new": "x"}))
+        self.end()
+        with self.assertRaises(work.Busy) as refused:
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertIn("A later ticket replaced ticket 8519", str(refused.exception))
+        self.assertEqual("next", self.read("ticket.md"))
+
+    def test_starts_no_ticket_a_second_time_when_a_late_request_arrives(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+        self.work.start(8520, "next", archive({"new": "x"}))
+        for ended in (False, True):
+            with self.subTest(ended=ended):
+                if ended:
+                    self.end()
+                with self.assertRaises(work.Busy) as refused:
+                    self.work.start(8519, TICKET, SOURCE)
+                self.assertIn("replaced ticket 8519" if ended else "8520", str(refused.exception))
+        self.assertEqual("next", self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
 
     def test_refuses_an_archive_that_it_cannot_unpack_and_types_nothing(self):
         outside = io.BytesIO()
