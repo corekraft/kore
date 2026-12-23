@@ -105,6 +105,7 @@ test("refuses a delete while a first-value fact is missing, and the store is nev
   const response = await handleSecretsRequest(remove(writerToken), deps);
   expect(response.status).toBe(409);
   expect(JSON.stringify(response.body)).toContain("`restoreDrillPassed`");
+  expect(JSON.stringify(response.body)).toContain("Nothing was deleted.");
   expect(deleted).not.toHaveBeenCalled();
 });
 
