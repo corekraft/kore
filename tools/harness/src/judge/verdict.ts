@@ -197,6 +197,12 @@ function overlayEditSuffix(hints: Hints): string {
     : "";
 }
 
+function productionTurnOnMismatch(flags: FlagChange[]): string {
+  const turned = flags.map((f) => `${f.flag} in ${f.environment}`).join(", ");
+  const environments = [...new Set(flags.map((f) => f.environment))].join(", ");
+  return `feature-flagged, but the diff turns on ${turned}, and ${environments} is a production environment: declare activation. Its activation is a change of its own, with Safety pattern: activation, and the turn-on needs a recorded verification outcome`;
+}
+
 function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
   const turned = flags.map((f) => `${f.flag} in ${f.environment}`).join(", ");
   const files = [...new Set(flags.map((f) => f.file))].join(", ");
@@ -214,6 +220,10 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   "feature-flagged": (h) => {
     if (h["flagPresentAndOff"] === true) {
       return undefined;
+    }
+    const production = h["productionTurnOns"] as FlagChange[] | undefined;
+    if (production !== undefined && production.length > 0) {
+      return productionTurnOnMismatch(production);
     }
     const undeclared = h["undeclaredAppFlags"] as
       UndeclaredAppFlag[] | undefined;

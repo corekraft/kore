@@ -118,10 +118,12 @@ export function flipEntered(
   if (flags.length !== 1 || flip === undefined || !flip.value) {
     return false;
   }
-  const declared = overlays.find((o) => o.environment === flip.environment)
-    ?.features?.[flip.flag];
+  const overlay = overlays.find((o) => o.environment === flip.environment);
+  if (overlay?.production === true) {
+    return false;
+  }
   return (
-    declared === false &&
+    overlay?.features?.[flip.flag] === false &&
     recordedHere(files, `${flip.flag}@${flip.environment}`)
   );
 }

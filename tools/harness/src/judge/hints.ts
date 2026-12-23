@@ -37,6 +37,7 @@ export type Hints = Record<string, unknown>;
 export interface BaseOverlay {
   environment: string;
   features: Record<string, unknown> | null;
+  production?: boolean;
 }
 
 const ENTRY = /"?([\w.-]+)"?\s*:\s*(true|false)\b/g;
@@ -209,11 +210,13 @@ const BUILDERS: Record<Pattern, Builder> = {
     const flags = [...flagChanges(files), ...appFlagChanges(files)];
     if (flags.length > 0) {
       const undeclared = undeclaredAppFlags(files, overlays);
+      const production = productionTurnOns(flags, overlays);
       return {
         flags,
         flagPresentAndOff:
           flags.every((f) => !f.value) || flipEntered(files, flags, overlays),
         ...(undeclared.length > 0 ? { undeclaredAppFlags: undeclared } : {}),
+        ...(production.length > 0 ? { productionTurnOns: production } : {}),
       };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
@@ -286,6 +289,19 @@ const BUILDERS: Record<Pattern, Builder> = {
       .map((o) => o.environment),
   }),
 };
+
+function productionTurnOns(
+  flags: readonly FlagChange[],
+  overlays: readonly BaseOverlay[],
+): FlagChange[] {
+  return flags.filter(
+    (f) =>
+      f.value &&
+      overlays.some(
+        (o) => o.environment === f.environment && o.production === true,
+      ),
+  );
+}
 
 export function hintsFor(
   pattern: Pattern,
