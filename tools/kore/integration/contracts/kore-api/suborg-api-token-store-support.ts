@@ -41,9 +41,23 @@ const globexToken: SuborgApiToken = {
   value: word("token", "globex", "reporting", "sync"),
 };
 
+const acmeAuditToken: SuborgApiToken = {
+  suborg: acmeSuborg,
+  name: "audit-sync",
+  value: word("token", "acme", "audit", "sync"),
+};
+
+const globexBillingToken: SuborgApiToken = {
+  suborg: globexSuborg,
+  name: "billing-sync",
+  value: word("token", "globex", "billing", "sync"),
+};
+
 export const consumers: readonly TokenConsumer[] = [
   { name: "billing-job", token: acmeToken },
   { name: "reporting-job", token: globexToken },
+  { name: "audit-job", token: acmeAuditToken },
+  { name: "ledger-job", token: globexBillingToken },
 ];
 
 export const keepsRuleStore: SuborgTokenStore = {
