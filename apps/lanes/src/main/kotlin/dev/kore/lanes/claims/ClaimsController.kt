@@ -5,8 +5,14 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RestController
 
 data class ClaimAnswer(
     val key: String,
@@ -29,8 +35,15 @@ fun claimAnswerOf(claim: Claim): ClaimAnswer =
         endReason = claim.endReason?.wire,
     )
 
+@RestController
+@ConditionalOnProperty("lanes.database.url")
 class ClaimsController(private val store: ClaimStore, private val gate: BearerGate, private val flags: FlagSource) {
-    fun make(authorization: String?, idempotencyKey: String?, body: String?): ResponseEntity<*> {
+    @PostMapping("/claims")
+    fun make(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, MAKE_SCOPE)
         if (verdict is GateVerdict.Refused) return refused(verdict.status, verdict.error)

@@ -8,6 +8,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
+internal data class DatabaseSettings(val url: String, val username: String, val password: String)
+
 internal object ClaimsDatabase {
     private const val IMAGE =
         "ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9"
@@ -18,19 +20,23 @@ internal object ClaimsDatabase {
 
     private val counter = AtomicInteger()
 
-    fun migratedJdbc(): JdbcTemplate {
+    fun settings(): DatabaseSettings {
         val name = "lanes_${counter.incrementAndGet()}"
         val host = "${container.host}:${container.firstMappedPort}"
         DriverManager.getConnection("jdbc:postgresql://$host/${container.databaseName}", container.username, container.password)
             .use { connection ->
                 connection.createStatement().use { it.executeUpdate("CREATE DATABASE $name") }
             }
-        val url = "jdbc:postgresql://$host/$name"
+        return DatabaseSettings("jdbc:postgresql://$host/$name", container.username, container.password)
+    }
+
+    fun migratedJdbc(): JdbcTemplate {
+        val settings = settings()
         Flyway.configure()
-            .dataSource(url, container.username, container.password)
+            .dataSource(settings.url, settings.username, settings.password)
             .locations("classpath:db/migration")
             .load()
             .migrate()
-        return JdbcTemplate(DriverManagerDataSource(url, container.username, container.password))
+        return JdbcTemplate(DriverManagerDataSource(settings.url, settings.username, settings.password))
     }
 }
