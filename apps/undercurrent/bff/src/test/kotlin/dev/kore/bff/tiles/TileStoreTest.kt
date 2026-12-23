@@ -19,7 +19,8 @@ class TileStoreTest :
             ) {
                 val repository = mockk<EventRepository>()
                 every { repository.append(TILE_KIND, STORED_TILE, 10000L) } returns 7L
-                val store = TileStore(repository, EventSettings(10000L), JsonMapper.builder().build())
+                val store =
+                    TileStore(repository, EventSettings(10000L), JsonMapper.builder().build())
 
                 store.append(Tile(x = 1, y = 2, color = "#112233")) shouldBe 7L
 

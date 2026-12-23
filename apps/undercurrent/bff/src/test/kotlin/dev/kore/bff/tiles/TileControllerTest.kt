@@ -48,10 +48,8 @@ private fun mockMvcFor(
     val mapper = JsonMapper.builder().build()
     val controller =
         TileController(
-            repository,
-            EventSettings(10000L),
+            TileStore(repository, EventSettings(10000L), mapper),
             TileSnapshot(repository, mapper),
-            mapper,
             signin,
             prober,
             probeLimit,

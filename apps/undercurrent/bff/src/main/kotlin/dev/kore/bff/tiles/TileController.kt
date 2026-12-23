@@ -1,8 +1,6 @@
 package dev.kore.bff.tiles
 
 import dev.kore.bff.events.EventDatabaseCondition
-import dev.kore.bff.events.EventRepository
-import dev.kore.bff.events.EventSettings
 import dev.kore.bff.signin.SigninSettings
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Conditional
@@ -17,7 +15,6 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.ObjectMapper
 
 data class WriteResponse(val seq: Long)
 
@@ -27,10 +24,8 @@ data class ErrorResponse(val error: String)
 @RequestMapping("/api/tiles")
 @Conditional(EventDatabaseCondition::class)
 class TileController(
-    private val repository: EventRepository,
-    private val settings: EventSettings,
+    private val tileStore: TileStore,
     private val snapshot: TileSnapshot,
-    private val mapper: ObjectMapper,
     private val signin: SigninSettings,
     private val prober: ProberCredentialCheck,
     private val probeLimit: ProbeWriteLimit,
@@ -71,7 +66,6 @@ class TileController(
         return when {
             refusal != null -> ResponseEntity.status(refusal).build<Any>()
             !signedIn && isProbe(tile) && !probeLimit.admit() -> probeLimited()
-
             else -> store(tile)
         }
     }
@@ -81,15 +75,8 @@ class TileController(
             .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
             .body(ErrorResponse(PROBE_LIMITED))
 
-    private fun store(tile: Tile): ResponseEntity<WriteResponse> {
-        val seq =
-            repository.append(
-                TILE_KIND,
-                mapper.writeValueAsString(tile),
-                settings.retention,
-            )
-        return ResponseEntity.status(HttpStatus.CREATED).body(WriteResponse(seq))
-    }
+    private fun store(tile: Tile): ResponseEntity<WriteResponse> =
+        ResponseEntity.status(HttpStatus.CREATED).body(WriteResponse(tileStore.append(tile)))
 
     @GetMapping fun read(): TileBoard = snapshot.read()
 
