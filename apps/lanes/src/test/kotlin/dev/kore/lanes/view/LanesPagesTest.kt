@@ -59,6 +59,25 @@ class LanesPagesTest {
     }
 
     @Test
+    fun `escapes a product name that holds markup in the index and the page, and encodes its link`() {
+        val name = "<b>x y"
+        catalog.hold(name)
+
+        val index = mvc.perform(get("/lanes").session(signedInSession())).andReturn().response
+        val page = mvc.perform(get("/lanes/{product}", name).session(signedInSession())).andReturn().response
+
+        assertThat(index.status).isEqualTo(200)
+        assertThat(index.contentAsString)
+            .contains("href=\"/lanes/%3Cb%3Ex%20y\"")
+            .contains("&lt;b&gt;x y")
+            .doesNotContain("<b>x y")
+        assertThat(page.status).isEqualTo(200)
+        assertThat(page.contentAsString)
+            .contains("&lt;b&gt;x y")
+            .doesNotContain("<b>x y")
+    }
+
+    @Test
     fun `shows the page of one product of the catalog`() {
         val response = mvc.perform(get("/lanes/alpha").session(signedInSession())).andReturn().response
 

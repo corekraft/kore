@@ -3,6 +3,7 @@ package dev.kore.lanes.view
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.security.SecurityConfiguration
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -11,7 +12,9 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.util.HtmlUtils
 import org.springframework.web.util.UriUtils
+import java.net.URI
 import java.nio.charset.StandardCharsets
+import java.security.Principal
 
 @Controller
 class LanesPagesController(
@@ -19,8 +22,9 @@ class LanesPagesController(
     private val flags: FlagSource,
 ) {
     @GetMapping("/lanes")
-    fun index(): ResponseEntity<*> {
+    fun index(principal: Principal?): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        if (principal == null) return signInRedirect()
         val links = catalog.products().map { product ->
             "<li><a href=\"/lanes/${UriUtils.encodePathSegment(product, StandardCharsets.UTF_8)}\">" +
                 "${HtmlUtils.htmlEscape(product)}</a></li>"
@@ -29,8 +33,9 @@ class LanesPagesController(
     }
 
     @GetMapping("/lanes/{product}")
-    fun product(@PathVariable product: String): ResponseEntity<*> {
+    fun product(@PathVariable product: String, principal: Principal?): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
+        if (principal == null) return signInRedirect()
         if (product !in catalog.products()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
                 ErrorBody(
@@ -42,6 +47,9 @@ class LanesPagesController(
         }
         return page("Lanes: ${HtmlUtils.htmlEscape(product)}", emptyList())
     }
+
+    private fun signInRedirect(): ResponseEntity<Any> =
+        ResponseEntity.status(HttpStatus.FOUND).location(URI.create(SecurityConfiguration.SIGN_IN_PATH)).build()
 
     private fun page(title: String, items: List<String>): ResponseEntity<String> {
         val body = "<!doctype html><html><head><title>$title</title></head>" +
