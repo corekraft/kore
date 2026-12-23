@@ -36,8 +36,16 @@ rules:
   - get
   - list
   - watch
+- apiGroups:
+  - certificates.k8s.io
+  resources:
+  - clustertrustbundles
+  resourceNames:
+  - servicedns.podcert.ate.dev:identity:primary-bundle
+  - podidentity.podcert.ate.dev:identity:primary-bundle
+  - postgres.podcert.ate.dev:identity:primary-bundle
+  verbs:
   - update
-  - delete
 - apiGroups:
   - certificates.k8s.io
   resources:
