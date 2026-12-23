@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "agent-runtime-images": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
@@ -69,6 +70,7 @@
       "autoscaling-defaults": false,
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,
+      "agent-substrate": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,

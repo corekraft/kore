@@ -11,11 +11,17 @@ on:
         type: string
         required: false
         default: ""
+      images:
+        description: "The names of the images of images.json to build and push, as a JSON list such as [\"service\"]. The image that carries the plan cannot be left out. The default is empty, which is every image."
+        type: string
+        required: false
+        default: ""
 
 permissions: {}
 
 jobs:
   build-jib:
+    needs: base
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -62,6 +68,14 @@ jobs:
             echo "images-folder \"$folder\" does not exist in the checkout, so nothing is built. Set images-folder to a folder that exists in the checkout, such as apps/undercurrent, then rerun the workflow." >&2
             exit 1
           fi
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
       - name: Read the Jib entries of images.json and check their names
         id: entries
         run: |
@@ -86,6 +100,19 @@ jobs:
             fi
           done 3< "$RUNNER_TEMP/jib-entries.ndjson"
           echo "count=$(wc -l < "$RUNNER_TEMP/jib-entries.ndjson")" >> "$GITHUB_OUTPUT"
+      - name: Refuse a non-public Jib image in a public repository
+        env:
+          PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          if [[ "$PRIVATE_REPOSITORY" == "true" ]]; then
+            exit 0
+          fi
+          names="$(jq -r '.[] | select(type == "object" and .builder == "jib" and .visibility != "public") | .name' "$APP/images.json")"
+          if [[ -n "$names" ]]; then
+            echo "build-jib: the repository is public, and the image ${names//$'\n'/, } does not declare visibility public. Anybody can download the files of a run of a public repository, so nothing is built. Declare visibility public, or move the image to a private repository." >&2
+            exit 1
+          fi
       - name: Set up Java for the Jib builds
         if: steps.entries.outputs.count != '0'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -111,6 +138,28 @@ jobs:
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Check out the platform scanner at the commit the caller pinned
+        if: steps.jib.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ needs.base.outputs.platform }}
+          path: platform
+          persist-credentials: false
+      - name: Install the platform's pinned scanner
+        if: steps.jib.outputs.present == 'true'
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: trufflehog python@3.13.5
+          cache: false
+      - name: Scan each public Jib image file for secrets
+        if: steps.jib.outputs.present == 'true'
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/public_images.py --scanner "$(mise which trufflehog)" --app "$APP" --all "$RUNNER_TEMP/images-all.json" --jib "$RUNNER_TEMP/jib" --out "$RUNNER_TEMP/scanned"
       - name: Upload the Jib image tar files for the sign job
         if: steps.jib.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -121,6 +170,7 @@ jobs:
           retention-days: 1
 
   build-image:
+    needs: base
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -167,6 +217,14 @@ jobs:
             echo "images-folder \"$folder\" does not exist in the checkout, so nothing is built. Set images-folder to a folder that exists in the checkout, such as apps/undercurrent, then rerun the workflow." >&2
             exit 1
           fi
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
       - name: Read the non-Jib entries of images.json and check their names and paths
         id: entries
         run: |
@@ -193,6 +251,19 @@ jobs:
             done
           done 3< "$RUNNER_TEMP/image-entries.ndjson"
           echo "count=$(wc -l < "$RUNNER_TEMP/image-entries.ndjson")" >> "$GITHUB_OUTPUT"
+      - name: Refuse a non-public image in a public repository
+        env:
+          PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          if [[ "$PRIVATE_REPOSITORY" == "true" ]]; then
+            exit 0
+          fi
+          names="$(jq -r '.[] | select(type == "object" and .builder != "jib" and .visibility != "public") | .name' "$APP/images.json")"
+          if [[ -n "$names" ]]; then
+            echo "build-image: the repository is public, and the image ${names//$'\n'/, } does not declare visibility public. Anybody can download the files of a run of a public repository, so nothing is built. Declare visibility public, or move the image to a private repository." >&2
+            exit 1
+          fi
       - name: Build each image and save it as an OCI tar file
         id: images
         working-directory: app/${{ inputs.images-folder }}
@@ -220,6 +291,28 @@ jobs:
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Check out the platform scanner at the commit the caller pinned
+        if: steps.images.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ needs.base.outputs.platform }}
+          path: platform
+          persist-credentials: false
+      - name: Install the platform's pinned scanner
+        if: steps.images.outputs.present == 'true'
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: trufflehog python@3.13.5
+          cache: false
+      - name: Scan each public image file for secrets
+        if: steps.images.outputs.present == 'true'
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/public_images.py --scanner "$(mise which trufflehog)" --app "$APP" --all "$RUNNER_TEMP/images-all.json" --other "$RUNNER_TEMP/images" --out "$RUNNER_TEMP/scanned"
       - name: Upload the OCI image tar files
         if: steps.images.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -240,6 +333,7 @@ jobs:
       platform: ${{ steps.platform.outputs.sha }}
       published_range: ${{ steps.range.outputs.published_range }}
       bases: ${{ steps.bases.outputs.bases }}
+      images: ${{ steps.kept.outputs.images }}
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
@@ -361,6 +455,37 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: Keep only the images that the caller names
+        id: kept
+        if: inputs.images != ''
+        env:
+          WANTED: ${{ inputs.images }}
+        run: |
+          set -euo pipefail
+          if ! jq -e 'type == "array" and length > 0 and all(type == "string") and (unique | length) == length' <<< "$WANTED" > /dev/null 2>&1; then
+            echo "app-images: the input images is \"$WANTED\", which is not a JSON list of one or more image names with each name once, so nothing is built. Set images to a value such as [\"service\"], or leave it out to build every image, then rerun the workflow." >&2
+            exit 1
+          fi
+          if ! jq -e 'type == "array" and all(type == "object")' "$APP/images.json" > /dev/null 2>&1; then
+            echo "app-images cannot read images.json in the images folder of the application as a JSON list of images, so nothing is built. Fix the file, then rerun the workflow." >&2
+            exit 1
+          fi
+          unknown="$(jq -r --argjson wanted "$WANTED" '$wanted - [.[].name] | join(", ")' "$APP/images.json")"
+          if [[ -n "$unknown" ]]; then
+            echo "app-images: the input images names $unknown, which images.json does not hold, so nothing is built. Name only images of images.json, then rerun the workflow." >&2
+            exit 1
+          fi
+          carrier="$(jq -r --argjson wanted "$WANTED" '[.[] | select(.carriesPlan == true) | .name] - $wanted | join(", ")' "$APP/images.json")"
+          if [[ -n "$carrier" ]]; then
+            echo "app-images: the input images leaves out $carrier, which images.json marks with carriesPlan, so nothing is built. The plan and its N-1 check go with that image. Add it to images, then rerun the workflow." >&2
+            exit 1
+          fi
+          left="$(jq -r --argjson wanted "$WANTED" '[.[].name] - $wanted | join(", ")' "$APP/images.json")"
+          echo "app-images: images of images.json that this run does not build or push: ${left:-none}"
+          kept="$(jq -c --argjson wanted "$WANTED" 'map(select(.name as $name | $wanted | index($name)))' "$APP/images.json")"
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$kept" > "$APP/images.json"
+          echo "images=$kept" >> "$GITHUB_OUTPUT"
       - name: List the images of images.json and check their names
         run: |
           set -euo pipefail
@@ -545,6 +670,14 @@ jobs:
           hostport="$(docker port "$container" 5432/tcp | head -n 1)"
           scheme=postgres
           echo "KORE_EVAL_SCRATCH_DATABASE_URL=$scheme://postgres:$password@$hostport/postgres?sslmode=disable" >> "$GITHUB_ENV"
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
       - name: Run the N-1 check on the range
         working-directory: platform
         env:
@@ -577,8 +710,66 @@ jobs:
           fi
           mise exec -- node "$KORE" n1 "$APP" "${args[@]}"
 
+  scan:
+    needs: [base, build-jib, build-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      digests: ${{ steps.scan.outputs.digests }}
+    env:
+      APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
+    steps:
+      - name: Check out the application at the caller's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          persist-credentials: false
+      - name: Check out the platform scanner at the commit the caller pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ needs.base.outputs.platform }}
+          path: platform
+          persist-credentials: false
+      - name: Install the platform's pinned scanner
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: trufflehog python@3.13.5
+          cache: false
+      - name: Download the jib tar files to scan
+        if: needs.build-jib.outputs.present == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: jib-images
+          path: ${{ runner.temp }}/jib
+      - name: Download the oci tar files to scan
+        if: needs.build-image.outputs.present == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: oci-images
+          path: ${{ runner.temp }}/images
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
+      - name: Scan each public image file of the run for secrets
+        id: scan
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/public_images.py --scanner "$(mise which trufflehog)" --app "$APP" --all "$RUNNER_TEMP/images-all.json" --jib "$RUNNER_TEMP/jib" --other "$RUNNER_TEMP/images" --out "$RUNNER_TEMP/scanned"
+          { echo "digests<<SCANNED"; cat "$RUNNER_TEMP/scanned"; echo "SCANNED"; } >> "$GITHUB_OUTPUT"
+
   sign:
-    needs: [base, n1, build-jib, build-image]
+    needs: [base, n1, build-jib, build-image, scan]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -652,6 +843,14 @@ jobs:
           set -euo pipefail
           mise exec -- npm ci --prefix tools/kore
           mise exec -- npm --prefix tools/kore run build
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
       - name: Validate the application's version and images
         working-directory: platform
         run: |
@@ -792,6 +991,32 @@ jobs:
         with:
           name: oci-images
           path: ${{ runner.temp }}/images
+      - name: Refuse a public image file that the scan job did not pass
+        env:
+          SCAN_RESULT: ${{ needs.scan.result }}
+          SCANNED: ${{ needs.scan.outputs.digests }}
+        run: |
+          set -euo pipefail
+          if [[ "$SCAN_RESULT" != "success" ]]; then
+            echo "app-images: the scan job ended as \"$SCAN_RESULT\", not success, so nothing is pushed. Read the log of the scan job, then rerun the workflow." >&2
+            exit 1
+          fi
+          while read -r -u 3 image; do
+            if [[ "$(jq -r '.visibility // "private"' <<< "$image")" != "public" ]]; then
+              continue
+            fi
+            name="$(jq -r .name <<< "$image")"
+            if [[ "$(jq -r '.builder // ""' <<< "$image")" == "jib" ]]; then
+              tar="$RUNNER_TEMP/jib/$name.tar"
+            else
+              tar="$RUNNER_TEMP/images/$name.tar"
+            fi
+            sum="$(sha256sum "$tar" | cut -d ' ' -f 1)"
+            if ! grep -qxF "$name $sum" <<< "$SCANNED"; then
+              echo "app-images: the scan job did not pass this file of the public image $name (sha256 $sum), so nothing is pushed. Rerun all jobs of the run, so that the scan job and this job read the same files." >&2
+              exit 1
+            fi
+          done 3< "$OUT/images.ndjson"
       - name: Push each image tar file by digest, with no tag
         working-directory: app
         run: |

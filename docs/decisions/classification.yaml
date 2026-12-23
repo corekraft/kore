@@ -1462,4 +1462,9 @@
       "home": "agent-runtime",
       "why": "Records the GitHub App key that only the agent-runtime service uses.",
     },
+  "0368":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
+    },
 }
