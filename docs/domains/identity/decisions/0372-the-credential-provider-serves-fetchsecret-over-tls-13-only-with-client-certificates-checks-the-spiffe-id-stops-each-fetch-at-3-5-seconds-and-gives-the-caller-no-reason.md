@@ -29,3 +29,5 @@ The credential provider serves one call, FetchSecret, to the egress gateway of A
 ## Reason
 
 The egress gateway attests each caller with its SPIFFE ID, so the provider checks that ID on the certificate before it reads Grants or OpenBao. A fixed time limit keeps a stalled port from holding a worker's request. A status with no reason keeps internal detail away from the caller, and the log keeps it for the operator.
+
+The reason for TLS 1.3 only is not written in this branch. The owner of Identity must state the reason before the owner accepts this record.
