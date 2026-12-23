@@ -233,7 +233,8 @@ class SandboxService(
     fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
 
     private fun acting(id: String): SandboxActions {
-        if (find(id).state != SandboxState.HELD) throw SandboxNotHeld(id)
+        val state = find(id).state
+        if (state != SandboxState.HELD) throw SandboxNotHeld(id, state)
         return cluster as? SandboxActions ?: throw SandboxActionUnavailable()
     }
 
