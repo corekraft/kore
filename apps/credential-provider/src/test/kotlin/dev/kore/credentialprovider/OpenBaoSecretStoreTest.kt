@@ -126,6 +126,27 @@ class OpenBaoSecretStoreTest {
     }
 
     @Test
+    fun `sends the login and the read to OpenBao with no proxy, even when the JVM names one`() {
+        val proxy = RecordingProxy()
+        proxy.start()
+        stand.readBody = """{"data":{"data":{"value":"${freshSecret()}"}}}"""
+        System.setProperty("http.proxyHost", "127.0.0.1")
+        System.setProperty("http.proxyPort", proxy.port.toString())
+        System.setProperty("http.nonProxyHosts", "")
+        try {
+            store().read("acme", "payments")
+        } finally {
+            System.clearProperty("http.proxyHost")
+            System.clearProperty("http.proxyPort")
+            System.clearProperty("http.nonProxyHosts")
+            proxy.close()
+        }
+
+        assertEquals(2, stand.requests.size)
+        assertTrue(proxy.requests.isEmpty())
+    }
+
+    @Test
     fun `reads the service account token again for each login`() {
         val tokenFile = writeToken(freshSecret())
         val store = store(tokenFile)
@@ -162,6 +183,26 @@ class OpenBaoSecretStoreTest {
         assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
     }
 
+}
+
+private class RecordingProxy : AutoCloseable {
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val requests = CopyOnWriteArrayList<String>()
+    val port: Int
+        get() = server.address.port
+
+    fun start() {
+        server.createContext("/") { exchange ->
+            requests += "${exchange.requestMethod} ${exchange.requestURI}"
+            exchange.sendResponseHeaders(502, -1)
+            exchange.close()
+        }
+        server.start()
+    }
+
+    override fun close() {
+        server.stop(0)
+    }
 }
 
 private class StoreFault : RuntimeException("the client has a fault")
