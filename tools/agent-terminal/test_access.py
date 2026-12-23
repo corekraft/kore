@@ -8,13 +8,9 @@ import urllib.parse
 from unittest import mock
 
 import access
-from fakes import Authority, Fake
+from fakes import CODE, DEVICE, DISCOVERY, EXCHANGE, Authority, Fake, play_device_flow
 
 TOKEN = "-".join(("made", "up", "access"))
-CODE = "-".join(("made", "up", "device"))
-DEVICE = "/realms/platform/protocol/openid-connect/auth/device"
-EXCHANGE = "/realms/platform/protocol/openid-connect/token"
-DISCOVERY = "/realms/platform/.well-known/openid-configuration"
 SANDBOX = "/api/v1/agent-sandboxes/sbx-1"
 
 watched = None
@@ -53,18 +49,7 @@ class AccessTest(unittest.TestCase):
         trusted = mock.patch.dict(os.environ, {"SSL_CERT_FILE": self.public.ca})
         trusted.start()
         self.addCleanup(trusted.stop)
-        device = {
-            "device_code": CODE,
-            "user_code": "WXYZ",
-            "verification_uri": "https://id.test/device",
-            "expires_in": 600,
-            "interval": 5,
-        }
-        base = "https://localhost:%d" % self.issuer.port
-        endpoints = {"device_authorization_endpoint": base + DEVICE, "token_endpoint": base + EXCHANGE}
-        self.issuer.answers[DISCOVERY] = [(200, endpoints)]
-        self.issuer.answers[DEVICE] = [(200, device)]
-        self.issuer.answers[EXCHANGE] = [(200, {"access_token": TOKEN})]
+        play_device_flow(self.issuer, TOKEN)
         self.service.answers[SANDBOX] = [(200, {"id": "sbx-1", "signIn": True})]
         self.waits = []
         self.shown = io.StringIO()
