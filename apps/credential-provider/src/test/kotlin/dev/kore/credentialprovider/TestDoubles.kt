@@ -30,7 +30,10 @@ internal class FakeGrants(vararg identities: Pair<String, WorkerIdentity>) : Wor
     val identities = mutableMapOf(*identities)
     var failure: RuntimeException? = null
 
+    val asked = mutableListOf<String>()
+
     override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
+        asked += sandboxId
         failure?.let { throw it }
         return identities[sandboxId]
     }

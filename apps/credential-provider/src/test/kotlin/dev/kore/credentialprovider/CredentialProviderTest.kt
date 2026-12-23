@@ -77,12 +77,14 @@ class CredentialProviderTest {
     @Test
     fun `asks no port once the deadline has passed, and writes no value line`() {
         val store = storeHolding(freshSecret())
+        val grants = FakeGrants("alpha" to identity("alpha"))
         val lines = mutableListOf<String>()
-        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, lines)
+        val provider = providerOver(grants, store, lines)
 
         val result = provider.fetch(URI, actorOf("alpha"), deadline = Deadline.afterMillis(-1))
 
         assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertTrue(grants.asked.isEmpty(), grants.asked.toString())
         assertTrue(store.reads.isEmpty())
         assertFalse(lines.any { it.contains("result=value") })
     }
