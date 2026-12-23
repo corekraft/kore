@@ -121,9 +121,18 @@ class GrantsWorkerGrantsTest {
 
     @Test
     fun `fails on a redirect instead of following it`() {
-        answer(302, location = "http://127.0.0.1:9/elsewhere")
+        var followed = false
+        server.createContext("/elsewhere") { exchange ->
+            followed = true
+            val bytes = activeBody().toByteArray()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+            exchange.close()
+        }
+        answer(302, location = "http://127.0.0.1:${server.address.port}/elsewhere")
 
         assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+        assertFalse(followed)
     }
 
     @Test
@@ -170,5 +179,49 @@ class GrantsWorkerGrantsTest {
         val failure = assertThrows(GrantsFailure::class.java) { settings.workerGrants().findBySandbox("alpha") }
 
         assertTrue(failure.fix!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"))
+    }
+
+    @Test
+    fun `refuses a token that is not a header value, and leaves the token out of the failure`() {
+        val token = "bad\ntoken-${UUID.randomUUID()}"
+
+        val failure = assertThrows(GrantsFailure::class.java) { grants { token }.findBySandbox("alpha") }
+
+        assertFalse(failure.message!!.contains("token-"))
+        assertFalse(failure.fix!!.contains("token-"))
+        assertTrue(failure.fix!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"))
+        assertNull(askedQuery)
+    }
+
+    @Test
+    fun `refuses an active identity with no worker identity id, so no secret is released`() {
+        answer(
+            200,
+            """{"suborg":"acme","secrets":["payments"],"expiresAt":"2026-12-22T11:00:00Z","state":"active"}""",
+        )
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `refuses an identity whose secret names are not a list of names`() {
+        answer(
+            200,
+            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":"payments",""" +
+                """"expiresAt":"2026-12-22T11:00:00Z","state":"active"}""",
+        )
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `refuses an identity whose end time is not an instant`() {
+        answer(
+            200,
+            """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
+                """"expiresAt":"next week","state":"active"}""",
+        )
+
+        assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
     }
 }

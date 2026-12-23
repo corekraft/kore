@@ -1,5 +1,7 @@
 package dev.kore.credentialprovider
 
+import com.fasterxml.jackson.core.JsonProcessingException
+import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import java.io.IOException
 import java.net.URI
@@ -10,6 +12,7 @@ import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.time.Instant
+import java.time.format.DateTimeParseException
 
 class GrantsFailure(message: String, fix: String) : PortFailure(message, fix)
 
@@ -28,7 +31,16 @@ class GrantsWorkerGrants(
         val request = HttpRequest.newBuilder(baseUrl.resolve("/api/v1/worker-identities?$query"))
             .timeout(TIMEOUT)
             .header("Accept", "application/json")
-        bearerToken()?.let { request.header("Authorization", "Bearer $it") }
+        bearerToken()?.let { token ->
+            try {
+                request.header("Authorization", "Bearer $token")
+            } catch (notAHeaderValue: IllegalArgumentException) {
+                throw GrantsFailure(
+                    "the token of this provider is not a valid header value",
+                    "Set ${GrantsSettings.TOKEN_FILE} to a file that holds one line of token characters, then retry the fetch.",
+                )
+            }
+        }
         val response = send(request.GET().build())
         return when (response.statusCode()) {
             200 -> readIdentity(response.body())
@@ -57,27 +69,49 @@ class GrantsWorkerGrants(
             throw GrantsFailure("the read of Grants was interrupted", "Retry the fetch.")
         }
 
-    private fun readIdentity(body: String): WorkerIdentity =
-        try {
-            identityOf(body)
-        } catch (malformed: Exception) {
-            throw GrantsFailure(
-                "Grants answered a worker identity that this provider cannot read",
-                "Check that Grants answers a worker identity in the form this provider reads, then retry the fetch.",
-            )
+    private fun readIdentity(body: String): WorkerIdentity {
+        val node = try {
+            mapper.readTree(body)
+        } catch (malformed: JsonProcessingException) {
+            throw unreadable("the answer is not JSON")
         }
-
-    private fun identityOf(body: String): WorkerIdentity {
-        val node = mapper.readTree(body)
-        val active = node.path("state").asText() == "active"
+        val active = node.get("state")?.asText() == "active"
         return WorkerIdentity(
-            workerIdentityId = node.path("workerIdentityId").asText(),
-            suborg = node.path("suborg").asText(),
-            secretNames = if (active) node.path("secrets").map { it.asText() }.toSet() else emptySet(),
-            endsAt = Instant.parse(node.path("expiresAt").asText()),
+            workerIdentityId = textField(node, "workerIdentityId"),
+            suborg = textField(node, "suborg"),
+            secretNames = if (active) secretNamesOf(node) else emptySet(),
+            endsAt = instantField(node, "expiresAt"),
             revoked = !active,
         )
     }
+
+    private fun textField(node: JsonNode, field: String): String {
+        val value = node.get(field)
+        if (value == null || !value.isTextual || value.asText().isBlank()) {
+            throw unreadable("`$field` is missing or is not text")
+        }
+        return value.asText()
+    }
+
+    private fun instantField(node: JsonNode, field: String): Instant =
+        try {
+            Instant.parse(textField(node, field))
+        } catch (malformed: DateTimeParseException) {
+            throw unreadable("`$field` is not an ISO 8601 instant")
+        }
+
+    private fun secretNamesOf(node: JsonNode): Set<String> {
+        val secrets = node.get("secrets")
+        if (secrets == null || !secrets.isArray || secrets.any { !it.isTextual }) {
+            throw unreadable("`secrets` is missing or is not a list of names")
+        }
+        return secrets.map { it.asText() }.toSet()
+    }
+
+    private fun unreadable(reason: String) = GrantsFailure(
+        "Grants answered a worker identity that this provider cannot read: $reason",
+        "Check that Grants answers a worker identity in the form this provider reads, then retry the fetch.",
+    )
 
     private companion object {
         val TIMEOUT: Duration = Duration.ofMillis(3500)
