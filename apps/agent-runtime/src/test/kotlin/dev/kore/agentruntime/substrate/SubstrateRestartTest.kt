@@ -224,7 +224,7 @@ class SubstrateRestartTest {
     }
 
     @Test
-    fun `a late repeat of a cut-off start does not move its start time`() {
+    fun `a late repeat of a cut-off start does not move its start time or its time of use`() {
         fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request(key = "key-a")) }
         fault = {}
@@ -233,7 +233,7 @@ class SubstrateRestartTest {
 
         val repeated = started().start(request(key = "key-a"))
 
-        assertEquals(first, repeated.startedAt)
+        assertEquals(first to first, repeated.startedAt to cluster().find(repeated.id)?.lastActiveAt)
         assertEquals(first, started().list("factory").single().startedAt)
     }
 
