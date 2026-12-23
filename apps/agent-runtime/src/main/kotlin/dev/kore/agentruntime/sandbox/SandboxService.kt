@@ -277,23 +277,23 @@ class SandboxService(
 
     fun runCommand(id: String, command: String, key: String): CommandResult {
         val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
-        commands.begin(id, key, command)?.let { return it }
-        val result = try {
-            actions.run(id, command)
-        } catch (failed: SandboxActionFailed) {
-            if (!failed.mayHaveRun) commands.abandon(id, key)
-            throw failed
-        } catch (refused: SandboxActionUnavailable) {
-            commands.abandon(id, key)
-            throw refused
-        }
-        commands.finish(id, key, result)
+        return commands.once(id, key, command) { actions.run(id, command).also { used(id) } }
+    }
+
+    private fun used(id: String) {
         try {
             touch(id)
         } catch (failed: RuntimeException) {
             log.warn("The command ran in the agent sandbox {}, and its time of use is not stored.", id, failed)
         }
-        return result
+    }
+
+    private fun forgetCommands(id: String) {
+        try {
+            commands.forget(id)
+        } catch (failed: RuntimeException) {
+            log.warn("The marks of the commands of the stopped agent sandbox {} are not removed.", id, failed)
+        }
     }
 
     private fun acting(
@@ -350,7 +350,6 @@ class SandboxService(
         }
         revoke(record.spec)
         cluster.delete(id)
-        commands.forget(id)
         val gone = keep(archiving) {
             it.copy(
                 state = SandboxTransitions.next(it.state, SandboxEvent.ARCHIVE_CONFIRMED),
@@ -359,6 +358,7 @@ class SandboxService(
             )
         }
         freePlace(record.spec)
+        forgetCommands(id)
         return gone
     }
 

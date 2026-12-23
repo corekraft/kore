@@ -15,6 +15,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.CommandKeyReused
 import dev.kore.agentruntime.sandbox.CommandOutcomeUnknown
+import dev.kore.agentruntime.sandbox.CommandStillRuns
 import dev.kore.agentruntime.sandbox.RunStateChanged
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SignInChanged
@@ -62,6 +63,8 @@ private const val MAY_HAVE_RUN = "The sandbox cluster did not confirm the comman
     "Look at its effect before you send it again; the service log names the cause."
 private const val NOT_A_COMMAND = "The body is not a command request. Send a JSON object with the string " +
     "command, such as {\"command\": \"uname -a\"}."
+private const val NOT_A_TURN = "The body is not a run state request. Send a JSON object with the number " +
+    "version, which is the runVersion of the agent sandbox, such as {\"version\": 0}."
 private const val NOT_A_START =
     "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
         "idea and holder, and the boolean live. The boolean signIn, the list services, the string preset " +
@@ -130,6 +133,10 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
 
     @ExceptionHandler
+    fun commandStillRuns(error: CommandStillRuns): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "COMMAND_STILL_RUNS", error, emptyMap(), retry = true)
+
+    @ExceptionHandler
     fun commandOutcomeUnknown(error: CommandOutcomeUnknown): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "COMMAND_OUTCOME_UNKNOWN", error, emptyMap())
 
@@ -186,9 +193,15 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "WORKER_NOT_REVOKED", error, mapOf("id" to error.id), retry = true)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
-    fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(
-        FieldInvalid("body", if (request.requestURI.endsWith("/commands")) NOT_A_COMMAND else NOT_A_START),
-    )
+    fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> {
+        val path = request.requestURI
+        val message = when {
+            path.endsWith("/commands") -> NOT_A_COMMAND
+            path.endsWith("/suspend") || path.endsWith("/resume") -> NOT_A_TURN
+            else -> NOT_A_START
+        }
+        return fieldInvalid(FieldInvalid("body", message))
+    }
 
     private fun refuse(
         status: HttpStatus,

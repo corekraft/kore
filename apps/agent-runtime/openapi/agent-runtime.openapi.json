@@ -272,7 +272,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. REQUEST_KEY_CONFLICT: the key belongs to another command. COMMAND_OUTCOME_UNKNOWN: the command of this key was started, and the service has no result of it.",
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. REQUEST_KEY_CONFLICT: the key belongs to another command. COMMAND_STILL_RUNS: the command of this key still runs; send the same key again later. COMMAND_OUTCOME_UNKNOWN: the command of this key was started, and the service has no result of it.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {

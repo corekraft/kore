@@ -164,6 +164,10 @@ for the records before the command. The mark holds two hashes and no command
 output. The output of a marked agent sandbox can hold the sign-in of the owner.
 So the service keeps results only in memory.
 
+A suspend or a resume names the version of the run state that it starts from.
+So a call that arrives late changes nothing. Suspend is off by default with the
+setting `agent-runtime.suspend-enabled`.
+
 ## The mark for sign-in
 
 A suspend writes the memory of an agent sandbox to a snapshot. A snapshot of a

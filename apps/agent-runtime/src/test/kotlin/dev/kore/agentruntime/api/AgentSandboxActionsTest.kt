@@ -1,5 +1,9 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.MemoryCommandMarks
+import dev.kore.agentruntime.sandbox.CommandMarks
+import dev.kore.agentruntime.sandbox.CommandLog
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxService
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -40,6 +44,7 @@ private class ActingCluster(
     var mute = false
     var unwritable = false
     var lost = false
+    var meanwhile: () -> Unit = {}
     val written = mutableListOf<Int>()
 
     override fun remember(record: SandboxRecord) {
@@ -60,6 +65,7 @@ private class ActingCluster(
     override fun run(id: String, command: String): CommandResult {
         if (mute) throw SandboxActionUnavailable()
         record("run $id $command")
+        meanwhile()
         if (lost) throw SandboxActionFailed("No answer.", mayHaveRun = true)
         return CommandResult("out $command\n", "err\n", 3)
     }
@@ -314,6 +320,47 @@ class AgentSandboxActionsTest {
             .andExpect(jsonPath("$.code").value("COMMAND_OUTCOME_UNKNOWN"))
 
         assertEquals(33, cluster.done.size)
+    }
+
+    @Test
+    fun `a repeat of a command that still runs is told to send the same key later`() = withApi(cluster = cluster) {
+        val id = held()
+        cluster.meanwhile = {
+            cluster.meanwhile = {}
+            command(id, "first", "key-a").refuses(
+                409,
+                "COMMAND_STILL_RUNS",
+                "blocked: the command of this Idempotency-Key still runs; send the same key again later",
+                retry = true,
+            )
+        }
+
+        command(id, "first", "key-a").andExpect(status().isOk)
+        command(id, "first", "key-a").andExpect(status().isOk)
+
+        assertEquals(listOf("run $id first"), cluster.done)
+    }
+
+    @Test
+    fun `a body of a suspend or a resume that cannot be read says what to send`() = withSuspendOn {
+        val id = held()
+
+        listOf("suspend", "resume").forEach {
+            act(id, it, """{"version": "x"}""").andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value(containsString("such as {\"version\": 0}")))
+        }
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `a stop succeeds also when the marks of the commands cannot be removed`() {
+        val marks = object : CommandMarks by MemoryCommandMarks() {
+            override fun forget(sandboxId: String) = throw IllegalStateException("The disk is full.")
+        }
+        withApi(cluster = cluster, archive = confirming, commands = CommandLog(marks)) {
+            assertEquals(SandboxState.GONE, service.stop(held()).state)
+        }
     }
 
     @Test

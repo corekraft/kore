@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.CommandLog
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.flags.FlagSource
@@ -61,6 +62,7 @@ fun withApi(
     admission: AdmissionPort? = null,
     identity: WorkerIdentityPort? = null,
     cluster: SandboxCluster = FakeSandboxCluster(),
+    commands: CommandLog = CommandLog(),
     clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
     suspendEnabled: Boolean = false,
     check: Api.() -> Unit,
@@ -70,7 +72,7 @@ fun withApi(
         override fun next() = "sbx-${++issued}"
     }
     val configured = settings(suspendEnabled)
-    val service = SandboxService(cluster, configured, clock, ids, archive, admission = admission, identity = identity)
+    val service = SandboxService(cluster, configured, clock, ids, archive, admission = admission, identity = identity, commands = commands)
     WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(

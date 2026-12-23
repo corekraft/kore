@@ -32,6 +32,10 @@ class CommandKeyReused : RuntimeException(
     "blocked: an earlier command with this Idempotency-Key is another one; send a new Idempotency-Key",
 )
 
+class CommandStillRuns : RuntimeException(
+    "blocked: the command of this Idempotency-Key still runs; send the same key again later",
+)
+
 class CommandOutcomeUnknown : RuntimeException(
     "blocked: a command with this Idempotency-Key was started, and the service has no result of it. " +
         "Check what it did, then send a new Idempotency-Key.",
@@ -42,26 +46,52 @@ class CommandLog(private val marks: CommandMarks = MemoryCommandMarks()) {
         override fun removeEldestEntry(eldest: Map.Entry<Pair<String, String>, CommandResult>) = size > KEPT_RESULTS
     }
 
-    @Synchronized
-    fun begin(sandboxId: String, key: String, command: String): CommandResult? {
-        val asked = digest(command)
-        val before = marks.add(sandboxId, digest(key), asked) ?: return null
-        if (before != asked) throw CommandKeyReused()
-        return results[sandboxId to digest(key)] ?: throw CommandOutcomeUnknown()
-    }
+    private val running = mutableSetOf<Pair<String, String>>()
 
-    @Synchronized
-    fun finish(sandboxId: String, key: String, result: CommandResult) {
-        results[sandboxId to digest(key)] = result
+    fun once(sandboxId: String, key: String, command: String, run: () -> CommandResult): CommandResult {
+        val entry = sandboxId to digest(key)
+        begin(entry, digest(command))?.let { return it }
+        var mayHaveRun = true
+        try {
+            return run().also { keep(entry, it) }
+        } catch (failed: SandboxActionFailed) {
+            mayHaveRun = failed.mayHaveRun
+            throw failed
+        } catch (refused: SandboxActionUnavailable) {
+            mayHaveRun = false
+            throw refused
+        } finally {
+            end(entry, mayHaveRun)
+        }
     }
-
-    @Synchronized
-    fun abandon(sandboxId: String, key: String) = marks.remove(sandboxId, digest(key))
 
     @Synchronized
     fun forget(sandboxId: String) {
         results.keys.removeIf { it.first == sandboxId }
         marks.forget(sandboxId)
+    }
+
+    @Synchronized
+    private fun begin(entry: Pair<String, String>, asked: String): CommandResult? {
+        val before = marks.add(entry.first, entry.second, asked)
+        if (before == null) {
+            running += entry
+            return null
+        }
+        if (before != asked) throw CommandKeyReused()
+        if (entry in running) throw CommandStillRuns()
+        return results[entry] ?: throw CommandOutcomeUnknown()
+    }
+
+    @Synchronized
+    private fun keep(entry: Pair<String, String>, result: CommandResult) {
+        results[entry] = result
+    }
+
+    @Synchronized
+    private fun end(entry: Pair<String, String>, mayHaveRun: Boolean) {
+        running -= entry
+        if (!mayHaveRun) marks.remove(entry.first, entry.second)
     }
 
     private fun digest(text: String): String =
