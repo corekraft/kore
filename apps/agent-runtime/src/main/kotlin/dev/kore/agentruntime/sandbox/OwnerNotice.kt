@@ -79,7 +79,7 @@ sealed interface NoticeKind {
 
     data object UnreadableRecord : NoticeKind {
         override fun message(sandboxId: String) =
-            "The service cannot read the record of the agent sandbox $sandboxId, so it does not end it. " +
+            "The service could not read the record of the agent sandbox $sandboxId, so it did not end it. " +
                 "End its session in the account settings. Then restore $sandboxId.json in the directory of " +
                 "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
                 "parse, delete it and its actor with kubectl-ate."
@@ -121,16 +121,25 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun ending(end: PendingEnd) = keep(history.copy(pending = history.pending + (end.ended.id to end)))
 
     @Synchronized
-    fun signOutResult(id: String, signedOut: Boolean, unchecked: Boolean) {
+    fun signOutResult(id: String, signedOut: Boolean, unchecked: Boolean, failed: Boolean) {
         val end = history.pending[id] ?: return
-        ending(end.copy(ended = end.ended.copy(signedOut = signedOut), unchecked = unchecked))
+        ending(end.copy(ended = end.ended.copy(signedOut = signedOut), unchecked = unchecked, signOutFailed = failed))
     }
+
+    @Synchronized
+    fun provenSignOut(id: String, proven: Boolean) {
+        val changed = if (proven) history.signedOut + id else history.signedOut - id
+        if (changed != history.signedOut) keep(history.copy(signedOut = changed))
+    }
+
+    @Synchronized
+    fun wasSignedOut(id: String): Boolean = id in history.signedOut
 
     @Synchronized
     fun finishEnd(id: String) {
         val end = history.pending[id] ?: return
         val suborg = end.ended.suborg
-        end.lastEnd?.let { tell(suborg, id, it.kind(end.ended.signedOut, end.unchecked)) }
+        end.lastEnd?.let { tell(suborg, id, it.kind(!end.signOutFailed, end.unchecked)) }
         keep(
             history.copy(
                 ended = history.ended + end.ended,

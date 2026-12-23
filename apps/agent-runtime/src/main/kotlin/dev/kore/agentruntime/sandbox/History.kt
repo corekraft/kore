@@ -28,6 +28,7 @@ data class PendingEnd(
     val requestKey: String?,
     val lastEnd: LastEnd?,
     val unchecked: Boolean = false,
+    val signOutFailed: Boolean = false,
 )
 
 data class OpenRevoke(
@@ -43,6 +44,7 @@ data class History(
     val ended: List<EndedSandbox> = emptyList(),
     val pending: Map<String, PendingEnd> = emptyMap(),
     val endedKeys: Set<String> = emptySet(),
+    val signedOut: Set<String> = emptySet(),
     val sawSignIn: Set<String> = emptySet(),
     val openRevokes: Map<String, OpenRevoke> = emptyMap(),
 )

@@ -1,6 +1,8 @@
 package dev.kore.agentruntime.sandbox
 
-private const val CREDENTIAL_FILE_EXISTS = "test -f \"\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}/.credentials.json\""
+private const val CREDENTIAL_FILE_EXISTS = "d=\"\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}\"; " +
+    "if test -f \"\$d/.credentials.json\"; then exit 10; " +
+    "elif test -x \"\$d\" || { test ! -e \"\$d\" && test -x \"\${d%/*}\"; }; then exit 11; fi; exit 12"
 private const val SIGN_OUT = "timeout 60 claude auth logout >/dev/null 2>&1"
 private const val END_IT = "End its session in the account settings."
 
@@ -13,15 +15,15 @@ fun signInFor(cluster: SandboxCluster): SignInPort {
 
 class CommandSignIn(private val cluster: SandboxCluster, private val actions: SandboxActions) : SignInPort {
     override fun hasSignedIn(id: String): Boolean = when (val exit = exitOf(id, CREDENTIAL_FILE_EXISTS)) {
-        0 -> true
-        1 -> false
+        10 -> true
+        11 -> false
         else -> throw SandboxSignInFailed(
             "The check for a sign-in in the agent sandbox $id ended with exit code $exit. $END_IT",
         )
     }
 
-    override fun signOut(id: String) {
-        if (!hasSignedIn(id)) return
+    override fun signOut(id: String): Boolean {
+        if (!hasSignedIn(id)) return false
         val exit = exitOf(id, SIGN_OUT)
         if (exit != 0) {
             throw SandboxSignInFailed("The sign-out in the agent sandbox $id ended with exit code $exit. $END_IT")
@@ -31,6 +33,7 @@ class CommandSignIn(private val cluster: SandboxCluster, private val actions: Sa
                 "The sign-out in the agent sandbox $id ran, and the credential file is still there. $END_IT",
             )
         }
+        return true
     }
 
     private fun exitOf(id: String, command: String): Int {

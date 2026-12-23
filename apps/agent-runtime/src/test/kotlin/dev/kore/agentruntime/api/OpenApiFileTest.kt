@@ -62,7 +62,9 @@ class OpenApiFileTest {
 
     @Test
     fun `the view says that signInEnd can be null, as an unmarked agent sandbox has none`() {
-        assertEquals(listOf("string", "null"), names(schema("AgentSandbox").path("properties").path("signInEnd").path("type")))
+        val signInEnd = schema("AgentSandbox").path("properties").path("signInEnd")
+
+        assertEquals(listOf("string", "null"), names(signInEnd.path("type")))
     }
 
     @Test

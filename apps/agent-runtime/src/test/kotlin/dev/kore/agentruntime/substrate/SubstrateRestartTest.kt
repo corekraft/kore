@@ -235,7 +235,7 @@ class SubstrateRestartTest {
         assertEquals(SandboxState.ARCHIVING, service.list("factory").single().state)
         assertEquals(
             listOf(
-                "The service cannot read the record of the agent sandbox bad, so it does not end it. " +
+                "The service could not read the record of the agent sandbox bad, so it did not end it. " +
                     "End its session in the account settings. Then restore bad.json in the directory of " +
                     "agent-runtime.substrate.records; the service log names the cause. Only if the file " +
                     "does not parse, delete it and its actor with kubectl-ate.",
@@ -271,7 +271,7 @@ class SubstrateRestartTest {
         val signedIn = object : SignInPort {
             override fun hasSignedIn(id: String) = true
 
-            override fun signOut(id: String) = Unit
+            override fun signOut(id: String) = true
         }
         fun service() = SandboxService(
             cluster(),

@@ -62,7 +62,6 @@ class SandboxService(
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
-    private val signedOut = ConcurrentHashMap.newKeySet<String>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val signInUnchecked = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
@@ -80,6 +79,7 @@ class SandboxService(
         locked(suborgLocks, request.suborg) { startLocked(request, requireStartsOn) }
 
     private fun startLocked(request: SandboxRequest, requireStartsOn: () -> Unit): StartResult {
+        request.requestKey?.let { refuseEnding(request.suborg, it) }
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
@@ -88,6 +88,7 @@ class SandboxService(
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             return StartResult(view(repeated), true)
         }
+        requireStartsOn()
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
         if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
@@ -102,7 +103,6 @@ class SandboxService(
             }
             request.requestKey?.let { refuseEnded(request.suborg, it) }
         }
-        requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)
         val quota = settings.quotaOf(request.suborg)
@@ -132,6 +132,11 @@ class SandboxService(
         }
         asked?.let(waitingMarks::remove)
         return StartResult(view(created), false)
+    }
+
+    private fun refuseEnding(suborg: String, key: String) {
+        val ending = history.pendingEnds()
+        if (keyedIds(suborg, key).any { it in ending }) throw StartEnded()
     }
 
     private fun refuseEnded(suborg: String, key: String) {
@@ -305,9 +310,14 @@ class SandboxService(
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) {
             refuseFaulted(id)
-            acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
+            acting(id) { SandboxActionUnavailable(NO_COMMANDS) }.also { countAsWork(id) }
         }
         val result = actions.run(id, command)
+        countAsWork(id)
+        return result
+    }
+
+    private fun countAsWork(id: String) {
         try {
             touch(id)
         } catch (failed: SandboxActionFailed) {
@@ -315,13 +325,12 @@ class SandboxService(
         } catch (gone: SandboxNotFound) {
             timeNotStored(id, gone)
         }
-        return result
     }
 
     private fun timeNotStored(id: String, failed: RuntimeException) {
         log.warn(
-            "The command ran in the agent sandbox {}, and its time of use is not stored. Its idle end counts " +
-                "from the command before it: {}",
+            "A command in the agent sandbox {}: its time of use is not stored. Its idle end counts from an " +
+                "earlier command: {}",
             id,
             withoutOutput(failed),
         )
@@ -343,6 +352,8 @@ class SandboxService(
     internal fun startedSuborgs(): Set<String> = suborgLocks.keys + cluster.suborgs()
 
     internal fun runEnded(id: String): Boolean = cluster.runEnded(id)
+
+    internal fun endIsPending(id: String): Boolean = id in history.pendingEnds()
 
     internal fun hasSignedIn(id: String): Boolean = mayHaveSignedIn(id)
 
@@ -378,7 +389,7 @@ class SandboxService(
     private fun signOutAgain(record: SandboxRecord) {
         val id = record.spec.id
         signOut(record)
-        history.signOutResult(id, id in signedOut, id in signInUnchecked)
+        history.signOutResult(id, history.wasSignedOut(id), id in signInUnchecked, id in signOutFailed)
     }
 
     internal fun endLost(suborg: String) = locked(suborgLocks, suborg) {
@@ -477,9 +488,10 @@ class SandboxService(
         val id = spec.id
         signOut(record)
         revokeOrKeep(record)
-        val signed = id in signedOut
+        val signed = history.wasSignedOut(id)
         val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), signed, reason)
-        history.ending(PendingEnd(ended, spec.requestKey, null))
+        val lastEnd = LastEnd.NO_ADAPTER_UNREAD.takeIf { noArchive && reason == EndReason.LOST }
+        history.ending(PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed))
         cluster.delete(id)
         history.finishEnd(id)
         kept.remove(id)
@@ -540,10 +552,16 @@ class SandboxService(
         val read = unarchivable && readLastResults(id)
         val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
         if (record.spec.signIn) signOut(record)
-        val archiving = keep(record) {
+        val change = { it: SandboxRecord ->
             it.copy(state = state, endedBy = if (record.state == SandboxState.HELD) cause else it.endedBy)
         }
-        cluster.setState(id, state, record.holder)
+        val archiving = try {
+            keep(record, change).also { cluster.setState(id, state, record.holder) }
+        } catch (failed: SandboxActionFailed) {
+            if (!unarchivable) throw failed
+            log.warn("The agent sandbox {} ends although its state is not stored: {}", id, failed.withoutOutput)
+            change(record)
+        }
         if (unarchivable) {
             revokeOrKeep(record)
             return delete(record, archiving, null, if (read) LastEnd.NO_ADAPTER else LastEnd.NO_ADAPTER_UNREAD)
@@ -620,8 +638,9 @@ class SandboxService(
         val id = record.spec.id
         if (record.spec.signIn) {
             val spec = record.spec
-            val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
-            history.ending(PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked))
+            val signed = history.wasSignedOut(id)
+            val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), signed)
+            history.ending(PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed))
         }
         cluster.delete(id)
         history.finishEnd(id)
@@ -639,19 +658,23 @@ class SandboxService(
         val id = record.spec.id
         val signIn = signInMade(id)
         try {
-            signIns.signOut(id)
-            signedOut += id
+            if (signIns.signOut(id)) {
+                history.provenSignOut(id, true)
+            } else if (signIn == true && !history.wasSignedOut(id)) {
+                throw SandboxSignInFailed(
+                    "The credential file of the agent sandbox $id is gone after a sign-in, so no sign-out ran. " +
+                        "End its session in the account settings.",
+                )
+            }
+            signOutFailed -= id
             signInUnchecked -= id
-            if (signIn != false) {
-                tell(record, NoticeKind.SignedOut)
-            }
+            if (history.wasSignedOut(id)) tell(record, NoticeKind.SignedOut)
         } catch (failed: RuntimeException) {
-            signedOut -= id
+            history.provenSignOut(id, false)
+            signOutFailed += id
             log.warn("The sign-out of the agent sandbox {} failed: {}", id, withoutOutput(failed))
-            if (signIn == null) signInUnchecked += id
-            if (signOutFailed.add(id)) {
-                tell(record, if (signIn == null) NoticeKind.SignInUnchecked else NoticeKind.SignOutFailed)
-            }
+            if (signIn == null) signInUnchecked += id else signInUnchecked -= id
+            tell(record, if (signIn == null) NoticeKind.SignInUnchecked else NoticeKind.SignOutFailed)
         }
     }
 

@@ -43,9 +43,10 @@ class NoArchiveAdapterTest {
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String) = signedIn
 
-        override fun signOut(id: String) {
+        override fun signOut(id: String): Boolean {
             done += "sign out"
             check(!signOutFails) { "no answer" }
+            return signedIn
         }
     }
 

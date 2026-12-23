@@ -62,8 +62,9 @@ class SubstrateSignInTest {
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String) = true
 
-        override fun signOut(id: String) {
+        override fun signOut(id: String): Boolean {
             signedOut += id
+            return true
         }
     }
     private val marked = SandboxRequest(

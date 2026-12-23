@@ -3,13 +3,13 @@ package dev.kore.agentruntime.sandbox
 interface SignInPort {
     fun hasSignedIn(id: String): Boolean
 
-    fun signOut(id: String)
+    fun signOut(id: String): Boolean
 }
 
 object NoSignIn : SignInPort {
     override fun hasSignedIn(id: String): Boolean = false
 
-    override fun signOut(id: String): Unit = throw NoSignOutAdapter()
+    override fun signOut(id: String): Boolean = throw NoSignOutAdapter()
 }
 
 class NoSignOutAdapter : IllegalStateException(

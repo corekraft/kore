@@ -65,7 +65,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: an earlier start with this Idempotency-Key left a stop that is not done. Send the stop of the agent sandbox again, then repeat the start. REQUEST_KEY_CONFLICT: the first start with this Idempotency-Key has another value of signIn, or its marked agent sandbox has ended before a restart, and nothing is created. Send a new Idempotency-Key.",
+            "description": "SANDBOX_NOT_HELD: an earlier start with this Idempotency-Key left a stop that is not done. Send the stop of the agent sandbox again, then repeat the start. REQUEST_KEY_CONFLICT: the first start with this Idempotency-Key has another value of signIn, or its marked agent sandbox has ended, and nothing is created. Send a new Idempotency-Key.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -119,7 +119,7 @@
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
         "responses": {
           "200": {
-            "description": "The agent sandbox in the state GONE, after its archive is confirmed.",
+            "description": "The agent sandbox in the state GONE, after its archive is confirmed. A marked agent sandbox also ends with no confirmed archive: while no archive adapter is set, and at its last end.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
           },
           "401": {
@@ -131,7 +131,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "ARCHIVE_NOT_CONFIRMED: the archive failed, and the agent sandbox stays. Fix the archive and send the request again. WORKER_NOT_REVOKED: Identity did not revoke the worker identity, and the agent sandbox stays. Send the request again.",
+            "description": "ARCHIVE_NOT_CONFIRMED: the archive failed, and the agent sandbox stays. Fix the archive and send the request again. WORKER_NOT_REVOKED: Identity did not revoke the worker identity, and an agent sandbox with no mark stays. Send the request again. A marked one is deleted all the same.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -368,7 +368,7 @@
             "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start."
           },
           "signInEnd": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "Set for a marked agent sandbox: the last possible end, date and time, and the act of the owner."
           },
           "archiveNote": {

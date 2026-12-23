@@ -86,7 +86,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> {
-        log.warn("The sandbox cluster did not do a call", error)
+        log.warn("The sandbox cluster did not do a call: {}", error.withoutOutput)
         if (error.mayHaveRun) {
             val unsure = SandboxActionFailed(MAY_HAVE_RUN)
             return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", unsure, emptyMap(), retry = false)

@@ -55,6 +55,7 @@ class ExpirySweeper(
     private fun sweep(record: SandboxRecord, defects: MutableList<RuntimeException>): ArchiveNotConfirmed? = try {
         val id = record.spec.id
         when {
+            record.state == SandboxState.HELD && service.endIsPending(id) -> Unit
             record.spec.signIn && service.endFaulted(record.spec.suborg, id) -> Unit
             mustStop(record) -> service.stop(id)
             due(record) -> service.expire(id) { due(it) }

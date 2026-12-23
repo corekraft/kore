@@ -152,13 +152,14 @@ class SignInEndRulesTest {
             return signedIn
         }
 
-        override fun signOut(id: String) {
+        override fun signOut(id: String): Boolean {
             done += "sign out $id"
             if (stopsInSignOut) {
                 signedIn = false
                 throw Error("the service stops here")
             }
             check(!signOutFails) { "no answer" }
+            return signedIn
         }
     }
 
