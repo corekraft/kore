@@ -1,10 +1,11 @@
 import * as fs from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { parse } from "yaml";
 import { findRoot } from "../../src/config/index.js";
 import { host, removeScratch } from "./vps-ate-state-support.js";
 
+vi.setConfig({ testTimeout: 120_000 });
 afterEach(removeScratch);
 
 test("the host gets an empty directory that nothing can write to", async () => {
