@@ -1057,7 +1057,7 @@ test("the Knowledge base step keeps the exit code of a GitHub failure that is no
   }
 });
 
-test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json or a path under apps/", () => {
+test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json, a path under apps/ or a path under infra/", () => {
   const match = integration().match(/kore_paths='([^']+)'/);
   assert.ok(match, "integration.yml has no kore_paths path filter");
   const filter = new RegExp(match[1]);
@@ -1069,12 +1069,12 @@ test("the kore integration job runs in the PR integration run when a PR changes 
     "tools/kore/package-lock.json",
     "apps/undercurrent/README.md",
     "apps/flagger/build.gradle.kts",
+    "infra/services/package.json",
   ]) {
     assert.match(path, filter, path);
   }
   for (const path of [
     "docs/README.md",
-    "infra/services/package.json",
     "tools/harness/README.md",
     "docs/not-a-package-lock.json",
     "docs/package-lock.json.md",
