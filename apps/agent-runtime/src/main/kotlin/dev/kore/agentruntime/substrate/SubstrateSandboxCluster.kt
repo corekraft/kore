@@ -2,8 +2,8 @@ package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
-import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.NO_TERMINALS
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
@@ -59,6 +59,9 @@ class SubstrateSandboxCluster(
     override fun resume(id: String) = change("resume", "start the actor", id)
 
     override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
+
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+        channel.terminal(actorOf(id), name, key, rows, cols)
 
     private fun change(verb: String, action: String, id: String) {
         val name = actorOf(id)
