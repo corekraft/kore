@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.api.ApiErrors
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -15,7 +16,10 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.function.ThrowingSupplier
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 private class FakeRouter(private val incoming: InputStream) : Socket() {
     constructor(answer: String) : this(ByteArrayInputStream(answer.toByteArray()))
@@ -41,6 +45,7 @@ private class FakeRouter(private val incoming: InputStream) : Socket() {
 private fun answer(status: String, body: String, extra: String = "") =
     "HTTP/1.1 $status\r\n${extra}content-length: ${body.length}\r\n\r\n$body"
 
+@ExtendWith(OutputCaptureExtension::class)
 class RouterChannelTest {
     private lateinit var router: FakeRouter
 
@@ -212,13 +217,28 @@ class RouterChannelTest {
     }
 
     @Test
-    fun `a router that refuses the websocket gives its reason, and the call is not sent again`() {
+    fun `a router that refuses the websocket is named with its status, and the call is not sent again`() {
         val channel = channel(answer("403 Forbidden", "agent-runtime may not reach this actor"))
 
         val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", "dGhlIHNhbXBsZSBub25jZQ==", 24, 80) }
 
         assertTrue(router.closed && !failed.retry && !failed.mayHaveRun, failed.message)
-        assertTrue("agent-runtime may not reach this actor" in failed.message.orEmpty(), failed.message)
+        assertTrue("403" in failed.message.orEmpty() && "sandbox-7" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
+    fun `the reason of a refused terminal is in no error, log line or response of the service`(output: CapturedOutput) {
+        val marker = "made-up-output-marker"
+        val channel = channel(answer("403 Forbidden", "no access $marker"))
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            channel.terminal("sandbox-7", "main", "dGhlIHNhbXBsZSBub25jZQ==", 24, 80)
+        }
+        val response = ApiErrors().actionFailed(failed).body.toString()
+
+        assertFalse(marker in failed.stackTraceToString() || marker in response, failed.message)
+        assertTrue("atenet-router answered 403" in output.all, output.all)
+        assertFalse(marker in output.all, output.all)
     }
 
     @Test
