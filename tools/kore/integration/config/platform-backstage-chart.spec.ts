@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import {
   approvedImageList,
+  backstageStartupProbeFlag,
   enabledComponents,
   findRoot,
   loadRepository,
@@ -267,8 +268,30 @@ test("each Backstage container names the numeric uid of its image's user, so the
   assert.deepEqual(uids, { proxy: "65532", backstage: "65532" });
 });
 
-test("a Backstage whose start never answers ready is restarted by the kubelet, and a healthy start gets five minutes to answer first", async () => {
+async function renderWithStartupProbe(environment: string): Promise<string> {
+  const base = await withFlagOff(environment);
+  return renderWith({
+    ...base,
+    environment: {
+      ...base.environment,
+      features: {
+        ...base.environment.features,
+        [backstageStartupProbeFlag]: true,
+      },
+    },
+  });
+}
+
+test("with backstage-startup-probe off the Backstage container has no startup probe, so its render stays as it was", async () => {
   const deployment = document(await render("local"), "Deployment");
+  assert.equal(deployment.includes("startupProbe"), false);
+});
+
+test("a Backstage whose start never answers ready is restarted by the kubelet, and a healthy start gets five minutes to answer first", async () => {
+  const deployment = document(
+    await renderWithStartupProbe("local"),
+    "Deployment",
+  );
   const containers =
     deployment.split(/^ {6}containers:$/m)[1]?.split(/^ {6}\S/m)[0] ?? "";
   const backstage =
