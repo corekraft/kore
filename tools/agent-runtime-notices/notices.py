@@ -35,6 +35,10 @@ class StateDamaged(Exception):
     pass
 
 
+class StateUnwritable(Exception):
+    pass
+
+
 def _named(name):
     return name if NAME.fullmatch(name) else "with a name that is not valid"
 
@@ -62,6 +66,7 @@ class Watcher:
 
     def check(self):
         state = self._load()
+        self._save(state)
         now = self.clock()
         failed = self._send_again(state)
         try:
@@ -206,10 +211,15 @@ class Watcher:
 
     def _store(self, path, content):
         partial = f"{path}.partial"
-        descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as written:
-            json.dump(content, written)
-        os.replace(partial, path)
+        try:
+            descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as written:
+                json.dump(content, written)
+            os.replace(partial, path)
+        except OSError as failure:
+            raise StateUnwritable(
+                f"Cannot write {path}: {failure.strerror}. Make its directory writable, then run this again."
+            ) from failure
 
 
 def _command(run, command, *arguments):
@@ -257,11 +267,17 @@ def main(argv, run=subprocess.run):
     options = parser.parse_args(argv)
     if not options.watchdog and not (options.list and options.inbox):
         parser.error("Give --list and --inbox, or give --watchdog.")
+    commands = [("--list", options.list), *(("--send", command) for command in options.send or [])]
+    for option, command in commands:
+        try:
+            shlex.split(command or "")
+        except ValueError as failure:
+            parser.error(f"The command of {option} cannot be split: {failure}. Close each quote, then run this again.")
     watcher = _watcher(options, run)
     while True:
         try:
             failed = watcher.watch() if options.watchdog else watcher.check()
-        except (InboxFailed, StateDamaged) as failure:
+        except (InboxFailed, StateDamaged, StateUnwritable) as failure:
             print(failure, file=sys.stderr)
             return 1
         for one in failed:

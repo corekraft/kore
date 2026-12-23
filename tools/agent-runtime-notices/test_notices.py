@@ -338,6 +338,29 @@ class CommandLineTest(unittest.TestCase):
         self.assertIn("Move it aside", errors.getvalue())
         self.assertIn("end the session of each marked agent sandbox that the list no longer holds", errors.getvalue())
 
+    def test_a_state_file_that_cannot_be_written_ends_with_the_fix_before_the_inbox_gets_a_line(self):
+        state = os.path.join(os.path.dirname(self.state), "missing", "state.json")
+        errors = io.StringIO()
+
+        with contextlib.redirect_stderr(errors):
+            status = notices.main(["--list", "list-it", "--inbox", self.inbox, "--state", state], run=self.run_command)
+
+        self.assertEqual(1, status)
+        self.assertIn(f"Cannot write {state}", errors.getvalue())
+        self.assertIn("Make its directory writable, then run this again.", errors.getvalue())
+        self.assertFalse(os.path.exists(self.inbox))
+
+    def test_a_command_with_a_quote_that_is_not_closed_is_refused_and_names_its_option(self):
+        for option, commands in [("--list", ["--list", "list-it '"]), ("--send", ["--list", "l", "--send", 'tell "x'])]:
+            errors = io.StringIO()
+
+            with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit):
+                notices.main([*commands, "--inbox", self.inbox, "--state", self.state], run=self.run_command)
+
+            self.assertIn(f"The command of {option} cannot be split", errors.getvalue())
+            self.assertIn("Close each quote, then run this again.", errors.getvalue())
+        self.assertEqual([], self.ran)
+
 
 if __name__ == "__main__":
     unittest.main()
