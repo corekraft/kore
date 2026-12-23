@@ -185,7 +185,7 @@ describe("a run that cannot be read cleanly", () => {
 
     expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
     expect(reader.stderr.join("")).toContain(
-      "gh could not read the log of run 6: not signed in.",
+      "gh could not read the log of the run https://github.com/corekraft/kore/actions/runs/6: not signed in.",
     );
   });
 });
