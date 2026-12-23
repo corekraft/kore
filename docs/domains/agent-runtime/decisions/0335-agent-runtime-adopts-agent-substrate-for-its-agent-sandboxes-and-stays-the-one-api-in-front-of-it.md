@@ -183,7 +183,12 @@ must go. This is an exception to the rule Archive first, and the sweep logs an
 alarm.
 
 The sweep also deletes a marked agent sandbox that crashed. Its files are
-already gone, so there is nothing to archive.
+already gone, so there is nothing to archive. A marked agent sandbox that has no
+actor also ends with no new archive.
+
+These ends refine the section "When a marked agent sandbox ends" of the record
+about the sign-in. That record asks for an archive before each delete but the one
+at 7 days.
 
 In both cases the owner gets a notice. It says that the service deletes the
 agent sandbox with no archive, and that the owner must end the session. The work
@@ -211,6 +216,7 @@ The rules are in
 - With no sign-in, it ends 24 hours after its start.
 
 The service does not see a model call yet, so only a command counts as work.
+This refines the first end rule of that record, which also counts a model call.
 
 A worker identity ends at most 24 hours after the service asks for it. The record
 [A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)

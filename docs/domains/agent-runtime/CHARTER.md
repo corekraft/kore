@@ -82,8 +82,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   - Substrate suspends it or has suspended it. The service deletes it at once
     with no archive, because the copy of its memory must go.
 
-  A marked agent sandbox that crashed has no files left to archive. The service
-  deletes it at the next sweep.
+  A marked agent sandbox that crashed, or whose actor is gone, has no files left
+  to archive. The service ends it at the next sweep.
 - **No agent sandbox sees another** unless a grant names it.
 - **No downtime.** A change to the agent runtime or its node stops no running
   lane.

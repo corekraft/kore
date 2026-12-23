@@ -288,10 +288,21 @@ class SandboxService(
         val result = actions.run(id, command)
         try {
             touch(id)
-        } catch (failed: RuntimeException) {
-            log.warn("The command ran in the agent sandbox {}, and its time of use is not stored.", id, failed)
+        } catch (failed: SandboxActionFailed) {
+            timeNotStored(id, failed)
+        } catch (gone: SandboxNotFound) {
+            timeNotStored(id, gone)
         }
         return result
+    }
+
+    private fun timeNotStored(id: String, failed: RuntimeException) {
+        log.warn(
+            "The command ran in the agent sandbox {}, and its time of use is not stored. Its idle end counts " +
+                "from the command before it.",
+            id,
+            failed,
+        )
     }
 
     private fun acting(
