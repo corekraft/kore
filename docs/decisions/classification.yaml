@@ -1452,4 +1452,14 @@
       "home": "agent-runtime",
       "why": "Records the signing keys that Agent Substrate holds in the cluster, which only the agent runtime uses.",
     },
+  "0361":
+    {
+      "home": "agent-runtime",
+      "why": "Records the keys of the object store that only Agent Substrate of the agent runtime uses.",
+    },
+  "0362":
+    {
+      "home": "agent-runtime",
+      "why": "Records the GitHub App key that only the agent-runtime service uses.",
+    },
 }
