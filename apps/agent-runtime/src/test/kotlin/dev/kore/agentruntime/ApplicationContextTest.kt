@@ -24,6 +24,11 @@ class ApplicationContextTest {
     }
 
     @Test
+    fun `the service as it ships starts no unmarked agent sandbox`() {
+        assertFalse(context.getBean(AgentRuntimeSettings::class.java).unmarkedStartEnabled)
+    }
+
+    @Test
     fun `the service as it ships suspends no agent sandbox`() {
         assertFalse(context.getBean(AgentRuntimeSettings::class.java).suspendEnabled)
     }

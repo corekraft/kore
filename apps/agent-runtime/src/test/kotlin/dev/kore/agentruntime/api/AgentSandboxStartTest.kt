@@ -40,7 +40,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 
-private fun settings(suspendEnabled: Boolean) = AgentRuntimeSettings(
+private fun settings(suspendEnabled: Boolean, unmarkedStartEnabled: Boolean) = AgentRuntimeSettings(
     sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(2, 4), AgentRuntimeSettings.Dimensions(4, 8)),
     warmPool = 0,
     quotas = mapOf("factory" to 5, "full" to 0),
@@ -50,6 +50,7 @@ private fun settings(suspendEnabled: Boolean) = AgentRuntimeSettings(
     kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/tmp/token-file"),
     pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
     suspendEnabled = suspendEnabled,
+    unmarkedStartEnabled = unmarkedStartEnabled,
 )
 
 class Api(val mvc: MockMvc, val service: SandboxService)
@@ -63,13 +64,14 @@ fun withApi(
     cluster: SandboxCluster = FakeSandboxCluster(),
     clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
     suspendEnabled: Boolean = false,
+    unmarkedStartEnabled: Boolean = true,
     check: Api.() -> Unit,
 ) {
     var issued = 0
     val ids = object : SandboxIds {
         override fun next() = "sbx-${++issued}"
     }
-    val configured = settings(suspendEnabled)
+    val configured = settings(suspendEnabled, unmarkedStartEnabled)
     val service = SandboxService(cluster, configured, clock, ids, archive, admission = admission, identity = identity)
     WebApplicationContextRunner()
         .withConfiguration(
@@ -80,6 +82,7 @@ fun withApi(
             ),
         )
         .withBean(SandboxService::class.java, Supplier { service })
+        .withBean(AgentRuntimeSettings::class.java, Supplier { configured })
         .withBean(CallerResolver::class.java, Supplier { CallerResolver { caller } })
         .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
@@ -106,6 +109,21 @@ fun ResultActions.refuses(status: Int, code: String, message: String, retry: Boo
 
 @ExtendWith(OutputCaptureExtension::class)
 class AgentSandboxStartTest {
+    @Test
+    fun `with unmarked starts off, only a start with signIn true makes an agent sandbox`() =
+        withApi(unmarkedStartEnabled = false) {
+            start().refuses(
+                422,
+                "ACTION_NOT_AVAILABLE",
+                "blocked: this service starts no unmarked agent sandbox, because it cannot yet refuse a late " +
+                    "repeat of a command. It takes only a start with signIn true, for the sign-in of the owner, " +
+                    "until the setting agent-runtime.unmarked-start-enabled is true.",
+            )
+            start(startBody().dropLast(1) + ""","signIn":true}""").andExpect(status().isCreated)
+
+            assertEquals(listOf("sbx-1"), service.list("factory").map { it.id })
+        }
+
     @Test
     fun `a start that the cluster does not do answers 502 with a next step for the caller`(output: CapturedOutput) {
         withApi(cluster = failing(retry = true)) {
