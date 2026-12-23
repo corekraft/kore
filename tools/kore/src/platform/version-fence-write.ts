@@ -53,7 +53,8 @@ export async function writeVersionRecord(
       `the commit ${input.commit} is not a full commit id, so the version record cannot hold it. Pass the 40-character commit that git rev-parse HEAD prints, then rerun platform up.`,
     );
   }
-  const next = fencedOverlays.includes(repository.environment.name)
+  const fenced = fencedOverlays.includes(repository.environment.name);
+  const next = fenced
     ? nextRecordFromStart(repository, runner)
     : await nextRecordAsOnMain(repository, runner);
   const data = {
@@ -86,11 +87,12 @@ export async function writeVersionRecord(
             data,
           }),
         ];
-  await sendWrite(repository, runner, [
-    ...scope,
-    ...verb,
-    `--request-timeout=${WRITE_BOUND}`,
-  ]);
+  await sendWrite(
+    repository,
+    runner,
+    [...scope, ...verb, `--request-timeout=${WRITE_BOUND}`],
+    fenced,
+  );
   return undefined;
 }
 
@@ -206,6 +208,7 @@ async function sendWrite(
   repository: Repository,
   runner: Runner,
   args: readonly string[],
+  fenced: boolean,
 ): Promise<void> {
   try {
     await runner.run("kubectl", args, { capture: true });
@@ -213,9 +216,11 @@ async function sendWrite(
     if (
       error instanceof CommandError &&
       (movedLine.test(error.result.stderr) ||
-        error.result.stderr.includes(missingRecordLine))
+        (fenced && error.result.stderr.includes(missingRecordLine)))
     ) {
-      throw new Error(movedMessage(repository));
+      throw new Error(
+        fenced ? movedMessage(repository) : raceMessage(repository),
+      );
     }
     if (timedOut(error)) {
       throw new Error(
@@ -226,6 +231,10 @@ async function sendWrite(
       `the write of the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} failed: ${errorMessage(error)}. ${mayExistLine(repository)}`,
     );
   }
+}
+
+function raceMessage(repository: Repository): string {
+  return `the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} is not written: another run wrote first. This run refuses to overwrite it. Rerun platform up to read the record that the other run wrote.`;
 }
 
 function movedMessage(repository: Repository): string {
