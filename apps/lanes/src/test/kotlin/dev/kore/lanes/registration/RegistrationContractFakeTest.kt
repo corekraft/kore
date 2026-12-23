@@ -73,6 +73,35 @@ class RegistrationContractFakeTest {
     }
 
     @Test
+    fun `refuses a key set port that is not a number, naming the variable and the value`() {
+        assertThatThrownBy { RegistrationTarget.keySetPortOf(mapOf(RegistrationTarget.KEY_SET_PORT_VARIABLE to "eighty")) }
+            .hasMessageContaining(RegistrationTarget.KEY_SET_PORT_VARIABLE)
+            .hasMessageContaining("eighty")
+    }
+
+    @Test
+    fun `fails and names the station delivering when the registration API changes its count`() {
+        RegistrationKeys().use { keys ->
+            FakeRegistrationApi(FakeMode.CHANGES_A_STATION).use { api ->
+                assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
+                    .hasMessageContaining("delivering")
+            }
+        }
+    }
+
+    @Test
+    fun `prints the subject of the token in the settings for the operator`() {
+        RegistrationKeys().use { keys ->
+            assertThat(keys.settingsForOperator()).contains("sub: lanes")
+        }
+    }
+
+    @Test
+    fun `tells the operator to run with info, which shows the settings the test prints`() {
+        assertThat(RegistrationTarget.skipMessage()).contains("--info")
+    }
+
+    @Test
     fun `treats a blank base address as no base address`() {
         assertThat(RegistrationTarget.baseAddressOf(mapOf(RegistrationTarget.VARIABLE to "  "))).isNull()
     }

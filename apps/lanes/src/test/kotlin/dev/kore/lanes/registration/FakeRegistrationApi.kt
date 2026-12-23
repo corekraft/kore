@@ -6,7 +6,7 @@ import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.databind.json.JsonMapper
 
-enum class FakeMode { STORES_WHAT_IT_GETS, DROPS_SPEND_CENTS, LOSES_THE_SUBJECT, REJECTS_EVERY_TOKEN }
+enum class FakeMode { STORES_WHAT_IT_GETS, DROPS_SPEND_CENTS, LOSES_THE_SUBJECT, REJECTS_EVERY_TOKEN, CHANGES_A_STATION }
 
 class FakeRegistrationApi(private val mode: FakeMode) : AutoCloseable {
     private val mapper = JsonMapper.builder().build()
@@ -52,12 +52,20 @@ class FakeRegistrationApi(private val mode: FakeMode) : AutoCloseable {
     private fun storedBodyOf(body: String): String =
         when (mode) {
             FakeMode.DROPS_SPEND_CENTS -> withoutSpendCents(body)
+            FakeMode.CHANGES_A_STATION -> withDeliveringPlusOne(body)
             else -> body
         }
 
     private fun withoutSpendCents(body: String): String {
         val root = mapper.readTree(body) as ObjectNode
         (root.get("requests") as ArrayNode).forEach { (it as ObjectNode).remove("spendCents") }
+        return mapper.writeValueAsString(root)
+    }
+
+    private fun withDeliveringPlusOne(body: String): String {
+        val root = mapper.readTree(body) as ObjectNode
+        val stations = root.get("stations") as ObjectNode
+        stations.put("delivering", stations.get("delivering").asInt() + 1)
         return mapper.writeValueAsString(root)
     }
 

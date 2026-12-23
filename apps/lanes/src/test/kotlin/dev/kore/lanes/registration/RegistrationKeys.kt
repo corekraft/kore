@@ -40,7 +40,7 @@ class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : Au
             JWTClaimsSet.Builder()
                 .issuer(issuer)
                 .audience(audience)
-                .subject("lanes")
+                .subject(SUBJECT)
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plusSeconds(TOKEN_SECONDS)))
                 .build()
@@ -54,12 +54,14 @@ class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : Au
             "  issuer: $issuer\n" +
             "  key set address: $keySetAddress\n" +
             "  audience: $AUDIENCE\n" +
+            "  sub: $SUBJECT\n" +
             "The key set is served only while this run lasts, and its key changes on every run."
 
     override fun close() = server.stop(0)
 
     companion object {
         const val AUDIENCE = "undercurrent-registration"
+        const val SUBJECT = "lanes"
         private const val KEY_SET_PATH = "/.well-known/jwks.json"
         private const val TOKEN_SECONDS = 300L
     }
