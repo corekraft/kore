@@ -203,7 +203,7 @@ test.each(["10.42.0.1", "192.168.1.250", "203.0.113.7", "255.255.255.255"])(
 test.each(["port", "ports", "anyHost"])(
   "refuses the setting egress.%s, because the gateway passes on only port 443 to listed names",
   async (setting) => {
-    await expect(rendered(["--set", `egress.${setting}=8443`])).rejects.toThrow(
+    await expect(rendered(["--set", `egress.${setting}=8080`])).rejects.toThrow(
       `egress.${setting} is not a setting. Set egress.hosts or egress.nodeRanges. The gateway passes on only port 443.`,
     );
   },
@@ -279,7 +279,7 @@ test.each([
   "API.anthropic.com",
   "api.anthropic.com.",
   "api.anthropic.com:443",
-  "api.anthropic.com:8443",
+  "api.anthropic.com:8080",
 ])("refuses %j in egress.hosts, and says what to write", async (host) => {
   await expect(rendered(hostList(["claude.ai", host]))).rejects.toThrow(
     `egress.hosts holds "${host}". Write one full host name in lower case, such as api.example.com: no wildcard, no IP address, no port and no dot at the end.`,
