@@ -31,8 +31,8 @@ secrets, not application secrets, and they never go into git.
 is the store of the principle.
 
 Owner-main ruled that the rules for copies, rotation and end of these keys
-follow the rules of the signing keys. That record arrives with the pull request
-[docs(agent-runtime): record the exception for the Substrate signing keys that a Job makes in kore-nonprod](https://github.com/corekraft/kore/pull/8542).
+follow the rules of the signing keys. That record is
+[The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
 ## Decision
 
