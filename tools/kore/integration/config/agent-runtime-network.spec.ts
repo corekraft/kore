@@ -23,6 +23,8 @@ interface NetworkPolicy {
   };
 }
 
+const mesh = 15008;
+
 function inCluster(
   namespace: string,
   labels: Record<string, string>,
@@ -51,15 +53,16 @@ const dnsRule: EgressRule = {
 
 const serviceRules: EgressRule[] = [
   dnsRule,
-  inCluster("keycloak", { app: "keycloak" }, 8080),
+  inCluster("keycloak", { app: "keycloak" }, 8080, mesh),
   inCluster(
     "observability",
     { "app.kubernetes.io/name": "opentelemetry-collector" },
     4317,
     4318,
+    mesh,
   ),
-  inCluster("ate-system", { app: "ate-api-server" }, 443),
-  inCluster("ate-system", { app: "atenet-router" }, 8443),
+  inCluster("ate-system", { app: "ate-api-server" }, 443, mesh),
+  inCluster("ate-system", { app: "atenet-router" }, 8443, mesh),
 ];
 
 async function policies(...args: string[]): Promise<NetworkPolicy[]> {
@@ -97,14 +100,21 @@ test("the chart renders a NetworkPolicy for the pod of the service, for ingress 
   expect(rendered.spec.policyTypes).toEqual(["Ingress", "Egress"]);
 });
 
-test("the service takes traffic from the internal gateway only", async () => {
+test("the service takes calls from the internal gateway only, and the health probes of its node", async () => {
   const gateway = inCluster(
     "kore-system",
     { "gateway.networking.k8s.io/gateway-name": "kore-gateway" },
     8080,
+    mesh,
   );
   const { spec } = await policy();
-  expect(spec.ingress).toEqual([{ from: gateway.to, ports: gateway.ports }]);
+  expect(spec.ingress).toEqual([
+    { from: gateway.to, ports: gateway.ports },
+    {
+      from: [{ ipBlock: { cidr: "169.254.7.127/32" } }],
+      ports: [{ protocol: "TCP", port: 8080 }],
+    },
+  ]);
 });
 
 test("by default the service sends traffic to DNS, the Keycloak keys, telemetry, the Substrate API and atenet-router only", async () => {
