@@ -4,12 +4,15 @@ export const PATTERNS = [
   "dark-launched",
   "branch-by-abstraction",
   "expand-contract",
-  "staged-release",
 ] as const;
 export const NONE = "none";
 export const ACTIVATION = "activation";
+export const STAGED_RELEASE = "staged-release";
 export type Pattern =
-  (typeof PATTERNS)[number] | typeof NONE | typeof ACTIVATION;
+  | (typeof PATTERNS)[number]
+  | typeof NONE
+  | typeof ACTIVATION
+  | typeof STAGED_RELEASE;
 
 export type Declaration =
   | {
@@ -60,7 +63,9 @@ function lines(body: string, field: keyof typeof FIELDS): string[] {
 }
 
 const isPattern = (value: string): value is Pattern =>
-  [...PATTERNS, NONE, ACTIVATION].some((pattern) => pattern === value);
+  [...PATTERNS, NONE, ACTIVATION, STAGED_RELEASE].some(
+    (pattern) => pattern === value,
+  );
 
 const unknownNone = `Unknown safety pattern "${NONE}". ${FIX}`;
 const unknownActivation = `Unknown safety pattern "${ACTIVATION}". ${FIX}`;
@@ -71,6 +76,20 @@ export function gateActivation(
 ): Declaration {
   return declaration.ok && declaration.pattern === ACTIVATION && !activationOn
     ? { ok: false, reason: unknownActivation }
+    : declaration;
+}
+
+export const STAGED_RELEASE_OFF =
+  "The staged-release pattern is off: the judge-staged-release flag is off in the local overlay, so the judge refuses it. Declare a pattern that fits the diff. The flag turns on only through `harness flag activate`, never by a hand edit of the overlay.";
+
+export function gateStagedRelease(
+  declaration: Declaration,
+  stagedReleaseOn: boolean,
+): Declaration {
+  return declaration.ok &&
+    declaration.pattern === STAGED_RELEASE &&
+    !stagedReleaseOn
+    ? { ok: false, reason: STAGED_RELEASE_OFF }
     : declaration;
 }
 
@@ -125,18 +144,6 @@ export function gateNone(
 ): Declaration {
   return declaration.ok && declaration.pattern === NONE && !noneOn
     ? { ok: false, reason: unknownNone }
-    : declaration;
-}
-
-const unknownStagedRelease =
-  "The staged-release pattern is off: the judge-staged-release flag is off in the local overlay, so the judge refuses it. Declare a pattern that fits the diff. The flag turns on only through `harness flag activate`, never by a hand edit of the overlay.";
-
-export function gateStagedRelease(
-  declaration: Declaration,
-  flagOn: boolean,
-): Declaration {
-  return declaration.ok && declaration.pattern === "staged-release" && !flagOn
-    ? { ok: false, reason: unknownStagedRelease }
     : declaration;
 }
 

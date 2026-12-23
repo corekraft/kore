@@ -47,15 +47,40 @@ function diffFault(files: readonly ChangedFile[]): string | undefined {
     : undefined;
 }
 
-function bodyFault(body: string, release: string): string | undefined {
-  const renders = lines(body, RENDER_LINE);
-  if (renders.length !== 1 || renders[0] !== "byte-identical") {
+const found = (values: string[]): string =>
+  values.map((value) => `"${value}"`).join(" and ");
+
+function renderFault(renders: string[]): string | undefined {
+  if (renders.length === 1 && renders[0] === "byte-identical") {
+    return undefined;
+  }
+  if (renders.length === 0) {
     return `the body has no prod render that is byte-identical. ${RENDER_FIX}`;
   }
-  const reverts = lines(body, REVERT_LINE);
-  return reverts.length === 1 && reverts[0] === release
-    ? undefined
-    : `the body names no revert. Add the line \`Revert: ${release}\` to the PR body, so the previous release file is the revert.`;
+  if (renders.length === 1) {
+    return `the body's prod render line says "${renders[0]}". Replace that line with \`Prod render: byte-identical\`, once \`kore platform render --offline\` writes the same prod bytes at the merge base and at the head.`;
+  }
+  return `the body has ${renders.length} prod render lines. Keep exactly one \`Prod render: byte-identical\` line, and replace the others. The values found are ${found(renders)}.`;
+}
+
+function revertFault(reverts: string[], release: string): string | undefined {
+  if (reverts.length === 1 && reverts[0] === release) {
+    return undefined;
+  }
+  if (reverts.length === 0) {
+    return `the body names no revert. Add the line \`Revert: ${release}\` to the PR body, so the previous release file is the revert.`;
+  }
+  if (reverts.length === 1) {
+    return `the body's revert line says "${reverts[0]}". Replace that line with \`Revert: ${release}\`, so the previous release file is the revert.`;
+  }
+  return `the body has ${reverts.length} revert lines. Keep exactly one \`Revert: ${release}\` line, and replace the others. The values found are ${found(reverts)}.`;
+}
+
+function bodyFault(body: string, release: string): string | undefined {
+  return (
+    renderFault(lines(body, RENDER_LINE)) ??
+    revertFault(lines(body, REVERT_LINE), release)
+  );
 }
 
 export function stagedReleaseCheck(
