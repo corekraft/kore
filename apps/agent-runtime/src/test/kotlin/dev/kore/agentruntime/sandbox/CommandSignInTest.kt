@@ -11,11 +11,16 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 private const val CHECK = "test -f \"\${CLAUDE_CONFIG_DIR:-\$HOME/.claude}/.credentials.json\""
 private const val SIGN_OUT = "timeout 60 claude auth logout >/dev/null 2>&1"
 
+@ExtendWith(OutputCaptureExtension::class)
 class CommandSignInTest {
     private val sent = mutableListOf<String>()
     private var checkExit = 0
@@ -125,6 +130,19 @@ class CommandSignInTest {
 
         assertEquals(NoSignIn, signInFor(records))
         assertEquals(NoSignIn, signInFor(forgetful))
+    }
+
+    @Test
+    fun `the log names why a sign-out and a check in the sandbox failed`(output: CapturedOutput) {
+        signOutExit = 1
+        val service = service()
+        service.stop(service.started())
+        checkExit = 127
+        service.stop(service.started())
+
+        assertTrue("The sign-out in the agent sandbox 7 ended with exit code 1." in output.out, output.out)
+        val unchecked = "The check for a sign-in in the agent sandbox 7 ended with exit code 127."
+        assertTrue("takes it as made: $unchecked" in output.out, output.out)
     }
 
     private var now = Instant.parse("2026-12-23T08:00:00Z")
