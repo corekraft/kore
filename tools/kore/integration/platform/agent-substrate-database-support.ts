@@ -3,10 +3,12 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseAllDocuments } from "yaml";
 import { findRoot } from "../../src/config/index.js";
+import {
+  certificates,
+  fill,
+  host,
+} from "./agent-substrate-database-certificates-support.js";
 import { run } from "./agent-substrate-store-support.js";
-
-export const host = "postgres.ate-system.svc";
-export const users = ["substrate_owner_user", "substrate_readwrite_user"];
 
 interface Container {
   image: string;
@@ -70,69 +72,6 @@ async function manifests() {
   };
 }
 
-async function openssl(dir: string, ...args: string[]) {
-  await run("openssl", args, { cwd: dir });
-}
-
-async function certificates(dir: string) {
-  const key = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256"];
-  for (const ca of ["ca", "other-ca"]) {
-    await openssl(
-      dir,
-      ...["req", "-x509", ...key, "-nodes", "-subj", `/CN=${ca}`],
-      ...["-days", "1", "-keyout", `${ca}.key`, "-out", `${ca}.pem`],
-    );
-  }
-  await writeFile(join(dir, "san"), `subjectAltName=DNS:${host}\n`);
-  const leaves = [
-    [host, "ca"],
-    ...[...users, "postgres"].map((name) => [name, "ca"]),
-    ["stranger", "other-ca"],
-  ];
-  for (const [name, ca] of leaves as [string, string][]) {
-    const subject = name === "stranger" ? users[1]! : name;
-    await openssl(
-      dir,
-      ...["req", ...key, "-nodes", "-subj", `/CN=${subject}`],
-      ...["-keyout", `${name}.key`, "-out", `${name}.csr`],
-    );
-    await openssl(
-      dir,
-      ...["x509", "-req", "-in", `${name}.csr`, "-days", "1"],
-      ...["-CA", `${ca}.pem`, "-CAkey", `${ca}.key`, "-CAcreateserial"],
-      ...["-extfile", "san", "-out", `${name}.pem`],
-    );
-  }
-}
-
-async function fill(database: { id: string; dir: string }, image: string) {
-  const script = [
-    "set -eu",
-    `cat /in/${host}.pem /in/${host}.key > /server/credential-bundle.pem`,
-    "cp /in/ca.pem /server/trust-bundle.pem",
-    "cp /in/ca.pem /ca/trust-bundle.pem",
-    "chown 0:70 /server/* && chmod 0640 /server/*",
-    `for n in ${[...users, "postgres", "stranger"].join(" ")}; do cat /in/$n.pem /in/$n.key > /clients/$n.pem; done`,
-    "cp /in/ca.pem /clients/ca.pem && chmod 0600 /clients/*",
-    "chown 0:70 /socket && chmod 2775 /socket",
-  ].join("\n");
-  await run("docker", [
-    "run",
-    "--rm",
-    "-v",
-    `${database.dir}:/in:ro`,
-    ...["server", "ca", "clients", "socket"].flatMap((volume) => [
-      "-v",
-      `${database.id}-${volume}:/${volume}`,
-    ]),
-    "--entrypoint",
-    "sh",
-    image,
-    "-c",
-    script,
-  ]);
-}
-
 function sandboxed(container: Container): string[] {
   const { securityContext: own, resources } = container;
   const memory = resources.limits.memory.replace(/Mi$/, "m");
@@ -143,17 +82,18 @@ function sandboxed(container: Container): string[] {
     ...(own.allowPrivilegeEscalation
       ? []
       : ["--security-opt", "no-new-privileges"]),
-    ...["--memory", memory, "--memory-swap", memory],
+    "--memory",
+    memory,
+    "--memory-swap",
+    memory,
     ...(container.env ?? []).flatMap((e) => ["-e", `${e.name}=${e.value}`]),
   ];
 }
 
-export async function startDatabase(
-  id: string,
+async function writeFiles(
   dir: string,
-): Promise<Database> {
-  const { server, reloader, files } = await manifests();
-  await certificates(dir);
+  files: Record<string, Record<string, string>>,
+) {
   for (const [folder, data] of Object.entries(files)) {
     await mkdir(join(dir, folder));
     await chmod(join(dir, folder), 0o755);
@@ -162,36 +102,68 @@ export async function startDatabase(
       await chmod(join(dir, folder, name), 0o644);
     }
   }
-  await fill({ id, dir }, server.image);
   await writeFile(join(dir, "slow.sh"), "sleep 8\n");
   await chmod(join(dir, "slow.sh"), 0o644);
+}
+
+export async function startDatabase(
+  id: string,
+  dir: string,
+): Promise<Database> {
+  const { server, reloader, files } = await manifests();
+  await certificates(dir);
+  await writeFiles(dir, files);
+  await fill({ id, dir }, server.image);
   const shared = [
-    ...["-v", `${dir}/config:/etc/postgresql:ro`],
-    ...["-v", `${id}-server:/run/servicedns.podcert.ate.dev:ro`],
-    ...["-v", `${id}-ca:/run/postgres.podcert.ate.dev:ro`],
-    ...["-v", `${id}-socket:/var/run/postgresql`],
+    "-v",
+    `${dir}/config:/etc/postgresql:ro`,
+    "-v",
+    `${id}-server:/run/servicedns.podcert.ate.dev:ro`,
+    "-v",
+    `${id}-ca:/run/postgres.podcert.ate.dev:ro`,
+    "-v",
+    `${id}-socket:/var/run/postgresql`,
   ];
   await run("docker", [
-    ...["run", "-d", "--name", `${id}-postgres`, ...sandboxed(server)],
+    "run",
+    "-d",
+    "--name",
+    `${id}-postgres`,
+    ...sandboxed(server),
     ...shared,
-    ...["-v", `${dir}/setup:/etc/substrate-setup:ro`],
-    ...["-v", `${id}-data:/var/lib/postgresql/data`],
-    ...["-v", `${dir}/slow.sh:/docker-entrypoint-initdb.d/slow.sh:ro`],
+    "-v",
+    `${dir}/setup:/etc/substrate-setup:ro`,
+    "-v",
+    `${id}-data:/var/lib/postgresql/data`,
+    "-v",
+    `${dir}/slow.sh:/docker-entrypoint-initdb.d/slow.sh:ro`,
     server.image,
     ...server.args!,
   ]);
   await postStart(id, server);
   const setUpTheServerThatStays = await run("docker", [
-    ...["exec", `${id}-postgres`, "nc", "-z", "127.0.0.1", "5432"],
+    "exec",
+    `${id}-postgres`,
+    "nc",
+    "-z",
+    "127.0.0.1",
+    "5432",
   ]).then(
     () => true,
     () => false,
   );
   const [program, ...rest] = reloader.command!;
   await run("docker", [
-    ...["run", "-d", "--name", `${id}-reloader`, ...sandboxed(reloader)],
+    "run",
+    "-d",
+    "--name",
+    `${id}-reloader`,
+    ...sandboxed(reloader),
     ...shared,
-    ...["--entrypoint", program!, reloader.image, ...rest],
+    "--entrypoint",
+    program!,
+    reloader.image,
+    ...rest,
   ]);
   const { stdout } = await run("docker", [
     "inspect",
@@ -222,9 +194,18 @@ export async function query(
     : "";
   const connection = `host=${host} hostaddr=${database.ip} dbname=atepg user=${user} sslmode=verify-full sslrootcert=/clients/ca.pem ${identity}`;
   return run("docker", [
-    ...["run", "--rm", "-v", `${database.id}-clients:/clients:ro`],
-    ...["--entrypoint", "psql", database.server.image],
-    ...[connection, "-v", "ON_ERROR_STOP=1", "-qAtc", sql],
+    "run",
+    "--rm",
+    "-v",
+    `${database.id}-clients:/clients:ro`,
+    "--entrypoint",
+    "psql",
+    database.server.image,
+    connection,
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-qAtc",
+    sql,
   ]).then(
     ({ stdout }) => stdout.trim(),
     (error: { stderr: string }) =>
