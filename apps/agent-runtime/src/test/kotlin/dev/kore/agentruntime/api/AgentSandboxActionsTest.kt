@@ -32,6 +32,7 @@ private class ActingCluster(
     val done = mutableListOf<String>()
     val suspended = mutableSetOf<String>()
     var broken = false
+    var sends = true
     var mute = false
 
     override fun suspend(id: String) {
@@ -51,7 +52,7 @@ private class ActingCluster(
     }
 
     private fun record(call: String) {
-        if (broken) throw SandboxActionFailed("Run kubectl-ate get actor.")
+        if (broken) throw SandboxActionFailed("Run kubectl-ate get actor.", mayHaveRun = sends && call.startsWith("run"))
         done += call
     }
 }
@@ -230,6 +231,28 @@ class AgentSandboxActionsTest {
             .andExpect(jsonPath("$.code").value("ACTION_FAILED"))
             .andExpect(jsonPath("$.retry").value(true))
             .andExpect(jsonPath("$.message", not(containsString("kubectl"))))
+    }
+
+    @Test
+    fun `a command that the cluster does not confirm answers that it may have run`() = withApi(cluster = cluster) {
+        val id = held()
+        cluster.broken = true
+
+        act(id, "commands", """{"command": "id"}""").refuses(
+            502,
+            "ACTION_FAILED",
+            "The sandbox cluster did not confirm the command, and it may have run. Look at its effect before " +
+                "you send it again; the service log names the cause.",
+        )
+    }
+
+    @Test
+    fun `a command that was not sent may be sent again`() = withApi(cluster = cluster) {
+        val id = held()
+        cluster.broken = true
+        cluster.sends = false
+
+        act(id, "commands", """{"command": "id"}""").andExpect(jsonPath("$.retry").value(true))
     }
 
     @Test

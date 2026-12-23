@@ -24,7 +24,10 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.RouterChannel
+import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import java.io.File
 import java.time.Clock
 import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
@@ -61,7 +64,20 @@ class AgentRuntimeConfiguration {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +
                 "Set it to a kubeconfig of the cluster that runs Substrate; the default kubeconfig is never used."
         }
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate)
+        check(Regex("[^:/]+:[0-9]{1,5}").matches(substrate.router)) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.router is not set to host:port. " +
+                "Set it to the host:port of atenet-router; commands go only through it."
+        }
+        val files = listOf("router-credentials" to substrate.routerCredentials, "router-ca" to substrate.routerCa)
+        files.forEach { (setting, path) ->
+            check(File(path).let { path.isNotBlank() && it.isFile && it.canRead() }) {
+                "The flag $SUBSTRATE is on and agent-runtime.substrate.$setting names no readable file. " +
+                    "Set it to the PEM file of the mounted volume."
+            }
+        }
+        val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
+        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, channel)
     }
 
     @Bean
