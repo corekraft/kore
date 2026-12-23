@@ -205,6 +205,11 @@ A restart must lose no notice. So the service keeps each notice, each ended
 marked agent sandbox and the archive of a warning. It keeps them in the file
 `history/history.json` of the directory for the records.
 
+The service writes each end there before the delete. So a stop between the
+delete and the notice loses nothing, and the next sweep finishes that end. The
+file also keeps the key of each ended start, so a late repeat makes no new
+sandbox.
+
 With no confirmed archive, a marked agent sandbox takes no work. The service
 tries the archive again, and also a sign-out that failed. The archive also starts
 2 hours before the end at 7 days.

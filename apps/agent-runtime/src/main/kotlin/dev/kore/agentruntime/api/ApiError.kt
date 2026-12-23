@@ -14,7 +14,7 @@ import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
-import dev.kore.agentruntime.sandbox.SignInChanged
+import dev.kore.agentruntime.sandbox.RequestKeyRefused
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -111,7 +111,7 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
 
     @ExceptionHandler
-    fun signInChanged(error: SignInChanged): ResponseEntity<ApiError> =
+    fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
 
     @ExceptionHandler

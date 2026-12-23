@@ -24,7 +24,35 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun notices(suborg: String): List<Notice> = history.notices.filter { it.suborg == suborg }.map { it.notice }
 
     @Synchronized
-    fun ended(sandbox: EndedSandbox) = keep(history.copy(ended = history.ended + sandbox))
+    fun ending(end: PendingEnd) = keep(history.copy(pending = history.pending + (end.ended.id to end)))
+
+    @Synchronized
+    fun finishEnd(id: String) {
+        val end = history.pending[id] ?: return
+        val suborg = end.ended.suborg
+        end.notice?.let { tell(suborg, id, it) }
+        keep(
+            history.copy(
+                ended = history.ended + end.ended,
+                pending = history.pending - id,
+                endedKeys = history.endedKeys + listOfNotNull(end.requestKey?.let { "$suborg/$it" }),
+            ),
+        )
+    }
+
+    @Synchronized
+    fun pendingEnds(): Set<String> = history.pending.keys.toSet()
+
+    @Synchronized
+    fun hasEnded(suborg: String, requestKey: String): Boolean = "$suborg/$requestKey" in history.endedKeys
+
+    @Synchronized
+    fun sawSignIn(id: String) {
+        if (id !in history.sawSignIn) keep(history.copy(sawSignIn = history.sawSignIn + id))
+    }
+
+    @Synchronized
+    fun hadSignIn(id: String): Boolean = id in history.sawSignIn
 
     @Synchronized
     fun endedOf(suborg: String): List<EndedSandbox> = history.ended.filter { it.suborg == suborg }

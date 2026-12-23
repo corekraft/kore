@@ -15,6 +15,7 @@ class ExpirySweeper(
     fun sweep(): List<ArchiveNotConfirmed> {
         val suborgs = settings.quotas.keys + service.startedSuborgs()
         service.tellUnreadable(suborgs)
+        service.finishEnds()
         return suborgs.flatMap { service.records(it) }.mapNotNull { sweep(it) }
     }
 

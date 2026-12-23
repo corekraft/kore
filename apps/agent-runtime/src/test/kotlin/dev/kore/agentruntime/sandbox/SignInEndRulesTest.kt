@@ -39,12 +39,20 @@ private class LoggedCluster(
     }
 }
 
+private class StopsAfterDelete(private val inner: FakeSandboxCluster) : SandboxCluster by inner {
+    override fun delete(id: String) {
+        inner.delete(id)
+        throw Error("the service stops here")
+    }
+}
+
 @ExtendWith(OutputCaptureExtension::class)
 class SignInEndRulesTest {
     private val clock = HandClock()
     private val done = mutableListOf<String>()
     private var signedIn = true
     private var signOutFails = false
+    private var stopsInSignOut = false
     private var archives = true
     private var deleteFails = false
     private var stored = MemoryHistory()
@@ -54,6 +62,10 @@ class SignInEndRulesTest {
 
         override fun signOut(id: String) {
             done += "sign out $id"
+            if (stopsInSignOut) {
+                signedIn = false
+                throw Error("the service stops here")
+            }
             check(!signOutFails) { "no answer" }
         }
     }
@@ -310,6 +322,55 @@ class SignInEndRulesTest {
         service.started(signIn = false)
 
         assertNull(service.listed().signInEnd)
+    }
+
+    @Test
+    fun `a stop of the service after the delete loses no ended entry and no notice of the missing archive`() {
+        archives = false
+        val inner = FakeSandboxCluster()
+        val first = service(StopsAfterDelete(inner))
+        val id = first.started()
+        assertThrows(Error::class.java) { first.stateAt(168) }
+        val second = service(inner)
+
+        ExpirySweeper(second, settings, clock).sweep()
+
+        val missing = "The agent sandbox $id is deleted at its last end with no archive."
+        assertEquals(listOf(missing), second.told().filter { "deleted" in it })
+        assertEquals(listOf(id), second.ended("factory").map { it.id })
+    }
+
+    @Test
+    fun `a stop of the service during the sign-out still tells the owner to end the session`() {
+        stopsInSignOut = true
+        val cluster = FakeSandboxCluster()
+        val first = service(cluster)
+        val id = first.started()
+        assertThrows(Error::class.java) { first.stop(id) }
+        stopsInSignOut = false
+        val second = service(cluster)
+
+        second.stop(id)
+
+        assertEquals(
+            listOf("The agent sandbox $id ends and is signed out. End its session in the account settings."),
+            second.told(),
+        )
+    }
+
+    @Test
+    fun `after a restart a late repeat of an ended start makes no new agent sandbox`() {
+        val cluster = FakeSandboxCluster()
+        val request = SandboxRequest(
+            "factory", "a6", "agent-runtime", "trial", "session-1", false, requestKey = "key-a", signIn = true,
+        )
+        val first = service(cluster)
+        first.stop(first.start(request).id)
+
+        val refused = assertThrows(StartEnded::class.java) { service(cluster).start(request) }
+
+        assertTrue("send a new Idempotency-Key" in refused.message.orEmpty(), refused.message)
+        assertEquals(emptyList<SandboxView>(), service(cluster).list("factory"))
     }
 
     @Test

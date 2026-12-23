@@ -75,6 +75,7 @@ class SandboxService(
         }
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
         if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
+        if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
         requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)
@@ -302,6 +303,14 @@ class SandboxService(
 
     fun ended(suborg: String): List<EndedSandbox> = history.endedOf(suborg)
 
+    internal fun finishEnds() = history.pendingEnds().forEach { id ->
+        try {
+            locked(sandboxLocks, id) { if (cluster.find(id) == null) history.finishEnd(id) }
+        } catch (failed: RuntimeException) {
+            log.warn("The end of the agent sandbox {} is finished later: {}", id, failed.message, failed)
+        }
+    }
+
     internal fun tellUnreadable(suborgs: Collection<String>) {
         cluster.unreadable().filter(toldUnreadable::add).forEach { id ->
             val message = "The service cannot read the record of the agent sandbox $id, so it does not end it. " +
@@ -358,19 +367,22 @@ class SandboxService(
         if (archived is ArchiveResult.Failed && !(record.spec.signIn && ends.pastLastEnd(record, clock.instant()))) {
             throw ArchiveNotConfirmed(id, archived.reason)
         }
+        val confirmed = archived as? ArchiveResult.Confirmed ?: history.archiveOf(id)
+        if (record.spec.signIn) {
+            val spec = record.spec
+            val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
+            val notice = if (archived is ArchiveResult.Failed) lastEndNotice(id, confirmed) else null
+            history.ending(PendingEnd(ended, spec.requestKey, notice))
+        }
         revoke(record.spec)
         cluster.delete(id)
-        val confirmed = archived as? ArchiveResult.Confirmed ?: history.archiveOf(id).also { tellOfLastEnd(record, it) }
+        history.finishEnd(id)
         val gone = keep(archiving) {
             it.copy(
                 state = SandboxTransitions.next(it.state, SandboxEvent.ARCHIVE_CONFIRMED),
                 transcriptUrl = confirmed?.transcript,
                 telemetryUrl = confirmed?.telemetry,
             )
-        }
-        if (record.spec.signIn) {
-            val spec = record.spec
-            history.ended(EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut))
         }
         freePlace(record.spec)
         return gone
@@ -379,7 +391,8 @@ class SandboxService(
     private fun signOut(record: SandboxRecord) {
         val id = record.spec.id
         try {
-            val signedIn = signIns.hasSignedIn(id)
+            val signedIn = signIns.hasSignedIn(id) || history.hadSignIn(id)
+            if (signedIn) history.sawSignIn(id)
             signIns.signOut(id)
             signedOut += id
             if (signedIn) {
@@ -394,13 +407,13 @@ class SandboxService(
         }
     }
 
-    private fun tellOfLastEnd(record: SandboxRecord, early: ArchiveResult.Confirmed?) {
+    private fun lastEndNotice(id: String, early: ArchiveResult.Confirmed?): String {
         val archive = if (early == null) {
             " with no archive."
         } else {
             ". Only its archive from before that end is confirmed."
         }
-        tell(record, "The agent sandbox ${record.spec.id} is deleted at its last end$archive")
+        return "The agent sandbox $id is deleted at its last end$archive"
     }
 
     private fun tell(record: SandboxRecord, message: String) =

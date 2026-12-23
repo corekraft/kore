@@ -13,10 +13,15 @@ data class EndedSandbox(
     val signedOut: Boolean,
 )
 
+data class PendingEnd(val ended: EndedSandbox, val requestKey: String?, val notice: String?)
+
 data class History(
     val notices: List<SuborgNotice> = emptyList(),
     val ended: List<EndedSandbox> = emptyList(),
     val earlyArchives: Map<String, ArchiveResult.Confirmed> = emptyMap(),
+    val pending: Map<String, PendingEnd> = emptyMap(),
+    val endedKeys: Set<String> = emptySet(),
+    val sawSignIn: Set<String> = emptySet(),
 )
 
 interface HistoryStore {
