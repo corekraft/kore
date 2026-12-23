@@ -128,6 +128,25 @@ class TileControllerTest :
                 verify(exactly = 60) { repository.append(any(), any(), any()) }
             }
 
+            it("leaves a signed-in probe write unlimited while the probe limit is on") {
+                val repository = mockk<EventRepository>()
+                every { repository.append(any(), any(), any()) } returns 1L
+                val rateLimit = mockk<RateLimit>()
+                every { rateLimit.admit(any()) } returns RateDecision.Refused
+                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }, rateLimit)
+                val routes = mockMvcFor(repository, SIGNIN_ON, probeLimit = limit)
+
+                val response =
+                    routes.writeTile(
+                        cellBody(-1, -1),
+                        writer = Principal { "signed-in-writer" },
+                        writeHeader = "1",
+                    )
+
+                response.status shouldBe 201
+                verify(exactly = 0) { rateLimit.admit(any()) }
+            }
+
             it("leaves a signed-out board cell unlimited while the probe limit is on") {
                 val repository = mockk<EventRepository>()
                 every { repository.append(any(), any(), any()) } returns 1L
