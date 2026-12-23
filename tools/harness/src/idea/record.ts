@@ -10,6 +10,7 @@ export const SAFETY_PATTERNS = [
   "dark-launched",
   "branch-by-abstraction",
   "expand-contract",
+  "staged-release",
 ] as const;
 
 export interface Hypothesis {

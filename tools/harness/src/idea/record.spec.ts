@@ -27,13 +27,14 @@ const FRONTMATTER = [
 ].join("\n");
 
 describe("the safety patterns", () => {
-  it("are exactly the five patterns an idea may name", () => {
+  it("are exactly the six patterns an idea may name", () => {
     expect([...SAFETY_PATTERNS]).toEqual([
       "no-behaviour-change",
       "feature-flagged",
       "dark-launched",
       "branch-by-abstraction",
       "expand-contract",
+      "staged-release",
     ]);
   });
 

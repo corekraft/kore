@@ -17,7 +17,7 @@ export const createHelp: CommandHelp = {
       "The result that would show the hypothesis true, as one plain line.",
     measurement: "How that result is measured, as one plain line.",
     "safety-pattern":
-      "One of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction or expand-contract.",
+      "One of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction, expand-contract or staged-release.",
     issue:
       "The GitHub issue the idea is tracked on, as a number or a link; recorded as given.",
     parent: "The parent the idea belongs under, recorded as given.",

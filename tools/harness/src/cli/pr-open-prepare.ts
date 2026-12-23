@@ -52,7 +52,13 @@ export async function gatedBody(
   }
   const check: PatternCheck = namesAnotherDiff(context)
     ? UNCHECKED
-    : await checkPattern(context, await deps.root(), repo, input.pattern);
+    : await checkPattern(
+        context,
+        await deps.root(),
+        repo,
+        input.pattern,
+        input.body,
+      );
   const refusal = refusalOf(check);
   if (refusal !== undefined) {
     if ((await checklistModes(context))["pattern-match"] === "enforce") {
