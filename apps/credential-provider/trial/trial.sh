@@ -23,6 +23,11 @@ GRANT=payments
 KUBECTL="${KORE_TRIAL_KUBECTL:-kubectl}"
 WORK=""
 PORT_FORWARD_PID=""
+SNAPSHOT_PORT=39900
+SNAPSHOT_PID=""
+SNAPSHOT_BUCKET=""
+RUSTFS_ACCESS=""
+RUSTFS_SECRET=""
 FORWARD_PIDS=()
 ACTORS=()
 FAILED=0
@@ -421,25 +426,100 @@ proof_actor_isolation() {
   echo "actor A cannot reach actor B (answer: $status); actor B's own listener answers 200 on loopback"
 }
 
+actor_uid() {
+  jq -r '.metadata.uid // empty' <<<"$(actor_json "$1")"
+}
+
+snapshot_store() {
+  local location
+  location="$(kc -n ate-system get cm ate-api-server-envvars -o jsonpath='{.data.ATE_API_SNAPSHOT_LOCATION}')"
+  SNAPSHOT_BUCKET="${location#gs://}"
+  SNAPSHOT_BUCKET="${SNAPSHOT_BUCKET%%/*}"
+  [[ -n "$SNAPSHOT_BUCKET" ]] || return 1
+  RUSTFS_ACCESS="$(kc -n ate-system get deploy rustfs -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="RUSTFS_ACCESS_KEY")].value}')"
+  RUSTFS_SECRET="$(kc -n ate-system get deploy rustfs -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="RUSTFS_SECRET_KEY")].value}')"
+  [[ -n "$RUSTFS_ACCESS" && -n "$RUSTFS_SECRET" ]] || return 1
+}
+
+forward_snapshot_store() {
+  kc -n ate-system port-forward svc/rustfs "$SNAPSHOT_PORT:9000" >"$WORK/forward-rustfs.log" 2>&1 &
+  SNAPSHOT_PID=$!
+  local tries=0
+  until curl -s -o /dev/null -m 3 "http://127.0.0.1:$SNAPSHOT_PORT/"; do
+    tries=$((tries + 1))
+    [[ $tries -lt 30 ]] || return 1
+    sleep 1
+  done
+}
+
+scan_snapshots_of() {
+  local uid="$1" marker="$2"
+  SNAPSHOT_SCAN_ACCESS_KEY="$RUSTFS_ACCESS" SNAPSHOT_SCAN_SECRET_KEY="$RUSTFS_SECRET" \
+    SNAPSHOT_SCAN_MARKER="$marker" SNAPSHOT_SCAN_VALUE="$VALUE" \
+    python3 "$TRIAL/snapshot_scan.py" "http://127.0.0.1:$SNAPSHOT_PORT" "$SNAPSHOT_BUCKET" "atespaces/$ATESPACE/actors/$uid/" 2>&1
+}
+
+summary_field() {
+  sed -n "s/.* $1=\([0-9]*\).*/\1/p" <<<"$2" | head -n 1
+}
+
 proof_no_value_in_files() {
-  local marker pattern_marker pattern_value rc
+  local marker pattern_marker pattern_value rc uid_a uid_b uid_d out summary name uid index objects readable found_in
+  local value_hits total
+  local -a outputs=()
   marker="marker-$(openssl rand -hex 12)"
   pattern_marker="$WORK/pattern-marker"
   pattern_value="$WORK/pattern-value"
   printf '%s\n' "$marker" >"$pattern_marker"
   printf '%s\n' "$VALUE" >"$pattern_value"
+  uid_a="$(actor_uid "$ACTOR_A")"
+  uid_b="$(actor_uid "$ACTOR_B")"
+  uid_d="$(actor_uid "$ACTOR_D")"
+  [[ -n "$uid_a" && -n "$uid_b" && -n "$uid_d" ]] || { echo "the UID of a test actor could not be read, so its snapshot prefix is unknown"; return 1; }
   actor_exec "$ACTOR_A" "printf '%s\n' $marker > /tmp/trial-marker" >/dev/null 2>&1 || { echo "the control marker could not be written into actor A"; return 1; }
   for actor in "$ACTOR_A" "$ACTOR_B" "$ACTOR_D"; do
     ate suspend actor "$actor" -a "$ATESPACE" --mode=sync >/dev/null || { echo "actor $actor did not suspend, so no snapshot exists to search"; return 1; }
   done
   rc=0
   search_nodes "$pattern_marker" || rc=$?
-  [[ $rc -eq 0 ]] || { echo "control failed: the marker was not found in the actor files or snapshots (search status $rc)"; return 1; }
+  [[ $rc -eq 0 ]] || { echo "control failed: the marker was not found in the actor files on the worker nodes (search status $rc)"; return 1; }
   rc=0
   search_nodes "$pattern_value" || rc=$?
-  [[ $rc -ne 2 ]] || { echo "the search for the value had errors"; return 1; }
-  [[ $rc -eq 1 ]] || { echo "the made-up value was found in an actor file or snapshot"; return 1; }
-  echo "the marker control was found, and the made-up value was not found in the worker nodes"
+  [[ $rc -ne 2 ]] || { echo "the search for the value on the worker nodes had errors"; return 1; }
+  [[ $rc -eq 1 ]] || { echo "the made-up value was found in an actor file on a worker node"; return 1; }
+  snapshot_store || { echo "not proven: the snapshot bucket or the rustfs access could not be read from ate-system"; return 1; }
+  forward_snapshot_store || { echo "not proven: the rustfs service did not answer on port $SNAPSHOT_PORT"; return 1; }
+  for name in A B D; do
+    case "$name" in
+      A) uid="$uid_a" ;;
+      B) uid="$uid_b" ;;
+      D) uid="$uid_d" ;;
+    esac
+    out="$(scan_snapshots_of "$uid" "$marker")" || { kill "$SNAPSHOT_PID" 2>/dev/null || true; echo "not proven: the snapshot objects of actor $name could not be read: $(tail -n 2 <<<"$out")"; return 1; }
+    outputs+=("$out")
+  done
+  kill "$SNAPSHOT_PID" 2>/dev/null || true
+  for index in 0 1 2; do
+    summary="$(grep '^summary ' <<<"${outputs[$index]}" | tail -n 1)"
+    objects="$(summary_field objects "$summary")"
+    readable="$(summary_field readable "$summary")"
+    if [[ -z "$objects" || "$objects" == 0 || "$readable" != "$objects" ]]; then
+      echo "not proven: the snapshot objects of one test actor could not all be read as the sparse or zstd format ($summary)"
+      return 1
+    fi
+  done
+  summary="$(grep '^summary ' <<<"${outputs[0]}" | tail -n 1)"
+  [[ "$(summary_field marker_objects "$summary")" -ge 1 ]] || { echo "control failed: the marker was not found in any snapshot object of actor A ($summary)"; return 1; }
+  found_in="$(grep 'marker=yes' <<<"${outputs[0]}" | awk '{print $2}' | tr '\n' ' ')"
+  value_hits=0
+  total=0
+  for index in 0 1 2; do
+    summary="$(grep '^summary ' <<<"${outputs[$index]}" | tail -n 1)"
+    value_hits=$((value_hits + $(summary_field value_objects "$summary")))
+    total=$((total + $(summary_field objects "$summary")))
+  done
+  [[ $value_hits -eq 0 ]] || { echo "the made-up value was found in $value_hits snapshot object(s) of the test actors"; return 1; }
+  echo "the marker was found in snapshot object(s) $found_in, and the made-up value was not found in $total snapshot objects of the three test actors or in the worker node files"
 }
 
 proof_role_scope() {
