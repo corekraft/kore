@@ -80,7 +80,7 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(1, self.said.count("The agent sandbox sbx-1 %s." % ending))
         self.assertEqual(SANDBOX + "/terminal", self.service.requests[-1][1].split("?")[0])
 
-    def test_opens_the_terminal_when_the_sandbox_cannot_be_read_again_for_the_end_warning(self):
+    def test_says_why_the_end_warning_cannot_be_read_and_opens_the_terminal(self):
         self.service.answers[SANDBOX] = [
             (200, {"id": "sbx-1", "signIn": True}),
             (503, {"code": "SERVICE_UNAVAILABLE"}),
@@ -88,6 +88,11 @@ class CommandTest(unittest.TestCase):
 
         self.run_command(self.keys)
 
+        self.assertIn(
+            "The end warning of the agent sandbox sbx-1 could not be read: The service answered 503 "
+            "SERVICE_UNAVAILABLE for the agent sandbox sbx-1. Check the id and run the command again.",
+            self.said,
+        )
         self.assertEqual(SANDBOX + "/terminal", self.service.requests[-1][1].split("?")[0])
 
     def test_opens_no_terminal_for_a_sandbox_with_no_mark_and_says_why(self):

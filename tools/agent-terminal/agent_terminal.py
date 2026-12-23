@@ -1,5 +1,4 @@
 import argparse
-import contextlib
 import functools
 import os
 import sys
@@ -28,10 +27,13 @@ def parser():
 
 
 def end_warning(client, sandbox, token, say):
-    with contextlib.suppress(access.Refused):
+    try:
         warning = access.marked(client, sandbox, token).get("endWarning")
-        if warning:
-            say("The agent sandbox %s %s." % (sandbox, warning))
+    except access.Refused as refused:
+        say("The end warning of the agent sandbox %s could not be read: %s" % (sandbox, refused))
+        return
+    if warning:
+        say("The agent sandbox %s %s." % (sandbox, warning))
 
 
 def main(argv, keys=0, screen=1, say=say, wait=time.sleep):
