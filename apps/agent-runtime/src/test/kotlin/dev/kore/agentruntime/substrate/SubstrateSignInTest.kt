@@ -300,7 +300,7 @@ class SubstrateSignInTest {
 
         assertEquals(listOf("7"), signedOut)
         assertEquals(listOf("7"), service.ended("factory").map { it.id })
-        assertEquals(1, service.notices("factory").size)
+        assertEquals(2, service.notices("factory").size)
         assertThrows(StartEnded::class.java) { service.start(marked) }
         assertEquals(emptyList<SandboxRecord>(), SandboxRecordFiles(directory).all())
     }

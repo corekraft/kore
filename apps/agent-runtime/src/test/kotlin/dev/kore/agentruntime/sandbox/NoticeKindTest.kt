@@ -18,15 +18,21 @@ class NoticeKindTest {
                 "can exist. The service deletes it with no archive. End its session in the account settings.",
             NoticeKind.CrashedAndDeleted to "The agent sandbox sbx-1 crashed and its files are gone. The service " +
                 "deletes it with no archive. End its session in the account settings.",
-            NoticeKind.DeletedWithNoArchive to "The agent sandbox sbx-1 is deleted at its last end with no archive.",
+            NoticeKind.DeletedWithNoArchive to "The agent sandbox sbx-1 is deleted at its last end with no archive. " +
+                "End its session in the account settings.",
             NoticeKind.DeletedWithEarlyArchive to
-                "The agent sandbox sbx-1 is deleted at its last end. Only its archive from before that end is confirmed.",
+                "The agent sandbox sbx-1 is deleted at its last end. " +
+                    "Only its archive from before that end is confirmed. " +
+                    "End its session in the account settings.",
             NoticeKind.UnreadableRecord to "The service could not read the record of the agent sandbox sbx-1, " +
                 "so it did not end it. End its session in the account settings. Then restore sbx-1.json in the " +
                 "directory of agent-runtime.substrate.records; the service log names the cause. Only if the file " +
                 "does not parse, delete it and its actor with kubectl-ate.",
-            NoticeKind.DeletedUnarchived(resultsRead = true, signedOut = true) to
-                "The agent sandbox sbx-1 is deleted. No archive of it exists, because no archive adapter is set. " +
+            NoticeKind.Deleted(EndCause.LOST) to "The agent sandbox sbx-1 is deleted, because it was not found. " +
+                "End its session in the account settings.",
+            NoticeKind.DeletedUnarchived(resultsRead = true, signedOut = true, cause = EndCause.STOPPED) to
+                "The agent sandbox sbx-1 is deleted, because it was stopped. " +
+                "No archive of it exists, because no archive adapter is set. " +
                 "End its session in the account settings.",
             NoticeKind.SignInUnchecked to "The service could not check for a sign-in in the agent sandbox sbx-1, " +
                 "and it could not sign out. If you signed in there, end its session in the account settings.",

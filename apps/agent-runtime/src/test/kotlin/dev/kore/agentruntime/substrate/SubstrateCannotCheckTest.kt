@@ -123,10 +123,17 @@ class SubstrateCannotCheckTest {
 
         service.sweep()
 
-        val deleted = "The agent sandbox $id is deleted. No archive of it exists, because no archive adapter is " +
-            "set. The last results were not read. The service could not check for a sign-in there. If you signed " +
-            "in, end its session in the account settings."
-        assertEquals(listOfNotNull(unchecked(id), deleted.takeIf { reason == EndReason.LOST }), service.told())
+        val deleted = "The agent sandbox $id is deleted, because it was not found. No archive of it exists, " +
+            "because no archive adapter is set. The last results were not read. The service could not check for a " +
+            "sign-in there. If you signed in, end its session in the account settings."
+        val crashed = "The agent sandbox $id crashed and its files are gone. The service deletes it with no " +
+            "archive. End its session in the account settings."
+        val told = listOfNotNull(
+            crashed.takeIf { reason == EndReason.CRASHED },
+            unchecked(id),
+            deleted.takeIf { reason == EndReason.LOST },
+        )
+        assertEquals(told, service.told())
         assertEquals(listOf(reason), service.ended("single").map { it.endedBecause })
         assertEquals(emptyMap<String, String>(), ate.actors)
     }
@@ -182,7 +189,8 @@ class SubstrateCannotCheckTest {
         assertEquals(
             listOf(
                 unchecked(id),
-                "The agent sandbox $id is deleted. No archive of it exists, because no archive adapter is set. " +
+                "The agent sandbox $id is deleted, because it was stopped. " +
+                    "No archive of it exists, because no archive adapter is set. " +
                     "The last results were not read. The service could not check for a sign-in there. If you " +
                     "signed in, end its session in the account settings.",
             ),

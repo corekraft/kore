@@ -13,6 +13,12 @@ internal class EndRules(private val expiry: AgentRuntimeSettings.Expiry) {
         return now >= after(record.startedAt, expiry.signInIdleHours) && !hasSignedIn(record.spec.id)
     }
 
+    fun cause(record: SandboxRecord, now: Instant): EndCause = when {
+        now >= lastEnd(record) -> EndCause.LAST_END
+        now >= idleEnd(record) -> EndCause.IDLE
+        else -> EndCause.NO_SIGN_IN
+    }
+
     fun warning(record: SandboxRecord, now: Instant, hasSignedIn: (String) -> Boolean): String? {
         if (!record.spec.signIn || record.state != SandboxState.HELD) return null
         val last = lastEnd(record)

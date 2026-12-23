@@ -6,6 +6,16 @@ data class SuborgNotice(val suborg: String, val notice: Notice, val over: Boolea
 
 enum class EndReason { CRASHED, SUSPENDED, LOST }
 
+enum class EndCause(val told: String) {
+    STOPPED("it was stopped"),
+    IDLE("no command ran in it before its idle end"),
+    NO_SIGN_IN("no sign-in was made in it in time"),
+    LAST_END("it reached its last end"),
+    CRASHED("it crashed"),
+    SUSPENDED("it was suspended"),
+    LOST("it was not found"),
+}
+
 data class EndedSandbox(
     val id: String,
     val suborg: String,
@@ -16,11 +26,13 @@ data class EndedSandbox(
     val endedBecause: EndReason? = null,
 )
 
-enum class LastEnd(val kind: (signedOut: Boolean, unchecked: Boolean) -> NoticeKind) {
-    NO_ARCHIVE({ _, _ -> NoticeKind.DeletedWithNoArchive }),
-    EARLY_ARCHIVE({ _, _ -> NoticeKind.DeletedWithEarlyArchive }),
-    NO_ADAPTER({ signedOut, unchecked -> NoticeKind.DeletedUnarchived(true, signedOut, unchecked) }),
-    NO_ADAPTER_UNREAD({ signedOut, unchecked -> NoticeKind.DeletedUnarchived(false, signedOut, unchecked) }),
+enum class LastEnd(val kind: (signedOut: Boolean, unchecked: Boolean, cause: EndCause) -> NoticeKind) {
+    NO_ARCHIVE({ _, _, _ -> NoticeKind.DeletedWithNoArchive }),
+    EARLY_ARCHIVE({ _, _, _ -> NoticeKind.DeletedWithEarlyArchive }),
+    NO_ADAPTER({ signedOut, unchecked, cause -> NoticeKind.DeletedUnarchived(true, signedOut, cause, unchecked) }),
+    NO_ADAPTER_UNREAD({ signedOut, unchecked, cause ->
+        NoticeKind.DeletedUnarchived(false, signedOut, cause, unchecked)
+    }),
 }
 
 data class PendingEnd(
@@ -29,6 +41,7 @@ data class PendingEnd(
     val lastEnd: LastEnd?,
     val unchecked: Boolean = false,
     val signOutFailed: Boolean = false,
+    val cause: EndCause = EndCause.STOPPED,
 )
 
 data class OpenRevoke(

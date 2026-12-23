@@ -432,7 +432,8 @@ class SignInEndRulesTest {
 
         ExpirySweeper(second, settings, clock).sweep()
 
-        val missing = "The agent sandbox $id is deleted at its last end with no archive."
+        val missing = "The agent sandbox $id is deleted at its last end with no archive. " +
+            "End its session in the account settings."
         assertEquals(listOf(missing), second.told().filter { "deleted" in it })
         assertEquals(listOf(id), second.ended("factory").map { it.id })
     }
@@ -450,7 +451,10 @@ class SignInEndRulesTest {
         second.stop(id)
 
         assertEquals(
-            listOf("The agent sandbox $id ends and is signed out. End its session in the account settings."),
+            listOf(
+                "The agent sandbox $id ends and is signed out. End its session in the account settings.",
+                "The agent sandbox $id is deleted, because it was stopped. End its session in the account settings.",
+            ),
             second.told(),
         )
     }
@@ -666,10 +670,14 @@ class SignInEndRulesTest {
         signedIn = false
         val service = service()
 
-        service.stop(service.started())
+        val id = service.started()
+
+        service.stop(id)
 
         assertEquals(listOf(false), service.ended("factory").map { it.signedOut })
-        assertEquals(emptyList<String>(), service.told())
+        val deleted = "The agent sandbox $id is deleted, because it was stopped. " +
+            "End its session in the account settings."
+        assertEquals(listOf(deleted), service.told())
     }
 
     @Test
@@ -740,7 +748,7 @@ class SignInEndRulesTest {
 
         service.stateAt(1)
 
-        val deleted = "The agent sandbox $id is deleted. No archive of it exists, because no archive adapter is set."
+        val deleted = "The agent sandbox $id is deleted, because it was not found. No archive of it exists"
         assertTrue(service.told().any { it.startsWith(deleted) }, service.told().toString())
     }
 
@@ -851,7 +859,10 @@ class SignInEndRulesTest {
         service.stop(service.started())
 
         assertEquals(
-            listOf("The agent sandbox 7 ends and is signed out. End its session in the account settings."),
+            listOf(
+                "The agent sandbox 7 ends and is signed out. End its session in the account settings.",
+                "The agent sandbox 7 is deleted, because it was stopped. End its session in the account settings.",
+            ),
             service.told(),
         )
     }
@@ -915,7 +926,8 @@ class SignInEndRulesTest {
             assertEquals(SandboxState.GONE, service.stateAt(168))
 
             assertEquals("delete 7", done.last())
-            val missing = "The agent sandbox 7 is deleted at its last end with no archive."
+            val missing = "The agent sandbox 7 is deleted at its last end with no archive. " +
+                "End its session in the account settings."
             assertEquals(missing, service.told().last())
         }
     }
@@ -973,7 +985,8 @@ class SignInEndRulesTest {
         assertEquals(SandboxState.GONE, service.stateAt(168))
 
         assertEquals(
-            "The agent sandbox 7 is deleted at its last end. Only its archive from before that end is confirmed.",
+            "The agent sandbox 7 is deleted at its last end. Only its archive from before that end is confirmed. " +
+                "End its session in the account settings.",
             service.told().last(),
         )
     }

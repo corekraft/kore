@@ -203,8 +203,9 @@ that the agent sandbox did not send is lost. The service starts no new one by
 itself, and a person decides. An agent sandbox with no mark keeps the rule
 Archive first with no exception.
 
-A start that did not finish gets no notice from these ends. If the service saw a
-sign-in there, or cannot tell, the owner gets the notice. The service runs no
+A start that did not finish gets no notice from these ends only when the service
+knows that nobody signed in there. If the service saw a sign-in there, or
+cannot tell, the owner gets the notice. The service runs no
 command in such an agent sandbox, so nobody can sign in to it. The sweep removes
 it if the actor does not exist, or if Substrate reports the actor as suspended or
 crashed. It deletes the actor, the record and the worker identity.
@@ -248,9 +249,13 @@ sign-out that fails does not stop the delete, because the delete removes the dis
 that holds the sign-in. The service tells the owner to end the session in the
 account settings.
 
-A restart must lose no notice. So the service keeps each notice, each ended
-marked agent sandbox and the archive of a warning. It keeps them in the file
-`history/history.json` of the directory for the records.
+Each end of a marked agent sandbox tells the owner that the service deletes or
+deleted it, why, and to end the session. The one exception is the start above
+with no sign-in.
+
+A restart must lose no notice. So the service keeps each notice and each ended
+marked agent sandbox in the file `history/history.json` of the directory for the
+records. The record file of an agent sandbox keeps the archive of its warning.
 
 The service writes each end there before the delete. So a stop between the
 delete and the notice loses nothing, and the next sweep finishes that end. The

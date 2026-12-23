@@ -28,9 +28,10 @@ private class EndingCluster(private val inner: FakeSandboxCluster = FakeSandboxC
 
     override fun fault(id: String) = fault
     override fun find(id: String) = inner.find(id)?.takeIf { !gone }?.copy(unfinished = unfinished)
-    override fun list(suborg: String) = if (gone) emptyList() else inner.list(suborg).map { it.copy(unfinished = unfinished) }
-    override fun lost(suborg: String) =
-        if (gone) inner.list(suborg).map { it.copy(unfinished = unfinished) } else emptyList()
+    override fun list(suborg: String) = if (gone) emptyList() else marked(suborg)
+    override fun lost(suborg: String) = if (gone) marked(suborg) else emptyList()
+
+    private fun marked(suborg: String) = inner.list(suborg).map { it.copy(unfinished = unfinished) }
 }
 
 private class MovedClock : Clock() {
@@ -59,8 +60,9 @@ class EveryEndTellsTest {
             return signIn == SignIn.YES
         }
 
-        override fun signOut(id: String) {
+        override fun signOut(id: String): Boolean {
             check(signIn != SignIn.UNKNOWN) { "no answer" }
+            return signIn == SignIn.YES
         }
     }
 
@@ -117,7 +119,8 @@ class EveryEndTellsTest {
     fun `every end of a marked agent sandbox tells the owner that it is deleted, why, and to end the session`() {
         val archives = mapOf(
             "no archive adapter" to NoArchiveAdapter,
-            "an archive adapter" to ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") },
+            "an archive adapter" to
+                ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") },
         )
         val silent = archives.flatMap { (adapter, archive) ->
             End.entries.flatMap { end ->

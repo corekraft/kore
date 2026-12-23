@@ -30,13 +30,13 @@ sealed interface NoticeKind {
     }
 
     data object DeletedWithNoArchive : NoticeKind {
-        override fun message(sandboxId: String) =
-            "The agent sandbox $sandboxId is deleted at its last end with no archive."
+        override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted at its last end with " +
+            "no archive. End its session in the account settings."
     }
 
     data object DeletedWithEarlyArchive : NoticeKind {
         override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted at its last end. " +
-            "Only its archive from before that end is confirmed."
+            "Only its archive from before that end is confirmed. End its session in the account settings."
     }
 
     data object SignInUnchecked : NoticeKind {
@@ -45,13 +45,19 @@ sealed interface NoticeKind {
                 "out. If you signed in there, end its session in the account settings."
     }
 
+    data class Deleted(val cause: EndCause) : NoticeKind {
+        override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted, because " +
+            "${cause.told}. End its session in the account settings."
+    }
+
     data class DeletedUnarchived(
         val resultsRead: Boolean,
         val signedOut: Boolean,
+        val cause: EndCause,
         val unchecked: Boolean = false,
     ) : NoticeKind {
         override fun message(sandboxId: String) = listOfNotNull(
-            "The agent sandbox $sandboxId is deleted.",
+            "The agent sandbox $sandboxId is deleted, because ${cause.told}.",
             "No archive of it exists, because no archive adapter is set.",
             "The last results were not read.".takeUnless { resultsRead },
             when {
@@ -91,6 +97,8 @@ fun interface OwnerNotice {
 }
 
 data class Notice(val id: String, val sandboxId: String, val message: String)
+
+private val TOLD_AT_ONCE = setOf(EndReason.CRASHED, EndReason.SUSPENDED)
 
 class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerNotice {
     private val log = LoggerFactory.getLogger(ServiceHistory::class.java)
@@ -139,7 +147,9 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun finishEnd(id: String) {
         val end = history.pending[id] ?: return
         val suborg = end.ended.suborg
-        end.lastEnd?.let { tell(suborg, id, it.kind(!end.signOutFailed, end.unchecked)) }
+        val told = end.lastEnd?.kind(!end.signOutFailed, end.unchecked, end.cause)
+            ?: NoticeKind.Deleted(end.cause).takeIf { end.ended.endedBecause !in TOLD_AT_ONCE }
+        told?.let { tell(suborg, id, it) }
         keep(
             history.copy(
                 ended = history.ended + end.ended,

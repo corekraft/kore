@@ -427,7 +427,7 @@ class SandboxService(
             }
             when (fault) {
                 ActorFault.SUSPENDED -> alarm(record)
-                ActorFault.CRASHED -> if (signIn == true) tell(record, NoticeKind.CrashedAndDeleted)
+                ActorFault.CRASHED -> tell(record, NoticeKind.CrashedAndDeleted)
             }
             val reason = when (fault) {
                 ActorFault.SUSPENDED -> EndReason.SUSPENDED
@@ -491,11 +491,19 @@ class SandboxService(
         val signed = history.wasSignedOut(id)
         val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), signed, reason)
         val lastEnd = LastEnd.NO_ADAPTER_UNREAD.takeIf { noArchive && reason == EndReason.LOST }
-        history.ending(PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed))
+        history.ending(
+            PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, causeOf(reason)),
+        )
         cluster.delete(id)
         history.finishEnd(id)
         kept.remove(id)
         admission?.release(id)
+    }
+
+    private fun causeOf(reason: EndReason): EndCause = when (reason) {
+        EndReason.CRASHED -> EndCause.CRASHED
+        EndReason.SUSPENDED -> EndCause.SUSPENDED
+        EndReason.LOST -> EndCause.LOST
     }
 
     private fun finishedLater(id: String, failed: RuntimeException) {
@@ -640,7 +648,11 @@ class SandboxService(
             val spec = record.spec
             val signed = history.wasSignedOut(id)
             val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), signed)
-            history.ending(PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed))
+            val expired = archiving.endedBy == SandboxEnd.EXPIRY
+            val cause = if (expired) ends.cause(record, clock.instant()) else EndCause.STOPPED
+            history.ending(
+                PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, cause),
+            )
         }
         cluster.delete(id)
         history.finishEnd(id)

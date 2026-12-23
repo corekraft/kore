@@ -364,11 +364,17 @@ class SubstrateRestartTest {
         val id = service.ended("factory").single().id
         val suspended = "The agent sandbox $id was suspended, so a copy of its memory can exist. The service " +
             "deletes it with no archive. End its session in the account settings."
+        val crashed = "The agent sandbox $id crashed and its files are gone. The service deletes it with no " +
+            "archive. End its session in the account settings."
+        val lost = "The agent sandbox $id is deleted, because it was not found. " +
+            "End its session in the account settings."
         assertEquals(
             listOfNotNull(
                 suspended.takeIf { reason == EndReason.SUSPENDED },
+                crashed.takeIf { reason == EndReason.CRASHED },
                 "The service could not check for a sign-in in the agent sandbox $id, and it could not sign " +
                     "out. If you signed in there, end its session in the account settings.",
+                lost.takeIf { reason == EndReason.LOST },
             ),
             service.notices("factory").map { it.message },
         )

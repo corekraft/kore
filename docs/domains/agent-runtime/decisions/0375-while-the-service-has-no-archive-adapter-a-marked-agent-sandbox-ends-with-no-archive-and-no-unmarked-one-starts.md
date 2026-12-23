@@ -31,13 +31,16 @@ In this state, each end of a marked agent sandbox does the same steps. An end is
 a stop by the owner, 24 hours with no work, 24 hours with no first sign-in, or
 the 7 day limit.
 
-1. The service reads the finished results one last time.
+1. The service reads the finished results one last time. The service has no
+   results reader yet. So it reads nothing, and the notice says so.
 2. It runs the sign-out.
 3. It deletes the agent sandbox with its disk.
-4. It tells the owner that no archive exists.
+4. It tells the owner why it deleted the agent sandbox, and that no archive
+   exists.
 
 No step stops the delete. If the last read or the sign-out fails, the notice says
-so. The service sends nothing to an agent sandbox that does not run.
+so. The service sends nothing to an agent sandbox that Substrate reports as
+suspended or crashed.
 
 A start with `signIn` true asks for no worker identity. The next rule is for a
 marked agent sandbox that holds one.
@@ -62,8 +65,9 @@ first and the sign-out rule of the sign-in record stay.
 
 ## Consequences
 
-- Kore keeps no transcript of a marked agent sandbox in this state. Its results
-  still go to the private holding repository.
+- Kore keeps no transcript of a marked agent sandbox in this state. The service
+  has no results reader yet. So it copies no result of that sandbox to the
+  private holding repository.
 - An agent sandbox with no mark waits for the archive adapter.
 - An agent sandbox cannot give a runtime proof by an archive link until the
   adapter exists. See
