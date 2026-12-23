@@ -30,9 +30,11 @@ private class HandClock(private val start: Instant = Instant.parse("2026-12-23T0
 private class LoggedCluster(
     private val inner: FakeSandboxCluster,
     private val done: MutableList<String>,
+    private val deleteFails: () -> Boolean = { false },
 ) : SandboxCluster by inner {
     override fun delete(id: String) {
         done += "delete $id"
+        check(!deleteFails()) { "no delete" }
         inner.delete(id)
     }
 }
@@ -44,6 +46,7 @@ class SignInEndRulesTest {
     private var signedIn = true
     private var signOutFails = false
     private var archives = true
+    private var deleteFails = false
 
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String): Boolean = signedIn
@@ -65,7 +68,7 @@ class SignInEndRulesTest {
         pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
     )
 
-    private fun service(cluster: SandboxCluster = LoggedCluster(FakeSandboxCluster(), done)): SandboxService {
+    private fun service(cluster: SandboxCluster = LoggedCluster(FakeSandboxCluster(), done) { deleteFails }): SandboxService {
         val ids = object : SandboxIds {
             override fun next(): String = "7"
         }
@@ -234,6 +237,7 @@ class SignInEndRulesTest {
 
         val line = "The sign-out of the agent sandbox 7 failed. End its session in the account settings now."
         assertEquals(1, output.out.lines().count { line in it })
+        assertTrue("The sign-out of the agent sandbox 7 failed: IllegalStateException" in output.out, output.out)
         assertTrue("no answer" !in output.out, output.out)
     }
 
@@ -283,6 +287,80 @@ class SignInEndRulesTest {
             val missing = "The agent sandbox 7 is deleted at its last end with no archive."
             assertEquals(missing, service.told().last())
         }
+    }
+
+    @Test
+    fun `a sign-out that fails is tried again until it succeeds, and the owner is told of the failure once`() {
+        signOutFails = true
+        archives = false
+        val service = service()
+        service.started()
+        service.stateAt(24)
+        service.stateAt(25)
+        signOutFails = false
+
+        service.stateAt(26)
+        service.stateAt(27)
+
+        assertEquals(3, done.count { it == "sign out 7" })
+        assertEquals(
+            listOf(
+                "The sign-out of the agent sandbox 7 failed. End its session in the account settings now.",
+                "The agent sandbox 7 ends and is signed out. End its session in the account settings.",
+            ),
+            service.told(),
+        )
+    }
+
+    @Test
+    fun `the owner is told of a delete with no archive only after the delete`() {
+        archives = false
+        val service = service()
+        service.started()
+        service.stateAt(24)
+        deleteFails = true
+        assertThrows(IllegalStateException::class.java) { service.stateAt(168) }
+        assertTrue(service.told().none { "no archive" in it }, service.told().toString())
+        deleteFails = false
+
+        service.stateAt(169)
+
+        assertEquals(1, service.told().count { "no archive" in it })
+    }
+
+    @Test
+    fun `an archive confirmed at the warning counts when the archive at the last end fails`(output: CapturedOutput) {
+        val service = service()
+        val id = service.started()
+        (20L..160L step 20).forEach {
+            clock.atHour(it)
+            service.touch(id)
+        }
+        service.stateAt(166)
+        archives = false
+
+        assertEquals(SandboxState.GONE, service.stateAt(168))
+
+        assertEquals(
+            "The agent sandbox 7 is deleted at its last end. Only its archive from before that end is confirmed.",
+            service.told().last(),
+        )
+    }
+
+    @Test
+    fun `an archive at the warning that is not confirmed is logged with its reason`(output: CapturedOutput) {
+        archives = false
+        val service = service()
+        val id = service.started()
+        (20L..160L step 20).forEach {
+            clock.atHour(it)
+            service.touch(id)
+        }
+
+        service.stateAt(166)
+
+        val line = "The archive at the warning of the agent sandbox 7 is not confirmed: no answer"
+        assertTrue(line in output.out, output.out)
     }
 
     @Test
