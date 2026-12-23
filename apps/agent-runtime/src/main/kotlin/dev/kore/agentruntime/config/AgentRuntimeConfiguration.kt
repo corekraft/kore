@@ -62,8 +62,8 @@ class AgentRuntimeConfiguration {
     fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings, flags: FlagSource): SandboxCluster {
         if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) {
             check(!flags.isOn(SANDBOX_API, CLUSTER_SUBJECT)) {
-                "The flag $SANDBOX_API is on and the flag $SUBSTRATE is off, and without Substrate the service has " +
-                    "no right to run an agent sandbox. Turn $SUBSTRATE on, or turn $SANDBOX_API off."
+                "The flag $SANDBOX_API is on and the flag $SUBSTRATE is off, and the service starts agent sandboxes " +
+                    "only on Substrate. Turn $SUBSTRATE on, or turn $SANDBOX_API off."
             }
             return KubernetesSandboxCluster(api, settings)
         }
