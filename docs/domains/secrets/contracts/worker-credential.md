@@ -34,7 +34,7 @@ The store path is `secret/data/kore-workers/<suborg>/<grant-name>`, in the field
 
 ## The store read
 
-The provider reads one value with `read(suborg, grantName)`. The adapter that makes the store path is not on main.
+The provider reads one value with `read(suborg, grantName)`. The store adapter of the credential provider must make the store path that the section "The store path" gives.
 
 The provider refuses the request when the store holds no value.
 
@@ -64,7 +64,7 @@ A name in `shape.secrets` is a grant name. It is also the secret name in the sto
 
 ## What stays open
 
-- The store adapter is not on main. Its settings are open until it is on main.
+- The settings of the store adapter stay open until a server runs it.
 - The rule for grant names waits for agent-runtime and Identity to confirm it.
 - The secrets API returns names and versions only, never a value. See [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369).
 
