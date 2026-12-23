@@ -1,3 +1,4 @@
+import base64
 import gzip
 import io
 import json
@@ -17,8 +18,13 @@ SENTENCE = (
     "When the work is complete, create the empty file {marker}."
 )
 GIT_SECONDS = 120
+CHANGE_LIMIT = 200
+FILE_LIMIT = 1024 * 1024
+TOTAL_LIMIT = 5 * 1024 * 1024
+ANSWER_LIMIT = 8 * 1024 * 1024
+SUBMODULE = "160000"
 CUT_OFF = "The relay stopped before it saw Claude Code start. Read terminal main before another call."
-KEPT = ("number", "state", "base", "said", "started")
+KEPT = ("number", "state", "base", "said", "started", "result", "waiting", "waits")
 
 
 class Busy(Exception):
@@ -37,6 +43,9 @@ class Work:
         self.state = None
         self.base = None
         self.said = None
+        self.result = None
+        self.waiting = False
+        self.waits = 0
         self.started = set()
         self.lock = threading.Lock()
         self.last = folder + ".last"
@@ -76,6 +85,7 @@ class Work:
         before = {name: getattr(self, name) for name in KEPT if name != "started"}
         base = self.place(ticket, archive)
         self.number, self.base, self.state = number, base, "notStarted"
+        self.result, self.waiting = None, False
         self.said = {"state": "notStarted", "error": CUT_OFF}
         self.save()
         names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
@@ -97,6 +107,25 @@ class Work:
         self.save()
         remove(self.last)
         return self.said
+
+    def read(self, number):
+        with self.lock:
+            if number != self.number:
+                return None
+            self.see_a_start()
+            if self.state == "notStarted":
+                return self.said
+            if self.result is None and os.path.lexists(self.path("done")):
+                self.result = result(self.path("source"), self.base, self.path("changes.index"))
+                self.save()
+            if self.result is not None:
+                return self.result
+            waiting = not self.claude.is_working()
+            if waiting != self.waiting:
+                self.waits += waiting
+                self.waiting = waiting
+                self.save()
+            return {"state": "waiting", "wait": self.waits} if waiting else {"state": "working"}
 
     def see_a_start(self):
         if self.state != "notStarted":
@@ -160,6 +189,43 @@ def remove(folder):
 
     if os.path.lexists(folder):
         shutil.rmtree(folder, onexc=write_and_try_again)
+
+
+def result(source, base, index):
+    environment = {**os.environ, "GIT_INDEX_FILE": index}
+    git(source, "read-tree", base, env=environment)
+    git(source, "add", "--all", env=environment)
+    fields = git(source, "diff-index", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z", base, env=environment, text=False).split(b"\0")
+    entries = list(zip(fields[::2], fields[1::2]))
+    if len(entries) > CHANGE_LIMIT:
+        return too_large("The result changes %d files, over the limit of %d." % (len(entries), CHANGE_LIMIT))
+    changes, total = [], 0
+    for facts, name in entries:
+        _, mode, _, blob, status = facts.decode().split()
+        try:
+            change = {"path": name.decode()}
+        except UnicodeDecodeError:
+            written = name.decode(errors="backslashreplace")
+            return {"state": "unreadable", "error": "The file name %s is not UTF-8. Rename the file, in a new ticket." % written}
+        if status == "D":
+            changes.append({**change, "deleted": True})
+            continue
+        size = 0 if mode == SUBMODULE else int(git(source, "cat-file", "-s", blob))
+        total += size
+        if size > FILE_LIMIT:
+            return too_large("The file %r is over the limit of %d MiB." % (change["path"], FILE_LIMIT >> 20))
+        if total > TOTAL_LIMIT:
+            return too_large("The changed files are over the limit of %d MiB in total." % (TOTAL_LIMIT >> 20))
+        content = git(source, "cat-file", "blob", blob, text=False) if size else b""
+        changes.append({**change, "mode": mode, "content": base64.b64encode(content).decode()})
+    answer = {"state": "ended", "changes": changes}
+    if len(json.dumps(answer)) > ANSWER_LIMIT:
+        return too_large("The answer is over the limit of %d MiB." % (ANSWER_LIMIT >> 20))
+    return answer
+
+
+def too_large(why):
+    return {"state": "tooLarge", "error": why + " Split the ticket into smaller tickets."}
 
 
 def git(folder, *arguments, env=None, text=True):

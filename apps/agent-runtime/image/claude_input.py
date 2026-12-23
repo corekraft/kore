@@ -38,6 +38,11 @@ def ensure_waiting(run=subprocess.run):
     return found
 
 
+def is_working(run=subprocess.run):
+    status = terminal(run).get("status") or {}
+    return status.get("app") == "claude-code" and status.get("state") == "working"
+
+
 def say(sentence, run=subprocess.run):
     before = ensure_waiting(run)
     try:

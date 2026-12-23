@@ -162,5 +162,19 @@ class SayTest(unittest.TestCase):
         self.assert_not_started(hc, "hc get main --json did not answer in 30 seconds")
 
 
+class WorkingTest(unittest.TestCase):
+    def test_is_true_only_while_claude_code_works(self):
+        for status, expected in ((WORKING, True), (IDLE, False), (QUESTION, False), (None, False)):
+            with self.subTest(status=status):
+                self.assertIs(expected, claude_input.is_working(Hc(status=status)))
+
+    def test_does_not_take_a_failed_hc_for_a_wait(self):
+        hc = Hc()
+        hc.answers["get"] = (1, "")
+        with self.assertRaises(claude_input.HcFailed) as failed:
+            claude_input.is_working(hc)
+        self.assertIn("no such terminal", str(failed.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
