@@ -34,17 +34,17 @@ Sources I read:
 - agentgateway at tag v1.7.0: [the RFC 8693 example README](https://github.com/agentgateway/agentgateway/blob/v1.7.0/examples/traffic-token-exchange/oauth-rfc8693/README.md), [its config](https://github.com/agentgateway/agentgateway/blob/v1.7.0/examples/traffic-token-exchange/oauth-rfc8693/config.yaml) and [the extAuthz example README](https://github.com/agentgateway/agentgateway/blob/v1.7.0/examples/traffic-token-exchange/extauthz/README.md).
 - In this repository:
   - [the token-exchange spike](../domains/identity/spike-token-exchange-and-session-claim.md), which cites the Keycloak 26.8.2 source;
-  - [decision 0310](../domains/identity/decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md);
-  - [decision 0309](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md);
-  - [decision 0320](../domains/identity/decisions/0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md);
-  - [decision 0066](../domains/identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md);
-  - [decision 0014](../domains/identity/decisions/0014-native-identity-before-opa.md);
+  - [Agents have their own identity for each role and act for a person only by token exchange](../domains/identity/decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md);
+  - [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md);
+  - [Standard token exchange goes ahead, and the session claim comes from a custom mapper in nonprod and prod](../domains/identity/decisions/0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md);
+  - [Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](../domains/identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md);
+  - [Enforce workload identity natively before OPA](../domains/identity/decisions/0014-native-identity-before-opa.md);
   - [the authorizer policy](../../infra/charts/opa-authorizer/bundle/policy.rego);
   - [the mesh extension provider](../../infra/environments/common/values/istiod.yaml);
   - [the identity charter](../domains/identity/CHARTER.md);
   - [the reference app server](../../apps/reference/src/server.ts).
 
-I did not open the Keycloak 26.8.2 source. The Keycloak facts below come from the spike and from decision 0320.
+I did not open the Keycloak 26.8.2 source. The Keycloak facts below come from the spike. See [Standard token exchange goes ahead, and the session claim comes from a custom mapper in nonprod and prod](../domains/identity/decisions/0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md).
 
 ## How the gateway gets the user token
 
@@ -54,7 +54,7 @@ The gateway uses token exchange (RFC 8693):
 2. The gateway posts to the Keycloak token endpoint as a confidential client. It sends the user token as `subject_token` and names the backend client as the audience.
 3. The gateway forwards the token that Keycloak returns to the backend host. The policy sits on one backend route, so the route picks the host.
 
-Keycloak conditions, from the spike and decision 0320:
+Keycloak conditions, from the spike and [Standard token exchange goes ahead, and the session claim comes from a custom mapper in nonprod and prod](../domains/identity/decisions/0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md):
 
 - Standard token exchange is on by default in 26.8.2. The feature is `token-exchange-standard:v2`.
 - The requester client needs the attribute `standard.token.exchange.enabled` set to `true`. It must be confidential.
@@ -70,17 +70,23 @@ The idea record says a credential goes only to its intended host. The v1.7.0 pol
 - `aud` must name the backend client. The backend or the gateway checks it.
 - Groups: the identity charter says that tokens carry the user's groups, through nested realm groups for each sub-organization. I did not check a group claim in a real token.
 
-The OPA authorizer reads different input today. It reads the source workload from the `x-forwarded-client-cert` header (decision 0066), the request path, and the header `x-kore-authenticated-role`. It does not read a bearer token. The reference app sets that role header itself. Decision 0014 says that the mesh checks native identity first. It says that OPA decides only on request context.
+The OPA authorizer reads different input today. It reads the source workload from the header `x-forwarded-client-cert`. See [Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](../domains/identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md).
+
+The authorizer also reads the request path and the header `x-kore-authenticated-role`. It does not read a bearer token. The reference app sets that role header itself.
+
+The mesh checks native identity first. OPA decides only on request context. See [Enforce workload identity natively before OPA](../domains/identity/decisions/0014-native-identity-before-opa.md).
 
 ## Gaps
 
-1. The gateway's client secret. The v1.7.0 example writes `clientSecret` into the config file. The repository keeps application secrets out of git, and keeps them only in the secrets store ([AGENTS.md](../../AGENTS.md)). Decision 0309 says that an in-cluster workload exchanges its ServiceAccount token as a JWT client assertion, and needs no secret. The v1.7.0 example shows only `clientSecretBasic` and `clientSecretPost`. I did not check whether `clientAuth` accepts a JWT assertion.
+1. The gateway's client secret. The v1.7.0 example writes `clientSecret` into the config file. The repository keeps application secrets out of git, and keeps them only in the secrets store ([AGENTS.md](../../AGENTS.md)). An in-cluster workload exchanges its ServiceAccount token as a JWT client assertion. No client secret exists. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
+
+The v1.7.0 example shows only `clientSecretBasic` and `clientSecretPost`. I did not check whether `clientAuth` accepts a JWT assertion.
 2. The authorizer reads no user claim. A decision with the permissions of the user needs two steps. The authorizer reads `sub` and the groups. Then it checks a grant. The repository has no code for either step.
-3. The platform gateway templates do not check tokens. Decision 0309 says that the gateways check tokens. The gateway templates in [the platform config chart](../../infra/charts/platform-config/templates/) contain no JWT or ext_authz policy. My search found none.
+3. The platform gateway templates do not check tokens. The gateway templates in [the platform config chart](../../infra/charts/platform-config/templates/) contain no JWT or ext_authz policy. My search found none. The decision makes the ingress Gateways check tokens. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
 
 ## Not verified
 
-- No live exchange ran against Keycloak 26.8.2. The Keycloak claims rest on the spike and on decision 0320.
+- No live exchange ran against Keycloak 26.8.2. The Keycloak claims rest on the spike. See [Standard token exchange goes ahead, and the session claim comes from a custom mapper in nonprod and prod](../domains/identity/decisions/0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md).
 - I read the agentgateway v1.7.0 examples and README, not its Rust source.
 - I did not check whether agentgateway v1.7.0 accepts a JWT client assertion.
 - I did not check whether the platform gateway applies any token policy at runtime.
@@ -93,7 +99,7 @@ Measure further. Token exchange is a stable feature in the pinned Keycloak, and 
 
 1. In nonprod, run one exchange with a confidential requester client, a user token and a backend audience. Decode the result. Check `sub`, `azp` and `aud`, and check that `act` is absent.
 2. Run agentgateway v1.7.0 with `oauthTokenExchange`, and a requester client that authenticates without a stored secret. If v1.7.0 cannot do this, record that.
-3. Count the credential Secrets in the namespace of a test app, with and without the route. This is the measurement of idea 0244.
+3. Count the credential Secrets in the namespace of a test app, with and without the route. This is the measurement of [Apps hold no credentials: the gateway carries the identity of the user](../ideas/0244-apps-hold-no-credentials-the-gateway-carries-the-user.md).
 4. Run one allowed call for a user who has a grant. Run one refused call for a user who has none. This needs the authorizer to read the user claim.
 
 This note files no follow-up tickets. The recommendation is measure further, not build.
