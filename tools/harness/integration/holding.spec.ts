@@ -9,6 +9,7 @@ import {
   HoldingBuild,
 } from "../src/holding/index.js";
 import { ProcessRunner, withoutGitEnv } from "../src/runtime/index.js";
+import { cleanGitEnv } from "../src/testing/index.js";
 
 const runner = new ProcessRunner();
 let dir: string;
@@ -16,8 +17,7 @@ let root: string;
 let base: string;
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
-  const env = withoutGitEnv(process.env);
-  const done = await runner.run("git", args, { cwd, env });
+  const done = await runner.run("git", args, { cwd, env: cleanGitEnv() });
   expect(done).toMatchObject({ code: 0 });
   return done.stdout.trim();
 }
