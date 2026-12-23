@@ -26,7 +26,9 @@ class WorkerIdentityConfig {
             "Grants refuses to start: grants.worker-identity.enabled is true, but the worker identity routes do not " +
                 "authenticate the caller yet, so any caller could issue or revoke an identity. Set " +
                 "grants.worker-identity.enabled to false. This refusal ends with [the worker identity routes authenticate " +
-                "the caller](https://github.com/corekraft/kore/issues/8504).",
+                "the caller](https://github.com/corekraft/kore/issues/8504). The identities live in the database that " +
+                "[worker identities and revocations stay in the Grants database](https://github.com/corekraft/kore/issues/8376) " +
+                "adds.",
         )
     }
 

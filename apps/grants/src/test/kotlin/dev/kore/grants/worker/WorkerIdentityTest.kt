@@ -213,6 +213,10 @@ class WorkerIdentityTest {
                 messages.contains("https://github.com/corekraft/kore/issues/8504"),
                 messages,
             )
+            assertTrue(
+                messages.contains("https://github.com/corekraft/kore/issues/8376"),
+                messages,
+            )
         }
     }
 
