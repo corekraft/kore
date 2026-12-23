@@ -98,7 +98,7 @@ function fieldNamesOf(
   });
 }
 
-test("declares exactly the write route and the list route of the secrets API", async () => {
+test("declares exactly the write, delete and list operations of the secrets API", async () => {
   const document = await loadDocument();
   expect(Object.keys(document.paths).sort()).toEqual(
     [listPath, writePath].sort(),
