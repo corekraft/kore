@@ -27,10 +27,21 @@ class HttpLanesApi(private val base: String) : LanesApi {
         }
         val builder = HttpRequest.newBuilder(URI.create(base.trimEnd('/') + route.path))
             .method(route.method, HttpRequest.BodyPublishers.noBody())
-        headers.forEach { (name, value) -> builder.header(name, value) }
+        headers.forEach { (name, value) ->
+            if (value.any { it.code < SPACE || it.code == DELETE }) {
+                throw LanesMcpException(
+                    "The header `$name` holds a control character, such as a line break, which a header cannot carry. " +
+                        "Send a token with printable characters only.",
+                )
+            }
+            builder.header(name, value)
+        }
         return builder.build()
     }
 }
 
 internal fun authorizationHeaders(token: String?): Map<String, String> =
     if (token.isNullOrBlank()) emptyMap() else mapOf("Authorization" to "Bearer $token")
+
+private const val SPACE = 0x20
+private const val DELETE = 0x7f

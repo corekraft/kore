@@ -29,6 +29,14 @@ class HttpLanesApiTest {
     }
 
     @Test
+    fun `refuses a token with a line break, and the error does not name the token`() {
+        assertThatThrownBy { HttpLanesApi("https://lanes.test").httpRequestFor(route, authorizationHeaders("tok-line\nbreak")) }
+            .isInstanceOf(LanesMcpException::class.java)
+            .hasMessageContaining("Authorization")
+            .hasMessageNotContaining("tok-line")
+    }
+
+    @Test
     fun `refuses a call while lanesApiBase is blank, and names the setting`() {
         assertThatThrownBy { HttpLanesApi("").httpRequestFor(route, emptyMap()) }
             .isInstanceOf(IllegalStateException::class.java)
