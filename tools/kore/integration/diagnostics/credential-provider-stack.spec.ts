@@ -112,7 +112,7 @@ test("the policy and the role wait for the name read, so no write precedes the c
     'resource "vault_policy" "credential_provider"',
     'resource "vault_kubernetes_auth_backend_role" "credential_provider"',
   ]) {
-    const block = main.slice(main.indexOf(header)).split(/\nresource /)[0];
+    const block = main.slice(main.indexOf(header)).split(/\nresource /)[0] ?? "";
     assert.match(block, /depends_on\s*=\s*\[data\.vault_generic_secret\.target\]/, `${header} must wait for the name read`);
   }
 });
