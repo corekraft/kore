@@ -62,18 +62,22 @@ describe("reading the post runs", () => {
       [FACTORY]: [run(7, "completed")],
       [LANE]: [run(7, "completed")],
     });
-    expect(reader.runner.run).toHaveBeenCalledWith("gh", [
-      "run",
-      "list",
-      "--repo",
-      "corekraft/kore",
-      "--workflow",
-      FACTORY,
-      "--limit",
-      "5",
-      "--json",
-      "databaseId,status,conclusion,url",
-    ]);
+    expect(reader.runner.run).toHaveBeenCalledWith(
+      "gh",
+      [
+        "run",
+        "list",
+        "--repo",
+        "corekraft/kore",
+        "--workflow",
+        FACTORY,
+        "--limit",
+        "5",
+        "--json",
+        "databaseId,status,conclusion,url",
+      ],
+      { timeoutMs: 60_000 },
+    );
   });
 
   it("says why the runs are not known when gh cannot list them", async () => {
