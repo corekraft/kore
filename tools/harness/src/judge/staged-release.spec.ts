@@ -153,3 +153,42 @@ describe("the staged-release check refuses a body that names no revert", () => {
     );
   });
 });
+
+describe("the staged-release check names the line to replace or keep", () => {
+  it("says to replace a prod render line that differs, and names the line it found", () => {
+    refused(
+      stagedReleaseCheck(
+        [file(RELEASE)],
+        BODY.replace("Prod render: byte-identical", "Prod render: differs"),
+      ),
+      'the body\'s prod render line says "differs". Replace that line with `Prod render: byte-identical`',
+    );
+  });
+
+  it("says to keep one prod render line when the body repeats it, and names the values it found", () => {
+    refused(
+      stagedReleaseCheck(
+        [file(RELEASE)],
+        `${BODY}\nProd render: byte-identical`,
+      ),
+      "the body has 2 prod render lines. Keep exactly one `Prod render: byte-identical` line, and replace the others.",
+    );
+  });
+
+  it("says to replace a revert line that names another file, and names the release file", () => {
+    refused(
+      stagedReleaseCheck(
+        [file(RELEASE)],
+        BODY.replace(`Revert: ${RELEASE}`, `Revert: ${OTHER_RELEASE}`),
+      ),
+      `Replace that line with \`Revert: ${RELEASE}\``,
+    );
+  });
+
+  it("says to keep one revert line when the body repeats it", () => {
+    refused(
+      stagedReleaseCheck([file(RELEASE)], `${BODY}\nRevert: ${OTHER_RELEASE}`),
+      `the body has 2 revert lines. Keep exactly one \`Revert: ${RELEASE}\` line, and replace the others.`,
+    );
+  });
+});

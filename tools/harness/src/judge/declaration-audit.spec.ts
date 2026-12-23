@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { auditDeclaration, movedDeclaration } from "./declaration-audit.js";
-import { gateActivation, gateNone, parseDeclaration } from "./declaration.js";
+import {
+  gateActivation,
+  gateNone,
+  gateStagedRelease,
+  parseDeclaration,
+} from "./declaration.js";
 
 vi.mock("./declaration.js");
 
 beforeEach(() => {
   vi.mocked(gateNone).mockImplementation((declaration) => declaration);
   vi.mocked(gateActivation).mockImplementation((declaration) => declaration);
+  vi.mocked(gateStagedRelease).mockImplementation((declaration) => declaration);
 });
 
 const VALID = {
@@ -72,7 +78,8 @@ describe("auditDeclaration checks the Capability line when a capability map is g
   const known = new Map<string, Set<string>>([
     ["factory", new Set(["capability-line", "ticket-check"])],
   ]);
-  const withMap = (body: string) => auditDeclaration(body, false, false, known);
+  const withMap = (body: string) =>
+    auditDeclaration(body, false, false, false, known);
   const SAFETY = "Safety pattern: no-behaviour-change\n";
 
   beforeEach(() => {

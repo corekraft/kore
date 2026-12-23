@@ -3,6 +3,7 @@ import {
   activationOn,
   patternNoneOn,
   renderPrBody,
+  STAGED_RELEASE,
   stagedReleaseOn,
   type PrBody,
 } from "../judge/index.js";
@@ -10,7 +11,6 @@ import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { readPrBody } from "./pr-open-body.js";
 
 const NONE = "none";
-const STAGED_RELEASE = "staged-release";
 
 export interface DeclarationInput {
   pattern: string;

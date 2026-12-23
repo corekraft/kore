@@ -3,11 +3,10 @@ import {
   NONE,
   PATTERNS,
   reasonFault,
+  STAGED_RELEASE,
   STAGED_RELEASE_OFF,
 } from "./declaration.js";
 import { JudgeError } from "./errors.js";
-
-const STAGED_RELEASE = "staged-release";
 
 export interface PrBodyInput {
   body: string;
@@ -29,10 +28,10 @@ export interface PrBody {
 }
 
 const declarable = (pattern: string, input: PrBodyInput): boolean =>
-  ((PATTERNS as readonly string[]).includes(pattern) &&
-    (pattern !== STAGED_RELEASE || input.stagedReleaseOn === true)) ||
+  (PATTERNS as readonly string[]).includes(pattern) ||
   (pattern === NONE && input.noneOn === true) ||
-  (pattern === ACTIVATION && input.activationOn === true);
+  (pattern === ACTIVATION && input.activationOn === true) ||
+  (pattern === STAGED_RELEASE && input.stagedReleaseOn === true);
 
 function reasonLine(pattern: string, reason: string | undefined): string[] {
   if (pattern !== NONE) {
