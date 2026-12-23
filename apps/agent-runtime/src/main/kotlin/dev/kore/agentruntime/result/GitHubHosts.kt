@@ -2,11 +2,32 @@ package dev.kore.agentruntime.result
 
 import java.net.URI
 
+private const val LIST = "/github-hosts.txt"
+
 class GitHubHosts(
     val api: URI,
     val source: URI,
 ) {
     companion object {
-        val PUBLIC = GitHubHosts(URI.create("https://api.github.com"), URI.create("https://codeload.github.com"))
+        val PUBLIC = listed()
+
+        private fun listed(): GitHubHosts {
+            val list =
+                checkNotNull(GitHubHosts::class.java.getResource(LIST)) {
+                    "The service holds no file $LIST. Build it with the GitHub hosts in that file."
+                }
+            val names = list.readText().lines().filter(String::isNotBlank)
+
+            fun origin(first: String) =
+                URI.create(
+                    "https://" +
+                        checkNotNull(names.singleOrNull { it.startsWith(first) }) {
+                            "The file $LIST needs one host that starts with $first. Add that host, and no other one."
+                        },
+                )
+
+            check(names.size == 2) { "The file $LIST holds the API host and the source host. Remove each other line." }
+            return GitHubHosts(origin("api."), origin("codeload."))
+        }
     }
 }
