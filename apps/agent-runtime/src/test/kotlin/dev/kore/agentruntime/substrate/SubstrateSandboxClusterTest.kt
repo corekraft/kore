@@ -101,6 +101,22 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `the service makes only these Substrate calls, each on an actor of its atespace`() {
+        cluster.create(spec("7"), "session-1", started)
+        cluster.find("7")
+        cluster.list("factory")
+        cluster.suspend("7")
+        cluster.resume("7")
+        cluster.runEnded("7")
+        cluster.delete("7")
+
+        assertEquals(
+            setOf("create actor", "get actor", "resume actor", "suspend actor", "delete actor"),
+            ate.calls.map { call -> call.split(" ").take(2).joinToString(" ") }.toSet(),
+        )
+    }
+
+    @Test
     fun `the size of a record is the size of the actor, not the size asked for`() {
         assertEquals(SandboxSize("standard", 2, 1), cluster.create(spec("7"), "session-1", started).spec.size)
     }
