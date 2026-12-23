@@ -13,6 +13,7 @@ import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Instant
@@ -55,7 +56,15 @@ class SubstrateSandboxCluster(
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
 ) : SandboxCluster, SandboxActions {
-    override fun suspend(id: String) = change("suspend", "suspend the actor", id)
+    override fun suspend(id: String) {
+        if (records.get(id)?.spec?.signIn == true) {
+            throw SandboxActionUnavailable(
+                "blocked: the agent sandbox $id is marked for sign-in, and a suspend writes its memory to a " +
+                    "snapshot; leave it running, or stop it",
+            )
+        }
+        change("suspend", "suspend the actor", id)
+    }
 
     override fun resume(id: String) = change("resume", "start the actor", id)
 
@@ -74,8 +83,10 @@ class SubstrateSandboxCluster(
         val name = actorOf(spec.id)
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
+        val before = records.get(spec.id)
+        if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
+        if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
-        if (records.get(spec.id)?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
         val unfinished = record.copy(spec = record.spec.copy(requestKey = null))
         records.put(unfinished)
         var ours = false
