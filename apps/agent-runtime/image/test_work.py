@@ -1,14 +1,19 @@
 import base64
+import errno
 import io
 import json
 import os
 import subprocess
 import tarfile
 import tempfile
+import threading
 import unittest
 from unittest import mock
+import urllib.error
+import urllib.request
 
 import claude_input
+import relay
 import work
 
 TICKET = "Fix the typo.\n$(touch /tmp/never)\n"
@@ -414,6 +419,136 @@ class ReadWorkTest(WorkCase):
         self.write("README.md", b"later\n")
         self.restart()
         self.assertEqual(first, self.work.read(8519))
+
+
+class Started:
+    def __init__(self):
+        self.answer = "working"
+        self.started = []
+
+    def read(self, number):
+        if isinstance(self.answer, BaseException):
+            raise self.answer
+        return self.answer
+
+    def start(self, number, ticket, archive):
+        self.started.append((number, ticket, archive))
+        if isinstance(self.answer, BaseException):
+            raise self.answer
+        return self.answer
+
+
+class PutWorkTest(unittest.TestCase):
+    def setUp(self):
+        self.work = Started()
+        server = relay.server(("127.0.0.1", 0), "hc", self.work)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.base = "http://127.0.0.1:%d" % server.server_address[1]
+
+    def put(self, path="/work/8519", body=None):
+        if body is None:
+            body = json.dumps({"ticket": TICKET, "source": base64.b64encode(SOURCE).decode()}).encode()
+        request = urllib.request.Request(self.base + path, data=body, method="PUT")
+        try:
+            with urllib.request.urlopen(request, timeout=10) as answer:
+                return answer.status, json.load(answer)
+        except urllib.error.HTTPError as refused:
+            with refused:
+                return refused.code, json.load(refused)
+
+    def test_gives_the_number_the_text_and_the_source_to_the_work_and_answers_what_it_says(self):
+        for said in ({"state": "working"}, {"state": "notStarted", "error": "why"}):
+            self.work.answer = said
+            self.assertEqual((200, said), self.put())
+        self.assertEqual((8519, TICKET, SOURCE), self.work.started[0])
+
+    def test_answers_why_it_started_nothing(self):
+        causes = (
+            (409, work.Busy("The work of ticket 1 is open.")),
+            (409, claude_input.NotWaiting("No Claude Code waits.")),
+            (400, work.BadSource("The source holds no file.")),
+        )
+        for status, cause in causes:
+            with self.subTest(cause=cause):
+                self.work.answer = cause
+                self.assertEqual((status, {"error": str(cause)}), self.put())
+
+    def test_says_to_free_the_disk_when_the_disk_cannot_take_the_source(self):
+        for code in (errno.ENOSPC, errno.EDQUOT, errno.EROFS):
+            with self.subTest(code=errno.errorcode[code]):
+                self.work.answer = OSError(code, os.strerror(code))
+                status, answer = self.put()
+                self.assertEqual(500, status)
+                self.assertIn(os.strerror(code), answer["error"])
+                self.assertIn("Free the disk", answer["error"])
+
+    def test_names_any_other_cause_as_it_is(self):
+        causes = (OSError("git commit exited 1: nothing"), FileNotFoundError(errno.ENOENT, "No such file", "hc"), subprocess.TimeoutExpired("git", 120))
+        for cause in causes:
+            with self.subTest(cause=cause):
+                self.work.answer = cause
+                status, answer = self.put()
+                self.assertEqual(500, status)
+                self.assertIn(str(cause), answer["error"])
+                self.assertIn("~/ticket, then call again", answer["error"])
+                self.assertNotIn("disk", answer["error"])
+
+    def test_refuses_a_request_that_is_not_work_and_gives_nothing_to_the_work(self):
+        whole = {"ticket": "text", "source": "eA=="}
+        bodies = [b"not json", b"[]", json.dumps({**whole, "ticket": 1}).encode()]
+        bodies += [json.dumps({**whole, "source": source}).encode() for source in ("!", 1, None)]
+        bodies += [json.dumps({"ticket": "text"}).encode(), b'{"ticket": "\\ud800", "source": "eA=="}']
+        for body in bodies:
+            with self.subTest(body=body):
+                status, answer = self.put(body=body)
+                self.assertEqual(400, status)
+                self.assertIn("PUT /work/<number>", answer["error"])
+        for path in ("/work/0", "/work/x", "/work/1/more", "/commands"):
+            with self.subTest(path=path):
+                self.assertEqual(400, self.put(path=path, body=json.dumps(whole).encode())[0])
+        self.assertEqual([], self.work.started)
+
+    def get(self, path="/work/8519"):
+        try:
+            with urllib.request.urlopen(self.base + path, timeout=10) as answer:
+                return answer.status, json.load(answer)
+        except urllib.error.HTTPError as refused:
+            with refused:
+                return refused.code, json.load(refused)
+
+    def test_gives_out_the_state_that_the_work_reads(self):
+        self.work.answer = {"state": "ended", "changes": []}
+        self.assertEqual((200, {"state": "ended", "changes": []}), self.get())
+
+    def test_says_how_to_start_work_that_it_does_not_hold(self):
+        self.work.answer = None
+        status, answer = self.get("/work/7")
+        self.assertEqual(404, status)
+        self.assertIn("PUT /work/7", answer["error"])
+
+    def test_says_to_call_again_when_it_cannot_read_the_result(self):
+        self.work.answer = OSError("git add exited 128")
+        status, answer = self.get()
+        self.assertEqual(500, status)
+        self.assertIn("git add exited 128", answer["error"])
+        self.assertIn("Repair the git repository in ~/ticket/source, then call again", answer["error"])
+
+    def test_names_the_hc_failure_and_how_to_fix_it(self):
+        self.work.answer = claude_input.HcFailed("hc get main --json failed with exit code 1: no server")
+        status, answer = self.get()
+        self.assertEqual(500, status)
+        self.assertIn("exit code 1: no server", answer["error"])
+        self.assertIn("hc server status", answer["error"])
+
+    def test_takes_a_source_over_the_limit_of_a_command_and_refuses_one_over_its_own(self):
+        large = json.dumps({"ticket": "text", "source": "A" * 1000000}).encode()
+        self.assertEqual(200, self.put(body=large)[0])
+        with mock.patch.object(relay, "WORK_LIMIT", 100):
+            status, answer = self.put()
+        self.assertEqual(413, status)
+        self.assertIn("100 bytes", answer["error"])
 
 
 if __name__ == "__main__":
