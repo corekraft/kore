@@ -165,6 +165,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the config spec of the nonprod release of Undercurrent: the release contract helper lists the release fields that change between two records, a release that changes only the commit, digest and attestation is inside the contract, a release that changes the image repository is outside it, the release file carries a digest and an attestation for each component, and the nonprod release files pass the ServiceRelease schema. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-release-nonprod.spec.ts"
 
+[tasks.test-integration-undercurrent-database-claim]
+description = "Run the config specs of the Undercurrent database claim: the committed Service record declares undercurrent-db with backup true, keeps its data, passes the Service schema against an overlay that declares a backup target, and a database entry without size names size. The registry copy of the record declares the same backup value. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-database-claim.spec.ts integration/config/service-registrations.spec.ts"
+
 [tasks.test-integration-overlay-feature-keys]
 description = "Run the config spec that keeps each overlay's features map free of a flag name that appears twice: both readers keep the last value, so the earlier entry has no effect. Reads the overlay files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/overlay-feature-keys.spec.ts"
