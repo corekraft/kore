@@ -95,10 +95,10 @@ spec:
         name: data
         labels:
           app: {{ $name }}
-          platform.kore.dev/retention: Retain
+          platform.kore.dev/retention: Delete
       spec:
         accessModes: [ReadWriteOnce]
-        storageClassName: kore-retained
+        storageClassName: kore-standard
         resources:
           requests: {storage: {{ .Values.store.size | quote }}}
 ---

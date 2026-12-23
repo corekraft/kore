@@ -57,11 +57,14 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    each labelled namespace. `atenet-router` admits only the pods of
    `agent-runtime`, in place of each source.
 10. The golden snapshots are in a store in the cluster: SeaweedFS, with one
-    replica on a retained claim. No cloud store and no cost start with it. It
-    mounts one of two identities files of one Secret. The writer has a write
-    right only while `store.substrateWrites` is true, for one golden build. No
-    part of Agent Substrate refuses a suspend, and actor snapshots are off.
-    Thus at each other time no identity can write.
+    replica. No cloud store and no cost start with it. Its claim has the class
+    `kore-standard`, and no backup covers it, because a golden build makes the
+    snapshots again.
+
+    The store mounts one of two identities files of one Secret. The writer has
+    a write right only while `store.substrateWrites` is true, for one golden
+    build. No part of Agent Substrate refuses a suspend, and actor snapshots
+    are off. Thus at each other time no identity can write.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.

@@ -138,40 +138,63 @@ test("admits only ate-api-server and atelet to the S3 port of the store, and let
   });
 });
 
-test("makes the bucket of the snapshot location at start, and counts ready only when it is there", async () => {
+async function withStubs<T>(
+  stubs: Record<string, string>,
+  command: string[],
+): Promise<T> {
+  const [program, ...args] = command;
+  const bin = await mkdtemp(join(tmpdir(), "substrate-store-"));
+  try {
+    for (const [name, body] of Object.entries(stubs)) {
+      await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    }
+    return (await run(program!, args, {
+      env: { PATH: `${bin}:/usr/bin:/bin` },
+    })) as T;
+  } finally {
+    await rm(bin, { recursive: true, force: true });
+  }
+}
+
+test("makes the bucket of the snapshot location at start", async () => {
   const [container] = (await pod()).containers;
   const script = container!.lifecycle!.postStart.exec.command.join(" ");
   expect(script).toContain("s3.bucket.create -name ate-golden");
   expect(script).toContain("/buckets/ate-golden/");
-  expect(container!.readinessProbe!.exec!.command.join(" ")).toContain(
-    "/buckets/ate-golden/",
-  );
+});
+
+test.each([
+  ["the bucket is not there", "exit 1", "exit 0"],
+  ["S3 does not listen", "exit 0", "exit 1"],
+])("counts the store not ready while %s", async (_case, wget, nc) => {
+  const command = (await pod()).containers[0]!.readinessProbe!.exec!.command;
+  await expect(withStubs({ wget, nc }, command)).rejects.toMatchObject({
+    code: 1,
+  });
+});
+
+test("counts the store ready when the bucket is there and S3 listens", async () => {
+  const command = (await pod()).containers[0]!.readinessProbe!.exec!.command;
+  const asked = 'case "$*" in *"/buckets/ate-golden/"*) exit 0;; esac; exit 1';
+  await expect(
+    withStubs({ wget: asked, nc: "exit 0" }, command),
+  ).resolves.toBeDefined();
 });
 
 test("says why the bucket was not made, with the last answer of the store", async () => {
-  const [, , script] = (await pod()).containers[0]!.lifecycle!.postStart.exec
+  const command = (await pod()).containers[0]!.lifecycle!.postStart.exec
     .command;
-  const bin = await mkdtemp(join(tmpdir(), "substrate-store-"));
   const stubs = {
     wget: "exit 1",
     sleep: "exit 0",
     weed: "echo 'error: the master has no leader'; exit 1",
   };
-  try {
-    for (const [name, body] of Object.entries(stubs)) {
-      await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
-    }
-    await expect(
-      run("sh", ["-c", script!], { env: { PATH: `${bin}:/usr/bin:/bin` } }),
-    ).rejects.toMatchObject({
-      code: 1,
-      stderr: expect.stringContaining(
-        "The store did not make the bucket ate-golden in 120 seconds. Last answer of weed shell: error: the master has no leader. Read the events of the pod ate-golden-store-0.",
-      ) as string,
-    });
-  } finally {
-    await rm(bin, { recursive: true, force: true });
-  }
+  await expect(withStubs(stubs, command)).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining(
+      "The store did not make the bucket ate-golden in 120 seconds. Last answer of weed shell: error: the master has no leader. Read the events of the pod ate-golden-store-0.",
+    ) as string,
+  });
 });
 
 test("runs as an unprivileged user with a read-only root, and with no token of the cluster", async () => {
@@ -191,14 +214,14 @@ test("runs as an unprivileged user with a read-only root, and with no token of t
   });
 });
 
-test("keeps the data of the store on a claim of the retained class", async () => {
+test("keeps the snapshots on a claim that no data export covers, because a golden build makes them again", async () => {
   const claims = (await object("StatefulSet")).spec!.volumeClaimTemplates!;
   expect(
     claims.map((c) => [
       c.spec.storageClassName,
       c.metadata.labels!["platform.kore.dev/retention"],
     ]),
-  ).toEqual([["kore-retained", "Retain"]]);
+  ).toEqual([["kore-standard", "Delete"]]);
 });
 
 test("counts the component ready only when the store is, after the storage classes", async () => {

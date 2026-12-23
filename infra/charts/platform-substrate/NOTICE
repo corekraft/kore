@@ -43,7 +43,7 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    location and the telemetry exporters. Reason: the setup program of upstream writes these, and
    Kore does not run it. The database connection uses certificates and no password.
 9. templates/store.yaml is ours: the store of the golden snapshots, SeaweedFS, one replica on a
-   retained claim. Only S3 listens to the network, and only ate-api-server and atelet reach it. It
+   claim that no backup covers, because a golden build makes the snapshots again. Only S3 listens to the network, and only ate-api-server and atelet reach it. It
    mounts one of two identities files of the Secret ate-golden-store: the closed one with no write
    right, or the open one while store.substrateWrites is true. The flag `agent-substrate` keeps the
    store off.
