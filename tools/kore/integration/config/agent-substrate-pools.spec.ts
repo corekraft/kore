@@ -239,6 +239,9 @@ test("the Job runs the scripts of the chart after each install and upgrade", asy
   expect(job.metadata.annotations["helm.sh/hook"]).toBe(
     "post-install,post-upgrade",
   );
+  expect(job.metadata.annotations["helm.sh/hook-output-log-policy"]).toBe(
+    "hook-failed",
+  );
   const { backoffLimit, activeDeadlineSeconds } = job.spec;
   const delays = 10 * (2 ** backoffLimit - 1);
   expect(delays).toBeLessThan(activeDeadlineSeconds / 2);

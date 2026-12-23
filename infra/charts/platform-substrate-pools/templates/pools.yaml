@@ -48,6 +48,7 @@ metadata:
   annotations:
     helm.sh/hook: post-install,post-upgrade
     helm.sh/hook-delete-policy: before-hook-creation
+    helm.sh/hook-output-log-policy: hook-failed
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: 240
