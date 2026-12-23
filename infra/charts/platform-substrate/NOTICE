@@ -69,8 +69,8 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    names no server.
 
 To rebuild after the loss of the database, do the steps of decision 11 of the record
-"Kore installs Agent Substrate from unchanged copies of its upstream files". Rebuild the store and
-the database together.
+"Kore installs Agent Substrate from unchanged copies of its upstream files" (0368). Rebuild the
+store and the database together.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
