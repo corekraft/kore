@@ -45,6 +45,16 @@ class SandboxRecordFilesTest {
     }
 
     @Test
+    fun `a record file that cannot be checked is not read as absent`() {
+        val file = directory.resolve("7.json")
+        Files.createSymbolicLink(file, file)
+
+        val refused = assertThrows(SubstrateFailed::class.java) { SandboxRecordFiles(directory).get("7") }
+
+        assertTrue("$file" in refused.message.orEmpty(), refused.message)
+    }
+
+    @Test
     fun `an id that is a path reaches no file outside the directory`() {
         val inner = Files.createDirectory(directory.resolve("records"))
         val files = SandboxRecordFiles(inner).also { SandboxRecordFiles(directory).put(record) }
