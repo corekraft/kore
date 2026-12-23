@@ -20,6 +20,7 @@ const entryPoints = [
   "applicationImageArgs",
   "appliedFlags",
   "approvedImageList",
+  "argocdRegistryTrustFlag",
   "auditEvidence",
   "autoscalingFlag",
   "backedUpDatabases",
