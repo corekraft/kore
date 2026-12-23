@@ -100,8 +100,8 @@ Each step is built dark behind a flag and is turned on through the flag service 
 
 ### Step 6: SPIRE for callers outside the cluster
 
-- [ ] SPIRE issues identities to callers outside the cluster, such as kore-agents and the other cluster. **Deferred** until the owner decides [Decision: Where does the SPIRE server run? What is the name and owner of its discovery endpoint? Who owns each outside caller that holds a Keycloak client secret?](https://github.com/corekraft/kore/issues/7903).
-- [ ] Client secrets for those callers are retired. **Deferred** until the owner decides [Decision: Where does the SPIRE server run? What is the name and owner of its discovery endpoint? Who owns each outside caller that holds a Keycloak client secret?](https://github.com/corekraft/kore/issues/7903).
+- [ ] SPIRE issues identities to callers outside the cluster, such as kore-agents and the other cluster. **Deferred.** Owner-main decided no SPIRE server now, in [Decision: Where does the SPIRE server run? What is the name and owner of its discovery endpoint? Who owns each outside caller that holds a Keycloak client secret?](https://github.com/corekraft/kore/issues/7903). The decision reopens when a caller runs outside the private network.
+- [ ] Client secrets for those callers are retired. **Deferred.** Owner-main retires each secret by its own request, after its caller works without it. See [Decision: Where does the SPIRE server run? What is the name and owner of its discovery endpoint? Who owns each outside caller that holds a Keycloak client secret?](https://github.com/corekraft/kore/issues/7903).
 
 ## What Stays Open
 
