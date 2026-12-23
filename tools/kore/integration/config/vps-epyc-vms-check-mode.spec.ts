@@ -108,7 +108,14 @@ interface Options {
   readonly check?: boolean;
 }
 
-async function host(fixture: Fixture) {
+interface HostOptions {
+  readonly incusInstalled?: boolean;
+}
+
+async function host(
+  fixture: Fixture,
+  { incusInstalled = true }: HostOptions = {},
+) {
   const dir = await fs.mkdtemp(join(tmpdir(), "epyc-vms-check-mode-"));
   scratch.push(dir);
   const bin = join(dir, "bin");
@@ -116,7 +123,9 @@ async function host(fixture: Fixture) {
   const pubkey = join(dir, "id_ed25519.pub");
   await fs.mkdir(bin);
   await fs.mkdir(state);
-  await fs.writeFile(join(bin, "incus"), FAKE_INCUS, { mode: 0o755 });
+  if (incusInstalled) {
+    await fs.writeFile(join(bin, "incus"), FAKE_INCUS, { mode: 0o755 });
+  }
   await fs.writeFile(pubkey, "ssh-ed25519 fake-key test@localhost\n");
   for (const [name, vm] of Object.entries(fixture)) {
     await writeVm(state, name, vm);
@@ -225,6 +234,26 @@ test("a check-mode run stops and says what Incus reported when it cannot read a 
   assert.ok(
     result.output.includes(
       "kore-prod cannot be read, so the dry run cannot give its size. Incus said: Error: Failed to connect to the Incus daemon.",
+    ),
+    result.output,
+  );
+  assert.doesNotMatch(result.output, /is absent/);
+  assert.deepEqual(await node.writes(), []);
+});
+
+test("a check-mode run on a host with no incus program stops and says that Incus is not installed or not on the path", async () => {
+  const node = await host(OLD_SIZES, { incusInstalled: false });
+  const result = await node.run({ check: true });
+  assert.notEqual(result.code, 0, result.output);
+  assert.ok(
+    result.output.includes(
+      "kore-prod cannot be read, so the dry run cannot give its size. Incus said: ",
+    ),
+    result.output,
+  );
+  assert.ok(
+    result.output.includes(
+      "Check that Incus is installed and runs on kore-epyc",
     ),
     result.output,
   );
