@@ -5,6 +5,9 @@ import dev.kore.agentruntime.sandbox.PromptPort
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import org.slf4j.LoggerFactory
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -12,9 +15,11 @@ import kotlin.concurrent.withLock
 enum class WorkPhase {
     WORKING,
     WAITING_FOR_OWNER,
+    STARTING,
     NOT_STARTED,
     DONE,
     REFUSED,
+    INTERRUPTED,
 }
 
 data class WorkView(
@@ -35,6 +40,7 @@ enum class WorkRefusal(val nextStep: String) {
     SOURCE_NOT_READ("GitHub did not give the source. Wait some minutes, then send the number again."),
     SOURCE_TOO_LARGE("The source of main is too large for the sandbox. Report this to the owner of agent-runtime."),
     HOLDING_NOT_SET("No holding repository or GitHub App is set. Ask the owner of agent-runtime to set them."),
+    WORK_STATE_NOT_SAVED("The service cannot save the state of the work, so none starts. Report this to the owner."),
     WORK_NOT_KNOWN("The sandbox holds work of this ticket that the service has no record of. Start a new one."),
 }
 
@@ -42,6 +48,11 @@ class WorkRefused(
     val code: String,
     message: String,
 ) : RuntimeException(message)
+
+enum class WorkInterruption(val reason: String) {
+    SANDBOX_ENDED("The agent sandbox ended before the service took its result."),
+    RELAY_HOLDS_NO_WORK("The agent sandbox holds no work of it any more."),
+}
 
 interface WorkSandboxes {
     fun countAsWork(sandboxId: String)
@@ -54,39 +65,78 @@ data class WorkRecord(
     val sandboxId: String,
     val base: String,
     val view: WorkView,
+    val startedAt: Instant = Instant.EPOCH,
+    val updatedAt: Instant = Instant.EPOCH,
 )
 
-class WorkRecords : PromptPort {
+private val ENDED_PHASES = setOf(WorkPhase.DONE, WorkPhase.REFUSED, WorkPhase.INTERRUPTED)
+
+class WorkRecords(
+    private val store: WorkStore = MemoryWorkStore(),
+    private val clock: Clock = Clock.systemUTC(),
+) : PromptPort {
+    private val log = LoggerFactory.getLogger(WorkRecords::class.java)
     private val works = ConcurrentHashMap<Pair<String, Int>, WorkRecord>()
-    private val closed = ConcurrentHashMap.newKeySet<String>()
+    private val fromBeforeTheStart = ConcurrentHashMap.newKeySet<Pair<String, Int>>()
+    private var damage: String? = null
+
+    init {
+        try {
+            store.load().forEach { works[keyOf(it)] = it }
+            fromBeforeTheStart += works.keys
+        } catch (damaged: WorkStateDamaged) {
+            damage = damaged.message
+            log.error(damaged.message)
+        }
+    }
 
     override fun isOpen(sandboxId: String): Boolean =
         openWorks().any { it.sandboxId == sandboxId && it.view.state == WorkPhase.WAITING_FOR_OWNER }
 
+    fun requireReadable() {
+        damage?.let { throw WorkRefused("WORK_STATE_DAMAGED", it) }
+    }
+
     fun openWorks(): List<WorkRecord> =
         works.values.filter { it.view.state == WorkPhase.WORKING || it.view.state == WorkPhase.WAITING_FOR_OWNER }
 
-    fun pendingWorks(): List<WorkRecord> =
-        works.values.filter { it.view.state != WorkPhase.DONE && it.view.state != WorkPhase.REFUSED }
+    fun pendingWorks(): List<WorkRecord> = works.values.filter { it.view.state !in ENDED_PHASES }
 
     fun of(
         sandboxId: String,
         ticket: Int,
     ): WorkRecord? = works[sandboxId to ticket]
 
+    fun isFromBeforeTheStart(record: WorkRecord): Boolean = keyOf(record) in fromBeforeTheStart
+
+    fun takesNoMore(sandboxId: String): Boolean =
+        works.values.any { it.sandboxId == sandboxId && it.view.refusal == ResultRefusal.RESULT_SECRET.name }
+
     fun keep(record: WorkRecord) {
-        works[record.sandboxId to record.view.ticket] = record
+        val now = clock.instant()
+        val before = works[keyOf(record)]
+        val stamped = record.copy(startedAt = before?.startedAt ?: now, updatedAt = now)
+        write(works + (keyOf(record) to stamped))
+        works[keyOf(record)] = stamped
     }
 
-    fun takesNoMore(sandboxId: String): Boolean = sandboxId in closed
-
-    fun close(sandboxId: String) {
-        closed += sandboxId
+    fun forget(record: WorkRecord) {
+        write(works - keyOf(record))
+        works.remove(keyOf(record))
     }
 
-    fun drop(sandboxId: String) {
-        works.keys.removeIf { it.first == sandboxId }
-        closed -= sandboxId
+    private fun keyOf(record: WorkRecord) = record.sandboxId to record.view.ticket
+
+    @Synchronized
+    private fun write(next: Map<Pair<String, Int>, WorkRecord>) {
+        requireReadable()
+        try {
+            store.save(next.values.toList())
+        } catch (failed: IOException) {
+            log.warn("The state of the work cannot be saved: {}", failed.message)
+            val refusal = WorkRefusal.WORK_STATE_NOT_SAVED
+            throw WorkRefused(refusal.name, refusal.nextStep)
+        }
     }
 }
 
@@ -116,12 +166,20 @@ class TicketWork(
         number: Int,
     ): WorkView =
         locked(sandbox.id) {
+            records.requireReadable()
             if (!sandbox.signIn) refuse(WorkRefusal.SANDBOX_NOT_MARKED)
             val known = records.of(sandbox.id, number)
-            if (known != null && known.view.state != WorkPhase.NOT_STARTED) return@locked known.view
+            val unanswered = known?.view?.state == WorkPhase.STARTING || known?.view?.state == WorkPhase.NOT_STARTED
+            if (known != null && !unanswered) return@locked known.view
             requireFree(sandbox)
             when (relay.state(sandbox.id, number)) {
-                WorkState.Unknown, WorkState.NotStarted -> start(sandbox, number)
+                WorkState.Unknown ->
+                    if (known != null && wasCutOff(known)) {
+                        interrupt(known, WorkInterruption.RELAY_HOLDS_NO_WORK)
+                    } else {
+                        start(sandbox, number)
+                    }
+                WorkState.NotStarted -> start(sandbox, number)
                 WorkState.AskAgain -> refuse(WorkRefusal.SANDBOX_NOT_ANSWERING)
                 else -> working(known ?: refuse(WorkRefusal.WORK_NOT_KNOWN))
             }
@@ -130,7 +188,7 @@ class TicketWork(
     fun takeResults() =
         records.pendingWorks().forEach { record ->
             try {
-                locked(record.sandboxId) { take(record) }
+                locked(record.sandboxId) { records.of(record.sandboxId, record.view.ticket)?.let(::take) }
             } catch (failed: RuntimeException) {
                 log.warn("The result of the agent sandbox {} is taken later: {}", record.sandboxId, failed.message)
             }
@@ -154,15 +212,41 @@ class TicketWork(
                 is TicketRead.Ticket -> read
             }
         val main = source.read() ?: refuse(WorkRefusal.SOURCE_NOT_READ)
-        val sent = WorkRecord(sandbox.suborg, sandbox.id, main.commit, WorkView(number, WorkPhase.NOT_STARTED))
+        val sent = WorkRecord(sandbox.suborg, sandbox.id, main.commit, WorkView(number, WorkPhase.STARTING))
         records.keep(sent)
         return when (relay.start(sandbox.id, number, textOf(ticket), main.tarGz)) {
-            WorkState.Busy -> refuse(WorkRefusal.SANDBOX_BUSY)
-            WorkState.SourceTooLarge -> refuse(WorkRefusal.SOURCE_TOO_LARGE)
+            WorkState.Busy -> drop(sent, WorkRefusal.SANDBOX_BUSY)
+            WorkState.SourceTooLarge -> drop(sent, WorkRefusal.SOURCE_TOO_LARGE)
             WorkState.AskAgain, WorkState.Unknown -> refuse(WorkRefusal.SANDBOX_NOT_ANSWERING)
-            WorkState.NotStarted -> sent.view
+            WorkState.NotStarted -> show(sent, WorkPhase.NOT_STARTED)
             else -> working(sent)
         }
+    }
+
+    private fun drop(
+        record: WorkRecord,
+        refusal: WorkRefusal,
+    ): Nothing {
+        records.forget(record)
+        refuse(refusal)
+    }
+
+    private fun wasCutOff(record: WorkRecord): Boolean =
+        record.view.state == WorkPhase.STARTING && records.isFromBeforeTheStart(record)
+
+    private fun interrupt(
+        record: WorkRecord,
+        why: WorkInterruption,
+    ): WorkView {
+        val view = WorkView(record.view.ticket, WorkPhase.INTERRUPTED, refusal = why.name)
+        records.keep(record.copy(view = view))
+        notice.tell(
+            record.suborg,
+            record.sandboxId,
+            "The work of ticket ${record.view.ticket} in the agent sandbox ${record.sandboxId} is interrupted. " +
+                "${why.reason} It is not started again.",
+        )
+        return view
     }
 
     private fun textOf(ticket: TicketRead.Ticket): String =
@@ -177,11 +261,16 @@ class TicketWork(
 
     private fun take(record: WorkRecord) {
         val id = record.sandboxId
-        if (sandboxes.isGone(id)) return records.drop(id)
+        val phase = record.view.state
+        if (sandboxes.isGone(id)) {
+            if (phase != WorkPhase.NOT_STARTED) interrupt(record, WorkInterruption.SANDBOX_ENDED)
+            return
+        }
         val number = record.view.ticket
         val state = relay.state(id, number)
         val started = state is WorkState.Working || state is WorkState.Waiting || state is WorkState.Ended
-        if (started && record.view.state == WorkPhase.NOT_STARTED) sandboxes.countAsWork(id)
+        val running = phase == WorkPhase.WORKING || phase == WorkPhase.WAITING_FOR_OWNER
+        if (started && !running) sandboxes.countAsWork(id)
         when (state) {
             WorkState.Working -> show(record, WorkPhase.WORKING)
             is WorkState.Waiting -> {
@@ -196,7 +285,14 @@ class TicketWork(
             is WorkState.Ended -> settle(record, state.changes)
             WorkState.TooLarge -> refused(record, ResultRefusal.RESULT_TOO_LARGE.name)
             WorkState.Unreadable -> refused(record, "RESULT_UNREADABLE")
-            WorkState.NotStarted, WorkState.Unknown -> show(record, WorkPhase.NOT_STARTED)
+            WorkState.NotStarted ->
+                if (running) {
+                    interrupt(record, WorkInterruption.RELAY_HOLDS_NO_WORK)
+                } else {
+                    show(record, WorkPhase.NOT_STARTED)
+                }
+            WorkState.Unknown ->
+                if (running || wasCutOff(record)) interrupt(record, WorkInterruption.RELAY_HOLDS_NO_WORK)
             WorkState.Busy, WorkState.AskAgain, WorkState.SourceTooLarge -> Unit
         }
     }
@@ -220,7 +316,6 @@ class TicketWork(
 
     private fun closeForSecret(record: WorkRecord) {
         val id = record.sandboxId
-        records.close(id)
         notice.tell(
             record.suborg,
             id,

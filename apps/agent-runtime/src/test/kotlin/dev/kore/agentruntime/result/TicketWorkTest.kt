@@ -85,8 +85,16 @@ class TicketWorkTest {
             ) = Unit
         }
 
-    private val records = WorkRecords()
-    private val work =
+    private val store = MemoryWorkStore()
+    private var records = WorkRecords(store)
+    private var work = service()
+
+    private fun restart() {
+        records = WorkRecords(store)
+        work = service()
+    }
+
+    private fun service() =
         TicketWork(
             tickets = TicketReader(github, TrustedAccounts("the-owner")),
             source = SourceReader(github),
@@ -317,5 +325,76 @@ class TicketWorkTest {
         work.takeResults()
 
         assertEquals(emptyList<Any>(), records.openWorks())
+        assertEquals(WorkView(7, WorkPhase.INTERRUPTED, refusal = "SANDBOX_ENDED"), give())
+        assertTrue("interrupted" in told.single().third, told.single().third)
+    }
+
+    @Test
+    fun `finishes a ticket with its result after the service stopped in the middle of it`() {
+        give()
+
+        restart()
+        val after = afterASweep(ended("a", "text"))
+
+        assertEquals(WorkPhase.DONE, after.state)
+        assertEquals(1, puts.size)
+    }
+
+    @Test
+    fun `says interrupted, with the reason, when the sandbox holds no work after a stop`() {
+        give()
+
+        restart()
+        onRelay = null
+        work.takeResults()
+
+        assertEquals(WorkView(7, WorkPhase.INTERRUPTED, refusal = "RELAY_HOLDS_NO_WORK"), give())
+        assertEquals(1, puts.size)
+        assertTrue("not started again" in told.single().third, told.single().third)
+    }
+
+    @Test
+    fun `never sends a ticket again by itself when the service stopped while it sent it`() {
+        putIsLost = true
+        assertThrows(IllegalStateException::class.java) { give() }
+        restart()
+        onRelay = null
+
+        assertEquals(WorkView(7, WorkPhase.INTERRUPTED, refusal = "RELAY_HOLDS_NO_WORK"), give())
+        work.takeResults()
+
+        assertEquals(1, puts.size)
+    }
+
+    @Test
+    fun `takes no more tickets of a sandbox with a secret after a stop`() {
+        give()
+        afterASweep(ended("a", "sk-" + "ant-" + "x".repeat(30)))
+
+        restart()
+
+        assertEquals("SANDBOX_TAKES_NO_TICKETS", refusalOf { give(number = 8) })
+    }
+
+    @Test
+    fun `starts no work while the stored state is damaged or cannot be saved`() {
+        var damaged = true
+        val failing =
+            object : WorkStore {
+                override fun load() = if (damaged) throw WorkStateDamaged("the file is damaged") else emptyList<WorkRecord>()
+
+                override fun save(records: List<WorkRecord>): Unit = throw java.io.IOException("disk full")
+            }
+        records = WorkRecords(failing)
+        work = service()
+
+        assertEquals("WORK_STATE_DAMAGED", refusalOf { give() })
+
+        damaged = false
+        records = WorkRecords(failing)
+        work = service()
+
+        assertEquals("WORK_STATE_NOT_SAVED", refusalOf { give() })
+        assertEquals(0, puts.size)
     }
 }
