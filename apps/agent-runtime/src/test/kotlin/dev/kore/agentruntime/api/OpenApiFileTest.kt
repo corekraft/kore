@@ -113,6 +113,7 @@ class OpenApiFileTest {
                 "post $one/suspend",
                 "post $one/resume",
                 "post $one/commands",
+                "get /api/v1/agent-sandboxes/owner-notices",
             ),
             answers.keys,
         )
@@ -140,7 +141,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(7, routes.size)
+        assertEquals(8, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")
