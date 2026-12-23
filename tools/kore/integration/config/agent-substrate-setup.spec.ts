@@ -71,12 +71,27 @@ test("sets a policy that differs from git back, and writes that in its result", 
   );
 });
 
+test("keeps a newer access policy that somebody writes between the read and the update", async () => {
+  const server = substrate();
+  await server.run();
+  server.state.policies.get(atespace)!.bindings = [];
+  const newer = {
+    metadata: { uid: "policy-uid", version: "2" },
+    bindings: [{ role: "viewer", members: ["user:someone"] }],
+  };
+  server.state.afterPolicyRead = () =>
+    server.state.policies.set(atespace, newer);
+
+  await expect(server.run()).rejects.toThrow("version conflict");
+  expect(server.state.policies.get(atespace)).toBe(newer);
+});
+
 test("refuses to make a template while the atespace holds a sandbox, and names the sandbox to stop", async () => {
   const server = substrate();
   server.state.actors.push({ metadata: { name: "sandbox-of-a-person" } });
 
   await expect(server.run()).rejects.toThrow(
-    "Atespace agent-runtime holds the sandbox sandbox-of-a-person, and a golden build must not run beside a sandbox. Stop it, then run `kore platform up` again.",
+    "Atespace agent-runtime holds the sandbox sandbox-of-a-person, and a golden build must not run beside a sandbox. Stop it, then run `kore platform up --environment <environment>` again.",
   );
   expect(server.state.templates.size).toBe(0);
 });
@@ -105,7 +120,7 @@ test("refuses a global access policy that names a member, before it writes", asy
   };
 
   await expect(server.run()).rejects.toThrow(
-    "The global access policy names user:someone. Git gives the global policy no member. Remove it, then run `kore platform up` again.",
+    "The global access policy names user:someone. Git gives the global policy no member. Remove it, then run `kore platform up --environment <environment>` again.",
   );
   expect(writes(server.commands)).toEqual([]);
 });
@@ -130,7 +145,7 @@ test("fails with the command and what the program said when a read fails for ano
     "kubectl-ate get atespace agent-runtime failed: Error: rpc error: code = PermissionDenied desc = permission denied",
   );
   await expect(server.run()).rejects.toThrow(
-    "Check that the pods of ate-api-server are ready and that apiServer.bootstrapOwners names the setup Job. Then run `kore platform up` again.",
+    "Check that the pods of ate-api-server are ready and that apiServer.bootstrapOwners names the setup Job. Then run `kore platform up --environment <environment>` again.",
   );
 });
 
