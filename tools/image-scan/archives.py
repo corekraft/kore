@@ -83,7 +83,7 @@ CLOSED = (
     b"070702",
     b"\xed\xab\xee\xdb",
     b"xar!",
-    b"PACK",
+    b"PACK\x00\x00\x00",
     b"\xff\x06\x00\x00sNaPpY",
     *(bytes((first,)) + b"*M\x18" for first in range(0x50, 0x60)),
 )

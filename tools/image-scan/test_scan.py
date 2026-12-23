@@ -80,7 +80,6 @@ class FindingsTest(ScanCase):
                     content = b"note\n" + pem_key(label, size).replace(b"\n", line_end)
 
                     findings = self.scan(self.image([("app/key.pem", content)]))
-
                     self.assertEqual([("pem-private-key", 2)], [(finding["rule"], finding["line"]) for finding in findings])
 
     def test_takes_no_header_without_a_key_for_a_private_key(self):

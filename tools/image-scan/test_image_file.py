@@ -131,8 +131,7 @@ class WhatStopsItTest(ImageCase):
 
     def test_stops_at_data_after_the_end_of_the_image_file(self):
         name, path = self.image([])
-        with open(path, "ab") as file:
-            file.write(b"more")
+        pathlib.Path(path).write_bytes(pathlib.Path(path).read_bytes() + b"more")
 
         self.assertIn("follows the end", self.refused((name, path)))
 
