@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
+import { withWatcherFlags } from "./backup-watcher-render-support.js";
 import {
   copyFacts,
   vpsRepository,
@@ -116,16 +117,36 @@ test("the BackupRequest schema requires a spec on each object", async () => {
   expect(schema.required).toContain("spec");
 });
 
-test("the BackupRequest spec names no field the definition requires, so a request with an empty spec is admitted", async () => {
-  const spec = schemaOf(await renderedCrd()).properties?.spec;
-  expect(spec?.required).toBeUndefined();
-  expect(spec?.properties).toBeUndefined();
+async function renderedCrdWithHook(
+  hook: boolean | undefined,
+): Promise<CustomResourceDefinition> {
+  const crd = extractCRD(renderChart(await withWatcherFlags(true, hook)));
+  assert.ok(crd, "the render includes a CustomResourceDefinition");
+  return crd;
+}
+
+test("with backup-request-hook on, the BackupRequest spec requires nothing and keeps unknown fields, so the watcher sees and refuses a field that names a cluster", async () => {
+  const spec = schemaOf(await renderedCrdWithHook(true)).properties?.spec as
+    Record<string, unknown> | undefined;
+  expect(spec?.["required"]).toBeUndefined();
+  expect(spec?.["x-kubernetes-preserve-unknown-fields"]).toBe(true);
 });
 
-test("the BackupRequest spec keeps unknown fields, so the watcher can see and refuse a field that names a cluster", async () => {
-  const spec = schemaOf(await renderedCrd()).properties?.spec as
-    Record<string, unknown> | undefined;
-  expect(spec?.["x-kubernetes-preserve-unknown-fields"]).toBe(true);
+test("with backup-request-hook off, the BackupRequest spec renders unchanged: it requires clusters, a list of one or more strings", async () => {
+  const spec = schemaOf(await renderedCrdWithHook(false)).properties?.spec;
+  expect(spec).toEqual({
+    type: "object",
+    required: ["clusters"],
+    properties: {
+      clusters: { type: "array", minItems: 1, items: { type: "string" } },
+    },
+  });
+});
+
+test("with backup-request-hook off, the whole definition equals the render with the flag absent", async () => {
+  expect(await renderedCrdWithHook(false)).toEqual(
+    await renderedCrdWithHook(undefined),
+  );
 });
 
 test("the BackupRequest schema limits status.phase to Started, Succeeded, Failed and Refused", async () => {
