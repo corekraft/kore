@@ -86,24 +86,85 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     actor snapshots are on, or before a second product uses the database.
 
     The golden tags are in this database. After its loss, the golden snapshots in
-    the store are orphans. So rebuild the store and the database together, with
-    these steps:
+    the store are orphans. So rebuild the store and the database together.
 
-    1. Delete each worker pod and the actor state below `/var/lib/ate`. Check
-       that no actor state stays.
-    2. Make a new database and an empty store. The start of the database makes
-       the roles and the schema.
-    3. In the environment, set `apiServer.bootstrapOwners` to the ServiceAccount
-       of the setup pod.
-    4. Put the access policies back.
-    5. Make the atespaces and the actor templates again. Then do a golden build
-       for each actor template.
-    6. Check that an agent sandbox starts.
-    7. Take the ServiceAccount out in the next change.
+    On a cluster that holds a signed-in agent sandbox or stored data, the
+    rebuild needs a recorded yes before it starts, from the one whom
+    [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+    names for destruction of data. The holder of each signed-in agent sandbox is
+    told first, because the rebuild ends the sign-in. An agent or a person then
+    runs it, with the access that the environment gives, and a second one checks
+    that no actor state is left. On a throwaway local cluster no yes is needed.
 
-    Until step 4 is complete, only the setup pod and the parts of Substrate in
-    item 14 have a right. The person who turns the component on does each step,
-    and a second person checks it. The full run must test this rebuild.
+    In the commands, `<environment>` is the environment of the cluster, and
+    `<context>` is its `kubeContext` in
+    `infra/environments/<environment>/environment.yaml`. Run each node command
+    as root on each node of `kubectl --context <context> get nodes`. On the local
+    cluster, run it as `docker exec <node> <command>`.
+
+    1. Delete each worker pod and the actor state.
+
+       First see that no marked agent sandbox runs. No command here shows the
+       mark, so treat each agent sandbox as a marked one. Run
+       `ls -A /var/lib/ate/actors` on each node. If a list is not empty, an agent
+       sandbox can run there, and the rebuild needs the yes above.
+
+       Then delete the worker pools:
+       `kubectl --context <context> delete workerpools.ate.dev --all --all-namespaces`.
+       Make sure that
+       `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
+       shows no pod.
+
+       Then run this on each node:
+       `find /var/lib/ate/actors /var/lib/ate/snapshots -xdev -mindepth 1 -delete`.
+       The second one runs `ls -A /var/lib/ate/actors /var/lib/ate/snapshots` on
+       each node and checks that each list is empty.
+
+    2. In `infra/environments/<environment>/values/platform-substrate.yaml`, set
+       `store.substrateWrites` to `true`, and set `apiServer.bootstrapOwners` to
+       `[system:serviceaccount:agent-runtime-substrate-setup:substrate-setup]`.
+       That is the setup account of this rebuild. List that file under
+       `componentValues` for `kore-agent-substrate` in the `environment.yaml` of
+       the environment.
+    3. Delete the database and the store with their data:
+       `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store --ignore-not-found`
+       and then
+       `kubectl --context <context> --namespace ate-system delete persistentvolumeclaim data-postgres-0 data-ate-golden-store-0 --ignore-not-found`.
+    4. Run `kore platform up --env <environment>`. It makes an empty database and
+       an empty store. The start of the database makes the roles and the schema.
+    5. Act as the setup account. Without `--token-file`, `kubectl ate` acts as a
+       shared fallback account, which has no right here. Make the account, then
+       a token for one hour. `<token-file>` is a new file outside git that only
+       you can read. If the namespace or the account is there already, skip its
+       command.
+
+       `kubectl --context <context> create namespace agent-runtime-substrate-setup`
+
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`
+
+       `(umask 077 && kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 1h > <token-file>)`
+
+    6. Make each atespace and its access policy again:
+       `kubectl ate create atespace <atespace> --context <context> --token-file <token-file>`
+       and
+       `kubectl ate create access-policy -a <atespace> -f <manifest> --context <context> --token-file <token-file>`.
+       Git declares no atespace, access policy or actor template yet. Declare
+       each before the flag is on in an environment.
+    7. Make each actor template again, which starts its golden build:
+       `kubectl ate create actor-template -f <manifest> --context <context> --token-file <token-file>`.
+    8. Check that an agent sandbox starts. Run
+       `kubectl ate create actor <name> --template <atespace>/<template> -a <atespace> --context <context> --token-file <token-file>`
+       and then
+       `kubectl ate resume actor <name> -a <atespace> --context <context> --token-file <token-file>`.
+       After that, suspend and delete that actor.
+    9. Delete `<token-file>`. If step 5 made the namespace, delete it:
+       `kubectl --context <context> delete namespace agent-runtime-substrate-setup`.
+       Then take the two values of step 2 out again, and run
+       `kore platform up --env <environment>`. The store is then closed, and the
+       list of owners is `kore-no-bootstrap-owner` again.
+
+    Until step 6 is complete, only the setup account and the parts of Substrate
+    in item 14 have a right. The full run must test this rebuild.
 
 12. Kore installs no `ate-idp-server`: no workload, Service or network policy of
     it. The configuration of `ate-api-server` keeps the issuer

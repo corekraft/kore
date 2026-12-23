@@ -3,6 +3,11 @@
   "flags":
     [
       {
+        "name": "agent-runtime-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-mesh-enrollment",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

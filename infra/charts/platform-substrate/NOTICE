@@ -114,24 +114,9 @@ is the SSH name of its node.
 7. Set each pool back to its count:
     kubectl --context <context> -n agent-sandbox-workers scale workerpool <pool> --replicas=<count>
 
-To rebuild after the loss of the database: the golden tags are in the database, so the golden
-snapshots in the store are then orphans. Rebuild the store and the database together.
-
-1. Delete each worker pod and the actor state below /var/lib/ate. Check that no actor state stays.
-2. Make a new database and an empty store. The start of the database makes the roles and the
-   schema.
-3. In the environment, set apiServer.bootstrapOwners to the ServiceAccount of the setup pod.
-   While an account is in that list, it is a global owner.
-4. Put the access policies back.
-5. Make the atespaces and the actor templates again. Then do a golden build for each actor
-   template.
-6. Check that an agent sandbox starts.
-7. Take the ServiceAccount out in the next change, so that apiServer.bootstrapOwners is
-   kore-no-bootstrap-owner again.
-
-Until step 4 is complete, only the setup pod and the parts of Substrate, which have system
-roles, have a right. The person who turns the component on does each step, and a second person
-checks it.
+To rebuild after the loss of the database, do the steps of decision 11 of the record
+"Kore installs Agent Substrate from unchanged copies of its upstream files" (0368). Rebuild the
+store and the database together.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
