@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { findRoot } from "../../src/config/index.js";
 
+export const GIB = 1024 ** 3;
 const scratch: string[] = [];
 
 export async function removeScratch(): Promise<void> {
@@ -65,7 +66,23 @@ const fakes: Readonly<Record<string, string>> = {
   lsattr: `if [ -e "$S/immutable" ]; then echo "----i--- $2"; else echo "-------- $2"; fi`,
   chattr: `echo "chattr $1" >> "$S/calls"; [ -e "$S/lock-fails" ] || touch "$S/immutable"`,
   test: `[ -e "$S/immutable" ] && exit 1; exit 0`,
+  stat: `[ -e "$5.kind" ] && cat "$5.kind" && exit 0; exec /usr/bin/stat "$@"`,
+  blkid: `[ -s "$5" ] && cat "$5" && exit 0; exit 2`,
+  blockdev: `cat "$2.size"`,
+  "mkfs.ext4": `echo "mkfs $2 $3" >> "$S/calls"; printf 'TYPE=ext4\\nLABEL=%s\\n' "$3" > "$4"`,
+  systemctl: `echo "$1 $2" >> "$S/calls"; if [ "$1" = started ]; then touch "$S/mounted"; else rm -f "$S/mounted"; fi`,
 };
+
+const systemdTasks = `- name: Set the mount of the fake host
+  ansible.builtin.command: systemctl {{ ate_state_unit_state }} {{ ate_state_unit }}
+  changed_when: true
+  when: not ansible_check_mode
+`;
+
+const reloadTasks = `- name: Reload the fake host
+  ansible.builtin.debug:
+    msg: reload
+`;
 
 export async function host() {
   const node = await scratchHost(fakes);
@@ -77,6 +94,9 @@ export async function host() {
     const text = await fs.readFile(file, "utf8");
     await fs.writeFile(file, text.replace(/^ *(owner|group): root\n/gm, ""));
   }
+  await fs.writeFile(join(role, "tasks/systemd.yaml"), systemdTasks);
+  await fs.writeFile(join(role, "tasks/reload.yaml"), reloadTasks);
+  await fs.mkdir(node.path("units"));
   await node.write(
     "play.yaml",
     "- hosts: localhost\n  gather_facts: false\n  roles: [ate-state]\n",
@@ -91,9 +111,17 @@ export async function host() {
       node.play(
         {
           ate_state_dir: node.path("state"),
+          ate_state_unit_dir: node.path("units"),
+          ate_state_device: node.path("disk"),
           ...vars,
         },
         options.check,
       ),
+    unit: () => node.read("units/var-lib-ate.mount"),
+    attachDisk: async (holds = "", sizeGib = 30) => {
+      await node.write("disk", holds);
+      await node.write("disk.kind", "block special file");
+      await node.write("disk.size", `${sizeGib * GIB}`);
+    },
   };
 }

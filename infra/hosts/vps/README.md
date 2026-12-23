@@ -131,10 +131,27 @@ k3s in the two cluster VMs is not built yet.
 ### The filesystem for the state of Agent Substrate actors
 
 `atelet` keeps the state of each actor, its memory included, in `/var/lib/ate`.
-The `ate-state` role runs before the `k3s` role on the two cluster VMs. It makes
-`/var/lib/ate` empty and immutable, so that nothing writes there, root included.
-`atelet` then stops at its start. So Agent Substrate does not run on a VM
-without its own filesystem.
+The `ate-state` role runs before the `k3s` role on the two cluster VMs. With
+`ate_state_volume` false, the default, it makes `/var/lib/ate` empty and
+immutable, so that nothing writes there, root included. `atelet` then stops at
+its start. So Agent Substrate does not run on a VM without its own filesystem.
+
+With `ate_state_volume` true, as for `kore-nonprod` only, the role also mounts
+an ext4 filesystem on that directory, before k3s at each start. The filesystem
+is on a second virtual disk, so no loop file is on the root disk. The role
+needs a disk of 30 GiB or more.
+
+- `ate_state_device` is the path of the disk in the VM. The inventory sets it.
+- The role formats only an empty disk. It refuses a disk that holds other data.
+- Without the disk, the run stops and the directory stays immutable.
+- A first run needs no restart of k3s.
+
+To undo it, first stop `atelet` and each worker pod, because the unmount fails
+while they use the files. Before `atelet` ran for the first time, nothing must
+stop. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod` with
+`-e ate_state_volume=false -e ate_state_remove=true`. The undo unmounts the
+filesystem and removes the mount unit. It keeps the disk and its data, and the
+directory stays immutable.
 
 A run on a real VM needs an approval of owner-main.
 
