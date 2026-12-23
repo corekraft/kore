@@ -1,5 +1,5 @@
 {{- if not .Values.apiServer.bootstrapOwners }}
-{{- fail "apiServer.bootstrapOwners is empty. ate-api-server does not start without an owner. Name the ServiceAccount that does the first setup, as system:serviceaccount:<namespace>:<name>." }}
+{{- fail "apiServer.bootstrapOwners is empty. ate-api-server does not start without an owner. Set it to [kore-no-bootstrap-owner], which names nobody. For a first setup or a rebuild only, name the setup ServiceAccount, as system:serviceaccount:<namespace>:<name>." }}
 {{- end }}
 {{- $config := .Files.Get "patches/server-config.yaml" }}
 {{- $config = tpl $config . }}

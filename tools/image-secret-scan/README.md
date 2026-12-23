@@ -3,8 +3,12 @@
 `cli.py` scans the file of a container image for secrets before the image is pushed. It uses the TruffleHog version that `.mise.toml` pins, and three rules of its own: an age secret key and a Claude token in [rules.yaml](rules.yaml), and a private key in PEM form in `scan.py`, because TruffleHog gives a rule of its own only 1000 bytes of text.
 
 ```
-python3 -B cli.py --scanner <trufflehog> --out <file> [--accepted <file>] [--known <name>] <name>=<image file>
+python3 -B cli.py --scanner <trufflehog> --out <file> [--accepted <file>] [--draft <new file>] [--known <name>] <name>=<image file>
 ```
+
+`public_images.py --app <images folder> [--jib <folder>] [--other <folder>] --scanner <trufflehog> --out <file>` reads `images.json` and gives `cli.py` each public image whose file is in the folder for its builder, with the accepted file of the application. `--all <file>` holds the full list of a run that leaves images out, so that an accepted entry of such an image stays valid.
+
+In `app-images.yml`, both build jobs run it before they upload the image files, and the `scan` job, which holds only `contents: read`, runs it again. The `sign` job pushes a public image file only with the sha256 that the `scan` job gave. In a public repository, the build jobs refuse an image that does not declare visibility `public`, before the build.
 
 The reasons are in [ADR 0370: The image workflow reads each file of an image for secrets before the push](../../docs/domains/images/decisions/0370-the-image-workflow-reads-each-file-of-an-image-for-secrets-before-the-push.md).
 
@@ -37,6 +41,14 @@ It stops when it cannot read a file: an archive that is broken, cut off, locked,
 - A key that a file holds in base64 that does not start at the `BEGIN` line of the key.
 
 ## A false finding
+
+Run the scan on your computer, from a checkout of this repository:
+
+```
+mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/cli.py --scanner "$(mise which trufflehog)" --out <file> --draft <new file> <name>=<image file>
+```
+
+It writes one entry for each finding to the new file, with an empty reason, and prints the name of that file. Write each reason: the scan refuses an empty one. The workflow never passes `--draft`.
 
 Write an entry in `image-secret-scan-accepted.json` in the folder of the application:
 
