@@ -53,6 +53,7 @@ class AgentRuntimeConfiguration {
         val bundled = FlagManifest.bundled()
         val flags = if (settings.flagsFile.isBlank()) bundled else bundled.overriddenBy(Path.of(settings.flagsFile))
         LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java).info("flags at start: {}", flags.states())
+        flags.requireCallerCheck()
         return flags
     }
 

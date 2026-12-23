@@ -14,6 +14,11 @@ class FlagManifest private constructor(private val defaults: Map<String, Boolean
 
     fun states(): String = defaults.entries.joinToString { (name, on) -> "$name=${if (on) "on" else "off"}" }
 
+    fun requireCallerCheck() = check(defaults[SANDBOX_API] != true || defaults[CALLER_TOKENS] == true) {
+        "The flag $SANDBOX_API is on and the flag $CALLER_TOKENS is off, so a caller that the service cannot " +
+            "name could start an agent sandbox. Turn $CALLER_TOKENS on in the flag file, or turn $SANDBOX_API off."
+    }
+
     fun overriddenBy(file: Path): FlagManifest {
         val shape = "The flag file $file of agent-runtime.flags-file is not an object of flags. Write it as " +
             "{\"flags\":{\"<name of a flag>\":false}}."
