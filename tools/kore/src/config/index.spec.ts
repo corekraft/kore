@@ -25,6 +25,7 @@ const entryPoints = [
   "backedUpDatabases",
   "backstageHostname",
   "backupCopyNamespace",
+  "backupRequestHookFlag",
   "canaryClaim",
   "canaryDrillRecipient",
   "chartDeliveryValues",
