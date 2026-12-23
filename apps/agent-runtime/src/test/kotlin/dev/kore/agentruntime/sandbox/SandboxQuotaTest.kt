@@ -19,6 +19,7 @@ class SandboxQuotaTest {
             AgentRuntimeSettings.Dimensions(4, 8),
         ),
         warmPool = 2,
+        unmarkedStartEnabled = true,
         quotas = quotas,
         quotasDefault = quotasDefault,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 12),

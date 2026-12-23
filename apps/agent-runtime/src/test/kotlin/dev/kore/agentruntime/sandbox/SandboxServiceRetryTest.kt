@@ -19,6 +19,7 @@ class SandboxServiceRetryTest {
             AgentRuntimeSettings.Dimensions(4, 8),
         ),
         warmPool = 2,
+        unmarkedStartEnabled = true,
         quotas = mapOf("factory" to 1, "growth" to 5),
         quotasDefault = 0,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 12),

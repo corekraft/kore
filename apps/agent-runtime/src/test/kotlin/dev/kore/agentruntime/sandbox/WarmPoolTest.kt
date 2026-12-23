@@ -19,6 +19,7 @@ class WarmPoolTest {
             AgentRuntimeSettings.Dimensions(4, 8),
         ),
         warmPool = 2,
+        unmarkedStartEnabled = true,
         quotas = quotas,
         quotasDefault = quotasDefault,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 12),
@@ -61,6 +62,16 @@ class WarmPoolTest {
 
     private fun warmOf(cluster: SandboxCluster, suborg: String) =
         cluster.list(suborg).filter { it.state == SandboxState.WARM }
+
+    @Test
+    fun `with unmarked starts off the pool starts nothing, also with starts on`() {
+        val setup = Setup(settings(mapOf("factory" to 8)).copy(unmarkedStartEnabled = false), clock)
+
+        val started = setup.pool.refill("factory")
+
+        assertEquals(emptyList<SandboxRecord>(), started)
+        assertEquals(emptyList<SandboxRecord>(), setup.cluster.list("factory"))
+    }
 
     @Test
     fun `refill starts warm agent sandboxes until the pool holds 2`() {

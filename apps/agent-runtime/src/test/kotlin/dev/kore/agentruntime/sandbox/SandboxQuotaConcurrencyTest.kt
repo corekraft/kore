@@ -27,6 +27,7 @@ class SandboxQuotaConcurrencyTest {
             AgentRuntimeSettings.Dimensions(4, 8),
         ),
         warmPool = 2,
+        unmarkedStartEnabled = true,
         quotas = mapOf("factory" to 1, "growth" to 1),
         quotasDefault = 0,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 12),

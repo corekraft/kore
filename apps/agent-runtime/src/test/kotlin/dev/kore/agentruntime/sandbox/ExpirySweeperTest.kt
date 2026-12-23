@@ -19,6 +19,7 @@ class ExpirySweeperTest {
             AgentRuntimeSettings.Dimensions(4, 8),
         ),
         warmPool = 2,
+        unmarkedStartEnabled = true,
         quotas = mapOf("factory" to 8),
         quotasDefault = 0,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),

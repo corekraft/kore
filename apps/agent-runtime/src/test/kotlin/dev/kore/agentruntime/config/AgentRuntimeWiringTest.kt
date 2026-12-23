@@ -48,6 +48,7 @@ private const val FACTORY_PODS = "/api/v1/namespaces/agent-sandboxes/pods?labelS
 private val settings = AgentRuntimeSettings(
     sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(4, 4), AgentRuntimeSettings.Dimensions(4, 6)),
     warmPool = 2,
+    unmarkedStartEnabled = true,
     quotas = mapOf("factory" to 5),
     quotasDefault = 0,
     expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),

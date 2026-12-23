@@ -19,6 +19,7 @@ class SandboxServiceListTest {
             AgentRuntimeSettings.Dimensions(4, 8),
         ),
         warmPool = 2,
+        unmarkedStartEnabled = true,
         quotas = emptyMap(),
         quotasDefault = 3,
         expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 12),

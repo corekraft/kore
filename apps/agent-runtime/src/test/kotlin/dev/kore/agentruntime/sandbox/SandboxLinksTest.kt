@@ -19,6 +19,7 @@ class SandboxLinksTest {
                     AgentRuntimeSettings.Dimensions(4, 6),
                 ),
             warmPool = 2,
+            unmarkedStartEnabled = true,
             quotas = emptyMap(),
             quotasDefault = 3,
             expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
