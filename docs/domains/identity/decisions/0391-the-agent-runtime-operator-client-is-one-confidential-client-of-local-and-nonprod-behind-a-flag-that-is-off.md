@@ -13,11 +13,11 @@ Refines: [An agent client with the audience agent-runtime has standard token exc
 
 Refines: [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md), [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md)
 
-This caller differs from the caller of 0366 in two ways. Its secret is written to a Kubernetes Secret through the chart, as the other realm clients on nonprod keep theirs, and not through the Secrets API. It has no SPIFFE-based ServiceAccount token, because it runs outside the cluster. The exception in this record ends as stated below.
+This caller differs from the caller of [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) in two ways. Its secret is written to a Kubernetes Secret through the chart, as the other realm clients on nonprod keep theirs, and not through the Secrets API. It has no SPIFFE-based ServiceAccount token, because it runs outside the cluster. The exception in this record ends as stated below.
 
 ## Context
 
-The sign-in proof needs one caller that starts, reads and stops the agent sandboxes of agent-runtime. The service caller ruling of 2026-12-23 decided that this caller is one Keycloak client, with no lane, worker or person behind it.
+The sign-in proof needs one caller that starts, reads and stops the agent sandboxes of agent-runtime. The service caller ruling of 2026-12-23, a note in the lanes notes that this repository does not hold, decided that this caller is one Keycloak client, with no lane, worker or person behind it.
 
 The caller runs outside the cluster, so it cannot use a ServiceAccount token. It takes a client secret for now. The ruling sets an end date for that secret.
 
@@ -39,10 +39,11 @@ The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded e
 
 - Only the Mac session reads the secret, through one shell pipe. The pipe writes no file and prints nothing.
 - The cluster keeps the secret the same way as the other client secrets of the realm on nonprod.
-- The exception ends when the client goes off after the sign-in proof, or when the client is renewed by 2027-01-31, whichever comes first.
+- The secret does not rotate on its own. How a renewal rotates it is not decided yet. A renewal needs a new decision record that names the rotation.
+- The exception ends when the client goes off after the sign-in proof, or on 2027-01-31 if the client is not renewed by then. Nothing else ends it.
 
 ## Consequences
 
 - The objects of the client keep `deletionPolicy: Orphan` and the `Prune=false` annotation, so a removal from git does not delete them.
 - Other agent clients keep their own secret reference, `clientSecretSecretRef`. This client writes its secret through `writeConnectionSecretToRef`.
-- The plan [`infra/plans/26-access-and-grants.md`](../../../../infra/plans/26-access-and-grants.md) retires client secrets for callers outside the cluster once SPIRE issues their identities. That step is deferred, so this exception stays until the next review.
+- The plan [`infra/plans/26-access-and-grants.md`](../../../../infra/plans/26-access-and-grants.md) retires client secrets for callers outside the cluster once SPIRE issues their identities. That step is deferred, and it does not change the end condition above.
