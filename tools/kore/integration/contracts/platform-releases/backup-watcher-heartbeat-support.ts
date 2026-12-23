@@ -90,6 +90,7 @@ export function startWatcher(apiPort: number, probePort: number): Watcher {
       KUBERNETES_SERVICE_HOST: "127.0.0.1",
       KUBERNETES_SERVICE_PORT: String(apiPort),
       KORE_WATCH_PROBE_PORT: String(probePort),
+      KORE_FLAG_BACKUP_REQUEST_HOOK: "on",
       KORE_TEST_SERVICE_ACCOUNT_TOKEN: serviceAccountToken,
     },
     stdio: ["ignore", "ignore", "ignore", "ipc"],

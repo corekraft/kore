@@ -48,6 +48,13 @@ async function watcherContainer(extra: string[] = []): Promise<Container> {
   return container!;
 }
 
+test("with both flags on, the watcher container sets KORE_FLAG_BACKUP_REQUEST_HOOK to on, so the watcher serves only from this Deployment", async () => {
+  expect((await watcherContainer()).env).toContainEqual({
+    name: "KORE_FLAG_BACKUP_REQUEST_HOOK",
+    value: "on",
+  });
+});
+
 test("with both flags on, the readiness probe is an HTTP GET on /readyz named probe, every 30 seconds with a 5 second timeout and 2 failures", async () => {
   const { readinessProbe } = await watcherContainer();
   expect(readinessProbe).toEqual({

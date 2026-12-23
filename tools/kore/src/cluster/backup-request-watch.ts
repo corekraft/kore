@@ -19,15 +19,22 @@ export async function watchBackupRequests(
 ): Promise<void> {
   while (!options.signal.aborted) {
     options.beat?.();
-    await recordRequestResults({
+    const recorded = await recordRequestResults({
       request: options.request,
       now: () => new Date(),
     });
-    await serveBackupRequests({
+    const { served } = await serveBackupRequests({
       request: options.request,
       start: options.start,
       signal: options.signal,
     });
+    for (const entry of [...recorded, ...served]) {
+      if (entry.phase === "Unrecorded") {
+        console.error(
+          `the backup request ${entry.request} has no result recorded, so the next pass checks it again: ${entry.message}`,
+        );
+      }
+    }
     if (options.signal.aborted) {
       return;
     }
