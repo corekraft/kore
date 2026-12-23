@@ -55,6 +55,11 @@ class RegistrationContractFakeTest {
     }
 
     @Test
+    fun `passes the fixture the contract posts through the lane subject schema check`() {
+        assertThat(dev.kore.lanes.push.LaneSubjectSchemaCheck.problems(RegistrationFixture.text())).isEmpty()
+    }
+
+    @Test
     fun `prints the advertised host and the fixed port in the settings for the operator`() {
         val port = java.net.ServerSocket(0).use { it.localPort }
         RegistrationKeys(advertisedHost = "lanes-contract.example", port = port).use { keys ->
