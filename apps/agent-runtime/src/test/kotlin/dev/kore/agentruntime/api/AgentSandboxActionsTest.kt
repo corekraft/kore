@@ -110,6 +110,8 @@ private class SwitchedRouter : Socket() {
 
 private class RoutedTerminals(private val channel: RouterChannel) :
     SandboxCluster by FakeSandboxCluster(), SandboxActions {
+    var opened = 0
+
     override fun suspend(id: String) = Unit
 
     override fun resume(id: String) = Unit
@@ -117,7 +119,7 @@ private class RoutedTerminals(private val channel: RouterChannel) :
     override fun run(id: String, command: String) = CommandResult("", "", 0)
 
     override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int) =
-        channel.terminal("sandbox-$id", name, key, rows, cols)
+        channel.terminal("sandbox-$id", name, key, rows, cols).also { opened++ }
 }
 
 private fun Api.held(holder: String = "session-1") =
@@ -179,20 +181,21 @@ class AgentSandboxActionsTest {
 
     @Test
     fun `a terminal whose upgrade fails gives its place on the router back to the next terminal`() {
-        var reached = 0
         val channel = RouterChannel(
-            { SwitchedRouter().also { reached++ } },
+            { SwitchedRouter() },
             "router.invalid",
             AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
         )
 
-        withApi(cluster = RoutedTerminals(channel)) {
+        val routed = RoutedTerminals(channel)
+
+        withApi(cluster = routed) {
             val id = held()
 
             repeat(2) { runCatching { terminal(id) } }
         }
 
-        assertEquals(2, reached)
+        assertEquals(2, routed.opened)
     }
 
     @Test
