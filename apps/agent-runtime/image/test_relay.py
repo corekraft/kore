@@ -18,17 +18,17 @@ import ws
 FAKE_HC = """#!/bin/sh
 case "$1" in
   exec) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;;
-  get) [ -f "$HC_STATE/$2" ] ;;
+  get) [ "$2" != hung ] || exec sleep 30; [ -f "$HC_STATE/$2" ] ;;
   stop|kill) rm -f "$HC_STATE/$2" ;;
   run) [ "$6" != broken ] || { echo "no hc server" >&2; exit 1; }; echo "$*" >> "$HC_STATE/runs"; touch "$HC_STATE/$6" ;;
-  attach) echo $$ > "$HC_STATE/attached"; stty size; stty -echo; read line; echo "got:$line in $2"; read line; stty size ;;
+  attach) echo $$ > "$HC_STATE/attached"; [ "$2" != stubborn ] || trap "" HUP; stty size; stty -echo; read line; echo "got:$line in $2"; read line; stty size ;;
 esac
 """
 
 
 def connect(url):
     parts = urllib.parse.urlsplit(url)
-    stream = socket.create_connection((parts.hostname, parts.port), timeout=60)
+    stream = socket.create_connection((parts.hostname, parts.port), timeout=5)
     key = base64.b64encode(os.urandom(16)).decode()
     request = "GET %s?%s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
     request += "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %s\r\n\r\n"
@@ -43,12 +43,18 @@ def connect(url):
     assert any(ws.accept_key(key).encode() in line for line in head), head
     connection = ws.Connection(reader, stream.sendall, masks=True)
     connection.close = lambda: (reader.close(), stream.close())
+    connection.stream = stream
     return connection
 
 
 def ended(path):
     with open(path) as file:
         return not os.path.exists("/proc/" + file.read().strip())
+
+
+def frame(opcode, payload, final=True):
+    mask = os.urandom(4)
+    return bytes([(0x80 if final else 0) | opcode, 0x80 | len(payload)]) + mask + ws.apply(mask, payload)
 
 
 class RelayTest(unittest.TestCase):
@@ -59,13 +65,19 @@ class RelayTest(unittest.TestCase):
             file.write(FAKE_HC)
         os.chmod(fake, stat.S_IRWXU)
         os.environ["HC_STATE"] = self.state.name
-        self.server = relay.server(("127.0.0.1", 0), fake)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.hc = fake
+        self.serve()
+
+    def serve(self):
+        server = relay.server(("127.0.0.1", 0), self.hc)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.server = server
+        self.base = "http://127.0.0.1:%d" % server.server_address[1]
 
     def tearDown(self):
-        self.server.shutdown()
-        self.server.server_close()
+        self.doCleanups()
         self.state.cleanup()
 
     def post(self, body):
@@ -80,6 +92,47 @@ class RelayTest(unittest.TestCase):
             self.assertNotEqual(opcode, ws.CLOSE, seen)
             seen += payload
         return seen
+
+    def limit(self, **limits):
+        for name, value in limits.items():
+            patch = mock.patch.object(relay, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def assert_dropped_while_it_sends(self, stream, byte):
+        deadline = time.monotonic() + 5
+        stream.settimeout(0.1)
+        while time.monotonic() < deadline:
+            try:
+                stream.send(byte)
+                if not stream.recv(1):
+                    return
+            except TimeoutError:
+                pass
+            except OSError:
+                return
+        self.fail("the relay still reads from a slow client")
+
+    def command(self, command):
+        return self.post(json.dumps({"command": command}).encode())
+
+    def open_terminal(self, name="proof"):
+        connection = connect(self.base + "/terminal?name=" + name)
+        self.addCleanup(connection.close)
+        self.read_until(connection, b"\n")
+        return connection
+
+    def assert_attach_ends(self):
+        path = os.path.join(self.state.name, "attached")
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not (os.path.exists(path) and ended(path)):
+            time.sleep(0.05)
+        self.assertTrue(os.path.exists(path) and ended(path), "hc attach still runs")
+
+    def assert_closed(self, connection):
+        while (closing := connection.receive())[0] != ws.CLOSE:
+            pass
+        return closing[1]
 
     def test_returns_the_output_and_the_exit_code_of_a_command(self):
         answer = self.post(json.dumps({"command": "echo out; echo err >&2; exit 3"}).encode())
@@ -135,10 +188,119 @@ class RelayTest(unittest.TestCase):
     def test_ends_the_attach_when_output_cannot_be_sent_and_keeps_the_shell(self):
         with mock.patch.object(ws.Connection, "send", side_effect=OSError):
             connection = connect(self.base + "/terminal?name=proof")
-            path = os.path.join(self.state.name, "attached")
-            deadline = time.monotonic() + 5
-            while time.monotonic() < deadline and not (os.path.exists(path) and ended(path)):
-                time.sleep(0.05)
-            self.assertTrue(ended(path), "hc attach still runs")
+            self.assert_attach_ends()
             connection.close()
         self.assertTrue(os.path.exists(os.path.join(self.state.name, "proof")))
+
+    def test_ends_the_connection_and_the_attach_on_a_broken_frame_and_types_nothing(self):
+        whole = frame(ws.BINARY, b"rm -rf x\n")
+        cuts = (whole[:1], bytes([0x82, 0xFE, 0]), bytes([0x82, 0x85, 1]), whole[:-1])
+        started = frame(ws.BINARY, b"x", final=False)
+        too_long = started + bytes([0x80, 0xFF]) + ws.MAX_FRAME.to_bytes(8, "big")
+        controls = (frame(ws.PING, b"x", final=False), bytes([0x89, 0xFE, 0, 126]) + bytes(130))
+        for broken in cuts + controls + (too_long, frame(0, b"x"), started + frame(ws.BINARY, b"y")):
+            with self.subTest(broken=broken), mock.patch.object(relay.os, "write", wraps=os.write) as write:
+                connection = self.open_terminal()
+                connection.stream.sendall(broken)
+                if broken in cuts:
+                    connection.stream.shutdown(socket.SHUT_WR)
+                self.assertIn(b"smaller messages" if broken == too_long else b"Send", self.assert_closed(connection))
+                self.assert_attach_ends()
+                write.assert_not_called()
+
+    def test_joins_the_fragments_of_a_message_and_answers_a_ping_between_them(self):
+        connection = self.open_terminal()
+        connection.stream.sendall(frame(ws.BINARY, b"hel", final=False) + frame(ws.PING, b"now"))
+        connection.stream.sendall(frame(0, b"l", final=False) + frame(0, b"o\n"))
+        self.read_until(connection, b"got:hello in proof")
+
+    def test_types_the_whole_payload_when_the_terminal_takes_part_of_it(self):
+        write = os.write
+        with mock.patch.object(relay.os, "write", lambda terminal, data: write(terminal, bytes(data[:2]))):
+            connection = self.open_terminal()
+            connection.send(ws.BINARY, b"hello\n")
+            self.read_until(connection, b"got:hello in proof")
+
+    def test_disconnects_a_silent_client_and_ends_an_attach_that_ignores_the_hangup(self):
+        self.limit(READ_SECONDS=0.5, STOP_SECONDS=0.5)
+        for name in ("proof", "stubborn"):
+            with self.subTest(name=name):
+                connection = self.open_terminal(name)
+                self.assertIn(b"answer the pings", self.assert_closed(connection))
+                self.assert_attach_ends()
+
+    def test_keeps_a_terminal_client_that_answers_the_pings(self):
+        self.limit(READ_SECONDS=1, PING_SECONDS=0.2)
+        connection = self.open_terminal()
+        typing = threading.Timer(2, connection.send, (ws.BINARY, b"hello\n"))
+        typing.start()
+        self.addCleanup(typing.join)
+        self.read_until(connection, b"got:hello in proof")
+
+    def test_disconnects_a_client_that_sends_its_frame_too_slowly(self):
+        self.limit(READ_SECONDS=0.5)
+        connection = self.open_terminal()
+        connection.stream.sendall(bytes([0x82, 0xFE, 0x10]))
+        self.assert_dropped_while_it_sends(connection.stream, b"x")
+        self.assert_attach_ends()
+
+    def test_disconnects_a_client_that_sends_its_request_too_slowly(self):
+        self.limit(READ_SECONDS=0.5)
+        head = b"POST /commands HTTP/1.1\r\nHost: x\r\n"
+        parts = urllib.parse.urlsplit(self.base)
+        for start in (b"", head, head + b"Content-Length: 100\r\n\r\n{"):
+            with self.subTest(start=start), socket.create_connection((parts.hostname, parts.port)) as stream:
+                stream.sendall(start)
+                self.assert_dropped_while_it_sends(stream, b"x")
+
+    def test_refuses_a_connection_above_the_limit_and_takes_the_next_one_after(self):
+        self.limit(CONNECTIONS=1)
+        self.serve()
+        connection = self.open_terminal()
+        with self.assertRaises(urllib.error.HTTPError) as refused:
+            self.command("true")
+        self.assertEqual(503, refused.exception.code)
+        self.assertIn("1 connections", json.load(refused.exception)["error"])
+        refused.exception.close()
+        connection.close()
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                self.assertEqual(0, self.command("true")["exitCode"])
+                break
+            except (OSError, urllib.error.HTTPError) as busy:
+                self.assertLess(time.monotonic(), deadline, busy)
+                time.sleep(0.05)
+
+    def test_cuts_the_output_above_the_limit_and_marks_the_cut(self):
+        self.limit(OUTPUT_LIMIT=1000)
+        answer = self.command("head -c 3000000 /dev/zero | tr '\\0' a; printf short >&2")
+        self.assertEqual("a" * 1000 + "\n[relay: the output is cut at 1000 bytes. Write it to a file and read it in parts.]\n", answer["stdout"])
+        self.assertEqual("short", answer["stderr"])
+        self.assertEqual(0, answer["exitCode"])
+
+    def test_ends_a_command_that_does_not_end_in_time_and_says_so(self):
+        for command in ("echo so far; exec sleep 30", "exec >&- 2>&-; exec sleep 30", "while :; do echo y; sleep 0.01; done"):
+            with self.subTest(command=command):
+                self.limit(COMMAND_DEADLINE=0.5)
+                answer = self.command(command)
+                self.assertNotEqual(0, answer["exitCode"])
+                self.assertIn("[relay: the command did not end in 0.5 seconds. Run it in a terminal.]", answer["stderr"])
+
+    def test_refuses_a_terminal_when_hc_does_not_answer_in_time(self):
+        self.limit(HC_SECONDS=0.5)
+        with self.assertRaises(ValueError) as refused:
+            connect(self.base + "/terminal?name=hung")
+        self.assertIn("no answer in 0.5 seconds", str(refused.exception))
+
+
+class ImageTest(unittest.TestCase):
+    def test_starts_the_hc_server_and_the_relay_with_no_git_identity(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Dockerfile")) as file:
+            image = file.read()
+        self.assertIn('CMD ["sh", "-c", "hc server start && exec python3 /usr/local/lib/kore/relay.py"]', image)
+        self.assertNotIn("git config --global user.", image)
+
+
+if __name__ == "__main__":
+    unittest.main()
