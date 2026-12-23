@@ -79,6 +79,9 @@ The parts in the table can read it. So can each of these:
 `ate-idp-server` needs only the public keys. Agent Substrate mounts the full
 pool there.
 
+`atenet-egress` mounts only the entry `ca.crt` of the Secret `actor-id-ca-pool`,
+which holds the certificate and no key.
+
 ### What the egress gateway may open
 
 The egress gateway never opens the traffic to the hosts of the Claude sign-in and of the model, from any agent sandbox. It passes that traffic on by its host name, still encrypted. No agent sandbox trusts the CA of `egress-mitm-ca-pool` for these hosts. A test with a made-up value shows it, before the first real sign-in. If Agent Substrate runs with no opened traffic at all, kore-nonprod opens none.
