@@ -23,6 +23,12 @@ interface SandboxActions {
     fun run(id: String, command: String): CommandResult
 }
 
+internal fun withoutOutput(failed: RuntimeException): String? = when (failed) {
+    is SandboxActionFailed -> failed.withoutOutput
+    is NoSignOutAdapter, is SandboxSignInFailed, is WorkerNotRevoked, is SandboxNotFound -> failed.message
+    else -> failed.javaClass.simpleName
+}
+
 open class SandboxActionFailed(
     message: String,
     val retry: Boolean = true,

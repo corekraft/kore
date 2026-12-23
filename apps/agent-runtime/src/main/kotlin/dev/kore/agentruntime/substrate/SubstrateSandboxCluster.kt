@@ -170,7 +170,7 @@ class SubstrateSandboxCluster(
                 "The agent sandbox {} is not in the list of actors, and Substrate does not report its actor, " +
                     "so it does not end now. The next sweep asks again: {}",
                 id,
-                unanswered.message,
+                unanswered.withoutOutput,
             )
             false
         }

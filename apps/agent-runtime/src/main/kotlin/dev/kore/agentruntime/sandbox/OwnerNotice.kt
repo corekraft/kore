@@ -121,6 +121,12 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun ending(end: PendingEnd) = keep(history.copy(pending = history.pending + (end.ended.id to end)))
 
     @Synchronized
+    fun signOutResult(id: String, signedOut: Boolean, unchecked: Boolean) {
+        val end = history.pending[id] ?: return
+        ending(end.copy(ended = end.ended.copy(signedOut = signedOut), unchecked = unchecked))
+    }
+
+    @Synchronized
     fun finishEnd(id: String) {
         val end = history.pending[id] ?: return
         val suborg = end.ended.suborg

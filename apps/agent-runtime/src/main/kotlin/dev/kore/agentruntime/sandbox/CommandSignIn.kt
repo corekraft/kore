@@ -26,6 +26,11 @@ class CommandSignIn(private val cluster: SandboxCluster, private val actions: Sa
         if (exit != 0) {
             throw SandboxSignInFailed("The sign-out in the agent sandbox $id ended with exit code $exit. $END_IT")
         }
+        if (hasSignedIn(id)) {
+            throw SandboxSignInFailed(
+                "The sign-out in the agent sandbox $id ran, and the credential file is still there. $END_IT",
+            )
+        }
     }
 
     private fun exitOf(id: String, command: String): Int {
