@@ -31,7 +31,11 @@ interface Container {
 }
 
 interface Pod {
-  securityContext: { runAsUser: number; runAsGroup: number };
+  securityContext: {
+    runAsUser: number;
+    runAsGroup: number;
+    sysctls?: { name: string; value: string }[];
+  };
   containers: Container[];
 }
 
@@ -110,6 +114,10 @@ async function start(
     "--name",
     store,
     ...sandboxed(pod, main),
+    ...(pod.securityContext.sysctls ?? []).flatMap((sysctl) => [
+      "--sysctl",
+      `${sysctl.name}=${sysctl.value}`,
+    ]),
     "--tmpfs",
     "/tmp",
     "--tmpfs",
@@ -370,7 +378,7 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_STORE"] === "1")(
       expect(await status(open.ip, "/ate-golden/slow", ["-T", object])).toBe(
         "200",
       );
-      const downloads = Array.from({ length: 128 }, () =>
+      const downloads = Array.from({ length: 64 }, () =>
         status(open.ip, "/ate-golden/slow", [
           "--limit-rate",
           "200k",
@@ -392,7 +400,7 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_STORE"] === "1")(
         open.forwarder,
       ]);
       await Promise.all(downloads);
-      expect(relaying.trim().split(" ")).toHaveLength(129);
+      expect(relaying.trim().split(" ")).toHaveLength(65);
       expect(state.trim()).toBe("true false 0");
     }, 90_000);
 

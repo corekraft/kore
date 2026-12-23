@@ -146,8 +146,8 @@ test("lets only a forwarder of the same image listen to the network, with no key
     ],
     ports: [{ name: "s3", containerPort: 8333 }],
     resources: {
-      requests: { memory: "128Mi" },
-      limits: { memory: "128Mi" },
+      requests: { memory: "192Mi" },
+      limits: { memory: "192Mi" },
     },
   });
   expect(forwarder!.volumeMounts).toBeUndefined();
@@ -265,7 +265,7 @@ test("says why the bucket was not made, with the last answer of the store", asyn
   });
 });
 
-test("runs as an unprivileged user with a read-only root, and with no token of the cluster", async () => {
+test("runs as an unprivileged user with a read-only root, no token of the cluster, and socket buffers of at most 512 KiB", async () => {
   const spec = await pod();
   expect(spec.automountServiceAccountToken).toBe(false);
   expect(spec.securityContext).toEqual({
@@ -274,6 +274,10 @@ test("runs as an unprivileged user with a read-only root, and with no token of t
     runAsGroup: 1000,
     fsGroup: 1000,
     seccompProfile: { type: "RuntimeDefault" },
+    sysctls: [
+      { name: "net.ipv4.tcp_rmem", value: "4096 131072 524288" },
+      { name: "net.ipv4.tcp_wmem", value: "4096 16384 524288" },
+    ],
   });
   expect(spec.containers[0]!.securityContext).toEqual({
     allowPrivilegeEscalation: false,
@@ -317,6 +321,8 @@ test("forwards only from the address of its pod to S3 on loopback", async () => 
     withStubs({ nc: said, timeout: 'shift; exec "$@"' }, [
       "sh",
       "-c",
+      'exec sh -c "$1" 9>&2',
+      "forwarder",
       command.at(-1)!,
     ]),
   ).resolves.toMatchObject({ stdout: "127.0.0.1 8333\n" });

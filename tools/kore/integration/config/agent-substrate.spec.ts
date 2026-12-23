@@ -92,7 +92,7 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
     { id: "StatefulSet/ate-golden-store/ate-golden-store", memory: "512Mi" },
     {
       id: "StatefulSet/ate-golden-store/ate-golden-store-forwarder",
-      memory: "128Mi",
+      memory: "192Mi",
     },
   ]);
 });

@@ -66,6 +66,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     build. No part of Agent Substrate refuses a suspend, and actor snapshots
     are off. Thus at each other time no identity can write.
 
+    Each port of the store listens only on loopback, and a forwarder lets only
+    the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
+    port, the forwarder goes.
+
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
 
