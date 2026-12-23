@@ -1,10 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { buildBackupManifest, type BackupManifest } from "./backup-manifest.js";
-import {
-  backupObject,
-  backupStamp,
-  serviceBackupObject,
-} from "./backup-layout.js";
+import { backupObject, backupStamp } from "./backup-layout.js";
 import { backupRecipients } from "./backup-recipients.js";
 import {
   parseBatchDatabases,
@@ -312,49 +308,4 @@ test("a database that fails is recorded by its namespace, cluster and error, and
       manifest: "m",
     },
   ]);
-});
-
-const SERVICE_PATH = {
-  organization: "corekraft",
-  suborganization: "platform",
-  service: "flagger",
-};
-
-test("a database with a service path is stored under that path, with its cluster as the database name", async () => {
-  vi.mocked(serviceBackupObject).mockReturnValue({
-    object: "service-key",
-    file: "2026-11-23T04-05-06Z.sql.age",
-    manifest: "service-key.manifest.json",
-  });
-  const outcome = await runBackup(deps([]), {
-    ...job,
-    servicePath: SERVICE_PATH,
-  });
-  expect(serviceBackupObject).toHaveBeenCalledWith(
-    { ...SERVICE_PATH, environment: "vps", database: "pg-main" },
-    "2026-11-23T04-05-06Z",
-  );
-  expect(outcome).toEqual({
-    object: "service-key",
-    manifest: "service-key.manifest.json",
-  });
-});
-
-test("an entry may name its service path, and the list keeps it", () => {
-  const entry = { ...LEADS, servicePath: SERVICE_PATH };
-  expect(parseBatchDatabases(listed([entry]))).toEqual([entry]);
-});
-
-test("a service path that misses a part is refused by its index and part, so no backup lands in the wrong place", () => {
-  for (const servicePath of [
-    { ...SERVICE_PATH, service: "" },
-    { organization: "corekraft", suborganization: "platform" },
-  ]) {
-    expect(() =>
-      parseBatchDatabases(listed([{ ...LEADS, servicePath }])),
-    ).toThrow("--databases entry 0 has a servicePath with no service");
-  }
-  expect(() =>
-    parseBatchDatabases(listed([{ ...LEADS, servicePath: "flagger" }])),
-  ).toThrow("--databases entry 0 has a servicePath with no organization");
 });

@@ -106,6 +106,8 @@ second database backup bucket exists" for Flagger only. The bucket uses the same
 rules as `kore-backups`: a 13-day lock, a 14-day expiry, no jurisdiction and
 `prevent_destroy`. It has its own key.
 
+This section also refines the point "Layout and manifest" of [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md). The reason is that the owner wants the bucket to show which organization, suborganization and service own a backup.
+
 The owner set the path as `org/suborg/svc/svc-name/` and then a Hive-style part.
 For the Flagger database, an object has this path:
 
