@@ -180,6 +180,46 @@ class StationOfTest {
                 issue(state = IssueState.CLOSED, stateReason = StateReason.COMPLETED, closedAt = null),
             )
 
-        assertThat(reason).contains("no close time")
+        assertThat(reason).contains("no close time").contains("reopen it")
+    }
+
+    @Test
+    fun `puts an issue closed as completed exactly 7 days ago on live`() {
+        val closed = now.minus(Duration.ofDays(7))
+
+        val request =
+            placed(
+                issue(
+                    state = IssueState.CLOSED,
+                    stateReason = StateReason.COMPLETED,
+                    closedAt = closed,
+                    closedSubIssues = 1,
+                ),
+            )
+
+        assertThat(request.station).isEqualTo(Station.LIVE)
+    }
+
+    @Test
+    fun `leaves out an issue closed as completed 7 days and 1 second ago`() {
+        val reason =
+            skipReason(
+                issue(
+                    state = IssueState.CLOSED,
+                    stateReason = StateReason.COMPLETED,
+                    closedAt = now.minus(Duration.ofDays(7)).minusSeconds(1),
+                ),
+            )
+
+        assertThat(reason).contains("more than 7 days ago")
+    }
+
+    @Test
+    fun `names a skipped issue by its title and its link`() {
+        val reason = skipReason(issue(labels = listOf("product-lanes")))
+
+        assertThat(reason)
+            .contains("\"Issue 8447\"")
+            .contains("https://github.com/corekraft/kore/issues/8447")
     }
 }
