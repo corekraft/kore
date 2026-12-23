@@ -56,6 +56,13 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
+11. templates/agent-runtime-sandboxes.yaml is ours. It makes the namespace
+   agent-runtime-substrate-setup with the ConfigMap substrate-setup, which holds the access policy
+   and the actor template of agent-runtime. It also makes the WorkerPool agent-runtime in
+   agent-sandbox-workers, with one worker that has room for one sandbox. Reason: agent-runtime
+   takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
+   actor template that git renders" gives each choice. Before the flag is on in nonprod, a
+   readiness check must cover the pool.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
