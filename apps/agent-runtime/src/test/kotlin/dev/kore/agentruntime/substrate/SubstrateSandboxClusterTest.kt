@@ -1,0 +1,268 @@
+package dev.kore.agentruntime.substrate
+
+import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.SandboxSpec
+import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.settings.SandboxSize
+import java.time.Instant
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+private class FakeAte : AteCommand {
+    val actors = linkedMapOf<String, String>()
+    val calls = mutableListOf<String>()
+    val broken = mutableSetOf<String>()
+    val lostAnswers = mutableSetOf<String>()
+    var garbled = false
+
+    override fun run(arguments: List<String>): AteResult {
+        calls += arguments.joinToString(" ")
+        val (verb, kind) = arguments
+        assertEquals("actor", kind)
+        assertEquals(listOf("-a", "trial-space"), arguments.dropWhile { it != "-a" }.take(2))
+        val name = arguments[2].takeUnless { it == "-a" }
+        if (garbled && verb == "get") return AteResult(0, "not json", "")
+        if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
+        if (verb == "create") {
+            if (actors.containsKey(name)) {
+                return failed("failed to create actor: rpc error: code = AlreadyExists desc = Actor $name already exists")
+            }
+            actors[checkNotNull(name)] = "ACTOR_STATE_SUSPENDED"
+            if (verb in lostAnswers) return failed("failed to create actor: rpc error: code = DeadlineExceeded")
+            return AteResult(0, "ATESPACE  NAME\n", "")
+        }
+        if (name != null && !actors.containsKey(name)) {
+            return failed("failed to $verb actor: rpc error: code = NotFound desc = Actor trial-space/$name not found")
+        }
+        return when (verb) {
+            "resume" -> AteResult(0, "ATESPACE  NAME\n", "").also { actors[checkNotNull(name)] = "ACTOR_STATE_RUNNING" }
+            "delete" -> AteResult(0, "actor \"$name\" deleted\n", "").also { actors.remove(name) }
+            else -> AteResult(0, if (name == null) listed() else json(name), "")
+        }
+    }
+
+    private fun failed(message: String) = AteResult(1, "", "Error: $message\n")
+
+    private fun listed() =
+        if (actors.isEmpty()) "{}" else """{"actors": [${actors.keys.joinToString { json(it) }}]}"""
+
+    private fun json(name: String) =
+        """{"metadata": {"name": "$name"}, "status": {"state": "${actors[name]}"}}"""
+}
+
+class SubstrateSandboxClusterTest {
+    private val ate = FakeAte()
+    private val cluster = SubstrateSandboxCluster(
+        ate,
+        AgentRuntimeSettings.Substrate(
+            atespace = "trial-space",
+            template = "shell-template",
+            vcpu = 2,
+            memoryGiB = 1,
+        ),
+    )
+    private val started = Instant.parse("2026-12-22T22:00:00Z")
+
+    private fun spec(
+        id: String,
+        suborg: String = "factory",
+        size: String = "standard",
+        services: List<String> = emptyList(),
+    ) = SandboxSpec(id, suborg, "agent-runtime", "agent-runtime", "trial", SandboxSize(size, 4, 4), services = services)
+
+    @Test
+    fun `a start creates an actor from the template and resumes it`() {
+        val record = cluster.create(spec("7"), "session-1", started)
+
+        assertEquals(
+            listOf("create actor sandbox-7 -a trial-space --template shell-template", "resume actor sandbox-7 -a trial-space"),
+            ate.calls.drop(1),
+        )
+        assertEquals(SandboxState.HELD, record.state)
+        assertEquals("session-1", record.holder)
+        assertEquals(record, cluster.find("7"))
+        assertEquals("ACTOR_STATE_RUNNING", ate.actors["sandbox-7"])
+    }
+
+    @Test
+    fun `the size of a record is the size of the actor, not the size asked for`() {
+        assertEquals(SandboxSize("standard", 2, 1), cluster.create(spec("7"), "session-1", started).spec.size)
+    }
+
+    @Test
+    fun `an agent sandbox with no holder is warm`() {
+        assertEquals(SandboxState.WARM, cluster.create(spec("7"), null, started).state)
+    }
+
+    @Test
+    fun `an actor that does not resume is deleted, and the failure says what Substrate answered`() {
+        ate.broken += "resume"
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        assertTrue("code = Unavailable desc = no answer" in failed.message.orEmpty())
+        assertTrue("kubectl-ate get actor sandbox-7 -a trial-space" in failed.message.orEmpty())
+        assertTrue(ate.actors.isEmpty())
+        assertNull(cluster.find("7"))
+    }
+
+    @Test
+    fun `a create that fails after it made the actor leaves no actor behind`() {
+        ate.lostAnswers += "create"
+
+        assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        assertTrue(ate.actors.isEmpty())
+        assertNull(cluster.find("7"))
+    }
+
+    @Test
+    fun `an actor that cannot be deleted after a failed start stays on record, so it counts and can be stopped`() {
+        ate.broken += listOf("resume", "delete")
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        assertTrue("did not confirm that the actor sandbox-7 is deleted" in failed.message.orEmpty(), failed.message)
+        assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })
+        ate.broken.clear()
+        cluster.delete("7")
+        assertTrue(ate.actors.isEmpty())
+    }
+
+    @Test
+    fun `a start that repeats after a restart takes the actor that is already there`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+
+        val record = cluster.create(spec("7"), "session-1", started)
+
+        assertEquals(SandboxState.HELD, record.state)
+        assertEquals("ACTOR_STATE_RUNNING", ate.actors["sandbox-7"])
+    }
+
+    @Test
+    fun `a failed start keeps an actor that it did not make, on record so it counts and can be stopped`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += listOf("create", "resume")
+
+        val keyed = spec("7").copy(requestKey = "key-1")
+        assertThrows(SubstrateFailed::class.java) { cluster.create(keyed, "session-1", started) }
+
+        assertNull(cluster.list("factory").single().spec.requestKey, "a repeat of the start must not count as done")
+
+        assertEquals("ACTOR_STATE_SUSPENDED", ate.actors["sandbox-7"])
+        assertEquals(listOf("7"), cluster.list("factory").map { it.spec.id })
+    }
+
+    @Test
+    fun `a start that cannot see whether the actor is there makes and deletes none, and keeps a record`() {
+        ate.actors["sandbox-7"] = "ACTOR_STATE_RUNNING"
+        ate.broken += "get"
+
+        assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
+
+        assertEquals(1, ate.calls.size)
+        ate.broken.clear()
+        assertEquals("7", cluster.find("7")?.spec?.id)
+    }
+
+    @Test
+    fun `a list holds the agent sandboxes of the suborg whose actor is still there`() {
+        cluster.create(spec("1"), "session-1", started)
+        cluster.create(spec("2", suborg = "other"), "session-2", started)
+        cluster.create(spec("3"), "session-3", started)
+        ate.actors.remove("sandbox-3")
+
+        assertEquals(listOf("1"), cluster.list("factory").map { it.spec.id })
+    }
+
+    @Test
+    fun `with no actor at all, a list is empty`() {
+        assertEquals(emptyList<String>(), cluster.list("factory").map { it.spec.id })
+    }
+
+    @Test
+    fun `an actor that Substrate cannot report is not taken as absent`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.broken += "get"
+
+        assertThrows(SubstrateFailed::class.java) { cluster.find("7") }
+        assertThrows(SubstrateFailed::class.java) { cluster.list("factory") }
+    }
+
+    @Test
+    fun `an answer that cannot be read names the agent sandbox and the next step`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.garbled = true
+
+        val one = assertThrows(SubstrateFailed::class.java) { cluster.find("7") }.message.orEmpty()
+        val all = assertThrows(SubstrateFailed::class.java) { cluster.list("factory") }.message.orEmpty()
+
+        assertTrue("kubectl-ate get actor sandbox-7 -a trial-space" in one, one)
+        assertTrue("kubectl-ate get actor -a trial-space" in all, all)
+    }
+
+    @Test
+    fun `a new state and holder are kept, and an unknown id is refused`() {
+        cluster.create(spec("7"), "session-1", started)
+
+        cluster.setState("7", SandboxState.ARCHIVING, "session-1")
+
+        assertEquals(SandboxState.ARCHIVING, cluster.find("7")?.state)
+        assertThrows(SandboxNotFound::class.java) { cluster.setState("8", SandboxState.HELD, null) }
+    }
+
+    @Test
+    fun `a stop deletes the actor, and a second stop succeeds`() {
+        cluster.create(spec("7"), "session-1", started)
+
+        cluster.delete("7")
+        cluster.delete("7")
+
+        assertTrue(ate.actors.isEmpty())
+        assertNull(cluster.find("7"))
+    }
+
+    @Test
+    fun `a stop that Substrate does not do keeps the agent sandbox`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.broken += "delete"
+
+        assertThrows(SubstrateFailed::class.java) { cluster.delete("7") }
+
+        assertEquals("7", cluster.find("7")?.spec?.id)
+    }
+
+    @Test
+    fun `a crashed actor is an ended run`() {
+        cluster.create(spec("7"), "session-1", started)
+        assertEquals(false, cluster.runEnded("7"))
+
+        ate.actors["sandbox-7"] = "ACTOR_STATE_CRASHED"
+
+        assertEquals(true, cluster.runEnded("7"))
+    }
+
+    @Test
+    fun `services and a shape of its own are refused before any actor is made`() {
+        val services = assertThrows(AdmissionRefused::class.java) {
+            cluster.create(spec("7", services = listOf("postgresql")), "session-1", started)
+        }
+        val shape = assertThrows(AdmissionRefused::class.java) {
+            cluster.create(spec("8", size = "shape"), "session-1", started)
+        }
+
+        val preset = assertThrows(AdmissionRefused::class.java) {
+            cluster.create(spec("9", size = "writer-4gi"), "session-1", started)
+        }
+
+        assertEquals("SHAPE_NOT_AVAILABLE", preset.code)
+        assertEquals("SERVICES_NOT_AVAILABLE", services.code)
+        assertEquals("SHAPE_NOT_AVAILABLE", shape.code)
+        assertTrue(ate.calls.isEmpty())
+    }
+}
