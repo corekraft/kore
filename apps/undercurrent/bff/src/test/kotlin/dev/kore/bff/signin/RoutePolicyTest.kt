@@ -13,7 +13,7 @@ class RoutePolicyTest :
 
         describe("the route policy") {
             it(
-                "makes only the health, tile, event and liveness routes public, all else needs sign-in"
+                "makes only health, tile, event and liveness routes public, all else needs sign-in"
             ) {
                 val publicPaths =
                     listOf(
