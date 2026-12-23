@@ -19,6 +19,7 @@ The credential provider serves one call, FetchSecret, to the egress gateway of [
 2. A client certificate must hold a URI name equal to the client SPIFFE ID in the setting `KORE_CREDENTIAL_PROVIDER_CLIENT_SPIFFE_ID`. The server refuses a client without that name before any fetch. The refusal line names that setting.
 3. Each fetch has a limit of 3.5 seconds. When the limit passes, the server cancels the Grants or OpenBao call in progress. It asks no later port. It answers the caller UNAVAILABLE.
 4. The caller gets no reason. The server answers a refused fetch with PERMISSION_DENIED and a fixed text that holds no reason. The server answers a provider fault or a fetch past its limit with UNAVAILABLE and no text. The reason goes only to the decision log, which holds no secret value and no token.
+5. A key type other than EC or RSA refuses the start.
 
 ## Named exception
 

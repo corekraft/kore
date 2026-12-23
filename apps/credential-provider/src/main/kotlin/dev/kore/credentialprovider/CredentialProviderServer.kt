@@ -63,9 +63,10 @@ fun startIfEnabled(
         CredentialProviderService(provider, writeLine),
         ClientIdentityInterceptor(settings.clientSpiffeId, writeLine),
     )
+    val sslContext = serverSslContext(bundle, clientCa, writeLine)
     val server = try {
         NettyServerBuilder.forPort(settings.port)
-            .sslContext(serverSslContext(bundle, clientCa, writeLine))
+            .sslContext(sslContext)
             .addService(service)
             .build()
             .start()
