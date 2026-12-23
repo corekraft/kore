@@ -299,6 +299,28 @@ class SchemaCheckTest :
                     "hexadecimal characters, or the word `unknown`. It is \"abc\"."
             }
 
+            it("refuses an empty name and a name of 81 characters, with FIELD_INVALID and the field") {
+                val empty = mandateSection()
+                (empty.get(0) as ObjectNode).put("name", "")
+                val long = mandateSection()
+                (long.get(0) as ObjectNode).put("name", "x".repeat(81))
+
+                SchemaCheck.check(withMandates(empty)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].name must be text of 1 to 80 characters. It is \"\"."
+                SchemaCheck.check(withMandates(long)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].name must be text of 1 to 80 characters. It is " +
+                    "\"" + "x".repeat(81) + "\"."
+            }
+
+            it("refuses a release behind that is neither true, false nor unknown, with FIELD_INVALID") {
+                val section = mandateSection()
+                ((section.get(0).get("release")) as ObjectNode).put("behind", "yes")
+
+                SchemaCheck.check(withMandates(section)).single() shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].release.behind must be true, false or the word " +
+                    "`unknown`. It is \"yes\"."
+            }
+
             it("refuses an unknown field inside tickets, with FIELD_INVALID and the object") {
                 val section = mandateSection()
                 (section.get(0).get("tickets") as ObjectNode).put("colour", "red")
