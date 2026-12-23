@@ -1,6 +1,9 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.admission.LocalAdmission
+import dev.kore.agentruntime.identity.IdentityAnswer
+import dev.kore.agentruntime.identity.IdentityRequest
+import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
@@ -65,7 +68,7 @@ class SubstrateRestartTest {
         SandboxRecordFiles(directory),
     ) { _, _ -> CommandResult("hello", "", 0) }
 
-    private fun started(): SandboxService = SandboxService(
+    private fun started(identity: WorkerIdentityPort? = null): SandboxService = SandboxService(
         cluster(),
         settings,
         clock,
@@ -73,6 +76,7 @@ class SubstrateRestartTest {
             override fun next(): String = "sbx-${++issued}"
         },
         admission = LocalAdmission(),
+        identity = identity,
     )
 
     private fun request(suborg: String = "factory", key: String? = null) = SandboxRequest(
@@ -349,6 +353,26 @@ class SubstrateRestartTest {
     @Test
     fun `a sweep after a marked start cut off before its resume ends nothing, and the repeat starts it`() =
         aSweepBeforeTheRepeatEndsNothing(cutAt = "resume")
+
+    @Test
+    fun `a sweep revokes the worker identity of a marked start cut off before its actor`() {
+        val revoked = mutableListOf<String>()
+        val identities = object : WorkerIdentityPort {
+            override fun issue(request: IdentityRequest) =
+                IdentityAnswer.Issued("worker-${request.sandboxId}", emptyList(), emptyList(), request.expiresAt)
+
+            override fun revoke(workerIdentityId: String) {
+                revoked += workerIdentityId
+            }
+        }
+        fault = { if (it == "create") throw Error("the service stops here") }
+        assertThrows(Error::class.java) { started(identities).start(request(key = "key-a").copy(signIn = true)) }
+        fault = {}
+
+        ExpirySweeper(started(identities), settings, clock).sweep()
+
+        assertEquals(1, revoked.size, revoked.toString())
+    }
 
     @Test
     fun `a start that a restart cut off is done again by its repeat, not reported as done`() {
