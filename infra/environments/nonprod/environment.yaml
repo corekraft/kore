@@ -162,6 +162,8 @@
     },
   "componentValues":
     {
+      "kore-agent-substrate":
+        ["infra/environments/nonprod/values/agent-substrate.yaml"],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
       "kore-image-policy":
