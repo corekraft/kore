@@ -57,13 +57,14 @@ Permit the keys of two identities in one Kubernetes Secret.
 | `golden-digest-reader`, both states | `Read` and `List` on `ate-golden/atespaces/<atespace>/tags/*`, and no write |
 
 The store starts with writes closed. Open them only for a golden build. Open
-them only when no actor has a sign-in and no actor has the state suspended.
-Close them when the build ends.
+them only when no actor has a sign-in, no actor has the state suspended and no
+local snapshot waits for an upload. Close them when the build ends.
 
-With writes closed, no part and no person can change a golden snapshot with the
-Substrate key. So a new agent sandbox cannot start from changed state. While
-writes are open, that protection is off. So the two conditions on the actors keep
-each actor with the sign-in of a person away from that time.
+Writes stay closed so that the memory of an agent sandbox does not go to the
+store. A suspend still succeeds when the store takes no writes. The memory then stays on
+the disk of the node. The three conditions prevent an upload of the memory of a
+signed-in agent sandbox when writes open. While the store takes no writes, the Substrate
+key cannot change a golden snapshot.
 
 ### The Secret and its readers
 
