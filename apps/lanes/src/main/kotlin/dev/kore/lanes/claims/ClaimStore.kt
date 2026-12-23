@@ -7,6 +7,8 @@ import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.RowMapper
 
+const val MAX_REQUEST_ID_LENGTH = 64
+
 class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) {
     fun open(leaf: Int, sandbox: String, role: Role, requestId: String): ClaimOutcome {
         requireFlagOn()
@@ -16,17 +18,18 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         require(requestId.length <= MAX_REQUEST_ID_LENGTH) {
             "The request ID is longer than $MAX_REQUEST_ID_LENGTH characters. Send a shorter request ID for this open."
         }
-        byRequest(requestId)?.let { return sameRequestOrThrow(it, leaf, sandbox, role, requestId) }
         return try {
             val key = jdbc.queryForObject(OPEN_SQL, String::class.java, leaf, leaf, sandbox, role.wire, requestId)!!
-            ClaimOutcome.Done(byKey(key)!!)
+            ClaimOutcome.Done(byKey(key)!!, created = true)
         } catch (clash: DuplicateKeyException) {
             val message = clash.message.orEmpty()
             when {
                 message.contains(REQUEST_INDEX) ->
                     sameRequestOrThrow(byRequest(requestId) ?: throw clash, leaf, sandbox, role, requestId)
-                message.contains(LEAF_INDEX) -> sameOpenClaim(leaf, sandbox, role)?.let { ClaimOutcome.Done(it) }
-                    ?: ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
+                message.contains(LEAF_INDEX) ->
+                    byRequest(requestId)?.let { sameRequestOrThrow(it, leaf, sandbox, role, requestId) }
+                        ?: sameOpenClaim(leaf, sandbox, role)?.let { ClaimOutcome.Done(it) }
+                        ?: ClaimOutcome.Refused(ClaimRefusal.LEAF_ALREADY_CLAIMED)
                 else -> throw clash
             }
         }
@@ -102,7 +105,6 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         const val LEAF_INDEX = "claims_one_open_claim_per_leaf"
         const val REQUEST_INDEX = "claims_one_open_row_per_request"
         const val END_INDEX = "claims_one_end_row_per_key"
-        const val MAX_REQUEST_ID_LENGTH = 64
 
         const val OPEN_SQL =
             """

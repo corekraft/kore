@@ -31,7 +31,7 @@ data class Claim(
 )
 
 sealed interface ClaimOutcome {
-    data class Done(val claim: Claim) : ClaimOutcome
+    data class Done(val claim: Claim, val created: Boolean = false) : ClaimOutcome
 
     data class Refused(val refusal: ClaimRefusal) : ClaimOutcome
 }

@@ -94,6 +94,15 @@ paths:
       security:
         - oauth2:
             - make-claim
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A new key for each new request, and the same key on each retry of that request.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
       requestBody:
         required: true
         content:
@@ -108,7 +117,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Claim'
         '400':
-          description: The body is not a valid request. The code is bad-request.
+          description: The body is not a valid request, or the Idempotency-Key header is missing, blank or longer than 64 characters, or the key already opened a claim for another leaf, sandbox or role. The code is bad-request.
           content:
             application/json:
               schema:
