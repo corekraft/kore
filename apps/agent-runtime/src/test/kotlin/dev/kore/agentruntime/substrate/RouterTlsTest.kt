@@ -25,12 +25,12 @@ class RouterTlsTest {
     @TempDir
     lateinit var folder: Path
 
-    private fun identity(name: String = "identity"): KeyStore {
+    private fun identity(name: String = "identity", host: String = "localhost"): KeyStore {
         val file = File(folder.toFile(), "$name.p12")
         val keytool = "${System.getProperty("java.home")}/bin/keytool"
         val made = ProcessBuilder(
             keytool, "-genkeypair", "-alias", "id", "-keyalg", "EC", "-groupname", "secp256r1",
-            "-dname", "CN=localhost", "-ext", "SAN=dns:localhost", "-storetype", "PKCS12",
+            "-dname", "CN=$host", "-ext", "SAN=dns:$host", "-storetype", "PKCS12",
             "-keystore", file.path, "-storepass", STORE_PASSWORD,
         ).inheritIO().start().waitFor()
         check(made == 0)
@@ -69,9 +69,10 @@ class RouterTlsTest {
             val other = pem("CERTIFICATE", identity("other").getCertificate("id").encoded)
             authority.writeText(other)
             CompletableFuture.runAsync { (server.accept() as SSLSocket).use { it.startHandshake() } }
-            assertThrows(SSLHandshakeException::class.java) {
+            val refused = assertThrows(IOException::class.java) {
                 RouterTls("localhost:${server.localPort}", bundle.path, authority.path).open()
             }
+            assertTrue(refused.cause is SSLHandshakeException, refused.message)
         }
     }
 
@@ -99,10 +100,49 @@ class RouterTlsTest {
 
     @Test
     fun `an address that is not host and port names its setting before it connects`() {
-        listOf("", "router", "router:https").forEach { address ->
+        listOf("", "router", "router:https", "router:99999").forEach { address ->
             val failed = assertThrows(IOException::class.java) { RouterTls(address, "none", "none").open() }
 
             assertTrue("agent-runtime.substrate.router to host:port" in failed.message.orEmpty(), failed.message)
         }
+    }
+
+    @Test
+    fun `a trusted certificate of another host is refused, and the message names the address`() {
+        val store = identity("elsewhere", "elsewhere")
+        val certificate = pem("CERTIFICATE", store.getCertificate("id").encoded)
+        val key = pem("PRIVATE KEY", store.getKey("id", STORE_PASSWORD.toCharArray()).encoded)
+        val bundle = File(folder.toFile(), "bundle.pem").apply { writeText(key + certificate) }
+        val keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+        keys.init(store, STORE_PASSWORD.toCharArray())
+        val context = SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, null) }
+        context.serverSocketFactory.createServerSocket().use { server ->
+            server.bind(InetSocketAddress("localhost", 0))
+            val address = "localhost:${(server as SSLServerSocket).localPort}"
+            CompletableFuture.runAsync { (server.accept() as SSLSocket).use { it.startHandshake() } }
+
+            val refused = assertThrows(IOException::class.java) {
+                RouterTls(address, bundle.path, bundle.path).open()
+            }
+
+            assertTrue(refused.cause is SSLHandshakeException, refused.message)
+            assertTrue(address in refused.message.orEmpty(), refused.message)
+            assertTrue("agent-runtime.substrate.router-ca" in refused.message.orEmpty(), refused.message)
+        }
+    }
+
+    @Test
+    fun `an authority file with no certificate names its setting`() {
+        val store = identity()
+        val certificate = pem("CERTIFICATE", store.getCertificate("id").encoded)
+        val key = pem("PRIVATE KEY", store.getKey("id", STORE_PASSWORD.toCharArray()).encoded)
+        val bundle = File(folder.toFile(), "bundle.pem").apply { writeText(key + certificate) }
+        val empty = File(folder.toFile(), "empty.pem").apply { writeText("") }
+
+        val failed = assertThrows(IOException::class.java) {
+            RouterTls("localhost:1", bundle.path, empty.path).open()
+        }
+
+        assertTrue("agent-runtime.substrate.router-ca holds no certificate" in failed.message.orEmpty(), failed.message)
     }
 }

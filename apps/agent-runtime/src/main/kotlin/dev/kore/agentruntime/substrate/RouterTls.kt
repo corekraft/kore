@@ -17,13 +17,14 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 
 private const val CONNECT_MILLIS = 10_000
+private const val MAX_PORT = 65535
 private const val PRIVATE_KEY = "PRIVATE KEY"
 
 class RouterTls(private val router: String, private val credentials: String, private val authority: String) {
     fun open(): Socket {
         val host = router.substringBeforeLast(':', "")
         val port = router.substringAfterLast(':').toIntOrNull()
-        if (host.isBlank() || port == null) {
+        if (host.isBlank() || port == null || port !in 1..MAX_PORT) {
             throw IOException("'$router' is no address. Set agent-runtime.substrate.router to host:port.")
         }
         val tls = try {
@@ -34,12 +35,21 @@ class RouterTls(private val router: String, private val credentials: String, pri
             throw unusable(failure)
         }
         val plain = Socket()
-        plain.connect(InetSocketAddress(host, port), CONNECT_MILLIS)
-        val socket = tls.socketFactory.createSocket(plain, host, port, true) as SSLSocket
-        socket.sslParameters = socket.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-        socket.soTimeout = CONNECT_MILLIS
-        socket.startHandshake()
-        return socket
+        return try {
+            plain.connect(InetSocketAddress(host, port), CONNECT_MILLIS)
+            val socket = tls.socketFactory.createSocket(plain, host, port, true) as SSLSocket
+            socket.sslParameters = socket.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+            socket.soTimeout = CONNECT_MILLIS
+            socket.startHandshake()
+            socket
+        } catch (failure: IOException) {
+            plain.close()
+            throw IOException(
+                "No TLS connection to $router: ${failure.message}. Check that agent-runtime.substrate.router " +
+                    "names atenet-router and that agent-runtime.substrate.router-ca holds its authority.",
+                failure,
+            )
+        }
     }
 
     private fun unusable(failure: Exception) = IOException(
@@ -61,7 +71,13 @@ class RouterTls(private val router: String, private val credentials: String, pri
         val keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
         keys.init(identity, CharArray(0))
         val roots = KeyStore.getInstance("PKCS12").apply { load(null) }
-        certificates(read(authority, "agent-runtime.substrate.router-ca"))
+        val trusted = certificates(read(authority, "agent-runtime.substrate.router-ca"))
+        if (trusted.isEmpty()) {
+            throw IOException(
+                "agent-runtime.substrate.router-ca holds no certificate. Set it to the PEM file of the mounted volume.",
+            )
+        }
+        trusted
             .forEachIndexed { index, root -> roots.setCertificateEntry("root-$index", root) }
         val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
         trust.init(roots)
