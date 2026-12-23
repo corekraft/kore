@@ -13,7 +13,7 @@ The BFF differs from the template in one place: its session tables are made by F
 
 ## Sessions
 
-While the flag `undercurrent.session-end` is on, a session ends eight hours after the person signed in at Keycloak, however active it is. It also ends after 30 minutes with no request. A removed or disabled user loses the session within eight hours ([A session of the board ends eight hours after the sign-in at Keycloak](../../docs/domains/undercurrent/decisions/0373-a-session-of-the-board-ends-eight-hours-after-the-sign-in-at-keycloak.md)).
+While the flag `undercurrent.session-end` is on, a session ends eight hours after the person signed in at Keycloak, however active it is. It also ends after 30 minutes with no request. A removed or disabled user loses the session within eight hours ([A session of the board ends eight hours after the sign-in at Keycloak](../../docs/domains/undercurrent/decisions/0393-a-session-of-the-board-ends-eight-hours-after-the-sign-in-at-keycloak.md)).
 
 ### End the sessions of one person at once
 
