@@ -1,0 +1,146 @@
+{{- if not (kindIs "bool" .Values.store.substrateWrites) }}
+{{- fail "store.substrateWrites is not a boolean. Set it to true or false, with no quotes." }}
+{{- end }}
+{{- $name := "ate-golden-store" }}
+{{- $labels := dict "app" $name }}
+{{- $bucket := index (splitList "/" (trimPrefix "s3://" .Values.store.snapshotLocation)) 0 }}
+{{- $rights := ternary "s3-open.json" "s3-closed.json" .Values.store.substrateWrites }}
+{{- $image := .Values.images.seaweedfs }}
+{{- $there := printf "wget -q -O /dev/null http://127.0.0.1:8888/buckets/%s/" $bucket }}
+{{- $max := int .Values.store.maxConnections }}
+{{- $counted := add $max 2 }}
+{{- $seconds := int .Values.store.connectionSeconds }}
+{{- $listen := "trap 'exit 0' TERM; nc -lk -s \"${POD_IP:?The forwarder of the store needs POD_IP. Set it from status.podIP.}\" -p 8333 -e sh -c \"$1\" 9>&2 & wait $!" }}
+{{- $relay := printf "n=0; for c in /proc/[0-9]*/comm; do p=; read -r p 2>/dev/null <$c; case $p in nc|sh) n=$((n+1));; esac; done; if [ $n -gt %d ]; then echo 'The forwarder of the store closed a new connection, because %d are open. Wait for one to end, or raise store.maxConnections.' >&9; exit 1; fi; exec timeout %d nc 127.0.0.1 8333 2>&9" $counted $max $seconds }}
+{{- $make := printf "for i in $(seq 60); do %s && exit 0; last=$(echo 's3.bucket.create -name %s' | HOME=/tmp weed shell -master=127.0.0.1:9333 -filer=127.0.0.1:8888 2>&1); sleep 2; done; echo \"The store did not make the bucket %s in 120 seconds. Last answer of weed shell: $last. Read the events of the pod %s-0.\" >&2; exit 1" $there $bucket $bucket $name }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: ate-system
+  labels: {{ toYaml $labels | nindent 4 }}
+spec:
+  selector: {{ toYaml $labels | nindent 4 }}
+  ports:
+    - name: s3
+      port: 8333
+      targetPort: s3
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: ate-system
+  labels: {{ toYaml $labels | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels: {{ toYaml $labels | nindent 6 }}
+  template:
+    metadata:
+      labels: {{ toYaml $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+        sysctls:
+          - {name: net.ipv4.tcp_rmem, value: "4096 131072 524288"}
+          - {name: net.ipv4.tcp_wmem, value: "4096 16384 524288"}
+      containers:
+        - name: {{ $name }}
+          image: "{{ $image.repository }}:{{ $image.tag }}@{{ $image.digest }}"
+          command: ["weed"]
+          args:
+            - server
+            - -dir=/data
+            - -ip=127.0.0.1
+            - -ip.bind=127.0.0.1
+            - -s3
+            - -s3.ip.bind=127.0.0.1
+            - -s3.config=/cfg/s3.json
+            - -s3.iam=false
+            - -s3.port.iceberg=0
+            - -s3.port.lance=0
+            - -master.telemetry=false
+          lifecycle:
+            postStart:
+              exec:
+                command: ["sh", "-c", {{ $make | quote }}]
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", {{ printf "%s && nc -z 127.0.0.1 8333" $there | quote }}]
+          resources:
+            requests: {memory: {{ index .Values.memory $name }}}
+            limits: {memory: {{ index .Values.memory $name }}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: rights, mountPath: /cfg, readOnly: true}
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+        - name: {{ $name }}-forwarder
+          image: "{{ $image.repository }}:{{ $image.tag }}@{{ $image.digest }}"
+          command: ["sh", "-c", {{ $listen | quote }}, "forwarder", {{ $relay | quote }}]
+          env:
+            - name: POD_IP
+              valueFrom: {fieldRef: {fieldPath: status.podIP}}
+          ports:
+            - name: s3
+              containerPort: 8333
+          readinessProbe:
+            httpGet: {path: /healthz, port: s3}
+          livenessProbe:
+            tcpSocket: {port: s3}
+          resources:
+            requests: {memory: {{ index .Values.memory (printf "%s-forwarder" $name) }}}
+            limits: {memory: {{ index .Values.memory (printf "%s-forwarder" $name) }}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+      volumes:
+        - name: rights
+          secret:
+            secretName: {{ .Values.store.secretName }}
+            defaultMode: 0440
+            items:
+              - {key: {{ $rights }}, path: s3.json}
+        - name: tmp
+          emptyDir: {sizeLimit: 1Gi}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app: {{ $name }}
+          platform.kore.dev/retention: Delete
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: kore-standard
+        resources:
+          requests: {storage: {{ .Values.store.size | quote }}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: ate-system
+spec:
+  podSelector:
+    matchLabels: {{ toYaml $labels | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: ate-api-server}}
+        - podSelector: {matchLabels: {app: atelet}}
+      ports:
+        - {protocol: TCP, port: 8333}
+  egress: []

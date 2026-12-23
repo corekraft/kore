@@ -6,16 +6,25 @@ import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import {
-  type Manifest,
-  chartPath,
-  copies,
-  rendered,
-  upstream,
-} from "./agent-substrate-upstream-render-support.js";
-import {
   callerPolicyTests,
   workerPolicyTests,
 } from "./agent-substrate-upstream-network-support.js";
+import {
+  type Manifest,
+  chartPath,
+  copies,
+  id,
+  narrowed,
+  rbacKinds,
+  rendered,
+  upstream,
+  workers,
+} from "./agent-substrate-upstream-render-support.js";
+import {
+  grantedRightTests,
+  sensitiveRightTests,
+  workerRightTests,
+} from "./agent-substrate-upstream-roles-support.js";
 
 const run = promisify(execFile);
 const withoutGit = () =>
@@ -110,17 +119,20 @@ test("renders each custom resource definition as upstream wrote it", async () =>
   expect(definitions).toEqual(await upstream("platform-substrate-crds"));
 });
 
-test("renders the admission policy of the sandbox configuration as upstream wrote it, and no role", async () => {
-  const installed = await rendered("platform-substrate");
-  expect(installed.filter(({ kind }) => /Role/.test(kind))).toEqual([]);
-  const policy = (manifests: Manifest[]) =>
+test("renders each role binding, each other role and the admission policy as upstream wrote them", async () => {
+  const kept = (manifests: Manifest[]) =>
     manifests.filter(
-      ({ kind, metadata }) =>
-        kind.startsWith("ValidatingAdmission") &&
-        !metadata.name.startsWith("agent-substrate-"),
+      (manifest) =>
+        ![...narrowed, "SandboxConfig/gvisor-default"].includes(id(manifest)) &&
+        manifest.metadata.namespace !== workers &&
+        (rbacKinds.includes(manifest.kind) ||
+          manifest.kind.startsWith("ValidatingAdmission")) &&
+        !["agent-substrate-worker-pod", "agent-substrate-node-state"].includes(
+          manifest.metadata.name,
+        ),
     );
-  expect(policy(installed)).toEqual(
-    policy(await upstream("platform-substrate")),
+  expect(kept(await rendered("platform-substrate"))).toEqual(
+    kept(await upstream("platform-substrate")),
   );
 });
 
@@ -239,3 +251,7 @@ test("configures only the gVisor class, with no platform or network option", asy
 
 workerPolicyTests();
 callerPolicyTests();
+
+grantedRightTests();
+workerRightTests();
+sensitiveRightTests();

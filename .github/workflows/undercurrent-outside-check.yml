@@ -1,0 +1,76 @@
+name: undercurrent-outside-check
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  outside:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Probe the public address
+        id: probe
+        env:
+          UNDERCURRENT_PUBLIC_URL: ${{ vars.UNDERCURRENT_PUBLIC_URL }}
+        run: |
+          if [ -z "$UNDERCURRENT_PUBLIC_URL" ]; then
+            echo "the repository variable UNDERCURRENT_PUBLIC_URL is not set; set it to the public address of Undercurrent, then run this job again"
+            exit 1
+          fi
+          set +e
+          out=$(curl -sS -o /dev/null -w '%{http_code} %{time_total}' --max-time 10 "$UNDERCURRENT_PUBLIC_URL")
+          code=$?
+          set -e
+          status=${out%% *}
+          time=${out#* }
+          case "$status" in
+            2[0-9][0-9]) answered=1 ;;
+            *) answered=0 ;;
+          esac
+          if [ "$code" -eq 0 ] && [ "$answered" -eq 1 ]; then
+            result=up
+          else
+            result=down
+          fi
+          line="$(date -u +%Y-%m-%dT%H:%MZ) $result ${time}s HTTP $status"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "line=$line" >> "$GITHUB_OUTPUT"
+          if [ "$result" = "down" ]; then
+            echo "$line"
+            exit 1
+          fi
+      - name: Write the daily line to the log issue
+        if: always() && steps.probe.outputs.line != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINE: ${{ steps.probe.outputs.line }}
+          LOG_TITLE: "Undercurrent outside check log"
+        run: |
+          number=$(gh issue list --state open --search "in:title \"$LOG_TITLE\"" --json number,title --jq ".[] | select(.title == \"$LOG_TITLE\") | .number" | head -n 1)
+          if [ -z "$number" ]; then
+            number=$(gh issue create --title "$LOG_TITLE" --body "One line a day: the date, the result and the response time of the public address." | grep -o '[0-9]*$')
+            gh issue pin "$number"
+          fi
+          gh issue comment "$number" --body "$LINE"
+      - name: Open the failure issue
+        if: always() && steps.probe.outputs.result == 'down'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBE_RESULT: ${{ steps.probe.outputs.result }}
+          FAILED_TITLE: "Undercurrent outside check failed"
+        run: |
+          if [ "$PROBE_RESULT" != "down" ]; then
+            exit 0
+          fi
+          open=$(gh issue list --state open --search "in:title \"$FAILED_TITLE\"" --json title --jq '.[].title')
+          if printf '%s\n' "$open" | grep -Fxq "$FAILED_TITLE"; then
+            exit 0
+          fi
+          gh issue create --title "$FAILED_TITLE" --body "The daily outside check of the public address of Undercurrent found it down. This issue stays open until someone closes it; the check does not open another while it is open."
