@@ -364,27 +364,21 @@ class SandboxService(
             signIns.signOut(id)
             signedOut += id
             if (signedIn) {
-                tell(record, "The agent sandbox $id ends and is signed out. End its session in the account settings.")
+                tell(record, NoticeKind.SignedOut)
             }
         } catch (failed: RuntimeException) {
             log.warn("The sign-out of the agent sandbox {} failed: {}", id, failed.javaClass.simpleName)
             if (signOutFailed.add(id)) {
-                tell(record, "The sign-out of the agent sandbox $id failed. End its session in the account settings now.")
+                tell(record, NoticeKind.SignOutFailed)
             }
         }
     }
 
     private fun tellOfLastEnd(record: SandboxRecord, early: ArchiveResult.Confirmed?) {
-        val archive = if (early == null) {
-            " with no archive."
-        } else {
-            ". Only its archive from before that end is confirmed."
-        }
-        tell(record, "The agent sandbox ${record.spec.id} is deleted at its last end$archive")
+        tell(record, if (early == null) NoticeKind.DeletedWithNoArchive else NoticeKind.DeletedWithEarlyArchive)
     }
 
-    private fun tell(record: SandboxRecord, message: String) =
-        notices.tell(record.spec.suborg, record.spec.id, message)
+    private fun tell(record: SandboxRecord, kind: NoticeKind) = notices.tell(record.spec.suborg, record.spec.id, kind)
 
     fun list(suborg: String): List<SandboxView> = cluster.list(suborg)
         .filter { it.spec.suborg == suborg }
