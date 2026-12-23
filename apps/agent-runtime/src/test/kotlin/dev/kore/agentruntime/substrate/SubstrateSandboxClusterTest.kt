@@ -17,8 +17,9 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
-private class FakeAte : AteCommand {
+internal class FakeAte : AteCommand {
     val actors = linkedMapOf<String, String>()
     val calls = mutableListOf<String>()
     val broken = mutableSetOf<String>()
@@ -82,6 +83,8 @@ private class FakeAte : AteCommand {
 
 class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
+
+    private val records = SandboxRecordFiles(Files.createTempDirectory(shared, "records"))
     private val cluster = SubstrateSandboxCluster(
         ate,
         AgentRuntimeSettings.Substrate(
@@ -90,6 +93,7 @@ class SubstrateSandboxClusterTest {
             vcpu = 2,
             memoryGiB = 1,
         ),
+        records,
     )
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
@@ -177,12 +181,11 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command reaches no actor whose policy is absent, empty or different`() {
         val asked = mutableListOf<String>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space")) { actor, _ ->
+        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, _ ->
             asked += actor
             CommandResult("", "", 0)
         }
         ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
-
         for (live in others) {
             ate.livePolicy = live
 
@@ -464,7 +467,7 @@ class SubstrateSandboxClusterTest {
     @Test
     fun `a command goes to the actor of the agent sandbox`() {
         val asked = mutableListOf<Pair<String, String>>()
-        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space")) { actor, command ->
+        val talking = SubstrateSandboxCluster(ate, AgentRuntimeSettings.Substrate(atespace = "trial-space"), records) { actor, command ->
             asked += actor to command
             CommandResult("hello", "", 0)
         }
@@ -486,5 +489,11 @@ class SubstrateSandboxClusterTest {
         )
         assertEquals("session-1", cluster.find("7")?.holder)
         assertTrue(ate.calls.none { it.startsWith("delete") })
+    }
+
+    companion object {
+        @TempDir
+        @JvmStatic
+        lateinit var shared: Path
     }
 }
