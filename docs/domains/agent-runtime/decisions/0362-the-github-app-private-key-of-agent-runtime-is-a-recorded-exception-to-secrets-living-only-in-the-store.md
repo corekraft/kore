@@ -70,6 +70,10 @@ that install.
    `kubectl --context kore-nonprod create secret generic agent-runtime-github-app --namespace agent-runtime --from-file=private-key.pem=<file>`.
    The command takes the path of the file. The key is never a command argument.
 3. The owner deletes the downloaded file.
+4. The owner records which key the Secret holds, with this command:
+   `kubectl --context kore-nonprod annotate secret agent-runtime-github-app --namespace agent-runtime platform.kore.dev/key-fingerprint=<fingerprint> platform.kore.dev/key-created=<date>`.
+   GitHub shows the fingerprint and the date of each key on the page of the App.
+   Neither value is secret.
 
 The owner can run step 2 again after a failure. When it says that the namespace
 is not found, the service is not installed yet. When it says that the Secret
@@ -146,7 +150,9 @@ that the owner deleted.
 The exception ends at the first of these events:
 
 - The secrets store serves in kore-nonprod and holds a new key.
-- Kore removes the function that uses the App.
+- Kore removes the call that gives an agent sandbox its work by ticket number.
+  That call uses the App
+  ([feat(agent-runtime): a marked agent sandbox gets its work by ticket number only](https://github.com/corekraft/kore/issues/8519)).
 - 2027-03-31. Only owner-main can renew the exception. Without a renewal, this
   end applies on that date.
 
