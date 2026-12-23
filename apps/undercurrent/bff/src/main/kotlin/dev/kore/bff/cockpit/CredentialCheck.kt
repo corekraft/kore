@@ -133,8 +133,14 @@ class CockpitIngestController(
     private fun answerFor(body: ByteArray): ResponseEntity<String> {
         val json = runCatching { MAPPER.readTree(body) }.getOrNull()
         return when {
-            json == null -> ResponseEntity.badRequest().build()
-            route == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
+            json == null -> {
+                ResponseEntity.badRequest().build()
+            }
+
+            route == null -> {
+                ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
+            }
+
             else -> {
                 val on = states.onNames()
                 answerOf(route.post(json, FACTORY_FLAG in on, MANDATE_VALUES_FLAG in on))
@@ -147,9 +153,16 @@ class CockpitIngestController(
 
     private fun bodyOf(result: IngestResult): String? =
         when (result) {
-            is IngestResult.Unavailable -> result.reason
-            is IngestResult.Invalid ->
+            is IngestResult.Unavailable -> {
+                result.reason
+            }
+
+            is IngestResult.Invalid -> {
                 fieldMessages(result.errors).takeIf { it.isNotEmpty() }?.joinToString("\n")
-            else -> null
+            }
+
+            else -> {
+                null
+            }
         }
 }

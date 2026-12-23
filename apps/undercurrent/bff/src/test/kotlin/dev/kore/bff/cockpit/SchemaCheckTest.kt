@@ -248,9 +248,7 @@ class SchemaCheckTest :
                     "snapshot.factory.stale is \"no\". It must be true or false."
             }
 
-            it(
-                "refuses a mandate count that is a word other than unknown, with FIELD_INVALID"
-            ) {
+            it("refuses a mandate count that is a word other than unknown, with FIELD_INVALID") {
                 val section = mandateSection()
                 (section.get(0).get("tickets") as ObjectNode).put("closed", "twelve")
 

@@ -35,7 +35,6 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 
@@ -89,13 +88,12 @@ private val ALL_WELL: String = File("../schema/fixtures/all-well.json").readText
 private fun snapshotText(edit: ObjectNode.() -> Unit = {}): String =
     (JsonMapper.builder().build().readTree(ALL_WELL) as ObjectNode).apply(edit).toString()
 
-private fun snapshotWithMandateOpenPulls(openPulls: String): String =
-    snapshotText {
+private fun snapshotWithMandateOpenPulls(openPulls: String): String = snapshotText {
         val mandates =
             """[{"name":"Undercurrent","label":"tier:now-1","tickets":{"closed":12,"total":20},""" +
                 """"openPulls":$openPulls,"oldestOpenPullHours":30,""" +
                 """"lastMergedAt":"2026-12-16T08:10:00Z"}]"""
-        set<JsonNode>("mandates", JsonMapper.builder().build().readTree(mandates))
+        set("mandates", JsonMapper.builder().build().readTree(mandates))
     }
 
 private val WITH_FACTORY: String = File("../schema/fixtures/snapshot-with-factory.json").readText()

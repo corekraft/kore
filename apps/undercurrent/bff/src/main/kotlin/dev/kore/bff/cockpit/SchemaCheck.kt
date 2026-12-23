@@ -13,8 +13,9 @@ object SchemaCheck {
             .errors
 }
 
-internal fun fieldMessages(errors: List<String>): List<String> =
-    errors.filter { it.startsWith("$FIELD_INVALID: ") }
+internal fun fieldMessages(errors: List<String>): List<String> = errors.filter {
+    it.startsWith("$FIELD_INVALID: ")
+}
 
 private val topLevelFields =
     listOf("schemaVersion", "observedAt", "generatedAt", "services", "plans", "changes")
