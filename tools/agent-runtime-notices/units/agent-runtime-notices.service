@@ -1,0 +1,12 @@
+[Unit]
+Description=Give each new notice of a marked agent sandbox to the owner
+
+[Service]
+EnvironmentFile=%h/.config/agent-runtime-notices/env
+StateDirectory=agent-runtime-notices
+ExecStart=/usr/bin/env python3 ${NOTICES_SCRIPT} --list ${NOTICES_LIST} --inbox ${NOTICES_INBOX} --state %S/agent-runtime-notices/state.json --every 300
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=default.target

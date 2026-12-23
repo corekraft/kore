@@ -43,6 +43,33 @@ It says nothing while the script reads the list. When the last read is 25 minute
 old, it sends one line to each `--send` command, one time for that stop. With no
 `--send`, it runs `hc send owner-relay`. A failed send goes again at the next run.
 
+## Run it as a service
+
+The folder [units](units/) holds a user unit for the script, and a user unit and
+a timer for the watchdog. Each unit takes its values from the file
+`~/.config/agent-runtime-notices/env`:
+
+```sh
+PATH=/the/directories/of/python3/hc/and/the/list/command:/usr/bin
+NOTICES_SCRIPT=/path/to/tools/agent-runtime-notices/notices.py
+NOTICES_LIST=the command that prints the list
+NOTICES_INBOX=/path/to/the/inbox/of/the/owner
+```
+
+The file holds no token and no secret. The command of `NOTICES_LIST` gets the
+identity of its caller by itself. The identity of this reader is not set yet: see
+[the API knows its caller from a verified platform token](https://github.com/corekraft/kore/issues/8456).
+
+To install the units, copy the three files to `~/.config/systemd/user/`. Then run:
+
+```sh
+loginctl enable-linger
+systemctl --user daemon-reload
+systemctl --user enable --now agent-runtime-notices.service agent-runtime-notices-watchdog.timer
+```
+
+Without the first command, the units stop when you log out.
+
 Run the tests from the root of the repository:
 
 ```sh

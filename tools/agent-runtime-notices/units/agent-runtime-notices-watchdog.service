@@ -1,0 +1,8 @@
+[Unit]
+Description=Say so when the script of the notices stopped to read the list
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/agent-runtime-notices/env
+StateDirectory=agent-runtime-notices
+ExecStart=/usr/bin/env python3 ${NOTICES_SCRIPT} --watchdog --state %S/agent-runtime-notices/state.json
