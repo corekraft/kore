@@ -148,7 +148,7 @@ class AgentSandboxActionsTest {
         }
 
     @Test
-    fun `a stopped agent sandbox runs no command`() = withApi(cluster = cluster, archive = confirming) {
+    fun `a stopped agent sandbox is not suspended and runs no command`() = withApi(cluster = cluster, archive = confirming) {
         val id = held()
         service.stop(id)
 
