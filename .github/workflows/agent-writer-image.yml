@@ -31,11 +31,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install the pinned cosign
+      - name: Install the pinned cosign and secret scanner
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
-          install_args: cosign
+          install_args: cosign trufflehog python@3.13.5
           cache: false
       - name: Log in to the registry
         env:
@@ -87,6 +87,10 @@ jobs:
             exit 1
           fi
           echo "No layer of $IMAGE:$KORE_COMMIT holds a secret, a key or a kubeconfig."
+      - name: Scan the same image file with the image secret scan
+        run: |
+          set -euo pipefail
+          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/cli.py --scanner "$(mise which trufflehog)" --accepted images/agent-writer/image-secret-scan-accepted.json --out "$RUNNER_TEMP/image-secret-scan" agent-writer="$RUNNER_TEMP/layer-scan/image.tar"
       - name: Push the scanned image
         env:
           KORE_COMMIT: ${{ github.sha }}

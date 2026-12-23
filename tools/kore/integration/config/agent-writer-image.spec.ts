@@ -293,7 +293,9 @@ describe("the workflow of the agent-writer image", () => {
   });
 
   test("signs the pushed digest keylessly with the cosign that .mise.toml pins", async () => {
-    expect(await text()).toMatch(/install_args: cosign\n/);
+    expect(await text()).toMatch(
+      /install_args: cosign trufflehog python@3\.13\.5\n/,
+    );
     expect(await text()).toMatch(/cosign sign --yes "\$IMAGE@\$DIGEST"/);
     expect(await text()).not.toMatch(/cosign sign[^\n]*(--key|\$KORE_COMMIT)/);
   });
@@ -305,6 +307,24 @@ describe("the workflow of the agent-writer image", () => {
     expect(found.every((index) => index > 0)).toBe(true);
     expect(found).toEqual([...found].sort((a, b) => a - b));
     expect(at(all, "--push")).toBe(-1);
+  });
+
+  test("scans the saved image file with the image secret scan too, before the push", async () => {
+    const all = await steps();
+    const scan = at(all, "tools/image-secret-scan/cli.py");
+
+    expect(scan).toBeGreaterThan(at(all, "docker save"));
+    expect(scan).toBeLessThan(at(all, "docker push"));
+    expect(all[scan]).toContain('--scanner "$(mise which trufflehog)"');
+    expect(all[scan]).toContain(
+      "--accepted images/agent-writer/image-secret-scan-accepted.json",
+    );
+    expect(all[scan]).toContain(
+      'agent-writer="$RUNNER_TEMP/layer-scan/image.tar"',
+    );
+    expect(await text()).toMatch(
+      /install_args: cosign trufflehog python@3\.13\.5\n/,
+    );
   });
 
   test("pins the scanner by version and digest", async () => {
