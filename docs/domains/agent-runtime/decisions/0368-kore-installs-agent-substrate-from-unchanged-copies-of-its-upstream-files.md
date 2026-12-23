@@ -75,6 +75,32 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
     port, the forwarder goes.
 
+11. The database of Agent Substrate is the PostgreSQL of the upstream manifest,
+    with one replica. Its claim of 10 GiB has the class `kore-standard`, and no
+    backup covers it. The database holds the actors and the access policies.
+
+    This is an exception to
+    [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md).
+    Thus Kore keeps no fact only in this database. The exception ends before
+    actor snapshots are on, or before a second product uses the database.
+
+    Rebuild the database after its loss with these steps:
+
+    1. Delete each worker pod and the actor state below `/var/lib/ate`. Check
+       that no actor state stays.
+    2. Make a new database. Its start makes the roles and the schema.
+    3. Set `apiServer.bootstrapOwners` to the ServiceAccount of the setup pod
+       for the first setup. Then set it back to `kore-no-bootstrap-owner`.
+    4. Put the access policies back.
+
+    Until step 4 is complete, no caller has a right. The person who turns the
+    component on does each step, and a second person checks it. The full run
+    must test this rebuild.
+
+12. Kore installs no `ate-idp-server`: no workload, Service or network policy of
+    it. The configuration of `ate-api-server` keeps the issuer
+    `https://idp.ate-system.svc`, which names no server.
+
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
 
@@ -93,3 +119,5 @@ The certificate signer chart came first. It edits one template, and its
   reads each difference.
 - A change of Kore that no longer fits the new files makes a spec fail.
 - To remove the component, a person removes the finalizer with one command.
+- A node drain evicts the one pod of the database and of the API server.
+  Agent Substrate does not work until each pod is ready again.

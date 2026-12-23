@@ -137,9 +137,9 @@ test("refuses an empty list of bootstrap owners, and names the value to set", as
   ).rejects.toThrow("apiServer.bootstrapOwners is empty");
 });
 
-test("gives the writer keys of the store only to the object-store plugins, by reference", async () => {
+test("gives the writer keys of the store only to the object-store plugin, by reference", async () => {
   const uses = (await rendered())
-    .filter((m) => m.spec?.template)
+    .filter((m) => m.kind === "Deployment")
     .flatMap((m) =>
       containersOf(m).flatMap((c) =>
         (c.env ?? [])
@@ -150,11 +150,9 @@ test("gives the writer keys of the store only to the object-store plugins, by re
           ),
       ),
     );
-  expect(uses.sort()).toEqual([
+  expect(uses).toEqual([
     "ate-api-server/objectstore-plugin AWS_ACCESS_KEY_ID writer-access-key-id",
     "ate-api-server/objectstore-plugin AWS_SECRET_ACCESS_KEY writer-secret-access-key",
-    "atelet/objectstore-plugin AWS_ACCESS_KEY_ID writer-access-key-id",
-    "atelet/objectstore-plugin AWS_SECRET_ACCESS_KEY writer-secret-access-key",
   ]);
 });
 
@@ -255,7 +253,9 @@ test("renders each service account, service and disruption budget of the two ser
     ...(await upstream("ate-controller.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
-  const installed = (await rendered()).filter((m) => m.metadata.name !== store);
+  const installed = (await rendered()).filter(
+    (m) => ![store, "postgres"].includes(m.metadata.name),
+  );
   expect(workloadless(installed)).toEqual(expected);
 });
 

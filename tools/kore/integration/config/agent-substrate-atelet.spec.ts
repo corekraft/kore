@@ -77,6 +77,20 @@ test("points the object-store plugin of atelet at the store that the values name
   });
 });
 
+test("gives the writer keys of the store only to atelet's object-store plugin, by reference", async () => {
+  const uses = containersOf(await atelet()).flatMap(({ name, env }) =>
+    (env ?? [])
+      .filter(({ valueFrom }) =>
+        JSON.stringify(valueFrom ?? {}).includes("ate-golden-store"),
+      )
+      .map((entry) => `${name} ${entry.name}`),
+  );
+  expect(uses).toEqual([
+    "objectstore-plugin AWS_ACCESS_KEY_ID",
+    "objectstore-plugin AWS_SECRET_ACCESS_KEY",
+  ]);
+});
+
 test("leaves half of the memory limit of atelet's plugin outside its upload buffers", async () => {
   const [plugin] = podOf(await atelet()).initContainers;
   expect(plugin!.resources).toMatchObject({ limits: { memory: "512Mi" } });
@@ -86,15 +100,22 @@ test("leaves half of the memory limit of atelet's plugin outside its upload buff
 });
 
 test("opens no port of the node: no pod of the chart sets a host port or the host network", async () => {
-  const pods = (await rendered("platform-substrate")).flatMap(({ spec }) => {
-    const template = spec?.["template"] as { spec: PodSpec } | undefined;
-    return template ? [template.spec] : [];
-  });
-  expect(pods).toHaveLength(4);
-  for (const pod of pods) {
-    expect(pod).not.toHaveProperty("hostNetwork");
+  const pods = (await rendered("platform-substrate")).flatMap(
+    ({ metadata, spec }) => {
+      const template = spec?.["template"] as { spec: PodSpec } | undefined;
+      return template ? [{ name: metadata.name, pod: template.spec }] : [];
+    },
+  );
+  expect(pods.map(({ name }) => name)).toEqual(
+    expect.arrayContaining(["ate-api-server", "ate-controller", "atelet"]),
+  );
+  for (const { name, pod } of pods) {
+    expect(pod, name).not.toHaveProperty("hostNetwork");
     const containers = [...(pod.initContainers ?? []), ...pod.containers];
-    expect(containers.flatMap(({ ports }) => ports ?? [])).not.toContainEqual(
+    expect(
+      containers.flatMap(({ ports }) => ports ?? []),
+      name,
+    ).not.toContainEqual(
       expect.objectContaining({ hostPort: expect.anything() }),
     );
   }
