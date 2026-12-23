@@ -16,9 +16,8 @@ import java.util.UUID
 import kotlin.system.exitProcess
 
 private const val ROOT = "/api/v1/worker-identities"
-private const val ROUTES_FIX =
-    "Call POST /api/v1/worker-identities, GET /api/v1/worker-identities?sandboxId=<sandboxId>, " +
-        "or GET and DELETE /api/v1/worker-identities/<workerIdentityId>."
+private const val ROUTES_FIX = "Call POST /api/v1/worker-identities, GET /api/v1/worker-identities?sandboxId=<sandboxId>, or GET and DELETE /api/v1/worker-identities/<workerIdentityId>."
+private const val ISSUE_FIX = "Check the id, or issue a worker identity with POST /api/v1/worker-identities."
 
 class WorkerIdentityLauncher(
     approvals: Map<String, SuborgApprovals>,
@@ -74,30 +73,14 @@ class WorkerIdentityLauncher(
 
     private fun bySandbox(exchange: HttpExchange, sandboxId: String) {
         val view = service.readBySandbox(sandboxId)
-        if (view == null) {
-            problem(
-                exchange,
-                404,
-                "No worker identity has sandbox id `$sandboxId`.",
-                "Issue a worker identity for the sandbox with POST /api/v1/worker-identities, or check the sandbox id.",
-            )
-        } else {
-            answer(exchange, 200, mapper.writeValueAsString(viewJson(view)))
-        }
+        if (view == null) problem(exchange, 404, "No worker identity has sandbox id `$sandboxId`.", ISSUE_FIX)
+        else answer(exchange, 200, mapper.writeValueAsString(viewJson(view)))
     }
 
     private fun read(exchange: HttpExchange, workerIdentityId: String) {
         val view = service.read(workerIdentityId)
-        if (view == null) {
-            problem(
-                exchange,
-                404,
-                "No worker identity has id `$workerIdentityId`.",
-                "Check the workerIdentityId, or issue a worker identity with POST /api/v1/worker-identities.",
-            )
-        } else {
-            answer(exchange, 200, mapper.writeValueAsString(viewJson(view)))
-        }
+        if (view == null) problem(exchange, 404, "No worker identity has id `$workerIdentityId`.", ISSUE_FIX)
+        else answer(exchange, 200, mapper.writeValueAsString(viewJson(view)))
     }
 
     private fun revoke(exchange: HttpExchange, workerIdentityId: String) {
@@ -119,40 +102,26 @@ class WorkerIdentityLauncher(
         lane = text(node, "lane"),
         idea = text(node, "idea"),
         requestedBy = text(node, "requestedBy"),
-        role = node.get("role")?.takeUnless { it.isNull }?.let { role ->
-            if (role.isString) role.asString()
-            else throw BadBody("The field `role` is not a string.", "Send role as a string, or leave it out.")
-        },
+        role = node.get("role")?.takeUnless { it.isNull }?.let { if (it.isString) it.asString() else throw BadBody("The field `role` is not a string.", "Send role as a string, or leave it out.") },
         egress = names(node, "egress"),
         secrets = names(node, "secrets"),
         expiresAt = try {
             Instant.parse(text(node, "expiresAt"))
         } catch (malformed: java.time.format.DateTimeParseException) {
-            throw BadBody(
-                "The field `expiresAt` is not a date-time.",
-                "Send it as an ISO 8601 instant, such as 2026-12-22T12:00:00Z.",
-            )
+            throw BadBody("The field `expiresAt` is not a date-time.", "Send it as an ISO 8601 instant, such as 2026-12-22T12:00:00Z.")
         },
     )
 
     private fun text(node: JsonNode, field: String): String =
         node.get(field)?.takeIf { it.isString }?.asString()
-            ?: throw BadBody(
-                "The field `$field` is missing or not a string.",
-                "Send it in the WorkerIdentityInput body.",
-            )
+            ?: throw BadBody("The field `$field` is missing or not a string.", "Send it in the WorkerIdentityInput body.")
 
     private fun names(node: JsonNode, field: String): Set<String> {
         val items = node.get(field)?.takeIf { it.isArray }
             ?: throw BadBody("The field `$field` is missing or not a list.", "Send it as a list of names.")
         return buildSet {
             items.forEach { item ->
-                if (!item.isString) {
-                    throw BadBody(
-                        "A name in the field `$field` is not a string.",
-                        "Send each name in `$field` as a string, such as api-example.",
-                    )
-                }
+                if (!item.isString) throw BadBody("A name in the field `$field` is not a string.", "Send each name in `$field` as a string, such as api-example.")
                 add(item.asString())
             }
         }

@@ -18,19 +18,7 @@ private const val BODY_PATTERN = """
      "requestedBy":"agent-7","egress":["%s"],"secrets":["github-token"],"expiresAt":"%s"}
 """
 
-private val WORKER_IDENTITY_FIELDS = listOf(
-    "workerIdentityId",
-    "sandboxId",
-    "suborg",
-    "product",
-    "lane",
-    "idea",
-    "requestedBy",
-    "egress",
-    "secrets",
-    "expiresAt",
-    "state",
-)
+private val WORKER_IDENTITY_FIELDS = listOf("workerIdentityId", "sandboxId", "suborg", "product", "lane", "idea", "requestedBy", "egress", "secrets", "expiresAt", "state")
 
 class WorkerIdentityLauncherTest {
     private val approvals = mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token")))
@@ -40,8 +28,7 @@ class WorkerIdentityLauncherTest {
     private fun body(sandboxId: String, egress: String = "api-example"): String =
         BODY_PATTERN.format(sandboxId, egress, Instant.now().plus(Duration.ofHours(2)))
 
-    private fun send(request: HttpRequest.Builder): HttpResponse<String> =
-        client.send(request.build(), HttpResponse.BodyHandlers.ofString())
+    private fun send(request: HttpRequest.Builder): HttpResponse<String> = client.send(request.build(), HttpResponse.BodyHandlers.ofString())
 
     @Test
     fun `answers a sandbox lookup with the worker identity fields of the file`() {
