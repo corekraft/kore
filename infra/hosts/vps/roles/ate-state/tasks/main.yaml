@@ -1,0 +1,2 @@
+- name: Lock the directory under the state filesystem
+  ansible.builtin.include_tasks: lock.yaml

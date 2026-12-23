@@ -51,6 +51,7 @@
     - base
     - sshd
     - hc
+    - ate-state
     - k3s
     - epyc-guest-keys
 

@@ -128,6 +128,16 @@ authorizes each `~/.config/kore/epyc-guest-keys/*.pub` on the controller in the
 VMs, for a client that cannot use `ProxyJump`, such as a phone.
 k3s in the two cluster VMs is not built yet.
 
+### The filesystem for the state of Agent Substrate actors
+
+`atelet` keeps the state of each actor, its memory included, in `/var/lib/ate`.
+The `ate-state` role runs before the `k3s` role on the two cluster VMs. It makes
+`/var/lib/ate` empty and immutable, so that nothing writes there, root included.
+`atelet` then stops at its start. So Agent Substrate does not run on a VM
+without its own filesystem.
+
+A run on a real VM needs an approval of owner-main.
+
 ## Published ports
 
 `port-table.yaml` is the one table of what the host publishes: each public or

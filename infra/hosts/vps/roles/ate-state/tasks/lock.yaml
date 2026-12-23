@@ -1,0 +1,61 @@
+- name: Read whether a filesystem covers the state directory
+  ansible.builtin.command:
+    argv: [findmnt, --noheadings, --mountpoint, "{{ ate_state_dir }}"]
+  register: ate_state_mounted
+  check_mode: false
+  changed_when: false
+  failed_when: ate_state_mounted.rc not in [0, 1]
+
+- name: Lock the empty directory
+  when: ate_state_mounted.rc == 1
+  block:
+    - name: Find what the directory holds on the root disk
+      ansible.builtin.find:
+        paths: "{{ ate_state_dir }}"
+        hidden: true
+        file_type: any
+      register: ate_state_held
+
+    - name: Refuse a directory that holds files
+      ansible.builtin.assert:
+        that: ate_state_held.matched == 0
+        fail_msg: >-
+          {{ ate_state_dir }} holds files on the root disk. Stop atelet and the workers, move the files
+          away, and run the play again.
+
+    - name: Make the state directory
+      ansible.builtin.file:
+        path: "{{ ate_state_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Read the flags of the directory
+      ansible.builtin.command:
+        argv: [lsattr, -d, "{{ ate_state_dir }}"]
+      register: ate_state_flags
+      check_mode: false
+      changed_when: false
+      failed_when: ate_state_flags.rc != 0 and not ansible_check_mode
+
+    - name: Lock the directory, so that nothing writes to the root disk without the filesystem
+      ansible.builtin.command:
+        argv: [chattr, +i, "{{ ate_state_dir }}"]
+      when: "'i' not in (ate_state_flags.stdout.split() | first | default(''))"
+      changed_when: true
+
+    - name: Try whether root can write to the directory on the root disk
+      ansible.builtin.command:
+        argv: [test, -w, "{{ ate_state_dir }}"]
+      register: ate_state_writable
+      changed_when: false
+      failed_when: ate_state_writable.rc not in [0, 1]
+
+    - name: Stop when an actor could still write to the root disk
+      ansible.builtin.assert:
+        that: ate_state_writable.rc == 1
+        fail_msg: >-
+          Root can still write to {{ ate_state_dir }}, so atelet would use the root disk without the
+          filesystem. Check that the root filesystem keeps the immutable flag, and run the play again.
+      when: not ansible_check_mode
