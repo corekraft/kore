@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Undercurrent agent registration",
+  "description": "The registration that an agent posts when it spawns: its role, its lane, its product and its work item. The work item names the capability. Each value is a fixed slug or a fixed form, so no prompt text, path, token, address or email passes. A document is at most 16 KiB. Unknown fields are refused.",
+  "x-maxFileBytes": 16384,
+  "x-schemaFile": "schema/agent-registration.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "role", "lane", "product", "workItem"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
+    "kind": { "type": "string", "enum": ["agent"] },
+    "role": { "$ref": "#/$defs/slug" },
+    "lane": { "$ref": "#/$defs/slug" },
+    "product": { "$ref": "#/$defs/slug" },
+    "workItem": { "$ref": "#/$defs/workItem" }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "capability": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^[a-z0-9-]{1,40}/[a-z0-9-]{1,40}$"
+    },
+    "link": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/[a-z0-9-]{1,40}/(issues|pull)/[0-9]+$"
+    },
+    "workItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["link", "capability"],
+      "properties": {
+        "link": { "$ref": "#/$defs/link" },
+        "capability": { "$ref": "#/$defs/capability" }
+      }
+    }
+  }
+}
