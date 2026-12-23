@@ -25,6 +25,29 @@ class RegistrationContractFakeTest {
     }
 
     @Test
+    fun `fails with the status of the read when the registration API holds no subject for the product`() {
+        RegistrationKeys().use { keys ->
+            FakeRegistrationApi(FakeMode.LOSES_THE_SUBJECT).use { api ->
+                assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
+                    .hasMessageContaining("404")
+                    .hasMessageContaining("/api/registration/subjects/lane/pilot-product")
+            }
+        }
+    }
+
+    @Test
+    fun `fails with the status and the settings to give Undercurrent when the registration API refuses the token`() {
+        RegistrationKeys().use { keys ->
+            FakeRegistrationApi(FakeMode.REJECTS_EVERY_TOKEN).use { api ->
+                assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
+                    .hasMessageContaining("401")
+                    .hasMessageContaining(keys.issuer)
+                    .hasMessageContaining(keys.keySetAddress)
+            }
+        }
+    }
+
+    @Test
     fun `names the variable to set in the skip message when no base address is given`() {
         assertThat(RegistrationTarget.baseAddressOf(emptyMap())).isNull()
         assertThat(RegistrationTarget.skipMessage()).contains(RegistrationTarget.VARIABLE)

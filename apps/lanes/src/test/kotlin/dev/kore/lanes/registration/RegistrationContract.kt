@@ -18,15 +18,32 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
         val product = sent.path("product").asString()
         val token = keys.tokenFor(RegistrationKeys.AUDIENCE)
 
-        val posted = send("POST", "$baseUrl/api/registration/subjects", token, body)
-        assertThat(posted.statusCode())
-            .describedAs("the status of the POST of the lane subject. Check the base address in ${RegistrationTarget.VARIABLE} and the settings Undercurrent holds.")
-            .isBetween(200, 299)
+        assertSuccess(send("POST", "$baseUrl/api/registration/subjects", token, body))
+        val read = send("GET", "$baseUrl/api/registration/subjects/lane/$product", token, null)
+        assertSuccess(read)
 
-        val read = mapper.readTree(send("GET", "$baseUrl/api/registration/subjects/lane/$product", token, null).body())
-        assertStationsUnchanged(sent, read)
-        assertRequestsUnchanged(sent, read)
+        val readBody = mapper.readTree(read.body())
+        assertStationsUnchanged(sent, readBody)
+        assertRequestsUnchanged(sent, readBody)
     }
+
+    private fun assertSuccess(response: HttpResponse<String>) {
+        val request = "${response.request().method()} ${response.uri()}"
+        val status = response.statusCode()
+        assertThat(status)
+            .describedAs("the status of $request. ${fixFor(status)}")
+            .isBetween(200, 299)
+    }
+
+    private fun fixFor(status: Int): String =
+        when (status) {
+            401, 403 ->
+                "Undercurrent refused the token. Give Undercurrent this issuer, key set address and audience, " +
+                    "as the run printed them: issuer ${keys.issuer}, key set address ${keys.keySetAddress}, " +
+                    "audience ${RegistrationKeys.AUDIENCE}. Then run the test again."
+            404 -> "The route or the subject was not found. Check the base address in ${RegistrationTarget.VARIABLE}."
+            else -> "Check the base address in ${RegistrationTarget.VARIABLE} and that the registration API is running."
+        }
 
     private fun assertStationsUnchanged(sent: JsonNode, read: JsonNode) {
         for (station in STATIONS) {

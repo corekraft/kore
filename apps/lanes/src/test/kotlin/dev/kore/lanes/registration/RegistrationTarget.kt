@@ -9,5 +9,5 @@ object RegistrationTarget {
     fun skipMessage(): String =
         "No $VARIABLE is set, so the Undercurrent registration contract did not run. " +
             "Set $VARIABLE to the base address of Undercurrent, such as https://undercurrent.example, " +
-            "then run mise run test-lanes."
+            "then run mise run test-lanes. If Gradle reports the test task as up to date, add --rerun-tasks."
 }

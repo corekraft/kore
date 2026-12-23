@@ -6,7 +6,7 @@ import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.databind.json.JsonMapper
 
-enum class FakeMode { STORES_WHAT_IT_GETS, DROPS_SPEND_CENTS }
+enum class FakeMode { STORES_WHAT_IT_GETS, DROPS_SPEND_CENTS, LOSES_THE_SUBJECT, REJECTS_EVERY_TOKEN }
 
 class FakeRegistrationApi(private val mode: FakeMode) : AutoCloseable {
     private val mapper = JsonMapper.builder().build()
@@ -35,9 +35,12 @@ class FakeRegistrationApi(private val mode: FakeMode) : AutoCloseable {
     private fun answer(method: String, path: String, body: String, authorization: String?): Pair<Int, String> =
         when {
             authorization?.startsWith("Bearer ") != true -> 401 to """{"error":"unauthorized"}"""
+            mode == FakeMode.REJECTS_EVERY_TOKEN -> 401 to """{"error":"token signature not trusted"}"""
             method == "POST" && path == SUBJECTS_PATH -> {
                 val product = mapper.readTree(body).get("product").asString()
-                stored[product] = storedBodyOf(body)
+                if (mode != FakeMode.LOSES_THE_SUBJECT) {
+                    stored[product] = storedBodyOf(body)
+                }
                 200 to ""
             }
             method == "GET" && path.startsWith("$SUBJECTS_PATH/lane/") ->
@@ -48,8 +51,8 @@ class FakeRegistrationApi(private val mode: FakeMode) : AutoCloseable {
 
     private fun storedBodyOf(body: String): String =
         when (mode) {
-            FakeMode.STORES_WHAT_IT_GETS -> body
             FakeMode.DROPS_SPEND_CENTS -> withoutSpendCents(body)
+            else -> body
         }
 
     private fun withoutSpendCents(body: String): String {
