@@ -22,12 +22,15 @@ enum class LastEnd(val kind: (signedOut: Boolean) -> NoticeKind) {
 
 data class PendingEnd(val ended: EndedSandbox, val requestKey: String?, val lastEnd: LastEnd?)
 
+data class OpenRevoke(val suborg: String, val workerIdentityId: String, val endsAt: Instant)
+
 data class History(
     val notices: List<SuborgNotice> = emptyList(),
     val ended: List<EndedSandbox> = emptyList(),
     val pending: Map<String, PendingEnd> = emptyMap(),
     val endedKeys: Set<String> = emptySet(),
     val sawSignIn: Set<String> = emptySet(),
+    val openRevokes: Map<String, OpenRevoke> = emptyMap(),
 )
 
 interface HistoryStore {

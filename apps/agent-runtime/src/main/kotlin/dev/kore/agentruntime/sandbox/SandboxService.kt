@@ -47,6 +47,7 @@ class SandboxService(
     private val results: ResultsPort = ResultsPort { false },
 ) {
     private val ends = EndRules(settings.expiry)
+    private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
@@ -153,7 +154,6 @@ class SandboxService(
 
     private fun identify(spec: SandboxSpec, holder: String): SandboxSpec {
         val port = identity ?: return spec
-        val hours = minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong()
         val answer = port.issue(
             IdentityRequest(
                 sandboxId = spec.id,
@@ -164,7 +164,7 @@ class SandboxService(
                 requestedBy = holder,
                 egress = emptyList(),
                 secrets = emptyList(),
-                expiresAt = issueEnd(spec.id, Duration.ofHours(hours)),
+                expiresAt = issueEnd(spec.id, identityLifetime),
             ),
         )
         return when (answer) {
@@ -502,7 +502,7 @@ class SandboxService(
         }
         cluster.setState(id, state, record.holder)
         if (unarchivable) {
-            revokeOrLog(record.spec)
+            revokeOrKeep(record)
             return delete(record, archiving, null, if (read) LastEnd.NO_ADAPTER else LastEnd.NO_ADAPTER_UNREAD)
         }
         val archived = archive.archive(archiving)
@@ -523,11 +523,34 @@ class SandboxService(
         false
     }
 
-    private fun revokeOrLog(spec: SandboxSpec) {
+    private fun revokeOrKeep(record: SandboxRecord) {
+        val spec = record.spec
         try {
             revoke(spec)
         } catch (unrevoked: WorkerNotRevoked) {
             log.error("The agent sandbox {} is deleted with its worker identity not revoked.", spec.id, unrevoked)
+            val identityId = checkNotNull(spec.workerIdentityId)
+            val open = OpenRevoke(spec.suborg, identityId, record.startedAt.plus(identityLifetime))
+            history.keepRevoke(spec.id, open)
+        }
+    }
+
+    internal fun retryRevokes() = history.openRevokes().forEach { (id, open) ->
+        if (!clock.instant().isBefore(open.endsAt)) {
+            history.closeRevoke(id, NoticeKind.IdentityEnded(open.endsAt))
+        } else if (revoked(id, open.workerIdentityId)) {
+            history.closeRevoke(id, NoticeKind.IdentityRevoked)
+        }
+    }
+
+    private fun revoked(id: String, workerIdentityId: String): Boolean {
+        val port = identity ?: return false
+        return try {
+            port.revoke(workerIdentityId)
+            true
+        } catch (failed: RuntimeException) {
+            log.warn("The worker identity of {} is not revoked yet: {}", id, failed.javaClass.simpleName)
+            false
         }
     }
 

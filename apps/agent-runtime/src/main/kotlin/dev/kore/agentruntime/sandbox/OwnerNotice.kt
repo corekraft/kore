@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.sandbox
 
+import java.time.Instant
 import java.util.UUID
 import org.slf4j.LoggerFactory
 
@@ -49,6 +50,20 @@ sealed interface NoticeKind {
                 "Its sign-out failed. End its session in the account settings now."
             },
         ).joinToString(" ")
+    }
+
+    data class IdentityNotRevoked(val endsAt: Instant) : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The worker identity of the agent sandbox $sandboxId is not revoked. It ends at $endsAt."
+    }
+
+    data object IdentityRevoked : NoticeKind {
+        override fun message(sandboxId: String) = "The worker identity of the agent sandbox $sandboxId is revoked."
+    }
+
+    data class IdentityEnded(val endsAt: Instant) : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The worker identity of the agent sandbox $sandboxId has ended at $endsAt and was not revoked."
     }
 
     data object UnreadableRecord : NoticeKind {
@@ -106,6 +121,22 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
                 endedKeys = history.endedKeys + listOfNotNull(end.requestKey?.let { "$suborg/$it" }),
             ),
         )
+    }
+
+    @Synchronized
+    fun keepRevoke(id: String, open: OpenRevoke) {
+        keep(history.copy(openRevokes = history.openRevokes + (id to open)))
+        tell(open.suborg, id, NoticeKind.IdentityNotRevoked(open.endsAt))
+    }
+
+    @Synchronized
+    fun openRevokes(): Map<String, OpenRevoke> = history.openRevokes
+
+    @Synchronized
+    fun closeRevoke(id: String, outcome: NoticeKind) {
+        val open = history.openRevokes[id] ?: return
+        tell(open.suborg, id, outcome)
+        keep(history.copy(openRevokes = history.openRevokes - id))
     }
 
     @Synchronized
