@@ -214,7 +214,7 @@ test("gives an agent client with the audience an audience mapper and the suborg 
 
   const [client] = clientDocuments(rendered);
   assert.equal(fieldOf(client!, "fullScopeAllowed"), "false");
-  assert.equal(fieldOf(client!, "accessTokenLifespan"), "5m");
+  assert.equal(fieldOf(client!, "accessTokenLifespan"), '"300"');
 });
 
 test("gives a client without the audience no mapper", async () => {

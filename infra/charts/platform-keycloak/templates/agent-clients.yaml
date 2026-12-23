@@ -42,7 +42,7 @@ spec:
     standardTokenExchangeEnabled: true
 {{- if .audience }}
     fullScopeAllowed: false
-    accessTokenLifespan: 5m
+    accessTokenLifespan: "300"
 {{- end }}
     clientSecretSecretRef:
       name: {{ .name }}-oidc
