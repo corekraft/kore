@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The Claude sign-in that the owner makes personally, through the terminal, in the unmodified Claude Code is the one credential that can exist inside one agent sandbox of kore-nonprod, after seven conditions are met and within four limits.
+summary: The Claude sign-in that the owner makes personally, through the terminal, in the unmodified Claude Code is the one credential that can exist inside one agent sandbox of kore-nonprod, after seven conditions and three output limits are in place.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -39,14 +39,26 @@ Permit one exception to the rule that no token enters an agent sandbox.
   makes personally, through the terminal, in the unmodified Claude Code.
 - It does not cover a GitHub token or any other credential. For each of these,
   no token enters an agent sandbox.
-- Kore does not collect, store, copy or inject the sign-in.
+- Kore does not collect, store, copy or inject the sign-in. The risk section
+  says where the agent can still put it.
 - The sign-in is in the one agent sandbox where the owner made it.
-- Kore does not rotate the sign-in. Condition 6 says how it ends.
+- Kore does not rotate the sign-in. No document says that the sign-out of
+  Claude Code revokes a claude.ai sign-in. So a copied credential counts as
+  valid after the sign-out. The owner ends the session in the account settings.
 
 ### Who can read it
 
-The agent in that sandbox, the holder of its command and terminal routes, and
-root on the node.
+These can read it:
+
+- the agent in that sandbox
+- the holder of its command and terminal routes
+- root on the node
+- a cluster administrator
+- each identity that can open the shell.
+
+A person or a service can get such an identity when it can change the router.
+It can also get one when it can create pods or PodCertificateRequests in the
+namespace of agent-runtime.
 
 ### Conditions before the first real sign-in
 
@@ -57,8 +69,9 @@ root on the node.
    [agent-runtime adopts Agent Substrate](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
    It says who can read the credential. Owner-main approves its exact head.
 2. Suspend stays off for a marked agent sandbox, which is an agent sandbox with
-   the mark for sign-in. The start of the sandbox sets the mark. The service refuses the suspend call. The service
-   makes no golden snapshot from such a sandbox. A test shows each refusal.
+   the mark for sign-in. The start of the sandbox sets the mark. The service
+   refuses the suspend call. The service makes no golden snapshot from such a
+   sandbox. A test shows each refusal.
 3. The relay hardening reaches `main`
    ([`fix(agent-runtime): harden the terminal relay before the image is published or runs outside the trial`](https://github.com/corekraft/kore/issues/8424)).
    A recorded proof shows that no other actor and no other pod reaches the
@@ -75,15 +88,30 @@ root on the node.
    The list is in git. A recorded run shows that a connection to a destination
    outside the list fails.
 
-6. The credential stays in that one sandbox. It goes into no copy, no shared
-   volume and no backup. At the end, the sandbox runs the sign-out of Claude
-   Code. Then the service deletes the sandbox with its disk. If the sign-out
-   cannot run, the service tells the owner to end that session in the account
-   settings.
+6. Kore puts the credential into no copy, no shared volume and no backup. At
+   each end, the sandbox runs the sign-out of Claude Code. Then the service
+   deletes the sandbox with its disk. At each end, the service also tells the
+   owner to end that session in the account settings. Before the first sign-in,
+   the owner checks that they can find that place.
 7. A proof with no real account covers the whole path up to the sign-in prompt.
    Only the owner signs in. No agent types, reads or prints the sign-in.
 
-### Limits
+### Limits on what leaves a marked agent sandbox
+
+Each limit has a test on a made-up value.
+
+1. The transcript, telemetry and archive of a marked agent sandbox pass a
+   filter before storage. The filter knows the forms of a Claude credential. A
+   hit removes the value and warns the owner without the value.
+2. Only the owner and the service can read the archive. It is never public.
+3. The secret scan before a push or a comment from the sandbox also knows these
+   forms.
+
+The filter and the scan work on the form of a value. They never read the
+credential file. On a hit, the lane stops, and the owner ends the session at
+once.
+
+### Limits of the exception
 
 - kore-nonprod only.
 - One sandbox first. More sandboxes come only after a report.
@@ -110,9 +138,9 @@ mark keeps the end after 2 hours idle.
 4. The owner can end the sandbox at any time. The list of agent sandboxes warns
    2 hours before an end by rule 1 or rule 2.
 5. Each end runs the sign-out first. Then the service confirms the archive,
-   and then it deletes the sandbox and its disk. The lane takes no new ticket in
-   the last 2 hours, to keep rule 2 out of a ticket. A ticket that still runs
-   after 7 days stops with the sandbox.
+   and then it deletes the sandbox and its disk. Condition 6 also applies. The
+   lane takes no new ticket in the last 2 hours. A ticket that still runs after
+   7 days stops with the sandbox.
 
 These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
 about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
@@ -120,8 +148,12 @@ Look again before the second one.
 
 ### The risk that stays
 
-An agent in the sandbox can read the sign-in, and GitHub is an allowed host.
-This exception accepts that risk.
+After the sign-in, the agent can read the credential. GitHub is an allowed
+host. So the credential can reach a transcript, telemetry, the archive or
+GitHub. No test can exclude this. The three limits on what leaves the sandbox
+lower the risk, and they do not remove it.
+
+A copied credential can stay valid after the sign-out. Owner-main accepts this risk for the first sandbox.
 
 ### What this exception replaces
 
@@ -132,9 +164,11 @@ stays on hold. Kore buys no API key.
 
 ## Consequences
 
-- No person signs in with a real account before each of the seven conditions is
-  met. This record builds none of the conditions and none of the end rules.
+- No person signs in with a real account before each of the seven conditions
+  and each of the three output limits is in place. This record builds none of
+  the conditions, limits or end rules.
 - Each other agent sandbox keeps the rule: no token enters it.
 - Git holds no copy of the sign-in, not even encrypted.
-- Another credential in a sandbox, or a copy of the sign-in outside its
-  sandbox, is a violation of this record.
+- Another credential in a sandbox is a violation of this record. A copy of the
+  sign-in outside its sandbox is also a violation. Then the lane stops, and the
+  owner ends the session at once.
