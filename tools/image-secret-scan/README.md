@@ -6,7 +6,7 @@
 python3 -B cli.py --scanner <trufflehog> --out <file> [--accepted <file>] [--draft <new file>] [--known <name>] <name>=<image file>
 ```
 
-`public_images.py --app <images folder> [--jib <folder>] [--other <folder>] --scanner <trufflehog> --out <file>` reads `images.json` and gives `cli.py` each public image whose file is in the folder for its builder, with the accepted file of the application.
+`public_images.py --app <images folder> [--jib <folder>] [--other <folder>] --scanner <trufflehog> --out <file>` reads `images.json` and gives `cli.py` each public image whose file is in the folder for its builder, with the accepted file of the application. `--all <file>` holds the full list of a run that leaves images out, so that an accepted entry of such an image stays valid.
 
 In `app-images.yml`, both build jobs run it before they upload the image files, and the `scan` job, which holds only `contents: read`, runs it again. The `sign` job pushes a public image file only with the sha256 that the `scan` job gave. In a public repository, the build jobs refuse an image that does not declare visibility `public`, before the build.
 

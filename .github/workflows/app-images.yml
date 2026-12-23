@@ -11,6 +11,11 @@ on:
         type: string
         required: false
         default: ""
+      images:
+        description: "The names of the images of images.json to build and push, as a JSON list such as [\"service\"]. The image that carries the plan cannot be left out. The default is empty, which is every image."
+        type: string
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -63,6 +68,14 @@ jobs:
             echo "images-folder \"$folder\" does not exist in the checkout, so nothing is built. Set images-folder to a folder that exists in the checkout, such as apps/undercurrent, then rerun the workflow." >&2
             exit 1
           fi
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
       - name: Read the Jib entries of images.json and check their names
         id: entries
         run: |
@@ -146,7 +159,7 @@ jobs:
         working-directory: platform
         run: |
           set -euo pipefail
-          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/public_images.py --scanner "$(mise which trufflehog)" --app "$APP" --jib "$RUNNER_TEMP/jib" --out "$RUNNER_TEMP/scanned"
+          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/public_images.py --scanner "$(mise which trufflehog)" --app "$APP" --all "$RUNNER_TEMP/images-all.json" --jib "$RUNNER_TEMP/jib" --out "$RUNNER_TEMP/scanned"
       - name: Upload the Jib image tar files for the sign job
         if: steps.jib.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -204,6 +217,14 @@ jobs:
             echo "images-folder \"$folder\" does not exist in the checkout, so nothing is built. Set images-folder to a folder that exists in the checkout, such as apps/undercurrent, then rerun the workflow." >&2
             exit 1
           fi
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
       - name: Read the non-Jib entries of images.json and check their names and paths
         id: entries
         run: |
@@ -291,7 +312,7 @@ jobs:
         working-directory: platform
         run: |
           set -euo pipefail
-          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/public_images.py --scanner "$(mise which trufflehog)" --app "$APP" --other "$RUNNER_TEMP/images" --out "$RUNNER_TEMP/scanned"
+          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/public_images.py --scanner "$(mise which trufflehog)" --app "$APP" --all "$RUNNER_TEMP/images-all.json" --other "$RUNNER_TEMP/images" --out "$RUNNER_TEMP/scanned"
       - name: Upload the OCI image tar files
         if: steps.images.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -312,6 +333,7 @@ jobs:
       platform: ${{ steps.platform.outputs.sha }}
       published_range: ${{ steps.range.outputs.published_range }}
       bases: ${{ steps.bases.outputs.bases }}
+      images: ${{ steps.kept.outputs.images }}
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       APP: ${{ github.workspace }}/app/${{ inputs.images-folder }}
@@ -433,6 +455,37 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: Keep only the images that the caller names
+        id: kept
+        if: inputs.images != ''
+        env:
+          WANTED: ${{ inputs.images }}
+        run: |
+          set -euo pipefail
+          if ! jq -e 'type == "array" and length > 0 and all(type == "string") and (unique | length) == length' <<< "$WANTED" > /dev/null 2>&1; then
+            echo "app-images: the input images is \"$WANTED\", which is not a JSON list of one or more image names with each name once, so nothing is built. Set images to a value such as [\"service\"], or leave it out to build every image, then rerun the workflow." >&2
+            exit 1
+          fi
+          if ! jq -e 'type == "array" and all(type == "object")' "$APP/images.json" > /dev/null 2>&1; then
+            echo "app-images cannot read images.json in the images folder of the application as a JSON list of images, so nothing is built. Fix the file, then rerun the workflow." >&2
+            exit 1
+          fi
+          unknown="$(jq -r --argjson wanted "$WANTED" '$wanted - [.[].name] | join(", ")' "$APP/images.json")"
+          if [[ -n "$unknown" ]]; then
+            echo "app-images: the input images names $unknown, which images.json does not hold, so nothing is built. Name only images of images.json, then rerun the workflow." >&2
+            exit 1
+          fi
+          carrier="$(jq -r --argjson wanted "$WANTED" '[.[] | select(.carriesPlan == true) | .name] - $wanted | join(", ")' "$APP/images.json")"
+          if [[ -n "$carrier" ]]; then
+            echo "app-images: the input images leaves out $carrier, which images.json marks with carriesPlan, so nothing is built. The plan and its N-1 check go with that image. Add it to images, then rerun the workflow." >&2
+            exit 1
+          fi
+          left="$(jq -r --argjson wanted "$WANTED" '[.[].name] - $wanted | join(", ")' "$APP/images.json")"
+          echo "app-images: images of images.json that this run does not build or push: ${left:-none}"
+          kept="$(jq -c --argjson wanted "$WANTED" 'map(select(.name as $name | $wanted | index($name)))' "$APP/images.json")"
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$kept" > "$APP/images.json"
+          echo "images=$kept" >> "$GITHUB_OUTPUT"
       - name: List the images of images.json and check their names
         run: |
           set -euo pipefail
@@ -617,6 +670,14 @@ jobs:
           hostport="$(docker port "$container" 5432/tcp | head -n 1)"
           scheme=postgres
           echo "KORE_EVAL_SCRATCH_DATABASE_URL=$scheme://postgres:$password@$hostport/postgres?sslmode=disable" >> "$GITHUB_ENV"
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
       - name: Run the N-1 check on the range
         working-directory: platform
         env:
@@ -691,12 +752,20 @@ jobs:
         with:
           name: oci-images
           path: ${{ runner.temp }}/images
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
       - name: Scan each public image file of the run for secrets
         id: scan
         working-directory: platform
         run: |
           set -euo pipefail
-          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/public_images.py --scanner "$(mise which trufflehog)" --app "$APP" --jib "$RUNNER_TEMP/jib" --other "$RUNNER_TEMP/images" --out "$RUNNER_TEMP/scanned"
+          mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/public_images.py --scanner "$(mise which trufflehog)" --app "$APP" --all "$RUNNER_TEMP/images-all.json" --jib "$RUNNER_TEMP/jib" --other "$RUNNER_TEMP/images" --out "$RUNNER_TEMP/scanned"
           { echo "digests<<SCANNED"; cat "$RUNNER_TEMP/scanned"; echo "SCANNED"; } >> "$GITHUB_OUTPUT"
 
   sign:
@@ -774,6 +843,14 @@ jobs:
           set -euo pipefail
           mise exec -- npm ci --prefix tools/kore
           mise exec -- npm --prefix tools/kore run build
+      - name: Keep only the images that the caller names
+        if: inputs.images != ''
+        env:
+          KEPT: ${{ needs.base.outputs.images }}
+        run: |
+          set -euo pipefail
+          cp "$APP/images.json" "$RUNNER_TEMP/images-all.json"
+          printf '%s\n' "$KEPT" > "$APP/images.json"
       - name: Validate the application's version and images
         working-directory: platform
         run: |

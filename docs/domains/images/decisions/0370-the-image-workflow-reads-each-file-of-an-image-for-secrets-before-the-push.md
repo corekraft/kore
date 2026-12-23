@@ -31,6 +31,7 @@ TruffleHog can scan a folder of files, but it does not read each file. It skips 
 8. It also runs in each build job before the upload.
 9. The sign job only compares the sha256 of each image file with the sha256 that the scan job gave.
 10. In a public repository, the build jobs refuse an image that does not declare visibility `public`, before the build. Anybody can download the files of a run of a public repository. The refusal applies from the first run, with no flag and no stage that only reports. This is an exception to staged activation, because nobody can take back a published file.
+11. The input `images` names the images that a run builds and pushes. The default is each image. A run cannot leave out the image that carries the plan, so no run skips its checks. The input needs no flag, because the default changes nothing.
 
 ## Consequences
 

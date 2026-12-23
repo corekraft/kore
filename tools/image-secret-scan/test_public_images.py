@@ -48,6 +48,15 @@ class PublicImagesTest(unittest.TestCase):
         self.assertIn("--accepted %s" % (self.app / "image-secret-scan-accepted.json"), given)
         self.assertIn("--known service --known kept", given)
 
+    def test_knows_the_names_of_the_images_that_the_run_leaves_out(self):
+        (self.app / "all.json").write_text(json.dumps([JIB, DOCKERFILE]))
+
+        for case, file, known in (("left out", "all.json", "--known service --known web"), ("no such file", "none.json", "--known service j")):
+            with self.subTest(case):
+                _, calls, _ = self.scanned([JIB], "--jib", "j", "--all", str(self.app / file))
+
+                self.assertIn(known, " ".join(calls[0]).replace("service=j/service.tar", "j"))
+
     def test_gives_the_exit_code_of_the_scan(self):
         code, _, _ = self.scanned([JIB], "--jib", "/tar/jib", code=1)
 

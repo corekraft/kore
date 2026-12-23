@@ -8,6 +8,11 @@ import cli
 ACCEPTED = "image-secret-scan-accepted.json"
 
 
+def listed(path):
+    with open(path) as file:
+        return json.load(file)
+
+
 def selected(entries, folders):
     for entry in entries:
         folder = folders["jib" if entry.get("builder") == "jib" else "other"]
@@ -18,16 +23,17 @@ def selected(entries, folders):
 def main(argv, command=cli.main):
     parser = argparse.ArgumentParser(prog="public_images.py")
     parser.add_argument("--app", required=True)
+    parser.add_argument("--all")
     parser.add_argument("--jib")
     parser.add_argument("--other")
     parser.add_argument("--scanner", required=True)
     parser.add_argument("--out", required=True)
     options = parser.parse_args(argv)
     try:
-        with open(os.path.join(options.app, "images.json")) as file:
-            entries = json.load(file)
+        entries = listed(os.path.join(options.app, "images.json"))
+        every = listed(options.all) if options.all and os.path.exists(options.all) else entries
         images = list(selected(entries, {"jib": options.jib, "other": options.other}))
-        known = [part for entry in entries for part in ("--known", entry["name"])]
+        known = [part for entry in every for part in ("--known", entry["name"])]
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         print(
             "image secret scan: images.json in %s cannot be read as a list of images with a name each, so nothing is scanned. Fix images.json, then rerun the workflow." % options.app,

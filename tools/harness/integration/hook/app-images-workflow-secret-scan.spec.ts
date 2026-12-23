@@ -103,6 +103,7 @@ describe("the scan job reads the public images with no right but contents read",
     expect(inputs.match(/^ {6}[a-z-]+(?=:)/gm)).toEqual([
       "      images-folder",
       "      image-namespace",
+      "      images",
     ]);
     expect(jobText(body, "scan")).not.toMatch(/^ {4}if:/m);
   });
