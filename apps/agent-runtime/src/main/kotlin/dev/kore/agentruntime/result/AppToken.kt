@@ -118,7 +118,7 @@ class AppToken(
     private fun encoded(part: Map<String, Any>): String = base64Url.encodeToString(mapper.writeValueAsBytes(part))
 
     private companion object {
-        const val SECRET = "the Secret agent-runtime-github-app in namespace agent-runtime, data key private-key.pem"
+        const val SECRET = "the Secret agent-runtime-github-app in the namespace of the service, data key private-key.pem"
         const val CREATED = 201
         const val SEQUENCE = 0x30
         const val OCTET_STRING = 0x04
