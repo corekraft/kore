@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0372: The flag service route reaches the external Gateway closed until a no-token rule lands
+# ADR 0383: The flag service route reaches the external Gateway closed until a no-token rule lands
 
 Source: [Capability: the deploy gate of Kore reaches the flag service through the platform gateway, with Identity authentication](https://github.com/corekraft/kore/issues/7799)
 
