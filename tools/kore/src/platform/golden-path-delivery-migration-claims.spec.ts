@@ -151,6 +151,29 @@ test("a migration the chart refuses for its missing backup command says that del
   ).rejects.toThrow("does not pass migration.backup.command yet");
 });
 
+test("a migration the chart refuses for its missing backup command tells the operator to keep one of the four flags off, not three", async () => {
+  committed({
+    auth: { databases: [entry], migration: { command: migrationCommand } },
+  });
+  const { runner, run } = fakeRunner();
+  run.mockRejectedValue(
+    new CommandError("helm", [], {
+      stdout: "",
+      stderr: "migration.backup.command needs the backup command\n",
+      code: 1,
+    }),
+  );
+  const outcome = refuseUnacceptedDatabases(
+    repository,
+    runner,
+    revision,
+    images,
+    true,
+  );
+  await expect(outcome).rejects.toThrow("keep one of the four flags off");
+  await expect(outcome).rejects.not.toThrow("three flags");
+});
+
 test("a record with spec.migration and no database that the chart refuses stops delivery, naming the record and the chart's reason", async () => {
   committed({ auth: { migration: { command: migrationCommand } } });
   const { runner, run } = fakeRunner();
