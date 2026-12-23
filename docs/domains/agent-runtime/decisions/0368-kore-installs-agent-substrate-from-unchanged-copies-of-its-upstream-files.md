@@ -216,12 +216,18 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     1. Make one pull request with the new `sandbox.image`. In it, name the setup
        account in `apiServer.bootstrapOwners`, set `setup.image` and set
        `store.substrateWrites` to `true`. Keep `agent-runtime.sandbox-api` off,
-       because a spec refuses it with that account and with open writes. Delete
-       each agent sandbox before the merge.
-       [The record of the store keys](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
-       opens the writes only with no signed-in and no suspended actor.
+       because a spec refuses it with that account and with open writes.
 
-       You see: the yes of owner-main on the pull request, with its full head.
+       Before the merge, delete each agent sandbox. Then run
+       `ls -A /var/lib/ate/actors /var/lib/ate/snapshots` as root on each node of
+       `kubectl --context <context> get nodes`.
+       [The record of the store keys](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+       opens the writes only on three conditions. No actor has a sign-in, no
+       actor is suspended and no local snapshot waits for an upload.
+
+       You see: each list is empty, and the yes of owner-main is on the pull
+       request with its full head. If a list is not empty, do not merge, and
+       ask owner-main.
 
     2. Run `kore platform up --environment <environment>`. The setup Job makes
        the template. It looks for actors immediately before, and it stops while
