@@ -29,6 +29,7 @@ import tools.jackson.databind.node.NullNode
 import tools.jackson.databind.node.ObjectNode
 
 internal const val SNAPSHOT_FLAG = "undercurrent.cockpit-snapshot"
+internal const val FEATURE_FLAG = "undercurrent.cockpit-feature-cells"
 internal const val SNAPSHOT_PATH = "/api/cockpit/snapshot"
 
 private val MAPPER: ObjectMapper = JsonMapper.builder().build()
@@ -112,7 +113,9 @@ private object FeatureBuilder {
         val activations =
             records
                 .filter { it.kind == SubjectKind.ACTIVATION.wire }
-                .groupBy { it.body.path("service").asString() to it.body.path("feature").asString() }
+                .groupBy {
+                    it.body.path("service").asString() to it.body.path("feature").asString()
+                }
         return records
             .filter { it.kind == SubjectKind.FLAG.wire }
             .mapNotNull { flag ->
@@ -134,14 +137,18 @@ private object FeatureBuilder {
                 .groupBy { it.body.path("env").asString() }
                 .toSortedMap()
                 .mapValues { (_, envRows) ->
-                    envRows.maxWith(compareBy<LatestRecord> { it.observedAt }.thenBy { it.recordId })
+                    envRows.maxWith(
+                        compareBy<LatestRecord> { it.observedAt }.thenBy { it.recordId }
+                    )
                 }
         return MAPPER.createObjectNode().apply {
             put("name", name)
             set("group", flag.body.get("group") ?: NullNode.instance)
             set(
                 "cells",
-                MAPPER.createObjectNode().apply { newest.forEach { (env, row) -> set(env, cell(row.body)) } },
+                MAPPER.createObjectNode().apply {
+                    newest.forEach { (env, row) -> set(env, cell(row.body)) }
+                },
             )
             put("asOf", (newest.values + flag).maxOf { it.observedAt }.toString())
             put("subjectKey", flag.subjectKey)
@@ -348,7 +355,13 @@ class SnapshotController(
         val hasPlan = records.any { it.kind == SubjectKind.PLAN.wire }
         return when {
             postedAt != null && hasPlan -> {
-                val answer = SnapshotBuilder.build(records, postedAt)
+                val featured =
+                    if (FEATURE_FLAG in onFlags) {
+                        records
+                    } else {
+                        records.filterNot { it.kind == SubjectKind.ACTIVATION.wire }
+                    }
+                val answer = SnapshotBuilder.build(featured, postedAt)
                 ResponseEntity.ok(SnapshotBlocks.withBlocks(answer, extras, now()))
             }
 

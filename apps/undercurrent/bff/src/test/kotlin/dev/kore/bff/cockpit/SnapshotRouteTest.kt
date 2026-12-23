@@ -32,6 +32,8 @@ import tools.jackson.databind.node.ObjectNode
 
 private const val ROUTE = "/api/cockpit/snapshot"
 private const val FLAG_ON = """{"undercurrent.cockpit-snapshot":true}"""
+private const val FLAGS_WITH_FEATURES =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-feature-cells":true}"""
 private const val OBSERVED = "2026-12-16T10:00:00Z"
 private const val LATER = "2026-12-16T12:00:00Z"
 private const val POSTED = "2026-12-16T12:05:00Z"
@@ -246,6 +248,11 @@ private fun goalThatFillsTheCap(): String =
 
 private fun snapshotOf(records: List<LatestRecord>): JsonNode =
     MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
+
+private fun featuresOf(records: List<LatestRecord>): JsonNode {
+    val body = perform(FakeLatestView(records), FLAGS_WITH_FEATURES).response.contentAsString
+    return MAPPER.readTree(body)
+}
 
 private fun perform(
     view: LatestView?,
@@ -1118,27 +1125,34 @@ class JdbcLatestViewTest :
         }
 
         describe("the features of a snapshot") {
-            it("gives a flag with activation records in two environments one feature with two cells") {
-                val answer = snapshotOf(listOf(FLAG_RECORD, NONPROD_ACTIVATION, PROD_ACTIVATION))
+            it("gives a flag with activation records in two environments one feature") {
+                val answer = featuresOf(listOf(FLAG_RECORD, NONPROD_ACTIVATION, PROD_ACTIVATION))
 
                 SchemaCheck.check(answer).shouldBeEmpty()
                 answer.service("undercurrent").get("features") shouldBe
                     MAPPER.readTree(
                         """[{"name":"read-route","group":"cockpit","cells":{""" +
                             """"nonprod":{"cell":"active","since":"2026-12-16","reason":null},""" +
-                            """"prod":{"cell":"not-proven","since":null,"reason":"test unclear"}},""" +
+                            """"prod":{"cell":"not-proven","since":null,""" +
+                            """"reason":"test unclear"}},""" +
                             """"asOf":"$LATER","subjectKey":"$READ_ROUTE_FLAG_KEY",""" +
                             """"lastChange":null,"aliases":[]}]"""
                     )
             }
 
-            it("leaves out a flag that has no activation record, and the service that holds only it") {
-                snapshotOf(listOf(FLAG_RECORD)).get("services").size() shouldBe 0
+            it("leaves out a flag that has no activation record, and its service") {
+                featuresOf(listOf(FLAG_RECORD)).get("services").size() shouldBe 0
+            }
+
+            it("builds no feature while the feature cells flag is off") {
+                val answer = snapshotOf(listOf(FLAG_RECORD, NONPROD_ACTIVATION))
+
+                answer.get("services").size() shouldBe 0
             }
 
             it("takes the newest activation record of each environment for the cell") {
                 val answer =
-                    snapshotOf(listOf(FLAG_RECORD, NONPROD_ACTIVATION, OLD_NONPROD_ACTIVATION))
+                    featuresOf(listOf(FLAG_RECORD, NONPROD_ACTIVATION, OLD_NONPROD_ACTIVATION))
 
                 val feature = answer.service("undercurrent").get("features").single()
                 feature.get("cells").size() shouldBe 1
