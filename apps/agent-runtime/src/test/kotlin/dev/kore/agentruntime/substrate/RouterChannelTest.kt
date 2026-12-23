@@ -6,6 +6,8 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
 import java.net.Socket
 import java.time.Duration
 import java.io.IOException
@@ -159,6 +161,22 @@ class RouterChannelTest {
         val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80) }
 
         assertTrue(router.closed && !failed.retry && !failed.mayHaveRun, failed.message)
+    }
+
+    @Test
+    fun `a caller interrupted while the router is silent closes the connection`() {
+        val silent = FakeRouter(PipedInputStream(PipedOutputStream()))
+        val channel = RouterChannel({ silent }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space"))
+        val caller = Thread.currentThread()
+        Thread.ofPlatform().start {
+            Thread.sleep(200)
+            caller.interrupt()
+        }
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80) }
+        Thread.interrupted()
+
+        assertTrue(silent.closed && !failed.mayHaveRun, failed.message)
     }
 
     @Test

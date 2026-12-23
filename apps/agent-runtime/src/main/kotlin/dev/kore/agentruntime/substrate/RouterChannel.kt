@@ -137,8 +137,7 @@ class RouterChannel(
         return try {
             exchange.get(settings.timeoutSeconds, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
-            val socket = held.getAndSet(GIVEN_UP)
-            socket?.let { Thread.ofVirtual().start(it::close).join(CLOSE_WAIT) }
+            val socket = giveUp(held)
             throw SubstrateFailed(
                 "The exchange with atenet-router for the actor $actor did not end in " +
                     "${settings.timeoutSeconds} seconds. Read the log of atenet-router, or raise " +
@@ -147,8 +146,18 @@ class RouterChannel(
             )
         } catch (failure: ExecutionException) {
             throw failed(actor, failure.cause ?: failure, held.get() != null, command)
+        } catch (_: InterruptedException) {
+            val socket = giveUp(held)
+            Thread.currentThread().interrupt()
+            throw SubstrateFailed(
+                "The call to atenet-router for the actor $actor was interrupted. Send it again.",
+                mayHaveRun = command && socket != null,
+            )
         }
     }
+
+    private fun giveUp(held: AtomicReference<Socket>): Socket? =
+        held.getAndSet(GIVEN_UP)?.also { Thread.ofVirtual().start(it::close).join(CLOSE_WAIT) }
 
     private fun failed(actor: String, cause: Throwable, connected: Boolean, command: Boolean): Throwable = when {
         cause is IOException && !connected -> SubstrateFailed(
