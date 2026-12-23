@@ -235,14 +235,17 @@ class RegistrationCredentialTest :
                 check.accepts(bearer(signedWith(key, claims()))) shouldBe false
             }
 
-            it("refuses a held key once a fetch fails, and accepts it again after a fetch succeeds") {
+            it("refuses a held key once a fetch fails, and accepts it after a later fetch") {
                 var now = Instant.parse("2026-12-23T07:00:00Z")
                 var failing = false
                 val check =
                     RegistrationCredentialCheck(
                         registrationJwtDecoder(
                             CachedKeySet(
-                                fetch = { if (failing) throw IllegalStateException("down") else keys },
+                                fetch = {
+                                    if (failing) throw IllegalStateException("down")
+                                    keys
+                                },
                                 cooldown = COOLDOWN,
                                 clock = { now },
                             ),
