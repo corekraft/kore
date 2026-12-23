@@ -89,12 +89,12 @@ private fun snapshotText(edit: ObjectNode.() -> Unit = {}): String =
     (JsonMapper.builder().build().readTree(ALL_WELL) as ObjectNode).apply(edit).toString()
 
 private fun snapshotWithMandateOpenPulls(openPulls: String): String = snapshotText {
-        val mandates =
-            """[{"name":"Undercurrent","label":"tier:now-1","tickets":{"closed":12,"total":20},""" +
-                """"openPulls":$openPulls,"oldestOpenPullHours":30,""" +
-                """"lastMergedAt":"2026-12-16T08:10:00Z"}]"""
-        set("mandates", JsonMapper.builder().build().readTree(mandates))
-    }
+    val mandates =
+        """[{"name":"Undercurrent","label":"tier:now-1","tickets":{"closed":12,"total":20},""" +
+            """"openPulls":$openPulls,"oldestOpenPullHours":30,""" +
+            """"lastMergedAt":"2026-12-16T08:10:00Z"}]"""
+    set("mandates", JsonMapper.builder().build().readTree(mandates))
+}
 
 private val WITH_FACTORY: String = File("../schema/fixtures/snapshot-with-factory.json").readText()
 
@@ -241,7 +241,7 @@ class CredentialCheckTest :
                 result.response.status shouldBe 422
                 result.response.contentAsString shouldBe
                     "FIELD_INVALID: snapshot.mandates[0].openPulls must be a whole number " +
-                    "of 0 or more, or the word `unknown`."
+                        "of 0 or more, or the word `unknown`."
                 recorder.posts.isEmpty() shouldBe true
             }
 

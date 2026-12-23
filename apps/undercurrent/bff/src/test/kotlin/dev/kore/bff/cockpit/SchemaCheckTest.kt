@@ -254,7 +254,7 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(withMandates(section)).single() shouldBe
                     "FIELD_INVALID: snapshot.mandates[0].tickets.closed must be a whole number " +
-                    "of 0 or more, or the word `unknown`."
+                        "of 0 or more, or the word `unknown`."
             }
 
             it("refuses a negative open pull count, with FIELD_INVALID and the field") {
@@ -263,7 +263,7 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(withMandates(section)).single() shouldBe
                     "FIELD_INVALID: snapshot.mandates[0].openPulls must be a whole number " +
-                    "of 0 or more, or the word `unknown`."
+                        "of 0 or more, or the word `unknown`."
             }
 
             it("names the field and never the posted value in a mandate message") {
@@ -319,7 +319,7 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(withMandates(section)).single() shouldBe
                     "FIELD_INVALID: snapshot.mandates[0].oldestOpenPullHours must be a whole " +
-                    "number of hours of 0 or more, or the word `none` or `unknown`."
+                        "number of hours of 0 or more, or the word `none` or `unknown`."
             }
 
             it("refuses a last merge time that is not a UTC time, none or unknown") {
@@ -328,7 +328,7 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(withMandates(section)).single() shouldBe
                     "FIELD_INVALID: snapshot.mandates[0].lastMergedAt must be a UTC time " +
-                    "that ends in Z, or the word `none` or `unknown`."
+                        "that ends in Z, or the word `none` or `unknown`."
             }
 
             it("refuses a release commit that is not 40 lower-case hex characters or unknown") {
@@ -337,7 +337,7 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(withMandates(section)).single() shouldBe
                     "FIELD_INVALID: snapshot.mandates[0].release.mainHead must be a commit of 40 " +
-                    "lower-case hexadecimal characters, or the word `unknown`."
+                        "lower-case hexadecimal characters, or the word `unknown`."
             }
 
             it("refuses an empty name and a name of 81 characters, with FIELD_INVALID") {
@@ -358,7 +358,7 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(withMandates(section)).single() shouldBe
                     "FIELD_INVALID: snapshot.mandates[0].release.behind must be true, false or " +
-                    "the word `unknown`."
+                        "the word `unknown`."
             }
 
             it("refuses an unknown field inside tickets, with FIELD_INVALID and no name shown") {
@@ -367,7 +367,7 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(withMandates(section)).single() shouldBe
                     "FIELD_INVALID: snapshot.mandates[0].tickets has an unknown field whose name " +
-                    "is not shown. The layout allows: closed, total."
+                        "is not shown. The layout allows: closed, total."
             }
         }
     })
