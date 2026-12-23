@@ -52,7 +52,7 @@ function namesLockFolder(
   deps: HeavyRunDeps,
   folder: string,
 ): boolean {
-  const full = deps.canonical(resolve(deps.root, word));
+  const full = deps.canonical(resolve(deps.cwd, word));
   return full === folder || full.startsWith(`${folder}/`);
 }
 
