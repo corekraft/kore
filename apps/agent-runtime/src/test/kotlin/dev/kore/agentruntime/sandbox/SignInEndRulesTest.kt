@@ -1,5 +1,8 @@
 package dev.kore.agentruntime.sandbox
 
+import dev.kore.agentruntime.admission.Admission
+import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.admission.AdmissionRequest
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.time.Duration
