@@ -8,6 +8,7 @@ import {
   loadRepository,
   validateRepository,
 } from "../../src/config/index.js";
+import { keycloakHostname } from "../../src/config/platform-domain.js";
 import {
   component,
   digest,
@@ -127,6 +128,54 @@ test("admission refuses an image digest with no signature of the app image workf
       authority.keyless.identities.map(({ subject }) => subject),
     ),
   ).toEqual(trust.appSubjects);
+});
+
+test("on nonprod the service reads the declared flag file and checks the tokens of the realm platform", async () => {
+  const repository = withService(await loadRepository("nonprod"));
+  const manifests = (await rendered(
+    repository,
+    release,
+    "--set-string",
+    `image.digest=${digest}`,
+  )) as unknown as {
+    kind: string;
+    metadata: { name: string };
+    data?: Record<string, string>;
+    spec?: {
+      template: {
+        spec: {
+          containers: { env: { name: string; value?: string }[] }[];
+        };
+      };
+    };
+  }[];
+  const flags = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "ConfigMap" && metadata.name === "agent-runtime-flags",
+  );
+  const environment = manifests.find(({ kind }) => kind === "Deployment")!.spec!
+    .template.spec.containers[0]!.env;
+
+  expect(JSON.parse(flags?.data?.["flags.json"] ?? "{}")).toEqual(
+    JSON.parse(
+      await repositoryFile(
+        "infra/environments/nonprod/flags/agent-runtime.json",
+      ),
+    ),
+  );
+  expect(environment).toEqual(
+    expect.arrayContaining([
+      {
+        name: "AGENTRUNTIME_CALLERTOKENS_ISSUER",
+        value: `https://${keycloakHostname(repository.environment)}/realms/platform`,
+      },
+      {
+        name: "AGENTRUNTIME_CALLERTOKENS_JWKSETURI",
+        value:
+          "http://keycloak-service.keycloak.svc:8080/realms/platform/protocol/openid-connect/certs",
+      },
+    ]),
+  );
 });
 
 test("the signature policy exists before the service starts", async () => {
