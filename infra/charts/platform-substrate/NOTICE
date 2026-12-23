@@ -73,7 +73,7 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 
    Do these steps in this order: open the writes of the store, build the golden snapshot, run
    record, close the writes, run verify. store.substrateWrites opens and closes the writes. When
-   verify does not end with result equal, start no sandbox. It reads the store with the reader keys.
+   verify does not end with result equal, start no sandbox. The Job reads the store with the reader keys.
    Its own ServiceAccount can only get and update that ConfigMap. Its network policy lets it reach
    the store and, at the addresses of goldenDigest.apiServerCidrs, the Kubernetes API. With no
    address it cannot reach the API, and it says so. goldenDigest.apiServerCidrs takes only
