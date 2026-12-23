@@ -48,7 +48,13 @@ beforeAll(async () => {
 });
 
 const served: Record<string, string[]> = {
-  v1: ["ConfigMap", "PersistentVolumeClaim", "Service", "ServiceAccount"],
+  v1: [
+    "ConfigMap",
+    "Endpoints",
+    "PersistentVolumeClaim",
+    "Service",
+    "ServiceAccount",
+  ],
   "apps/v1": ["Deployment"],
   "networking.k8s.io/v1": ["NetworkPolicy"],
   "rbac.authorization.k8s.io/v1": ["ClusterRole", "ClusterRoleBinding"],
@@ -75,7 +81,10 @@ function discovery(): Record<string, unknown> {
           kind: "APIResourceList",
           groupVersion,
           resources: kinds.map((kind) => ({
-            name: `${kind.toLowerCase().replace(/y$/, "ie")}s`,
+            name:
+              kind === "Endpoints"
+                ? "endpoints"
+                : `${kind.toLowerCase().replace(/y$/, "ie")}s`,
             singularName: kind.toLowerCase(),
             namespaced: !kind.startsWith("Cluster"),
             kind,
@@ -87,11 +96,8 @@ function discovery(): Record<string, unknown> {
   };
 }
 
-async function manifestsFromCluster(
-  data: Record<string, string>,
-): Promise<Role[]> {
-  const found = {
-    ...discovery(),
+function setup(data: Record<string, string>): Record<string, unknown> {
+  return {
     "/api/v1/namespaces/agent-runtime-substrate-setup/configmaps/substrate-setup":
       {
         apiVersion: "v1",
@@ -99,7 +105,28 @@ async function manifestsFromCluster(
         metadata: { name: "substrate-setup" },
         data,
       },
-  } as Record<string, unknown>;
+  };
+}
+
+const kubernetesApi = {
+  "/api/v1/namespaces/default/endpoints/kubernetes": {
+    apiVersion: "v1",
+    kind: "Endpoints",
+    metadata: { name: "kubernetes" },
+    subsets: [
+      {
+        addresses: [{ ip: "192.0.2.10" }, { ip: "2001:db8::10" }],
+        ports: [{ name: "https", port: 6443, protocol: "TCP" }],
+      },
+    ],
+  },
+};
+
+async function manifestsFromCluster(
+  objects: Record<string, unknown>,
+  substrate = true,
+): Promise<Role[]> {
+  const found: Record<string, unknown> = { ...discovery(), ...objects };
   const server = createServer((request, response) => {
     const body = found[(request.url ?? "").split("?")[0]!];
     response.writeHead(body ? 200 : 404, {
@@ -111,7 +138,7 @@ async function manifestsFromCluster(
   try {
     const { port } = server.address() as AddressInfo;
     return await manifests(
-      true,
+      substrate,
       "--dry-run=server",
       "--disable-openapi-validation",
       "--kubeconfig=/dev/null",
@@ -186,10 +213,12 @@ test("with agent substrate on, the service gets each setting of the Substrate ad
 });
 
 test("the atespace and the template name come from the ConfigMap of the Substrate setup", async () => {
-  const found = await manifestsFromCluster({
-    atespace: "agent-runtime",
-    "actor-template-name": "sandbox-0123456789ab",
-  });
+  const found = await manifestsFromCluster(
+    setup({
+      atespace: "agent-runtime",
+      "actor-template-name": "sandbox-0123456789ab",
+    }),
+  );
 
   expect(substrateSettings(found)).toMatchObject({
     AGENTRUNTIME_SUBSTRATE_ATESPACE: "agent-runtime",
@@ -199,7 +228,7 @@ test("the atespace and the template name come from the ConfigMap of the Substrat
 
 test("a setup with no template yet gives the atespace and no template name", async () => {
   const settings = substrateSettings(
-    await manifestsFromCluster({ atespace: "agent-runtime" }),
+    await manifestsFromCluster(setup({ atespace: "agent-runtime" })),
   );
 
   expect(settings["AGENTRUNTIME_SUBSTRATE_ATESPACE"]).toBe("agent-runtime");
@@ -323,4 +352,33 @@ test("the only right of the pod in the cluster is to get and list the trust bund
       namespace: "agent-runtime--nonprod",
     },
   ]);
+});
+
+function egress(found: Role[]): unknown[] {
+  const [policy] = ofKind(found, "NetworkPolicy");
+  return (policy!.spec as { egress: unknown[] }).egress;
+}
+
+test("the pod may reach exactly the addresses and the port of the Kubernetes API of its cluster", async () => {
+  const before = egress(await manifests(false));
+
+  expect(egress(await manifestsFromCluster(kubernetesApi))).toEqual([
+    ...before,
+    {
+      to: [
+        { ipBlock: { cidr: "192.0.2.10/32" } },
+        { ipBlock: { cidr: "2001:db8::10/128" } },
+      ],
+      ports: [{ protocol: "TCP", port: 6443 }],
+    },
+  ]);
+});
+
+test("a render with no cluster to read, or with agent substrate off, opens nothing to the Kubernetes API", async () => {
+  const before = egress(await manifests(false));
+
+  expect(egress(await manifests(true))).toEqual(before);
+  expect(egress(await manifestsFromCluster(kubernetesApi, false))).toEqual(
+    before,
+  );
 });
