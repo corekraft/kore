@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit
 private const val NO_TICKETS =
     "blocked: only an agent sandbox on Substrate takes a ticket; ask the owner of agent-runtime"
 
-private class ServiceSandboxes(private val service: SandboxService) : WorkSandboxes {
+internal class ServiceSandboxes(private val service: SandboxService) : WorkSandboxes {
     override fun countAsWork(sandboxId: String) = service.touch(sandboxId)
 
     override fun isGone(sandboxId: String): Boolean =
