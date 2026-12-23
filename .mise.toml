@@ -103,7 +103,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/grants
 
 [tasks.test-integration-agent-substrate]
 description = "Run the config specs of Agent Substrate: the pool Job, a memory limit and a pinned approved image for each part, the copied upstream files, and no environment turns it on. Needs Helm"
-run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate integration/config/platform-alert-rules-substrate"
 
 [tasks.substrate-upstream-compare]
 description = "Compare each copied Agent Substrate file with the pinned upstream commit. Needs access to github.com"
