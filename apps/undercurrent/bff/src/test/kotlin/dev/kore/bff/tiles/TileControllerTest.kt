@@ -2,6 +2,7 @@ package dev.kore.bff.tiles
 
 import dev.kore.bff.events.EventRepository
 import dev.kore.bff.events.EventSettings
+import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.signin.SigninSettings
 import io.kotest.core.spec.style.DescribeSpec
@@ -22,6 +23,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
 
 private const val RED_TILE = """{"x":1,"y":2,"color":"#ff0000"}"""
+private const val PROBE_LIMIT_ON = """{"undercurrent.tile-probe-rate-limit":true}"""
 
 private fun cellBody(
     x: Int,
@@ -39,6 +41,7 @@ private fun mockMvcFor(
     repository: EventRepository,
     signin: SigninSettings = SigninSettings.Disabled,
     prober: ProberCredentialCheck = ProberCredentialCheck(null),
+    probeLimit: ProbeWriteLimit = ProbeWriteLimit(FlagStates { null }) { 0L },
 ): MockMvc {
     val mapper = JsonMapper.builder().build()
     val controller =
@@ -49,6 +52,7 @@ private fun mockMvcFor(
             mapper,
             signin,
             prober,
+            probeLimit,
         )
     return MockMvcBuilders.standaloneSetup(controller).build()
 }
@@ -101,6 +105,27 @@ class TileControllerTest :
                 mockMvcFor(repository).writeTile(RED_TILE)
 
                 verify(exactly = 1) { repository.append("tile", RED_TILE, 10000L) }
+            }
+
+            it("answers 429 to a signed-out probe write past the limit, and stores nothing for it") {
+                val repository = mockk<EventRepository>()
+                every { repository.append(any(), any(), any()) } returns 1L
+                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }) { 0L }
+                val routes = mockMvcFor(repository, probeLimit = limit)
+
+                repeat(60) { routes.writeTile(cellBody(-1, -1)).status shouldBe 201 }
+
+                routes.writeTile(cellBody(-1, -1)).status shouldBe 429
+                verify(exactly = 60) { repository.append(any(), any(), any()) }
+            }
+
+            it("leaves a signed-out board cell unlimited while the probe limit is on") {
+                val repository = mockk<EventRepository>()
+                every { repository.append(any(), any(), any()) } returns 1L
+                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }) { 0L }
+                val routes = mockMvcFor(repository, probeLimit = limit)
+
+                repeat(61) { routes.writeTile(cellBody(0, 0)).status shouldBe 201 }
             }
 
             it("answers 400 naming the color field and stores nothing when color is missing") {
