@@ -14,6 +14,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+import org.slf4j.LoggerFactory
 
 data class AppFlagsHealth(
     val lastGoodAt: Instant?,
@@ -30,6 +31,7 @@ class AppFlags(
     private val readCount = AtomicLong()
     private val breaker = Breaker()
     private val lastGoodAt = AtomicReference<Instant?>(null)
+    private val loggedCauses = ConcurrentHashMap<String, String>()
 
     internal val entryCount: Int get() = answers.size
 
@@ -102,8 +104,17 @@ class AppFlags(
             OFF,
             ImmutableContext(answer.targetingKey),
         )
-        val code = evaluation.errorCode ?: return Outcome.Answered(evaluation.value)
+        val code = evaluation.errorCode
+        if (code == null) {
+            loggedCauses.remove(answer.flag)
+            return Outcome.Answered(evaluation.value)
+        }
+        logOnce(answer.flag, causeOf(code, evaluation.errorMessage))
         return if (isTransient(code, evaluation.errorMessage)) Outcome.KeepsLastGood else Outcome.Refused
+    }
+
+    private fun logOnce(flag: String, cause: String) {
+        if (loggedCauses.put(flag, cause) != cause) log.warn("No answer for the flag {}. {}", flag, cause)
     }
 
     private fun Entry.valueAt(current: Instant): Boolean {
@@ -163,10 +174,12 @@ class AppFlags(
     }
 
     companion object {
+        private val log = LoggerFactory.getLogger(AppFlags::class.java)
         private const val OFF = false
         private const val MAX_ENTRIES = 10_000
         private const val FAILURES_TO_OPEN = 3
         private val OPEN_FOR: Duration = Duration.ofSeconds(10)
+        private const val KEY_REFUSED = "authentication/authorization error for flag: "
         private const val TRANSPORT_FAILURE = "general error for flag: "
         private val CONNECT_TIMEOUT: Duration = Duration.ofMillis(300)
         private val READ_TIMEOUT: Duration = Duration.ofMillis(500)
@@ -181,6 +194,18 @@ class AppFlags(
             if (message.startsWith(TRANSPORT_FAILURE)) return true
             val status = UNAVAILABLE_STATUS.matchEntire(message)?.groupValues?.get(1)?.toIntOrNull() ?: return false
             return status in SERVER_ERRORS
+        }
+
+        private fun causeOf(code: ErrorCode, message: String?): String = when {
+            isTransient(code, message) ->
+                "Flagger gives no answer, so a last good answer stays for 15 minutes and any other read is off. " +
+                    "Check that Flagger runs at agent-runtime.flagger.base-url."
+            message.orEmpty().startsWith(KEY_REFUSED) ->
+                "Flagger refused the app key, so the flag reads off. " +
+                    "Check the key in agent-runtime.flagger.key-file and the row of agent-runtime in the roles file of Flagger."
+            code == ErrorCode.FLAG_NOT_FOUND ->
+                "Flagger holds no flag of this name for this app, so the flag reads off. Declare the flag in Flagger."
+            else -> "Flagger refused the read with the code $code, so the flag reads off."
         }
 
         internal fun ofrepOptions(baseUrl: String, apiKey: String): OfrepProviderOptions =
