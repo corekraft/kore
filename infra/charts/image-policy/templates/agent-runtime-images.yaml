@@ -7,7 +7,7 @@ metadata:
 spec:
   mode: enforce
   images:
-    - glob: "ghcr.io/corekraft/kore/agent-runtime/**"
+    - glob: "ghcr.io/corekraft/agent-runtime/**"
   authorities:
     - name: app-image-workflow
       keyless:

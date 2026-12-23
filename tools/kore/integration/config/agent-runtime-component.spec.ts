@@ -1,6 +1,7 @@
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
+import { parse } from "yaml";
 import {
   enabledComponents,
   findRoot,
@@ -16,7 +17,22 @@ import {
 
 const flag = "agent-runtime-service";
 const release = "kore-agent-runtime";
-const image = "ghcr.io/corekraft/kore/agent-runtime/service";
+
+async function repositoryFile(path: string): Promise<string> {
+  return readFile(join(await findRoot(), path), "utf8");
+}
+
+async function publishedNamespace(): Promise<string> {
+  const workflow = parse(
+    await repositoryFile(".github/workflows/agent-runtime-images.yml"),
+  ) as { jobs: { images: { with: { "image-namespace": string } } } };
+  return `ghcr.io/${workflow.jobs.images.with["image-namespace"]}`;
+}
+
+const declared = JSON.parse(
+  await repositoryFile("apps/agent-runtime/images.json"),
+) as { name: string }[];
+const image = `${await publishedNamespace()}/${declared[0]!.name}`;
 
 interface Policy {
   metadata: { name: string };
@@ -104,7 +120,7 @@ test("admission refuses an image digest with no signature of the app image workf
   expect(repository.environment.imageInventory).toBe("enforce");
   expect(policy.spec.mode).toBe("enforce");
   expect(policy.spec.images).toEqual([
-    { glob: "ghcr.io/corekraft/kore/agent-runtime/**" },
+    { glob: `${await publishedNamespace()}/**` },
   ]);
   expect(
     policy.spec.authorities.flatMap((authority) =>
