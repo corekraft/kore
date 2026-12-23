@@ -11,7 +11,8 @@ private val longRunShape = Regex("""[A-Za-z0-9+/_=-]{32,}""")
 
 internal fun leaksOwnerOrNamedToken(value: String): Boolean {
     val lower = value.lowercase()
-    return ownerNames.any { lower.contains(it) } || namedTokenShapes.any { it.containsMatchIn(value) }
+    return ownerNames.any { lower.contains(it) } ||
+        namedTokenShapes.any { it.containsMatchIn(value) }
 }
 
 internal fun leaksIdentity(value: String): Boolean =

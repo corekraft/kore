@@ -81,7 +81,7 @@ private val fieldFixes: Map<String, Map<String, String>> =
             mapOf(
                 "pattern" to
                     "Send a product of 1 to $PRODUCT_MAX characters: lower-case letters, " +
-                    "digits and hyphens, such as undercurrent.",
+                        "digits and hyphens, such as undercurrent.",
                 "type" to STRING_FIX,
             ),
         "observedAt" to
@@ -89,7 +89,7 @@ private val fieldFixes: Map<String, Map<String, String>> =
                 "minLength" to TIME_FIX,
                 "maxLength" to
                     "Send a UTC time of at most $TEXT_MAX characters, ending in Z, " +
-                    "such as 2026-12-23T08:00:00Z.",
+                        "such as 2026-12-23T08:00:00Z.",
                 "pattern" to TIME_FIX,
                 "type" to STRING_FIX,
             ),
