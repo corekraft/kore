@@ -61,9 +61,10 @@ The owner then decided on 2026-12-22: "Yes, we should adopt agent substrate".
   gives the agent sandbox, its workers, its warm state, and suspend and resume.
 - Suspend is off, because it writes the memory of an agent sandbox to a
   snapshot. agent-runtime refuses each suspend while the setting
-  `agent-runtime.suspend-enabled` is false, and no environment sets it. For a
-  marked agent sandbox, this record keeps suspend off:
-  [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
+  `agent-runtime.suspend-enabled` is false. No environment sets it. A second
+  record keeps suspend off for a marked agent sandbox:
+
+  - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 - agent-runtime stays the one API. It keeps the callers, the shape, the quota,
   the expiry, the archive and the links to telemetry and transcript. One adapter
   behind the cluster port calls Substrate.
