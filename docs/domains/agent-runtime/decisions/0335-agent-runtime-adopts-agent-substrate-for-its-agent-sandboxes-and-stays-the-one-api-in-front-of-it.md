@@ -186,9 +186,15 @@ The sweep also deletes a marked agent sandbox that crashed. Its files are
 already gone, so there is nothing to archive. A marked agent sandbox that has no
 actor also ends with no new archive.
 
-These ends refine the section "When a marked agent sandbox ends" of the record
-about the sign-in. That record asks for an archive before each delete but the one
-at 7 days.
+These ends refine
+[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
+That record asks for an archive before each delete but the one at 7 days.
+
+A start that did not finish does not cause these ends, unless the service saw a
+sign-in in its agent sandbox. If the actor does not exist, the sweep removes the
+record and the worker identity, and sends no notice. If the actor never ran, the
+sweep does not delete it and it runs no command. In each case, a repeat of the
+start finishes it.
 
 In both cases the owner gets a notice. It says that the service deletes the
 agent sandbox with no archive, and that the owner must end the session. The work
