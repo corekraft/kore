@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkProd, statusReader, TRIES } from "./prod-answer.mjs";
+import {
+  checkProd,
+  runFromEnv,
+  statusReader,
+  TRIES,
+} from "./prod-answer.mjs";
 
 const ADDRESS = "https://prod.example.test/api/tiles";
 
@@ -167,4 +172,39 @@ test("the status reader rejects when the request fails, so the try counts as no 
     throw refused();
   });
   await assert.rejects(read(ADDRESS), { name: "TypeError" });
+});
+
+async function exitRun(env, results = []) {
+  const errors = [];
+  const { read } = reads(...results);
+  const code = await runFromEnv({
+    env,
+    read,
+    pause: async () => {},
+    log: () => {},
+    error: (line) => errors.push(line),
+  });
+  return { code, errors };
+}
+
+test("a run in which prod never answers exits with code 1 and prints the failure", async () => {
+  const { code, errors } = await exitRun({ PROD_TILES_URL: ADDRESS }, [
+    timeout(),
+    timeout(),
+    timeout(),
+  ]);
+  assert.equal(code, 1);
+  assert.match(errors[0], /^Prod did not answer on 3 tries in a row\./);
+});
+
+test("a run in which prod answers exits with code 0 and prints no failure", async () => {
+  const { code, errors } = await exitRun({ PROD_TILES_URL: ADDRESS }, [200]);
+  assert.equal(code, 0);
+  assert.deepEqual(errors, []);
+});
+
+test("a run with no address exits with code 1 and names the setting, without a try", async () => {
+  const { code, errors } = await exitRun({}, [200]);
+  assert.equal(code, 1);
+  assert.match(errors[0], /PROD_TILES_URL is not set/);
 });
