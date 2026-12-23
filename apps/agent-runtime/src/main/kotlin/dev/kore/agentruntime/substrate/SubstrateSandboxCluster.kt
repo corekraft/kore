@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRecord
@@ -20,7 +21,7 @@ fun interface AteCommand {
     fun run(arguments: List<String>): AteResult
 }
 
-class SubstrateFailed(message: String) : RuntimeException(message)
+class SubstrateFailed(message: String) : SandboxActionFailed(message)
 
 private const val DETAIL_LIMIT = 300
 private const val NOT_FOUND = "code = NotFound"

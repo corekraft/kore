@@ -134,8 +134,16 @@ The limits of this route:
   PodCertificateRequests in the namespace of agent-runtime, gets that identity.
 - A cluster administrator still reaches each agent sandbox.
 - No test showed the reach between actors with an egress policy.
-- The trial had one fixed local caller. Tests of agent-runtime prove the check of
-  the holder, not a trial with real callers.
+- The trial had one fixed local caller. The routes for commands and the terminal
+  are not in agent-runtime yet. Each route must have a test that refuses a caller
+  who is not the holder before a person uses it.
+
+## The flag for the adapter
+
+The flag `agent-runtime.substrate` selects the adapter. agent-runtime reads it one
+time, when the service starts. So the choice applies to all users of an
+environment at the same time. A change during operation would leave agent
+sandboxes behind in the other adapter.
 
 ## Consequences
 
