@@ -154,7 +154,9 @@ describe("readTicketPattern accepts staged-release only while the judge-staged-r
     );
     await expect(
       readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
-    ).rejects.toThrow('names "staged-release", which is not a safety pattern');
+    ).rejects.toThrow(
+      "The staged-release pattern is off: the judge-staged-release flag is off in the local overlay",
+    );
   });
 
   it("returns staged-release for a ticket that names it while the flag is on", async () => {

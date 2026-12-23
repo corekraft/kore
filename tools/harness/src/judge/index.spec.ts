@@ -97,6 +97,7 @@ const EXPORTED: readonly string[] = [
   "SAMPLE_WINDOW_DAYS",
   "SCAN_JOB",
   "STAGED_RELEASE",
+  "STAGED_RELEASE_OFF",
   "UPSTREAM_RULE",
   "VERDICT_CARRY_FLAG",
   "activationCheck",

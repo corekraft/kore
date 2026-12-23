@@ -4,6 +4,7 @@ import {
   NONE,
   PATTERNS,
   STAGED_RELEASE,
+  STAGED_RELEASE_OFF,
 } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 
@@ -28,6 +29,9 @@ export async function readTicketPattern(
     );
   }
   const name = patternLineOf(bodyOf(done.stdout, repo));
+  if (name === STAGED_RELEASE && flags.stagedRelease !== true) {
+    throw new JudgeError(STAGED_RELEASE_OFF);
+  }
   const known = [
     ...KNOWN,
     ...(flags.activation === true ? [ACTIVATION] : []),

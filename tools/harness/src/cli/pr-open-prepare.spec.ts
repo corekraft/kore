@@ -111,6 +111,20 @@ describe("gatedBody checks the ticket's pattern only when the PR names an issue"
       expect.objectContaining({ activation: true }),
     );
   });
+});
+
+describe("gatedBody reads the judge-staged-release flag for the ticket gate", () => {
+  it("reads the judge-staged-release flag from the main checkout and hands an on flag to the ticket gate", async () => {
+    vi.mocked(stagedReleaseOn).mockResolvedValue(true);
+    const { context } = contextOf();
+    await gatedBody(context, { ...INPUT, issue: 4361 });
+    expect(stagedReleaseOn).toHaveBeenCalledWith(context.deps.fs, "/main");
+    expect(ticketGate).toHaveBeenCalledWith(
+      context.deps.runner,
+      "/repo",
+      expect.objectContaining({ stagedRelease: true }),
+    );
+  });
 
   it("hands the gate the pattern-match row's mode, so the ticket follows the row", async () => {
     vi.mocked(checklistModes).mockResolvedValue(modes("audit"));
