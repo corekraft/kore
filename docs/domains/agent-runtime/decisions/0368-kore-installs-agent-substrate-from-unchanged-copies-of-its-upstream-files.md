@@ -75,6 +75,109 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
     port, the forwarder goes.
 
+11. The database of Agent Substrate is the PostgreSQL of the upstream manifest,
+    with one replica. Its claim of 10 GiB has the class `kore-standard`, and no
+    backup covers it. The database holds the atespaces, the actor templates, the
+    actors, the golden tags and the access policies.
+
+    This is an exception to
+    [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md).
+    Thus Kore keeps no fact only in this database. The exception ends before
+    actor snapshots are on, or before a second product uses the database.
+
+    The golden tags are in this database. After its loss, the golden snapshots in
+    the store are orphans. So rebuild the store and the database together.
+
+    On a cluster that holds a signed-in agent sandbox or stored data, the
+    rebuild needs the owner's yes before it starts, as each deletion of data
+    does. An agent or a person then runs it, with the access that the
+    environment gives, and a second one checks that no actor state is left. On a
+    throwaway local cluster no yes is needed.
+
+    In the commands, `<environment>` is the environment of the cluster, and
+    `<context>` is its `kubeContext` in
+    `infra/environments/<environment>/environment.yaml`. Run each node command
+    as root on each node of `kubectl --context <context> get nodes`. On the local
+    cluster, run it as `docker exec <node> <command>`.
+
+    1. Delete each worker pod and the actor state.
+
+       First see that no marked agent sandbox runs. No command here shows the
+       mark, so treat each agent sandbox as a marked one. Run
+       `ls -A /var/lib/ate/actors` on each node. If a list is not empty, an agent
+       sandbox can run there, and the rebuild needs the yes above.
+
+       Then delete the worker pools:
+       `kubectl --context <context> delete workerpools.ate.dev --all --all-namespaces`.
+       Make sure that
+       `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
+       shows no pod.
+
+       Then run this on each node:
+       `find /var/lib/ate/actors /var/lib/ate/snapshots -xdev -mindepth 1 -delete`.
+       The second one runs `ls -A /var/lib/ate/actors /var/lib/ate/snapshots` on
+       each node and checks that each list is empty.
+
+    2. In `infra/environments/<environment>/values/platform-substrate.yaml`, set
+       `apiServer.bootstrapOwners` to the ServiceAccount of the setup pod, and
+       `store.substrateWrites` to `true`. List that file under `componentValues`
+       for `kore-agent-substrate` in the `environment.yaml` of the environment.
+    3. Delete the database and the store with their data:
+       `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store`
+       and then
+       `kubectl --context <context> --namespace ate-system delete persistentvolumeclaim data-postgres-0 data-ate-golden-store-0`.
+    4. Run `kore platform up --env <environment>`. It makes an empty database and
+       an empty store. The start of the database makes the roles and the schema.
+    5. Make each atespace and its access policy again:
+       `kubectl ate create atespace <atespace> --context <context>` and
+       `kubectl ate create access-policy -a <atespace> -f <manifest> --context <context>`.
+       Git declares no atespace, access policy or actor template yet. Declare
+       each before the flag is on in an environment.
+    6. Make each actor template again, which starts its golden build:
+       `kubectl ate create actor-template -f <manifest> --context <context>`.
+    7. Check that an agent sandbox starts. Run
+       `kubectl ate create actor <name> --template <atespace>/<template> -a <atespace> --context <context>`
+       and then `kubectl ate resume actor <name> -a <atespace> --context <context>`.
+       After that, suspend and delete that actor.
+    8. Take the two values of step 2 out again, and run
+       `kore platform up --env <environment>`. The store is then closed, and the
+       list of owners is `kore-no-bootstrap-owner` again.
+
+    Until step 5 is complete, only the setup pod and the parts of Substrate in
+    item 14 have a right. The full run must test this rebuild.
+
+12. Kore installs no `ate-idp-server`: no workload, Service or network policy of
+    it. The configuration of `ate-api-server` keeps the issuer
+    `https://idp.ate-system.svc`, which names no server.
+
+13. The default of `apiServer.bootstrapOwners` is `kore-no-bootstrap-owner`,
+    which names nobody. `ate-api-server` makes each account in the list a global
+    owner while it is there. An environment names the ServiceAccount of the setup
+    pod only for the first setup or a rebuild. The next change takes it out.
+
+14. Some parts of Substrate have rights without a stored access policy.
+    `ate-api-server` gives a system role to a client by the identity in its
+    certificate, which names a ServiceAccount in `ate-system`. These are the
+    roles of release v1.1.0, from `cmd/ateapi/internal/authz/model.fga`:
+
+    - `controller`, for `ate-controller`: create, list, read, update, delete and
+      drain workers.
+    - `egress_gateway`, for `atenet-egress`: list actors. In each atespace, read
+      an actor and its egress policy, and mint an actor token and an actor
+      certificate.
+    - `ingress_router`, for `atenet-router`: list actors. In each atespace,
+      resume an actor.
+    - `atelet`, for `atelet`: read the egress policy of an actor in each
+      atespace.
+    - `api_server_sidecar`, for `ate-api-server` and its sidecar, which have one
+      identity: read an actor in each atespace.
+
+    `atelet` also makes some calls that no policy controls. It registers workers,
+    reports crashes and snapshot states, asks for a suspend, and mints actor
+    tokens and certificates. `ate-api-server` permits each of these calls only
+    from the `atelet` on the node of that worker or actor. Check this list at
+    each upgrade of Substrate.
+
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
 
@@ -93,3 +196,5 @@ The certificate signer chart came first. It edits one template, and its
   reads each difference.
 - A change of Kore that no longer fits the new files makes a spec fail.
 - To remove the component, a person removes the finalizer with one command.
+- A node drain evicts the one pod of the database and of the API server.
+  Agent Substrate does not work until each pod is ready again.
