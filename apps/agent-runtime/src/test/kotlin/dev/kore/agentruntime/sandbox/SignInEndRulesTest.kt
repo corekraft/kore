@@ -34,7 +34,7 @@ private class LoggedCluster(
 ) : SandboxCluster by inner {
     override fun delete(id: String) {
         done += "delete $id"
-        check(!deleteFails()) { "no delete" }
+        if (deleteFails()) throw SandboxActionFailed("no delete")
         inner.delete(id)
     }
 }
@@ -226,7 +226,7 @@ class SignInEndRulesTest {
 
         service.stop(service.started())
 
-        val fix = "No sign-out adapter is set. Ask the owner of agent-runtime to set one."
+        val fix = "No sign-out adapter is set. Set a SignInPort bean; until then, end the session"
         assertTrue(fix in output.out, output.out)
     }
 
@@ -391,6 +391,16 @@ class SignInEndRulesTest {
 
         val line = "The archive at the warning of the agent sandbox 7 is not confirmed: no answer"
         assertTrue(line in output.out, output.out)
+    }
+
+    @Test
+    fun `the sign-out with no adapter says what to set and what the owner does`() {
+        val refused = assertThrows(NoSignOutAdapter::class.java) { NoSignIn.signOut("7") }
+
+        assertEquals(
+            "No sign-out adapter is set. Set a SignInPort bean; until then, end the session in the account settings.",
+            refused.message,
+        )
     }
 
     @Test
