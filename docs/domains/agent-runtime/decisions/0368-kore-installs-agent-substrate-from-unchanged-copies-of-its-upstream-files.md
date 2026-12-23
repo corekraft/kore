@@ -177,6 +177,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     policy, actor template and actor that is there already. Do not do step 3
     again after step 6 started, because it deletes what the rebuild made.
 
+    Until a live spec has run these steps, do not run them on a shared cluster
+    without the yes of owner-main, and ask owner-main before you continue a run
+    that stopped.
+
     Until step 6 is complete, only the setup account and the parts of Substrate
     in item 14 have a right. The full run must test this rebuild.
 
