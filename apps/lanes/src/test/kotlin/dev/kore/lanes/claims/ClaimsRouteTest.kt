@@ -13,7 +13,9 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.ApplicationContext
 import org.springframework.context.annotation.Import
+import org.springframework.session.SessionRepository
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 
@@ -25,6 +27,9 @@ class ClaimsRouteTest {
 
     @Autowired
     private lateinit var authorizer: FakeAuthorizer
+
+    @Autowired
+    private lateinit var context: ApplicationContext
 
     private val token = "claims-route-token"
 
@@ -49,6 +54,11 @@ class ClaimsRouteTest {
         assertThat(first.statusCode()).isEqualTo(201)
         assertThat(repeat.statusCode()).isEqualTo(200)
         assertThat(repeat.body()).isEqualTo(first.body())
+    }
+
+    @Test
+    fun `starts with a database and no session store`() {
+        assertThat(context.getBeansOfType(SessionRepository::class.java)).isEmpty()
     }
 
     private fun send(key: String): HttpResponse<String> {

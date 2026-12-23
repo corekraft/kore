@@ -64,12 +64,12 @@ class ClaimsController(private val store: ClaimStore, private val gate: BearerGa
                     else -> error("An open never refuses with ${outcome.refusal.code}. Check the claim store.")
                 }
             }
-        } catch (refusal: IllegalArgumentException) {
+        } catch (reused: IdempotencyKeyReused) {
             refused(
                 HttpStatus.BAD_REQUEST,
                 ErrorBody(
                     code = "bad-request",
-                    message = refusal.message.orEmpty(),
+                    message = reused.message.orEmpty(),
                     next = "Send a new Idempotency-Key for a new request. To repeat a request, send its key with the leaf, sandbox and role of its first call.",
                 ),
             )

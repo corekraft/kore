@@ -9,6 +9,8 @@ import org.springframework.jdbc.core.RowMapper
 
 const val MAX_REQUEST_ID_LENGTH = 64
 
+class IdempotencyKeyReused(message: String) : IllegalArgumentException(message)
+
 class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) {
     fun open(leaf: Int, sandbox: String, role: Role, requestId: String): ClaimOutcome {
         requireFlagOn()
@@ -36,10 +38,12 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
     }
 
     private fun sameRequestOrThrow(stored: Claim, leaf: Int, sandbox: String, role: Role, requestId: String): ClaimOutcome.Done {
-        require(stored.leaf == leaf && stored.sandbox == sandbox && stored.role == role) {
-            "Request ID $requestId already opened claim ${stored.key} for leaf ${stored.leaf}, sandbox ${stored.sandbox} " +
-                "and role ${stored.role.wire}. This open asks for leaf $leaf, sandbox $sandbox and role ${role.wire}. " +
-                "Send a new request ID for a new open."
+        if (stored.leaf != leaf || stored.sandbox != sandbox || stored.role != role) {
+            throw IdempotencyKeyReused(
+                "Idempotency-Key $requestId already opened claim ${stored.key} for leaf ${stored.leaf}, sandbox ${stored.sandbox} " +
+                    "and role ${stored.role.wire}. This call asks for leaf $leaf, sandbox $sandbox and role ${role.wire}. " +
+                    "Send a new Idempotency-Key for a new request."
+            )
         }
         return ClaimOutcome.Done(stored)
     }

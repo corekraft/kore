@@ -17,7 +17,7 @@ The command exits 0 when every test passes. Later tickets use this command.
 The service follows the decision [Run the BFF on the JVM with the Java agent and a build-time AOT cache](../../docs/domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md) and the Undercurrent service in `apps/undercurrent/bff`:
 
 - Kotlin 2.4 on the JVM, built with Gradle 9.9.3 through the Gradle wrapper.
-- Spring Boot 4.1 for the web routes, actuator and security. The database is not connected yet, so the datasource auto-configuration is excluded in `application.yaml`.
+- Spring Boot 4.1 for the web routes, actuator and security. Spring Boot's datasource and session auto-configuration are excluded in `application.yaml`. The service builds its own data source only when the setting `lanes.database.url` is set; see [Database](#database).
 - Tests use JUnit 5 and AssertJ from `spring-boot-starter-test`, and start the app on a random port.
 
 ## Routes
@@ -26,6 +26,19 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 |---|---|---|---|
 | GET | `/health` | none | 200 with the body `{"status":"ok"}` |
 | GET | `/probe/read` | bearer token with the scope `read` | 200 with the body `{"status":"ok"}`; 401 with the code `unauthorized` when the token is missing or unknown; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-claims` is off |
+| POST | `/claims` | bearer token with the scope `make-claim`, and the header `Idempotency-Key` | 201 with the claim for a new key; 200 with the same claim for a repeat of a key; 409 with the code `leaf-already-claimed`; 400 with the code `bad-request` when the header is missing, blank or longer than 64 characters, or the key opened a claim for another leaf, sandbox or role; 404 while the flag `lanes-claims` is off, and when no database is set |
+
+## Database
+
+The claims routes and the claim store need a PostgreSQL database. Set these settings to turn them on:
+
+- `lanes.database.url`: the JDBC URL. Without it the service starts with no claim store, and `POST /claims` answers 404.
+- `lanes.database.username`: the database user.
+- `lanes.database.password`: the password, which the chart passes from the secrets store as the environment variable `LANES_DATABASE_PASSWORD`. Never write it into git.
+
+At start-up the service runs the migrations in `db/migration`, which the build copies from `migrations/`.
+
+The `Idempotency-Key` header is the request ID of the claim store. The caller sends a new key for each new request and the same key on each retry of that request. A key is kept only with the claim it opened, so a retry of a key whose claim has ended returns that claim. A new key opens a new claim, except that the same sandbox and role that already hold the open claim on the leaf get that claim back with 200.
 
 ## GitHub credential
 
@@ -36,7 +49,7 @@ The service reads the credential `lanes-github` at start-up. The chart injects i
 
 While the flag `lanes-claims` is off, the service answers from the fake GitHub port and reads no credential. The port is chosen on the first call made while the flag is on: the real GitHub adapter when the credential is present, otherwise a port that refuses every GitHub call with the code `credential-absent`. The refusal names the reference `lanes-github` and the variable, and holds no value. The choice holds until the service restarts. A missing credential also writes one log line with the same names. A configured file that cannot be read stops the start-up.
 
-Every other route is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
+Every route that the security configuration does not permit is denied. The routes `/admissions/*`, `/weights/*` and `/claims` are permitted there and check their own bearer token and scope. The route `/probe/read` is a placeholder that the claims routes replace.
 
 ## Layout
 

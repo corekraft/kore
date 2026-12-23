@@ -97,7 +97,7 @@ class ClaimsControllerTest {
     @Test
     fun `answers 400 and passes on the store's message when the key opened a claim for another leaf`() {
         val store = mock(ClaimStore::class.java)
-        doThrow(IllegalArgumentException("Request ID key-1 already opened claim c-1 for leaf 12.")).`when`(store)
+        doThrow(IdempotencyKeyReused("Idempotency-Key key-1 already opened claim c-1 for leaf 12.")).`when`(store)
             .open(11, "sbx-1", Role.WORKER, "key-1")
 
         val answer = controller(store, admitted()).make("Bearer t", "key-1", body)
