@@ -53,7 +53,10 @@ private fun claims(
         .apply { notBefore?.let { notBeforeTime(Date.from(it)) } }
         .build()
 
-private fun signedWith(key: RSAKey, claims: JWTClaimsSet): String {
+private fun signedWith(
+    key: RSAKey,
+    claims: JWTClaimsSet,
+): String {
     val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build()
     return SignedJWT(header, claims).apply { sign(RSASSASigner(key)) }.serialize()
 }
