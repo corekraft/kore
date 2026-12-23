@@ -159,6 +159,9 @@ on a volume that stays when the service stops. A record holds no token. A
 database or a Kubernetes object needs one more thing to run or one more right.
 The limit: only one instance of the service can use the directory.
 
+A record file that the service cannot read stops no end of another agent
+sandbox. The service tells the owner of that file.
+
 ## The mark for sign-in
 
 A suspend writes the memory of an agent sandbox to a snapshot. A snapshot of a

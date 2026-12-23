@@ -168,6 +168,26 @@ class SubstrateRestartTest {
         assertEquals(SandboxState.ARCHIVING, service.list("factory").single().state)
     }
 
+    @Test
+    fun `a record file that cannot be read stops no other end, and every caller is told of it once`() {
+        val service = started()
+        service.start(request())
+        Files.writeString(directory.resolve("bad.json"), "not a record")
+        clock.now = clock.now.plusSeconds(2 * 3600)
+
+        repeat(2) { ExpirySweeper(service, settings, clock).sweep() }
+
+        assertEquals(SandboxState.ARCHIVING, service.list("factory").single().state)
+        assertEquals(
+            listOf(
+                "The service cannot read the record of the agent sandbox bad, so it does not end it. " +
+                    "End its session in the account settings. Then restore bad.json in the directory of " +
+                    "agent-runtime.substrate.records, or delete it and its actor with kubectl-ate.",
+            ),
+            service.notices("factory") { _, _ -> false }.map { it.message },
+        )
+    }
+
     private fun repeatWithAnotherMarkIsRefused(cutAt: String, first: Boolean) {
         fault = { if (it == cutAt) throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = first)) }

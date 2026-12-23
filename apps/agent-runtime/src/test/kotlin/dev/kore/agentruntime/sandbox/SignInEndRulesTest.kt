@@ -335,7 +335,7 @@ class SignInEndRulesTest {
         service.started()
         service.stateAt(24)
         deleteFails = true
-        assertThrows(IllegalStateException::class.java) { service.stateAt(168) }
+        assertEquals(SandboxState.ARCHIVING, service.stateAt(168))
         assertTrue(service.told().none { "no archive" in it }, service.told().toString())
         deleteFails = false
 

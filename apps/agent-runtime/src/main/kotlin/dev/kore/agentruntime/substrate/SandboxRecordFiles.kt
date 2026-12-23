@@ -22,8 +22,11 @@ class SandboxRecordFiles(private val directory: Path) {
     fun get(id: String): SandboxRecord? = fileOf(id)?.takeIf { Files.exists(it) }?.let(::read)
 
     @Synchronized
-    fun all(): List<SandboxRecord> =
-        io(directory) { Files.newDirectoryStream(directory, "*$SUFFIX").use { it.toList() } }.map(::read)
+    fun all(): List<SandboxRecord> = files().mapNotNull(::readable)
+
+    @Synchronized
+    fun unreadable(): List<String> =
+        files().filter { readable(it) == null }.map { it.fileName.toString().removeSuffix(SUFFIX) }
 
     @Synchronized
     fun put(record: SandboxRecord) {
@@ -41,12 +44,24 @@ class SandboxRecordFiles(private val directory: Path) {
         get(id)?.let(change)?.also(::put)
 
     @Synchronized
+    fun write(id: String, next: (SandboxRecord?) -> SandboxRecord) = put(next(get(id)))
+
+    @Synchronized
     fun remove(id: String) {
         val file = fileOf(id) ?: return
         io(file) { Files.deleteIfExists(file) }
     }
 
     private fun fileOf(id: String): Path? = id.takeIf { FILE_ID.matches(it) }?.let { directory.resolve("$it$SUFFIX") }
+
+    private fun files(): List<Path> =
+        io(directory) { Files.newDirectoryStream(directory, "*$SUFFIX").use { it.toList() } }
+
+    private fun readable(file: Path): SandboxRecord? = try {
+        read(file)
+    } catch (_: SubstrateFailed) {
+        null
+    }
 
     private fun read(file: Path): SandboxRecord =
         try {

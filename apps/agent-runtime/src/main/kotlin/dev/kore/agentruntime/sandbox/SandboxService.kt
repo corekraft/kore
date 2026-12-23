@@ -56,6 +56,7 @@ class SandboxService(
     private val archivedEarly = ConcurrentHashMap<String, ArchiveResult.Confirmed>()
     private val signedOut = ConcurrentHashMap.newKeySet<String>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
+    private val toldUnreadable = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
 
@@ -294,7 +295,17 @@ class SandboxService(
 
     fun notices(suborg: String, canSee: (holder: String?, sandboxId: String) -> Boolean = { _, _ -> true }): List<Notice> {
         val holders = (cluster.list(suborg) + kept.values).associate { it.spec.id to it.holder }
-        return notices.of(suborg).filter { canSee(holders[it.sandboxId], it.sandboxId) }
+        val unreadable = cluster.unreadable().toSet()
+        return notices.of(suborg).filter { it.sandboxId in unreadable || canSee(holders[it.sandboxId], it.sandboxId) }
+    }
+
+    internal fun tellUnreadable(suborgs: Collection<String>) {
+        cluster.unreadable().filter(toldUnreadable::add).forEach { id ->
+            val message = "The service cannot read the record of the agent sandbox $id, so it does not end it. " +
+                "End its session in the account settings. Then restore $id.json in the directory of " +
+                "agent-runtime.substrate.records, or delete it and its actor with kubectl-ate."
+            suborgs.forEach { notices.tell(it, id, message) }
+        }
     }
 
     internal fun archiveAtWarning(id: String) = locked(sandboxLocks, id) {

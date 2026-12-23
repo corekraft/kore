@@ -8,6 +8,7 @@ import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
+import kotlin.concurrent.thread
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -49,14 +50,31 @@ class SandboxRecordFilesTest {
     }
 
     @Test
-    fun `a file that is not a record stops the list, and names the file and the next step`() {
+    fun `a file that is not a record does not stop the list, and is named as unreadable`() {
         val files = SandboxRecordFiles(directory)
         files.put(record)
         Files.writeString(directory.resolve("8.json"), "not a record")
 
-        val refused = assertThrows(SubstrateFailed::class.java) { files.all() }
-
+        assertEquals(listOf(record), files.all())
+        assertEquals(listOf("8"), files.unreadable())
+        val refused = assertThrows(SubstrateFailed::class.java) { files.get("8") }
         val named = "${directory.resolve("8.json")} is not a record of an agent sandbox. Restore the file"
         assertTrue(named in refused.message.orEmpty(), refused.message)
+    }
+
+    @Test
+    fun `a change to a record waits while a new record of that id is written, and is not lost`() {
+        val files = SandboxRecordFiles(directory)
+        files.put(record.copy(state = SandboxState.HELD))
+        lateinit var stop: Thread
+
+        files.write("7") { before ->
+            stop = thread { files.update("7") { it.copy(state = SandboxState.ARCHIVING) } }
+            stop.join(200)
+            checkNotNull(before)
+        }
+        stop.join()
+
+        assertEquals(SandboxState.ARCHIVING, files.get("7")?.state)
     }
 }

@@ -83,12 +83,13 @@ class SubstrateSandboxCluster(
         val name = actorOf(spec.id)
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
-        val before = records.get(spec.id)
-        if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
-        if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
         val unfinished = record.copy(spec = record.spec.copy(requestKey = null))
-        records.put(unfinished)
+        records.write(spec.id) { before ->
+            if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
+            if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
+            unfinished
+        }
         var ours = false
         try {
             ours = actor(spec.id) == null
@@ -143,6 +144,8 @@ class SubstrateSandboxCluster(
             .toSet()
         return records.all().filter { it.spec.suborg == suborg && actorOf(it.spec.id) in present }
     }
+
+    override fun unreadable(): List<String> = records.unreadable()
 
     override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord =
         records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)

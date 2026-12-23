@@ -12,9 +12,11 @@ class ExpirySweeper(
     private val log = LoggerFactory.getLogger(ExpirySweeper::class.java)
     private val rules = EndRules(settings.expiry)
 
-    fun sweep(): List<ArchiveNotConfirmed> = (settings.quotas.keys + service.startedSuborgs())
-        .flatMap { service.records(it) }
-        .mapNotNull { sweep(it) }
+    fun sweep(): List<ArchiveNotConfirmed> {
+        val suborgs = settings.quotas.keys + service.startedSuborgs()
+        service.tellUnreadable(suborgs)
+        return suborgs.flatMap { service.records(it) }.mapNotNull { sweep(it) }
+    }
 
     private fun mustStop(record: SandboxRecord): Boolean = when (record.state) {
         SandboxState.HELD -> service.runEnded(record.spec.id)
@@ -38,8 +40,8 @@ class ExpirySweeper(
         null
     } catch (unconfirmed: ArchiveNotConfirmed) {
         unconfirmed
-    } catch (unrevoked: WorkerNotRevoked) {
-        log.warn("{}", unrevoked.message, unrevoked)
+    } catch (failed: RuntimeException) {
+        log.warn("The sweep tries the agent sandbox {} again: {}", record.spec.id, failed.message, failed)
         null
     }
 }
