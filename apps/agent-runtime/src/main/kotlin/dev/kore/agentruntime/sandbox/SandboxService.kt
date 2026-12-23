@@ -57,6 +57,7 @@ class SandboxService(
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
     private val signedOut = ConcurrentHashMap.newKeySet<String>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
+    private val signInUnchecked = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
     private val noArchive = archive === NoArchiveAdapter
@@ -389,13 +390,16 @@ class SandboxService(
         locked(sandboxLocks, id) {
             val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return@locked false
             val fault = cluster.fault(id) ?: return@locked false
-            if (neverRan(record)) {
+            val signIn = if (record.unfinished) signInMade(id) else true
+            if (signIn == false) {
                 drop(record)
                 return@locked true
             }
-            when (fault) {
-                ActorFault.SUSPENDED -> alarm(record)
-                ActorFault.CRASHED -> tell(record, NoticeKind.CrashedAndDeleted)
+            if (signIn == true) {
+                when (fault) {
+                    ActorFault.SUSPENDED -> alarm(record)
+                    ActorFault.CRASHED -> tell(record, NoticeKind.CrashedAndDeleted)
+                }
             }
             try {
                 endAtOnce(merged(record))
@@ -414,16 +418,22 @@ class SandboxService(
 
     private fun refuseFaulted(id: String) {
         val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return
+        val faulted = cluster.fault(id) != null
         if (record.unfinished) {
             throw SandboxActionUnavailable(
-                "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the start " +
-                    "again with its Idempotency-Key, or stop it.",
+                if (faulted) {
+                    "blocked: the start of the agent sandbox $id did not finish and it does not run, so it runs " +
+                        "nothing. The service deletes it at the next sweep; then start a new one with a new key."
+                } else {
+                    "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the " +
+                        "start again with its Idempotency-Key, or stop it."
+                },
             )
         }
-        if (cluster.fault(id) != null) {
+        if (faulted) {
             throw SandboxActionUnavailable(
                 "blocked: the agent sandbox $id crashed or was suspended, so it runs nothing. The service deletes " +
-                    "it at the next sweep; then start a new one.",
+                    "it at the next sweep; then start a new one with a new key.",
             )
         }
     }
@@ -571,7 +581,7 @@ class SandboxService(
         if (record.spec.signIn) {
             val spec = record.spec
             val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
-            history.ending(PendingEnd(ended, spec.requestKey, lastEnd))
+            history.ending(PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked))
         }
         cluster.delete(id)
         history.finishEnd(id)
@@ -587,23 +597,26 @@ class SandboxService(
 
     private fun signOut(record: SandboxRecord) {
         val id = record.spec.id
-        val signedIn = mayHaveSignedIn(id)
+        val signIn = signInMade(id)
         try {
             signIns.signOut(id)
             signedOut += id
-            if (signedIn) {
+            if (signIn != false) {
                 tell(record, NoticeKind.SignedOut)
             }
         } catch (failed: RuntimeException) {
             val cause = if (failed is NoSignOutAdapter) failed.message else failed.javaClass.simpleName
             log.warn("The sign-out of the agent sandbox {} failed: {}", id, cause)
+            if (signIn == null) signInUnchecked += id
             if (signOutFailed.add(id)) {
-                tell(record, NoticeKind.SignOutFailed)
+                tell(record, if (signIn == null) NoticeKind.SignInUnchecked else NoticeKind.SignOutFailed)
             }
         }
     }
 
-    private fun mayHaveSignedIn(id: String): Boolean = try {
+    private fun mayHaveSignedIn(id: String): Boolean = signInMade(id) != false
+
+    private fun signInMade(id: String): Boolean? = try {
         val seen = history.hadSignIn(id) || signIns.hasSignedIn(id)
         if (seen) history.sawSignIn(id)
         seen
@@ -613,7 +626,7 @@ class SandboxService(
             id,
             unknown.javaClass.simpleName,
         )
-        true
+        null
     }
 
     private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =

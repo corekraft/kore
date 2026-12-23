@@ -39,15 +39,26 @@ sealed interface NoticeKind {
             "Only its archive from before that end is confirmed."
     }
 
-    data class DeletedUnarchived(val resultsRead: Boolean, val signedOut: Boolean) : NoticeKind {
+    data object SignInUnchecked : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The service could not check for a sign-in in the agent sandbox $sandboxId. If you signed in there, " +
+                "end its session in the account settings."
+    }
+
+    data class DeletedUnarchived(
+        val resultsRead: Boolean,
+        val signedOut: Boolean,
+        val unchecked: Boolean = false,
+    ) : NoticeKind {
         override fun message(sandboxId: String) = listOfNotNull(
             "The agent sandbox $sandboxId is deleted.",
             "No archive of it exists, because no archive adapter is set.",
             "The last results were not read.".takeUnless { resultsRead },
-            if (signedOut) {
-                "End its session in the account settings."
-            } else {
-                "Its sign-out failed. End its session in the account settings now."
+            when {
+                signedOut -> "End its session in the account settings."
+                unchecked -> "The service could not check for a sign-in there. If you signed in, end its session " +
+                    "in the account settings."
+                else -> "Its sign-out failed. End its session in the account settings now."
             },
         ).joinToString(" ")
     }
@@ -113,7 +124,7 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun finishEnd(id: String) {
         val end = history.pending[id] ?: return
         val suborg = end.ended.suborg
-        end.lastEnd?.let { tell(suborg, id, it.kind(end.ended.signedOut)) }
+        end.lastEnd?.let { tell(suborg, id, it.kind(end.ended.signedOut, end.unchecked)) }
         keep(
             history.copy(
                 ended = history.ended + end.ended,

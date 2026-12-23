@@ -13,14 +13,19 @@ data class EndedSandbox(
     val signedOut: Boolean,
 )
 
-enum class LastEnd(val kind: (signedOut: Boolean) -> NoticeKind) {
-    NO_ARCHIVE({ NoticeKind.DeletedWithNoArchive }),
-    EARLY_ARCHIVE({ NoticeKind.DeletedWithEarlyArchive }),
-    NO_ADAPTER({ NoticeKind.DeletedUnarchived(resultsRead = true, signedOut = it) }),
-    NO_ADAPTER_UNREAD({ NoticeKind.DeletedUnarchived(resultsRead = false, signedOut = it) }),
+enum class LastEnd(val kind: (signedOut: Boolean, unchecked: Boolean) -> NoticeKind) {
+    NO_ARCHIVE({ _, _ -> NoticeKind.DeletedWithNoArchive }),
+    EARLY_ARCHIVE({ _, _ -> NoticeKind.DeletedWithEarlyArchive }),
+    NO_ADAPTER({ signedOut, unchecked -> NoticeKind.DeletedUnarchived(true, signedOut, unchecked) }),
+    NO_ADAPTER_UNREAD({ signedOut, unchecked -> NoticeKind.DeletedUnarchived(false, signedOut, unchecked) }),
 }
 
-data class PendingEnd(val ended: EndedSandbox, val requestKey: String?, val lastEnd: LastEnd?)
+data class PendingEnd(
+    val ended: EndedSandbox,
+    val requestKey: String?,
+    val lastEnd: LastEnd?,
+    val unchecked: Boolean = false,
+)
 
 data class OpenRevoke(val suborg: String, val workerIdentityId: String, val endsAt: Instant)
 
