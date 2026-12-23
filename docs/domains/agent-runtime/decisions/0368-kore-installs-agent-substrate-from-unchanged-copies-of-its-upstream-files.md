@@ -208,8 +208,32 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
 13. The default of `apiServer.bootstrapOwners` is `kore-no-bootstrap-owner`,
     which names nobody. `ate-api-server` makes each account in the list a global
-    owner while it is there. An environment names the ServiceAccount of the setup
-    pod only for the first setup or a rebuild. The next change takes it out.
+    owner while it is there. An environment names the setup account only for a
+    first setup, a rebuild or a new sandbox image. The next change takes it out.
+
+    A change of the sandbox image has these steps, in this order:
+
+    1. Make one pull request that names the setup account in
+       `apiServer.bootstrapOwners` and the new `sandbox.image` together, with
+       `setup.image`. Keep `agent-runtime.sandbox-api` off in it, because a spec
+       refuses the two together. owner-main says yes on its exact head.
+    2. Run `kore platform up --environment <environment>`. The setup Job makes
+       the template. It looks for actors immediately before, and it stops while
+       an actor is in the atespace.
+    3. Record the golden digest of the new template and verify it.
+    4. Take the account out in the next pull request on the same day, also when
+       the Job failed. Then run `kore platform up --environment <environment>`.
+    5. Make sure that Substrate refuses the account. Run
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`.
+       Then run
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 10m | kubectl ate get atespace agent-runtime --context <context> --token-file -`.
+       The command must fail with `PermissionDenied`. Then delete the
+       ServiceAccount.
+    6. Turn `agent-runtime.sandbox-api` on again only after step 5 succeeds. No
+       marked agent sandbox starts before that.
+
+    No live run has tried these steps. The record and the check of the golden
+    digest are not on `main` yet, so no change of the image runs before them.
 
 14. Some parts of Substrate have rights without a stored access policy.
     `ate-api-server` gives a system role to a client by the identity in its

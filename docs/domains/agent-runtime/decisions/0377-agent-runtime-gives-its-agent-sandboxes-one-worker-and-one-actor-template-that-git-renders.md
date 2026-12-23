@@ -64,8 +64,15 @@ who writes the template or who can use the atespace.
 
 - One agent sandbox runs at a time. A second sandbox needs a new decision.
 - A change of the image needs a golden build, and the sandbox must stop first.
-- Only the setup Job brings a later change of the image to Substrate. The
-  record of the Agent Substrate install lets an environment name the setup
-  account only for a first setup or a rebuild. A decision of owner-main must
-  say how a later change runs, before the flag is on in an environment.
+- Only the setup Job brings a later change of the image to Substrate. For each
+  change, the environment names the setup account for one day. Decision 13 of
+  the record of the Agent Substrate install gives the steps. Its conditions are:
+  - No actor is in the atespace, checked immediately before.
+  - One pull request names the account and the image together, with the yes of
+    owner-main on its exact head.
+  - The golden digest of the new template is in the record and verified.
+  - The next pull request takes the account out on the same day, also when the
+    Job failed.
+  - No marked sandbox starts before a check shows that Substrate refuses the
+    account.
 - Old templates stay, because the setup Job deletes none.
