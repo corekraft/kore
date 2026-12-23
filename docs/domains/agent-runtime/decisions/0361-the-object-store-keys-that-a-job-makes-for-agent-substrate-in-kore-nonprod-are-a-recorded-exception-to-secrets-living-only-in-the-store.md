@@ -40,7 +40,10 @@ Permit the keys of two identities in one Kubernetes Secret.
 
 ### Scope
 
-- kore-nonprod only.
+- kore-nonprod only, and the local proof cluster of the next marked sentence.
+- **Local proof cluster.** A later change can remove this: the exception also
+  covers the store key pairs of one throwaway proof cluster, under
+  [its limits](#the-local-proof-cluster).
 - Two identities: `substrate-writer` and `golden-digest-reader`. There is no
   shared administrator key.
 - No other key gains this exception.
@@ -171,6 +174,23 @@ The exception ends at the first of these events:
 - 2027-03-31. Only owner-main can renew the exception. Without a renewal, the
   agent runtime lane removes Agent Substrate from kore-nonprod and deletes the
   Secret before that date, with the approval of owner-main.
+
+### The local proof cluster
+
+Owner-main permits the store key pairs in the throwaway local cluster of a
+recorded proof. Each limit of
+[the local proof cluster of the signing keys](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-local-proof-cluster)
+applies. Where a run script makes the key pairs, it stands in the place of the
+Job. These limits apply also:
+
+- Each run makes new key pairs, from a random source.
+- The key pairs open only the store inside that cluster.
+- No person or program prints a key.
+- No file in git, and no file outside the state of the cluster, holds a key.
+- The key pairs end with the cluster.
+
+In the run of 2026-12-23, a run script makes the key pairs in three Secrets:
+`ate-system/s3-server`, `ate-system/s3-writer` and `proof-digest/s3-reader`.
 
 ## Consequences
 
