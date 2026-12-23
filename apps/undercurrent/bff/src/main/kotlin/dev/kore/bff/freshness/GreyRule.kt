@@ -11,7 +11,7 @@ enum class ReportedState {
     BAD,
 }
 
-enum class Verdict {
+enum class SubjectColour {
     GREEN,
     RED,
     GREY,
@@ -39,17 +39,17 @@ object PromisedReports {
 }
 
 object GreyRule {
-    fun verdict(
+    fun colourOf(
         kind: SubjectKind,
         reports: List<Report>,
         now: Instant,
-    ): Verdict {
+    ): SubjectColour {
         val promised = PromisedReports.of(kind)
         val (fresh, late) = reports.partition { isFresh(it, now, promised) }
         return when {
-            fresh.any { it.state == ReportedState.BAD } -> Verdict.RED
-            late.isNotEmpty() || fresh.isEmpty() -> Verdict.GREY
-            else -> Verdict.GREEN
+            fresh.any { it.state == ReportedState.BAD } -> SubjectColour.RED
+            late.isNotEmpty() || fresh.isEmpty() -> SubjectColour.GREY
+            else -> SubjectColour.GREEN
         }
     }
 
