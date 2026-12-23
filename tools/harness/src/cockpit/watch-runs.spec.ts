@@ -3,10 +3,14 @@ import { answerOf, listingsOf, liveRunsOf, type Run } from "./watch-runs.js";
 
 const FACTORY = "cockpit-factory-post.yml";
 const LANE = "cockpit-lane-post.yml";
-const run = (databaseId: number, status: string): Run => ({
+const run = (
+  databaseId: number,
+  status: string,
+  conclusion = status === "completed" ? "success" : "",
+): Run => ({
   databaseId,
   status,
-  conclusion: status === "completed" ? "success" : "",
+  conclusion,
   url: `https://github.com/corekraft/kore/actions/runs/${databaseId}`,
 });
 
@@ -42,7 +46,11 @@ function fake(options: {
 
 const ACCEPTED = (answer: string) => ({
   code: 0,
-  stdout: `The ingest API answered with status ${answer}.\n`,
+  stdout: [
+    'echo "The ingest API answered with status $status."',
+    `The ingest API answered with status ${answer}.`,
+    "",
+  ].join("\n"),
   stderr: "",
 });
 
@@ -130,6 +138,18 @@ describe("the ingest answer of a finished run", () => {
     expect(reader.sleeps()).toBe(60);
     expect(reader.stderr.join("")).toContain(
       `The ${LANE} run did not finish in 10 minutes.`,
+    );
+  });
+
+  it("says that a finished run has no answer line, with its conclusion, and goes on", async () => {
+    const reader = fake({
+      snapshots: [[run(6, "completed", "failure")]],
+      log: { code: 0, stdout: "Set up job\n", stderr: "" },
+    });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.stderr.join("")).toContain(
+      "run https://github.com/corekraft/kore/actions/runs/6 has no ingest answer; its conclusion is failure. Read the failed steps with gh run view 6 --log-failed.",
     );
   });
 

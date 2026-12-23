@@ -36,7 +36,7 @@ async function runsOf(
   ]);
   return run.code === 0
     ? (JSON.parse(run.stdout) as Run[])
-    : `gh could not list the runs of ${workflow}: ${run.stderr.trim()}. Run \`gh auth status\`. The post is tried again at its next turn.`;
+    : `gh could not list the runs of ${workflow}: ${run.stderr.trim()}. Run \`gh auth status\`.`;
 }
 
 export async function listingsOf(
@@ -47,7 +47,7 @@ export async function listingsOf(
   for (const workflow of workflows) {
     const runs = await runsOf(runner, workflow);
     if (typeof runs === "string") {
-      return runs;
+      return `${runs} The post is tried again at its next turn.`;
     }
     listed[workflow] = runs;
   }
@@ -107,10 +107,16 @@ export async function answerOf(
     );
     return undefined;
   }
-  const answer = /The ingest API answered with status (\S+?)\./.exec(
+  const answer = /The ingest API answered with status (\d{3}|none)\./.exec(
     log.stdout,
   )?.[1];
-  if (answer === undefined || answer === "202") {
+  if (answer === undefined) {
+    input.stderr(
+      `The run ${run.url} has no ingest answer; its conclusion is ${run.conclusion}. Read the failed steps with gh run view ${run.databaseId} --log-failed. The watch goes on.\n`,
+    );
+    return undefined;
+  }
+  if (answer === "202") {
     return undefined;
   }
   input.stderr(
