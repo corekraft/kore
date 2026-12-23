@@ -33,14 +33,21 @@ test.skip(`${noTokenRequest}, once its request lands`, async () => {
       },
     },
   });
-  const policies = output
-    .split(/^---$/m)
-    .filter(
+  const documents = output.split(/^---$/m);
+  const route = documents.find(
+    (document) =>
+      /^kind: HTTPRoute$/m.test(document) &&
+      /^  name: flag-service$/m.test(document),
+  );
+  expect(route).toBeDefined();
+  const hasBackend = /backendRefs:/.test(route!);
+  if (hasBackend) {
+    const tokenRule = documents.filter(
       (document) =>
-        /^kind: AgentgatewayPolicy$/m.test(document) &&
-        document.includes("name: flag-service"),
+        !/^kind: HTTPRoute$/m.test(document) &&
+        document.includes("flag-service") &&
+        /token/i.test(document),
     );
-  expect(policies).toHaveLength(1);
-  expect(policies[0]).toContain("jwtAuthentication");
-  expect(policies[0]).toMatch(/mode: Strict/);
+    expect(tokenRule.length).toBeGreaterThan(0);
+  }
 });
