@@ -12,6 +12,7 @@ class LanesPagesControllerTest {
         catalog,
         { true },
         LineDrawing(FakeRequestSource(), Clock.systemUTC()),
+        ProductPageDrawing(FakeRequestSource(), NoTimeline, LineDrawing(FakeRequestSource(), Clock.systemUTC())),
     )
 
     @Test

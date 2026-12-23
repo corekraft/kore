@@ -21,6 +21,7 @@ class LanesPagesController(
     private val catalog: ProductCatalog,
     private val flags: FlagSource,
     private val lines: LineDrawing,
+    private val productPage: ProductPageDrawing,
 ) {
     @GetMapping("/lanes")
     fun index(principal: Principal?): ResponseEntity<*> {
@@ -32,7 +33,7 @@ class LanesPagesController(
             "<li><a href=\"/lanes/${UriUtils.encodePathSegment(product, StandardCharsets.UTF_8)}\">" +
                 "${HtmlUtils.htmlEscape(product)}</a>${drawn.getValue(product)}</li>"
         }
-        return page("Lanes", items)
+        return page("Lanes", "<ul>${items.joinToString("")}</ul>")
     }
 
     @GetMapping("/lanes/{product}")
@@ -48,15 +49,15 @@ class LanesPagesController(
                 ),
             )
         }
-        return page("Lanes: ${HtmlUtils.htmlEscape(product)}", emptyList())
+        return page("Lanes: ${HtmlUtils.htmlEscape(product)}", productPage.render(product))
     }
 
     private fun signInRedirect(): ResponseEntity<Any> =
         ResponseEntity.status(HttpStatus.FOUND).location(URI.create(SecurityConfiguration.SIGN_IN_PATH)).build()
 
-    private fun page(title: String, items: List<String>): ResponseEntity<String> {
+    private fun page(title: String, content: String): ResponseEntity<String> {
         val body = "<!doctype html><html><head><title>$title</title></head>" +
-            "<body><h1>$title</h1><ul>${items.joinToString("")}</ul></body></html>"
+            "<body><h1>$title</h1>$content</body></html>"
         return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(body)
     }
 

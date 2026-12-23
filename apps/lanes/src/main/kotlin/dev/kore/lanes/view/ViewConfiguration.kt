@@ -19,4 +19,11 @@ class ViewConfiguration {
 
     @Bean
     fun lineDrawing(source: RequestSource, clock: Clock): LineDrawing = LineDrawing(source, clock)
+
+    @Bean
+    fun timelineSource(): TimelineSource = NoTimeline
+
+    @Bean
+    fun productPageDrawing(source: RequestSource, timeline: TimelineSource, lines: LineDrawing): ProductPageDrawing =
+        ProductPageDrawing(source, timeline, lines)
 }
