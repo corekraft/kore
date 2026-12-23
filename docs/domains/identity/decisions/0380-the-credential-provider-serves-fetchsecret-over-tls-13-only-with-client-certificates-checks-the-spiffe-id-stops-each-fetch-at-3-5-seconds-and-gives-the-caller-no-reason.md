@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0372: The credential provider serves FetchSecret over TLS 1.3 only, requires a client certificate that names the client SPIFFE ID, stops each fetch at 3.5 seconds, and gives the caller no reason
+# ADR 0380: The credential provider serves FetchSecret over TLS 1.3 only, requires a client certificate that names the client SPIFFE ID, stops each fetch at 3.5 seconds, and gives the caller no reason
 
 Source: [feat(identity): the credential provider serves FetchSecret over mutual TLS, off by default](https://github.com/corekraft/kore/pull/8509)
 
