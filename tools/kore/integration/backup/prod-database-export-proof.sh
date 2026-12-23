@@ -36,7 +36,8 @@ names=$(docker ps -a --format '{{.Names}}') || { echo "STOP: docker ps failed. N
 while read -r left; do
   echo "WARNING: another copy is still present: $left. It was not stopped. Next: remove it by hand once its run has ended."
 done < <(grep -E '^kore-restore-proof(-[0-9]+)?$' <<< "$names" | grep -vx "$COPY" || true)
-docker pull -q "$IMG17" >/dev/null && docker pull -q "$IMG18" >/dev/null
+docker pull -q "$IMG17" >/dev/null || { echo "STOP: the pinned image $IMG17 cannot be pulled. Next: check the network and the registry, then run again."; exit 1; }
+docker pull -q "$IMG18" >/dev/null || { echo "STOP: the pinned image $IMG18 cannot be pulled. Next: check the network and the registry, then run again."; exit 1; }
 echo "check passed"
 [ "$MODE" = run ] || exit 0
 
@@ -78,8 +79,10 @@ prove() {
   encoding=$(prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -c "SHOW server_encoding")
   [ "$encoding" = UTF8 ] || { echo "STOP: the encoding of the prod database is not UTF8. Next: have the database owner convert it to UTF8, then run again. Nothing was exported."; exit 1; }
   prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.before"
-  if ! kore data export --environment prod --namespace "$ns" --json > "$OUT/$tag.export.json" 2>/dev/null; then
-    echo "STOP: export failed. Its error text is not kept, because it can quote dump data. Next: check that each database cluster in namespace $ns has a primary and the retain policy, fix the cause, then run again."; exit 1
+  local rc=0
+  kore data export --environment prod --namespace "$ns" --json > "$OUT/$tag.export.json" 2>/dev/null || rc=$?
+  if [ "$rc" != 0 ]; then
+    echo "STOP: export of namespace $ns failed with exit status $rc. Its error text is not kept, because it can quote dump data. Next: read the cluster and volume lists printed at the start. Each database cluster needs a primary and the retain policy, and no retained volume may sit outside a cluster. Fix it, then run again."; exit 1
   fi
   prod_exec "$ns" "$cluster" psql -d app -At -v ON_ERROR_STOP=1 -f - < "$OUT/counts.sql" > "$OUT/$tag.after"
   prod_exec "$ns" "$cluster" pg_dump -d app --schema-only | schema_digest > "$OUT/$tag.schema.prod"

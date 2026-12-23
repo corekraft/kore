@@ -689,10 +689,6 @@ run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
 description = "Run the sign-in test user sweeper spec that spawns the sweeper script under stub commands. It starts a process, so it belongs to the integration tier, not the unit tier"
 run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-sweeper-run.spec.ts"
 
-[tasks.test-integration-prod-database-export-proof]
-description = "Run the proof of the prod database export under made-up databases on PostgreSQL 17 and 18, in throwaway containers: the same schema and non-ASCII rows pass, a missing index stops with the number of different lines, a copy with no encoding stops on PostgreSQL 18, and a prod database that is not UTF8 stops before the export. It reads no cluster and needs Docker"
-run = "KORE_CHECK_PROD_DATABASE_EXPORT_PROOF=1 npm --prefix tools/kore run test:integration -- integration/backup/prod-database-export-proof.docker.spec.ts"
-
 [tasks.epyc-lint]
 description = "Lint the kore-epyc playbook epyc.yaml in infra/hosts/vps with ansible-lint --strict. Touches no host"
 dir = "infra/hosts/vps"
