@@ -60,7 +60,7 @@ class ResultCheck(private val limits: ResultLimits = ResultLimits()) {
     }
 
     private fun staysInTheTree(path: String): Boolean =
-        path.none { it.isISOControl() } &&
+        path.all { it in PRINTABLE_ASCII } &&
             path.split('/').none { it in NO_NAMES || it.equals(".git", ignoreCase = true) }
 
     private fun isTooLarge(
@@ -74,5 +74,6 @@ class ResultCheck(private val limits: ResultLimits = ResultLimits()) {
     private companion object {
         val FILE_MODES = setOf("100644", "100755")
         val NO_NAMES = setOf("", ".", "..")
+        val PRINTABLE_ASCII = ' '..'~'
     }
 }

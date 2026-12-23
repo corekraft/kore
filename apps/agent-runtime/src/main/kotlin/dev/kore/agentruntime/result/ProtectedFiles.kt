@@ -21,7 +21,7 @@ internal object ProtectedFiles {
         )
     private val namePrefixes = listOf(".env.", ".trufflehog-exclude", ".lintstagedrc", ".commitlintrc")
     private val hookConfiguration = Regex("""(lint-staged|commitlint)\.config\.[cm]?[jt]s""")
-    private val miseConfiguration = Regex("""\.?mise(rc)?(\.[a-z0-9_-]+)*\.toml""")
+    private val miseConfiguration = Regex("""\.?mise(rc)?(\.[a-z0-9_.-]*)?\.toml""")
 
     fun holds(path: String): Boolean {
         val lower = path.lowercase()
@@ -59,10 +59,10 @@ internal object ReaderFiles {
     private val checkFolders = setOf("ast-grep", "semgrep")
     private val checkConfigurations =
         listOf(
-            Regex("""(eslint|oxlint|prettier|vite)(\.[a-z0-9_-]+)*\.config\.[cm]?[jt]s"""),
-            Regex("""vitest(\.[a-z0-9_-]+)*\.(config|workspace)\.[cm]?[jt]s"""),
+            Regex("""(eslint|oxlint|prettier|vite)(\.[a-z0-9_.-]*)?\.config\.[cm]?[jt]s"""),
+            Regex("""vitest(\.[a-z0-9_.-]*)?\.(config|workspace)\.[cm]?[jt]s"""),
             Regex("""\.(eslintrc|oxlintrc|prettierrc)(\.[a-z]+)?"""),
-            Regex("""tsconfig(\.[a-z0-9_-]+)*\.json"""),
+            Regex("""tsconfig(\.[a-z0-9_.-]*)?\.json"""),
         )
 
     fun holds(path: String): Boolean {

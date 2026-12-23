@@ -8,7 +8,7 @@ internal object SecretForms {
             Regex("""gh[pousr]_[A-Za-z0-9]{36}"""),
             Regex("""github_pat_[A-Za-z0-9_]{50}"""),
             Regex("""AKIA[0-9A-Z]{16}"""),
-            Regex("""-----BEGIN [A-Z ]*PRIVATE KEY-----(\\[rn]|\s)*[A-Za-z0-9+/]{40}"""),
+            Regex("""-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\[rn]|\s)*+[A-Za-z0-9+/]{40}"""),
         )
 
     fun foundIn(change: FileChange): Boolean {
