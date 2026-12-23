@@ -4,7 +4,7 @@ import { requireRecordedAncestor } from "./version-fence-compare.js";
 import {
   noRecordNote,
   platformUpVersionFenceFlag,
-  readRecordedCommit,
+  readRecordAtStart,
 } from "./version-fence-read.js";
 import { readResetMarker, resetNote } from "./version-fence-reset.js";
 
@@ -21,7 +21,7 @@ export async function checkVersionFence(
   if (!fencedOverlays.includes(overlay)) {
     return `version fence check did not run on ${overlay}: it checks only nonprod and prod. platform up goes on without it.`;
   }
-  const recorded = await readRecordedCommit(repository, runner);
+  const recorded = await readRecordAtStart(repository, runner);
   if (recorded === undefined) {
     return await noRecordNote(repository, runner);
   }

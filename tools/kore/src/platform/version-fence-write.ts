@@ -3,6 +3,7 @@ import { CommandError, type Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
 import {
   platformUpVersionFenceFlag,
+  startBaselineOf,
   versionRecordName,
   versionRecordNamespace,
 } from "./version-fence-read.js";
@@ -25,7 +26,7 @@ const WRITE_BOUND = "10s";
 const RECORD_FIX =
   "Ask the release owner for the record-reset step, then rerun platform up.";
 const missingRecordLine = `configmaps "${versionRecordName}" not found`;
-const losingWriteLine = /AlreadyExists|Conflict|the object has been modified/;
+const movedLine = /AlreadyExists|Conflict|the object has been modified/;
 const timeoutLine = /Timeout|timed out|deadline exceeded/;
 
 function timedOut(error: unknown): boolean {
@@ -51,18 +52,17 @@ export async function writeVersionRecord(
       `the commit ${input.commit} is not a full commit id, so the version record cannot hold it. Pass the 40-character commit that git rev-parse HEAD prints, then rerun platform up.`,
     );
   }
-  const current = await readGeneration(repository, runner);
-  const generation = current === undefined ? 1 : current.generation + 1;
+  const next = nextRecord(repository, runner);
   const data = {
     commit: input.commit,
     tag: input.tag,
     lockDigests: JSON.stringify(input.lockDigests),
-    generation: String(generation),
+    generation: String(next.generation),
   };
   const context = repository.environment.kubeContext;
   const scope = ["--context", context, "--namespace", versionRecordNamespace];
   const verb =
-    current === undefined
+    next.kind === "create"
       ? [
           "create",
           "configmap",
@@ -79,7 +79,7 @@ export async function writeVersionRecord(
           "merge",
           "--patch",
           JSON.stringify({
-            metadata: { resourceVersion: current.resourceVersion },
+            metadata: { resourceVersion: next.resourceVersion },
             data,
           }),
         ];
@@ -91,65 +91,34 @@ export async function writeVersionRecord(
   return undefined;
 }
 
-type Generation = { resourceVersion: string; generation: number };
+type NextRecord =
+  | { kind: "create"; generation: 1 }
+  | { kind: "patch"; resourceVersion: string; generation: number };
 
-async function readGeneration(
-  repository: Repository,
-  runner: Runner,
-): Promise<Generation | undefined> {
-  const context = repository.environment.kubeContext;
-  let stdout: string;
-  try {
-    ({ stdout } = await runner.run(
-      "kubectl",
-      [
-        "--context",
-        context,
-        "--namespace",
-        versionRecordNamespace,
-        "get",
-        "configmap",
-        versionRecordName,
-        "--output",
-        "json",
-        `--request-timeout=${WRITE_BOUND}`,
-      ],
-      { capture: true },
-    ));
-  } catch (error) {
-    if (
-      error instanceof CommandError &&
-      error.result.stderr.includes(missingRecordLine)
-    ) {
-      return undefined;
-    }
+function nextRecord(repository: Repository, runner: Runner): NextRecord {
+  const start = startBaselineOf(runner);
+  if (start === undefined) {
     throw new Error(
-      `${context} did not answer: kubectl --context ${context} get configmap ${versionRecordName} failed: ${errorMessage(error)}. platform up cannot write the version record without the cluster. Check the kubeconfig context ${context} and that the cluster answers, then rerun platform up.`,
+      `the version record of ${repository.environment.name} was not read at the start of this run, so the write cannot tell whether a newer run wrote it. platform up reads the record at its start on nonprod and prod. Rerun platform up, which reads the record before it changes the cluster.`,
     );
   }
-  let record:
-    | {
-        metadata?: { resourceVersion?: unknown };
-        data?: { generation?: unknown };
-      }
-    | undefined;
-  try {
-    record = JSON.parse(stdout);
-  } catch {
-    record = undefined;
+  if (start.state === "absent") {
+    return { kind: "create", generation: 1 };
   }
-  const resourceVersion = record?.metadata?.resourceVersion;
-  const generation = record?.data?.generation;
   if (
-    typeof resourceVersion !== "string" ||
-    typeof generation !== "string" ||
-    !GENERATION.test(generation)
+    start.resourceVersion === undefined ||
+    start.generation === undefined ||
+    !GENERATION.test(start.generation)
   ) {
     throw new Error(
       `the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} has no readable generation or resource version, so the write cannot tell which generation comes next. ${RECORD_FIX}`,
     );
   }
-  return { resourceVersion, generation: Number(generation) };
+  return {
+    kind: "patch",
+    resourceVersion: start.resourceVersion,
+    generation: Number(start.generation) + 1,
+  };
 }
 
 async function sendWrite(
@@ -162,11 +131,10 @@ async function sendWrite(
   } catch (error) {
     if (
       error instanceof CommandError &&
-      losingWriteLine.test(error.result.stderr)
+      (movedLine.test(error.result.stderr) ||
+        error.result.stderr.includes(missingRecordLine))
     ) {
-      throw new Error(
-        `the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} is not written: another run wrote first. This run refuses to overwrite it. Rerun platform up to read the record that the other run wrote.`,
-      );
+      throw new Error(movedMessage(repository));
     }
     if (timedOut(error)) {
       throw new Error(
@@ -177,6 +145,11 @@ async function sendWrite(
       `the write of the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} failed: ${errorMessage(error)}. ${mayExistLine(repository)}`,
     );
   }
+}
+
+function movedMessage(repository: Repository): string {
+  const context = repository.environment.kubeContext;
+  return `the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} changed, appeared or went away after this run read it at its start, so this run does not write over it. The cluster changes of this run have already landed. Read the record with kubectl --context ${context} --namespace ${versionRecordNamespace} get configmap ${versionRecordName} --output yaml, then rerun platform up from the newer commit that it holds. If the record is gone, ask the release owner for the record-reset step, then rerun platform up.`;
 }
 
 function mayExistLine(repository: Repository): string {

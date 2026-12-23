@@ -15,7 +15,21 @@ const READ_BOUND = "10s";
 const RECORD_FIX =
   "Ask the release owner for the record-reset step, then rerun platform up.";
 
-export async function readRecordedCommit(
+export type StartBaseline =
+  | { state: "absent" }
+  | {
+      state: "present";
+      resourceVersion: string | undefined;
+      generation: string | undefined;
+    };
+
+const startBaselines = new WeakMap<Runner, StartBaseline>();
+
+export function startBaselineOf(runner: Runner): StartBaseline | undefined {
+  return startBaselines.get(runner);
+}
+
+export async function readRecordAtStart(
   repository: Repository,
   runner: Runner,
 ): Promise<string | undefined> {
@@ -43,34 +57,51 @@ export async function readRecordedCommit(
       error instanceof CommandError &&
       missingRecordLine.test(error.result.stderr)
     ) {
+      startBaselines.set(runner, { state: "absent" });
       return undefined;
     }
     throw new Error(
       `${context} did not answer: kubectl --context ${context} get configmap ${versionRecordName} failed: ${errorMessage(error)}. platform up cannot check the version fence without the cluster. Check the kubeconfig context ${context} and that the cluster answers, then rerun platform up.`,
     );
   }
-  return recordCommit(repository, stdout);
+  return recordAtStart(repository, runner, stdout);
 }
 
-function recordCommit(repository: Repository, stdout: string): string {
-  const commit = parseCommit(stdout);
-  if (commit === undefined) {
+type RecordBody = {
+  metadata?: { resourceVersion?: unknown };
+  data?: { commit?: unknown; generation?: unknown };
+};
+
+function recordAtStart(
+  repository: Repository,
+  runner: Runner,
+  stdout: string,
+): string {
+  const record = parseRecord(stdout);
+  const commit = record.data?.commit;
+  if (typeof commit !== "string" || !COMMIT_ID.test(commit)) {
     throw new Error(
       `the record ${versionRecordName} in ${versionRecordNamespace} on ${repository.environment.name} has no readable commit id. ${RECORD_FIX}`,
     );
   }
+  startBaselines.set(runner, {
+    state: "present",
+    resourceVersion: textOf(record.metadata?.resourceVersion),
+    generation: textOf(record.data?.generation),
+  });
   return commit;
 }
 
-function parseCommit(stdout: string): string | undefined {
+function parseRecord(stdout: string): RecordBody {
   try {
-    const commit = JSON.parse(stdout)?.data?.commit;
-    return typeof commit === "string" && COMMIT_ID.test(commit)
-      ? commit
-      : undefined;
+    return JSON.parse(stdout) ?? {};
   } catch {
-    return undefined;
+    return {};
   }
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
 }
 
 export async function noRecordNote(
