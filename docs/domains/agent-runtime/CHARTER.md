@@ -79,10 +79,11 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   An agent sandbox with no mark has no exception. A marked agent sandbox has
   these exceptions:
   - At its 7 day limit, as the record above gives.
-  - Substrate suspends it or has suspended it. The service deletes it at once
-    with no archive, because the copy of its memory must go.
+  - Substrate suspends it or has suspended it. The service deletes it at its next
+    sweep, at most 60 seconds later, with no archive, because the copy of its
+    memory must go.
 
-  A marked agent sandbox that crashed, or whose actor is gone, has no files left
+  A marked agent sandbox that crashed, or that lost its actor, has no files left
   to archive. The service ends it at the next sweep.
 - **No agent sandbox sees another** unless a grant names it.
 - **No downtime.** A change to the agent runtime or its node stops no running

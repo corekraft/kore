@@ -178,23 +178,27 @@ adapter keeps records through a restart. So without it the service refuses the
 start of a marked agent sandbox.
 
 The sweep deletes a marked agent sandbox that Substrate suspends or has
-suspended. It does this at once with no archive, because the copy of its memory
-must go. This is an exception to the rule Archive first, and the sweep logs an
-alarm.
+suspended. It does this at its next sweep, at most 60 seconds later, with no
+archive, because the copy of its memory must go. This is an exception to the rule
+Archive first, and the sweep logs an alarm.
 
 The sweep also deletes a marked agent sandbox that crashed. Its files are
 already gone, so there is nothing to archive. A marked agent sandbox that has no
 actor also ends with no new archive.
+
+No sign-out can run in an agent sandbox that Substrate suspended or that crashed.
+So the owner must end the session.
 
 These ends refine
 [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
 That record asks for an archive before each delete but the one at 7 days.
 
 A start that did not finish does not cause these ends, unless the service saw a
-sign-in in its agent sandbox. If the actor does not exist, the sweep removes the
-record and the worker identity, and sends no notice. If the actor never ran, the
-sweep does not delete it and it runs no command. In each case, a repeat of the
-start finishes it.
+sign-in in its agent sandbox. The service runs no command in such an agent
+sandbox, so nobody can sign in to it. If the actor does not exist, the sweep
+removes the record and the worker identity, and sends no notice. If the actor
+exists and Substrate reports it as suspended, the sweep does not delete it. In
+each case, a repeat of the start finishes it.
 
 In both cases the owner gets a notice. It says that the service deletes the
 agent sandbox with no archive, and that the owner must end the session. The work
@@ -232,7 +236,7 @@ A marked agent sandbox can live longer.
 closes that gap. A shape with `timeLimitHours` 24 does not shorten these rules.
 On Substrate, the service refuses a start with a shape.
 
-Each end signs out before the delete. A sign-out that fails does not stop the
+Each end of an agent sandbox that can still run signs out before the delete. A sign-out that fails does not stop the
 delete, because the delete removes the disk that holds the sign-in. The service
 tells the owner to end the session in the account settings.
 
