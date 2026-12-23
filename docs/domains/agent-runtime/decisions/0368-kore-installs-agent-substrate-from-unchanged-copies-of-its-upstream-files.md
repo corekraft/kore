@@ -56,10 +56,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    change each Deployment, ServiceAccount and NetworkPolicy of the cluster.
 9. Kore makes two network policies of upstream narrower. `ate-api-server` keeps
    its first upstream source. In place of each labelled namespace, it admits the
-   pods of `agent-runtime` and the pods of the setup Job. The setup Job makes
-   the atespace, the access policy and the actor template of `agent-runtime`,
-   so it needs the API. `atenet-router` admits only the pods of
-   `agent-runtime`, in place of each source.
+   pods of `agent-runtime` and, while the bootstrap list names the setup Job,
+   the pods of that Job. The setup Job makes the atespace, the access policy and
+   the actor template of `agent-runtime`, so it needs the API. `atenet-router`
+   admits only the pods of `agent-runtime`, in place of each source.
 10. The golden snapshots are in a store in the cluster: SeaweedFS, with one
     replica. No cloud store and no cost start with it. Its claim has the class
     `kore-standard`, and no backup covers it, because a golden build makes the
