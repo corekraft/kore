@@ -1,0 +1,295 @@
+package dev.kore.credentialprovider
+
+import com.sun.net.httpserver.HttpServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+class OpenBaoSecretStoreTest {
+    @TempDir
+    lateinit var dir: Path
+
+    private lateinit var stand: OpenBaoStandIn
+
+    @BeforeEach
+    fun start() {
+        stand = OpenBaoStandIn()
+        stand.start()
+    }
+
+    @AfterEach
+    fun stop() {
+        stand.close()
+    }
+
+    private fun store(tokenFile: Path = writeToken(freshSecret())): OpenBaoSecretStore = OpenBaoSecretStore(
+        OpenBaoSettings(
+            address = java.net.URI.create(stand.url),
+            caFile = null,
+            authMount = "kubernetes",
+            role = "kore-credential-provider",
+            tokenFile = tokenFile,
+            kvMount = "secret",
+            pathPrefix = "kore-workers",
+            timeout = Duration.ofSeconds(3),
+        ),
+    )
+
+    private fun writeToken(text: String): Path = Files.writeString(dir.resolve("token-${System.nanoTime()}"), text)
+
+    @Test
+    fun `reads the value below the worker path of the suborg`() {
+        val secret = freshSecret()
+        stand.readBody = """{"data":{"data":{"value":"$secret"}}}"""
+
+        val value = store().read("acme", "payments")
+
+        assertEquals(secret, String(value!!, StandardCharsets.UTF_8))
+        assertEquals(listOf("GET /v1/secret/data/kore-workers/acme/payments"), stand.requests.filter { it.startsWith("GET") })
+    }
+
+    @Test
+    fun `sends no request for a name that is not one DNS label`() {
+        val store = store()
+
+        assertThrows(IllegalArgumentException::class.java) { store.read("Acme", "payments") }
+        assertThrows(IllegalArgumentException::class.java) { store.read("acme", "pay.ments") }
+
+        assertTrue(stand.requests.isEmpty())
+    }
+
+    @Test
+    fun `gives no value for status 404`() {
+        stand.readStatus = 404
+
+        assertNull(store().read("acme", "payments"))
+    }
+
+    @Test
+    fun `gives a store failure for a redirect`() {
+        stand.readStatus = 302
+        stand.readLocation = "http://127.0.0.1:9/elsewhere"
+
+        assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+    }
+
+    @Test
+    fun `keeps the value and the token out of each error message`() {
+        val secret = freshSecret()
+        stand.readStatus = 500
+        stand.readBody = """{"errors":["$secret"]}"""
+
+        val failure = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertFalse(failure.message.orEmpty().contains(secret))
+        assertFalse(failure.message.orEmpty().contains(stand.token))
+
+        stand.readStatus = 200
+        stand.readBody = """{"data":{"data":{"value":"$secret\nsecond"}}}"""
+
+        val lineBreak = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertFalse(lineBreak.message.orEmpty().contains(secret))
+    }
+
+    @Test
+    fun `passes a runtime fault of the exchange on, so it never gives a value`() {
+        val store = OpenBaoSecretStore(
+            OpenBaoSettings(
+                address = java.net.URI.create(stand.url),
+                caFile = null,
+                authMount = "kubernetes",
+                role = "kore-credential-provider",
+                tokenFile = writeToken(freshSecret()),
+                kvMount = "secret",
+                pathPrefix = "kore-workers",
+                timeout = Duration.ofSeconds(3),
+            ),
+            http = FaultingHttpClient(),
+        )
+
+        assertThrows(StoreFault::class.java) { store.read("acme", "payments") }
+    }
+
+    @Test
+    fun `sends the login and the read to OpenBao with no proxy, even when the JVM names one`() {
+        val proxy = RecordingProxy()
+        proxy.start()
+        stand.readBody = """{"data":{"data":{"value":"${freshSecret()}"}}}"""
+        System.setProperty("http.proxyHost", "127.0.0.1")
+        System.setProperty("http.proxyPort", proxy.port.toString())
+        System.setProperty("http.nonProxyHosts", "")
+        try {
+            store().read("acme", "payments")
+        } finally {
+            System.clearProperty("http.proxyHost")
+            System.clearProperty("http.proxyPort")
+            System.clearProperty("http.nonProxyHosts")
+            proxy.close()
+        }
+
+        assertEquals(2, stand.requests.size)
+        assertTrue(proxy.requests.isEmpty())
+    }
+
+    @Test
+    fun `reads the service account token again for each login`() {
+        val tokenFile = writeToken(freshSecret())
+        val store = store(tokenFile)
+        stand.readBody = """{"data":{"data":{"value":"${freshSecret()}"}}}"""
+        store.read("acme", "payments")
+        val rotated = freshSecret()
+        Files.writeString(tokenFile, rotated)
+
+        store.read("acme", "payments")
+
+        assertEquals(2, stand.logins.size)
+        assertTrue(stand.logins.last().contains(rotated))
+    }
+
+    @Test
+    fun `gives a store failure when the read stalls after its headers`() {
+        stand.stalled = "read"
+
+        val started = System.nanoTime()
+        val failure = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(6))
+        assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
+    }
+
+    @Test
+    fun `gives a store failure when the login stalls after its headers`() {
+        stand.stalled = "login"
+
+        val started = System.nanoTime()
+        val failure = assertThrows(StoreFailure::class.java) { store().read("acme", "payments") }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(6))
+        assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
+    }
+
+}
+
+private class RecordingProxy : AutoCloseable {
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val requests = CopyOnWriteArrayList<String>()
+    val port: Int
+        get() = server.address.port
+
+    fun start() {
+        server.createContext("/") { exchange ->
+            requests += "${exchange.requestMethod} ${exchange.requestURI}"
+            exchange.sendResponseHeaders(502, -1)
+            exchange.close()
+        }
+        server.start()
+    }
+
+    override fun close() {
+        server.stop(0)
+    }
+}
+
+private class StoreFault : RuntimeException("the client has a fault")
+
+private class FaultingHttpClient : java.net.http.HttpClient() {
+    override fun cookieHandler(): java.util.Optional<java.net.CookieHandler> = java.util.Optional.empty()
+    override fun connectTimeout(): java.util.Optional<Duration> = java.util.Optional.empty()
+    override fun followRedirects(): Redirect = Redirect.NEVER
+    override fun proxy(): java.util.Optional<java.net.ProxySelector> = java.util.Optional.empty()
+    override fun sslContext(): javax.net.ssl.SSLContext = javax.net.ssl.SSLContext.getDefault()
+    override fun sslParameters(): javax.net.ssl.SSLParameters = javax.net.ssl.SSLParameters()
+    override fun authenticator(): java.util.Optional<java.net.Authenticator> = java.util.Optional.empty()
+    override fun version(): Version = Version.HTTP_1_1
+    override fun executor(): java.util.Optional<java.util.concurrent.Executor> = java.util.Optional.empty()
+
+    override fun <T> send(request: java.net.http.HttpRequest, handler: java.net.http.HttpResponse.BodyHandler<T>): java.net.http.HttpResponse<T> =
+        throw StoreFault()
+
+    override fun <T> sendAsync(
+        request: java.net.http.HttpRequest,
+        handler: java.net.http.HttpResponse.BodyHandler<T>,
+    ): java.util.concurrent.CompletableFuture<java.net.http.HttpResponse<T>> =
+        java.util.concurrent.CompletableFuture.failedFuture(StoreFault())
+
+    override fun <T> sendAsync(
+        request: java.net.http.HttpRequest,
+        handler: java.net.http.HttpResponse.BodyHandler<T>,
+        pushPromiseHandler: java.net.http.HttpResponse.PushPromiseHandler<T>?,
+    ): java.util.concurrent.CompletableFuture<java.net.http.HttpResponse<T>> =
+        java.util.concurrent.CompletableFuture.failedFuture(StoreFault())
+}
+
+private class OpenBaoStandIn : AutoCloseable {
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    val token = "token-${java.util.UUID.randomUUID()}"
+    val requests = CopyOnWriteArrayList<String>()
+    val logins = CopyOnWriteArrayList<String>()
+    @Volatile var readStatus = 200
+    @Volatile var readBody = ""
+    @Volatile var readLocation: String? = null
+    @Volatile var stalled = ""
+    private val release = CountDownLatch(1)
+
+    val url: String
+        get() = "http://127.0.0.1:${server.address.port}"
+
+    fun start() {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            requests += "${exchange.requestMethod} $path"
+            val kind = when {
+                exchange.requestMethod == "POST" && path == "/v1/auth/kubernetes/login" -> "login"
+                exchange.requestMethod == "GET" && path.startsWith("/v1/secret/data/kore-workers/") -> "read"
+                else -> ""
+            }
+            if (kind.isNotEmpty() && kind == stalled) {
+                exchange.sendResponseHeaders(200, 1000)
+                exchange.responseBody.write("{".toByteArray())
+                exchange.responseBody.flush()
+                release.await(10, TimeUnit.SECONDS)
+                exchange.close()
+                return@createContext
+            }
+            val answer: Triple<Int, String, String?> = when {
+                exchange.requestMethod == "POST" && path == "/v1/auth/kubernetes/login" -> {
+                    logins += String(exchange.requestBody.readBytes(), StandardCharsets.UTF_8)
+                    Triple(200, """{"auth":{"client_token":"$token"}}""", null)
+                }
+                exchange.requestMethod == "GET" && path.startsWith("/v1/secret/data/kore-workers/") ->
+                    if (exchange.requestHeaders.getFirst("X-Vault-Token") == token) {
+                        Triple(readStatus, readBody, readLocation)
+                    } else {
+                        Triple(403, "", null)
+                    }
+                else -> Triple(404, "", null)
+            }
+            answer.third?.let { exchange.responseHeaders.add("Location", it) }
+            val bytes = answer.second.toByteArray(StandardCharsets.UTF_8)
+            exchange.sendResponseHeaders(answer.first, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+            if (bytes.isNotEmpty()) exchange.responseBody.use { it.write(bytes) }
+            exchange.close()
+        }
+        server.start()
+    }
+
+    override fun close() {
+        release.countDown()
+        server.stop(0)
+    }
+}
