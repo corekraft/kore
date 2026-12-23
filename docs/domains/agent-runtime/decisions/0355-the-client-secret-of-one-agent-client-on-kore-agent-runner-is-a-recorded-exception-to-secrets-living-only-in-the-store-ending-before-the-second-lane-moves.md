@@ -64,6 +64,13 @@ points true before a person enters the value.
 
 root on the host, and each process that can get root, can read it.
 
+### Who can ask for a token
+
+Each session on the host that can open the socket can ask for a token. All of
+them act as the one client. So each of them can use each agent sandbox of that
+client, and also its command route. This record does not separate the lanes of
+the host. The review before the second lane decides on that.
+
 ### Entry of the value
 
 A person enters the value on the standard input. No agent does this. The
