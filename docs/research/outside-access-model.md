@@ -5,7 +5,7 @@ last-verified: 2026-12-23
 
 # Research: an access model for people outside the organization
 
-Ticket: [Research: an access model for people outside the organization](https://github.com/corekraft/kore/issues/5478). It is part of [Share an app with people outside the organization](https://github.com/corekraft/kore/issues/5467). Its idea record is [Share an app with people outside the organization](0259-share-an-app-with-people-outside-the-organization.md).
+Ticket: [Research: an access model for people outside the organization](https://github.com/corekraft/kore/issues/5478). It is part of [Share an app with people outside the organization](https://github.com/corekraft/kore/issues/5467). Its idea record is [Share an app with people outside the organization](../ideas/0259-share-an-app-with-people-outside-the-organization.md).
 
 ## How Keycloak holds outside users
 
@@ -20,7 +20,7 @@ Three options are open. Each one uses the pinned Keycloak 26.8.2.
 
 ## Access an outside user gets
 
-- A grant to one app only. The grant follows the access model of [Apps are private by default](0248-apps-are-private-by-default.md).
+- A grant to one app only. The grant follows the access model of [Apps are private by default](../ideas/0248-apps-are-private-by-default.md).
 - No grant to other apps. No membership of the organization.
 - A call from the person needs a grant. Every call needs an identity and a grant. See [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
 
@@ -50,8 +50,8 @@ This note files no ticket. Each follow-up below needs a new ticket:
 Read in this repository:
 
 - [the identity charter](../domains/identity/CHARTER.md), its lines about the one realm, the owner of organizations and groups, and the groups claim;
-- [Share an app with people outside the organization](0259-share-an-app-with-people-outside-the-organization.md);
-- [Apps are private by default](0248-apps-are-private-by-default.md);
+- [Share an app with people outside the organization](../ideas/0259-share-an-app-with-people-outside-the-organization.md);
+- [Apps are private by default](../ideas/0248-apps-are-private-by-default.md);
 - [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](../domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md);
 - [Give each tenant its own Keycloak with groups mirroring organizations](../domains/identity/decisions/0040-keycloak-human-identity.md);
 - the Grants app: [the decisions controller](../../apps/grants/src/main/kotlin/dev/kore/grants/api/DecisionsController.kt), which holds the revoke call, and [the grant requests controller](../../apps/grants/src/main/kotlin/dev/kore/grants/api/GrantRequestsController.kt), which holds the delete call.
