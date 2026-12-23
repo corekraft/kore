@@ -9,11 +9,28 @@ const FIX =
   "The Undercurrent app holds no GitHub token (https://github.com/corekraft/kore/issues/5181): the publisher job holds it.";
 
 const CREDENTIALS = [
-  /(?<![A-Z0-9])(?:GH|GITHUB)(?:_[A-Z0-9]+)*?_(?:TOKEN|PAT|KEY|SECRET|PASSWORD|CREDENTIALS?)(?![A-Z0-9])/u,
-  /github[-_.]?(?:app[-_.]?)?(?:token|pat(?![a-z_])|private[-_.]?key|client[-_.]?secret|secret|credential|password)/iu,
-  new RegExp(["gh[pousr]", "_[A-Za-z0-9]{8,}"].join(""), "u"),
-  new RegExp(["github", "_pat_[A-Za-z0-9_]{8,}"].join(""), "u"),
-  new RegExp(["-----BEGIN [A-Z ]*", "PRIVATE KEY"].join(""), "u"),
+  {
+    kind: "a GitHub credential variable",
+    shape:
+      /(?<![A-Z0-9])(?:GH|GITHUB)(?:_[A-Z0-9]+)*?_(?:TOKEN|PAT|KEY|SECRET|PASSWORD|CREDENTIALS?)(?![A-Z0-9])/u,
+  },
+  {
+    kind: "a GitHub credential key",
+    shape:
+      /github[-_.]?(?:app[-_.]?)?(?:token|pat(?![a-z_])|private[-_.]?key|client[-_.]?secret|secret|credential|password)/iu,
+  },
+  {
+    kind: "a GitHub token",
+    shape: new RegExp(["gh[pousr]", "_[A-Za-z0-9]{8,}"].join(""), "u"),
+  },
+  {
+    kind: "a fine-grained GitHub token",
+    shape: new RegExp(["github", "_pat_[A-Za-z0-9_]{8,}"].join(""), "u"),
+  },
+  {
+    kind: "a private key",
+    shape: new RegExp(["-----BEGIN [A-Z ]*", "PRIVATE KEY"].join(""), "u"),
+  },
 ];
 
 const NOT_DECLARED =
@@ -63,17 +80,27 @@ function keyPaths(node: unknown, prefix: string): string[] {
   );
 }
 
+async function keyPathsOf(path: string, text: string): Promise<string> {
+  if (!STRUCTURED.test(path)) {
+    return "";
+  }
+  const parsed = await parseRecord(path, text).catch(() => {
+    throw new Error(
+      `${path} is not valid YAML or JSON, so its keys cannot be searched. Repair the file, then run the test again.`,
+    );
+  });
+  return keyPaths(parsed, "").join("\n");
+}
+
 async function namedCredentials(path: string, text: string): Promise<string[]> {
-  const searched = STRUCTURED.test(path)
-    ? [text, ...keyPaths(await parseRecord(path, text), "")].join("\n")
-    : text;
-  return CREDENTIALS.flatMap((shape) => {
-    const found = shape.exec(searched);
-    return found === null
-      ? []
-      : [
-          `${path} holds "${found[0].slice(0, 24)}". ${FIX} Remove it from this file.`,
-        ];
+  const keys = await keyPathsOf(path, text);
+  return CREDENTIALS.flatMap(({ kind, shape }) => {
+    const line = text.split("\n").findIndex((each) => shape.test(each)) + 1;
+    if (line === 0 && !shape.test(keys)) {
+      return [];
+    }
+    const at = line === 0 ? "in its nested keys" : `line ${line}`;
+    return [`${path} ${at} holds ${kind}. ${FIX} Remove it from this file.`];
   });
 }
 
@@ -133,15 +160,33 @@ describe("the GitHub credentials of the Undercurrent app", () => {
 
 describe("an added GitHub credential", () => {
   it.each([
+    ["a classic token", ["ghp", "Zq7".repeat(12)].join("_")],
+    ["a fine-grained token", ["github", "pat", "Zq7".repeat(8)].join("_")],
+    ["a private key", ["-----BEGIN RSA", "PRIVATE KEY-----"].join(" ")],
+  ])("is found as %s, and the finding does not print it", async (_case, value) => {
+    const found = await namedCredentials("added.txt", `first\nkey=${value}\n`);
+
+    expect(found).toEqual([
+      expect.stringMatching(/^added\.txt line 2 holds /u),
+    ]);
+    expect(found.join()).not.toContain(value.slice(0, 8));
+  });
+
+  it("is reported without the text of a config file that does not parse", async () => {
+    const value = ["ghp", "Zq7".repeat(12)].join("_");
+
+    await expect(
+      namedCredentials("broken.yaml", `token: ${value}: [\n`),
+    ).rejects.toThrow(/^broken\.yaml is not valid YAML or JSON/u);
+  });
+
+  it.each([
     ["an environment read", 'val token = System.getenv("GITHUB_TOKEN")'],
     ["an image variable", "ENV GH_TOKEN=$TOKEN"],
     ["a frontend variable", "import.meta.env.VITE_GITHUB_TOKEN"],
     ["an app key variable", "GITHUB_APP_PRIVATE_KEY_FILE: /run/key"],
     ["a configuration key", "githubToken: ${TOKEN}"],
     ["a property", "github.client-secret=${VALUE}"],
-    ["a classic token", ["ghp", "x".repeat(36)].join("_")],
-    ["a fine-grained token", ["github", "pat", "x".repeat(22)].join("_")],
-    ["a private key", ["-----BEGIN RSA", "PRIVATE KEY-----"].join(" ")],
   ])("is found as %s", async (_case, text) => {
     expect(await namedCredentials("added.txt", text)).not.toEqual([]);
   });
