@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { test } from "vitest";
+import { findRoot } from "../../src/config/index.js";
+
+const execFileAsync = promisify(execFile);
+const root = await findRoot();
+const stackDirectory = join(root, "infra/tofu/stacks/credential-provider");
+
+async function stackFile(name: string): Promise<string> {
+  return readFile(join(stackDirectory, name), "utf8");
+}
+
+async function configuration(): Promise<string> {
+  const names = (await readdir(stackDirectory))
+    .filter((name) => name.endsWith(".tf"))
+    .sort();
+  const texts = await Promise.all(names.map(stackFile));
+  return texts.join("\n");
+}
+
+function variableBlock(text: string, name: string): string {
+  return (
+    new RegExp(`variable "${name}" \\{([\\s\\S]*?)\\n\\}`).exec(text)?.[1] ?? ""
+  );
+}
+
+function variableDefault(text: string, name: string): string | undefined {
+  return /default\s*=\s*"([^"]*)"/.exec(variableBlock(text, name))?.[1];
+}
+
+function resourceCount(text: string, type: string): number {
+  return [...text.matchAll(new RegExp(`^resource "${type}" "`, "gm"))].length;
+}
+
+function isProcessFailure(
+  error: unknown,
+): error is Error & { stdout: string; stderr: string } {
+  return (
+    error instanceof Error &&
+    "stdout" in error &&
+    "stderr" in error &&
+    typeof error.stdout === "string" &&
+    typeof error.stderr === "string"
+  );
+}
+
+async function tofu(args: readonly string[]): Promise<void> {
+  try {
+    await execFileAsync(
+      "tofu",
+      [`-chdir=${stackDirectory}`, ...args, "-no-color"],
+      { timeout: 280_000, maxBuffer: 16 * 1024 * 1024 },
+    );
+  } catch (error) {
+    if (!isProcessFailure(error)) {
+      throw error;
+    }
+    throw new Error(
+      `tofu ${args.join(" ")} failed in the credential-provider stack. Run the same command there to see the failing run.\n${error.stdout}${error.stderr}`,
+    );
+  }
+}
+
+test("passes its offline test, which renders the policy and the role under a mock provider", async () => {
+  await tofu(["init", "-backend=false", "-input=false"]);
+  await tofu(["test"]);
+}, 300_000);
+
+test("has no default suborg list, so a run without it refuses", async () => {
+  assert.doesNotMatch(
+    variableBlock(await stackFile("variables.tf"), "suborgs"),
+    /default\s*=/,
+  );
+});
+
+test("declares one policy and one role, and no mount or auth method", async () => {
+  const text = await configuration();
+  assert.equal(resourceCount(text, "vault_policy"), 1);
+  assert.equal(resourceCount(text, "vault_kubernetes_auth_backend_role"), 1);
+  assert.equal(resourceCount(text, "vault_mount"), 0);
+  assert.equal(resourceCount(text, "vault_auth_backend"), 0);
+});
+
+test("names the ServiceAccount, the role, the policy and the auth mount as variables with the defaults the provider settings use", async () => {
+  const variables = await stackFile("variables.tf");
+  assert.equal(variableDefault(variables, "service_account_name"), "credential-provider");
+  assert.equal(
+    variableDefault(variables, "service_account_namespace"),
+    "kore-credential-provider",
+  );
+  assert.equal(variableDefault(variables, "role_name"), "kore-credential-provider");
+  assert.equal(variableDefault(variables, "policy_name"), "kore-credential-provider");
+  assert.equal(variableDefault(variables, "kubernetes_auth_mount"), "kubernetes");
+});

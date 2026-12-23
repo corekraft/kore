@@ -14,7 +14,7 @@ Today the code maps each kind to a fixed secret name. The kind `model` maps to `
 
 ## The store path
 
-The store path is under the path of the suborg of the worker. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](../decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) sets it.
+The store path is `secret/data/kore-workers/<suborg>/<grant-name>`, in the field `value`. The credential provider (`apps/credential-provider`) reads it with the read capability only. [A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role](../decisions/0351-a-worker-credential-lives-below-kore-workers-and-the-credential-provider-reads-it-with-its-own-policy-and-role-beside-the-kore-suborgs-role.md) sets the layout.
 
 ## The read
 
