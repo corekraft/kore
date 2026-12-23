@@ -83,7 +83,8 @@ class CredentialProviderTest {
         assertInstanceOf(FetchResult.Unavailable::class.java, result)
         val line = lines.single()
         assertFalse(line.contains(secret))
-        assertTrue(line.contains("IllegalStateException"))
+        assertTrue(line.contains("SecretStore failed to answer"))
+        assertFalse(line.contains("IllegalStateException"))
     }
 
     @Test

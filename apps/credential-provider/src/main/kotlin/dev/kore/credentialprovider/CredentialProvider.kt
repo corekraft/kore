@@ -107,7 +107,7 @@ class CredentialProvider(
             call()
         } catch (failure: Exception) {
             throw Outage(
-                "$name failed with ${failure::class.simpleName}",
+                "$name failed to answer",
                 "Check that $name is up, then retry the fetch.",
             )
         }
