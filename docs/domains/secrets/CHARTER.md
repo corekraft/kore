@@ -197,14 +197,16 @@ items.
 
 ## Invariants
 
-- **No plaintext on disk or in git.** Secrets are encrypted at rest. Three
+- **No plaintext on disk or in git.** Secrets are encrypted at rest. Four
   recorded exceptions hold a key in plaintext beside the store: the vps
   OpenBao static seal key, decided by
   [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md),
   and the k3s on-disk Secrets key, decided by
   [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md),
   and the spike token file of kore-agent-runner, decided by
-  [The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md)
+  [The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md),
+  and the age key of the user agent on kore-agent-runner, decided by
+  [The age key on kore-agent-runner is a recorded exception to secrets living only in the store, ending when the identity store moves into the secrets store](decisions/0354-the-age-key-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-when-the-identity-store-moves-into-the-secrets-store.md)
   ([Secrets live only in the secrets store](../../principles/platform/secrets-live-in-the-store.md);
   [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
 - **Plaintext moves only through stdin.** No plaintext passes through a file,
@@ -361,3 +363,4 @@ Each is listed by its title, with its status:
 - [The migration DDL credential is issued on demand by OpenBao's database engine, behind dynamic-ddl-credential](decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md) (`proposed`). Its three open choices, the root credential's holder, its rotation and the owner of the engine's configuration, are the owner's and are not decided here.
 - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) (`accepted`).
 - [The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md) (`accepted`).
+- [The age key on kore-agent-runner is a recorded exception to secrets living only in the store, ending when the identity store moves into the secrets store](decisions/0354-the-age-key-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-when-the-identity-store-moves-into-the-secrets-store.md) (`accepted`).
