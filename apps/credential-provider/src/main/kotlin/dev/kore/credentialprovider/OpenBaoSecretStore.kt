@@ -11,6 +11,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyStore
 import java.time.Duration
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 
@@ -94,10 +97,18 @@ class OpenBaoSecretStore(
         if (remaining.isNegative || remaining.isZero) {
             throw StoreFailure("OpenBao did not answer within the time limit")
         }
+        val exchange = http.sendAsync(request.timeout(remaining).build(), HttpResponse.BodyHandlers.ofString())
         return try {
-            http.send(request.timeout(remaining).build(), HttpResponse.BodyHandlers.ofString())
-        } catch (failure: Exception) {
-            throw StoreFailure("the request to OpenBao failed with ${failure::class.simpleName}")
+            exchange.get(remaining.toNanos(), TimeUnit.NANOSECONDS)
+        } catch (stalled: TimeoutException) {
+            exchange.cancel(true)
+            throw StoreFailure("OpenBao did not answer within the time limit")
+        } catch (interrupted: InterruptedException) {
+            exchange.cancel(true)
+            Thread.currentThread().interrupt()
+            throw StoreFailure("the request to OpenBao was interrupted")
+        } catch (failure: ExecutionException) {
+            throw StoreFailure("the request to OpenBao failed with ${(failure.cause ?: failure)::class.simpleName}")
         }
     }
 }
