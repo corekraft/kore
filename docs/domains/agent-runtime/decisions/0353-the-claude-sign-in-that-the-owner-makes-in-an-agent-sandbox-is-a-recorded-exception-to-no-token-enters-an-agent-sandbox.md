@@ -20,8 +20,11 @@ Refines:
 
 ## Context
 
-The two earlier records of the agent runtime say that no token enters an agent
-sandbox. The owner signs in to Claude Code in person, inside an agent sandbox.
+Two records say that no token enters an agent sandbox:
+[Agents run in throwaway Kata Containers agent sandboxes](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+and
+[agent-runtime adopts Agent Substrate](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
+The owner signs in to Claude Code in person, inside an agent sandbox.
 This puts one credential inside that sandbox. The sign-in is also a secret
 outside the secrets store, and the principle permits that only with a recorded
 exception.
@@ -35,7 +38,7 @@ Permit one exception to the rule that no token enters an agent sandbox.
 - The exception covers one credential only: the Claude sign-in that the owner
   makes personally, through the terminal, in the unmodified Claude Code.
 - It does not cover a GitHub token or any other credential. For each of these,
-  the rule of the two earlier records stays.
+  no token enters an agent sandbox.
 - Kore does not collect, store, copy or inject the sign-in.
 - The sign-in is in the one agent sandbox where the owner made it.
 - Kore does not rotate the sign-in. Condition 6 says how it ends.
@@ -47,9 +50,12 @@ root on the node.
 
 ### Conditions before the first real sign-in
 
-1. This record reaches `main`. It refines both earlier records, and
-   [AGENTS.md](../../../../AGENTS.md) lists it. It says who can read the
-   credential. Owner-main approves its exact head.
+1. This record reaches `main`, and [AGENTS.md](../../../../AGENTS.md) lists
+   it. It refines
+   [Agents run in throwaway Kata Containers agent sandboxes](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+   and
+   [agent-runtime adopts Agent Substrate](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
+   It says who can read the credential. Owner-main approves its exact head.
 2. Suspend stays off for a sandbox with the mark for sign-in. The start of the
    sandbox sets the mark. The service refuses the suspend call. The service
    makes no golden snapshot from such a sandbox. A test shows each refusal.
@@ -84,9 +90,12 @@ root on the node.
   worktree. It never serves two lanes.
 - The sandbox ends after 7 days at most.
 
-The first earlier record gives each session its own agent sandbox. It ends a
-held agent sandbox after 24 hours alive. For a signed-in sandbox, the last two
-limits take the place of these two rules.
+[Agents run in throwaway Kata Containers agent sandboxes](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
+gives each session its own agent sandbox. It ends a held agent sandbox after
+24 hours alive. For a signed-in sandbox, the last two limits replace these two
+rules. The reason is that only the owner can sign in. A new agent sandbox for
+each session or each day needs the owner each time. This record does not change
+the end after 2 hours idle, so that end stays.
 
 ### The risk that stays
 
@@ -95,8 +104,9 @@ This exception accepts that risk.
 
 ### What this exception replaces
 
-This exception replaces an earlier approval of a trial of 15 minutes. This
-record cancels that trial. A subscription token behind the credential provider
+This exception replaces the approved 15 minute trial, and this record cancels
+that trial. No issue and no record holds that approval, so this record gives no
+link to it. A subscription token behind the credential provider
 stays on hold. Kore buys no API key.
 
 ## Consequences
