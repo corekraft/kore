@@ -173,7 +173,7 @@ class WeightsContractTest {
         const val CONTRACT_PATH = "api/weights.openapi.yaml"
         val HTTP_METHODS = setOf("get", "put", "post", "delete", "patch", "options", "head", "trace")
         val SCOPES = listOf("read", "set-weight", "order-queue", "write-request-state", "make-claim", "record-spend")
-        val ERROR_CODES = listOf("unauthorized", "forbidden", "bad-request", "weight-invalid")
+        val ERROR_CODES = listOf("unauthorized", "forbidden", "bad-request", "weight-invalid", "reason-invalid", "reason-refused")
 
         fun loadContract(): Map<String, Any?> {
             val file = File(CONTRACT_PATH)

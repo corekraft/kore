@@ -78,7 +78,7 @@ class WeightRequestTest {
 
     @Test
     fun `refuses a reason with a joined token with the code reason-refused, without echoing the token`() {
-        val token = "ghp_abcdefghijklmnopqrstuvwxyz0123"
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
         val refusal = assertThrows<WeightRefused> { parseSetWeight("""{"weight":3,"reason":"use $token"}""") }
 
         assertThat(refusal.error.code).isEqualTo("reason-refused")

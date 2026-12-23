@@ -9,6 +9,7 @@ class WeightBoard(
     private val claims: OpenClaimCounter,
     private val audit: AuditLog,
 ) {
+    @Synchronized
     fun setWeight(product: String, weight: Long, reason: String) {
         val last = store.entries().lastOrNull { it.product == product }
         if (last != null && last.weight == weight && last.reason == reason) return

@@ -96,11 +96,12 @@ class WeightsRouteTest {
 
     @Test
     fun `answers 400 and writes no audit entry for a reason with a joined token`() {
-        val response = put("/weights/audit-gamma", setWeightToken, """{"weight":3,"reason":"ghp_abcdefghijklmnopqrstuvwxyz0123"}""")
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val response = put("/weights/audit-gamma", setWeightToken, """{"weight":3,"reason":"$token"}""")
 
         assertThat(response.statusCode()).isEqualTo(400)
         assertThat(response.body()).contains("\"code\":\"reason-refused\"")
-        assertThat(audits.entries().filter { it.reason.startsWith("ghp_") }).isEmpty()
+        assertThat(audits.entries().none { it.reason.contains(token) }).isTrue()
     }
 
     private fun put(path: String, authorization: String?, body: String): HttpResponse<String> {
