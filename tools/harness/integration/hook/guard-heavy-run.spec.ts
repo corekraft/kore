@@ -1,5 +1,15 @@
-import { describe, it } from "vitest";
-import { allowed, blocked, decide } from "../../src/testing/index.js";
+import { describe, expect, it } from "vitest";
+import {
+  allowed,
+  blocked,
+  decide,
+  type Result,
+} from "../../src/testing/index.js";
+
+const warned = (result: Result, rule: string) => {
+  expect(result.action).toBe("warn");
+  expect(result.rule).toBe(rule);
+};
 
 const writerBash = (command: string) =>
   decide({
@@ -76,7 +86,7 @@ describe("a heavy run judges its command as a direct call would", () => {
   });
 });
 
-describe("a heavy run refuses a wrapper or an expansion, and allows a command in the worktree", () => {
+describe("a heavy run warns, in audit, on a wrapper or an expansion, and allows a command in the worktree", () => {
   it.each([
     ["bash -c", "harness harness heavy-run -- bash -c 'rm -f /home/agent/zz'"],
     ["sh -c", "harness harness heavy-run -- sh -c 'echo x > /home/agent/zz'"],
@@ -95,14 +105,14 @@ describe("a heavy run refuses a wrapper or an expansion, and allows a command in
       "harness harness heavy-run -- find /home/agent/lanes -delete",
     ],
   ])(
-    "refuses a %s wrapper, which hides the program from the check",
+    "warns, in audit, on a %s wrapper, which hides the program from the check",
     async (_, command) => {
-      blocked(await writerBash(command), "heavy-run");
+      warned(await writerBash(command), "heavy-run");
     },
   );
 
-  it("refuses a word the shell would expand, since the check cannot see it", async () => {
-    blocked(
+  it("warns, in audit, on a word the shell would expand, since the check cannot see it", async () => {
+    warned(
       await writerBash("harness harness heavy-run -- rm -f $TARGET"),
       "heavy-run",
     );
@@ -122,4 +132,16 @@ describe("a heavy run refuses a wrapper or an expansion, and allows a command in
       ),
     );
   });
+});
+
+describe("a heavy run applies the writer's own refusals to its command", () => {
+  it.each([["harness flag activate x"], ["gh workflow run x"]])(
+    "refuses a writer's %s inside a heavy run, as it does a direct call",
+    async (inner) => {
+      blocked(
+        await writerBash(`harness harness heavy-run -- ${inner}`),
+        "role-no-merge",
+      );
+    },
+  );
 });

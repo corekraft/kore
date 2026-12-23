@@ -14,40 +14,18 @@ const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
 
 type Place = { root: string; cwd: string };
 
-function heavyDelivery(
-  role: string,
-  tool: string,
-  input: Record<string, unknown>,
-  place: Place,
-): Finding {
-  if (tool !== "Bash" || typeof input["command"] !== "string") {
-    return null;
-  }
-  for (const segment of splitSegments(input["command"])) {
-    const tail = heavyRunTail(segment);
-    if (tail !== undefined) {
-      const inner = { command: joinWords(tail) };
-      const at = { root: place.root, cwd: place.root };
-      const found =
-        checkDelivery(role, false, "Bash", inner, at) ??
-        heavyDelivery(role, "Bash", inner, at);
-      if (found !== null) {
-        return found;
-      }
-    }
-  }
-  return null;
-}
-
 function delivery(
   role: string,
   tool: string,
   input: Record<string, unknown>,
   place: Place,
 ): Finding {
-  return (
-    checkDelivery(role, REPORTING_ROLES.includes(role), tool, input, place) ??
-    heavyDelivery(role, tool, input, place)
+  return checkDelivery(
+    role,
+    REPORTING_ROLES.includes(role),
+    tool,
+    input,
+    place,
   );
 }
 
@@ -104,6 +82,60 @@ function auditedFindings(
   return verdict.action === "allow" ? null : verdict;
 }
 
+function ownFinding(
+  role: string,
+  tool: string,
+  input: Record<string, unknown>,
+  place: Place,
+  helpExempt: boolean,
+): Finding {
+  return AUDIT_ROLES.has(role)
+    ? auditedFindings(role, tool, input, place, helpExempt)
+    : boundFinding(role, tool, input, place, helpExempt);
+}
+
+function heavyFinding(
+  role: string,
+  tool: string,
+  input: Record<string, unknown>,
+  root: string,
+): Finding {
+  if (tool !== "Bash" || typeof input["command"] !== "string") {
+    return null;
+  }
+  for (const segment of splitSegments(input["command"])) {
+    const tail = heavyRunTail(segment);
+    if (tail !== undefined) {
+      const inner = { command: joinWords(tail) };
+      const found = roleFinding(
+        role,
+        "Bash",
+        inner,
+        { root, cwd: root },
+        false,
+      );
+      if (found !== null) {
+        return found;
+      }
+    }
+  }
+  return null;
+}
+
+function roleFinding(
+  role: string,
+  tool: string,
+  input: Record<string, unknown>,
+  place: Place,
+  helpExempt: boolean,
+): Finding {
+  const own = ownFinding(role, tool, input, place, helpExempt);
+  if (own !== null && own.action === "block") {
+    return own;
+  }
+  return heavyFinding(role, tool, input, place.root) ?? own;
+}
+
 export function checkRole(
   agentType: unknown,
   tool: string,
@@ -115,11 +147,7 @@ export function checkRole(
   }: { cwd?: string; helpExempt?: boolean } = {},
 ): Finding {
   const role = boundRole(agentType);
-  if (role === undefined) {
-    return null;
-  }
-  if (AUDIT_ROLES.has(role)) {
-    return auditedFindings(role, tool, input, { root, cwd }, helpExempt);
-  }
-  return boundFinding(role, tool, input, { root, cwd }, helpExempt);
+  return role === undefined
+    ? null
+    : roleFinding(role, tool, input, { root, cwd }, helpExempt);
 }
