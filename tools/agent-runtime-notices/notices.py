@@ -50,14 +50,13 @@ class Watcher:
         for notice in listed["notices"]:
             told = [notice["sandboxId"], notice["message"]]
             if told not in state["written"]:
-                failed += self._write(state, now, notice["sandboxId"], notice["message"])
-                state["written"].append(told)
-                self._save(state)
+                written = lambda: state["written"].append(told)
+                failed += self._write(state, now, notice["sandboxId"], notice["message"], written)
         state["list"] = listed
         self._save(state)
         return failed
 
-    def _write(self, state, now, name, message):
+    def _write(self, state, now, name, message, written):
         if not NAME.fullmatch(name):
             name = "with a name that is not valid"
         line = f"{now.strftime('%Y-%m-%dT%H:%M:%SZ')} agent sandbox {name}: {' '.join(message.split())}"
@@ -69,29 +68,34 @@ class Watcher:
                 f"The entry was not written to the inbox file: {failure}. "
                 "Make the file of --inbox writable, then run this again."
             ) from failure
-        return self._send(state, line, [sender for sender, _ in self.senders])
+        entry = [line, [sender for sender, _ in self.senders]]
+        written()
+        state["unsent"].append(entry)
+        self._save(state)
+        return self._send(state, entry)
 
     def _send_again(self, state):
-        waiting, state["unsent"] = state["unsent"], []
         failed = []
-        for line, names in waiting:
-            failed += self._send(state, line, names)
-        self._save(state)
+        for entry in list(state["unsent"]):
+            failed += self._send(state, entry)
         return failed
 
-    def _send(self, state, line, names):
+    def _send(self, state, entry):
+        line, waiting = entry
         failed = []
-        unsent = []
         for sender, send in self.senders:
-            if sender not in names:
+            if sender not in waiting:
                 continue
             try:
                 send(line)
             except SendFailed as failure:
-                unsent.append(sender)
                 failed.append(f"{sender}: {failure}. Check that --send names a session that runs.")
-        if unsent:
-            state["unsent"].append([line, unsent])
+            else:
+                waiting.remove(sender)
+                self._save(state)
+        if not waiting:
+            state["unsent"].remove(entry)
+            self._save(state)
         return failed
 
     def _parse(self, text):

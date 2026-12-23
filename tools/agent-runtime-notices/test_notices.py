@@ -38,6 +38,7 @@ class WatcherTest(unittest.TestCase):
         self.sent = []
         self.inbox_fails = False
         self.failing_sends = set()
+        self.stops_in_send = set()
 
     def read(self):
         if self.answer is None:
@@ -51,6 +52,8 @@ class WatcherTest(unittest.TestCase):
 
     def sender(self, name):
         def send(line):
+            if name in self.stops_in_send:
+                raise KeyboardInterrupt
             if name in self.failing_sends:
                 raise notices.SendFailed("no such session")
             self.sent.append((name, line))
@@ -126,6 +129,17 @@ class WatcherTest(unittest.TestCase):
             self.assertEqual(1, len(failed), failed)
             self.assertIn("not the list of agent sandboxes", failed[0])
             self.assertIn("Check the command of --list.", failed[0])
+
+    def test_a_run_that_stops_during_a_send_writes_no_second_line_and_sends_the_rest(self):
+        self.stops_in_send = {"second"}
+        with self.assertRaises(KeyboardInterrupt):
+            self.check(listing(told=[("sbx-1", FAILED)]))
+        self.stops_in_send = set()
+
+        self.check()
+
+        self.assertEqual(1, len(self.inbox), self.inbox)
+        self.assertEqual(["first", "second"], [name for name, _ in self.sent])
 
     def test_only_its_user_reads_the_file_of_the_last_list(self):
         self.check(listing([sandbox("sbx-1")]))
