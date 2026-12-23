@@ -252,3 +252,59 @@ test("beats nothing when the signal has already fired", async () => {
 
   expect(beat).not.toHaveBeenCalled();
 });
+
+test("names the request and its cause on stderr when the result cannot be written, so the next pass checks it again", async () => {
+  const { controller, pause } = stopAfterPass();
+  const { request } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
+    [`GET ${listPath}`]: listing(
+      pending(requestName, namespace, "2026-12-18T10:00:00Z"),
+    ),
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
+    [`POST ${jobsPath}`]: json(201, {}),
+    [`PUT ${statusPath(namespace, requestName)}`]: json(500, {
+      message: "unavailable",
+    }),
+  });
+  const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  await watchBackupRequests({
+    request,
+    start: startBackupRun,
+    signal: controller.signal,
+    pause,
+  });
+
+  expect(stderr).toHaveBeenCalledWith(
+    expect.stringContaining(
+      `the backup request ${namespace}/${requestName} has no result recorded, so the next pass checks it again`,
+    ),
+  );
+  stderr.mockRestore();
+});
+
+test("prints nothing on stderr when the result is recorded", async () => {
+  const { controller, pause } = stopAfterPass();
+  const { request } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
+    [`GET ${listPath}`]: listing(
+      pending(requestName, namespace, "2026-12-18T10:00:00Z"),
+    ),
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
+    [`POST ${jobsPath}`]: json(201, {}),
+    [`PUT ${statusPath(namespace, requestName)}`]: json(200, {}),
+  });
+  const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  await watchBackupRequests({
+    request,
+    start: startBackupRun,
+    signal: controller.signal,
+    pause,
+  });
+
+  expect(stderr).not.toHaveBeenCalled();
+  stderr.mockRestore();
+});
