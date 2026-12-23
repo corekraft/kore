@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readAppFlags, REFUSAL } from "./app-flag-declarations.js";
 import type { ChangedFile } from "./diff.js";
-import type { Api } from "./manifest-source.js";
+import { appFlagChanges } from "./feature-flags.js";
+import { fileAt } from "./hostname-claims-tree.js";
+import { mergeBaseOf } from "./manifest-source.js";
 import { add, file } from "./tooling.fixtures.js";
+
+vi.mock("./feature-flags.js");
+vi.mock("./hostname-claims-tree.js");
+vi.mock("./manifest-source.js");
 
 const FLAG = "undercurrent.cockpit-product-card";
 
@@ -14,37 +20,34 @@ const turnOn = (app: string, environment = "nonprod") =>
   ]);
 
 const releaseAndFlags = (app: string, ...flags: string[]) => ({
-  [`repos/r/contents/infra/environments/nonprod/services/${app}.release.json?ref=merge`]: `{"spec":{"commit":"${app}-commit"}}`,
-  [`repos/r/contents/infra/environments/prod/services/${app}.release.json?ref=merge`]: `{"spec":{"commit":"${app}-commit"}}`,
-  [`repos/r/contents/apps/${app}/flags.yaml?ref=${app}-commit`]: JSON.stringify(
-    {
-      flags: flags.map((name) => ({ name, default: false })),
-    },
-  ),
+  [`infra/environments/nonprod/services/${app}.release.json@merge`]: `{"spec":{"commit":"${app}-commit"}}`,
+  [`infra/environments/prod/services/${app}.release.json@merge`]: `{"spec":{"commit":"${app}-commit"}}`,
+  [`apps/${app}/flags.yaml@${app}-commit`]: JSON.stringify({
+    flags: flags.map((name) => ({ name, default: false })),
+  }),
 });
 
-const ROUTES: Record<string, string> = {
-  "repos/r/compare/base...head": "merge",
+const TEXTS: Record<string, string> = {
   ...releaseAndFlags("undercurrent", FLAG),
   ...releaseAndFlags("ledger"),
-};
-
-const api: Api = async (args) => {
-  const path = args.find((arg) => arg.startsWith("repos/")) ?? "";
-  const text = ROUTES[path];
-  if (text === undefined) {
-    throw new Error(`HTTP 404: Not Found (${path})`);
-  }
-  return text;
 };
 
 const reading = (
   files: ChangedFile[],
   stop?: () => Promise<string>,
   features: Record<string, unknown> = {},
-) =>
-  readAppFlags({
-    api,
+) => {
+  vi.mocked(mergeBaseOf).mockResolvedValue("merge");
+  vi.mocked(fileAt).mockImplementation(
+    async (_api, _repo, path, sha) => TEXTS[`${path}@${sha}`],
+  );
+  vi.mocked(appFlagChanges).mockImplementation(([changed]) =>
+    changed?.added.length
+      ? [{ flag: FLAG, environment: "nonprod", value: true }]
+      : [],
+  );
+  return readAppFlags({
+    api: vi.fn(),
     repo: "r",
     baseSha: "base",
     headSha: "head",
@@ -52,6 +55,7 @@ const reading = (
     overlays: [{ environment: "prod", features }],
     stop,
   });
+};
 
 const refusedFor = (reason: string) => ({
   off: [],
