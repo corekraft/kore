@@ -86,6 +86,16 @@ class AgentStateRuleTest :
                 ) shouldBe AgentState.WORKING
             }
 
+            it("counts a repeated delivery once, so a repeated answer keeps the agent waiting") {
+                stateOf(
+                    telemetry(1, 5, EventKind.ACTIVITY),
+                    telemetry(2, 4, EventKind.REQUEST_OPENED),
+                    telemetry(3, 3, EventKind.REQUEST_OPENED),
+                    telemetry(4, 2, EventKind.REQUEST_ANSWERED),
+                    telemetry(4, 2, EventKind.REQUEST_ANSWERED),
+                ) shouldBe AgentState.WAITING
+            }
+
             it("shows blocked before waiting when both hold") {
                 stateOf(
                     telemetry(1, 5, EventKind.ACTIVITY),
