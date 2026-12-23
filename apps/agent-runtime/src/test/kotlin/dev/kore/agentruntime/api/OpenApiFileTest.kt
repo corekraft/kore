@@ -143,6 +143,7 @@ class OpenApiFileTest {
         val codes = mapOf(
             Triple(all, "get", "403") to notThePerson,
             Triple(all, "post", "403") to notThePerson + "HOLDER_FORBIDDEN",
+            Triple("$all/owner-notices", "get", "403") to notThePerson,
             Triple(one, "get", "403") to listOf("PERSON_REFUSED", "SANDBOX_NOT_MARKED"),
             Triple(one, "delete", "403") to notThePerson,
             Triple("$one/suspend", "post", "403") to notThePerson,
@@ -175,7 +176,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(8, routes.size)
+        assertEquals(9, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")

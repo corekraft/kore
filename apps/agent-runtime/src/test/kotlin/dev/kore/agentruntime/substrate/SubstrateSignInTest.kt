@@ -167,7 +167,7 @@ class SubstrateSignInTest {
 
             assertEquals(
                 "blocked: the agent sandbox 7 crashed or was suspended, so it runs nothing. The service deletes " +
-                    "it at the next sweep; then start a new one.",
+                    "it at the next sweep; then start a new one with a new key.",
                 refused.message,
                 state,
             )
