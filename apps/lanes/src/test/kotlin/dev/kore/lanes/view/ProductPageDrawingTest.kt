@@ -68,6 +68,33 @@ class ProductPageDrawingTest {
     }
 
     @Test
+    fun `escapes markup and quotes in a request's key, title and link, and in its timeline, and shows them as text`() {
+        given(source.read()).willReturn(
+            RequestRead.Done(
+                listOf(request("alpha", "a-1<", "<b>Grill \"x\"</b>", "https://example.test/a?x=1&y=\"2\"")),
+            ),
+        )
+        given(timeline.linesOf("a-1<")).willReturn(
+            listOf(
+                line(at = "2026-12-23<", rule = "<i>rule</i>", event = "slot\"free", before = "received", after = "grilling", result = "fired"),
+            ),
+        )
+
+        val html = drawing.render("alpha")
+
+        assertThat(html)
+            .contains("&lt;b&gt;Grill &quot;x&quot;&lt;/b&gt;")
+            .contains("https://example.test/a?x=1&amp;y=&quot;2&quot;")
+            .contains("&lt;i&gt;rule&lt;/i&gt;")
+            .contains("slot&quot;free")
+            .contains("2026-12-23&lt;")
+            .contains("<code>a-1&lt;</code>")
+            .doesNotContain("<b>Grill")
+            .doesNotContain("<i>rule</i>")
+            .doesNotContain("<code>a-1<</code>")
+    }
+
+    @Test
     fun `shows No lines yet for a request with no line`() {
         given(source.read()).willReturn(
             RequestRead.Done(listOf(request("alpha", "a-2", "Ship it", "https://example.test/a-2"))),

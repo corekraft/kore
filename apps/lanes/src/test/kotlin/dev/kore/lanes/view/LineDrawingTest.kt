@@ -64,6 +64,20 @@ class LineDrawingTest {
     }
 
     @Test
+    fun `escapes markup and quotes in a dot's title and in its request key, and shows the title as text`() {
+        source.hold(listOf(request("alpha", "a\"1", "<b>x</b>", Station.GRILLING, minutesAgo = 5)))
+
+        val html = drawing.linesOf(listOf("alpha")).getValue("alpha")
+
+        assertThat(html)
+            .contains("aria-label=\"&lt;b&gt;x&lt;/b&gt;\"")
+            .contains("title=\"&lt;b&gt;x&lt;/b&gt;\"")
+            .contains("#a%221")
+            .doesNotContain("<b>x</b>")
+            .doesNotContain("a\"1")
+    }
+
+    @Test
     fun `shows the code and the message of a refused read, and draws no dot`() {
         val refusing = object : RequestSource {
             override fun read(): RequestRead =
