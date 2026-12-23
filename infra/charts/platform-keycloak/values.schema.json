@@ -167,6 +167,18 @@
           "minLength": 1
         }
       }
+    },
+    "agentRuntimeOwnerClient": {
+      "description": "The public Keycloak client kore-terminal in the platform realm, which gives a person a token for agent-runtime. The client renders while the flag agent-runtime-owner-client is on, and the four objects stay rendered while disabled is true. The Client renders enabled false while disabled is true, so a disabled client gets no new token. Turning the flag off alone does not end a client that was on; disabled true does. The default is false.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disabled"],
+      "properties": {
+        "disabled": {
+          "description": "True renders the kore-terminal Client with enabled false. The four objects keep their names, deletionPolicy Orphan and the Prune=false annotation.",
+          "type": "boolean"
+        }
+      }
     }
   }
 }
