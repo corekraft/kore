@@ -173,7 +173,7 @@ class SubstrateSignInTest {
     }
 
     @Test
-    fun `a delete that fails is an error line with no answer of Substrate, and the next sweep deletes it`(
+    fun `a delete that fails is an error line with its cause, and the next sweep deletes it`(
         output: CapturedOutput,
     ) {
         val service = service()
