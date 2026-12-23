@@ -232,6 +232,12 @@ class SandboxService(
 
     fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
 
+    fun runCommand(id: String, command: String): CommandResult {
+        val actions = locked(sandboxLocks, id) { acting(id) }
+        touch(id)
+        return actions.run(id, command)
+    }
+
     private fun acting(id: String): SandboxActions {
         val state = find(id).state
         if (state != SandboxState.HELD) throw SandboxNotHeld(id, state)

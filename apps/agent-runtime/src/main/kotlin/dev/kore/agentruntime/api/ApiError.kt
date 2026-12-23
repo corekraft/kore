@@ -88,6 +88,10 @@ class ApiErrors {
     }
 
     @ExceptionHandler
+    fun notTheHolder(error: NotTheHolder): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "NOT_THE_HOLDER", error, emptyMap())
+
+    @ExceptionHandler
     fun notHeld(error: SandboxNotHeld): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
 
