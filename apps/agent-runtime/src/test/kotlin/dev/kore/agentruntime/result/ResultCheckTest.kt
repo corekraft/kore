@@ -1,0 +1,246 @@
+package dev.kore.agentruntime.result
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class ResultCheckTest {
+    private val check = ResultCheck()
+
+    private val mebibyte = 1024 * 1024
+
+    private val claudeToken = "sk-" + "ant-" + "oat01-" + "a1B2".repeat(12)
+
+    private fun written(
+        path: String,
+        content: String = "text",
+        mode: String = "100644",
+    ) = WrittenFile(path, mode, content.toByteArray())
+
+    private fun accepted(vararg namedToReader: String) = ResultVerdict.Accepted(namedToReader.toList())
+
+    private fun refused(refusal: ResultRefusal) = ResultVerdict.Refused(refusal)
+
+    private fun assertEachRefused(
+        refusal: ResultRefusal,
+        changes: List<FileChange>,
+    ) = changes.forEach { assertEquals(refused(refusal), check.check(listOf(it)), it.path) }
+
+    private fun assertEachPathRefused(
+        refusal: ResultRefusal,
+        vararg paths: String,
+    ) = assertEachRefused(refusal, paths.flatMap { listOf(written(it), DeletedFile(it)) })
+
+    @Test
+    fun `accepts written, executable and deleted files and names none of them to the reader`() {
+        val changes =
+            listOf(
+                written("apps/agent-runtime/src/main/kotlin/New.kt"),
+                written("scripts/run.sh", mode = "100755"),
+                DeletedFile("docs/old.md"),
+            )
+
+        assertEquals(accepted(), check.check(changes))
+    }
+
+    @Test
+    fun `refuses a path that leaves the tree or reaches into git`() {
+        assertEachPathRefused(
+            ResultRefusal.RESULT_PATH,
+            "",
+            "/etc/passwd",
+            "../outside",
+            "a/../b",
+            "a/./b",
+            "a//b",
+            "a/",
+            "a\nb",
+            ".git/config",
+            ".Git",
+            "a/.GIT/hooks/pre-commit",
+        )
+    }
+
+    @Test
+    fun `refuses one path that the result gives two times`() {
+        assertEquals(
+            refused(ResultRefusal.RESULT_PATH),
+            check.check(listOf(written("a.txt"), DeletedFile("a.txt"))),
+        )
+    }
+
+    @Test
+    fun `refuses a symbolic link, a submodule and each other mode`() {
+        assertEachRefused(
+            ResultRefusal.RESULT_MODE,
+            listOf("120000", "160000", "040000", "100664").map { written("a", mode = it) },
+        )
+    }
+
+    @Test
+    fun `refuses a change below a protected folder, in each letter case`() {
+        assertEachPathRefused(
+            ResultRefusal.RESULT_PROTECTED_FILE,
+            ".github/workflows/ci.yml",
+            ".GitHub/actions/a.yml",
+            ".claude/settings.json",
+            "apps/kore/.claude/settings.json",
+            "skills/bin/harness.mjs",
+            "tools/harness/src/index.ts",
+            "tools/kore/.husky/pre-commit",
+            "infra/hosts/a.yaml",
+            "Infra/Hosts/a.yaml",
+        )
+    }
+
+    @Test
+    fun `refuses a file in the place of a protected folder or of a folder above one`() {
+        assertEachPathRefused(
+            ResultRefusal.RESULT_PROTECTED_FILE,
+            ".github",
+            "skills",
+            "tools",
+            "tools/kore",
+            "tools/harness",
+            "infra",
+            "infra/hosts",
+        )
+    }
+
+    @Test
+    fun `refuses a protected file name in each folder`() {
+        assertEachPathRefused(
+            ResultRefusal.RESULT_PROTECTED_FILE,
+            "AGENTS.md",
+            "apps/kore/CLAUDE.md",
+            "CLAUDE.local.md",
+            "docs/agents.md",
+            ".gitattributes",
+            "a/.gitmodules",
+        )
+    }
+
+    @Test
+    fun `refuses each configuration file of mise`() {
+        assertEachPathRefused(
+            ResultRefusal.RESULT_PROTECTED_FILE,
+            ".mise.toml",
+            "mise.toml",
+            "apps/kore/mise.local.toml",
+            ".mise.ci.toml",
+            ".config/mise/config.toml",
+            ".config/mise/conf.d/a.toml",
+            "mise/config.toml",
+            "apps/kore/.tool-versions",
+            "mise-tasks/build",
+            ".mise-tasks/build",
+        )
+    }
+
+    @Test
+    fun `accepts a file that only looks like a protected one`() {
+        val paths =
+            listOf(
+                "docs/skills/a.md",
+                "tools/harness-notes.md",
+                "tools/kore/src/index.ts",
+                "infra/hostsfile.md",
+                "apps/a/github/b.yml",
+                "docs/promise.toml",
+                "a/.gitignore",
+            )
+
+        assertEquals(accepted(), check.check(paths.map { written(it) }))
+    }
+
+    @Test
+    fun `refuses more than 200 files`() {
+        val changes = List(201) { written("f$it") }
+
+        assertEquals(accepted(), check.check(changes.take(200)))
+        assertEquals(refused(ResultRefusal.RESULT_TOO_LARGE), check.check(changes))
+    }
+
+    @Test
+    fun `refuses one file over 1 MiB and a total over 5 MiB`() {
+        val full = "x".repeat(mebibyte)
+        val five = List(5) { written("f$it", full) }
+
+        assertEquals(accepted(), check.check(five))
+        assertEquals(
+            refused(ResultRefusal.RESULT_TOO_LARGE),
+            check.check(listOf(written("a", full + "x"))),
+        )
+        assertEquals(
+            refused(ResultRefusal.RESULT_TOO_LARGE),
+            check.check(five + written("one-more", "x")),
+        )
+    }
+
+    @Test
+    fun `refuses a Claude credential in a content or in a path`() {
+        val file = "{\"claudeAi" + "Oauth\": {\"expiresAt\": 1}}"
+        val field = "{\"refresh" + "Token\": \"" + "r".repeat(40) + "\"}"
+
+        assertEachRefused(
+            ResultRefusal.RESULT_SECRET,
+            listOf(
+                written("a", "key = $claudeToken"),
+                written("b", file),
+                written("c", field),
+                written("notes/$claudeToken.txt"),
+                DeletedFile("notes/$claudeToken"),
+            ),
+        )
+    }
+
+    @Test
+    fun `refuses a GitHub token, an AWS key id and a private key`() {
+        val classic = "gh" + "s_" + "a".repeat(36)
+        val fine = "github" + "_pat_" + "a".repeat(60)
+        val aws = "AK" + "IA" + "A".repeat(16)
+        val key = "-----BEGIN RSA " + "PRIVATE KEY-----\n" + "M".repeat(64)
+        val escaped = "-----BEGIN " + "PRIVATE KEY-----\\n" + "M".repeat(64)
+
+        assertEachRefused(
+            ResultRefusal.RESULT_SECRET,
+            listOf(classic, fine, aws, key, escaped).map { written("a", it) },
+        )
+    }
+
+    @Test
+    fun `accepts text that names a credential and holds none`() {
+        val text =
+            "A token starts with sk-ant- or ghp_. A key starts with -----BEGIN PRIVATE KEY-----. " +
+                "{\"accessToken\": \"\"}"
+
+        assertEquals(accepted(), check.check(listOf(written("docs/a.md", text))))
+    }
+
+    @Test
+    fun `reports the secret when the result breaks another rule too`() {
+        val changes = listOf(written(".github/a.yml"), written("z", claudeToken))
+
+        assertEquals(refused(ResultRefusal.RESULT_SECRET), check.check(changes))
+    }
+
+    @Test
+    fun `names a changed package file, lock file, Gradle file or Dockerfile to the reader`() {
+        val named =
+            arrayOf(
+                "Dockerfile",
+                "apps/a/Dockerfile.sandbox",
+                "apps/a/build.gradle.kts",
+                "apps/a/gradle/wrapper/gradle-wrapper.properties",
+                "apps/a/gradlew",
+                "go.sum",
+                "mise.lock",
+                "package-lock.json",
+                "package.json",
+                "pnpm-lock.yaml",
+                "uv.lock",
+            )
+
+        assertEquals(accepted(*named), check.check(named.map { written(it) } + written("a.kt")))
+        assertEquals(accepted("package.json"), check.check(listOf(DeletedFile("package.json"))))
+    }
+}
