@@ -105,8 +105,8 @@ class AgentRuntimeConfiguration {
     ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
 
     @Bean
-    fun serviceHistory(settings: AgentRuntimeSettings, flags: FlagSource): ServiceHistory {
-        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return ServiceHistory()
+    fun serviceHistory(cluster: SandboxCluster, settings: AgentRuntimeSettings): ServiceHistory {
+        if (cluster !is SubstrateSandboxCluster) return ServiceHistory()
         return ServiceHistory(HistoryFile(Path.of(settings.substrate.records, "history", "history.json")))
     }
 
