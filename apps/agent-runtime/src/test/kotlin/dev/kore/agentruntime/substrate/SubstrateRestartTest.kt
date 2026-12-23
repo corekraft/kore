@@ -125,7 +125,7 @@ class SubstrateRestartTest {
         val view = service.start(request())
         Files.createDirectory(directory.resolve("${view.id}.partial"))
 
-        assertEquals("hello", service.runCommand(view.id, "echo hello").stdout)
+        assertEquals("hello", service.runCommand(view.id, "echo hello", "key-a").stdout)
     }
 
     @Test

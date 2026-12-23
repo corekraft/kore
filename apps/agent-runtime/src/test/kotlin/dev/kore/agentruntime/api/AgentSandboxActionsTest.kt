@@ -1,5 +1,9 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.MemoryCommandMarks
+import dev.kore.agentruntime.sandbox.CommandMarks
+import dev.kore.agentruntime.sandbox.CommandLog
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxService
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -39,6 +43,8 @@ private class ActingCluster(
     var sends = true
     var mute = false
     var unwritable = false
+    var lost = false
+    var meanwhile: () -> Unit = {}
     val written = mutableListOf<Int>()
 
     override fun remember(record: SandboxRecord) {
@@ -59,7 +65,9 @@ private class ActingCluster(
     override fun run(id: String, command: String): CommandResult {
         if (mute) throw SandboxActionUnavailable()
         record("run $id $command")
-        return CommandResult("out\n", "err\n", 3)
+        meanwhile()
+        if (lost) throw SandboxActionFailed("No answer.", mayHaveRun = true)
+        return CommandResult("out $command\n", "err\n", 3)
     }
 
     private fun record(call: String) {
@@ -81,13 +89,20 @@ private fun Api.held(holder: String = "session-1") =
 
 private fun Api.act(id: String, action: String, body: String? = null): ResultActions {
     val request = post("/api/v1/agent-sandboxes/$id/$action")
-    if (body == null) request.header("Idempotency-Key", UUID.randomUUID().toString())
+    request.header("Idempotency-Key", UUID.randomUUID().toString())
     val sent = body ?: """{"version": ${service.runVersion(id)}}"""
     return mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(sent))
 }
 
 private fun SandboxService.runVersion(id: String): Int =
     list("factory").firstOrNull { it.id == id }?.runVersion ?: 0
+
+private fun Api.command(id: String, command: String, key: String?): ResultActions {
+    val request = post("/api/v1/agent-sandboxes/$id/commands")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""{"command": "$command"}""")
+    return mvc.perform(if (key == null) request else request.header("Idempotency-Key", key))
+}
 
 private fun Api.turn(id: String, action: String, version: Int, key: String): ResultActions = mvc.perform(
     post("/api/v1/agent-sandboxes/$id/$action")
@@ -197,7 +212,9 @@ class AgentSandboxActionsTest {
     fun `a call with no key or no version is refused, and says how to send them`() = withSuspendOn {
         val id = held()
 
-        act(id, "suspend", """{"version": 0}""").andExpect(status().isBadRequest)
+        mvc.perform(
+            post("/api/v1/agent-sandboxes/$id/suspend").contentType(MediaType.APPLICATION_JSON).content("""{"version": 0}"""),
+        ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.message").value(containsString("Send a new Idempotency-Key")))
         mvc.perform(post("/api/v1/agent-sandboxes/$id/resume").header("Idempotency-Key", "key-a"))
             .andExpect(status().isBadRequest)
@@ -212,7 +229,7 @@ class AgentSandboxActionsTest {
 
         act(id, "commands", """{"command": "echo out"}""")
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.stdout").value("out\n"))
+            .andExpect(jsonPath("$.stdout").value("out echo out\n"))
             .andExpect(jsonPath("$.stderr").value("err\n"))
             .andExpect(jsonPath("$.exitCode").value(3))
 
@@ -275,6 +292,124 @@ class AgentSandboxActionsTest {
         listOf(act(id, "suspend"), act(id, "commands", """{"command": "id"}""")).forEach {
             it.andExpect(status().isConflict).andExpect(jsonPath("$.code").value("SANDBOX_NOT_HELD"))
         }
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `a repeat of a command, also after a newer one, gives the stored result and runs nothing`() =
+        withApi(cluster = cluster) {
+            val id = held()
+            command(id, "first", "key-a")
+            command(id, "second", "key-b")
+
+            command(id, "first", "key-a")
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.stdout").value("out first\n"))
+
+            assertEquals(listOf("run $id first", "run $id second"), cluster.done)
+        }
+
+    @Test
+    fun `a repeat of a command whose result is no longer kept runs nothing`() = withApi(cluster = cluster) {
+        val id = held()
+        command(id, "first", "key-a")
+        repeat(32) { command(id, "more", "key-$it") }
+
+        command(id, "first", "key-a").andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("COMMAND_OUTCOME_UNKNOWN"))
+
+        assertEquals(33, cluster.done.size)
+    }
+
+    @Test
+    fun `a repeat of a command that still runs is told to send the same key later`() = withApi(cluster = cluster) {
+        val id = held()
+        cluster.meanwhile = {
+            cluster.meanwhile = {}
+            command(id, "first", "key-a").refuses(
+                409,
+                "COMMAND_STILL_RUNS",
+                "blocked: the command of this Idempotency-Key still runs; send the same key again later",
+                retry = true,
+            )
+        }
+
+        command(id, "first", "key-a").andExpect(status().isOk)
+        command(id, "first", "key-a").andExpect(status().isOk)
+
+        assertEquals(listOf("run $id first"), cluster.done)
+    }
+
+    @Test
+    fun `a body of a suspend or a resume that cannot be read says what to send`() = withSuspendOn {
+        val id = held()
+
+        listOf("suspend", "resume").forEach {
+            act(id, it, """{"version": "x"}""").andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value(containsString("such as {\"version\": 0}")))
+        }
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `a stop succeeds also when the marks of the commands cannot be removed`() {
+        val marks = object : CommandMarks by MemoryCommandMarks() {
+            override fun forget(sandboxId: String) = throw IllegalStateException("The disk is full.")
+        }
+        withApi(cluster = cluster, archive = confirming, commands = CommandLog(marks)) {
+            assertEquals(SandboxState.GONE, service.stop(held()).state)
+        }
+    }
+
+    @Test
+    fun `the key of one command runs no other command`() = withApi(cluster = cluster) {
+        val id = held()
+        command(id, "first", "key-a")
+
+        command(id, "second", "key-a")
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value("REQUEST_KEY_CONFLICT"))
+
+        assertEquals(listOf("run $id first"), cluster.done)
+    }
+
+    @Test
+    fun `a command that may have run is not run again for its key`() = withApi(cluster = cluster) {
+        val id = held()
+        cluster.lost = true
+        command(id, "first", "key-a").andExpect(status().isBadGateway)
+        cluster.lost = false
+
+        command(id, "first", "key-a").refuses(
+            409,
+            "COMMAND_OUTCOME_UNKNOWN",
+            "blocked: a command with this Idempotency-Key was started, and the service has no result of it. " +
+                "Check what it did, then send a new Idempotency-Key.",
+        )
+
+        assertEquals(listOf("run $id first"), cluster.done)
+    }
+
+    @Test
+    fun `a command that did not run is run by a repeat`() = withApi(cluster = cluster) {
+        val id = held()
+        cluster.broken = true
+        cluster.sends = false
+        command(id, "first", "key-a").andExpect(status().isBadGateway)
+        cluster.broken = false
+
+        command(id, "first", "key-a").andExpect(status().isOk)
+
+        assertEquals(listOf("run $id first"), cluster.done)
+    }
+
+    @Test
+    fun `a command with no key is refused, and says how to send one`() = withApi(cluster = cluster) {
+        command(held(), "first", null)
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message").value(containsString("Send a new Idempotency-Key")))
 
         assertEquals(emptyList<String>(), cluster.done)
     }

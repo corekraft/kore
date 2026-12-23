@@ -45,6 +45,7 @@ class SandboxService(
     pool: WarmPool? = null,
     private val admission: AdmissionPort? = null,
     private val identity: WorkerIdentityPort? = null,
+    private val commands: CommandLog = CommandLog(),
 ) {
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
@@ -274,15 +275,25 @@ class SandboxService(
         return keep(record) { it.copy(run = Run(to, version + 1, request)) }.run
     }
 
-    fun runCommand(id: String, command: String): CommandResult {
+    fun runCommand(id: String, command: String, key: String): CommandResult {
         val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
-        val result = actions.run(id, command)
+        return commands.once(id, key, command) { actions.run(id, command).also { used(id) } }
+    }
+
+    private fun used(id: String) {
         try {
             touch(id)
         } catch (failed: RuntimeException) {
             log.warn("The command ran in the agent sandbox {}, and its time of use is not stored.", id, failed)
         }
-        return result
+    }
+
+    private fun forgetCommands(id: String) {
+        try {
+            commands.forget(id)
+        } catch (failed: RuntimeException) {
+            log.warn("The marks of the commands of the stopped agent sandbox {} are not removed.", id, failed)
+        }
     }
 
     private fun acting(
@@ -347,6 +358,7 @@ class SandboxService(
             )
         }
         freePlace(record.spec)
+        forgetCommands(id)
         return gone
     }
 
