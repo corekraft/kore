@@ -46,13 +46,44 @@ The first lane App key on this host is a separate request. This record does not 
 
   a) At once, make each App private key that the store holds worthless. In the settings of each App, make a new key, then delete the old key. [GitHub refuses to delete the only key](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps). Revoke the judge token if the store holds it. The lanes stop until step e ends. A deleted App key does not end a token that exists already, which lives up to 1 hour.
 
+     Your browser downloads each new key as a .pem file. Keep each file until step d. Step d gives it to the wizard, and then deletes it.
+
   b) Find and close the way in before a new key goes on the host. If a person reached root, build the host again.
 
   c) Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`. Delete the old key file `~/.config/sops/age/keys.txt`. Make a new age key: `age-keygen -o ~/.config/sops/age/keys.txt`.
 
-  d) Store the new App keys in the keychain. If you revoked the judge token, make a new one and store it.
+  d) Store the new App keys in the keychain, then send them to the host. Do this on the Mac that holds the keychain items, in this order.
 
-     On the Mac that holds the keychain items, run `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --no-judge --dry-run` first. Then run the same command without `--dry-run`. The transfer replaces the identity store whole, encrypted to the new public key. Keep `--no-judge` in both runs, so the judge items stay off this host.
+     1. Delete each old item. The wizard keeps an existing private-key item, so an old key stays unless you delete it. Run these six commands. The account is `kore`:
+
+        ```
+        security delete-generic-password -s kore.writer.private-key -a kore
+        security delete-generic-password -s kore.reviewer.private-key -a kore
+        security delete-generic-password -s kore.orchestrator.private-key -a kore
+        security delete-generic-password -s kore.reader.private-key -a kore
+        security delete-generic-password -s kore.judge.private-key -a kore
+        security delete-generic-password -s kore.judge.pat -a kore
+        ```
+
+        Run the last line only if you revoked the judge token in step a. Keep the App ID and installation number items. They name the same Apps. If you delete one, the wizard walks you through creating a new App.
+
+     2. Run the reader run: `bash tools/harness/wizards/identities.sh --reader`. It asks for the path of the new kore-reader .pem file. Run it, because the main run does not reach the kore-reader App.
+
+     3. Run the main run: `bash tools/harness/wizards/identities.sh`. It asks for the kore-writer App ID, the kore-writer .pem file and the kore-writer installation number. Then it asks for the judge username and the new judge token. Then it asks for the .pem file of kore-reviewer, of kore-orchestrator and of kore-judge.
+
+        For kore-writer, paste the App ID and the installation number of the existing App. Do not create a second App. For the judge, enter the username of the existing judge account. Do not create a second account.
+
+     4. Check each private key. The wizard prints `✓ stored keychain item` when it stores an item, and `kept keychain item` when the item already exists. Each private-key item must print `stored`. If one prints `kept`, an old item survived. Delete it with the command in sub-step 1, then run the run that asks for it again.
+
+     5. Delete each .pem file. Step a downloaded each file. The wizard deletes a file at the prompt `Delete <path> now? (rm -P overwrites it)`. That prompt defaults to no, so answer `y`. If you answer no, or the wizard stops before that prompt, the file stays on disk.
+
+        The wizard stops before the prompt when it cannot store the key in the keychain. Then run `rm -P <path>` yourself. Delete any other .pem file you downloaded and did not give to the wizard. No key file may stay on disk when step d ends.
+
+     6. Run the dry run first: `bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --no-judge --dry-run`. The dry run reads no keychain item, so it cannot show a missing key.
+
+     7. Run the same command without `--dry-run`. Before you answer the prompt, check the output. It must show `✓ read keychain item` for twelve items: kore.writer, kore.reviewer, kore.orchestrator and kore.reader, each with app-id, installation-id and private-key. The prompt must say 12 identity items. If one line says `is not in the keychain, so it is not sent`, or the count is not 12, answer no and return to sub-step 3. Answer yes only when the check passes.
+
+        The transfer replaces the identity store whole, encrypted to the new public key. Keep `--no-judge` in both runs, so the judge items stay off this host.
 
   e) Prove one token for each role whose App key is in the store: writer, reviewer and orchestrator. Each role's session start mints its token inside the wrapper: `harness session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, in [`tools/harness/src/session/exec.ts`](../../../../tools/harness/src/session/exec.ts). A start that cannot mint a token refuses and names the reason.
 
