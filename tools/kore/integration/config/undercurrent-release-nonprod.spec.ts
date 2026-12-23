@@ -164,10 +164,13 @@ function fetchCommitHistory(root: string, commit: string): void {
     "origin",
     commit,
   ];
-  spawnSync("git", fetchArgs, { cwd: root, stdio: "pipe", env: cleanGitEnv() });
-  if (!hasCommit(root, commit)) {
+  const fetched = spawnSync("git", fetchArgs, {
+    cwd: root,
+    env: cleanGitEnv(),
+  });
+  if (fetched.status !== 0 || !hasCommit(root, commit)) {
     throw new Error(
-      `Commit ${commit} is missing from this clone, and fetching its history from origin did not add it. Run \`git ${fetchArgs.join(" ")}\` in ${root}, then rerun this spec.`,
+      `Fetching the history of commit ${commit} from origin did not complete: ${String(fetched.stderr).trim()}. Run \`git ${fetchArgs.join(" ")}\` in ${root}, then rerun this spec.`,
     );
   }
 }
