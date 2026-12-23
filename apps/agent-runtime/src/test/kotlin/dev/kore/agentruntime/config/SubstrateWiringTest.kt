@@ -56,6 +56,8 @@ class SubstrateWiringTest {
             "--agent-runtime.substrate.router=router.invalid:443",
             "--agent-runtime.substrate.endpoint=api.invalid:443",
             "--agent-runtime.substrate.token-file=build.gradle.kts",
+            "--agent-runtime.substrate.atespace=trial-space",
+            "--agent-runtime.substrate.template=shell-template",
             "--agent-runtime.substrate.router-credentials=build.gradle.kts",
             "--agent-runtime.substrate.router-ca=build.gradle.kts",
             "--agent-runtime.substrate.records=$directory",
@@ -90,11 +92,16 @@ class SubstrateWiringTest {
             "endpoint" to "api.invalid" to "agent-runtime.substrate.endpoint is not set to host:port",
             "token-file" to "" to "agent-runtime.substrate.token-file names no readable file",
             "token-file" to "src" to "agent-runtime.substrate.token-file names no readable file",
+            "atespace" to "" to "agent-runtime.substrate.atespace is not set",
+            "atespace" to "" to "ConfigMap substrate-setup",
+            "template" to "" to "agent-runtime.substrate.template is not set",
+            "template" to "" to "actor-template-name",
         ).forEach { (bad, named) ->
             val good = mapOf("router" to "router.invalid:443", "router-credentials" to "build.gradle.kts")
             val others = mapOf("router-ca" to "build.gradle.kts", "records" to "$directory")
             val api = mapOf("endpoint" to "api.invalid:443", "token-file" to "build.gradle.kts")
-            val values = good + others + api + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
+            val setup = mapOf("atespace" to "trial-space", "template" to "shell-template")
+            val values = good + others + api + setup + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
             val settings = values.map { (name, value) -> "--agent-runtime.substrate.$name=$value" }
 
             val refused = assertThrows(Exception::class.java) {
