@@ -178,8 +178,7 @@ exception to
 [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md)
 for these keys. A separate record names that exception:
 
-- The object store keys that a Job makes for Agent Substrate in kore-nonprod are
-  a recorded exception to secrets living only in the store
+- [The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](https://github.com/corekraft/kore/pull/8591)
 
 That record is not on `main` yet. No install makes these keys before it is
 there.
