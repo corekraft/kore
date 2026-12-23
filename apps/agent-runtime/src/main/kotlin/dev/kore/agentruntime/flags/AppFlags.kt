@@ -70,11 +70,25 @@ class AppFlags(
 
     fun startRefresh(scheduler: ScheduledExecutorService) {
         scheduler.scheduleAtFixedRate(
-            { refresh() },
+            { refreshOrLog() },
             REFRESH_EVERY.seconds,
             REFRESH_EVERY.seconds,
             TimeUnit.SECONDS,
         )
+    }
+
+    private fun refreshOrLog() {
+        try {
+            refresh()
+        } catch (defect: RuntimeException) {
+            log.error(
+                "The refresh of the flags failed. The next refresh runs in {} seconds. " +
+                    "A last good answer stays for 15 minutes, then the flag reads off. " +
+                    "This is a defect of the service or of the OFREP provider: fix the cause in the stack below.",
+                REFRESH_EVERY.seconds,
+                defect,
+            )
+        }
     }
 
     private fun evictOverCap() {

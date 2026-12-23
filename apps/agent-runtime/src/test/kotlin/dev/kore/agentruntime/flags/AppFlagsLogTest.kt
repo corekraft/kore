@@ -1,9 +1,14 @@
 package dev.kore.agentruntime.flags
 
+import dev.openfeature.sdk.FeatureProvider
+import dev.openfeature.sdk.ProviderEvaluation
+import java.util.concurrent.ScheduledExecutorService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.Mockito
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 
@@ -58,6 +63,35 @@ class AppFlagsLogTest {
             assertEquals(1, output.count("Flagger limits the rate of the reads"))
             assertEquals(0, output.count("Flagger gives no answer"))
         }
+    }
+
+    @Test
+    fun `an error that is not of OpenFeature in a refresh is logged with its stack, and the schedule goes on`(
+        output: CapturedOutput,
+    ) {
+        var fails = false
+        var reads = 0
+        val provider = Mockito.mock(FeatureProvider::class.java) {
+            reads++
+            if (fails) throw IllegalStateException("a defect")
+            ProviderEvaluation.builder<Boolean>().value(true).build()
+        }
+        val flags = AppFlags(provider)
+        assertTrue(flags.isOn(SANDBOX_API, "subject-1"))
+        val scheduler = Mockito.mock(ScheduledExecutorService::class.java)
+        flags.startRefresh(scheduler)
+        val task = Mockito.mockingDetails(scheduler).invocations.single().getArgument<Runnable>(0)
+
+        fails = true
+        task.run()
+        fails = false
+        task.run()
+
+        assertEquals(3, reads)
+        assertTrue(flags.isOn(SANDBOX_API, "subject-1"))
+        assertEquals(1, output.count("The refresh of the flags failed"))
+        assertTrue("java.lang.IllegalStateException: a defect" in output.all)
+        assertFalse("subject-" in output.all)
     }
 
     @Test
