@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.substrate
 
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,6 +32,17 @@ class CommandFilesTest {
         files.forget("sbx-1")
 
         assertNull(files.add("sbx-1", "other", "second"))
+    }
+
+    @Test
+    fun `a write that is cut off leaves no mark, so a repeat runs the command`() {
+        val cut = CommandFiles(directory) { file, text ->
+            Files.writeString(file, text.take(2))
+            throw IOException("No space left on device")
+        }
+        assertThrows(SubstrateFailed::class.java) { cut.add("sbx-1", "key", "first") }
+
+        assertNull(CommandFiles(directory).add("sbx-1", "key", "first"))
     }
 
     @Test

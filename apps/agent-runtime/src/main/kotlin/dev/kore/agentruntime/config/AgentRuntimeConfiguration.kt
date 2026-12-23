@@ -90,8 +90,8 @@ class AgentRuntimeConfiguration {
     }
 
     @Bean
-    fun commandLog(settings: AgentRuntimeSettings, flags: FlagSource): CommandLog {
-        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return CommandLog()
+    fun commandLog(cluster: SandboxCluster, settings: AgentRuntimeSettings): CommandLog {
+        if (cluster !is SubstrateSandboxCluster) return CommandLog()
         return CommandLog(CommandFiles(Path.of(settings.substrate.records)))
     }
 

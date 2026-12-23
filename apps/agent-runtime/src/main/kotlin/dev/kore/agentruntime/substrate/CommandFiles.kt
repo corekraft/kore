@@ -5,19 +5,30 @@ import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardOpenOption.CREATE_NEW
 import java.nio.file.StandardOpenOption.SYNC
-import java.nio.file.StandardOpenOption.WRITE
 
-class CommandFiles(private val directory: Path) : CommandMarks {
+class CommandFiles(
+    private val directory: Path,
+    private val write: (Path, String) -> Unit = { file, text -> Files.writeString(file, text, SYNC) },
+) : CommandMarks {
     override fun add(sandboxId: String, key: String, command: String): String? = io(sandboxId) { marks ->
         Files.createDirectories(marks)
         val file = marks.resolve(key)
         try {
-            Files.writeString(file, command, CREATE_NEW, WRITE, SYNC)
+            publish(marks, file, command)
             null
         } catch (_: FileAlreadyExistsException) {
             Files.readString(file)
+        }
+    }
+
+    private fun publish(marks: Path, file: Path, command: String) {
+        val whole = Files.createTempFile(marks, ".mark", null)
+        try {
+            write(whole, command)
+            Files.createLink(file, whole)
+        } finally {
+            Files.delete(whole)
         }
     }
 
