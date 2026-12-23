@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Undercurrent lane subject",
-  "description": "The body that Lanes pushes for one product to the registration API of Undercurrent: the true count of each of the five stations and the requests of the product. A title, a key and a sign hold no path, no email and no token. A spend and its currency are both null or both set. A document is at most 16 KiB. Unknown fields are refused.",
+  "description": "The body that Lanes pushes for one product to the registration API of Undercurrent: the true count of each of the five stations and the requests of the product. A title, a key and a sign hold no path, no email and no token. The schema does not check that a spend and its currency are both null or both set. A document is at most 16 KiB. Unknown fields are refused.",
   "x-maxFileBytes": 16384,
   "x-schemaFile": "schema/lane-subject.schema.json",
   "type": "object",
