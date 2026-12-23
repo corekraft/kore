@@ -1,5 +1,5 @@
 import type { Runner } from "../runtime/index.js";
-import { FINDINGS_EXIT, SCAN_ARGS, findingsOf, scanFix } from "./scan.js";
+import { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "./scan.js";
 
 export interface SecretLine {
   file: string;
@@ -24,7 +24,7 @@ export async function secretLines(
   });
   if (done.code !== 0 && done.code !== FINDINGS_EXIT) {
     throw new Error(
-      `The secret scan could not scan ${file} (exit ${done.code}): ${done.stderr.trim() || "no output"}. ${scanFix(root)}, then rerun.`,
+      `The secret scan could not scan ${file} (exit ${done.code}): ${done.stderr.trim() || "no output"}. Install the pinned scanner with mise (mise install), then rerun.`,
     );
   }
   return findingsOf(done.stdout).map((found) => ({

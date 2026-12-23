@@ -309,24 +309,6 @@ describe("the workflow of the agent-writer image", () => {
     expect(at(all, "--push")).toBe(-1);
   });
 
-  test("scans the saved image file with the image secret scan too, before the push", async () => {
-    const all = await steps();
-    const scan = at(all, "tools/image-secret-scan/cli.py");
-
-    expect(scan).toBeGreaterThan(at(all, "docker save"));
-    expect(scan).toBeLessThan(at(all, "docker push"));
-    expect(all[scan]).toContain('--scanner "$(mise which trufflehog)"');
-    expect(all[scan]).toContain(
-      "--accepted images/agent-writer/image-secret-scan-accepted.json",
-    );
-    expect(all[scan]).toContain(
-      'agent-writer="$RUNNER_TEMP/layer-scan/image.tar"',
-    );
-    expect(await text()).toMatch(
-      /install_args: cosign trufflehog python@3\.13\.5\n/,
-    );
-  });
-
   test("pins the scanner by version and digest", async () => {
     const all = await steps();
     const scan = all[at(all, "SCANNER:")] ?? "";

@@ -38,9 +38,7 @@ describe("secretLines", () => {
     const runner = scannerReplying(2, "", "not installed");
     await expect(
       secretLines("ledger.jsonl", "text", runner, "/repo"),
-    ).rejects.toThrow(
-      /could not scan ledger\.jsonl \(exit 2\).*\/repo\/tools\/image-secret-scan\/rules\.yaml.*mise install/,
-    );
+    ).rejects.toThrow(/could not scan ledger\.jsonl \(exit 2\).*mise install/);
   });
 });
 

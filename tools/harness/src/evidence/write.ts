@@ -26,7 +26,6 @@ import {
   FINDINGS_EXIT,
   findingMessage,
   findingsOf,
-  scanFix,
 } from "./scan.js";
 import { runsOf } from "./write-runs.js";
 
@@ -148,7 +147,7 @@ async function scanBody(
   }
   if (done.code !== 0) {
     throw new JudgeError(
-      `The secret scan could not scan the body (exit ${done.code}): ${done.stderr.trim() || "no output"}. Nothing was posted. ${scanFix(root)}, then rerun harness pr evidence.`,
+      `The secret scan could not scan the body (exit ${done.code}): ${done.stderr.trim() || "no output"}. Nothing was posted. Install the pinned scanner with mise (mise install), then rerun harness pr evidence.`,
     );
   }
 }

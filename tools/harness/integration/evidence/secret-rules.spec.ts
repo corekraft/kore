@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { madeUpSecrets } from "../../../image-secret-scan/made-up-secrets.mjs";
 import { pagePorts, run } from "../../src/cli/index.js";
+import { secretLines } from "../../src/evidence/index.js";
 import { renderPrBody } from "../../src/judge/index.js";
 import {
   ProcessRunner,
@@ -96,6 +97,12 @@ it("decision page publish names the rule file that a checkout lacks", async () =
   await expect(
     pagePorts(context, fixture.scratch).scan("page.json", "title\n"),
   ).rejects.toThrow(join(fixture.scratch, RULE_FILE));
+});
+
+it("secret scan names the rule file that a checkout lacks", async () => {
+  await expect(
+    secretLines("ledger.jsonl", "a\n", new ProcessRunner(), fixture.scratch),
+  ).rejects.toThrow(RULE_FILE);
 });
 
 it.each(forms)(
