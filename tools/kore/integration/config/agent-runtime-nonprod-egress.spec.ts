@@ -26,7 +26,8 @@ async function egress(...args: string[]): Promise<EgressRule[]> {
   const policy = parseAllDocuments(stdout)
     .map((document) => document.toJS() as Record<string, unknown> | null)
     .find((manifest) => manifest?.["kind"] === "NetworkPolicy");
-  return (policy?.["spec"] as { egress: EgressRule[] }).egress;
+  expect(policy, "the chart renders no NetworkPolicy").toBeDefined();
+  return (policy!["spec"] as { egress: EgressRule[] }).egress;
 }
 
 test("on kore-nonprod the service also reaches four GitHub ranges on TCP 443, and no other address", async () => {
