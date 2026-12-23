@@ -98,6 +98,15 @@ class WhatStopsItTest(ImageCase):
 
         self.assertIs(full, raised.exception)
 
+    def test_says_which_layer_does_not_fit_in_memory(self):
+        image = self.image([("a", b"x")])
+
+        with mock.patch.object(image_file.shutil, "copyfileobj", side_effect=MemoryError):
+            refusal = self.refused(image)
+
+        self.assertIn("layer 1", refusal)
+        self.assertIn("does not fit in memory", refusal)
+
     def test_stops_at_a_broken_image_file(self):
         path = self.folder / "broken.tar"
         path.write_bytes(b"not a tar archive")

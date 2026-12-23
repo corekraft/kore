@@ -35,6 +35,8 @@ def unpacked(stream, plain, label):
             archives.inflate(stream, plain, factory, label, LAYER_BYTES)
         else:
             shutil.copyfileobj(stream, plain)
+    except MemoryError:
+        raise archives.unread(label, "it does not fit in memory") from None
     except archives.BROKEN as error:
         stop(label, error)
     if plain.tell() > LAYER_BYTES:

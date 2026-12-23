@@ -33,8 +33,9 @@ TruffleHog can scan a folder of files, but it does not read each file. It skips 
 
 ## Consequences
 
-- An image with a packed format that the step cannot open is not published. The image must drop the file, or the step must learn the format.
+- An image with a packed format that the step knows and cannot open is not published. The image must drop the file, or the step must learn the format.
 - A secret with no known form passes. An encrypted secret and a key in binary form also pass.
 - The step does not find a packed stream in the middle of a file of an unknown type.
+- The step does not open a Brotli stream, because it has no marker. A web asset that Brotli packed passes.
 - The step does not open a compressed entry of a Java image file, such as `lib/modules` made with compression.
 - The secret scan of the writer image of agent-runtime uses Trivy and a list of paths. This record changes nothing there.
