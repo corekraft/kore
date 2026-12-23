@@ -48,10 +48,45 @@ class SubstrateWiringTest {
         val settings = listOf(
             "--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig",
             "--agent-runtime.substrate.command=/nonexistent/kubectl-ate",
+            "--agent-runtime.substrate.router=router.invalid:443",
+            "--agent-runtime.substrate.router-credentials=build.gradle.kts",
+            "--agent-runtime.substrate.router-ca=build.gradle.kts",
         )
 
         started(SubstrateOn::class.java, settings = settings).use {
             assertInstanceOf(SubstrateSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
+        }
+    }
+
+    @Test
+    fun `with the flag on and no router, the service does not start`() {
+        val kubeconfig = listOf("--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig")
+
+        val refused = assertThrows(Exception::class.java) {
+            started(SubstrateOn::class.java, settings = kubeconfig).close()
+        }
+
+        val cause = generateSequence(refused as Throwable) { it.cause }.last()
+        assertTrue("agent-runtime.substrate.router is not set" in cause.message.orEmpty(), cause.message)
+    }
+
+    @Test
+    fun `with a bad router address, authority or credentials, the service does not start`() {
+        listOf(
+            "router" to "router.invalid" to "agent-runtime.substrate.router is not set to host:port",
+            "router-ca" to "src" to "agent-runtime.substrate.router-ca names no readable file",
+            "router-credentials" to "" to "agent-runtime.substrate.router-credentials names no readable file",
+        ).forEach { (bad, named) ->
+            val good = mapOf("router" to "router.invalid:443", "router-credentials" to "build.gradle.kts")
+            val values = good + ("router-ca" to "build.gradle.kts") + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
+            val settings = values.map { (name, value) -> "--agent-runtime.substrate.$name=$value" }
+
+            val refused = assertThrows(Exception::class.java) {
+                started(SubstrateOn::class.java, settings = settings).close()
+            }
+
+            val cause = generateSequence(refused as Throwable) { it.cause }.last()
+            assertTrue(named in cause.message.orEmpty(), cause.message)
         }
     }
 

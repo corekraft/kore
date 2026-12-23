@@ -28,8 +28,12 @@ fun interface ActorChannel {
     fun run(actor: String, command: String): CommandResult
 }
 
-class SubstrateFailed(message: String, retry: Boolean = true, leftBehind: String? = null) :
-    SandboxActionFailed(message, retry, leftBehind)
+class SubstrateFailed(
+    message: String,
+    retry: Boolean = true,
+    leftBehind: String? = null,
+    mayHaveRun: Boolean = false,
+) : SandboxActionFailed(message, retry, leftBehind, mayHaveRun)
 
 private const val DETAIL_LIMIT = 300
 private const val NO_ROUTE =

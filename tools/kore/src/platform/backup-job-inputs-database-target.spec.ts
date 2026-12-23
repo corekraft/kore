@@ -109,3 +109,13 @@ test("a target whose database name two services share is refused, since the path
     "backup.databaseTargets names flag-service-db, which 2 databases of the nonprod backup job share (flag-service--nonprod, leads--nonprod)",
   );
 });
+
+test("a credential Secret with the name of another database's password copy is refused, since one would overwrite the other in the backup namespace", () => {
+  expect(() =>
+    backupJobInputs(
+      repository([{ ...FLAGGER, credentials: { secret: "leads-db-backup" } }]),
+    ),
+  ).toThrow(
+    "backup.databaseTargets gives flag-service-db the Secret leads-db-backup, which is the password copy of leads-db",
+  );
+});

@@ -54,6 +54,8 @@ private const val DO_NOT_SEND_AGAIN = "$NOT_DONE, and the same call gets the sam
     "Ask the owner of agent-runtime; the service log names the cause. " +
     "If the list of agent sandboxes shows one that you do not want, stop it."
 
+private const val MAY_HAVE_RUN = "The sandbox cluster did not confirm the command, and it may have run. " +
+    "Look at its effect before you send it again; the service log names the cause."
 private const val NOT_A_COMMAND = "The body is not a command request. Send a JSON object with the string " +
     "command, such as {\"command\": \"uname -a\"}."
 private const val NOT_A_START =
@@ -84,6 +86,10 @@ class ApiErrors {
     @ExceptionHandler
     fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> {
         log.warn("The sandbox cluster did not do a call", error)
+        if (error.mayHaveRun) {
+            val unsure = SandboxActionFailed(MAY_HAVE_RUN)
+            return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", unsure, emptyMap(), retry = false)
+        }
         val left = error.leftBehind
         val next = when {
             left != null -> "$NOT_DONE, and it did not confirm that it removed the agent sandbox $left. " +

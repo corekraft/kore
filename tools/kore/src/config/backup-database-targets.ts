@@ -101,6 +101,7 @@ export function databaseTargetErrors(
     return [];
   }
   const seen = new Set<string>();
+  const secretOwners = new Map<string, string>();
   return listed.flatMap((entry: BackupDatabaseTarget | null, index) => {
     if (typeof entry !== "object" || entry === null) {
       return [];
@@ -114,6 +115,17 @@ export function databaseTargetErrors(
       errors.push(
         `backup.databaseTargets names ${database} twice: a database is backed up to one bucket, so keep one entry for it`,
       );
+    }
+    const secret: unknown = entry.credentials?.secret;
+    const owner =
+      typeof secret === "string" ? secretOwners.get(secret) : undefined;
+    if (owner !== undefined && owner !== database) {
+      errors.push(
+        `backup.databaseTargets[${index}].credentials.secret is also the Secret of ${owner}: give each database a Secret of its own, for example ${database}-backup-write`,
+      );
+    }
+    if (typeof secret === "string" && owner === undefined) {
+      secretOwners.set(secret, database);
     }
     seen.add(database);
     return errors;
