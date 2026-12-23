@@ -61,9 +61,5 @@ class Connection:
             elif opcode != PONG:
                 return opcode, payload
 
-    def close(self):
-        self.reader.close()
-
-
 def apply(mask, payload):
     return bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
