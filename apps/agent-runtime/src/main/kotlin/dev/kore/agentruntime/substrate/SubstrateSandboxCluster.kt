@@ -33,7 +33,14 @@ fun interface AteCommand {
 fun interface ActorChannel {
     fun run(actor: String, command: String): CommandResult
 
-    fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+    fun terminal(
+        actor: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean = false,
+    ): SandboxTerminal =
         throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
@@ -85,10 +92,17 @@ class SubstrateSandboxCluster(
         return channel.run(name, command)
     }
 
-    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+    override fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean,
+    ): SandboxTerminal {
         val actor = actorOf(id)
         requirePolicy(actor)
-        return channel.terminal(actor, name, key, rows, cols)
+        return channel.terminal(actor, name, key, rows, cols, person)
     }
 
     private fun change(verb: String, action: String, id: String) {

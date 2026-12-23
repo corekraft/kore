@@ -22,7 +22,14 @@ interface SandboxActions {
 
     fun run(id: String, command: String): CommandResult
 
-    fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+    fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean = false,
+    ): SandboxTerminal =
         throw SandboxActionUnavailable(NO_TERMINALS)
 }
 

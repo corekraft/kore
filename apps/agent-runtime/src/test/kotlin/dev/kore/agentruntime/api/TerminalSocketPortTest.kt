@@ -48,8 +48,8 @@ private class RoutedCluster(private val channel: RouterChannel) :
 
     override fun run(id: String, command: String): CommandResult = throw SandboxActionUnavailable()
 
-    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int) =
-        channel.terminal("sandbox-$id", name, key, rows, cols)
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean) =
+        channel.terminal("sandbox-$id", name, key, rows, cols, person)
 }
 
 @TestConfiguration

@@ -208,7 +208,7 @@ class SubstrateSandboxClusterTest {
         object : ActorChannel {
             override fun run(actor: String, command: String) = CommandResult("", "", 0)
 
-            override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+            override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int, person: Boolean): SandboxTerminal {
                 asked += actor
                 throw SandboxActionUnavailable()
             }
