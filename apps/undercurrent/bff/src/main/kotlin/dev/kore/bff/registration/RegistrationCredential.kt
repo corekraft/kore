@@ -52,14 +52,19 @@ class CachedKeySet(
     private val cooldown: Duration = KEY_SET_COOLDOWN,
     private val clock: () -> Instant = { Instant.now() },
 ) : JWKSource<SecurityContext> {
-    private class Snapshot(val keys: JWKSet, val fetchedAt: Instant)
+    private class Snapshot(
+        val keys: JWKSet,
+        val fetchedAt: Instant,
+    )
 
     @Volatile private var snapshot: Snapshot? = null
     private val refreshLock = Any()
     private var lastAttempt: Instant? = null
 
-    override fun get(jwkSelector: JWKSelector, context: SecurityContext?): List<JWK> =
-        selectFresh(jwkSelector) ?: synchronized(refreshLock) { refresh(jwkSelector) }
+    override fun get(
+        jwkSelector: JWKSelector,
+        context: SecurityContext?,
+    ): List<JWK> = selectFresh(jwkSelector) ?: synchronized(refreshLock) { refresh(jwkSelector) }
 
     private fun selectFresh(jwkSelector: JWKSelector): List<JWK>? {
         val held = snapshot?.takeIf { isFresh(it) } ?: return null
@@ -120,13 +125,25 @@ internal fun registrationValidator(
         val timing = JwtValidators.createDefaultWithIssuer(issuer).validate(token)
         val subject = token.subject
         when {
-            timing.hasErrors() -> timing
-            token.expiresAt == null -> refusal("The token names no exp claim, so it is refused.")
-            token.getClaimAsStringList(JwtClaimNames.AUD) != listOf(REGISTRATION_AUDIENCE) ->
+            timing.hasErrors() -> {
+                timing
+            }
+
+            token.expiresAt == null -> {
+                refusal("The token names no exp claim, so it is refused.")
+            }
+
+            token.getClaimAsStringList(JwtClaimNames.AUD) != listOf(REGISTRATION_AUDIENCE) -> {
                 refusal("The token must name only the audience undercurrent-registration.")
-            subject == null || subject !in allowed ->
+            }
+
+            subject == null || subject !in allowed -> {
                 refusal("The token's subject is not on the allowed subjects setting.")
-            else -> OAuth2TokenValidatorResult.success()
+            }
+
+            else -> {
+                OAuth2TokenValidatorResult.success()
+            }
         }
     }
 
@@ -156,7 +173,10 @@ internal fun keySetAddressUsable(address: URI): Boolean {
     }
 }
 
-internal data class KeySetAnswer(val status: Int, val body: InputStream)
+internal data class KeySetAnswer(
+    val status: Int,
+    val body: InputStream,
+)
 
 internal fun keySetFetcher(
     address: URI,
@@ -180,7 +200,10 @@ internal fun keySetFetcher(
         }
     }
 
-private fun readWithin(body: InputStream, limit: Duration): ByteArray {
+private fun readWithin(
+    body: InputStream,
+    limit: Duration,
+): ByteArray {
     val reading =
         CompletableFuture.supplyAsync({ body.readNBytes(KEY_SET_MAX_BYTES + 1) }, KEY_SET_READER)
     return try {
@@ -215,7 +238,10 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
         authorization?.takeIf { it.startsWith(BEARER, ignoreCase = true) }
             ?.substring(BEARER.length)
 
-    private fun decodes(jwt: JwtDecoder, token: String): Boolean =
+    private fun decodes(
+        jwt: JwtDecoder,
+        token: String,
+    ): Boolean =
         try {
             jwt.decode(token)
             true
@@ -231,6 +257,9 @@ class RegistrationCredentialCheck(private val decoder: JwtDecoder?) {
             false
         }
 
-    private fun leaksSegment(message: String, token: String): Boolean =
+    private fun leaksSegment(
+        message: String,
+        token: String,
+    ): Boolean =
         token.split(".").any { it.isNotEmpty() && message.contains(it) }
 }
