@@ -11,7 +11,8 @@ import {
 
 const run = promisify(execFile);
 const namespace = "agent-runtime--nonprod";
-const image = `ghcr.io/corekraft/agent-runtime-sandbox@sha256:${"a".repeat(64)}`;
+const repository = "ghcr.io/corekraft/agent-runtime/agent-sandbox";
+const image = `${repository}@sha256:${"a".repeat(64)}`;
 const reader = `user:system:serviceaccount:agent-runtime-substrate-setup:agent-runtime-template-reader`;
 const mebibyte = 1024 * 1024;
 
@@ -182,12 +183,35 @@ test("renders no template while no sandbox image is named", async () => {
   expect(await setupFile(rendered(), "actor-template.yaml")).toBeUndefined();
 });
 
-test("refuses a sandbox image that names no digest, and says what to set", async () => {
-  await expect(
-    rendered("sandbox.image=ghcr.io/corekraft/agent-runtime-sandbox:latest"),
-  ).rejects.toThrow(
-    "sandbox.image names no digest. Set it to <repository>@sha256:<digest> of the published sandbox image.",
+const wanted = `Set sandbox.image to ${repository}@sha256:<digest>, or name the repository of its mirror in sandbox.mirror.`;
+
+test.each([
+  ["names no digest", `${repository}:latest`],
+  [
+    "is of another repository",
+    `ghcr.io/corekraft/agent-runtime/other@sha256:${"a".repeat(64)}`,
+  ],
+  [
+    "only ends like the sandbox repository",
+    `mirror.test/${repository}@sha256:${"a".repeat(64)}`,
+  ],
+])("refuses a sandbox image that %s, and says what to set", async (_, ref) => {
+  await expect(rendered(`sandbox.image=${ref}`)).rejects.toThrow(
+    `sandbox.image is ${ref}. ${wanted}`,
   );
+});
+
+test("takes the sandbox image from the mirror that the environment names", async () => {
+  const mirrored = image.replace(repository, "mirror.test/agent-sandbox");
+  const actor = await template(
+    rendered(
+      `sandbox.image=${mirrored}`,
+      "sandbox.mirror=mirror.test/agent-sandbox",
+    ),
+  );
+  expect(actor.containers.map((container) => container.image)).toEqual([
+    mirrored,
+  ]);
 });
 
 test("lets an environment point the worker image at its mirror with no chart change", async () => {
