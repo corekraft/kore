@@ -21,7 +21,10 @@ interface Policy {
   spec: { ingress: { from: { namespaceSelector?: unknown }[] }[] };
 }
 
-async function substrate(environment: string): Promise<Policy[]> {
+async function substrate(
+  environment: string,
+  ...extra: string[]
+): Promise<Policy[]> {
   const repository = await loadRepository(environment);
   const component = repository.catalog.components.find((c) => c.name === name);
   if (!component) {
@@ -34,7 +37,7 @@ async function substrate(environment: string): Promise<Policy[]> {
     withAbsoluteChart(
       repository,
       component,
-      helmTemplateArgs(repository, component),
+      [...helmTemplateArgs(repository, component), ...extra],
     ),
     { cwd: repository.root, maxBuffer: 32 * 1024 * 1024 },
   );
@@ -64,6 +67,9 @@ test("on nonprod no rendered object names the service in a namespace with no env
 });
 
 test("another environment keeps the default namespace of the chart", async () => {
-  const render = JSON.stringify(await substrate("local"));
+  const setup = `setup.image=ghcr.io/corekraft/agent-runtime/service@sha256:${"a".repeat(64)}`;
+  const render = JSON.stringify(
+    await substrate("local", "--set-string", setup),
+  );
   expect(render).not.toContain(service);
 });

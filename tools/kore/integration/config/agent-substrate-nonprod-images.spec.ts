@@ -34,7 +34,10 @@ async function nonprodWithSubstrate() {
   };
 }
 
-async function rendered(name: string): Promise<Manifest[]> {
+async function rendered(
+  name: string,
+  ...extra: string[]
+): Promise<Manifest[]> {
   const repository = await nonprodWithSubstrate();
   const component = repository.catalog.components.find((c) => c.name === name);
   if (!component) {
@@ -47,7 +50,7 @@ async function rendered(name: string): Promise<Manifest[]> {
     withAbsoluteChart(
       repository,
       component,
-      helmTemplateArgs(repository, component),
+      [...helmTemplateArgs(repository, component), ...extra],
     ),
     { cwd: repository.root, maxBuffer: 32 * 1024 * 1024 },
   );
@@ -83,10 +86,16 @@ test("on nonprod the setup holds the actor template of the sandbox image, named 
   );
 });
 
-test("on nonprod the setup Job runs the service image, named by digest", async () => {
-  const jobs = (await rendered("kore-agent-substrate")).filter(
-    (manifest) => manifest.kind === "Job",
-  );
+test("with the setup account as bootstrap owner, the setup Job of nonprod runs the service image", async () => {
+  const owner =
+    "system:serviceaccount:agent-runtime-substrate-setup:substrate-setup";
+  const jobs = (
+    await rendered(
+      "kore-agent-substrate",
+      "--set-json",
+      `apiServer.bootstrapOwners=["${owner}"]`,
+    )
+  ).filter((manifest) => manifest.kind === "Job");
 
   expect(images(jobs)).toContainEqual(
     expect.stringMatching(new RegExp(`^${own}/service${byDigest}`)),

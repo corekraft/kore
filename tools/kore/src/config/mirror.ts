@@ -176,6 +176,17 @@ function activeOverlayLayers(repository: Repository): string[] {
   );
 }
 
+function exemptImages(environment: Environment): Record<string, string> {
+  if (!featureEnabled(environment, "agent-substrate")) {
+    return unmirroredImages;
+  }
+  return Object.fromEntries(
+    Object.entries(unmirroredImages).filter(
+      ([name]) => !name.startsWith("substrate-"),
+    ),
+  );
+}
+
 export function postgresqlImageMirrorErrors(
   environment: Environment,
 ): string[] {
@@ -218,6 +229,6 @@ export async function managedMirrorErrors(
     mirror,
     overlays,
     manifests: manifests.flat(),
-    exempt: unmirroredImages,
+    exempt: exemptImages(repository.environment),
   });
 }

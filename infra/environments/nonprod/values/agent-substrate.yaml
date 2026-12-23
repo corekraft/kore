@@ -1,2 +1,6 @@
 caller:
   namespace: agent-runtime--nonprod
+sandbox:
+  image: ghcr.io/corekraft/agent-runtime/agent-sandbox@sha256:DIGEST
+setup:
+  image: ghcr.io/corekraft/agent-runtime/service@sha256:DIGEST

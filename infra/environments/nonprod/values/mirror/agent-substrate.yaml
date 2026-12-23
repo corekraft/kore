@@ -1,0 +1,34 @@
+{
+  "images": {
+    "substrate-setup": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-pools-node"
+    },
+    "ateworker-gvisor": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-ateworker-gvisor"
+    },
+    "ateapi": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-ateapi"
+    },
+    "atecontroller": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-atecontroller"
+    },
+    "atelet": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-atelet"
+    },
+    "objectstore-plugin": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-objectstore-plugin"
+    },
+    "atenet": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-atenet"
+    },
+    "envoy-dataplane": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-envoy-dataplane"
+    },
+    "seaweedfs": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-golden-store"
+    },
+    "postgres": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-database"
+    }
+  }
+}
