@@ -78,7 +78,7 @@ private class CutOffBeforeKey(private val inner: FakeSandboxCluster) : SandboxCl
     }
 }
 
-private class FaultingCluster(private val inner: FakeSandboxCluster = FakeSandboxCluster()) :
+private class FaultingCluster(private val inner: SandboxCluster = FakeSandboxCluster()) :
     SandboxCluster by inner, SandboxActions {
     var fault: ActorFault? = null
     var deleteFails = false
@@ -551,6 +551,34 @@ class SignInEndRulesTest {
                 "at the next sweep; then start a new one with a new key.",
             refused.message,
         )
+    }
+
+    @Test
+    fun `a repeat of a marked start is refused while its end is not finished`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        service.start(keyed)
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.deleteFails = true
+        service.stateAt(1)
+        cluster.fault = null
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
+    }
+
+    @Test
+    fun `a repeat of a cut-off marked start is refused while its end is not finished`() {
+        val cuts = CutOffBeforeKey(FakeSandboxCluster())
+        val cluster = FaultingCluster(cuts)
+        val service = service(cluster, OpenAdmission())
+        assertThrows(Error::class.java) { service.start(keyed) }
+        cuts.cutsOff = false
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.deleteFails = true
+        service.stateAt(1)
+        cluster.fault = null
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
     }
 
     @Test
