@@ -119,7 +119,7 @@ test("records its own run as started when the Job runs the pod that the CronJob 
   expect(writtenStatus(calls)).toMatchObject({ phase: "Started" });
 });
 
-test("leaves the request unrecorded when the CronJob cannot be read for its own run, so the next pass retries", async () => {
+test("leaves the request unrecorded when the CronJob cannot be read for its own run, and names the cause on stderr", async () => {
   const { controller, pause } = stopAfterPass();
   const run = runWithPod(() => {});
   const { request, calls } = fakeApi({
@@ -129,6 +129,7 @@ test("leaves the request unrecorded when the CronJob cannot be read for its own 
     [`GET ${jobsPath}/${jobName}`]: json(200, run),
     [`PUT ${statusPath}`]: json(200, {}),
   });
+  const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
 
   await watchBackupRequests({
     request,
@@ -139,4 +140,8 @@ test("leaves the request unrecorded when the CronJob cannot be read for its own 
 
   expect(calls.some((call) => call.method === "PUT")).toBe(false);
   expect(calls.some((call) => call.method === "POST")).toBe(false);
+  expect(stderr).toHaveBeenCalledWith(
+    expect.stringContaining("reading the CronJob failed with HTTP 503"),
+  );
+  stderr.mockRestore();
 });
