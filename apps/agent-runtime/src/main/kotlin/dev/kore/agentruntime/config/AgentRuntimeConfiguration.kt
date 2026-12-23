@@ -25,6 +25,7 @@ import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.sandbox.CommandLog
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.CommandFiles
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
@@ -89,7 +90,10 @@ class AgentRuntimeConfiguration {
     }
 
     @Bean
-    fun commandLog(): CommandLog = CommandLog()
+    fun commandLog(cluster: SandboxCluster, settings: AgentRuntimeSettings): CommandLog {
+        if (cluster !is SubstrateSandboxCluster) return CommandLog()
+        return CommandLog(CommandFiles(Path.of(settings.substrate.records)))
+    }
 
     @Bean
     fun admissionPort(): AdmissionPort = LocalAdmission()
