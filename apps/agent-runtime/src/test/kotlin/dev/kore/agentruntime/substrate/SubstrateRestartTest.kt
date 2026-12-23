@@ -393,6 +393,18 @@ class SubstrateRestartTest {
     }
 
     @Test
+    fun `a marked agent sandbox whose start did not finish runs nothing, also when its actor runs`() {
+        fault = { if (it == "resume") throw Error("the service stops here") }
+        assertThrows(Error::class.java) { started().start(request(key = "key-a").copy(signIn = true)) }
+        fault = {}
+        ate.actors.keys.toList().forEach { ate.actors[it] = "ACTOR_STATE_RUNNING" }
+        val service = started()
+        val id = service.list("factory").single().id
+
+        assertThrows(SandboxActionUnavailable::class.java) { service.runCommand(id, "uname") }
+    }
+
+    @Test
     fun `a start that a restart cut off is done again by its repeat, not reported as done`() {
         fault = { if (it == "resume") throw Error("the service stops here") }
         assertThrows(Error::class.java) { started().start(request("single", key = "key-a")) }
