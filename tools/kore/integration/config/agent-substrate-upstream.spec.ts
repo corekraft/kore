@@ -7,10 +7,13 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { findRoot } from "../../src/config/index.js";
-import { cleanGitEnv } from "../delivery/app-images-proof-support.js";
 
 const run = promisify(execFile);
 const installs = "manifests/ate-install";
+const withoutGit = () =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+  );
 
 const copies: Record<string, string[]> = {
   "platform-substrate": [
@@ -124,7 +127,7 @@ test.runIf(compare)(
     const git = async (...args: string[]) =>
       (
         await run("git", ["-C", clone, ...args], {
-          env: cleanGitEnv(),
+          env: withoutGit(),
           maxBuffer: 1 << 26,
         })
       ).stdout;
