@@ -194,9 +194,22 @@ class AccessTest(unittest.TestCase):
             str(refused.exception),
         )
 
+    def test_says_first_to_run_it_again_when_the_token_is_not_valid_any_more(self):
+        answer = {"code": "CALLER_UNKNOWN", "message": "The token is not valid."}
+        self.service.answers[SANDBOX] = [(401, answer)]
+
+        with self.assertRaises(access.Refused) as refused:
+            access.marked(self.reach_service(), "sbx-1", TOKEN)
+
+        self.assertEqual(
+            "The service answered 401 CALLER_UNKNOWN for the agent sandbox sbx-1. "
+            "Run the command again and confirm the sign-in in the browser. The service said: The token is not valid.",
+            str(refused.exception),
+        )
+
     def test_names_a_remedy_that_fits_the_answer_when_the_service_gives_no_message(self):
         for status, remedy in (
-            (401, "Run the command again to sign in again."),
+            (401, "Run the command again and confirm the sign-in in the browser."),
             (404, "Check the id and run the command again."),
             (503, "Read the log of agent-runtime, then run the command again."),
         ):

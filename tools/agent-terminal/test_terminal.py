@@ -285,6 +285,21 @@ class TerminalTest(unittest.TestCase):
 
         self.assertIn("The terminal ended: nothing came from the service", " ".join(self.said))
 
+    def test_says_to_run_it_again_when_a_reconnection_comes_after_the_token_ended(self):
+        ended = {"code": "CALLER_UNKNOWN", "message": "The token is not valid."}
+        self.service.terminals = [cut]
+        self.service.answers[SANDBOX + "/terminal?name=main&rows=31&cols=101"] = [(401, ended)]
+        self.presses = [b"\r"]
+
+        with self.assertRaises(access.Refused) as refused:
+            self.open()
+
+        self.assertIn(
+            "401 CALLER_UNKNOWN and opened no terminal. Run the command again and confirm the sign-in in the browser.",
+            str(refused.exception),
+        )
+        self.assert_normal_again()
+
     def test_does_not_try_again_when_the_service_refuses_the_terminal(self):
         with self.assertRaises(access.Refused) as refused:
             self.open()
