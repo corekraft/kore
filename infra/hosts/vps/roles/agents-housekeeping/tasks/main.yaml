@@ -1,13 +1,16 @@
-- name: Make the drop-in directory of the fstrim timer
+- name: Make the drop-in directories of the fstrim units
   ansible.builtin.file:
-    path: /etc/systemd/system/fstrim.timer.d
+    path: "{{ item }}"
     state: directory
     owner: root
     group: root
     mode: "0755"
-  when: agents_housekeeping_fstrim_daily_flag | bool
+  loop:
+    - /etc/systemd/system/fstrim.timer.d
+    - /etc/systemd/system/fstrim.service.d
+  when: agents_housekeeping_fstrim_four_hours_flag | bool
 
-- name: Write the fstrim timer drop-in that trims every day, outside the quiet hour
+- name: Write the fstrim timer drop-in that runs every four hours
   ansible.builtin.template:
     src: fstrim-timer-override.conf.j2
     dest: /etc/systemd/system/fstrim.timer.d/override.conf
@@ -15,16 +18,26 @@
     group: root
     mode: "0644"
   notify: Reload systemd
-  when: agents_housekeeping_fstrim_daily_flag | bool
+  when: agents_housekeeping_fstrim_four_hours_flag | bool
 
-- name: Reload systemd before the fstrim timer starts
+- name: Write the fstrim service drop-in that trims the root filesystem at low priority
+  ansible.builtin.template:
+    src: fstrim-service-override.conf.j2
+    dest: /etc/systemd/system/fstrim.service.d/override.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+  when: agents_housekeeping_fstrim_four_hours_flag | bool
+
+- name: Reload systemd before the fstrim units start
   ansible.builtin.meta: flush_handlers
-  when: agents_housekeeping_fstrim_daily_flag | bool
+  when: agents_housekeeping_fstrim_four_hours_flag | bool
 
-- name: Reload systemd so the fstrim timer reads its drop-in
+- name: Reload systemd so the fstrim units read their drop-ins
   ansible.builtin.systemd_service:
     daemon_reload: true
-  when: agents_housekeeping_fstrim_daily_flag | bool
+  when: agents_housekeeping_fstrim_four_hours_flag | bool
 
 - name: Enable and start the fstrim timer
   ansible.builtin.systemd_service:
@@ -36,33 +49,43 @@
   ansible.builtin.systemd_service:
     name: fstrim.timer
     state: restarted
-  when: agents_housekeeping_fstrim_daily_flag | bool
+  when: agents_housekeeping_fstrim_four_hours_flag | bool
 
-- name: Read the loaded drop-ins of the fstrim timer while the flag is off
+- name: Read the loaded drop-ins of the fstrim units while the flag is off
   ansible.builtin.command:
-    argv: [systemctl, show, -p, DropInPaths, --value, fstrim.timer]
+    argv:
+      [systemctl, show, -p, DropInPaths, --value, fstrim.timer, fstrim.service]
   register: agents_housekeeping_loaded_drop_ins
   changed_when: false
   check_mode: false
-  when: not agents_housekeeping_fstrim_daily_flag | bool
+  when: not agents_housekeeping_fstrim_four_hours_flag | bool
 
-- name: Remove the fstrim timer drop-in while the flag is off
+- name: Remove the fstrim drop-ins while the flag is off
   ansible.builtin.file:
-    path: /etc/systemd/system/fstrim.timer.d/override.conf
+    path: "{{ item }}"
     state: absent
+  loop:
+    - /etc/systemd/system/fstrim.timer.d/override.conf
+    - /etc/systemd/system/fstrim.service.d/override.conf
   register: agents_housekeeping_fstrim_drop_in_removal
-  when: not agents_housekeeping_fstrim_daily_flag | bool
+  when: not agents_housekeeping_fstrim_four_hours_flag | bool
 
-- name: Reload systemd after the fstrim timer drop-in is removed
+- name: Reload systemd after the fstrim drop-ins are removed
   ansible.builtin.systemd_service:
     daemon_reload: true
-  when: not agents_housekeeping_fstrim_daily_flag | bool and (agents_housekeeping_fstrim_drop_in_removal.changed or agents_housekeeping_loaded_drop_ins.stdout is search('/etc/systemd/system/fstrim.timer.d/override.conf'))
+  when: >-
+    not agents_housekeeping_fstrim_four_hours_flag | bool
+    and (agents_housekeeping_fstrim_drop_in_removal.changed
+    or agents_housekeeping_loaded_drop_ins.stdout is search('fstrim.(timer|service).d/override'))
 
 - name: Restart the fstrim timer while the flag is off, so it returns to its weekly schedule
   ansible.builtin.systemd_service:
     name: fstrim.timer
     state: restarted
-  when: not agents_housekeeping_fstrim_daily_flag | bool and (agents_housekeeping_fstrim_drop_in_removal.changed or agents_housekeeping_loaded_drop_ins.stdout is search('/etc/systemd/system/fstrim.timer.d/override.conf'))
+  when: >-
+    not agents_housekeeping_fstrim_four_hours_flag | bool
+    and (agents_housekeeping_fstrim_drop_in_removal.changed
+    or agents_housekeeping_loaded_drop_ins.stdout is search('fstrim.(timer|service).d/override'))
 
 - name: Write the worktree prune units
   ansible.builtin.template:

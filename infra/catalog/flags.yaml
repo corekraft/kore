@@ -805,7 +805,7 @@
       },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
       {
-        "name": "agent-runner-fstrim-daily",
+        "name": "agent-runner-fstrim-four-hours",
         "kind": "feature",
         "applies": ["prod"]
       },

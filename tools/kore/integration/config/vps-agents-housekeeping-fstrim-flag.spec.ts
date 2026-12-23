@@ -5,31 +5,34 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { findRoot } from "../../src/config/index.js";
 
-const flagName = "agent-runner-fstrim-daily";
-const flagVariable = "agents_housekeeping_fstrim_daily_flag";
+const flagName = "agent-runner-fstrim-four-hours";
+const flagVariable = "agents_housekeeping_fstrim_four_hours_flag";
 const flagWhen = `${flagVariable} | bool`;
 const roleDir = "infra/hosts/vps/roles/agents-housekeeping";
+const timerDropIn = "/etc/systemd/system/fstrim.timer.d/override.conf";
+const serviceDropIn = "/etc/systemd/system/fstrim.service.d/override.conf";
 const newTasks = [
-  "Make the drop-in directory of the fstrim timer",
-  "Write the fstrim timer drop-in that trims every day, outside the quiet hour",
-  "Reload systemd before the fstrim timer starts",
-  "Reload systemd so the fstrim timer reads its drop-in",
+  "Make the drop-in directories of the fstrim units",
+  "Write the fstrim timer drop-in that runs every four hours",
+  "Write the fstrim service drop-in that trims the root filesystem at low priority",
+  "Reload systemd before the fstrim units start",
+  "Reload systemd so the fstrim units read their drop-ins",
   "Restart the fstrim timer, so its loaded schedule matches the drop-in",
 ];
 const flagOffWhen = `not ${flagVariable} | bool`;
 const readLoadedTask =
-  "Read the loaded drop-ins of the fstrim timer while the flag is off";
-const removeTask = "Remove the fstrim timer drop-in while the flag is off";
+  "Read the loaded drop-ins of the fstrim units while the flag is off";
+const removeTask = "Remove the fstrim drop-ins while the flag is off";
 const reloadAfterRemoval =
-  "Reload systemd after the fstrim timer drop-in is removed";
+  "Reload systemd after the fstrim drop-ins are removed";
 const restartWhileOff =
   "Restart the fstrim timer while the flag is off, so it returns to its weekly schedule";
-const drainWhen = `${flagOffWhen} and (agents_housekeeping_fstrim_drop_in_removal.changed or agents_housekeeping_loaded_drop_ins.stdout is search('/etc/systemd/system/fstrim.timer.d/override.conf'))`;
-const dropInPath = "/etc/systemd/system/fstrim.timer.d/override.conf";
+const drainWhen = `${flagOffWhen} and (agents_housekeeping_fstrim_drop_in_removal.changed or agents_housekeeping_loaded_drop_ins.stdout is search('fstrim.(timer|service).d/override'))`;
 
 type Task = {
   name: string;
   when?: unknown;
+  loop?: unknown;
   "ansible.builtin.file"?: { path?: string; state?: string };
   "ansible.builtin.systemd_service"?: {
     daemon_reload?: boolean;
@@ -84,7 +87,7 @@ test("the flag is declared in the catalog for prod alone, so the prod overlay ma
   assert.deepEqual(entry.applies, ["prod"]);
 });
 
-test("the prod overlay sets the flag false, so the drop-in stays off until the live run", async () => {
+test("the prod overlay sets the flag false, so the drop-ins stay off until the live run", async () => {
   const overlay = (await readParsed(
     "infra/environments/prod/environment.yaml",
   )) as { features: Record<string, unknown> };
@@ -109,7 +112,7 @@ test("the kore-agent-runner play reads the flag from the prod overlay, with defa
   assert.match(read, /environments\/prod\/environment\.yaml/);
   assert.match(
     read,
-    /features\['agent-runner-fstrim-daily'\] \| default\(false\)/,
+    new RegExp(`features\\['${flagName}'\\] \\| default\\(false\\)`),
   );
 });
 
@@ -124,13 +127,14 @@ test("with the flag off, every new drop-in task in the role is skipped", async (
   }
 });
 
-test("with the flag off, the role removes the drop-in, reloads systemd and restarts fstrim.timer, so the weekly schedule returns", async () => {
+test("with the flag off, the role removes both drop-ins, reloads systemd and restarts fstrim.timer, so the stock units return", async () => {
   const tasks = (await readParsed(`${roleDir}/tasks/main.yaml`)) as Task[];
   assert.equal(taskNamed(tasks, readLoadedTask).when, flagOffWhen);
   const removal = taskNamed(tasks, removeTask);
   assert.equal(removal.when, flagOffWhen);
-  assert.equal(removal["ansible.builtin.file"]?.path, dropInPath);
+  assert.equal(removal["ansible.builtin.file"]?.path, "{{ item }}");
   assert.equal(removal["ansible.builtin.file"]?.state, "absent");
+  assert.deepEqual(removal.loop, [timerDropIn, serviceDropIn]);
   assert.equal(
     taskNamed(tasks, reloadAfterRemoval)["ansible.builtin.systemd_service"]
       ?.daemon_reload,
@@ -148,16 +152,16 @@ test("with the flag off on a host with no drop-in loaded, the role neither reloa
   assert.equal(
     taskNamed(tasks, reloadAfterRemoval).when,
     drainWhen,
-    "the reload must wait for a removal or for a drop-in the timer still has loaded",
+    "the reload must wait for a removal or for a drop-in a unit still has loaded",
   );
   assert.equal(
     taskNamed(tasks, restartWhileOff).when,
     drainWhen,
-    "the restart must wait for a removal or for a drop-in the timer still has loaded",
+    "the restart must wait for a removal or for a drop-in a unit still has loaded",
   );
 });
 
-test("with the flag off, the role still enables and starts fstrim.timer, which keeps its weekly schedule", async () => {
+test("with the flag off, the role still enables and starts fstrim.timer, which keeps its stock schedule", async () => {
   const tasks = (await readParsed(`${roleDir}/tasks/main.yaml`)) as Task[];
   const enable = taskNamed(tasks, "Enable and start the fstrim timer");
   assert.equal(
