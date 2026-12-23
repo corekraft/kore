@@ -33,7 +33,8 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 
 - One top path for worker credentials keeps them away from each suborg's store. The reader of a suborg store cannot name the path.
 - One read-only role for the provider is smaller than one role per suborg, and the separation of suborgs is already a check of the worker record.
-- The stack holds the policy and the role because the vault config has no way to add them to an OpenBao that is already initialised.
+- OpenTofu owns the policy and the role because OpenBao's self-initialization runs once, on the first start, so it cannot add them to an OpenBao that is already initialised.
+- The policy and the role belong to the credential provider, not to the objects of the vault config, so they sit in a stack of their own. That keeps the provider's state apart from the state of the vault config, and a change to the provider does not touch the objects that the vault config owns.
 
 ## Consequences
 
