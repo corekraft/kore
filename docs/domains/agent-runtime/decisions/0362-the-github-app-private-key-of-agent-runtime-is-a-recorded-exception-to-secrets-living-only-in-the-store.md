@@ -82,9 +82,10 @@ Owner-main chose the script on 2026-12-23. The script compares the fingerprints
 at each entry, and a typed command does not.
 
 The script is not a file of this repository. Before the first entry, owner-main
-approves it. Then the agent runtime lane writes its name and its SHA-256 value
-on the ticket that requests the owner sitting. The session prepares the command
-only for the script with that value.
+approves it. Then the agent runtime lane records it on the ticket that requests
+the owner sitting. The record holds its name, its SHA-256 value and the place
+that keeps that file. The session prepares the command only for the script with
+that value.
 
 1. The owner makes the key on GitHub and downloads its file.
 2. The owner gives the session the path of the file, and nothing else of it. The
@@ -121,7 +122,8 @@ file. At step 5 the fingerprints are equal, so the script finishes the entry. No
 person deletes the Secret, and a new key is not necessary.
 
 When the script stops at step 5, the Secret does not hold the key of the file.
-Then follow the [Rotate](#rotate) steps.
+Then follow the [Rotate](#rotate) steps. Their step 6 removes the unused file and
+its key.
 
 The owner makes the App and the repository only after this record is on `main`.
 
@@ -188,10 +190,11 @@ uses `--context kore-nonprod` and `--namespace agent-runtime--nonprod`.
    entry steps say.
 4. The lane restarts the service pod.
 5. The lane confirms that one call with the new key succeeds.
-6. The owner deletes the old key on the page of the App.
+6. The owner deletes each key on the page of the App except the key in the
+   Secret. The owner also deletes each key file that the script did not delete.
 
 After a leak, the owner makes the new key on GitHub and deletes the old key
-there at once. This ends the leak. Then do steps 2 to 5. A copy of the
+there at once. This ends the leak. Then do steps 2 to 6. A copy of the
 datastore can still hold an old key. GitHub refuses a key that the owner
 deleted.
 
@@ -206,9 +209,8 @@ The exception ends at the first of these events:
 - 2027-03-31. Only owner-main can renew the exception. Without a renewal, this
   end applies on that date.
 
-In each case, the owner does one of these two things. The owner deletes the App
-on GitHub. Or, if the App lives on, the owner deletes the old key after a new
-key is in its lawful place.
+At the first event, the store holds a new key. Then the owner deletes the old key
+on the page of the App. At each other event, the owner deletes the App on GitHub.
 
 The agent runtime lane deletes the Secret, with the approval of owner-main.
 
