@@ -98,6 +98,13 @@ def is_tar(data):
     return True
 
 
+def only_zeros(stream, end, place):
+    stream.seek(end)
+    while chunk := stream.read(1024 * 1024):
+        if chunk.strip(b"\x00"):
+            raise unread(place, "data follows the end of the archive, or a header in it is broken")
+
+
 def tar_members(stream, place, max_bytes):
     names = []
     with tarfile.open(fileobj=stream, mode="r:") as archive:
@@ -113,10 +120,7 @@ def tar_members(stream, place, max_bytes):
                 raise unread(place + name, "the archive is cut off")
             yield name, data
         end = archive.offset
-    stream.seek(end)
-    while chunk := stream.read(1024 * 1024):
-        if chunk.strip(b"\x00"):
-            raise unread(place + NAMES, "data follows the end of the archive, or a header in it is broken")
+    only_zeros(stream, end, place + NAMES)
     yield NAMES, "\n".join(name for name in names if name).encode(errors="surrogateescape")
 
 

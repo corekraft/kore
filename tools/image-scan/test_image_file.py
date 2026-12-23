@@ -19,7 +19,7 @@ class ImageCase(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = pathlib.Path(folder.name)
 
-    def image(self, *layers, env=(), labels=None, name="service", images=1, packed=lambda data: data):
+    def image(self, *layers, env=(), labels=None, name="service", images=1, packed=lambda data: data, extra=()):
         config = {"config": {"Env": list(env), "Labels": labels or {}, "Cmd": ["run"]}, "history": [{"created_by": "made"}]}
         files = [("config.json", json.dumps(config).encode())]
         names = []
@@ -29,7 +29,7 @@ class ImageCase(unittest.TestCase):
             names.append("layer%d.tar" % number)
         files.append(("manifest.json", json.dumps([{"Config": "config.json", "Layers": names}] * images).encode()))
         path = self.folder / (name + ".tar")
-        path.write_bytes(tar_of(files))
+        path.write_bytes(tar_of([*files, *extra]))
         return name, str(path)
 
 
@@ -47,6 +47,14 @@ class WhatItGivesTest(ImageCase):
         given = self.given(self.image([("a", b"content")], packed=gzip.compress))
 
         self.assertEqual(("a", b"content"), given["layer 1: a"])
+
+    def test_gives_a_member_that_the_manifest_does_not_name(self):
+        old = tar_of([("env", b"old")])
+
+        given = self.given(self.image([("a", b"x")], extra=[("old.tar", old), ("repositories", b"{}")]))
+
+        self.assertEqual(("old.tar!env", b"old"), given["image file: old.tar!env"])
+        self.assertEqual(("repositories", b"{}"), given["image file: repositories"])
 
     def test_gives_each_environment_value_and_each_label_with_its_name_as_a_file_of_its_own(self):
         given = self.given(self.image([], env=["TOKEN=value-one"], labels={"note": "value-two"}))
@@ -106,6 +114,29 @@ class WhatStopsItTest(ImageCase):
 
         self.assertIn("layer 1", refusal)
         self.assertIn("does not fit in memory", refusal)
+
+    def test_stops_when_two_members_of_the_image_file_have_one_name(self):
+        self.assertIn("same name", self.refused(self.image([("a", b"x")], extra=[("layer1.tar", b"other")])))
+
+    def test_stops_at_a_key_that_stands_twice_in_the_manifest_or_the_configuration(self):
+        listed = b'[{"Config": "config.json", "Layers": []}]'
+        cases = {
+            "manifest": (b'[{"Config": "c", "Config": "config.json", "Layers": []}]', b"{}"),
+            "configuration": (listed, b'{"config": {"Env": ["A=1"], "Env": []}}'),
+        }
+        for case, (manifest, config) in cases.items():
+            with self.subTest(case):
+                path = self.folder / (case + ".tar")
+                path.write_bytes(tar_of([("config.json", config), ("manifest.json", manifest)]))
+
+                self.assertIn("twice", self.refused((case, str(path))))
+
+    def test_stops_at_data_after_the_end_of_the_image_file(self):
+        name, path = self.image([])
+        with open(path, "ab") as file:
+            file.write(b"more")
+
+        self.assertIn("follows the end", self.refused((name, path)))
 
     def test_stops_at_a_broken_image_file(self):
         path = self.folder / "broken.tar"
