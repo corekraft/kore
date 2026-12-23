@@ -1437,4 +1437,9 @@
       "home": "agent-runtime",
       "why": "Adopts Agent Substrate under the one API of the agent runtime, which only the agent runtime owns.",
     },
+  "0352":
+    {
+      "home": "lanes",
+      "why": "Refuses a late put or delete by an attempt number, not by an expiry, so that Lanes holds no capacity for a released sandbox.",
+    },
 }
