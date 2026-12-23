@@ -77,6 +77,21 @@ test("has no default suborg list, so a run without it refuses", async () => {
   );
 });
 
+test("has no default target address, so a run cannot fall back to an address it did not name", async () => {
+  assert.doesNotMatch(
+    variableBlock(await stackFile("variables.tf"), "vault_address"),
+    /default\s*=/,
+  );
+});
+
+test("accepts one target name, committed in main.tf, and no variable can change it", async () => {
+  assert.match(
+    await stackFile("main.tf"),
+    /kore_nonprod_cluster_name = "kore-nonprod"/,
+  );
+  assert.doesNotMatch(await stackFile("variables.tf"), /cluster_name/);
+});
+
 test("declares one policy and one role, and no mount or auth method", async () => {
   const text = await configuration();
   assert.equal(resourceCount(text, "vault_policy"), 1);

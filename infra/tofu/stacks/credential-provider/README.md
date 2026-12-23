@@ -11,12 +11,40 @@ The stack holds no mount and no auth method. The pinned OpenTofu vault config
 owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
 [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](../../../../docs/domains/secrets/decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md).
 
+## The target guard
+
+- The stack applies only to the OpenBao that reports the cluster name
+  `kore-nonprod`. The commit of `main.tf` holds that name. The stack reads the
+  name from the health endpoint at `vault_address`. It refuses any other name,
+  and it refuses a target that reports no name.
+- `vault_address` has no default. The stack does not read `VAULT_ADDR`. The
+  address does not identify the target. The name that the target reports does.
+- Prod has no approval for this role. The refusal message says what to set.
+
+## The reach of the role
+
+- The role reads each listed suborg, and each grant name directly below it:
+  `secret/data/kore-workers/<suborg>/<grant-name>`. It reads nothing else, and it
+  writes nothing.
+- The separation between suborgs, and between grants, rests on the check of the
+  worker record in Grants. OpenBao does not separate them.
+
+## Revoke
+
+- To revoke one suborg, remove it from `suborgs` and apply. Its read path goes.
+  A token with the policy gets permission denied for that suborg on its next
+  read.
+- To revoke all suborgs, set `suborgs` to `[]` and apply. The policy becomes one
+  deny rule below `kore-workers`. Every read gets permission denied.
+- To restore, set `suborgs` back and apply.
+
+## The policy and the role
+
 - **The policy.** `policy.hcl.tftpl` renders one path for each suborg in
   `suborgs`, `secret/data/kore-workers/<suborg>/+`, with the read capability
   only. The list has no default, so a run that leaves it out refuses. An empty
-  list renders an empty policy, which OpenBao refuses: the apply fails and the
-  policy stays as it was. Each suborg must be one DNS label, so no wildcard
-  reaches a path.
+  list renders one deny rule, so OpenBao accepts the policy. Each suborg must be
+  one DNS label, so no wildcard reaches a path.
 - **The role.** The role binds the ServiceAccount `credential-provider` in the
   namespace `kore-credential-provider`, with the audience `openbao`. Its tokens
   live 60 seconds, work for one use and carry no default policy. The names are

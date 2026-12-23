@@ -1,7 +1,17 @@
 mock_provider "vault" {}
 
+mock_provider "http" {
+  mock_data "http" {
+    defaults = {
+      status_code   = 200
+      response_body = "{\"cluster_name\":\"kore-nonprod\",\"cluster_id\":\"0a1b2c3d-made-up\"}"
+    }
+  }
+}
+
 variables {
-  suborgs = ["alpha-1", "beta"]
+  suborgs       = ["alpha-1", "beta"]
+  vault_address = "https://openbao.kore-nonprod.example.invalid"
 }
 
 run "one_read_path_per_suborg" {
@@ -13,7 +23,20 @@ run "one_read_path_per_suborg" {
   }
 }
 
-run "no_path_for_empty_list" {
+run "removing_a_suborg_drops_only_its_path" {
+  command = plan
+
+  variables {
+    suborgs = ["alpha-1"]
+  }
+
+  assert {
+    condition     = vault_policy.credential_provider.policy == "path \"secret/data/kore-workers/alpha-1/+\" {\n  capabilities = [\"read\"]\n}\n"
+    error_message = "Removing a suborg from the list must drop its read path and keep the others."
+  }
+}
+
+run "empty_list_renders_a_deny_rule_and_no_read_path" {
   command = plan
 
   variables {
@@ -21,8 +44,8 @@ run "no_path_for_empty_list" {
   }
 
   assert {
-    condition     = vault_policy.credential_provider.policy == ""
-    error_message = "An empty suborg list must render no path at all."
+    condition     = vault_policy.credential_provider.policy == "path \"secret/data/kore-workers/*\" {\n  capabilities = [\"deny\"]\n}\n"
+    error_message = "An empty suborg list must render one deny rule below kore-workers and no read path, so that OpenBao accepts the policy and every read is refused."
   }
 }
 

@@ -1,8 +1,26 @@
-provider "vault" {}
+provider "vault" {
+  address = var.vault_address
+}
+
+locals {
+  kore_nonprod_cluster_name = "kore-nonprod"
+}
+
+data "http" "target" {
+  url = "${var.vault_address}/v1/sys/health"
+
+  lifecycle {
+    postcondition {
+      condition     = self.status_code == 200 && try(jsondecode(self.response_body).cluster_name, "") == local.kore_nonprod_cluster_name
+      error_message = "This stack applies only to kore-nonprod. The OpenBao at vault_address answered with HTTP status ${self.status_code} and reports the cluster name \"${try(jsondecode(self.response_body).cluster_name, "")}\", where the name must be \"${local.kore_nonprod_cluster_name}\". Set vault_address to the OpenBao of kore-nonprod. Never set it to prod: prod has no approval for this role. An OpenBao that is not initialised reports no name, so initialise kore-nonprod first."
+    }
+  }
+}
 
 resource "vault_policy" "credential_provider" {
-  name   = var.policy_name
-  policy = templatefile("${path.module}/policy.hcl.tftpl", { suborgs = var.suborgs })
+  name       = var.policy_name
+  policy     = templatefile("${path.module}/policy.hcl.tftpl", { suborgs = var.suborgs })
+  depends_on = [data.http.target]
 }
 
 resource "vault_kubernetes_auth_backend_role" "credential_provider" {
@@ -16,4 +34,5 @@ resource "vault_kubernetes_auth_backend_role" "credential_provider" {
   token_max_ttl                    = 60
   token_num_uses                   = 1
   token_no_default_policy          = true
+  depends_on                       = [data.http.target]
 }
