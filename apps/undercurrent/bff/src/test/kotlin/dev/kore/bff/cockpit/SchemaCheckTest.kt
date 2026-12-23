@@ -321,7 +321,7 @@ class SchemaCheckTest :
 
                 SchemaCheck.check(withMandates(section)).single() shouldBe
                     "FIELD_INVALID: snapshot.mandates[0].oldestOpenPullHours must be a whole " +
-                    "number of hours, or the word `none` or `unknown`."
+                    "number of hours of 0 or more, or the word `none` or `unknown`."
             }
 
             it("refuses a last merge time that is not a UTC time, none or unknown") {

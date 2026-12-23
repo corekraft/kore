@@ -416,7 +416,8 @@ private class Mandates(
         if (node.isString && node.stringValue() in ageWords) return
         if (!isWholeNumber(node)) {
             layout.errors +=
-                "$path must be a whole number of hours, or the word `none` or `unknown`."
+                "$path must be a whole number of hours of 0 or more, or the word `none` or " +
+                    "`unknown`."
         }
     }
 
