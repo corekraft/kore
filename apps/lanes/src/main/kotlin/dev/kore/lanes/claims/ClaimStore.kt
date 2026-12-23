@@ -51,6 +51,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
             jdbc.update(END_SQL, reason.wire, key)
             ClaimOutcome.Done(byKey(key)!!)
         } catch (clash: DuplicateKeyException) {
+            if (!clash.message.orEmpty().contains(END_INDEX)) throw clash
             ClaimOutcome.Refused(ClaimRefusal.CLAIM_ALREADY_ENDED)
         }
     }
@@ -94,6 +95,7 @@ class ClaimStore(private val jdbc: JdbcTemplate, private val flags: FlagSource) 
         const val CLAIMS_FLAG = "lanes-claims"
         const val LEAF_INDEX = "claims_one_open_claim_per_leaf"
         const val REQUEST_INDEX = "claims_one_open_row_per_request"
+        const val END_INDEX = "claims_one_end_row_per_key"
 
         const val OPEN_SQL =
             """
