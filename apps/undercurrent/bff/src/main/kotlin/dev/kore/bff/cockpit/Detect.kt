@@ -10,14 +10,22 @@ private const val CREATED = "created"
 private const val CHANGED = "changed"
 private const val STATE_CHANGED = "stateChanged"
 
-data class AliasConflict(val title: String, val subjectKeys: List<String>)
+data class AliasConflict(
+    val title: String,
+    val subjectKeys: List<String>,
+)
 
-data class Detection(val records: List<ChangeRecord>, val conflicts: List<AliasConflict>)
+data class Detection(
+    val records: List<ChangeRecord>,
+    val conflicts: List<AliasConflict>,
+)
 
-private data class Outcome(val record: ChangeRecord?, val conflict: AliasConflict?)
+private data class Outcome(
+    val record: ChangeRecord?,
+    val conflict: AliasConflict?,
+)
 
 fun detect(
-    previous: Snapshot?,
     next: Snapshot,
     source: Source,
     lookup: LatestLookup,
@@ -61,7 +69,11 @@ private fun outcomeOf(
     return Outcome(recordOf(latest, idea, observedAt, source), null)
 }
 
-private fun titleMatch(service: String, idea: JsonNode, lookup: LatestLookup): LatestIdeaRecord? {
+private fun titleMatch(
+    service: String,
+    idea: JsonNode,
+    lookup: LatestLookup,
+): LatestIdeaRecord? {
     val title = textOf(idea, "title") ?: return null
     return lookup.byAlias(service, TITLE_ALIAS, title)
 }
@@ -119,11 +131,16 @@ private fun changedRecord(
     }
 }
 
-private fun kindOf(current: JsonNode, idea: JsonNode): String? =
+private fun kindOf(
+    current: JsonNode,
+    idea: JsonNode,
+): String? =
     when {
         textOf(current, "title") != textOf(idea, "title") ||
             textOf(current, "goal") != textOf(idea, "goal") -> CHANGED
+
         textOf(current, "state") != textOf(idea, "state") -> STATE_CHANGED
+
         else -> null
     }
 
@@ -138,4 +155,7 @@ private fun summaryOf(idea: JsonNode): ObjectNode =
         .put("goal", textOf(idea, "goal"))
         .put("state", textOf(idea, "state"))
 
-private fun textOf(node: JsonNode, field: String): String? = node.get(field)?.asString()
+private fun textOf(
+    node: JsonNode,
+    field: String,
+): String? = node.get(field)?.asString()

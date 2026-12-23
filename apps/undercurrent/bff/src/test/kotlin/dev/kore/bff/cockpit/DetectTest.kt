@@ -19,8 +19,11 @@ private class FakeLatestLookup(
     private val records: Map<Triple<String, String, String>, LatestIdeaRecord>,
     private val storedChangeSets: Set<Source>,
 ) : LatestLookup {
-    override fun byAlias(service: String, kind: String, name: String): LatestIdeaRecord? =
-        records[Triple(service, kind, name)]
+    override fun byAlias(
+        service: String,
+        kind: String,
+        name: String,
+    ): LatestIdeaRecord? = records[Triple(service, kind, name)]
 
     override fun hasChangeSet(source: Source): Boolean = source in storedChangeSets
 }
@@ -46,7 +49,6 @@ private fun detectFixture(
                 )
         }
     return detect(
-        previous = null,
         next = Snapshot(fixture.get("next")),
         source = Source(source.get("file").asString(), source.get("version").asString()),
         lookup = FakeLatestLookup(latest, storedChangeSets),
