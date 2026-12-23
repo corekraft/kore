@@ -44,7 +44,7 @@ vi.mock("./pr-open-references.js", () => ({
 vi.mock("./pr-open-flag-mode.js", () => ({
   flagNamesModeOfContext: vi.fn(),
 }));
-
+vi.mock("./pr-open-holding.js");
 const UNCHECKED = { status: "unchecked" } as const;
 const INPUT = { pattern: "feature-flagged", idea: "0030", body: "Summary.\n" };
 

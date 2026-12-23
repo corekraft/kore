@@ -9,6 +9,7 @@ import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
 import { flagNamesModeOfContext } from "./pr-open-flag-mode.js";
+import { requireCleanHoldingTexts } from "./pr-open-holding.js";
 import { referencesGate } from "./pr-open-references.js";
 import { ticketGate } from "./pr-open-ticket-gate.js";
 
@@ -79,5 +80,6 @@ export async function gatedBody(
     input.body,
     input.idea === NONE ? undefined : input.idea,
   );
+  await requireCleanHoldingTexts(context, body);
   return { body, repo };
 }
