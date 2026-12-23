@@ -188,9 +188,36 @@ async function execute(
   }
 }
 
-export async function run(
+function namesOf(argv: readonly string[]): {
+  domain: string | undefined;
+  name: string | undefined;
+} {
+  const words = argv.filter((token) => !token.startsWith("-"));
+  return { domain: words[0], name: words[1] };
+}
+
+function passesThrough(argv: readonly string[]): boolean {
+  const separator = argv.indexOf("--");
+  if (separator < 0) {
+    return false;
+  }
+  const { domain, name } = namesOf(argv.slice(0, separator));
+  const found = reach(domain, name);
+  return found.level === "command" && found.command.passthrough === true;
+}
+
+export function run(argv: readonly string[], deps: CliDeps): Promise<number> {
+  if (!passesThrough(argv)) {
+    return runArgv(argv, deps);
+  }
+  const separator = argv.indexOf("--");
+  return runArgv(argv.slice(0, separator), deps, argv.slice(separator + 1));
+}
+
+async function runArgv(
   argv: readonly string[],
   deps: CliDeps,
+  passthrough?: readonly string[],
 ): Promise<number> {
   const json = argv.includes("--json");
   const help = argv.includes("--help") || argv.includes("-h");
@@ -240,6 +267,7 @@ export async function run(
     ...("lists" in parsed ? { lists: parsed.lists } : {}),
     operand: parsed.operand,
     ...("more" in parsed ? { more: parsed.more } : {}),
+    ...(passthrough === undefined ? {} : { passthrough }),
     deps,
   });
 }
