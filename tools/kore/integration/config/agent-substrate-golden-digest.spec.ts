@@ -191,3 +191,101 @@ test("never changes an entry, and fails when the store differs from it", async (
   expect(world.state.record).toEqual(before);
   expect(world.state.writes).toBe(1);
 });
+
+test("verifies an unchanged store and writes nothing", async () => {
+  const world = await recorded(golden(first));
+  const outcome = await run("verify", world);
+  expect(outcome).toEqual({
+    passed: true,
+    lines: [
+      `${first}/checkpoint.img.zstd equal`,
+      `${first}/manifest.json equal`,
+      "result equal",
+    ],
+  });
+  expect(world.state.writes).toBe(1);
+});
+
+test.each([
+  [
+    "a changed object",
+    (objects: Map<string, Buffer>) =>
+      objects.set(`${tags}${first}/manifest.json`, Buffer.from("{}")),
+    `${first}/manifest.json different`,
+  ],
+  [
+    "a missing object",
+    (objects: Map<string, Buffer>) =>
+      objects.delete(`${tags}${first}/checkpoint.img.zstd`),
+    `${first}/checkpoint.img.zstd different`,
+  ],
+  [
+    "an extra object",
+    (objects: Map<string, Buffer>) =>
+      objects.set(
+        `${tags}${first}/pages.img.zstd`,
+        zstdCompressSync(checkpoint),
+      ),
+    `${first}/pages.img.zstd different`,
+  ],
+  [
+    "a snapshot with no entry",
+    (objects: Map<string, Buffer>) =>
+      golden(second).forEach((data, key) => objects.set(key, data)),
+    `${second}/manifest.json different`,
+  ],
+])("fails verify on %s", async (_, change, line) => {
+  const world = await recorded(golden(first));
+  change(world.objects);
+  const outcome = await run("verify", world);
+  expect(outcome.passed).toBe(false);
+  expect(outcome.lines).toContain(line);
+  expect(outcome.lines.at(-1)).toBe("result different");
+});
+
+test("fails verify when there is no entry", async () => {
+  const outcome = await run("verify", cluster(golden(first)));
+  expect(outcome.passed).toBe(false);
+  expect(outcome.lines.at(-1)).toBe("result different");
+});
+
+test.each(["record", "verify"])(
+  "refuses to %s a store that holds no golden snapshot",
+  async (mode) => {
+    await expect(run(mode, cluster())).rejects.toThrow(
+      `The store holds no golden snapshot under s3://${bucket}/${tags}. Build the golden snapshot, then run the Job again.`,
+    );
+  },
+);
+
+test.each([
+  [
+    "with no manifest",
+    (objects: Map<string, Buffer>) =>
+      objects.delete(`${tags}${first}/manifest.json`),
+    "has no manifest.json",
+  ],
+  [
+    "with an object of another kind",
+    (objects: Map<string, Buffer>) =>
+      objects.set(`${tags}${first}/notes.txt`, Buffer.from("notes")),
+    "notes.txt",
+  ],
+])("does not record a snapshot %s", async (_, change, cause) => {
+  const world = cluster(golden(first));
+  change(world.objects);
+  await expect(run("record", world)).rejects.toThrow(cause);
+  expect(world.state.writes).toBe(0);
+});
+
+test("refuses a mode that it does not know", async () => {
+  await expect(run("write", cluster(golden(first)))).rejects.toThrow(
+    "Give record or verify.",
+  );
+});
+
+test("prints no digest", async () => {
+  const world = await recorded(golden(first));
+  const outcome = await run("verify", world);
+  expect(outcome.lines.join("\n")).not.toContain(sha256(manifest));
+});
