@@ -193,6 +193,7 @@ test("answers no route while the secrets-api flag is off, names the flag, and ne
   expect(written.status).toBe(404);
   expect(listing.status).toBe(404);
   expect(JSON.stringify(written.body)).toContain("`secrets-api`");
+  expect(JSON.stringify(written.body)).toContain("harness flag activate");
   expect(write).not.toHaveBeenCalled();
   expect(listed).not.toHaveBeenCalled();
 });

@@ -195,7 +195,7 @@ export async function handleSecretsRequest(
 ): Promise<SecretsResponse> {
   if (!deps.flagOn()) {
     return reply(deps, request, 404, {
-      error: `No route for ${request.method} ${request.path}. The secrets API is behind the flag \`${SECRETS_API_FLAG}\`, which is off in this environment, so it writes nothing. Ask the owner to activate \`${SECRETS_API_FLAG}\` after its live proof is recorded, then retry.`,
+      error: `No route for ${request.method} ${request.path}. The secrets API is behind the flag \`${SECRETS_API_FLAG}\`, which is off in this environment, so it writes nothing. Activate \`${SECRETS_API_FLAG}\` with \`harness flag activate\` after its live proof is recorded, then retry.`,
     });
   }
   const route = matchRoute(request);

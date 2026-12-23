@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import {
+  describeMissingFacts,
   firstValueMissing,
   noFirstValueFacts,
   type FirstValueFactsPort,
@@ -33,6 +34,14 @@ test("counts a fact that the record holds as false as missing", async () => {
     offBoxCopiesConfirmed: true,
   });
   expect(await firstValueMissing(port)).toEqual(["restoreDrillPassed"]);
+});
+
+test("says that no source of a missing fact exists yet, and never asks the caller to record a fact", () => {
+  const message = describeMissingFacts(["snapshotJobRan"]);
+  expect(message).toContain("`snapshotJobRan`");
+  expect(message).toContain("No source of these facts exists yet");
+  expect(message).toContain("https://github.com/corekraft/kore/issues/1659");
+  expect(message).not.toContain("Record");
 });
 
 test("the stub gives no fact, so the gate names all three facts as missing", async () => {

@@ -37,5 +37,5 @@ export function describeMissingFacts(
   const named = missing
     .map((fact) => `\`${fact}\` (${firstValueFactDescriptions[fact]})`)
     .join(", ");
-  return `The first application value of this environment waits for facts that the record does not show: ${named}. Record each missing fact, then send the value again.`;
+  return `The first application value of this environment waits for facts that the record does not show: ${named}. No source of these facts exists yet, so this API accepts no value until one does. The work that adds the sources is still open: "Snapshot OpenBao daily, encrypted, to the backup target" (https://github.com/corekraft/kore/issues/1659), "Restore an OpenBao snapshot from the controller into a fresh instance" (https://github.com/corekraft/kore/issues/1660), "Capability request: an OpenBao role that only reads the Raft snapshot, for the daily snapshot job" (https://github.com/corekraft/kore/issues/2569), and "Activate database-backups and openbao-snapshots on vps after both backup drills" (https://github.com/corekraft/kore/issues/2536).`;
 }
