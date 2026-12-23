@@ -1,5 +1,7 @@
+import base64
 import hashlib
 import json
+import os
 import pathlib
 import tempfile
 import unittest
@@ -31,9 +33,19 @@ def fake_scanner(exit_code=None, log=(), seen=None):
     return run
 
 
-def pem_key(lines):
-    mark = "-----%s PRIVATE KEY-----"
-    return "\n".join([mark % "BEGIN", *["A" * 64] * lines, mark % "END", ""]).encode()
+PEM_KINDS = {
+    "RSA 4096": ("PRIVATE KEY", 2375),
+    "RSA 4096 in its old form": ("RSA PRIVATE KEY", 2349),
+    "EC": ("EC PRIVATE KEY", 121),
+    "ed25519": ("PRIVATE KEY", 48),
+    "ed25519 for SSH": ("OPENSSH PRIVATE KEY", 330),
+}
+
+
+def pem_key(label, size):
+    text = base64.b64encode(os.urandom(size)).decode()
+    mark = "-----%s " + label + "-----"
+    return "\n".join([mark % "BEGIN", *(text[at : at + 64] for at in range(0, len(text), 64)), mark % "END", ""]).encode()
 
 
 class ScanCase(ImageCase):
@@ -63,15 +75,18 @@ class FindingsTest(ScanCase):
 
                 self.assertIn(("layer 1: app/strings", "planted"), self.found(image))
 
-    def test_finds_a_private_key_of_any_size_in_lines_or_in_one_escaped_line(self):
-        for content, line in ((b"note\n" + pem_key(1), 2), (b"note\n" + pem_key(50), 2), (pem_key(2).replace(b"\n", b"\\n"), 1)):
-            with self.subTest(len(content)):
-                findings = self.scan(self.image([("app/key.pem", content)]))
+    def test_finds_a_private_key_of_each_kind_in_lines_in_crlf_lines_and_in_one_escaped_line(self):
+        for kind, (label, size) in PEM_KINDS.items():
+            for line_end in (b"\n", b"\r\n", b"\\n"):
+                with self.subTest(kind=kind, line_end=line_end):
+                    content = b"note\n" + pem_key(label, size).replace(b"\n", line_end)
 
-                self.assertEqual([("pem-private-key", line)], [(finding["rule"], finding["line"]) for finding in findings])
+                    findings = self.scan(self.image([("app/key.pem", content)]))
+
+                    self.assertEqual([("pem-private-key", 2)], [(finding["rule"], finding["line"]) for finding in findings])
 
     def test_takes_no_header_without_a_key_for_a_private_key(self):
-        self.assertEqual([], self.found(self.image([("lib/x.so", b"\x00" + pem_key(0).replace(b"\n", b"\x00" * 80))])))
+        self.assertEqual([], self.found(self.image([("lib/x.so", b"\x00" + pem_key("PRIVATE KEY", 0).replace(b"\n", b"\x00" * 80))])))
 
     def test_writes_no_file_under_a_name_that_the_image_gives(self):
         nested = self.folder / "a" / "b"
