@@ -1,0 +1,113 @@
+package dev.kore.lanes.push
+
+import dev.kore.lanes.line.SourceRequest
+import dev.kore.lanes.line.Station
+import java.time.Instant
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+class BuildSubjectTest {
+    private val now: Instant = Instant.parse("2026-12-23T12:00:00Z")
+
+    private fun request(
+        key: String,
+        station: Station,
+        title: String = "Request $key",
+        link: String = "https://github.com/corekraft/kore/issues/$key",
+    ) = SourceRequest(
+        product = "undercurrent",
+        key = key,
+        title = title,
+        link = link,
+        station = station,
+        enteredAt = null,
+    )
+
+    private fun builtOf(requests: List<SourceRequest>): LaneSubject {
+        val outcome = buildSubject("undercurrent", requests, now)
+        assertThat(outcome).isInstanceOf(SubjectBuild.Built::class.java)
+        return (outcome as SubjectBuild.Built).subject
+    }
+
+    private fun refusedOf(requests: List<SourceRequest>): SubjectBuild.Refused {
+        val outcome = buildSubject("undercurrent", requests, now)
+        assertThat(outcome).isInstanceOf(SubjectBuild.Refused::class.java)
+        return outcome as SubjectBuild.Refused
+    }
+
+    @Test
+    fun `gives five station counts and two requests for a product with two requests`() {
+        val subject = builtOf(listOf(request("1", Station.GRILLING), request("2", Station.LIVE)))
+
+        assertThat(subject.stations).isEqualTo(LaneStations(received = 0, grilling = 1, specced = 0, delivering = 0, live = 1))
+        assertThat(subject.requests).hasSize(2)
+    }
+
+    @Test
+    fun `gives five zero counts for a product with no request`() {
+        val subject = builtOf(emptyList())
+
+        assertThat(subject.stations).isEqualTo(LaneStations(0, 0, 0, 0, 0))
+        assertThat(subject.requests).isEmpty()
+    }
+
+    @Test
+    fun `gives at most 50 requests and a count of 60 in total for sixty requests`() {
+        val subject = builtOf((1..60).map { request("$it", Station.GRILLING) })
+
+        assertThat(subject.requests).hasSize(50)
+        assertThat(subject.stations.grilling).isEqualTo(60)
+    }
+
+    @Test
+    fun `keeps the stations nearest to delivering when more than 50 requests are given`() {
+        val received = (1..55).map { request("r$it", Station.RECEIVED) }
+        val delivering = (1..5).map { request("d$it", Station.DELIVERING) }
+
+        val subject = builtOf(received + delivering)
+
+        assertThat(subject.requests.count { it.station == "delivering" }).isEqualTo(5)
+        assertThat(subject.requests).hasSize(50)
+    }
+
+    @Test
+    fun `keeps the subject within 16 KiB by leaving out the requests that come last`() {
+        val big = (1..50).map { request("k$it".padEnd(60, 'x'), Station.GRILLING, title = "t".repeat(120), link = "https://github.com/corekraft/kore/issues/" + "1".repeat(39)) }
+
+        val subject = builtOf(big)
+
+        assertThat(subject.toJson().toByteArray().size).isLessThanOrEqualTo(16 * 1024)
+        assertThat(subject.requests.size).isLessThan(50)
+    }
+
+    @Test
+    fun `cuts a title to 120 characters`() {
+        val subject = builtOf(listOf(request("1", Station.LIVE, title = "Show the age of the run. ".repeat(10))))
+
+        assertThat(subject.requests.single().title).hasSize(120)
+    }
+
+    @Test
+    fun `refuses the whole subject when a request title holds a joined token, naming the key`() {
+        val refusal = refusedOf(listOf(request("7", Station.LIVE, title = "Fix ghp_abcdefghijklmnopqrstuvwxyz0123")))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message).contains("`7`")
+    }
+
+    @Test
+    fun `refuses the whole subject when a request link is longer than 80 characters, naming the key`() {
+        val longLink = "https://github.com/corekraft/kore/issues/" + "1".repeat(60)
+        val refusal = refusedOf(listOf(request("8", Station.LIVE, link = longLink)))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message).contains("`8`").contains("80")
+    }
+
+    @Test
+    fun `stamps the subject with the time it was built, in UTC`() {
+        val subject = builtOf(emptyList())
+
+        assertThat(subject.observedAt).isEqualTo("2026-12-23T12:00:00Z")
+    }
+}
