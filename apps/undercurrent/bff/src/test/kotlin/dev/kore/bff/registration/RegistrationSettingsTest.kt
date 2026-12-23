@@ -2,10 +2,20 @@ package dev.kore.bff.registration
 
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import java.net.URI
 
 class RegistrationSettingsTest :
     DescribeSpec({
         describe("the registration settings") {
+            it("accepts plain http only for a loopback host, and https for any host") {
+                val jwks = URI.create("http://127.0.0.1:9443/.well-known/jwks.json")
+                keySetAddressUsable(jwks) shouldBe true
+                keySetAddressUsable(URI.create("http://localhost:9443/keys")) shouldBe true
+                keySetAddressUsable(URI.create("http://[::1]:9443/keys")) shouldBe true
+                keySetAddressUsable(URI.create("http://10.0.0.5/keys")) shouldBe false
+                keySetAddressUsable(URI.create("https://10.0.0.5/keys")) shouldBe true
+            }
+
             it("reads the issuer, key set address and subjects by their property names") {
                 val settings =
                     RegistrationSettings.from { name ->

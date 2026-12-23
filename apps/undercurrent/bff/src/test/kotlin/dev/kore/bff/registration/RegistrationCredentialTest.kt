@@ -18,6 +18,8 @@ import java.util.Date
 private const val ISSUER = "http://127.0.0.1:9443"
 private const val SUBJECT = "lanes"
 private val ALLOWED = setOf(SUBJECT)
+private val COOLDOWN: Duration = Duration.ofSeconds(10)
+private val MAX_AGE: Duration = Duration.ofMinutes(5)
 
 private fun keyWithId(kid: String): RSAKey = RSAKeyGenerator(2048).keyID(kid).generate()
 
@@ -25,7 +27,7 @@ private fun claims(
     issuer: String = ISSUER,
     audience: String = REGISTRATION_AUDIENCE,
     subject: String = SUBJECT,
-    expiresAt: Instant = Instant.now().plusSeconds(300),
+    expiresAt: Instant? = Instant.now().plusSeconds(300),
     notBefore: Instant? = null,
 ): JWTClaimsSet =
     JWTClaimsSet.Builder()
@@ -33,7 +35,7 @@ private fun claims(
         .subject(subject)
         .audience(audience)
         .issueTime(Date.from(Instant.now()))
-        .expirationTime(Date.from(expiresAt))
+        .apply { expiresAt?.let { expirationTime(Date.from(it)) } }
         .apply { notBefore?.let { notBeforeTime(Date.from(it)) } }
         .build()
 
@@ -105,6 +107,11 @@ class RegistrationCredentialTest :
                 checkServing(keys).accepts(bearer(token)) shouldBe false
             }
 
+            it("refuses a signed token that names no expiry") {
+                val token = signedWith(key, claims(expiresAt = null))
+                checkServing(keys).accepts(bearer(token)) shouldBe false
+            }
+
             it("refuses a subject that is not on the allowed list") {
                 val token = signedWith(key, claims(subject = "stranger"))
                 checkServing(keys).accepts(bearer(token)) shouldBe false
@@ -115,12 +122,47 @@ class RegistrationCredentialTest :
                 checkServing(keys, allowed = emptySet()).accepts(bearer(token)) shouldBe false
             }
 
-            it("takes a key with a new kid on the next request, with no restart") {
+            it("refuses every token when the key set cannot be fetched") {
+                val check =
+                    RegistrationCredentialCheck(
+                        registrationJwtDecoder(
+                            CachedKeySet(fetch = { throw IllegalStateException("down") }),
+                            ISSUER,
+                            ALLOWED,
+                        )
+                    )
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe false
+            }
+
+            it("keeps a cached key without fetching the key set again") {
+                var fetches = 0
+                val check =
+                    RegistrationCredentialCheck(
+                        registrationJwtDecoder(
+                            CachedKeySet(fetch = {
+                                fetches += 1
+                                keys
+                            }),
+                            ISSUER,
+                            ALLOWED,
+                        )
+                    )
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe true
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe true
+                fetches shouldBe 1
+            }
+
+            it("takes a key with a new kid after the cooldown, with no restart") {
+                var now = Instant.parse("2026-12-23T07:00:00Z")
                 var current = JWKSet(listOf(key.toPublicJWK()))
                 val check =
                     RegistrationCredentialCheck(
                         registrationJwtDecoder(
-                            CachedKeySet(fetch = { current }, cooldown = Duration.ZERO),
+                            CachedKeySet(
+                                fetch = { current },
+                                cooldown = COOLDOWN,
+                                clock = { now },
+                            ),
                             ISSUER,
                             ALLOWED,
                         )
@@ -129,8 +171,60 @@ class RegistrationCredentialTest :
 
                 val rotated = keyWithId("lanes-2026-12-run-2")
                 current = JWKSet(listOf(rotated.toPublicJWK()))
+                now = now.plusSeconds(11)
 
                 check.accepts(bearer(signedWith(rotated, claims()))) shouldBe true
+            }
+
+            it("does not fetch the key set again for an unknown kid inside the cooldown") {
+                var now = Instant.parse("2026-12-23T07:00:00Z")
+                var fetches = 0
+                val rotated = keyWithId("lanes-2026-12-run-2")
+                val check =
+                    RegistrationCredentialCheck(
+                        registrationJwtDecoder(
+                            CachedKeySet(
+                                fetch = {
+                                    fetches += 1
+                                    JWKSet(listOf(key.toPublicJWK()))
+                                },
+                                cooldown = COOLDOWN,
+                                clock = { now },
+                            ),
+                            ISSUER,
+                            ALLOWED,
+                        )
+                    )
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe true
+
+                now = now.plusSeconds(1)
+
+                check.accepts(bearer(signedWith(rotated, claims()))) shouldBe false
+                fetches shouldBe 1
+            }
+
+            it("refuses a key removed from the key set once the cache age has passed") {
+                var now = Instant.parse("2026-12-23T07:00:00Z")
+                var current = JWKSet(listOf(key.toPublicJWK()))
+                val check =
+                    RegistrationCredentialCheck(
+                        registrationJwtDecoder(
+                            CachedKeySet(
+                                fetch = { current },
+                                maxAge = MAX_AGE,
+                                cooldown = COOLDOWN,
+                                clock = { now },
+                            ),
+                            ISSUER,
+                            ALLOWED,
+                        )
+                    )
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe true
+
+                current = JWKSet(emptyList())
+                now = now.plus(MAX_AGE).plusSeconds(1)
+
+                check.accepts(bearer(signedWith(key, claims()))) shouldBe false
             }
         }
     })
