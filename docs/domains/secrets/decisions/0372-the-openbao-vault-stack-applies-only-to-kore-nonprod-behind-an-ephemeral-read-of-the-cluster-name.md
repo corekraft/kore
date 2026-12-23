@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0371: The OpenBao vault stack applies only to kore-nonprod, behind an ephemeral read of the cluster name
+# ADR 0372: The OpenBao vault stack applies only to kore-nonprod, behind an ephemeral read of the cluster name
 
 Refines: [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md). That record names a vps OpenBao for the first apply.
 
