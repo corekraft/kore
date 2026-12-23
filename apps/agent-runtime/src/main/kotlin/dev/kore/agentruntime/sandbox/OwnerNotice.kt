@@ -38,6 +38,19 @@ sealed interface NoticeKind {
             "Only its archive from before that end is confirmed."
     }
 
+    data class DeletedUnarchived(val resultsRead: Boolean, val signedOut: Boolean) : NoticeKind {
+        override fun message(sandboxId: String) = listOfNotNull(
+            "The agent sandbox $sandboxId is deleted.",
+            "No archive of it exists, because no archive adapter is set.",
+            "The last results were not read.".takeUnless { resultsRead },
+            if (signedOut) {
+                "End its session in the account settings."
+            } else {
+                "Its sign-out failed. End its session in the account settings now."
+            },
+        ).joinToString(" ")
+    }
+
     data object UnreadableRecord : NoticeKind {
         override fun message(sandboxId: String) =
             "The service cannot read the record of the agent sandbox $sandboxId, so it does not end it. " +
@@ -85,7 +98,7 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun finishEnd(id: String) {
         val end = history.pending[id] ?: return
         val suborg = end.ended.suborg
-        end.lastEnd?.let { tell(suborg, id, it.kind) }
+        end.lastEnd?.let { tell(suborg, id, it.kind(end.ended.signedOut)) }
         keep(
             history.copy(
                 ended = history.ended + end.ended,

@@ -44,6 +44,7 @@ class SandboxService(
     private val identity: WorkerIdentityPort? = null,
     private val signIns: SignInPort = NoSignIn,
     private val history: ServiceHistory = ServiceHistory(),
+    private val results: ResultsPort = ResultsPort { false },
 ) {
     private val ends = EndRules(settings.expiry)
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
@@ -461,6 +462,7 @@ class SandboxService(
                 is ArchiveResult.Confirmed -> keep(record) { it.copy(earlyArchive = result) }
                 is ArchiveResult.Failed ->
                     log.warn("The archive at the warning of the agent sandbox {} is not confirmed: {}", id, result.reason)
+                ArchiveResult.NotSet -> Unit
             }
         }
     }
@@ -491,22 +493,54 @@ class SandboxService(
 
     private fun archiveAndDelete(record: SandboxRecord, cause: SandboxEnd?): SandboxRecord {
         val id = record.spec.id
+        val unarchivable = record.spec.signIn && archive === NoArchiveAdapter
+        val read = unarchivable && readLastResults(id)
         val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
         if (record.spec.signIn && id !in signedOut) signOut(record)
         val archiving = keep(record) {
             it.copy(state = state, endedBy = if (record.state == SandboxState.HELD) cause else it.endedBy)
         }
         cluster.setState(id, state, record.holder)
+        if (unarchivable) {
+            revokeOrLog(record.spec)
+            return delete(record, archiving, null, if (read) LastEnd.NO_ADAPTER else LastEnd.NO_ADAPTER_UNREAD)
+        }
         val archived = archive.archive(archiving)
-        if (archived is ArchiveResult.Failed && !(record.spec.signIn && ends.pastLastEnd(record, clock.instant()))) {
-            throw ArchiveNotConfirmed(id, archived.reason)
+        val lastDay = record.spec.signIn && ends.pastLastEnd(record, clock.instant())
+        if (archived !is ArchiveResult.Confirmed && !lastDay) {
+            throw ArchiveNotConfirmed(id, (archived as? ArchiveResult.Failed)?.reason ?: "no archive adapter is set")
         }
         val confirmed = archived as? ArchiveResult.Confirmed ?: record.earlyArchive
         revoke(record.spec)
+        val lastEnd = if (archived is ArchiveResult.Confirmed) null else lastEndOf(confirmed)
+        return delete(record, archiving, confirmed, lastEnd)
+    }
+
+    private fun readLastResults(id: String): Boolean = try {
+        cluster.fault(id) == null && results.readLast(id)
+    } catch (failed: RuntimeException) {
+        log.warn("The last read of the agent sandbox {} failed: {}", id, failed.javaClass.simpleName)
+        false
+    }
+
+    private fun revokeOrLog(spec: SandboxSpec) {
+        try {
+            revoke(spec)
+        } catch (unrevoked: WorkerNotRevoked) {
+            log.error("The agent sandbox {} is deleted with its worker identity not revoked.", spec.id, unrevoked)
+        }
+    }
+
+    private fun delete(
+        record: SandboxRecord,
+        archiving: SandboxRecord,
+        confirmed: ArchiveResult.Confirmed?,
+        lastEnd: LastEnd?,
+    ): SandboxRecord {
+        val id = record.spec.id
         if (record.spec.signIn) {
             val spec = record.spec
             val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
-            val lastEnd = if (archived is ArchiveResult.Failed) lastEndOf(confirmed) else null
             history.ending(PendingEnd(ended, spec.requestKey, lastEnd))
         }
         cluster.delete(id)

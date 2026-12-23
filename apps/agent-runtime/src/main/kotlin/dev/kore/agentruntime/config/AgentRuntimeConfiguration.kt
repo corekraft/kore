@@ -16,7 +16,8 @@ import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
-import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.sandbox.NoSignIn
@@ -121,18 +122,20 @@ class AgentRuntimeConfiguration {
         admission: AdmissionPort,
         identity: ObjectProvider<WorkerIdentityPort>,
         signIns: ObjectProvider<SignInPort>,
+        results: ObjectProvider<ResultsPort>,
         notices: ServiceHistory,
     ): SandboxService = SandboxService(
         cluster,
         settings,
         clock,
         ids,
-        archive.getIfAvailable { ArchivePort { ArchiveResult.Failed("no archive adapter is set") } },
+        archive.getIfAvailable { NoArchiveAdapter },
         pool,
         admission,
         identity = identity.getIfAvailable(),
         signIns = signIns.getIfAvailable { NoSignIn },
         history = notices,
+        results = results.getIfAvailable { ResultsPort { false } },
     )
 
     @Bean
