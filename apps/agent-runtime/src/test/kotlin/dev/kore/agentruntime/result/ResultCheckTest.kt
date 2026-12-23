@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.result
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.Base64
 import java.util.HexFormat
@@ -348,7 +349,9 @@ class ResultCheckTest {
                 "one\ntwo\n  three",
             )
 
-        assertEquals(accepted(), check.check(texts.mapIndexed { at, text -> written("f$at", text) }))
+        val verdict = check.check(texts.mapIndexed { at, text -> written("f$at", text) })
+
+        assertTrue(verdict is ResultVerdict.Accepted, verdict.toString())
     }
 
     @Test
