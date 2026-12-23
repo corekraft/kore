@@ -56,6 +56,7 @@ const RUNS_OTHER_PROGRAMS = new Set([
   "nsenter",
   "unshare",
 ]);
+const MISE_RUNS_PROGRAM = new Set(["exec", "x"]);
 const FIND_RUNS_OR_DELETES = new Set([
   "-delete",
   "-exec",
@@ -69,13 +70,16 @@ const instead = (program: string): string =>
   "Instead, run the program itself after `--`, with its arguments, and leave out the wrapper.";
 
 export function wrapperRefusal(argv: readonly string[]): string | undefined {
-  const [first = "", second = ""] = argv;
+  const [first = ""] = argv;
   const name = basename(first);
   if (RUNS_OTHER_PROGRAMS.has(name)) {
     return instead(name);
   }
-  if (name === "mise" && (second === "exec" || second === "x")) {
-    return instead(`mise ${second}`);
+  if (name === "mise") {
+    const runner = argv.slice(1).find((word) => MISE_RUNS_PROGRAM.has(word));
+    if (runner !== undefined) {
+      return instead(`mise ${runner}`);
+    }
   }
   if (name === "find" && argv.some((word) => FIND_RUNS_OR_DELETES.has(word))) {
     return (
@@ -86,8 +90,10 @@ export function wrapperRefusal(argv: readonly string[]): string | undefined {
   return undefined;
 }
 
+const EXPANDED_WORD = /[$`*?[\]{}]|^~/;
+
 export function expansionRefusal(argv: readonly string[]): string | undefined {
-  const word = argv.find((text) => /[$`]/.test(text));
+  const word = argv.find((text) => EXPANDED_WORD.test(text));
   return word === undefined
     ? undefined
     : `\`${word}\` has a shell expansion, so the check cannot see the word it becomes. ` +

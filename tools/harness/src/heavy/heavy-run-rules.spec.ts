@@ -3,6 +3,7 @@ import {
   expansionRefusal,
   heavyRunTail,
   joinWords,
+  lockFolderOf,
   wrapperRefusal,
 } from "./heavy-run-rules.js";
 
@@ -63,6 +64,8 @@ describe("wrapperRefusal", () => {
     ["eval", ["eval", "rm -f x"]],
     ["flock", ["flock", "-w", "1", "/tmp/l", "true"]],
     ["mise exec", ["mise", "exec", "--", "rm", "-f", "x"]],
+    ["mise exec after a global flag", ["mise", "-C", "dir", "exec", "--", "rm", "x"]],
+    ["mise x after a global flag", ["mise", "--quiet", "x", "--", "rm", "x"]],
   ])(
     "refuses %s, which runs another program the check cannot see",
     (_, argv) => {
@@ -92,8 +95,24 @@ describe("expansionRefusal", () => {
     expect(expansionRefusal(["rm", "`pwd`/x"])).toMatch(/shell expansion/);
   });
 
+  it.each([
+    ["a glob", "*.ts"],
+    ["a single-character glob", "x?.ts"],
+    ["a bracket glob", "[ab].ts"],
+    ["a brace list", "{a,b}"],
+    ["a leading tilde", "~/x"],
+  ])("refuses a word that the shell expands by %s", (_, word) => {
+    expect(expansionRefusal(["rm", word])).toMatch(/shell expansion/);
+  });
+
   it("allows words with no expansion", () => {
     expect(expansionRefusal(["rm", "-f", "x"])).toBeUndefined();
+  });
+});
+
+describe("lockFolderOf", () => {
+  it("puts the lanes folder under the home folder, where the heavy lock lives", () => {
+    expect(lockFolderOf("/home/agent")).toBe("/home/agent/lanes");
   });
 });
 
