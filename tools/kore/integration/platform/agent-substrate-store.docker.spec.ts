@@ -214,7 +214,7 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_STORE"] === "1")(
       );
       stores.limited = await start(
         `${id}-limited`,
-        await identities(stores.dir, ["Read", "List", "Tagging"]),
+        await identities(stores.dir, ["Read", "List"]),
         [
           "--set",
           "store.maxConnections=4",
