@@ -25,6 +25,7 @@ spec:
     spec:
       serviceAccountName: agent-runtime
       automountServiceAccountToken: true
+      securityContext: {fsGroup: 1000}
       containers:
         - name: app
           image: "{{- if .Values.image.digest }}{{ .Values.image.repository }}@{{ .Values.image.digest }}{{ else }}{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ end }}"
@@ -33,6 +34,8 @@ spec:
           env:
             - name: AGENT_RUNTIME_API_ENABLED
               value: "false"
+            - name: AGENTRUNTIME_SUBSTRATE_RECORDS
+              value: /var/lib/agent-runtime/records
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 10
@@ -42,7 +45,9 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
           resources: {{ toYaml .Values.resources | nindent 12 }}
-          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: records, mountPath: /var/lib/agent-runtime/records}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -50,7 +55,24 @@ spec:
             runAsUser: 1000
             runAsGroup: 1000
             capabilities: {drop: [ALL]}
-      volumes: [{name: tmp, emptyDir: {}}]
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - name: records
+          persistentVolumeClaim: {claimName: agent-runtime-records}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: agent-runtime-records
+  labels:
+    app.kubernetes.io/name: agent-runtime
+    app.kubernetes.io/part-of: agent-runtime
+    platform.kore.dev/retention: Retain
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: kore-retained
+  resources:
+    requests: {storage: 1Gi}
 ---
 apiVersion: v1
 kind: Service
