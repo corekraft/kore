@@ -143,3 +143,5 @@ export function assertRefusesOtherNamespace(kind: SecretReferenceKind): void {
     "the refusal does not name the namespace of its service",
   );
 }
+
+export const secretReferenceKind: SecretReferenceKind = keepsRuleKind;

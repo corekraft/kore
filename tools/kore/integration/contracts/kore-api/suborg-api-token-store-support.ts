@@ -72,6 +72,8 @@ export const keepsRuleStore: SuborgTokenStore = {
   },
 };
 
+export const suborgTokenStore: SuborgTokenStore = keepsRuleStore;
+
 export const breaksOwnStoreRuleStore: SuborgTokenStore = {
   ...keepsRuleStore,
   keep(token) {
