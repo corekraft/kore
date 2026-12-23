@@ -80,8 +80,15 @@ function keyPaths(node: unknown, prefix: string): string[] {
   );
 }
 
-async function parsedQuietly(path: string, text: string): Promise<unknown> {
-  return parseRecord(path, text).catch(() => {
+async function parsedQuietly(
+  path: string,
+  text: string,
+  parse = parseRecord,
+): Promise<unknown> {
+  return parse(path, text).catch((error: Error) => {
+    if (!error.message.startsWith(`${path}: a registration must be valid`)) {
+      throw error;
+    }
     throw new Error(
       `${path} is not valid YAML or JSON, so it cannot be searched. Repair the file, then run the test again.`,
     );
@@ -211,6 +218,16 @@ describe("an added GitHub credential", () => {
 
     expect(failure).toContain("undercurrent.yaml is not valid YAML or JSON");
     expect(failure).not.toContain(value.slice(0, 8));
+  });
+
+  it("keeps the cause of a failure that is not a parse error", async () => {
+    const cause = "Cannot read a Service record: run npm ci in tools/kore.";
+
+    await expect(
+      parsedQuietly("infra/services/undercurrent.yaml", "spec: {}", () =>
+        Promise.reject(new Error(cause)),
+      ),
+    ).rejects.toThrow(cause);
   });
 
   it.each([
