@@ -5,6 +5,7 @@ import { customCheck } from "./readiness-custom.js";
 import { argocdApplicationsCheck } from "./readiness-argocd.js";
 import { existenceCheck } from "./readiness-existence.js";
 import { gatewayCheck } from "./readiness-gateway.js";
+import { namespacedCheck } from "./readiness-namespaced.js";
 import { openbaoCheck } from "./readiness-openbao.js";
 import { organizationCheck } from "./readiness-organization.js";
 
@@ -12,6 +13,7 @@ vi.mock("./readiness-argocd.js");
 vi.mock("./readiness-client.js");
 vi.mock("./readiness-existence.js");
 vi.mock("./readiness-gateway.js");
+vi.mock("./readiness-namespaced.js");
 vi.mock("./readiness-openbao.js");
 vi.mock("./readiness-organization.js");
 
@@ -102,4 +104,15 @@ test("the OpenBao StatefulSet gets the OpenBao check, asked with the context and
 
   expect(customCheck(context, "statefulset/openbao")).toBe(openbao);
   expect(openbaoCheck).toHaveBeenCalledWith(context, "statefulset/openbao");
+});
+
+test("an entry that names a namespace gets the namespaced check", () => {
+  const namespaced = { condition: "in namespace workers", run: vi.fn() };
+  vi.mocked(namespacedCheck).mockReturnValue(namespaced);
+
+  expect(customCheck(context, "workers:deployment/pool")).toBe(namespaced);
+  expect(namespacedCheck).toHaveBeenCalledWith(
+    context,
+    "workers:deployment/pool",
+  );
 });
