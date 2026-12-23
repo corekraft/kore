@@ -33,6 +33,12 @@ install need.
 7. The service refuses a line of the list that is a wildcard, holds a port or is
    an address.
 8. The service makes no policy for the golden actor.
+9. After the read-back, the service runs the Claude Code installer of the image in
+   the actor. The start returns only after the installer ends.
+10. The installer command is fixed. No caller gives a part of it.
+11. A start fails when the installer does not end with exit code 0. The service
+    then deletes the actor that it created, and gives the reason of the
+    installer.
 
 ## Consequences
 

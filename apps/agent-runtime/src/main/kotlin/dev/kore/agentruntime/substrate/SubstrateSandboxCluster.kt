@@ -42,6 +42,8 @@ class SubstrateFailed(
 ) : SandboxActionFailed(message, retry, leftBehind, mayHaveRun)
 
 private const val DETAIL_LIMIT = 300
+private const val INSTALL = "/usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
+private const val INSTALL_DETAIL_LIMIT = 600
 private const val NO_ROUTE =
     "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime"
 private const val NOT_FOUND = "code = NotFound"
@@ -92,6 +94,7 @@ class SubstrateSandboxCluster(
             confine(name)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
+            install(spec.id)
         } catch (failure: RuntimeException) {
             records[spec.id] = record.copy(spec = record.spec.copy(requestKey = null))
             if (ours) discard(spec.id, failure)
@@ -105,6 +108,16 @@ class SubstrateSandboxCluster(
         if (made.exit == 0) return true
         if (ALREADY_EXISTS in made.stderr) return false
         throw failed("create the actor", name, made)
+    }
+
+    private fun install(id: String) {
+        val done = run(id, INSTALL)
+        if (done.exitCode == 0) return
+        val said = done.stderr.ifBlank { done.stdout }.lines().lastOrNull { it.isNotBlank() }
+        val reason = said?.take(INSTALL_DETAIL_LIMIT)
+            ?: "The installer gave no reason. Check that the image of the actor template ${settings.template} holds " +
+            "/usr/local/lib/kore/install_claude.py."
+        throw SubstrateFailed("Claude Code is not installed in the actor ${actorOf(id)}, so the start fails. $reason")
     }
 
     private fun confine(name: String) {
