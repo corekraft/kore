@@ -20,6 +20,8 @@ paths:
         For a held id, the same shape and the same attempt return the present answer and add nothing.
         A put for a released id starts a new admission only with a higher attempt. A retry of a failed create sends the next attempt.
         A put with an older attempt, or with the attempt of a released id, is refused with attempt-stale, so a delayed duplicate holds no capacity.
+        Restart limit: Lanes keeps the attempts in memory, so a restart forgets them until
+        [feat(lanes): the admissions survive a restart of Lanes](https://github.com/corekraft/kore/issues/8368) persists them.
         See [feat(lanes): a late put after delete cannot hold node capacity without end](https://github.com/corekraft/kore/issues/8349).
       security:
         - oauth2:

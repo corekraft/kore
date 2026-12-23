@@ -88,6 +88,12 @@ class AdmissionsContractTest {
     }
 
     @Test
+    fun `names the restart limit of the attempts and the issue that lifts it`() {
+        assertThat(operation("put")["description"].toString())
+            .contains("restart", "issues/8368")
+    }
+
+    @Test
     fun `refuses a PUT of an attempt that Lanes already saw with 409 attempt-stale`() {
         val refusal = response("put", "409")
         assertThat(refusal["description"].toString()).contains("attempt-stale")
