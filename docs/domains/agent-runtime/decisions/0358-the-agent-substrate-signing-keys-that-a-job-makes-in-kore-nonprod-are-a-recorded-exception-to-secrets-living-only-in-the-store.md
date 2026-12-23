@@ -70,6 +70,8 @@ The parts in the table can read it. So can each of these:
 
 - a cluster administrator, and root on a node of the cluster
 - a platform controller that already holds a read of all Secrets
+- an identity that can get, list or watch Secrets in the namespace of the
+  Secret
 - each identity that can create a pod in the namespace of the Secret
 - an identity that can run a command in a pod that mounts the Secret
 - an identity that can add a debug container to that pod
