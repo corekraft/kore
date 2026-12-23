@@ -1437,4 +1437,9 @@
       "home": "agent-runtime",
       "why": "Adopts Agent Substrate under the one API of the agent runtime, which only the agent runtime owns.",
     },
+  "0356":
+    {
+      "home": "agent-runtime",
+      "why": "Sets who the caller of the agent-runtime API is, which only the agent runtime decides.",
+    },
 }
