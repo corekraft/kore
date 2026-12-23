@@ -61,6 +61,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    `ate-system-observability` of upstream, because each ingress rule of Kore
    names its sources. The metrics and health ports then admit only the probes
    of the node.
+
+   Kore adds a policy for the namespace of the certificate signer. No pod connects to a pod of that namespace. Its pods
+   connect only to the API server and the cluster DNS.
+
 10. The golden snapshots are in a store in the cluster: SeaweedFS, with one
     replica. No cloud store and no cost start with it. Its claim has the class
     `kore-standard`, and no backup covers it, because a golden build makes the

@@ -9,3 +9,9 @@ as <domain>/identity, where upstream permits sign and attest for each name of th
 It permits update of a ClusterTrustBundle only for the three bundles that the signer keeps,
 <domain>:identity:primary-bundle, and it permits no delete, because the code deletes none.
 The create of a ClusterTrustBundle has no name limit: Kubernetes cannot limit create by name.
+
+templates/network-policy.yaml is ours. No pod can connect to a pod of the namespace. Each pod of
+it connects only to the cluster DNS and to the port of the Kubernetes API, 6443 on k3s, at the
+addresses of apiServer.cidrs in values.yaml. No environment names them now, so each address is
+open on that port. The signer and the Job of the signing key pools need the API: without it, no
+certificate is signed and Substrate stops at its next renewal.
