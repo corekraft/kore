@@ -1,7 +1,6 @@
 variable "suborgs" {
-  description = "The suborgs whose worker credentials the provider reads. Each entry is one suborg name. An empty list gives the policy no path at all."
+  description = "The suborgs whose worker credentials the provider reads. Each entry is one suborg name. The list has no default, so a run without it refuses. An empty list gives the policy no path at all."
   type        = list(string)
-  default     = []
 
   validation {
     condition     = alltrue([for suborg in var.suborgs : can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", suborg))])
