@@ -120,6 +120,7 @@ private fun httpClientOf(settings: OpenBaoSettings): HttpClient {
     val builder = HttpClient.newBuilder()
         .followRedirects(HttpClient.Redirect.NEVER)
         .connectTimeout(Duration.ofSeconds(2))
+        .proxy(HttpClient.Builder.NO_PROXY)
     settings.caFile?.let { builder.sslContext(sslContextOf(it)) }
     return builder.build()
 }

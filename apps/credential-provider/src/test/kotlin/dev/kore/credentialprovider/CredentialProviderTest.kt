@@ -154,6 +154,20 @@ class CredentialProviderTest {
     }
 
     @Test
+    fun `writes the decision line when the grants port has a runtime fault`() {
+        val grants = FakeGrants().apply { failure = IllegalStateException("grants are down") }
+        val lines = mutableListOf<String>()
+        val provider = providerOver(grants, FakeStore(), lines)
+
+        provider.fetch(URI, actorOf("alpha"))
+
+        val line = lines.single()
+        assertTrue(line.startsWith("credential decision "))
+        assertTrue(line.contains("WorkerGrants failed to answer"))
+        assertFalse(line.contains("IllegalStateException"))
+    }
+
+    @Test
     fun `the log names the revoke of a revoked identity`() {
         val lines = mutableListOf<String>()
         val revoked = identity("alpha").copy(revoked = true)
