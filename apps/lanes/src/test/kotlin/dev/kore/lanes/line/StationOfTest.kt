@@ -50,6 +50,20 @@ class StationOfTest {
     }
 
     @Test
+    fun `keeps an open issue with the grilling label on grilling, though it has a closed sub-issue`() {
+        val request =
+            placed(
+                issue(
+                    labels = listOf("lanes:request", "product-lanes", "wayfinder:grilling"),
+                    openSubIssues = 0,
+                    closedSubIssues = 1,
+                ),
+            )
+
+        assertThat(request.station).isEqualTo(Station.GRILLING)
+    }
+
+    @Test
     fun `puts an open issue with the needs-info label on grilling`() {
         assertThat(placed(issue(labels = listOf("lanes:request", "product-lanes", "needs-info"))).station)
             .isEqualTo(Station.GRILLING)
