@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 
 describe("ticketGate reads the ticket the PR refs, in its repository, through the runner", () => {
-  it("reads the ticket with the runner, the root, the repository, the issue number and the activation state", async () => {
+  it("reads the ticket with the runner, the root, the repository, the issue number and the flags", async () => {
     await ticketGate({ run }, "/repo", {
       ...INPUT,
       pattern: "no-behaviour-change",
@@ -33,7 +33,7 @@ describe("ticketGate reads the ticket the PR refs, in its repository, through th
       "/repo",
       "corekraft/kore",
       4361,
-      false,
+      { activation: false, stagedRelease: false },
     );
   });
 
@@ -48,7 +48,22 @@ describe("ticketGate reads the ticket the PR refs, in its repository, through th
       "/repo",
       "corekraft/kore",
       4361,
-      true,
+      { activation: true, stagedRelease: false },
+    );
+  });
+
+  it("tells the ticket read that the judge-staged-release flag is on, when the gate says so", async () => {
+    await ticketGate({ run }, "/repo", {
+      ...INPUT,
+      pattern: "no-behaviour-change",
+      stagedRelease: true,
+    });
+    expect(readTicketPattern).toHaveBeenCalledWith(
+      { run },
+      "/repo",
+      "corekraft/kore",
+      4361,
+      { activation: false, stagedRelease: true },
     );
   });
 });

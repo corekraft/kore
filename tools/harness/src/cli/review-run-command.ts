@@ -7,6 +7,8 @@ import {
   MAX_REVIEW_RUNS,
   PATTERNS,
   ReviewRun,
+  STAGED_RELEASE,
+  stagedReleaseOn,
   lightSkipReason,
   type BranchReviewResult,
   type Pattern,
@@ -55,6 +57,14 @@ async function patternOf(
     (await activationOn(context.deps.fs, await mainRoot(context.deps)))
   ) {
     return ACTIVATION;
+  }
+  if (value === STAGED_RELEASE) {
+    if (await stagedReleaseOn(context.deps.fs, await mainRoot(context.deps))) {
+      return STAGED_RELEASE;
+    }
+    throw new JudgeError(
+      `Safety pattern "${STAGED_RELEASE}" is off: the judge-staged-release flag is off in the local overlay. Pass one of ${PATTERNS.join(", ")} to --pattern. The flag turns on only through \`harness flag activate\`, never by a hand edit of the overlay.`,
+    );
   }
   throw new JudgeError(
     `Unknown safety pattern "${String(value)}". Pass one of ${PATTERNS.join(", ")} to --pattern.`,
