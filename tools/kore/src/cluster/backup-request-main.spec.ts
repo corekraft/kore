@@ -39,7 +39,6 @@ function optionsWith(
   return {
     namespace,
     name,
-    clusters: ["auth-cluster"],
     request,
     now: () => 0,
     pause: async () => {},
@@ -48,7 +47,7 @@ function optionsWith(
 }
 
 describe("createRequest", () => {
-  test("sends one POST to the namespace's list, with the name and the clusters", async () => {
+  test("sends one POST to the namespace's list, with the name and an empty spec", async () => {
     const request = answering(json(201, {}));
     await createRequest(optionsWith(request));
     expect(request).toHaveBeenCalledWith(
@@ -56,7 +55,7 @@ describe("createRequest", () => {
       `/apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests`,
       expect.objectContaining({
         metadata: { name, namespace },
-        spec: { clusters: ["auth-cluster"] },
+        spec: {},
       }),
     );
     expect(methodsOf(request)).toEqual(["POST"]);
@@ -90,7 +89,7 @@ describe("createRequest", () => {
   });
 
   const bodyFix =
-    "The create body is wrong: check the request name and the clusters the release passes, then run the release again.";
+    "The create body is wrong: check the request name, then run the release again.";
   const namespaceFix =
     "The namespace does not exist: check the namespace the release passes, then run the release again.";
   const rateFix =
@@ -116,6 +115,16 @@ describe("createRequest", () => {
       expect(methodsOf(request)).toEqual(["POST"]);
     },
   );
+});
+
+test("names the flag to turn on when a create is refused because the definition still requires spec.clusters", async () => {
+  const request = answering(
+    json(422, { message: "spec.clusters: Required value" }),
+  );
+  const message = await createRequest(optionsWith(request)).catch(
+    (error: unknown) => String(error),
+  );
+  expect(message).toContain("it turns on only through harness flag activate");
 });
 
 describe("deleteRequest", () => {

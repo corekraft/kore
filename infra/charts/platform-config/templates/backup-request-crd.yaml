@@ -25,6 +25,9 @@ spec:
         properties:
           spec:
             type: object
+{{- if index (.Values.features | default dict) "backup-request-hook" }}
+            x-kubernetes-preserve-unknown-fields: true
+{{- else }}
             required:
               - clusters
             properties:
@@ -33,6 +36,7 @@ spec:
                 minItems: 1
                 items:
                   type: string
+{{- end }}
           status:
             type: object
             properties:
