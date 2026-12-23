@@ -117,7 +117,7 @@ class Watcher:
                 f"The entry was not written to the inbox file: {failure}. "
                 "Make the file of --inbox writable, then run this again."
             ) from failure
-        entry = [line, [sender for sender, _ in self.senders]]
+        entry = [line, []]
         written()
         state["unsent"].append(entry)
         self._save(state)
@@ -130,24 +130,27 @@ class Watcher:
         return failed
 
     def _send(self, state, entry):
-        line, waiting = entry
-        failed = self._deliver(line, waiting, lambda: self._save(state))
-        if not waiting:
+        line, got = entry
+        failed = self._deliver(line, got, lambda: self._save(state))
+        if self._all_got(got):
             state["unsent"].remove(entry)
             self._save(state)
         return failed
 
-    def _deliver(self, line, waiting, delivered):
+    def _all_got(self, got):
+        return all(sender in got for sender, _ in self.senders)
+
+    def _deliver(self, line, got, delivered):
         failed = []
         for sender, send in self.senders:
-            if sender not in waiting:
+            if sender in got:
                 continue
             try:
                 send(line)
             except SendFailed as failure:
                 failed.append(f"{sender}: {failure}. Check that --send names a session that runs.")
             else:
-                waiting.remove(sender)
+                got.append(sender)
                 delivered()
         return failed
 
@@ -171,14 +174,14 @@ class Watcher:
             return []
         marker = f"{self.state_path}.stale"
         told = _stored(marker)
-        outage = {"since": since, "waiting": [sender for sender, _ in self.senders]}
+        outage = {"since": since, "got": []}
         if told.get("since", "") == since:
             outage = told
         last = f"has not read the list since {_stamp(datetime.fromisoformat(since))}" if since else (
             "has no record of a read of the list"
         )
         line = f"{_stamp(now)} the script of the notices {last}. Start it again; until then no notice reaches the owner."
-        failed = self._deliver(line, outage["waiting"], lambda: self._store(marker, outage))
+        failed = self._deliver(line, outage["got"], lambda: self._store(marker, outage))
         self._store(marker, outage)
         return failed
 

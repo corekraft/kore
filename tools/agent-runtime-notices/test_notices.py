@@ -43,6 +43,7 @@ class WatcherTest(unittest.TestCase):
         self.inbox_fails_after = None
         self.failing_sends = set()
         self.stops_in_send = set()
+        self.sinks = ["first", "second"]
 
     def read(self):
         if self.answer is None:
@@ -65,7 +66,7 @@ class WatcherTest(unittest.TestCase):
         return name, send
 
     def watcher(self):
-        senders = [self.sender("first"), self.sender("second")]
+        senders = [self.sender(name) for name in self.sinks]
         return notices.Watcher(self.read, self.append, senders, self.state, lambda: self.now)
 
     def watch(self, minutes=5):
@@ -189,6 +190,16 @@ class WatcherTest(unittest.TestCase):
 
         self.assertEqual(2, len(self.inbox), self.inbox)
         self.assertIn("no sign-out is confirmed", self.inbox[1])
+
+    def test_a_line_that_a_sink_never_got_goes_to_the_sink_that_replaces_it(self):
+        self.failing_sends = {"first"}
+        self.check(listing(told=[("sbx-1", FAILED)]))
+        self.sinks = ["third", "second"]
+        self.check()
+        self.check()
+
+        self.assertEqual(["second", "third"], [name for name, _ in self.sent])
+        self.assertEqual(1, len(self.inbox))
 
     def test_an_earlier_notice_hides_no_sandbox_that_is_gone_with_no_recorded_sign_out(self):
         self.check(listing([sandbox("sbx-1")], told=[("sbx-1", "Sign in again.")]))
