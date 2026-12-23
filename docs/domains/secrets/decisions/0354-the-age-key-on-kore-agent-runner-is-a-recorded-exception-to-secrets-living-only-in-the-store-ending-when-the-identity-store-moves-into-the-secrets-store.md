@@ -9,7 +9,7 @@ last-verified: 2026-12-23
 
 Owner-main approves this record before its merge, under the delegation for rule exceptions.
 
-Source: [`infra/plans/27-github-app-per-lane.md` § Where a key lives today](../../../../infra/plans/27-github-app-per-lane.md#where-a-key-lives-today)
+Source: [GitHub App per Lane Plan § Where a key lives today](../../../../infra/plans/27-github-app-per-lane.md#where-a-key-lives-today)
 
 Refs #7802
 Refs #8006
@@ -25,9 +25,9 @@ Refines: [Secrets live only in the secrets store](../../../principles/platform/s
 
 The file `~/.config/sops/age/keys.txt` of the user `agent` on kore-agent-runner holds a plaintext age private key. Its mode is 0600. No recorded exception named it before this record.
 
-This record does not move the identity store into the secrets store now. The per-lane Apps do not wait for the secrets store, as [the plan](../../../../infra/plans/27-github-app-per-lane.md#where-a-lane-key-lives-under-this-plan) states.
+This record does not move the identity store into the secrets store now. The per-lane Apps do not wait for the secrets store, as [GitHub App per Lane Plan](../../../../infra/plans/27-github-app-per-lane.md#where-a-lane-key-lives-under-this-plan) states.
 
-The harness on the host uses the key to read its identity store, `~/.config/kore/identities.sops.json`. The harness signs token requests with the App keys in that store, as [the plan of the per-lane GitHub Apps](../../../../infra/plans/27-github-app-per-lane.md#where-a-key-lives-today) describes. A session on the host holds only the token that the harness mints.
+The harness on the host uses the key to read its identity store, `~/.config/kore/identities.sops.json`. The harness signs token requests with the App keys in that store, as [GitHub App per Lane Plan](../../../../infra/plans/27-github-app-per-lane.md#where-a-key-lives-today) describes. A session on the host holds only the token that the harness mints.
 
 The first lane App key on this host is a separate request. This record does not approve it.
 
@@ -38,40 +38,49 @@ The first lane App key on this host is a separate request. This record does not 
 - **What the key opens:** The key opens the identity store `~/.config/kore/identities.sops.json` on kore-agent-runner. The store holds the App ID, installation ID and private key of the Apps `kore-writer`, `kore-reviewer`, `kore-orchestrator` and `kore-reader`. The store also holds the judge items, the machine-user token and the App items of `kore-judge`, unless the transfer omitted them. This record does not approve the judge items on this host. The decision that says where that key must live is [The judge runs on its own virtual machine that no agent pane can reach](../../factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md). The key is not known to open any other sops file, and the decrypt of the local secrets failed with it.
 - **Readers.** Each tool that reads the key on kore-agent-runner:
   - The identity store of the harness. [`tools/harness/src/session/identity-store.ts`](../../../../tools/harness/src/session/identity-store.ts) runs `sops decrypt` on the store, and [`tools/harness/src/session/role-token.ts`](../../../../tools/harness/src/session/role-token.ts) reads each role identity through it.
-  - The kore CLI. [`tools/kore/src/security/sops-age-identity.ts`](../../../../tools/kore/src/security/sops-age-identity.ts) reads the key at its default path only in the secrets sync of `kore local up` ([`secrets.ts`](../../../../tools/kore/src/security/secrets.ts)), and only while the flag `local-up-skip-without-identity` is on. No overlay sets that flag, so this read does not run today.
+  - The kore CLI. [`tools/kore/src/security/sops-age-identity.ts`](../../../../tools/kore/src/security/sops-age-identity.ts) reads the key at its default path only in the secrets sync of `kore local up` ([`secrets.ts`](../../../../tools/kore/src/security/secrets.ts)), and only while the flag `local-up-skip-without-identity` is on. No overlay turns that flag on, so this read does not run today.
   - The identity wizard. [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), in its transfer step, runs `age-keygen -y` on the host, which reads the private key to print the public key.
   - Sops itself. When the user `agent` runs sops with no other key set, sops reads the key at its default path. This record covers that read only when it opens the identity store. Any other sops read with this key is not covered by this record.
   - The Ansible role `judge` does not read this key. The Ansible role `judge` does not run on kore-agent-runner ([`infra/hosts/vps/epyc.yaml`](../../../../infra/hosts/vps/epyc.yaml) names the roles of that host). Its template [`judge-converge.sh.j2`](../../../../infra/hosts/vps/roles/judge/templates/judge-converge.sh.j2) makes a separate key for the user `judge` on the judge VM.
 - **Steps to replace the key after a suspected leak.** The owner does all these steps. No agent session does them. secrets-lead proposes these steps, and owner-main approves them with this record. The identity wizard, [`tools/harness/wizards/identities.sh`](../../../../tools/harness/wizards/identities.sh), has no one command for them.
 
-  a) At once, make each App private key that the store holds worthless. In the settings of each App, make a new key, then delete the old key. [GitHub refuses to delete the only key](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps). Revoke the judge token if the store holds it. The lanes stop until step e ends. A deleted App key does not end a token that exists already, which lives up to 1 hour.
+  a) At once, make each App private key that the store holds worthless. In the settings of each App, make a new key, then delete the old key. [GitHub refuses to delete the only key](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps). Only if the identity store held the judge items, revoke the judge token and make a new judge App key. The lanes stop until step e ends. A deleted App key does not end a token that exists already, which lives up to 1 hour.
 
-     Your browser downloads each new key as a .pem file. Keep each file until step d. Step d gives it to the wizard, and then deletes it.
+     Your browser downloads each new key as a .pem file. Keep each file until sub-step 5 of step d. Sub-step 5 gives it to the wizard and then deletes it.
 
   b) Find and close the way in before a new key goes on the host. If a person reached root, build the host again.
 
   c) Converge kore-agent-runner with Ansible, which installs `age` and `sops`: `ansible-playbook --diff epyc.yaml --limit kore-agent-runner`, run in `infra/hosts/vps`. Delete the old key file `~/.config/sops/age/keys.txt`. Make a new age key: `age-keygen -o ~/.config/sops/age/keys.txt`.
 
-  d) Store the new App keys in the keychain, then send them to the host. Do this on the Mac that holds the keychain items, in this order.
+  d) Store the new App keys in the keychain, then send them to the host. Do this on the Mac that holds the keychain items. Run sub-steps 1 to 5 right after step a, before step b. Run sub-steps 6 to 8 after step c, when the host has its new age key.
 
-     1. Delete each old item. The wizard keeps an existing private-key item, so an old key stays unless you delete it. Run these six commands. The account is `kore`:
+     1. Delete each old item. The wizard keeps an existing private-key item, so an old key stays unless you delete it. Run these four commands. The account is `kore`:
 
         ```
         security delete-generic-password -s kore.writer.private-key -a kore
         security delete-generic-password -s kore.reviewer.private-key -a kore
         security delete-generic-password -s kore.orchestrator.private-key -a kore
         security delete-generic-password -s kore.reader.private-key -a kore
+        ```
+
+        If step a rotated the judge items, run these two commands too:
+
+        ```
         security delete-generic-password -s kore.judge.private-key -a kore
         security delete-generic-password -s kore.judge.pat -a kore
         ```
 
-        Run the last line only if you revoked the judge token in step a. Keep the App ID and installation number items. They name the same Apps. If you delete one, the wizard walks you through creating a new App.
+        Keep the App ID and installation number items. They name the same Apps. If you delete one, the wizard walks you through creating a new App.
 
      2. Run the reader run: `bash tools/harness/wizards/identities.sh --reader`. It asks for the path of the new kore-reader .pem file. Run it, because the main run does not reach the kore-reader App.
 
      3. Run the main run: `bash tools/harness/wizards/identities.sh`. It asks for the kore-writer App ID, the kore-writer .pem file and the kore-writer installation number. Then it asks for the judge username and the new judge token. Then it asks for the .pem file of kore-reviewer, of kore-orchestrator and of kore-judge.
 
         For kore-writer, paste the App ID and the installation number of the existing App. Do not create a second App. For the judge, enter the username of the existing judge account. Do not create a second account.
+
+        If step a did not rotate the judge items, the main run still asks for a judge token. It does not ask for the kore-judge .pem, because its kept key item stays. This record does not yet name the token to give there.
+
+        That point is open for the owner.
 
      4. Check each private key. The wizard prints `✓ stored keychain item` when it stores an item, and `kept keychain item` when the item already exists. Each private-key item must print `stored`. If one prints `kept`, an old item survived. Delete it with the command in sub-step 1, then run the run that asks for it again.
 
@@ -84,6 +93,10 @@ The first lane App key on this host is a separate request. This record does not 
      7. Run the same command without `--dry-run`. Before you answer the prompt, check the output. It must show `✓ read keychain item` for twelve items: kore.writer, kore.reviewer, kore.orchestrator and kore.reader, each with app-id, installation-id and private-key. The prompt must say 12 identity items. If one line says `is not in the keychain, so it is not sent`, or the count is not 12, answer no and return to sub-step 3. Answer yes only when the check passes.
 
         The transfer replaces the identity store whole, encrypted to the new public key. Keep `--no-judge` in both runs, so the judge items stay off this host.
+
+     8. If step a rotated the judge items, send them to the judge VM. Run `bash tools/harness/wizards/identities.sh --judge <user@vps>`, where `<user@vps>` reaches the host of the judge VM.
+
+        This record does not yet name the proof that the judge uses the new items. That point is open for the owner.
 
   e) Prove one token for each role whose App key is in the store: writer, reviewer and orchestrator. Each role's session start mints its token inside the wrapper: `harness session exec --role <role> --name <session> --model <model> --effort <effort> <brief>`, in [`tools/harness/src/session/exec.ts`](../../../../tools/harness/src/session/exec.ts). A start that cannot mint a token refuses and names the reason.
 
