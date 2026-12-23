@@ -1,5 +1,6 @@
 import argparse
 import hashlib
+import json
 import sys
 
 import accepted
@@ -19,11 +20,22 @@ def named(argument):
     return name, path
 
 
+def write_draft(path, findings):
+    try:
+        with open(path, "x") as file:
+            json.dump(accepted.draft(findings), file, indent=2)
+    except OSError as error:
+        print("image secret scan: %s. No draft is written. Give --draft a new file in a folder that exists." % error, file=sys.stderr)
+        return
+    print("image secret scan: draft entries are in %s" % path)
+
+
 def main(argv, run=scan.scanner_process):
     parser = argparse.ArgumentParser(prog="cli.py")
     parser.add_argument("--scanner", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--accepted")
+    parser.add_argument("--draft")
     parser.add_argument("--known", action="append", default=[])
     parser.add_argument("images", nargs="+", metavar="name=file")
     options = parser.parse_args(argv)
@@ -55,9 +67,13 @@ def main(argv, run=scan.scanner_process):
     if left:
         print(
             "image secret scan: %d finding(s), so nothing is pushed. Take each secret out of the image and change its value. "
-            "For a false finding, write an entry in image-secret-scan-accepted.json and get a yes on the head." % len(left),
+            "For a false finding, run cli.py on your computer with --draft <new file>, write the reason of the entry, add "
+            "it to image-secret-scan-accepted.json and get a yes on the head. tools/image-secret-scan/README.md gives the "
+            "command." % len(left),
             file=sys.stderr,
         )
+        if options.draft:
+            write_draft(options.draft, left)
         return 1
     with open(options.out, "w") as file:
         file.writelines(digests)
