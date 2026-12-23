@@ -7,15 +7,18 @@ sealed interface NoticeKind {
     fun message(sandboxId: String): String
 
     data object SignedOut : NoticeKind {
-        override fun message(sandboxId: String) = "The agent sandbox $sandboxId ends and is signed out. End its session in the account settings."
+        override fun message(sandboxId: String) =
+            "The agent sandbox $sandboxId ends and is signed out. End its session in the account settings."
     }
 
     data object SignOutFailed : NoticeKind {
-        override fun message(sandboxId: String) = "The sign-out of the agent sandbox $sandboxId failed. End its session in the account settings now."
+        override fun message(sandboxId: String) =
+            "The sign-out of the agent sandbox $sandboxId failed. End its session in the account settings now."
     }
 
     data object DeletedWithNoArchive : NoticeKind {
-        override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted at its last end with no archive."
+        override fun message(sandboxId: String) =
+            "The agent sandbox $sandboxId is deleted at its last end with no archive."
     }
 
     data object DeletedWithEarlyArchive : NoticeKind {
