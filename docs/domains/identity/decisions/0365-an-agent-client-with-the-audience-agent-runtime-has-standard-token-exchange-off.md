@@ -5,7 +5,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0353: An agent client with the audience agent-runtime has standard token exchange off
+# ADR 0365: An agent client with the audience agent-runtime has standard token exchange off
 
 Source: [`infra/plans/26-access-and-grants.md` § Decisions](../../../../infra/plans/26-access-and-grants.md#decisions)
 
