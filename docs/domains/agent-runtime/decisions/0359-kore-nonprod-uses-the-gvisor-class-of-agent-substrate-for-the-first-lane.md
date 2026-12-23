@@ -12,8 +12,6 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.m
 Refines:
 
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
-- [docs(agent-runtime): record the exception for the Substrate signing keys that a Job makes in kore-nonprod](https://github.com/corekraft/kore/pull/8542).
-  Its record says what the egress gateway can decrypt.
 - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
   GitHub leaves its list of hosts.
 
@@ -26,6 +24,11 @@ It keeps the choice between the gVisor class and the microVM class open. The fir
 One marked agent sandbox can hold that sign-in.
 [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
 permits it. Owner-main decided the points below on 2026-12-23.
+
+A record of the Substrate signing keys is not on `main` yet. Its pull request is
+[docs(agent-runtime): record the exception for the Substrate signing keys that a Job makes in kore-nonprod](https://github.com/corekraft/kore/pull/8542).
+It says that the egress gateway never decrypts the traffic of the sign-in and
+model hosts. This record goes further: the gateway decrypts no traffic.
 
 ## Decision
 
@@ -173,8 +176,13 @@ a path of the store, `*` also matches `/`, so the path names the atespace.
 A Job that can only create a Secret makes their keys. This record gives no
 exception to
 [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md)
-for these keys. A separate record names that exception. That record is not
-written yet. No install makes these keys before it is on `main`.
+for these keys. A separate record names that exception:
+
+- The object store keys that a Job makes for Agent Substrate in kore-nonprod are
+  a recorded exception to secrets living only in the store
+
+That record is not on `main` yet. No install makes these keys before it is
+there.
 
 A local test of SeaweedFS 4.58 on 2026-12-23 examined the second identity. It
 reads the golden tags of its atespace. It reads no actor snapshot and writes
