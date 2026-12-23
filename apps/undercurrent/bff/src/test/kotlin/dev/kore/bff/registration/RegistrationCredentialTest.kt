@@ -325,7 +325,7 @@ class RegistrationCredentialTest :
                         registrationJwtDecoder(
                             CachedKeySet(
                                 fetch = {
-                                    if (failing) throw IllegalStateException("down")
+                                    check(!failing) { "down" }
                                     keys
                                 },
                                 cooldown = COOLDOWN,
