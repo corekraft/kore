@@ -60,9 +60,9 @@ class AgentRuntimeConfiguration {
     fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings, flags: FlagSource): SandboxCluster {
         if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) {
             check(!flags.isOn(SANDBOX_API, CLUSTER_SUBJECT)) {
-                "The flag $SANDBOX_API is on and the flag $SUBSTRATE is off. Turn $SUBSTRATE on, or turn " +
-                    "$SANDBOX_API off. Without Substrate an agent sandbox is a pod, and the service must have no " +
-                    "right to make pods."
+                "The flag $SANDBOX_API is on and the flag $SUBSTRATE is off. Turn $SANDBOX_API off. Turn " +
+                    "$SUBSTRATE on only when its rollout criteria in flags.yaml are met. Without Substrate an " +
+                    "agent sandbox is a pod, and the service must have no right to make pods."
             }
             return KubernetesSandboxCluster(api, settings, startsSandboxes = false)
         }

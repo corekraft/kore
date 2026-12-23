@@ -117,7 +117,7 @@ class AgentSandboxStartTest {
                     "is off, so no agent sandbox starts. Ask the owner of agent-runtime to turn " +
                     "agent-runtime.sandbox-api off, or to turn agent-runtime.substrate on when its rollout " +
                     "criteria are met. You can still get, list and stop agent sandboxes.",
-            )
+            ).andExpect(jsonPath("$.detail.flag").value("agent-runtime.sandbox-api"))
         }
     }
 

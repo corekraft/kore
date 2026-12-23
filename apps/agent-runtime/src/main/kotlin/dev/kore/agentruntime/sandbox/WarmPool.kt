@@ -23,7 +23,8 @@ class WarmPool(
         if (!cluster.startsSandboxes) {
             log.warn(
                 "The flag {} is on and the flag {} is off, so the warm pool starts no agent sandbox. " +
-                    "Turn {} off, or turn {} on and restart the service.",
+                    "Turn {} off, or turn {} on when its rollout criteria in flags.yaml are met, and restart " +
+                    "the service.",
                 SANDBOX_API,
                 SUBSTRATE,
                 SANDBOX_API,
