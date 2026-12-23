@@ -19,6 +19,7 @@ RELEASE = b"#!/bin/sh\necho ran >> \"$MARKER\"\n"
 class Releases(BaseHTTPRequestHandler):
     served = []
     body = RELEASE
+    missing = 0
 
     def log_message(self, format, *args):
         pass
@@ -27,7 +28,7 @@ class Releases(BaseHTTPRequestHandler):
         self.served.append(self.path)
         status = 200 if self.path == "/1.2.3/linux-x64/claude" else 404
         self.send_response(status)
-        self.send_header("Content-Length", str(len(self.body)))
+        self.send_header("Content-Length", str(len(self.body) + self.missing))
         self.end_headers()
         self.wfile.write(self.body)
 
@@ -41,6 +42,7 @@ class InstallClaudeTest(unittest.TestCase):
         os.environ["MARKER"] = self.marker
         Releases.served = []
         Releases.body = RELEASE
+        Releases.missing = 0
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Releases)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -98,6 +100,26 @@ class InstallClaudeTest(unittest.TestCase):
 
         self.assertIn("404", str(refused.exception))
         self.assertEqual([], self.left_behind())
+
+    def test_says_that_a_download_that_stopped_early_can_be_tried_again(self):
+        Releases.missing = 10
+
+        with self.assertRaises(install_claude.Refused) as refused:
+            self.install()
+
+        self.assertIn("stopped 10 bytes early", str(refused.exception))
+        self.assertIn("Start a new agent sandbox", str(refused.exception))
+        self.assertEqual([], self.left_behind())
+
+    def test_names_the_file_it_cannot_write_and_does_not_blame_the_egress_list(self):
+        with open(os.path.dirname(self.target), "w"):
+            pass
+
+        with self.assertRaises(install_claude.Refused) as refused:
+            self.install()
+
+        self.assertIn("Cannot write " + self.target, str(refused.exception))
+        self.assertNotIn("egress", str(refused.exception))
 
     def test_git_holds_an_exact_version_and_checksum_and_the_download_host_is_permitted(self):
         with open(os.path.join(HERE, "claude-release.json")) as file:
