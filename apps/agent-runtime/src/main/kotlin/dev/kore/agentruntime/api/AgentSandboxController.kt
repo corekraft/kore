@@ -53,7 +53,7 @@ data class CommandRequest(val command: String)
 data class SandboxRunState(val id: String, val runState: String)
 
 class PersonNotAllowed : RuntimeException(
-    "The token is of a person. A person only reads a marked agent sandbox by its id. " +
+    "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
         "Send each other call with the token of an agent client.",
 )
 
@@ -141,7 +141,9 @@ class AgentSandboxController(
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
-        requireHolder(id, request)
+        val person = callers.isPerson(request)
+        if (!person) requireHolder(id, request)
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
         if (key == null || !SOCKET_KEY.matches(key)) {
             throw FieldInvalid(
                 SOCKET_KEY_HEADER,
@@ -155,7 +157,12 @@ class AgentSandboxController(
                 "Send a name of 1 to 63 letters, digits, - and _ that starts with a letter or a digit.",
             )
         }
-        val terminal = service.openTerminal(id, name, key, rows, cols)
+        val terminal =
+            if (person) {
+                service.openPersonTerminal(id, name, key, rows, cols)
+            } else {
+                service.openTerminal(id, name, key, rows, cols)
+            }
         runCatching {
             response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
             response.setHeader("Upgrade", "websocket")
