@@ -25,23 +25,25 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
 
 ## Decision
 
-- **Scope.** One export of the production sign-in database and of the Undercurrent database, made for a one-time restore test. This record covers the copies named below. It does not cover a later run.
+- **Scope.** The three copies listed below, made by the runs of 2026-12-23 for a one-time restore test. This record covers those copies. It does not cover a later run.
 - **Contents.** The copy holds sign-in sessions, keys and password hashes. age encrypts it for the production recipients.
 - **Where it sits.** One private folder on the machine of the operator who runs the proof.
-- **Copies already made.** The run of 2026-12-23 made these copies, named by database and UTC time:
+- **Copies already made.** The runs of 2026-12-23 made these copies, named by database and UTC time:
   - the Undercurrent database at 18:56Z,
   - the Undercurrent database at 19:05Z,
   - the sign-in database at 19:06Z.
 - **Who can read.** Only the holder of a production recipient identity can read a copy.
 - **At rest.** Disk encryption also covers the disk of the operator's machine, the disk of the Docker machine and the swap. An agent session made a read-only check of this at 21:43Z on 2026-12-23. The same check read that no machine backup takes a copy. No person has checked the encryption.
-- **Files of the run of 2026-12-23.** The operator's machine still holds two kinds of file from that run. This record names each kind by its kind only.
+- **Files of the runs of 2026-12-23.** The operator's machine still holds two kinds of file from those runs. This record names each kind by its kind only.
   - Encrypted export files.
   - Their manifests. A manifest is plain text. It holds names, the date, the public recipient, the size and a checksum. It holds no row data.
-- **Proof folder.** The proof folder of the first run no longer exists. Someone deleted it after the passed run. A later run writes a proof folder again. That folder holds plain files with no row data.
+- **Proof folder.** The proof folder of the runs of 2026-12-23 no longer exists. Someone deleted it after the passed run. A later run writes a proof folder again. That folder holds plain files with no row data.
 - **Clear text.** Clear text exists only in memory, for the minutes of the restore test, in the restore pipe and in a local container with no network. No error file exists. No run had a failed restore.
 - **Rotation.** This record has no rotation rule. It names no rule for the secrets in the copy, for replacing the copy, or for a suspected leak. The copies already exist. A yes to this record needs a rotation rule first, and the owner decides that rule.
 - **Condition.** No sync tool may take the folder. No machine backup takes a copy. Nobody has checked any sync tool yet.
-- **Condition for a later run.** No run happens before the owner says yes, and only the last merged version of the export script may run. That script comes from the ticket [Keep the prod database export with its restore proof in the repository, with a test](https://github.com/corekraft/kore/issues/8824). In that version, the raw error text of the database never reaches the disk. The script keeps one line with the SQLSTATE and the line number. That line holds no row data.
+- **Condition for a later run.** This record permits no later run. A later run needs its own record and its own yes from the owner.
+  - Only the last merged version of the export script may run. That script comes from the ticket [Keep the prod database export with its restore proof in the repository, with a test](https://github.com/corekraft/kore/issues/8824).
+  - In that version, the raw error text of the database never reaches the disk. The script keeps one line with the SQLSTATE and the line number. That line holds no row data.
 - **End.** Someone deletes the copies when the daily backup and its restore are proven. This record does not yet name who deletes the copies, what counts as proven, or how someone logs the deletion. The owner decides these.
 
 ## Consequences
@@ -54,7 +56,7 @@ The ticket [The export leaves out short-lived session rows](https://github.com/c
 ## Open for the owner
 
 - Yes or no to this record. The status stays proposed until the owner says yes.
-- Who checks the other sync tools, and before which run. The condition above stays until someone does.
+- Who checks the sync tools, and before which run. The condition above stays until someone does.
 - A rotation rule for the secrets in the copy, including after a suspected leak. A yes to this record needs it.
 - Who deletes the copies, what counts as proven, and how someone logs the deletion.
 - Whether the principle's list of recorded exceptions and [AGENTS.md](../../../../AGENTS.md) name this record.
