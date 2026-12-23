@@ -29,7 +29,9 @@ async function writeCheckOfTheRole(): Promise<string> {
   return argv.join(" ").replace("{{ ate_state_dir }}", "/t/ate");
 }
 
-async function asRootInAContainer(script: readonly string[]): Promise<string[]> {
+async function asRootInAContainer(
+  script: readonly string[],
+): Promise<string[]> {
   const dir = await fs.mkdtemp(join(tmpdir(), "ate-closed-"));
   const idFile = join(dir, "id");
   const docker = promisify(execFile);
@@ -52,7 +54,9 @@ async function asRootInAContainer(script: readonly string[]): Promise<string[]> 
     return stdout.trim().split("\n");
   } finally {
     const id = await fs.readFile(idFile, "utf8").catch(() => "");
-    if (id) await docker("docker", ["rm", "-f", id]).catch(() => undefined);
+    if (id) {
+      await docker("docker", ["rm", "-f", id]).catch(() => undefined);
+    }
     await fs.rm(dir, { recursive: true, force: true });
   }
 }
