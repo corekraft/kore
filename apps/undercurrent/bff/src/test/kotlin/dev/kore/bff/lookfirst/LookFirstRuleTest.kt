@@ -64,8 +64,8 @@ class LookFirstRuleTest :
             }
 
             it("does not count a spend projection equal to the line as past it") {
-                val atLine =
-                    QUIET.copy(spendProjection = BigDecimal("100.00"), spendLine = BigDecimal("100.00"))
+                val line = BigDecimal("100.00")
+                val atLine = QUIET.copy(spendProjection = line, spendLine = line)
 
                 LookFirstRule.of(atLine) shouldBe emptyList()
             }
