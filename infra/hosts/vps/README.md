@@ -101,9 +101,9 @@ prod included.
 
 | VM                  | vCPU | Memory | Disk    | CPU weight | Bridge            |
 | ------------------- | ---- | ------ | ------- | ---------- | ----------------- |
-| `kore-prod`         | 12   | 32 GiB | 100 GiB | 1000       | `incusbr-prod`    |
-| `kore-nonprod`      | 12   | 24 GiB | 60 GiB  | 300        | `incusbr-nonprod` |
-| `kore-agent-runner` | 24   | 60 GiB | 220 GiB | 50         | `incusbr-agents`  |
+| `kore-prod`         | 12   | 24 GiB | 100 GiB | 1000       | `incusbr-prod`    |
+| `kore-nonprod`      | 12   | 32 GiB | 60 GiB  | 300        | `incusbr-nonprod` |
+| `kore-agent-runner` | 32   | 60 GiB | 220 GiB | 50         | `incusbr-agents`  |
 
 Incus sets no CPU weight on a VM and runs every QEMU process in the one cgroup
 of `incus.service`. So every minute the timer `kore-vm-cpu-weight.timer` moves
