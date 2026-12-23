@@ -1,3 +1,8 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { parseAllDocuments } from "yaml";
+import { findRoot } from "../../src/config/index.js";
+
 export const worker =
   "ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.1.0@sha256:f2743fde2cf0a479ea4e0e058c62e4a3ca6ac09b3054384c1b3ce34aced9f6ca";
 const capabilities =
@@ -86,6 +91,25 @@ export function workerPod(): WorkerPod {
         { name: "egress-trust", projected: { sources: [trust(serving)] } },
       ],
     },
+  };
+}
+
+export async function ateletPod(
+  namespace: string,
+  serviceAccountName: string,
+) {
+  const release = join(
+    await findRoot(),
+    "infra/charts/platform-substrate/upstream/manifests/ate-install/atelet.yaml",
+  );
+  const daemonSet = parseAllDocuments(await readFile(release, "utf8"))
+    .map((document) => document.toJS())
+    .find((manifest) => manifest?.kind === "DaemonSet");
+  return {
+    apiVersion: "v1",
+    kind: "Pod",
+    metadata: { name: "atelet", namespace },
+    spec: { ...daemonSet.spec.template.spec, serviceAccountName },
   };
 }
 

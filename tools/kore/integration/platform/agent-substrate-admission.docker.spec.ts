@@ -6,6 +6,7 @@ import {
 } from "./agent-substrate-admission-cluster-support.js";
 import {
   admittedPods,
+  ateletPod,
   refused,
   spec,
   worker,
@@ -44,6 +45,7 @@ async function startCluster() {
     object("ServiceAccount", "atelet", "ate-system"),
     object("ServiceAccount", "other", "ate-system"),
     object("ServiceAccount", "other", "default"),
+    object("ServiceAccount", "atelet", "default"),
   ]);
   await cluster.eventually("the refusal of a bad worker pod", async () =>
     (await changed(spec({ hostNetwork: true }))).output.includes(
@@ -116,6 +118,27 @@ function hostPathTests() {
   );
 }
 
+function ateletPodTests() {
+  test("admits the atelet pod of the release as atelet of ate-system", async () => {
+    const answer = await cluster.dryRun(
+      await ateletPod("ate-system", "atelet"),
+    );
+    expect(answer.code, answer.output).toBe(0);
+  });
+
+  test.each([
+    ["another account of ate-system", "ate-system", "other"],
+    ["the account atelet of another namespace", "default", "atelet"],
+  ])(
+    "refuses the atelet pod of the release as %s",
+    async (_, namespace, account) => {
+      const answer = await cluster.dryRun(await ateletPod(namespace, account));
+      expect(answer.code, answer.output).not.toBe(0);
+      expect(answer.output).toContain("agent-substrate-node-state");
+    },
+  );
+}
+
 const onNode = {
   required: {
     nodeSelectorTerms: [
@@ -165,6 +188,7 @@ describe.skipIf(!enabled)(
     beforeAll(startCluster, 600_000);
     afterAll(() => cluster.stop(), 120_000);
     workerPodTests();
+    ateletPodTests();
     hostPathTests();
     persistentVolumeTests();
   },
