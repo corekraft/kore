@@ -204,8 +204,16 @@ configure_openbao() {
 }
 
 verify_server_name() {
-  kc -n "$NS" port-forward deploy/credential-provider 18443:8443 >"$WORK/port-forward.log" 2>&1 &
+  local tries=0 pod
+  until [[ "$(kc -n "$NS" get pods -l app=credential-provider --no-headers 2>/dev/null | grep -c .)" -eq 1 ]]; do
+    tries=$((tries + 1))
+    [[ $tries -lt 120 ]] || die "More than one credential-provider pod is still running. Wait for the old pod to end, then run the command again."
+    sleep 2
+  done
+  pod="$(kc -n "$NS" get pods -l app=credential-provider -o jsonpath='{.items[0].metadata.name}')"
+  kc -n "$NS" port-forward "pod/$pod" 18443:8443 >"$WORK/port-forward.log" 2>&1 &
   PORT_FORWARD_PID=$!
+  tries=0
   local tries=0 names=""
   until printf '%s\n' "$names" | grep -q "DNS:$PROVIDER_SERVICE"; do
     tries=$((tries + 1))
