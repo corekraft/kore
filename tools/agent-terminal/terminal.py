@@ -21,14 +21,10 @@ SIZE = (24, 80)
 CHUNK = 65536
 POLL_SECONDS = 0.1
 SILENT_SECONDS = 90
-PAUSE_SECONDS = 2
-ATTEMPTS = 30
 NOT_REACHED = (502, 503, 504)
-CUT = "The connection was cut. Connecting to the same agent sandbox again."
-SILENT = (
-    "The terminal ended: nothing came from the service for %d seconds. Connecting to the same agent sandbox again."
-    % SILENT_SECONDS
-)
+CUT = "The connection was cut."
+SILENT = "The terminal ended: nothing came from the service for %d seconds." % SILENT_SECONDS
+ASK = "Press Enter to connect to the same agent sandbox again, or Ctrl+C to stop."
 
 
 class Unanswered(access.Refused):
@@ -52,7 +48,6 @@ class Reader:
         self.stream = stream
         self.clock = clock
         self.heard = clock()
-        self.spoke = False
         self.ended = False
 
     def arm(self):
@@ -67,7 +62,6 @@ class Reader:
                 self.ended = True
                 break
             self.heard = self.clock()
-            self.spoke = True
             data += piece
         return bytes(data)
 
@@ -153,7 +147,13 @@ def carry(stream, reader, keys, screen, resized, clock):
     return False
 
 
-def session(client, sandbox, token, keys, screen, say, clock, pause):
+def pressed_enter(keys, say, told):
+    termios.tcflush(keys, termios.TCIFLUSH)
+    say("%s %s" % (told, ASK))
+    return os.read(keys, CHUNK) != b""
+
+
+def session(client, sandbox, token, keys, screen, say, clock):
     normal = termios.tcgetattr(keys)
     resized = []
 
@@ -164,7 +164,6 @@ def session(client, sandbox, token, keys, screen, say, clock, pause):
     before = {number: signal.signal(number, handler) for number, handler in handlers.items()}
     try:
         connected = False
-        cuts = 0
         while True:
             told = CUT
             try:
@@ -176,21 +175,14 @@ def session(client, sandbox, token, keys, screen, say, clock, pause):
                         return
                 if clock() - reader.heard > SILENT_SECONDS:
                     told = SILENT
-                if reader.spoke:
-                    cuts = 0
-            except Unanswered:
+            except Unanswered as failure:
                 if not connected:
                     raise
+                told = str(failure)
             finally:
                 termios.tcsetattr(keys, termios.TCSADRAIN, normal)
-            cuts += 1
-            if cuts > ATTEMPTS:
-                raise access.Refused(
-                    "The connection was cut %d times in a row. Run the command again: the agent sandbox keeps "
-                    "the terminal." % cuts
-                )
-            say(told)
-            pause(PAUSE_SECONDS)
+            if not pressed_enter(keys, say, told):
+                return
     finally:
         for number, handler in before.items():
             signal.signal(number, handler)

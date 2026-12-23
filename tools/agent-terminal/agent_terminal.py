@@ -34,7 +34,7 @@ def main(argv, keys=0, screen=1, say=say, wait=time.sleep):
         token = access.sign_in(access.issuer(options.issuer), options.client_id, say, wait)
         access.marked(client, options.sandbox, token)
         say("The agent sandbox %s has the mark for sign-in. Opening its terminal." % options.sandbox)
-        terminal.session(client, options.sandbox, token, keys, screen, say, time.monotonic, wait)
+        terminal.session(client, options.sandbox, token, keys, screen, say, time.monotonic)
     except access.Refused as refused:
         sys.exit(str(refused))
     except KeyboardInterrupt:
