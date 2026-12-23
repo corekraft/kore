@@ -27,6 +27,8 @@ The rule `heavy-run-form` refuses a heavy run with no command, that is one with 
 
 The rule `heavy-run` starts in audit. In audit, the rule gives a warning and the command still runs, as [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) says for a changed guardrail. Each rule that judges the command keeps its own mode. The rules that already apply to a direct call are not in audit because of this decision.
 
+The heavy run also refuses a command that names the heavy lock folder, because a writer must not be able to name, move or delete the lock. This refusal starts in enforce and is not a rule of the guard: it is the run's own check, and it stops that one command before it runs.
+
 The audit window ends when the audit shows no false refusal, and the loop moves the rule to enforce by its own pull request, as rule 5 of [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) allows, under [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md).
 
 ## Consequences
