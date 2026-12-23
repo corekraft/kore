@@ -27,9 +27,6 @@ makes these keys on the machine of the operator.
 The `openbao` flag is off in kore-nonprod. The certificate signer also installs
 before the secrets store. So the store cannot hold these keys now.
 
-Owner-main chose the gVisor class only for kore-nonprod on 2026-12-23. So this
-record names no key of the microVM class.
-
 ## Decision
 
 Permit the keys in the table as Kubernetes Secrets.
@@ -128,5 +125,5 @@ limits:
 - A person who can read a CA key can issue a certificate that the parts trust.
   The key of `egress-mitm-ca-pool` can read the traffic of an agent sandbox to
   the hosts that the egress gateway inspects.
-- The later parts that mount a key of `ate-system` add it to the Job. They need
-  no new record.
+- A later change that installs a part of the table adds its key to the Job. A
+  key or a reader that the table does not name needs a new record.
