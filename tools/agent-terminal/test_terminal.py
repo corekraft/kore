@@ -172,6 +172,15 @@ class TerminalTest(unittest.TestCase):
         self.assertEqual([1, 1, 1], self.requests_at_each_question)
         self.assertEqual(2, len(self.service.requests))
 
+    def test_asks_again_when_a_gateway_answers_the_reconnection(self):
+        self.service.terminals = [cut]
+        self.service.answers[SANDBOX + "/terminal?name=main&rows=31&cols=101"] = [(503, {"code": "MADE_UP"})]
+        self.presses = [b"\r"]
+
+        self.open()
+
+        self.assertEqual([1, 2], self.requests_at_each_question)
+
     def test_a_key_typed_before_the_question_does_not_connect_again(self):
         real = self.client.open
         attempts = []
