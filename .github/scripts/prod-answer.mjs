@@ -15,11 +15,30 @@ export function statusReader(fetchImpl = fetch) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const NETWORK_FAILURES = new Set(["TimeoutError", "AbortError", "TypeError"]);
+
 async function tryOnce(read, url) {
   try {
     return { status: await read(url) };
   } catch (error) {
-    return { status: null, reason: error?.name ?? "unknown error" };
+    if (!NETWORK_FAILURES.has(error?.name)) {
+      throw error;
+    }
+    const code = error.cause?.code;
+    return {
+      status: null,
+      reason: code === undefined ? error.name : `${error.name}, ${code}`,
+    };
+  }
+}
+
+function checkAddress(url) {
+  try {
+    new URL(url);
+  } catch {
+    throw new Error(
+      "The address is not a web address. Set PROD_TILES_URL in the env of the prod-answer-check workflow to the public tiles address of prod.",
+    );
   }
 }
 
@@ -47,6 +66,7 @@ export async function checkProd({
   tries = TRIES,
   log = console.log,
 }) {
+  checkAddress(url);
   for (let number = 1; number <= tries; number += 1) {
     const attempt = await tryOnce(read, url);
     if (!isDown(attempt)) {
@@ -71,9 +91,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     );
     process.exitCode = 1;
   } else {
-    const result = await checkProd({ url });
-    if (!result.answered) {
-      console.error(result.message);
+    try {
+      const result = await checkProd({ url });
+      if (!result.answered) {
+        console.error(result.message);
+        process.exitCode = 1;
+      }
+    } catch (error) {
+      console.error(error.message);
       process.exitCode = 1;
     }
   }

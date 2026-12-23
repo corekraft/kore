@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  checkProd,
-  statusReader,
-  TRIES,
-  TRY_TIMEOUT_MS,
-} from "./prod-answer.mjs";
+import { checkProd, statusReader, TRIES } from "./prod-answer.mjs";
 
 const ADDRESS = "https://prod.example.test/api/tiles";
 
@@ -172,4 +167,37 @@ test("the status reader rejects when the request fails, so the try counts as no 
     throw refused();
   });
   await assert.rejects(read(ADDRESS), { name: "TypeError" });
+});
+
+test("a connection failure names its error code, and the log still names no address", async () => {
+  const dnsFailure = Object.assign(new Error("fetch failed"), {
+    name: "TypeError",
+    cause: { code: "ENOTFOUND" },
+  });
+  const { read } = reads(dnsFailure, 200);
+  const { out, log } = lines();
+  await checkProd({ url: ADDRESS, read, ...pauses(), log });
+  assert.equal(
+    out[0],
+    "Try 1 of 3: prod did not answer (TypeError, ENOTFOUND).",
+  );
+  assert.ok(out.every((line) => !line.includes("example.test")));
+});
+
+test("an error that is not a network failure stops the check instead of counting as no answer", async () => {
+  const { read, calls } = reads(failure("ReferenceError"));
+  await assert.rejects(
+    checkProd({ url: ADDRESS, read, ...pauses(), log: () => {} }),
+    { name: "ReferenceError" },
+  );
+  assert.equal(calls.length, 1);
+});
+
+test("a malformed address stops the check before any try, with an error that names the setting", async () => {
+  const { read, calls } = reads(200);
+  await assert.rejects(
+    checkProd({ url: "not a web address", read, ...pauses(), log: () => {} }),
+    /PROD_TILES_URL/,
+  );
+  assert.equal(calls.length, 0);
 });
