@@ -22,7 +22,7 @@ class HistoryFileTest {
     lateinit var directory: Path
 
     private val history = History(
-        listOf(SuborgNotice("factory", Notice("7", "End its session."))),
+        listOf(SuborgNotice("factory", Notice("id-1", "7", "End its session."))),
         listOf(EndedSandbox("7", "factory", "session-1", "a6", Instant.parse("2026-12-23T10:00:00Z"), false)),
         mapOf("8" to ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b")),
     )
@@ -49,6 +49,11 @@ class HistoryFileTest {
 
         assertEquals("not a history", Files.readString(file.resolveSibling("history.json.unreadable")))
         assertTrue("$file does not parse" in output.out, output.out)
+        val aside = file.resolveSibling("history.json.unreadable")
+        val fix = "Repair $aside and move it back to $file, or delete $aside."
+        assertTrue(fix in HistoryFile(file).damaged().orEmpty(), HistoryFile(file).damaged())
+        Files.delete(aside)
+        assertEquals(null, HistoryFile(file).damaged())
     }
 
     @Test

@@ -210,8 +210,12 @@ marked agent sandbox and the archive of a warning. It keeps them in the file
 
 The service writes each end there before the delete. So a stop between the
 delete and the notice loses nothing, and the next sweep finishes that end. The
-file also keeps the key of each ended start, so a late repeat makes no new
-sandbox.
+file also keeps the key of each ended marked start, so a late repeat of it makes
+no new sandbox. An ended start with no mark leaves no key.
+
+A save that fails stops no end, because the end removes the sign-in. The log then
+says how to repair the directory. A history file that does not parse moves aside.
+Then no marked sandbox starts until a person repairs or deletes that file.
 
 With no confirmed archive, a marked agent sandbox takes no work. The service
 tries the archive again, and also a sign-out that failed. The archive also starts

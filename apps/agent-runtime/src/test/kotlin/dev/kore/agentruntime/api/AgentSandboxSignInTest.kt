@@ -2,6 +2,7 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.NoticeKind
 import dev.kore.agentruntime.sandbox.OwnerNotice
 import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -85,18 +86,19 @@ class AgentSandboxSignInTest {
     }
 
     @Test
-    fun `a message told through OwnerNotice is in the list of a caller who can see its agent sandbox`() {
+    fun `a notice told through OwnerNotice is in the list of a caller who can see its agent sandbox`() {
         val notices = ServiceHistory()
         val port: OwnerNotice = notices
         withApi(cluster = cluster(), notices = notices) {
             start().andExpect(status().isCreated)
 
-            port.tell("factory", "sbx-1", "Sign in again.")
-            port.tell("factory", "sbx-9", "Not yours.")
+            port.tell("factory", "sbx-1", NoticeKind.SignOutFailed)
+            port.tell("factory", "sbx-9", NoticeKind.SignOutFailed)
 
             mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory"))
                 .andExpect(jsonPath("$.notices.length()").value(1))
-                .andExpect(jsonPath("$.notices[0].message").value("Sign in again."))
+                .andExpect(jsonPath("$.notices[0].id").value(notices.notices("factory").first().id))
+                .andExpect(jsonPath("$.notices[0].message").value(containsString("sbx-1 failed")))
         }
     }
 
