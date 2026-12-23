@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A pull request that turns a flag on outside local declares the activation pattern, and the judge's precheck passes it only with a confirmed outcome on the head for each flag and environment, accepted by the flag activation gate, and a Decision line for a production overlay; the pattern is off until judge-activation is on in local.
+summary: A pull request that turns a flag on outside local declares the activation pattern, and the judge's precheck passes it only with a confirmed outcome on the head for each flag and environment, accepted by the flag activation gate, and a Decision line for a production overlay; the pattern is off until judge-activation is on in local. The exception is a declared app flag turned on in nonprod that prod leaves off, which needs no activation entry (refinement 2026-12-23).
 date: 2026-12-09
 last-verified: 2026-12-09
 ---
