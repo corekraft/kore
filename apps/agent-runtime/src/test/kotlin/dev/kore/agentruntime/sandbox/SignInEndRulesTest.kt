@@ -650,7 +650,7 @@ class SignInEndRulesTest {
     }
 
     @Test
-    fun `a sign-in that was seen and whose file is gone counts as a failed sign-out`() {
+    fun `a sign-in that was seen and whose file is gone counts as a failed sign-out`(output: CapturedOutput) {
         val service = service()
         val id = service.started()
         clock.atHour(23)
@@ -663,6 +663,7 @@ class SignInEndRulesTest {
         val failed = "The service could not sign out the agent sandbox $id. " +
             "End its session in the account settings now."
         assertTrue(failed in service.told(), service.told().toString())
+        assertTrue("is gone after a sign-in, and no sign-out is proven" in output.out, output.out)
     }
 
     @Test

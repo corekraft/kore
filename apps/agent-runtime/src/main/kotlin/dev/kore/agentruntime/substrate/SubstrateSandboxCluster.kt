@@ -260,11 +260,7 @@ class SubstrateSandboxCluster(
     private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
-        return SubstrateFailed(
-            "Substrate did not $action: $detail. ${lookAt(name)}",
-            retry,
-            withoutOutput = "Substrate did not $action. ${lookAt(name)}",
-        )
+        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}", retry)
     }
 
     private fun lookAt(name: String): String {
