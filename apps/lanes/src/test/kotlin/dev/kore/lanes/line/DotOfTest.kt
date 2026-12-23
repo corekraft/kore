@@ -14,6 +14,13 @@ class DotOfTest {
     }
 
     @Test
+    fun `gives a small dot to a spend of zero, which is how a request with no entries reads`() {
+        val dot = dotOf(spendCents = 0, ageMinutes = 100, normalAgeMinutes = 100, maxSpendCents = 100)
+
+        assertThat(dot.size).isEqualTo(Size.SMALL)
+    }
+
+    @Test
     fun `gives a small dot to any spend when the max spend is zero`() {
         val dot = dotOf(spendCents = 40, ageMinutes = 100, normalAgeMinutes = 100, maxSpendCents = 0)
 

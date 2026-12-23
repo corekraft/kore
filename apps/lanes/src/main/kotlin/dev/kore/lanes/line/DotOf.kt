@@ -5,7 +5,7 @@ fun dotOf(spendCents: Long?, ageMinutes: Int?, normalAgeMinutes: Int?, maxSpendC
 
 private fun sizeOf(spendCents: Long?, maxSpendCents: Long): Size =
     when {
-        spendCents == null || maxSpendCents == 0L -> Size.SMALL
+        spendCents == null || spendCents == 0L || maxSpendCents == 0L -> Size.SMALL
         spendCents * 2 <= maxSpendCents -> Size.MEDIUM
         else -> Size.LARGE
     }
