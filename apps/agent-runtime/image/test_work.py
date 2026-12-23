@@ -1,4 +1,5 @@
 import base64
+import errno
 import io
 import json
 import os
@@ -74,10 +75,13 @@ class WorkCase(unittest.TestCase):
     def end(self):
         open(self.path("done"), "w").close()
 
+    def restart(self):
+        self.work = work.Work(self.folder, self.claude)
+
 
 class WorkTest(WorkCase):
     def test_puts_the_source_below_its_top_folder_and_the_ticket_text_in_a_file(self):
-        self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
         self.assertEqual("read me\n", self.read("source", "README.md"))
         self.assertTrue(os.access(self.path("source", "bin", "run.sh"), os.X_OK))
         self.assertEqual(TICKET, self.read("ticket.md"))
@@ -109,14 +113,14 @@ class WorkTest(WorkCase):
         with self.assertRaises(claude_input.NotWaiting):
             self.work.start(8520, "other", archive({"other": "x"}))
         self.assertEqual(TICKET, self.read("ticket.md"))
-        self.assertEqual("ended", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
 
     def test_says_that_the_work_did_not_start_and_tries_again_only_when_asked(self):
         self.claude.starts = False
-        self.assertEqual("notStarted", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "notStarted", "error": "Claude Code did not start. The sentence can be in the input line: read terminal main before another call."}, self.work.start(8519, TICKET, SOURCE))
         self.assertEqual(1, len(self.claude.said))
         self.claude.starts = True
-        self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
         self.assertEqual(2, len(self.claude.said))
 
     def test_starts_nothing_again_for_the_same_number(self):
@@ -124,9 +128,9 @@ class WorkTest(WorkCase):
         with open(self.path("source", "README.md"), "w") as file:
             file.write("changed by the agent\n")
         self.claude.waits = False
-        self.assertEqual("working", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
         self.end()
-        self.assertEqual("ended", self.work.start(8519, TICKET, SOURCE))
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
         self.assertEqual("changed by the agent\n", self.read("source", "README.md"))
         self.assertEqual(1, len(self.claude.said))
 
@@ -143,15 +147,109 @@ class WorkTest(WorkCase):
         open(self.path("source", "locked", "file"), "w").close()
         os.chmod(self.path("source", "locked"), 0o500)
         self.end()
-        self.assertEqual("working", self.work.start(8520, "next", archive({"new": "x"})))
+        self.assertEqual({"state": "working"}, self.work.start(8520, "next", archive({"new": "x"})))
         self.assertEqual(["new"], self.git("ls-files").split())
         self.assertFalse(os.path.exists(self.path("done")))
+
+    def test_types_nothing_again_when_work_that_looked_not_started_did_start(self):
+        for sign, state in ((self.end, "ended"), (lambda: open(self.path("source", "new"), "w").close(), "working")):
+            with self.subTest(state=state):
+                self.setUp()
+                self.claude.starts = False
+                self.work.start(8519, TICKET, SOURCE)
+                sign()
+                self.claude.starts = True
+                self.assertEqual({"state": state}, self.work.start(8519, TICKET, SOURCE))
+                self.assertEqual(1, len(self.claude.said))
+
+    def test_sees_a_commit_of_the_agent_as_a_start(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+        self.git("commit", "--allow-empty", "--quiet", "-m", "work")
+        with self.assertRaises(work.Busy):
+            self.work.start(8520, "other", SOURCE)
+
+    def test_keeps_the_last_ticket_when_a_dialog_opens_before_the_sentence(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+
+        def opens(sentence):
+            raise claude_input.NotWaiting("A dialog opened.")
+
+        self.claude.say = opens
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, "other", archive({"other": "x"}))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+
+    def test_keeps_the_ticket_and_the_taken_numbers_over_a_restart(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+        self.restart()
+        self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+        self.work.start(8520, "next", archive({"new": "x"}))
+        self.end()
+        self.restart()
+        with self.assertRaises(work.Busy):
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertEqual("next", self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
+
+    def test_takes_a_sentence_that_a_restart_cut_off_as_not_started_until_a_start_shows(self):
+        class Killed(BaseException):
+            pass
+
+        def killed(sentence):
+            raise Killed()
+
+        for shows, said in ((False, 1), (True, 0)):
+            with self.subTest(shows=shows):
+                self.setUp()
+                self.claude.say = killed
+                with self.assertRaises(Killed):
+                    self.work.start(8519, TICKET, SOURCE)
+                del self.claude.say
+                if shows:
+                    self.end()
+                self.restart()
+                self.assertEqual({"state": "ended" if shows else "working"}, self.work.start(8519, TICKET, SOURCE))
+                self.assertEqual(said, len(self.claude.said))
+
+    def test_takes_no_ticket_again_that_a_later_one_replaced_before_it_started(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+        self.claude.starts = True
+        self.work.start(8520, "next", archive({"new": "x"}))
+        self.end()
+        with self.assertRaises(work.Busy) as refused:
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertIn("A later ticket replaced ticket 8519", str(refused.exception))
+        self.assertEqual("next", self.read("ticket.md"))
+
+    def test_starts_no_ticket_a_second_time_when_a_late_request_arrives(self):
+        self.work.start(8519, TICKET, SOURCE)
+        self.end()
+        self.work.start(8520, "next", archive({"new": "x"}))
+        for ended in (False, True):
+            with self.subTest(ended=ended):
+                if ended:
+                    self.end()
+                with self.assertRaises(work.Busy) as refused:
+                    self.work.start(8519, TICKET, SOURCE)
+                self.assertIn("replaced ticket 8519" if ended else "8520", str(refused.exception))
+        self.assertEqual("next", self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
 
     def test_refuses_an_archive_that_it_cannot_unpack_and_types_nothing(self):
         outside = io.BytesIO()
         with tarfile.open(fileobj=outside, mode="w:gz") as tar:
             tar.addfile(tarfile.TarInfo("top/../../outside"))
-        for broken in (b"not a tar", SOURCE[:40], outside.getvalue(), archive({})):
+        folders = io.BytesIO()
+        with tarfile.open(fileobj=folders, mode="w:gz") as tar:
+            folder = tarfile.TarInfo("top/empty")
+            folder.type, folder.mode = tarfile.DIRTYPE, 0o755
+            tar.addfile(folder)
+        for broken in (b"not a tar", SOURCE[:40], outside.getvalue(), archive({}), folders.getvalue()):
             with self.subTest(broken=broken[:20]), self.assertRaises(work.BadSource):
                 self.work.start(8519, TICKET, broken)
         self.assertEqual([], self.claude.said)
@@ -179,7 +277,7 @@ class ReadWorkTest(WorkCase):
     def test_holds_no_work_of_another_number(self):
         self.assertIsNone(self.work.read(8520))
 
-    def test_holds_no_work_when_a_dialog_opens_before_the_sentence(self):
+    def test_keeps_the_result_of_the_last_ticket_when_a_dialog_opens_before_the_sentence(self):
         self.end()
 
         def opens(sentence):
@@ -189,7 +287,7 @@ class ReadWorkTest(WorkCase):
         with self.assertRaises(claude_input.NotWaiting):
             self.work.start(8520, TICKET, SOURCE)
         self.assertIsNone(self.work.read(8520))
-        self.assertIsNone(self.work.read(8519))
+        self.assertEqual({}, self.changes())
 
     def test_numbers_each_new_wait_for_the_owner_and_never_twice(self):
         seen = []
@@ -202,12 +300,39 @@ class ReadWorkTest(WorkCase):
         self.work.start(8520, TICKET, SOURCE)
         self.assertEqual({"state": "waiting", "wait": 3}, self.work.read(8520))
 
-    def test_says_that_the_work_did_not_start_also_when_a_marker_exists(self):
+    def test_says_why_a_ticket_did_not_start_while_nothing_shows_a_start(self):
         self.end()
         self.claude.starts = False
         self.work.start(8520, TICKET, SOURCE)
+        said = self.work.read(8520)
+        self.assertEqual("notStarted", said["state"])
+        self.assertIn("read terminal main", said["error"])
+
+    def test_gives_the_work_of_a_ticket_that_looked_not_started_and_did_start(self):
         self.end()
-        self.assertEqual({"state": "notStarted"}, self.work.read(8520))
+        self.claude.starts = False
+        self.work.start(8520, TICKET, SOURCE)
+        self.write("README.md", b"new\n")
+        self.assertEqual({"state": "working"}, self.work.read(8520))
+        self.end()
+        self.assertEqual("ended", self.work.read(8520)["state"])
+
+    def test_keeps_the_ended_result_when_a_new_source_is_refused(self):
+        self.write("README.md", b"new\n")
+        self.end()
+        with self.assertRaises(work.BadSource):
+            self.work.start(8520, "next", b"not a tar")
+        self.assertEqual({"README.md": self.written(b"new\n")}, self.changes())
+
+    def test_counts_no_wait_when_the_state_of_claude_code_cannot_be_read(self):
+        def hung():
+            raise claude_input.HcFailed("hc did not answer")
+
+        self.claude.is_working = hung
+        with self.assertRaises(claude_input.HcFailed):
+            self.work.read(8519)
+        self.claude.is_working = lambda: False
+        self.assertEqual({"state": "waiting", "wait": 1}, self.work.read(8519))
 
     def test_gives_no_change_for_an_untouched_source(self):
         self.assertEqual({}, self.changes())
@@ -242,7 +367,7 @@ class ReadWorkTest(WorkCase):
         self.write("README.md", b"later\n")
         self.assertEqual(first, self.work.read(8519))
 
-    def test_gives_no_file_of_a_result_over_a_limit(self):
+    def test_gives_no_file_of_a_result_over_a_limit_and_names_the_limit(self):
         def many():
             for index in range(201):
                 self.write("file%d" % index, b"")
@@ -254,18 +379,46 @@ class ReadWorkTest(WorkCase):
             for index in range(6):
                 self.write("file%d" % index, bytes([index]) * (1000 * 1000))
 
-        for number, fill in enumerate((many, one_large, large_in_total), 8520):
+        limits = ((many, "201 files, over the limit of 200"), (one_large, "'large' is over the limit of 1 MiB"), (large_in_total, "over the limit of 5 MiB"))
+        for number, (fill, why) in enumerate(limits, 8520):
             with self.subTest(fill=fill.__name__):
                 fill()
                 self.end()
-                self.assertEqual({"state": "tooLarge"}, self.work.read(number - 1))
+                said = self.work.read(number - 1)
+                self.assertEqual(["state", "error"], list(said))
+                self.assertEqual("tooLarge", said["state"])
+                self.assertIn(why, said["error"])
+                self.assertIn("Split the ticket", said["error"])
                 self.work.start(number, TICKET, SOURCE)
 
-    def test_says_that_a_name_that_is_not_utf_8_cannot_be_read(self):
+    def test_names_the_limit_of_an_answer_that_is_too_large(self):
+        self.write("README.md", b"new\n")
+        self.end()
+        with mock.patch.object(work, "ANSWER_LIMIT", 10):
+            said = self.work.read(8519)
+        self.assertEqual("tooLarge", said["state"])
+        self.assertIn("The answer is over the limit", said["error"])
+
+    def test_names_a_file_name_that_is_not_utf_8(self):
         with open(os.path.join(os.fsencode(self.path("source")), b"caf\xe9"), "wb"):
             pass
         self.end()
-        self.assertEqual({"state": "unreadable"}, self.work.read(8519))
+        said = self.work.read(8519)
+        self.assertEqual("unreadable", said["state"])
+        self.assertIn("caf\\xe9", said["error"])
+        self.assertIn("Rename", said["error"])
+
+    def test_gives_the_same_result_and_wait_number_after_a_restart(self):
+        self.claude.works = False
+        self.assertEqual({"state": "waiting", "wait": 1}, self.work.read(8519))
+        self.restart()
+        self.assertEqual({"state": "waiting", "wait": 1}, self.work.read(8519))
+        self.write("README.md", b"new\n")
+        self.end()
+        first = self.work.read(8519)
+        self.write("README.md", b"later\n")
+        self.restart()
+        self.assertEqual(first, self.work.read(8519))
 
 
 class Started:
@@ -305,10 +458,10 @@ class PutWorkTest(unittest.TestCase):
             with refused:
                 return refused.code, json.load(refused)
 
-    def test_gives_the_number_the_text_and_the_source_to_the_work_and_answers_its_state(self):
-        for state in ("working", "ended", "notStarted"):
-            self.work.answer = state
-            self.assertEqual((200, {"state": state}), self.put())
+    def test_gives_the_number_the_text_and_the_source_to_the_work_and_answers_what_it_says(self):
+        for said in ({"state": "working"}, {"state": "notStarted", "error": "why"}):
+            self.work.answer = said
+            self.assertEqual((200, said), self.put())
         self.assertEqual((8519, TICKET, SOURCE), self.work.started[0])
 
     def test_answers_why_it_started_nothing(self):
@@ -322,14 +475,25 @@ class PutWorkTest(unittest.TestCase):
                 self.work.answer = cause
                 self.assertEqual((status, {"error": str(cause)}), self.put())
 
-    def test_says_to_free_the_disk_when_it_cannot_write_the_source(self):
-        for cause in (OSError("No space left on device"), subprocess.TimeoutExpired("git", 120)):
+    def test_says_to_free_the_disk_when_the_disk_cannot_take_the_source(self):
+        for code in (errno.ENOSPC, errno.EDQUOT, errno.EROFS):
+            with self.subTest(code=errno.errorcode[code]):
+                self.work.answer = OSError(code, os.strerror(code))
+                status, answer = self.put()
+                self.assertEqual(500, status)
+                self.assertIn(os.strerror(code), answer["error"])
+                self.assertIn("Free the disk", answer["error"])
+
+    def test_names_any_other_cause_as_it_is(self):
+        causes = (OSError("git commit exited 1: nothing"), FileNotFoundError(errno.ENOENT, "No such file", "hc"), subprocess.TimeoutExpired("git", 120))
+        for cause in causes:
             with self.subTest(cause=cause):
                 self.work.answer = cause
                 status, answer = self.put()
                 self.assertEqual(500, status)
                 self.assertIn(str(cause), answer["error"])
-                self.assertIn("Free the disk", answer["error"])
+                self.assertIn("~/ticket, then call again", answer["error"])
+                self.assertNotIn("disk", answer["error"])
 
     def test_refuses_a_request_that_is_not_work_and_gives_nothing_to_the_work(self):
         whole = {"ticket": "text", "source": "eA=="}
@@ -369,7 +533,14 @@ class PutWorkTest(unittest.TestCase):
         status, answer = self.get()
         self.assertEqual(500, status)
         self.assertIn("git add exited 128", answer["error"])
-        self.assertIn("call again", answer["error"])
+        self.assertIn("Repair the git repository in ~/ticket/source, then call again", answer["error"])
+
+    def test_names_the_hc_failure_and_how_to_fix_it(self):
+        self.work.answer = claude_input.HcFailed("hc get main --json failed with exit code 1: no server")
+        status, answer = self.get()
+        self.assertEqual(500, status)
+        self.assertIn("exit code 1: no server", answer["error"])
+        self.assertIn("hc server status", answer["error"])
 
     def test_takes_a_source_over_the_limit_of_a_command_and_refuses_one_over_its_own(self):
         large = json.dumps({"ticket": "text", "source": "A" * 1000000}).encode()

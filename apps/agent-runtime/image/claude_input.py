@@ -39,10 +39,7 @@ def ensure_waiting(run=subprocess.run):
 
 
 def is_working(run=subprocess.run):
-    try:
-        status = terminal(run).get("status") or {}
-    except HcFailed:
-        return False
+    status = terminal(run).get("status") or {}
     return status.get("app") == "claude-code" and status.get("state") == "working"
 
 
