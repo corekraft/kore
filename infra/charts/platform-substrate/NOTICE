@@ -88,6 +88,10 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    person may have to free the disk. On a full node atelet stays Pending. No sandbox starts or
    stops on that node until atelet runs again.
 
+While a marked agent sandbox runs, change no worker pool, worker image or actor template. A
+change ends the sandbox, and its owner must sign in again. The steps below, to free the disk and
+to rebuild, make such changes. So tell the owner before you start them.
+
 To free the disk by hand when the kubelet refuses atelet under disk pressure. No run tested
 these steps yet. <context> is the kubeContext of the environment. <host> is the SSH name of its
 node.
