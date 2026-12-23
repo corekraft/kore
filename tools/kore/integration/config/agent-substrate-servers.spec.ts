@@ -156,6 +156,29 @@ test("gives the writer keys of the store only to the object-store plugin, by ref
   ]);
 });
 
+test("points the object-store plugin at the store that the values name, over S3", async () => {
+  const plugin = containersOf(
+    deployment(
+      await rendered([
+        "--set",
+        "store.endpoint=http://elsewhere:9000",
+        "--set",
+        "store.region=eu-test-1",
+      ]),
+      "ate-api-server",
+    ),
+  ).find(({ name }) => name === "objectstore-plugin")!;
+  const set = (plugin.env ?? [])
+    .filter((e) => /^(ATE_STORAGE_BACKEND|AWS_)/.test(e.name) && !e.valueFrom)
+    .map((e) => [e.name, e.value]);
+  expect(Object.fromEntries(set)).toEqual({
+    ATE_STORAGE_BACKEND: "s3",
+    AWS_ENDPOINT_URL: "http://elsewhere:9000",
+    AWS_REGION: "eu-test-1",
+    AWS_S3_USE_PATH_STYLE: "true",
+  });
+});
+
 test("gives only ate-api-server the entry pool of the actor CA, and no part the whole Secret", async () => {
   const mounts: string[] = [];
   for (const m of await rendered()) {
