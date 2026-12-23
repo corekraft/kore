@@ -120,10 +120,8 @@ class WhatStopsItTest(ImageCase):
 
     def test_stops_at_a_key_that_stands_twice_in_the_manifest_or_the_configuration(self):
         listed = b'[{"Config": "config.json", "Layers": []}]'
-        cases = {
-            "manifest": (b'[{"Config": "c", "Config": "config.json", "Layers": []}]', b"{}"),
-            "configuration": (listed, b'{"config": {"Env": ["A=1"], "Env": []}}'),
-        }
+        cases = {"manifest": (b'[{"Config": "c", "Config": "config.json", "Layers": []}]', b"{}"),
+                 "configuration": (listed, b'{"config": {"Env": ["A=1"], "Env": []}}')}
         for case, (manifest, config) in cases.items():
             with self.subTest(case):
                 path = self.folder / (case + ".tar")
@@ -133,8 +131,7 @@ class WhatStopsItTest(ImageCase):
 
     def test_stops_at_data_after_the_end_of_the_image_file(self):
         name, path = self.image([])
-        with open(path, "ab") as file:
-            file.write(b"more")
+        pathlib.Path(path).write_bytes(pathlib.Path(path).read_bytes() + b"more")
 
         self.assertIn("follows the end", self.refused((name, path)))
 

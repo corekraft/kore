@@ -63,6 +63,7 @@ def walked(data, **limits):
 class OpensTest(unittest.TestCase):
     def test_gives_a_plain_file_as_it_is(self):
         self.assertEqual({"f": VALUE}, walked(VALUE))
+        self.assertEqual({"f": b"PACKAGE=x"}, walked(b"PACKAGE=x"))
 
     def test_gives_each_member_of_an_archive_inside_an_archive(self):
         jar = zip_of("lib/inner.jar", zip_of("App.class", VALUE))
