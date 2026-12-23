@@ -10,6 +10,13 @@ import zlib
 import archives
 
 VALUE = b"made-up-text"
+PACKED_SAMPLES = {
+    "gzip": gzip.compress(VALUE),
+    "xz": lzma.compress(VALUE),
+    "lzma": lzma.compress(VALUE, format=lzma.FORMAT_ALONE),
+    "bzip2": bz2.compress(VALUE),
+    "zlib": zlib.compress(VALUE),
+}
 
 
 def tar_of(files, mode="w", links=()):
@@ -53,16 +60,26 @@ class OpensTest(unittest.TestCase):
         self.assertEqual(VALUE, walked(jar)["f!lib/inner.jar!App.class"])
 
     def test_gives_the_content_of_each_packed_stream(self):
-        packed = {
-            "gzip": gzip.compress(VALUE),
-            "xz": lzma.compress(VALUE),
-            "lzma": lzma.compress(VALUE, format=lzma.FORMAT_ALONE),
-            "bzip2": bz2.compress(VALUE),
-            "zlib": zlib.compress(VALUE),
-        }
-        for kind, data in packed.items():
+        for kind, data in PACKED_SAMPLES.items():
             with self.subTest(kind):
                 self.assertIn(("f", VALUE), list(archives.walk("f", data, "")))
+
+    def test_opens_each_stream_of_a_packed_file_that_holds_two_with_padding(self):
+        for kind, data in PACKED_SAMPLES.items():
+            with self.subTest(kind):
+                self.assertIn(("f", VALUE + VALUE), list(archives.walk("f", data + b"\x00" * 4 + data, "")))
+
+    def test_gives_the_members_of_a_zip_archive_that_was_written_as_a_stream(self):
+        class Unseekable(io.BytesIO):
+            def seek(self, *_):
+                raise OSError
+
+        buffer = Unseekable()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("a", VALUE)
+            archive.writestr("b", VALUE)
+
+        self.assertEqual(VALUE, walked(buffer.getvalue())["f!b"])
 
     def test_gives_the_members_of_an_ar_archive(self):
         self.assertEqual(VALUE, walked(ar_of("control", VALUE))["f!control"])
@@ -99,6 +116,28 @@ class StopsTest(unittest.TestCase):
 
     def test_stops_at_a_broken_packed_stream(self):
         self.refused(b"\x1f\x8b\x08\x00broken")
+
+    def test_stops_at_other_data_after_a_packed_stream(self):
+        for kind, data in PACKED_SAMPLES.items():
+            other = lzma.compress(VALUE) if kind == "gzip" else gzip.compress(VALUE)
+            with self.subTest(kind):
+                self.refused(data + other)
+
+    def test_stops_at_a_tar_entry_of_a_type_that_it_does_not_know(self):
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w") as archive:
+            member = tarfile.TarInfo("odd")
+            member.type, member.size = b"Z", len(VALUE)
+            archive.addfile(member, io.BytesIO(VALUE))
+
+        self.refused(buffer.getvalue())
+
+    def test_stops_at_bytes_of_a_zip_archive_that_no_entry_accounts_for(self):
+        clean = zip_of("clean", b"x")
+        cases = {"two joined": zip_of("a", VALUE) + clean, "data in front": b"#!/bin/sh\n" + clean, "data behind": clean + VALUE}
+        for case, data in cases.items():
+            with self.subTest(case):
+                self.refused(data)
 
     def test_stops_at_a_packed_format_that_it_cannot_open(self):
         for magic in (b"\x28\xb5\x2f\xfd", b"LZIP", b"\x1f\x9d", b"\x89LZO\x00", b"MSCF", b"hsqs", b"\x02\x21\x4c\x18"):
