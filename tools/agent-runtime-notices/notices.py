@@ -32,6 +32,10 @@ class StateDamaged(Exception):
     pass
 
 
+def _named(name):
+    return name if NAME.fullmatch(name) else "with a name that is not valid"
+
+
 class Watcher:
     def __init__(self, read, append, senders, state_path, clock):
         self.read = read
@@ -76,7 +80,7 @@ class Watcher:
         state["unreadableSince"] = since
         failed = []
         if not state["outageWritten"] and now - datetime.fromisoformat(since) >= UNREADABLE_LIMIT:
-            names = ", ".join(state["marked"]) or "of each marked one"
+            names = ", ".join(map(_named, state["marked"])) or "of each marked one"
             message = f"the sign-out is not confirmed, because the list cannot be read. {ACT}"
             written = lambda: state.update(outageWritten=True)
             failed = self._write(state, now, names, message, written, checked=True)
@@ -84,8 +88,8 @@ class Watcher:
         return failed
 
     def _write(self, state, now, name, message, written, checked=False):
-        if not checked and not NAME.fullmatch(name):
-            name = "with a name that is not valid"
+        if not checked:
+            name = _named(name)
         line = f"{now.strftime('%Y-%m-%dT%H:%M:%SZ')} agent sandbox {name}: {' '.join(message.split())}"
         line = line[:LINE_LIMIT]
         try:
@@ -148,7 +152,9 @@ class Watcher:
         except (ValueError, TypeError) as failure:
             raise StateDamaged(
                 f"The state file {self.state_path} is not valid: {failure}. "
-                "Move it aside, then run this again; the script then writes each notice again."
+                "Move it aside, then run this again; the script then writes each notice again. "
+                "Also end the session of each marked agent sandbox that the list no longer holds, "
+                "because the script cannot report it."
             ) from failure
 
     def _save(self, state):

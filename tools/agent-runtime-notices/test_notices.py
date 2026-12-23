@@ -110,6 +110,14 @@ class WatcherTest(unittest.TestCase):
             self.inbox,
         )
 
+    def test_the_entry_of_an_unreadable_list_stays_one_line_for_any_name(self):
+        self.check(listing([sandbox("sbx-1\nforged"), sandbox("sbx-2")]))
+        for _ in range(5):
+            self.check(None)
+
+        self.assertIn("agent sandbox with a name that is not valid, sbx-2: ", self.inbox[-1])
+        self.assertNotIn("forged", self.inbox[-1])
+
     def test_a_marked_sandbox_that_is_gone_with_no_recorded_sign_out_gives_one_entry(self):
         self.check(listing([sandbox("sbx-1")]))
         self.check(listing())
@@ -248,6 +256,7 @@ class CommandLineTest(unittest.TestCase):
         self.assertEqual(1, status)
         self.assertIn(f"The state file {self.state} is not valid", errors.getvalue())
         self.assertIn("Move it aside", errors.getvalue())
+        self.assertIn("end the session of each marked agent sandbox that the list no longer holds", errors.getvalue())
 
 
 if __name__ == "__main__":
