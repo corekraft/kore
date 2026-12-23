@@ -23,11 +23,16 @@ import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration
 import org.springframework.http.MediaType
@@ -69,19 +74,26 @@ class AgentSandboxRestartTest {
     private val ate = FakeAte()
     private var onRelay: String? = null
     private var puts = 0
+    private val appToken = "made-up-" + "installation"
+    private var ticketBody = "do it"
+    private var holdingStatus = 201
+    private val bearers = mutableListOf<String>()
+    private val sentToRelay = mutableListOf<String>()
+    private val commands = mutableListOf<String>()
 
     private val github =
         HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
             createContext("/") { exchange ->
                 val path = exchange.requestURI.path
                 val ticket =
-                    """{"title":"t","body":"do it","state":"open","labels":[{"name":"product-agent-runtime"}],""" +
+                    """{"title":"t","body":"$ticketBody","state":"open","labels":[{"name":"product-agent-runtime"}],""" +
                         """"user":{"login":"the-owner","type":"User"}}"""
+                exchange.requestHeaders.getFirst("Authorization")?.let { bearers += it }
                 val (code, body) =
                     when {
-                        path.endsWith("/access_tokens") -> 201 to """{"token":"installation"}"""
+                        path.endsWith("/access_tokens") -> 201 to """{"token":"$appToken"}"""
                         "/holding/" in path && exchange.requestMethod == "GET" -> 404 to "{}"
-                        "/holding/" in path -> 201 to """{"sha":"held"}"""
+                        "/holding/" in path -> holdingStatus to """{"sha":"held"}"""
                         path.endsWith("/commits/main") -> 200 to """{"sha":"${"b".repeat(40)}"}"""
                         "/legacy.tar.gz/" in path -> 200 to "source"
                         path.endsWith("/comments") -> 200 to "[]"
@@ -103,7 +115,7 @@ class AgentSandboxRestartTest {
             override fun run(
                 actor: String,
                 command: String,
-            ) = CommandResult("", "", 0)
+            ) = CommandResult("", "", 0).also { commands += command }
 
             override fun exchange(
                 actor: String,
@@ -114,6 +126,7 @@ class AgentSandboxRestartTest {
             ): RelayAnswer {
                 if (method == "PUT") {
                     puts++
+                    sentToRelay += String(body!!)
                     onRelay = """{"state":"working"}"""
                 }
                 val state = onRelay ?: return RelayAnswer(404, ByteArray(0))
@@ -270,6 +283,36 @@ class AgentSandboxRestartTest {
         }
 
         assertEquals(0, puts)
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `puts the token of the App in no log and no answer, also when the holding write fails`(output: CapturedOutput) {
+        holdingStatus = 500
+        var answers = ""
+
+        serve {
+            val id = marked()
+            ticket(id)
+            onRelay = """{"state":"ended","changes":[{"path":"a","mode":"100644","content":"dGV4dA=="}]}"""
+            sweep()
+            answers = ticket(id).andReturn().response.contentAsString +
+                mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory")).andReturn().response.contentAsString
+        }
+
+        assertTrue("Bearer $appToken" in bearers, "The token never went to GitHub")
+        assertTrue("is taken later" in output.all, output.all)
+        assertFalse(appToken in output.all + answers, "The token of the App is in a log or in an answer")
+    }
+
+    @Test
+    fun `puts the text of a ticket in no command line`() {
+        ticketBody = "text-of-the-ticket"
+
+        serve { ticket(marked()).andExpect(jsonPath("$.state").value("WORKING")) }
+
+        assertTrue(ticketBody in sentToRelay.single(), "The ticket text never reached the relay")
+        assertEquals(emptyList<String>(), (commands + ate.calls).filter { ticketBody in it })
     }
 
     @Test
