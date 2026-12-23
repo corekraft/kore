@@ -49,6 +49,7 @@ data class SandboxList(
     val sandboxes: List<SandboxView>,
     val notices: List<Notice>,
     val ended: List<EndedSandbox>,
+    val archiveNote: String? = null,
 )
 
 data class CommandRequest(val command: String)
@@ -90,7 +91,8 @@ class AgentSandboxController(
         val caller = callers.resolve(request)
         val notices = service.notices(suborg) { holder, id -> Visibility.canSee(caller, suborg, holder, id) }
         val ended = service.ended(suborg).filter { Visibility.canSee(caller, suborg, it.holder, it.id) }
-        return SandboxList(suborg, Visibility.filter(caller, service.list(suborg)), notices, ended)
+        val sandboxes = Visibility.filter(caller, service.list(suborg))
+        return SandboxList(suborg, sandboxes, notices, ended, service.archiveNote)
     }
 
     @GetMapping("/{id}")

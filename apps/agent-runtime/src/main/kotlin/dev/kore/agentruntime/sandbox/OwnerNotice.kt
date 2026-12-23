@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.sandbox
 
+import java.time.Instant
 import java.util.UUID
 import org.slf4j.LoggerFactory
 
@@ -36,6 +37,33 @@ sealed interface NoticeKind {
     data object DeletedWithEarlyArchive : NoticeKind {
         override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted at its last end. " +
             "Only its archive from before that end is confirmed."
+    }
+
+    data class DeletedUnarchived(val resultsRead: Boolean, val signedOut: Boolean) : NoticeKind {
+        override fun message(sandboxId: String) = listOfNotNull(
+            "The agent sandbox $sandboxId is deleted.",
+            "No archive of it exists, because no archive adapter is set.",
+            "The last results were not read.".takeUnless { resultsRead },
+            if (signedOut) {
+                "End its session in the account settings."
+            } else {
+                "Its sign-out failed. End its session in the account settings now."
+            },
+        ).joinToString(" ")
+    }
+
+    data class IdentityNotRevoked(val endsAt: Instant) : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The worker identity of the agent sandbox $sandboxId is not revoked. It ends at $endsAt."
+    }
+
+    data object IdentityRevoked : NoticeKind {
+        override fun message(sandboxId: String) = "The worker identity of the agent sandbox $sandboxId is revoked."
+    }
+
+    data class IdentityEnded(val endsAt: Instant) : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The worker identity of the agent sandbox $sandboxId has ended at $endsAt and was not revoked."
     }
 
     data object UnreadableRecord : NoticeKind {
@@ -85,7 +113,7 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun finishEnd(id: String) {
         val end = history.pending[id] ?: return
         val suborg = end.ended.suborg
-        end.lastEnd?.let { tell(suborg, id, it.kind) }
+        end.lastEnd?.let { tell(suborg, id, it.kind(end.ended.signedOut)) }
         keep(
             history.copy(
                 ended = history.ended + end.ended,
@@ -93,6 +121,22 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
                 endedKeys = history.endedKeys + listOfNotNull(end.requestKey?.let { "$suborg/$it" }),
             ),
         )
+    }
+
+    @Synchronized
+    fun keepRevoke(id: String, open: OpenRevoke) {
+        keep(history.copy(openRevokes = history.openRevokes + (id to open)))
+        tell(open.suborg, id, NoticeKind.IdentityNotRevoked(open.endsAt))
+    }
+
+    @Synchronized
+    fun openRevokes(): Map<String, OpenRevoke> = history.openRevokes
+
+    @Synchronized
+    fun closeRevoke(id: String, outcome: NoticeKind) {
+        val open = history.openRevokes[id] ?: return
+        tell(open.suborg, id, outcome)
+        keep(history.copy(openRevokes = history.openRevokes - id))
     }
 
     @Synchronized

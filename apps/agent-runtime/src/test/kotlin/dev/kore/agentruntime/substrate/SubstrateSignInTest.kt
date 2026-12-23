@@ -6,6 +6,7 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotFound
@@ -401,6 +402,25 @@ class SubstrateSignInTest {
         ate.actors["sandbox-7"] = "ACTOR_STATE_RUNNING"
 
         assertThrows(SandboxActionUnavailable::class.java) { service().runCommand("7", "uname") }
+    }
+
+    @Test
+    fun `with a warm pool of 0, a service that starts again deletes a crashed marked sandbox at its next sweep`() {
+        service(archive = NoArchiveAdapter).start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_CRASHED"
+
+        service(archive = NoArchiveAdapter).sweep()
+
+        assertEquals(emptyMap<String, String>(), ate.actors)
+    }
+
+    @Test
+    fun `with no archive adapter, a start with no mark makes no actor`() {
+        assertThrows(SandboxActionUnavailable::class.java) {
+            service(archive = NoArchiveAdapter).start(marked.copy(signIn = false))
+        }
+
+        assertEquals(emptyList<String>(), ate.calls.filter { it.startsWith("create") })
     }
 
     @Test

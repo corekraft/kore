@@ -46,8 +46,10 @@ class SandboxService(
     private val signIns: SignInPort = NoSignIn,
     private val history: ServiceHistory = ServiceHistory(),
     private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
+    private val results: ResultsPort = ResultsPort { false },
 ) {
     private val ends = EndRules(settings.expiry)
+    private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
     private val log = LoggerFactory.getLogger(SandboxService::class.java)
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
@@ -59,6 +61,12 @@ class SandboxService(
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
+    private val noArchive = archive === NoArchiveAdapter
+    val archiveNote: String? = NO_ARCHIVE_NOTE.takeIf { noArchive }
+
+    init {
+        archiveNote?.let { log.warn(it) }
+    }
 
     fun start(request: SandboxRequest): SandboxView = startReporting(request).view
 
@@ -77,6 +85,7 @@ class SandboxService(
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
         if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
+        if (!request.signIn && noArchive) throw SandboxActionUnavailable(NO_UNMARKED)
         if (request.signIn) {
             if (!cluster.keepsRecords) throw SandboxActionUnavailable(NO_MARK)
             history.damaged()?.let {
@@ -154,7 +163,6 @@ class SandboxService(
 
     private fun identify(spec: SandboxSpec, holder: String): SandboxSpec {
         val port = identity ?: return spec
-        val hours = minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong()
         val answer = port.issue(
             IdentityRequest(
                 sandboxId = spec.id,
@@ -165,7 +173,7 @@ class SandboxService(
                 requestedBy = holder,
                 egress = emptyList(),
                 secrets = emptyList(),
-                expiresAt = issueEnd(spec.id, Duration.ofHours(hours)),
+                expiresAt = issueEnd(spec.id, identityLifetime),
             ),
         )
         return when (answer) {
@@ -509,6 +517,7 @@ class SandboxService(
                 is ArchiveResult.Confirmed -> keep(record) { it.copy(earlyArchive = result) }
                 is ArchiveResult.Failed ->
                     log.warn("The archive at the warning of the agent sandbox {} is not confirmed: {}", id, result.reason)
+                ArchiveResult.NotSet -> Unit
             }
         }
     }
@@ -539,29 +548,84 @@ class SandboxService(
 
     private fun freePlace(spec: SandboxSpec) {
         admission?.release(spec.id)
-        locked(suborgLocks, spec.suborg) { pool.refill(spec.suborg) }
+        if (!noArchive) locked(suborgLocks, spec.suborg) { pool.refill(spec.suborg) }
     }
 
     private fun gone(): List<SandboxRecord> = kept.values.filter { it.state == SandboxState.GONE }
 
     private fun archiveAndDelete(record: SandboxRecord, cause: SandboxEnd?): SandboxRecord {
         val id = record.spec.id
+        val unarchivable = record.spec.signIn && noArchive
+        val read = unarchivable && readLastResults(id)
         val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
         if (record.spec.signIn && id !in signedOut) signOut(record)
         val archiving = keep(record) {
             it.copy(state = state, endedBy = if (record.state == SandboxState.HELD) cause else it.endedBy)
         }
         cluster.setState(id, state, record.holder)
+        if (unarchivable) {
+            revokeOrKeep(record)
+            return delete(record, archiving, null, if (read) LastEnd.NO_ADAPTER else LastEnd.NO_ADAPTER_UNREAD)
+        }
         val archived = archive.archive(archiving)
-        if (archived is ArchiveResult.Failed && !(record.spec.signIn && ends.pastLastEnd(record, clock.instant()))) {
-            throw ArchiveNotConfirmed(id, archived.reason)
+        val lastDay = record.spec.signIn && ends.pastLastEnd(record, clock.instant())
+        if (archived !is ArchiveResult.Confirmed && !lastDay) {
+            throw ArchiveNotConfirmed(id, (archived as? ArchiveResult.Failed)?.reason ?: "no archive adapter is set")
         }
         val confirmed = archived as? ArchiveResult.Confirmed ?: record.earlyArchive
         revoke(record.spec)
+        val lastEnd = if (archived is ArchiveResult.Confirmed) null else lastEndOf(confirmed)
+        return delete(record, archiving, confirmed, lastEnd)
+    }
+
+    private fun readLastResults(id: String): Boolean = try {
+        cluster.fault(id) == null && results.readLast(id)
+    } catch (failed: RuntimeException) {
+        log.warn("The last read of the agent sandbox {} failed: {}", id, failed.javaClass.simpleName)
+        false
+    }
+
+    private fun revokeOrKeep(record: SandboxRecord) {
+        val spec = record.spec
+        try {
+            revoke(spec)
+        } catch (unrevoked: WorkerNotRevoked) {
+            log.error("The agent sandbox {} is deleted with its worker identity not revoked.", spec.id, unrevoked)
+            val identityId = checkNotNull(spec.workerIdentityId)
+            val open = OpenRevoke(spec.suborg, identityId, record.startedAt.plus(identityLifetime))
+            history.keepRevoke(spec.id, open)
+        }
+    }
+
+    internal fun retryRevokes() = history.openRevokes().forEach { (id, open) ->
+        if (!clock.instant().isBefore(open.endsAt)) {
+            history.closeRevoke(id, NoticeKind.IdentityEnded(open.endsAt))
+        } else if (revoked(id, open.workerIdentityId)) {
+            history.closeRevoke(id, NoticeKind.IdentityRevoked)
+        }
+    }
+
+    private fun revoked(id: String, workerIdentityId: String): Boolean {
+        val port = identity ?: return false
+        return try {
+            port.revoke(workerIdentityId)
+            true
+        } catch (failed: RuntimeException) {
+            log.warn("The worker identity of {} is not revoked yet: {}", id, failed.javaClass.simpleName)
+            false
+        }
+    }
+
+    private fun delete(
+        record: SandboxRecord,
+        archiving: SandboxRecord,
+        confirmed: ArchiveResult.Confirmed?,
+        lastEnd: LastEnd?,
+    ): SandboxRecord {
+        val id = record.spec.id
         if (record.spec.signIn) {
             val spec = record.spec
             val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
-            val lastEnd = if (archived is ArchiveResult.Failed) lastEndOf(confirmed) else null
             history.ending(PendingEnd(ended, spec.requestKey, lastEnd))
         }
         cluster.delete(id)
@@ -654,6 +718,7 @@ class SandboxService(
         takesNewTickets = ends.takesNewTickets(record, clock.instant()),
         signInEnd = record.takeIf { it.spec.signIn }
             ?.let { "End its session in the account settings by ${ends.lastEnd(it)} in each case." },
+        archiveNote = archiveNote?.takeIf { record.spec.signIn },
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(
@@ -672,6 +737,11 @@ class SandboxService(
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
                 "not keep records through a restart; turn on the flag agent-runtime.substrate, or start with " +
                 "signIn false"
+        const val NO_ARCHIVE_NOTE =
+            "No archive adapter is set, so no transcript is kept, and an agent sandbox with no mark does not start."
+        const val NO_UNMARKED =
+            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end. Start one with " +
+                "signIn true, or ask the owner of agent-runtime to set an archive adapter."
         const val NO_COMMANDS =
             "blocked: this cluster runs no command in an agent sandbox; ask the owner of agent-runtime"
     }

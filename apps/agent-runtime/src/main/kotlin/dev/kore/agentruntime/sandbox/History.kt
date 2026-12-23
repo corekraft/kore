@@ -13,12 +13,16 @@ data class EndedSandbox(
     val signedOut: Boolean,
 )
 
-enum class LastEnd(val kind: NoticeKind) {
-    NO_ARCHIVE(NoticeKind.DeletedWithNoArchive),
-    EARLY_ARCHIVE(NoticeKind.DeletedWithEarlyArchive),
+enum class LastEnd(val kind: (signedOut: Boolean) -> NoticeKind) {
+    NO_ARCHIVE({ NoticeKind.DeletedWithNoArchive }),
+    EARLY_ARCHIVE({ NoticeKind.DeletedWithEarlyArchive }),
+    NO_ADAPTER({ NoticeKind.DeletedUnarchived(resultsRead = true, signedOut = it) }),
+    NO_ADAPTER_UNREAD({ NoticeKind.DeletedUnarchived(resultsRead = false, signedOut = it) }),
 }
 
 data class PendingEnd(val ended: EndedSandbox, val requestKey: String?, val lastEnd: LastEnd?)
+
+data class OpenRevoke(val suborg: String, val workerIdentityId: String, val endsAt: Instant)
 
 data class History(
     val notices: List<SuborgNotice> = emptyList(),
@@ -26,6 +30,7 @@ data class History(
     val pending: Map<String, PendingEnd> = emptyMap(),
     val endedKeys: Set<String> = emptySet(),
     val sawSignIn: Set<String> = emptySet(),
+    val openRevokes: Map<String, OpenRevoke> = emptyMap(),
 )
 
 interface HistoryStore {

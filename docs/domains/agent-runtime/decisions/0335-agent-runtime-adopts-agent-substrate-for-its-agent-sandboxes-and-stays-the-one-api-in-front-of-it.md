@@ -264,11 +264,16 @@ With no confirmed archive, a marked agent sandbox takes no work. The service
 tries the archive again, and also a sign-out that failed. The archive also starts
 2 hours before the end at 7 days.
 
-The rule Archive first has two exceptions. At 7 days the service deletes a marked
+The rule Archive first has three exceptions. At 7 days the service deletes a marked
 agent sandbox also with no confirmed archive, and tells the owner. The reason is
-that a sign-in must not live longer than 7 days. The other exception is a
+that a sign-in must not live longer than 7 days.
+
+The other exception is a
 marked agent sandbox that Substrate suspends or has suspended, as the section on
-the mark for sign-in says.
+the mark for sign-in says. The third applies while the service has no archive adapter.
+[While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md)
+gives it. In that state, no agent sandbox with no mark starts.
+
 The notices go out through the port `OwnerNotice`, and the list shows them.
 
 ## The one named person

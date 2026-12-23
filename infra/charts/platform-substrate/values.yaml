@@ -1,1 +1,43 @@
 assetBase: gs://gvisor/releases
+caller:
+  namespace: agent-runtime
+  name: agent-runtime
+images:
+  ateapi:
+    repository: ghcr.io/agent-substrate/substrate/ateapi
+    tag: v1.1.0
+    digest: sha256:e080410ac721e9d6afd6ce4cc4eb2faef583c46182b2452d5e2724fa3160eb81
+  atecontroller:
+    repository: ghcr.io/agent-substrate/substrate/atecontroller
+    tag: v1.1.0
+    digest: sha256:2ce724f0f04be47eb7bd132fc225226004a9dcef57c43429e6fd060a9858cc5c
+  objectstore-plugin:
+    repository: ghcr.io/agent-substrate/substrate/objectstore-plugin
+    tag: v1.1.0
+    digest: sha256:de4d9899e9db92e00c54d20df5af0e0dddff19ffc617ce5ba7355346b395cc23
+  seaweedfs:
+    repository: chrislusf/seaweedfs
+    tag: "4.58"
+    digest: sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+memory:
+  ate-golden-store: 512Mi
+  ate-golden-store-forwarder: 192Mi
+  ate-api-server: 512Mi
+  objectstore-plugin: 256Mi
+  ate-controller: 256Mi
+replicas:
+  ate-api-server: 1
+  ate-controller: 1
+apiServer:
+  bootstrapOwners:
+    - system:serviceaccount:agent-runtime-substrate-setup:substrate-setup
+clusterIssuer: https://kubernetes.default.svc.cluster.local
+store:
+  secretName: ate-golden-store
+  maxConnections: 64
+  connectionSeconds: 600
+  endpoint: http://ate-golden-store.ate-system.svc:8333
+  region: us-east-1
+  snapshotLocation: s3://ate-golden/
+  substrateWrites: false
+  size: 10Gi
