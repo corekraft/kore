@@ -31,7 +31,9 @@ class RouterTls(private val router: String, private val credentials: String, pri
             context()
         } catch (failure: GeneralSecurityException) {
             throw unusable(failure)
-        } catch (failure: RuntimeException) {
+        } catch (failure: IllegalArgumentException) {
+            throw unusable(failure)
+        } catch (failure: NoSuchElementException) {
             throw unusable(failure)
         }
         val plain = Socket()
@@ -86,7 +88,7 @@ class RouterTls(private val router: String, private val credentials: String, pri
 
     private fun read(path: String, setting: String): String {
         val file = File(path)
-        if (path.isBlank() || !file.canRead()) {
+        if (path.isBlank() || !file.isFile || !file.canRead()) {
             throw IOException("$setting names no readable file: set it to the PEM file of the mounted volume")
         }
         return file.readText()

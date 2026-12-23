@@ -145,4 +145,13 @@ class RouterTlsTest {
 
         assertTrue("agent-runtime.substrate.router-ca holds no certificate" in failed.message.orEmpty(), failed.message)
     }
+
+    @Test
+    fun `a setting that names a folder says that it names no file`() {
+        val failed = assertThrows(IOException::class.java) {
+            RouterTls("localhost:1", folder.toString(), folder.toString()).open()
+        }
+
+        assertTrue("router-credentials names no readable file" in failed.message.orEmpty(), failed.message)
+    }
 }
