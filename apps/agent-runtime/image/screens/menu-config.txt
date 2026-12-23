@@ -1,0 +1,6 @@
+    Use auto mode during plan                   on
+    Respect .gitignore in file picker           on
+    Skip the /copy picker                       off
+    ↓ 18 more
+
+  ↓ to navigate · ↑ to switch tabs · esc to go back
