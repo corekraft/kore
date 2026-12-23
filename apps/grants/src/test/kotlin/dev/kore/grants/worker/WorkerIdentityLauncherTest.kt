@@ -2,6 +2,7 @@ package dev.kore.grants.worker
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.JsonNode
@@ -13,7 +14,7 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.time.Instant
 
-private const val BODY_PATTERN = """{%s"sandboxId":"%s","suborg":"acme","product":"kore","lane":"lane-a","idea":"idea-1","requestedBy":"agent-7","egress":%s,"secrets":["github-token"],"expiresAt":"%s"}"""
+private const val BODY_PATTERN = """{%s"sandboxId":"%s","suborg":"%s","product":"kore","lane":"lane-a","idea":"idea-1","requestedBy":"agent-7","egress":%s,"secrets":["github-token"],"expiresAt":"%s"}"""
 
 private val WORKER_IDENTITY_FIELDS = listOf("workerIdentityId", "sandboxId", "suborg", "product", "lane", "idea", "requestedBy", "egress", "secrets", "expiresAt", "state")
 
@@ -25,8 +26,8 @@ class WorkerIdentityLauncherTest {
     private fun withLauncher(test: (String) -> Unit) =
         WorkerIdentityLauncher(approvals).apply { start() }.use { test("http://127.0.0.1:${it.port}/api/v1/worker-identities") }
 
-    private fun body(sandboxId: String, egress: String = "[\"api-example\"]", role: String = ""): String =
-        BODY_PATTERN.format(role, sandboxId, egress, Instant.now().plus(Duration.ofHours(2)))
+    private fun body(sandboxId: String, egress: String = "[\"api-example\"]", role: String = "", suborg: String = "acme"): String =
+        BODY_PATTERN.format(role, sandboxId, suborg, egress, Instant.now().plus(Duration.ofHours(2)))
 
     private fun send(request: HttpRequest.Builder): HttpResponse<String> = client.send(request.build(), HttpResponse.BodyHandlers.ofString())
 
@@ -71,6 +72,15 @@ class WorkerIdentityLauncherTest {
         assertEquals("GRANT_NOT_APPROVED", problem.text("code"), refused.body())
         assertTrue(problem.text("fix").isNotBlank(), refused.body())
         assertTrue(problem.text("detail").contains("not-approved"), refused.body())
+        val otherSuborg = post(base, body("sandbox-7", suborg = "globex"))
+        assertTrue(json.readTree(otherSuborg.body()).text("fix").contains("the suborg that the launcher started with"), otherSuborg.body())
+    }
+
+    @Test
+    fun `refuses a port that is not a number and names a port`() {
+        val refused = assertThrows(IllegalArgumentException::class.java) { parsePort("eighty") }
+
+        assertTrue(refused.message.orEmpty().let { it.contains("`eighty`") && it.contains("8080") }, refused.message)
     }
 
     @Test

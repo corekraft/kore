@@ -149,19 +149,14 @@ class WorkerIdentityLauncher(
         RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours ahead."
         RefusalCode.SANDBOX_ENDED -> "Start a sandbox with a new sandbox id."
         RefusalCode.SANDBOX_CONFLICT -> "Send the same body as the first request, or use a new sandbox id."
-        RefusalCode.GRANT_NOT_APPROVED -> "Restart the launcher with the name in its egress or secrets argument, or send only approved names."
+        RefusalCode.GRANT_NOT_APPROVED -> "Send the suborg that the launcher started with and only names in its egress and secrets arguments, or restart the launcher with this suborg and these names."
     }
 
     private fun problem(exchange: HttpExchange, status: Int, detail: String, fix: String, code: String? = null) {
         val title = HttpStatus.valueOf(status).reasonPhrase
-        val body = mapOf(
-            "type" to "/problems/${title.lowercase().replace(' ', '-')}",
-            "title" to title,
-            "status" to status,
-            "detail" to detail,
-            "fix" to fix,
-            "retryable" to false,
-        ) + listOfNotNull(code?.let { "code" to it })
+        val type = "/problems/${title.lowercase().replace(' ', '-')}"
+        val body = mapOf("type" to type, "title" to title, "status" to status, "detail" to detail, "fix" to fix, "retryable" to false) +
+            listOfNotNull(code?.let { "code" to it })
         answer(exchange, status, mapper.writeValueAsString(body), contentType = "application/problem+json")
     }
 
@@ -176,6 +171,8 @@ class WorkerIdentityLauncher(
 
 private class BadBody(val detail: String, val fix: String) : RuntimeException(detail)
 
+internal fun parsePort(text: String): Int = text.toIntOrNull() ?: throw IllegalArgumentException("The port `$text` is not a number. Give the port as a whole number, such as 8080, or leave it out for a free port.")
+
 fun main(args: Array<String>) {
     if (args.size !in 3..4) {
         System.err.println(
@@ -186,7 +183,8 @@ fun main(args: Array<String>) {
     }
     val (suborg, egress, secrets) = args
     val approvals = mapOf(suborg to SuborgApprovals(egress = egress.split(",").toSet(), secrets = secrets.split(",").toSet()))
-    val launcher = WorkerIdentityLauncher(approvals, port = args.getOrNull(3)?.toInt() ?: 0)
+    val port = try { args.getOrNull(3)?.let(::parsePort) ?: 0 } catch (refused: IllegalArgumentException) { System.err.println(refused.message); exitProcess(2) }
+    val launcher = WorkerIdentityLauncher(approvals, port = port)
     launcher.start()
     println("worker identity launcher listening on port ${launcher.port}. It has no authentication: run it on a scratch cluster only.")
 }
