@@ -168,7 +168,6 @@ class ResultCheckTest {
                 "infra/environments-notes.md",
                 "docs/env.md",
                 "a/environment.yaml",
-                "a/.prettierrc.json",
                 "a/.nvmrc",
             )
 
@@ -275,14 +274,19 @@ class ResultCheckTest {
                 "a/.eslintrc.json",
                 "a/.gitignore",
                 "a/.oxlintrc.json",
+                "a/.prettierrc.json",
+                "a/commitlint.config.js",
                 "a/eslint.config.js",
+                "a/lint-staged.config.mjs",
                 "a/oxlint.config.ts",
                 "a/tsconfig.build.json",
                 "a/tsconfig.json",
+                "a/vite.config.ts",
                 "a/vitest.config.ts",
                 "a/vitest.integration.config.ts",
                 "a/vitest.workspace.ts",
                 "ast-grep/rules/a.yml",
+                "infra/policies/semgrep/a.yaml",
                 "sgconfig.yml",
             )
 

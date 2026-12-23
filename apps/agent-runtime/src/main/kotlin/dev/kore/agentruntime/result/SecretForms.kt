@@ -1,11 +1,10 @@
 package dev.kore.agentruntime.result
 
+import dev.kore.agentruntime.credentials.ClaudeCredentialForms
+
 internal object SecretForms {
-    private val forms =
+    private val otherForms =
         listOf(
-            Regex("""sk-ant-[A-Za-z0-9_-]{20}"""),
-            Regex("""claudeAiOauth\\?"\s*:\s*\{"""),
-            Regex(""""(accessToken|refreshToken)"\s*:\s*"[^"\s]{20}"""),
             Regex("""gh[pousr]_[A-Za-z0-9]{36}"""),
             Regex("""github_pat_[A-Za-z0-9_]{50}"""),
             Regex("""AKIA[0-9A-Z]{16}"""),
@@ -13,7 +12,10 @@ internal object SecretForms {
         )
 
     fun foundIn(change: FileChange): Boolean {
-        val content = if (change is WrittenFile) String(change.content, Charsets.ISO_8859_1) else ""
-        return listOf(change.path, content).any { text -> forms.any { it.containsMatchIn(text) } }
+        val content = if (change is WrittenFile) change.content else ByteArray(0)
+        return listOf(change.path.toByteArray(), content).any { bytes ->
+            val text = String(bytes, Charsets.ISO_8859_1)
+            ClaudeCredentialForms.foundIn(bytes) || otherForms.any { it.containsMatchIn(text) }
+        }
     }
 }

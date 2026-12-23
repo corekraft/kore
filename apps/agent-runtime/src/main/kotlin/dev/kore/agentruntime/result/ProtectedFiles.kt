@@ -50,13 +50,15 @@ internal object ReaderFiles {
             "pnpm-lock.yaml",
             ".gitignore",
             "sgconfig.yml",
+            ".prettierignore",
         )
     private val endings = listOf(".lock", ".gradle", ".gradle.kts", ".dockerfile")
+    private val checkFolders = setOf("ast-grep", "semgrep")
     private val checkConfigurations =
         listOf(
-            Regex("""(eslint|oxlint)\.config\.[cm]?[jt]s"""),
-            Regex("""\.(eslintrc|oxlintrc)(\.[a-z]+)?"""),
+            Regex("""(eslint|oxlint|prettier|lint-staged|commitlint|vite)(\.[a-z0-9_-]+)*\.config\.[cm]?[jt]s"""),
             Regex("""vitest(\.[a-z0-9_-]+)*\.(config|workspace)\.[cm]?[jt]s"""),
+            Regex("""\.(eslintrc|oxlintrc|prettierrc|lintstagedrc|commitlintrc)(\.[a-z]+)?"""),
             Regex("""tsconfig(\.[a-z0-9_-]+)*\.json"""),
         )
 
@@ -66,6 +68,6 @@ internal object ReaderFiles {
             endings.any(name::endsWith) ||
             name.startsWith("dockerfile.") ||
             checkConfigurations.any { it.matches(name) } ||
-            "ast-grep" in path.lowercase().split('/').dropLast(1)
+            path.lowercase().split('/').dropLast(1).any { it in checkFolders }
     }
 }
