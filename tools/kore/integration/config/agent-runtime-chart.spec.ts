@@ -14,6 +14,7 @@ interface Manifest {
     name: string;
     namespace?: string;
     labels?: Record<string, string>;
+    annotations?: Record<string, string>;
   };
   automountServiceAccountToken?: boolean;
   rules?: Rule[];
@@ -124,6 +125,13 @@ test("the records of the agent sandboxes are on a retained volume that the servi
     value: mount?.mountPath,
   });
   expect(pod.securityContext?.fsGroup).toBe(1000);
+});
+
+test("a removal of the release keeps the claim of the records", async () => {
+  const claim = only(await render(), "PersistentVolumeClaim");
+  expect(claim.metadata.annotations).toEqual({
+    "helm.sh/resource-policy": "keep",
+  });
 });
 
 test("the ServiceAccount token is mounted into the service pod only", async () => {
