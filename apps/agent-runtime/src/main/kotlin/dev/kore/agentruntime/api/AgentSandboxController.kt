@@ -32,6 +32,7 @@ data class StartRequest(
     val services: List<String?> = emptyList(),
     val preset: String? = null,
     val shape: WorkloadShape? = null,
+    val signIn: Boolean = false,
 )
 
 data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
@@ -155,6 +156,7 @@ class AgentSandboxController(
                 services,
                 body.preset,
                 body.shape,
+                body.signIn,
             ),
         ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()

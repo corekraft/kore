@@ -18,6 +18,7 @@ data class SandboxSpec(
     val requestKey: String? = null,
     val services: List<String> = emptyList(),
     val workerIdentityId: String? = null,
+    val signIn: Boolean = false,
 )
 
 enum class SandboxEnd { EXPIRY }
@@ -44,6 +45,7 @@ data class SandboxRequest(
     val services: List<String> = emptyList(),
     val preset: String? = null,
     val shape: WorkloadShape? = null,
+    val signIn: Boolean = false,
 )
 
 class SandboxWaiting(val reason: String) : RuntimeException(reason)
@@ -67,6 +69,7 @@ data class SandboxView(
     val size: SandboxSize,
     val startedAt: Instant,
     val links: SandboxLinks,
+    val signIn: Boolean = false,
 )
 
 private const val OVERHEAD_MIB = 1224

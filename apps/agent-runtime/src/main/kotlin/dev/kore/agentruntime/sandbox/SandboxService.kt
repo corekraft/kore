@@ -82,6 +82,7 @@ class SandboxService(
             size,
             request.requestKey,
             services,
+            signIn = request.signIn,
         )
         return StartResult(view(createAdmitted(spec, request.holder)), false)
     }
@@ -351,6 +352,7 @@ class SandboxService(
         size = record.spec.size,
         startedAt = record.startedAt,
         links = linksOf(record.spec),
+        signIn = record.spec.signIn,
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(

@@ -22,7 +22,7 @@ class SandboxRecordFilesTest {
     private val record = SandboxRecord(
         SandboxSpec(
             "7", "factory", "agent-runtime", "agent-runtime", "sandboxes", SandboxSize("standard", 2, 1),
-            "key-a", listOf("postgresql"), "worker-7",
+            "key-a", listOf("postgresql"), "worker-7", signIn = true,
         ),
         SandboxState.ARCHIVING, "session-1",
         Instant.parse("2026-12-23T08:00:00.123456Z"), Instant.parse("2026-12-23T09:00:00Z"),
