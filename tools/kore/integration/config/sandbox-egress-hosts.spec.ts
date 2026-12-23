@@ -7,6 +7,9 @@ const ROOT = join(import.meta.dirname, "..", "..", "..", "..");
 const LIST = "apps/agent-runtime/src/main/resources/sandbox-egress-hosts.txt";
 const NOT_A_SOURCE =
   /\.md$|\.spec\.[a-z]+$|(^|\/)(src\/test|integration|testing)\/|(^|\/)test_[^/]*\.py$/;
+const gitEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+);
 
 function hosts(): string[] {
   return readFileSync(join(ROOT, LIST), "utf8").split("\n").filter(Boolean);
@@ -31,6 +34,7 @@ describe("the hosts that an agent sandbox may reach", () => {
     const files = execFileSync("git", ["grep", "-l", "-F", ...patterns], {
       cwd: ROOT,
       encoding: "utf8",
+      env: gitEnv,
     })
       .split("\n")
       .filter((file) => file !== "" && !NOT_A_SOURCE.test(file));
