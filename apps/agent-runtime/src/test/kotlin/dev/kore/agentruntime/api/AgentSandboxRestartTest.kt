@@ -110,6 +110,8 @@ class AgentSandboxRestartTest {
     @AfterEach
     fun stop() = github.stop(0)
 
+    private var appId = "11"
+
     private val relay =
         object : ActorChannel {
             override fun run(
@@ -151,7 +153,7 @@ class AgentSandboxRestartTest {
             substrate = AgentRuntimeSettings.Substrate(atespace = "trial-space", records = volume.toString()),
             github =
                 AgentRuntimeSettings.Github(
-                    appId = "11",
+                    appId = appId,
                     installationId = "22",
                     holdingRepository = "corekraft/holding",
                     ownerLogin = "the-owner",
@@ -303,6 +305,17 @@ class AgentSandboxRestartTest {
         assertTrue("Bearer $appToken" in bearers, "The token never went to GitHub")
         assertTrue("is taken later" in output.all, output.all)
         assertFalse(appToken in output.all + answers, "The token of the App is in a log or in an answer")
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `says at start whether the App id and the installation id are set`(output: CapturedOutput) {
+        appId = ""
+
+        serve {}
+
+        assertTrue("GitHub App id set: no" in output.all, output.all)
+        assertTrue("GitHub installation id set: yes" in output.all, output.all)
     }
 
     @Test
