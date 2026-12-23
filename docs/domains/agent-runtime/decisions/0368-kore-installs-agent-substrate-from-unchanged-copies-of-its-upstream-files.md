@@ -54,10 +54,13 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    each call of the code. Thus each worker pool is in that namespace, and the
    admission rules and the network policies close it. The upstream role could
    change each Deployment, ServiceAccount and NetworkPolicy of the cluster.
-9. Kore makes two network policies of upstream narrower. `ate-api-server` keeps
+9. Kore makes four network policies of upstream narrower. `ate-api-server` keeps
    its first upstream source and admits the pods of `agent-runtime` in place of
    each labelled namespace. `atenet-router` admits only the pods of
-   `agent-runtime`, in place of each source.
+   `agent-runtime`, in place of each source. `atenet-egress` admits only the
+   worker pods of `agent-sandbox-workers`, in place of those of each namespace.
+   `ate-system-observability` does not select the egress gateway. A new policy
+   limits where the egress gateway connects.
 10. The golden snapshots are in a store in the cluster: SeaweedFS, with one
     replica. No cloud store and no cost start with it. Its claim has the class
     `kore-standard`, and no backup covers it, because a golden build makes the
@@ -74,6 +77,22 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     Each port of the store listens only on loopback, and a forwarder lets only
     the S3 port out. If a later SeaweedFS can bind or switch off its S3 gRPC
     port, the forwarder goes.
+11. The egress gateway opens no TLS traffic and adds no credential. It passes a
+    connection on only for a name in `egress.hosts`, on port 443, over IPv4. It
+    refuses each private, loopback and link-local address that a name resolves
+    to. No identity holds the role that mints actor tokens and certificates.
+
+    Reason: a sandbox reaches only the hosts of a list in git, and no part of
+    Kore reads its traffic.
+    [The signing keys record](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+    says that the gateway never opens the traffic of the sign-in and of the
+    model.
+
+    This refines the credential path of the adoption record. That record says
+    that the gateway adds a credential outside the sandbox. The gateway of this
+    install cannot do that. A credential at the gateway needs a new record. The
+    one credential inside a sandbox stays
+    [the recorded sign-in of the owner](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
