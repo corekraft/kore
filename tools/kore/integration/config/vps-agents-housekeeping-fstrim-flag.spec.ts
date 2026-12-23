@@ -104,7 +104,8 @@ test("the kore-agent-runner play reads the flag from the prod overlay, with defa
     (candidate) => candidate.hosts === "kore-agent-runner",
   );
   assert.ok(play, "the epyc play has no kore-agent-runner play");
-  const read = String(play.vars?.[flagVariable] ?? "");
+  const read = play.vars?.[flagVariable];
+  assert.ok(typeof read === "string", "the play sets no flag read");
   assert.match(read, /environments\/prod\/environment\.yaml/);
   assert.match(
     read,
