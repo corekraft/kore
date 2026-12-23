@@ -23,6 +23,7 @@ const ENV = Object.freeze({ CREDENTIALS_DIRECTORY: "/run/credentials" });
 function harness(overrides: Partial<RunnerTokenDeps> = {}) {
   let accept: ((connection: unknown) => void) | undefined;
   const server = {
+    close: vi.fn(),
     once: vi.fn(),
     listen: vi.fn((_path: string, ready: () => void) => ready()),
   };
@@ -203,6 +204,16 @@ describe("runnerTokenCommand refusals", () => {
     expect(deps.writeError).toHaveBeenCalledWith(
       "--token-url does not start with https://. Give the https token endpoint of the realm.\n",
     );
+  });
+
+  it("stops listening when it cannot limit who connects", async () => {
+    const chmod = vi.fn(async () => Promise.reject(new Error("EPERM")));
+    const { deps, server } = harness({ chmod });
+
+    expect(await runnerTokenCommand(ARGS, deps)).toBe(1);
+
+    expect(server.close).toHaveBeenCalled();
+    expect(deps.write).not.toHaveBeenCalled();
   });
 
   it("says why it cannot listen", async () => {

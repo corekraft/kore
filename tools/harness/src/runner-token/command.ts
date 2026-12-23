@@ -134,6 +134,7 @@ export async function runnerTokenCommand(
     });
     await deps.chmod(options.socket, CALLER_MODE);
   } catch (error) {
+    server.close();
     return refuse(
       `Cannot listen for callers: ${(error as Error).message}. Fix the directory of --socket, then restart the unit.`,
     );
