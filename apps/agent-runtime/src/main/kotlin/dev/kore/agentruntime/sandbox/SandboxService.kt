@@ -330,7 +330,7 @@ class SandboxService(
 
     internal fun runEnded(id: String): Boolean = cluster.runEnded(id)
 
-    internal fun hasSignedIn(id: String): Boolean = signIns.hasSignedIn(id)
+    internal fun hasSignedIn(id: String): Boolean = mayHaveSignedIn(id)
 
     fun notices(suborg: String, canSee: (holder: String?, sandboxId: String) -> Boolean = { _, _ -> true }): List<Notice> {
         val holders = history.endedOf(suborg).associate { it.id to it.holder } +
@@ -604,7 +604,7 @@ class SandboxService(
     }
 
     private fun mayHaveSignedIn(id: String): Boolean = try {
-        val seen = signIns.hasSignedIn(id) || history.hadSignIn(id)
+        val seen = history.hadSignIn(id) || signIns.hasSignedIn(id)
         if (seen) history.sawSignIn(id)
         seen
     } catch (unknown: RuntimeException) {
