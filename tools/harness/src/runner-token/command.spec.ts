@@ -24,6 +24,7 @@ function harness(overrides: Partial<RunnerTokenDeps> = {}) {
   let accept: ((connection: unknown) => void) | undefined;
   const server = {
     close: vi.fn(),
+    off: vi.fn(),
     once: vi.fn(),
     listen: vi.fn((_path: string, ready: () => void) => ready()),
   };
@@ -140,7 +141,7 @@ describe("runnerTokenCommand after a flag change", () => {
     [
       "the flag is turned off",
       () => flag(false),
-      "The flag runner-access-token is off, so this program gives no token.",
+      "The flag runner-access-token is off, so this program gives no token. Turn it on in the local overlay under --flags-root after owner-main approves the access, then ask again.",
     ],
     [
       "the flag cannot be read",
@@ -214,6 +215,16 @@ describe("runnerTokenCommand refusals", () => {
 
     expect(server.close).toHaveBeenCalled();
     expect(deps.write).not.toHaveBeenCalled();
+  });
+
+  it("does not swallow a server error that comes after the start", async () => {
+    const { deps, server } = harness();
+
+    await runnerTokenCommand(ARGS, deps);
+
+    const [event, whileStarting] = server.once.mock.calls[0]!;
+    expect(event).toBe("error");
+    expect(server.off).toHaveBeenCalledWith("error", whileStarting);
   });
 
   it("says why it cannot listen", async () => {

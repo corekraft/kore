@@ -37,7 +37,7 @@ async function answerFor(
   try {
     if (!(await flagOn(deps, options.flagsRoot))) {
       return {
-        error: `The flag ${FLAG} is off, so this program gives no token.`,
+        error: `The flag ${FLAG} is off, so this program gives no token. Turn it on in the local overlay under --flags-root after owner-main approves the access, then ask again.`,
       };
     }
   } catch (error) {
@@ -130,7 +130,10 @@ export async function runnerTokenCommand(
     await deps.fs.remove(options.socket);
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(options.socket, () => resolve());
+      server.listen(options.socket, () => {
+        server.off("error", reject);
+        resolve();
+      });
     });
     await deps.chmod(options.socket, CALLER_MODE);
   } catch (error) {

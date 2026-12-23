@@ -47,7 +47,18 @@ Permit one client secret on kore-agent-runner.
 - The unit gives a caller only the access token, through a local socket. It
   never gives the client secret.
 - The program of the unit is off by default. The flag `runner-access-token`
-  controls it.
+  controls it. The flag is not a security limit, because a session can write the
+  file that holds it.
+- The unit runs as its own user. No session runs as that user. systemd gives the
+  credential to the user of the unit.
+- Only root can write the program of the unit and its runtime. The build writes
+  the program into a checkout that sessions can write, so the unit does not run
+  it from there.
+- The unit sets `UMask`, or keeps the socket in a closed directory. The program
+  sets the mode of the socket only after it starts to listen.
+
+The unit does not exist yet. The change of the host must make each of these
+points true before a person enters the value.
 
 ### Who can read it
 
@@ -68,6 +79,9 @@ writes the encrypted credential.
 2. The person enters the same value on the host again.
 3. The person restarts the unit.
 4. Check that Keycloak refuses the old value.
+
+The Secrets API has no route for step 1 now. Until it has one, a leak has one
+answer: Revoke.
 
 ### Revoke
 
