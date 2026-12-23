@@ -32,7 +32,7 @@ class CredentialProvider(
 ) {
     init {
         require(NAME_FORM.matches(atespace)) {
-            "The atespace \"$atespace\" is not a valid name. Set the atespace to the name of this Agent Substrate install, with lowercase letters, digits and hyphens."
+            "The atespace \"$atespace\" is not a valid name. Set ${ProviderSettings.ATESPACE} to the name of this Agent Substrate install, with lowercase letters, digits and hyphens."
         }
     }
 

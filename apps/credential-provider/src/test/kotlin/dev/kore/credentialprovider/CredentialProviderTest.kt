@@ -332,9 +332,11 @@ class CredentialProviderTest {
     }
 
     @Test
-    fun `refuses to start with an atespace that is not a valid name`() {
-        assertThrows(IllegalArgumentException::class.java) {
+    fun `refuses to start with an atespace that is not a valid name, and names the setting`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
             CredentialProvider(FakeGrants(), FakeStore(), "Bad_Space", Clock.systemUTC()) {}
         }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.ATESPACE), failure.message)
     }
 }
