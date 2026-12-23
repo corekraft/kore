@@ -214,8 +214,8 @@ new key. The next sweep deletes that agent sandbox.
 
 The record
 [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
-refines this section. It names the ends with no archive. Only a command counts as
-work until the service sees a model call.
+refines this section. It names the ends with no archive. A command and an opening
+of a terminal count as work until the service sees a model call.
 
 No sign-out can run at these two ends, and rule 5 does not apply to them.
 
