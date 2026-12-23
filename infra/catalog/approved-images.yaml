@@ -3,6 +3,18 @@
   "images":
     [
       {
+        "image": "ghcr.io/agent-substrate/substrate/podcertcontroller:v1.1.0@sha256:01871f613942b12b8a91a5887b10f00fa04e2c2dbefdc0a280458523b81d9573",
+        "name": "substrate-podcertcontroller",
+        "component": "kore-agent-substrate-signer",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "crane digest ghcr.io/agent-substrate/substrate/podcertcontroller:v1.1.0 resolves to this index digest. cosign verify finds no signature, so this is recorded unsigned.",
+            "checked": "2026-12-23",
+            "provenance": { "signed": false }
+          }
+      },
+      {
         "image": "quay.io/jetstack/cert-manager-controller:v1.21.3@sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc",
         "name": "cert-manager-controller",
         "component": "cert-manager",
