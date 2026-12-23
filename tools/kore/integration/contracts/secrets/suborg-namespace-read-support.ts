@@ -36,7 +36,13 @@ export const ownSuborgReadRule: ReadRule = ({ namespace, path }) => {
   return segments[0] === namespace;
 };
 
+const previewSuffix = "--preview";
+
 const refusal = ({ namespace, path }: NamespaceReadRequest) => {
+  if (namespace.endsWith(previewSuffix)) {
+    const suborg = namespace.slice(0, -previewSuffix.length);
+    return `Preview namespace \`${namespace}\` reads no suborg key until a decision admits it. Key \`${path}\` is refused. Run the read from the suborg's namespace \`${suborg}\`, which reads the keys under \`${suborg}/\`.`;
+  }
   const suborg = namespace;
   return `Namespace \`${namespace}\` reads only the keys under \`${suborg}/\`. Key \`${path}\` is outside that path. Read a key under \`${suborg}/<service>/<name>\`.`;
 };

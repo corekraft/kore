@@ -45,7 +45,17 @@ test("a preview namespace refuses a key of another suborg, in both directions, a
   });
   expect(acmePreviewReadsGlobex.status).toBe(403);
   expect(globexPreviewReadsAcme.status).toBe(403);
-  expect(acmePreviewReadsAcme.status).toBe(403);
+  expect(acmePreviewReadsAcme).toMatchObject({
+    status: 403,
+    error: expect.stringContaining(
+      "reads no suborg key until a decision admits it",
+    ),
+  });
+  expect(acmePreviewReadsAcme).toMatchObject({
+    error: expect.stringContaining(
+      "Run the read from the suborg's namespace `acme`",
+    ),
+  });
 });
 
 test("a namespace refuses a key of a suborg whose name only starts with its own", async () => {
