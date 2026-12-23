@@ -8,3 +8,4 @@ resources:
   limits: { cpu: 500m, memory: 512Mi }
 sandboxNetwork: { enabled: false }
 egressAllow: []
+callerTokens: { issuer: "", jwkSetUri: "" }

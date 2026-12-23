@@ -26,6 +26,10 @@ spec:
         app.kubernetes.io/part-of: agent-runtime
         platform.kore.dev/service-account: agent-runtime
         istio.io/dataplane-mode: ambient
+      {{- if kindIs "map" .Values.flags }}
+      annotations:
+        checksum/flags: {{ toJson .Values.flags | sha256sum }}
+      {{- end }}
     spec:
       serviceAccountName: agent-runtime
       automountServiceAccountToken: true
@@ -37,6 +41,18 @@ spec:
           env:
             - name: AGENT_RUNTIME_API_ENABLED
               value: "false"
+            {{- if kindIs "map" .Values.flags }}
+            - name: AGENTRUNTIME_FLAGSFILE
+              value: /etc/agent-runtime/flags/flags.json
+            {{- end }}
+            {{- with .Values.callerTokens.issuer }}
+            - name: AGENTRUNTIME_CALLERTOKENS_ISSUER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.callerTokens.jwkSetUri }}
+            - name: AGENTRUNTIME_CALLERTOKENS_JWKSETURI
+              value: {{ . | quote }}
+            {{- end }}
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 10
@@ -46,7 +62,11 @@ spec:
             initialDelaySeconds: 5
             periodSeconds: 5
           resources: {{ toYaml .Values.resources | nindent 12 }}
-          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if kindIs "map" .Values.flags }}
+            - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -54,7 +74,22 @@ spec:
             runAsUser: 1000
             runAsGroup: 1000
             capabilities: {drop: [ALL]}
-      volumes: [{name: tmp, emptyDir: {}}]
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        {{- if kindIs "map" .Values.flags }}
+        - name: flags
+          configMap:
+            name: agent-runtime-flags
+        {{- end }}
+{{- if kindIs "map" .Values.flags }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-runtime-flags
+data:
+  flags.json: {{ dict "flags" .Values.flags | toJson | quote }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
