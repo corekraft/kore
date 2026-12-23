@@ -63,7 +63,7 @@ class AppTokenTest {
     private fun refusal() = assertThrows(AppKeyMissing::class.java) { token.mint() }.message!!
 
     private val named =
-        "the Secret agent-runtime-github-app in namespace agent-runtime, data key private-key.pem"
+        "the Secret agent-runtime-github-app in the namespace of the service, data key private-key.pem"
 
     @Test
     fun `refuses a call with no key, names the missing Secret and asks GitHub nothing`() {
