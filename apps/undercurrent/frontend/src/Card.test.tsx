@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
-import type { Plan, Service, ServiceKind, SnapshotSource } from './verdict';
+import type { Idea, IdeaStage, Plan, Service, ServiceKind, SnapshotSource } from './verdict';
 import type { ActivationStage } from './api';
 import { Card } from './Card';
 import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
@@ -28,6 +28,8 @@ function renderCard(
   kind: ServiceKind = 'ok',
   pageGrey = false,
   activation?: ActivationStage[],
+  uptimeStrip = false,
+  glanceStages = false,
 ): HTMLElement {
   render(
     <Card
@@ -39,6 +41,8 @@ function renderCard(
       kind={kind}
       pageGrey={pageGrey}
       activation={activation}
+      uptimeStrip={uptimeStrip}
+      glanceStages={glanceStages}
     />,
   );
   return must(document.querySelector<HTMLElement>('article.cockpit-card'), 'article');
@@ -125,6 +129,11 @@ test('a card shows one idea row for each idea, with its age and its stage and st
   expect([...first.querySelectorAll('.chip')].map((chip) => chip.textContent)).toStrictEqual(['outcome', 'worked']);
 });
 
+test('a card with the glance stages flag off shows no stage dots on its ideas', () => {
+  const card = renderCard(allWellService());
+  expect(card.querySelectorAll('.idea-dot')).toHaveLength(0);
+});
+
 test('a blocked idea shows a blocked chip with its hours, and a money ask shows a money chip', () => {
   const source = allWellService();
   const idea = must(source.ideas[0], 'idea');
@@ -135,6 +144,76 @@ test('a blocked idea shows a blocked chip with its hours, and a money ask shows 
   const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
   expect(chips).toContain('blocked 5 h');
   expect(chips).toContain('money ask');
+  expect(card.querySelector('[data-glance]')).toBeNull();
+});
+
+test('an idea whose stage and state are the same word shows that word once', () => {
+  const source = allWellService();
+  const idea = must(source.ideas[1], 'building idea');
+  const card = renderCard({ ...source, ideas: [idea] });
+  const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
+  expect(chips).toStrictEqual(['building']);
+  expect(card.querySelector('.ideas li .chip')?.getAttribute('data-idea-state')).toBe('building');
+});
+
+function renderGlance(service: Service): HTMLElement {
+  return renderCard(service, undefined, 'file', 'ok', false, undefined, false, true);
+}
+
+function ideaRow(card: HTMLElement): HTMLElement {
+  return must(card.querySelector<HTMLElement>('.ideas li'), 'idea row');
+}
+
+function litStages(row: HTMLElement): string[] {
+  return [...row.querySelectorAll<HTMLElement>('.idea-dot')]
+    .filter((dot) => dot.dataset.lit === 'true')
+    .map((dot) => dot.title);
+}
+
+function ideaWith(overrides: Partial<Idea>): Service {
+  const source = allWellService();
+  return { ...source, ideas: [{ ...must(source.ideas[0], 'idea'), ...overrides }] };
+}
+
+test('an idea shows five stage dots in order, named Refine, Approved, Building, Merged and Outcome', () => {
+  const dots = ideaRow(renderGlance(ideaWith({ stage: 'refine' }))).querySelectorAll<HTMLElement>('.idea-dot');
+  expect([...dots].map((dot) => dot.title)).toStrictEqual(['Refine', 'Approved', 'Building', 'Merged', 'Outcome']);
+});
+
+test.each<[IdeaStage, string[]]>([
+  ['refine', ['Refine']],
+  ['approved', ['Refine', 'Approved']],
+  ['building', ['Refine', 'Approved', 'Building']],
+  ['merged', ['Refine', 'Approved', 'Building', 'Merged']],
+  ['outcome', ['Refine', 'Approved', 'Building', 'Merged', 'Outcome']],
+])('an idea at the stage %s lights the dots up to that stage', (stage, lit) => {
+  expect(litStages(ideaRow(renderGlance(ideaWith({ stage }))))).toStrictEqual(lit);
+});
+
+test('a merged idea whose state is merged-unproven never reads as done', () => {
+  const row = ideaRow(renderGlance(ideaWith({ stage: 'merged', state: 'merged-unproven' })));
+  expect(row.textContent).not.toContain('done');
+  expect([...row.querySelectorAll('.chip')].map((chip) => chip.textContent)).toStrictEqual(['merged-unproven']);
+  expect(litStages(row)).toStrictEqual(['Refine', 'Approved', 'Building', 'Merged']);
+});
+
+test('a blocked idea reads Blocked with its cause and its age in hours', () => {
+  const card = renderGlance(ideaWith({ blocked: { cause: 'approval', sinceHours: 5 } }));
+  const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
+  expect(chips).toContain('Blocked: approval, 5 h');
+  expect(card.querySelector('.ideas li [data-glance="blocked"]')?.textContent).toBe('Blocked: approval, 5 h');
+});
+
+test('Needs your money OK shows only when the idea is a money ask', () => {
+  const askCard = renderGlance(ideaWith({ moneyAsk: true }));
+  expect([...askCard.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent)).toContain('Needs your money OK');
+  cleanup();
+  const waitCard = renderGlance(
+    ideaWith({ moneyAsk: false, blocked: { cause: 'waiting for the write route', sinceHours: 5 } }),
+  );
+  const chips = [...waitCard.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
+  expect(chips).not.toContain('Needs your money OK');
+  expect(waitCard.textContent).not.toContain('Needs your money OK');
 });
 
 test('a card shows each feature with one chip for each environment, and its own age', () => {
@@ -201,6 +280,52 @@ test('a strip day with null minutes is drawn as not measured, never as down, and
 test('the strip of a service with no downtime says so', () => {
   const row = uptimeRow(renderCard(allWellService()), 'kore-nonprod');
   expect(row.querySelector('.strip')?.getAttribute('aria-label')).toBe('Last 14 days: no downtime');
+});
+
+function renderUptimeStrip(service: Service): HTMLElement {
+  return renderCard(service, undefined, 'file', 'ok', false, undefined, true);
+}
+
+function unknownUptime(lastRecord: string | null): Service {
+  const source = allWellService();
+  const reading = must(source.uptime['kore-prod'], 'prod reading');
+  return { ...source, uptime: { 'kore-prod': { ...reading, state: 'unknown', lastRecord, worstDay: null, deploys: null } } };
+}
+
+test('with the uptime strip flag on, the worst day reads as a caption with its minutes and its date', () => {
+  const row = uptimeRow(renderUptimeStrip(allWellService()), 'kore-prod');
+  expect([...row.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual([
+    'worst day: 3 down min on 2026-12-10',
+    '2 deploys',
+  ]);
+});
+
+test('a past down minute never makes the uptime chip read down', () => {
+  const source = allWellService();
+  const reading = must(source.uptime['kore-prod'], 'prod reading');
+  const up = { ...reading, state: 'up' as const, strip: [{ date: '2026-12-10', upMinutes: 1437, downMinutes: 3 }] };
+  const row = uptimeRow(renderUptimeStrip({ ...source, uptime: { 'kore-prod': up } }), 'kore-prod');
+  expect(row.querySelector('.chip[data-state]')?.textContent).toBe('up');
+});
+
+test('with the uptime strip flag on, an unknown uptime reading shows the time of its last record', () => {
+  const row = uptimeRow(renderUptimeStrip(unknownUptime('2026-12-16T08:40:00Z')), 'kore-prod');
+  expect([...row.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual([
+    'last record 2026-12-16T08:40:00Z',
+  ]);
+});
+
+test('with the uptime strip flag on, an unknown uptime reading with no record says so', () => {
+  const row = uptimeRow(renderUptimeStrip(unknownUptime(null)), 'kore-prod');
+  expect([...row.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual(['no record reported']);
+});
+
+test('with the uptime strip flag off, the worst day keeps its short caption and an unknown reading shows no last record', () => {
+  const worst = uptimeRow(renderCard(allWellService()), 'kore-prod');
+  expect([...worst.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual(['worst 12-10: 3 min', '2 deploys']);
+  cleanup();
+  const unknown = uptimeRow(renderCard(unknownUptime('2026-12-16T08:40:00Z')), 'kore-prod');
+  expect([...unknown.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual([]);
 });
 
 test('an uptime reading shows its worst day and its deploys as chips, when it has them', () => {
@@ -276,15 +401,6 @@ test('a service with nothing reported says no data, and a service with stale dat
   expect(renderCard(emptyService(), undefined, 'file', 'stale').querySelector('.card-state')?.textContent).toBe('no data');
   cleanup();
   expect(renderCard(allWellService(), undefined, 'file', 'stale').querySelector('.card-state')?.textContent).toBe('stale data');
-});
-
-test('an idea whose stage and state are the same word shows that word once', () => {
-  const source = allWellService();
-  const idea = must(source.ideas[1], 'building idea');
-  const card = renderCard({ ...source, ideas: [idea] });
-  const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
-  expect(chips).toStrictEqual(['building']);
-  expect(card.querySelector('.ideas li .chip')?.getAttribute('data-idea-state')).toBe('building');
 });
 
 test('a card with no ideas, features or uptime shows one quiet line and no empty heading', () => {
