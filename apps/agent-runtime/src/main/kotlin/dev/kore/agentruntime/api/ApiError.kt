@@ -15,6 +15,7 @@ import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
+import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.RequestKeyRefused
 import dev.kore.agentruntime.sandbox.TerminalsFull
 import jakarta.servlet.http.HttpServletRequest
@@ -117,6 +118,18 @@ class ApiErrors {
     @ExceptionHandler
     fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
+
+    @ExceptionHandler
+    fun personNotAllowed(error: PersonNotAllowed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "PERSON_NOT_ALLOWED", error, emptyMap())
+
+    @ExceptionHandler
+    fun personRefused(error: PersonRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "PERSON_REFUSED", error, emptyMap())
+
+    @ExceptionHandler
+    fun notMarkedForAPerson(error: NotMarkedForAPerson): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "SANDBOX_NOT_MARKED", error, mapOf("id" to error.id))
 
     @ExceptionHandler
     fun terminalsFull(error: TerminalsFull): ResponseEntity<ApiError> =

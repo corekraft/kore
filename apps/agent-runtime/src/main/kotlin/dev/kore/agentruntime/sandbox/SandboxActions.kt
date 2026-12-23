@@ -44,6 +44,11 @@ class SandboxActionUnavailable(
     message: String = "blocked: this cluster cannot suspend or resume an agent sandbox; stop the agent sandbox instead",
 ) : RuntimeException(message)
 
+class NotMarkedForAPerson(val id: String) : RuntimeException(
+    "The agent sandbox $id is not marked for sign-in, so a person has no right in it. " +
+        "Send the id of a marked agent sandbox.",
+)
+
 class SandboxMarked(val id: String) : RuntimeException(
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
         "terminal in it; start an agent sandbox without signIn to run commands, or get, list or stop this one",
