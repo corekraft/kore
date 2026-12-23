@@ -117,7 +117,7 @@ describe("preflightGaps", () => {
       readerAccounts: [suborgNamespace("proof-one")],
     });
     expect(gaps).toHaveLength(1);
-    expect(gaps[0]).toMatch(/suborg-reader/);
+    expect(gaps[0]).toMatch(/kore-secret-reader/);
     expect(gaps[0]).toMatch(/#1595/);
     expect(gaps[0]).toContain(suborgNamespace("proof-two"));
   });
@@ -228,7 +228,7 @@ describe("auditDeviceFound", () => {
 });
 
 describe("names", () => {
-  it("names a suborg's namespace <name>, where its suborg-reader sits", () => {
+  it("names a suborg's namespace <name>, where its kore-secret-reader sits", () => {
     expect(suborgNamespace("proof-one")).toBe("proof-one");
   });
 

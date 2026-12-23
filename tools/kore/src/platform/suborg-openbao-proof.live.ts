@@ -8,7 +8,7 @@ export const openbaoAuditFile = "/openbao/audit/audit.log";
 
 export const suborgAuthRole = "kore-suborgs";
 
-export const readerServiceAccount = "suborg-reader";
+export const readerServiceAccount = "kore-secret-reader";
 
 export const kvMount = "kore-suborgs";
 
