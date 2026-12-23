@@ -1,0 +1,119 @@
+import hashlib
+import json
+import os
+import re
+import stat
+import tempfile
+import threading
+import unittest
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import install_claude
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HOSTS = os.path.join(HERE, "..", "src", "main", "resources", "sandbox-egress-hosts.txt")
+RELEASE = b"#!/bin/sh\necho ran >> \"$MARKER\"\n"
+
+
+class Releases(BaseHTTPRequestHandler):
+    served = []
+    body = RELEASE
+
+    def log_message(self, format, *args):
+        pass
+
+    def do_GET(self):
+        self.served.append(self.path)
+        status = 200 if self.path == "/1.2.3/linux-x64/claude" else 404
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(self.body)))
+        self.end_headers()
+        self.wfile.write(self.body)
+
+
+class InstallClaudeTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.target = os.path.join(self.directory.name, "bin", "claude")
+        self.marker = os.path.join(self.directory.name, "ran")
+        os.environ["MARKER"] = self.marker
+        Releases.served = []
+        Releases.body = RELEASE
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Releases)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.pin = {"version": "1.2.3", "platform": "linux-x64", "sha256": hashlib.sha256(RELEASE).hexdigest()}
+
+    def install(self):
+        install_claude.install(self.pin, self.target, self.base)
+
+    def left_behind(self):
+        folder = os.path.dirname(self.target)
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
+    def test_installs_the_pinned_release_as_a_program_and_does_not_run_it(self):
+        self.install()
+
+        with open(self.target, "rb") as file:
+            self.assertEqual(RELEASE, file.read())
+        self.assertTrue(os.stat(self.target).st_mode & stat.S_IXUSR)
+        self.assertFalse(os.path.exists(self.marker))
+        self.assertEqual(["claude"], self.left_behind())
+
+    def test_refuses_a_download_with_a_wrong_checksum_and_leaves_no_program(self):
+        Releases.body = RELEASE + b"changed"
+
+        with self.assertRaises(install_claude.Refused) as refused:
+            self.install()
+
+        self.assertIn("is not the pinned one", str(refused.exception))
+        self.assertEqual([], self.left_behind())
+
+    def test_removes_a_program_that_is_not_the_pinned_one_when_the_download_is_refused_too(self):
+        self.install()
+        with open(self.target, "ab") as file:
+            file.write(b"changed")
+        Releases.body = b"other"
+
+        with self.assertRaises(install_claude.Refused):
+            self.install()
+
+        self.assertEqual([], self.left_behind())
+
+    def test_a_second_install_downloads_nothing(self):
+        self.install()
+        self.install()
+
+        self.assertEqual(1, len(Releases.served))
+
+    def test_says_what_the_download_host_answered(self):
+        self.pin["version"] = "9.9.9"
+
+        with self.assertRaises(install_claude.Refused) as refused:
+            self.install()
+
+        self.assertIn("404", str(refused.exception))
+        self.assertEqual([], self.left_behind())
+
+    def test_git_holds_an_exact_version_and_checksum_and_the_download_host_is_permitted(self):
+        with open(os.path.join(HERE, "claude-release.json")) as file:
+            pin = json.load(file)
+        with open(HOSTS) as file:
+            hosts = file.read().split()
+
+        self.assertRegex(pin["version"], r"^\d+\.\d+\.\d+$")
+        self.assertRegex(pin["sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual("linux-x64", pin["platform"])
+        self.assertEqual(
+            ["api.anthropic.com", "claude.ai", "downloads.claude.ai", "platform.claude.com"], sorted(hosts)
+        )
+        self.assertIn(urllib.parse.urlsplit(install_claude.RELEASES).hostname, hosts)
+        self.assertTrue(install_claude.RELEASES.startswith("https://"))
+
+
+if __name__ == "__main__":
+    unittest.main()
