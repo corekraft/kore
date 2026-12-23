@@ -37,7 +37,9 @@ private val fixes =
             "Remove each field that the layout does not name. A name that holds a path, a token, " +
                 "an email or an owner name is not shown: check each field of this object.",
         "object" to "Send a JSON object.",
-        "redaction" to "Remove the path, the token, the email, the owner name or the tailnet address.",
+        "redaction" to
+            "Remove the path, the token, the email, the owner name, the tailnet address " +
+                "or a run of 32 or more letters, digits, +, _ or = with no break.",
         "spend-null-together" to "Send spendCents and currency both null, or both set.",
     )
 

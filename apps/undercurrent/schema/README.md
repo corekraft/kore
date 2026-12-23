@@ -95,7 +95,7 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 
 ## Lane subject
 
-`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also refuses an owner name, a token shape or a tailnet address in a title, a key or a link. The schema does not refuse these in any field, so the BFF check is the stricter one. The route that takes the body is not in this layout yet.
+`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also refuses an owner name, a token shape or a tailnet address in a title, a key or a link. The schema refuses only its listed fragments (`ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/` and `@`) in `key` and `title`, and none of them in `link`. The BFF check is the stricter one. The route that takes the body is not in this layout yet.
 
 - A document is at most 16 KiB (`x-maxFileBytes`). The checker refuses an unknown field, at the root and in each request. The body must hold every field.
 - `product` is a slug of 1 to 40 characters. `observedAt` is a UTC time that ends in `Z`.

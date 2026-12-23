@@ -1,12 +1,12 @@
 ---
 status: accepted
 scope: undercurrent
-summary: The title of a lane subject request holds at most 120 characters, the one exception to the 80-character text limit of the cockpit snapshot; every other text field keeps 80.
+summary: The title of a lane subject request holds at most 120 characters, the one exception to the 80-character text limit of the cockpit snapshot; every other text field keeps its limit.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0357: A lane subject request title holds 120 characters, and every other snapshot text keeps 80
+# ADR 0357: A lane subject request title holds 120 characters, and every other snapshot text keeps its limit
 
 Source: [Undercurrent Cockpit Plan, snapshot contract with plans and records](../../../../infra/plans/24-undercurrent-cockpit.md#step-1-snapshot-contract-with-plans-and-records)
 
