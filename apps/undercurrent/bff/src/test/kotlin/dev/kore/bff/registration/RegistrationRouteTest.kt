@@ -11,6 +11,7 @@ import com.nimbusds.jwt.SignedJWT
 import dev.kore.bff.cockpit.AppendResult
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.time.Duration
 import java.time.Instant
@@ -103,7 +104,7 @@ class RegistrationRouteTest :
                 appender.received.size shouldBe 0
             }
 
-            it("answers 422 for an email, an address or a token in a report, naming the pointer") {
+            it("answers 422 for an email, an address or a token in a report, naming each pointer") {
                 val appender = RecordingAppender()
                 val report =
                     VALID_REPORT.replace(
@@ -112,17 +113,23 @@ class RegistrationRouteTest :
                     )
                 val answer = routeWith(appender).answer(true, validBearer(), bytes(report))
                 answer.status shouldBe 422
+                answer.json shouldContain "\"pointer\":\"/title\",\"rule\":\"no-secret-in-report\""
                 answer.json shouldNotContain "ghp_leaked"
                 answer.json shouldNotContain "a@b.co"
                 answer.json shouldNotContain "100.64.1.2"
                 appender.received.size shouldBe 0
             }
 
-            it("answers 413 for a body over 16 KiB") {
+            it("answers 422 with the rule for a body over 16 KiB, and stores nothing") {
                 val appender = RecordingAppender()
                 val padded = "x".repeat(16 * 1024 + 1)
                 val answer = routeWith(appender).answer(true, validBearer(), bytes(padded))
-                answer shouldBe RegistrationAnswer(413)
+                answer shouldBe
+                    RegistrationAnswer(
+                        422,
+                        """{"refusals":[{"pointer":"","rule":"report-at-most-16-kib"}]}""",
+                    )
+                appender.received.size shouldBe 0
             }
         }
     })
