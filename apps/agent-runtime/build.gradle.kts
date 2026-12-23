@@ -18,6 +18,16 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
+    implementation("dev.openfeature:sdk") {
+        version {
+            strictly("1.23.0")
+        }
+    }
+    implementation("dev.openfeature.contrib.providers:ofrep") {
+        version {
+            strictly("0.0.2")
+        }
+    }
     testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
 }
 
