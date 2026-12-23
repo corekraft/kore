@@ -7,23 +7,22 @@ import { namespacedCheck } from "./readiness-namespaced.js";
 vi.mock("./probe.js");
 vi.mock("./readiness-existence.js");
 
-type Run = Runner["run"];
-
 const ENTRY = "workers:deployment/pool";
 const IN_WORKERS = ["--context", "k3d-kore-local", "--namespace", "workers"];
 
 function checkFor(entry: string, failure?: Error) {
-  const run = vi.fn<Run>(async () => {
+  const run = vi.fn(async () => {
     if (failure) {
       throw failure;
     }
-    return { stdout: "", stderr: "", code: 0 };
   });
+  const checkWithBase = vi.fn(() => ({ condition: "the plain rule", run }));
   const context = {
     repository: { environment: { kubeContext: "k3d-kore-local" } },
-    runner: { run },
+    runner: {} as Runner,
+    checkWithBase,
   };
-  return { run, check: namespacedCheck(context, entry) };
+  return { run, checkWithBase, check: namespacedCheck(context, entry) };
 }
 
 beforeEach(() => {
@@ -41,25 +40,20 @@ test("leaves an entry that names no namespace to the other checks", () => {
   expect(checkFor("deployment/pool").check).toBeUndefined();
 });
 
-test("waits for the rollout of the Deployment in the namespace that the entry names", async () => {
-  const { check, run } = checkFor(ENTRY);
+test("checks the Deployment with the rule of a plain entry, in the namespace that the entry names", async () => {
+  const { check, run, checkWithBase } = checkFor(ENTRY);
 
   await check!.run("5m");
 
-  expect(run.mock.calls).toEqual([
-    [
-      "kubectl",
-      [...IN_WORKERS, "rollout", "status", "deployment/pool", "--timeout=5m"],
-      { capture: false },
-    ],
-  ]);
+  expect(checkWithBase).toHaveBeenCalledWith(IN_WORKERS, "deployment/pool");
+  expect(run).toHaveBeenCalledWith("5m");
 });
 
 test("first waits until the Deployment exists, because a controller makes it", () => {
   const { check } = checkFor(ENTRY);
 
   expect(check!.condition).toBe(
-    "exists and rollout complete in namespace workers",
+    "exists and the plain rule in namespace workers",
   );
   expect(afterExists).toHaveBeenCalledWith(
     expect.objectContaining({ base: IN_WORKERS }),
@@ -68,10 +62,34 @@ test("first waits until the Deployment exists, because a controller makes it", (
   );
 });
 
-test("a failure keeps the kubectl message and gives the command that shows the cause", async () => {
+test("a failure keeps its message and gives the command that shows the cause", async () => {
   const { check } = checkFor(ENTRY, new Error("timed out waiting"));
 
   await expect(check!.run("5m")).rejects.toThrow(
     "timed out waiting. Run `kubectl --context k3d-kore-local --namespace workers describe deployment/pool` to see the cause.",
+  );
+});
+
+test("a Deployment with no available replica names the brake and the command that shows the pool", async () => {
+  const { check } = checkFor(
+    ENTRY,
+    new Error("deployment/pool has no available replicas (scaled to zero)"),
+  );
+
+  await expect(check!.run("5m")).rejects.toThrow(
+    "If it is at 0 replicas, its worker pool is at 0, and the brake may hold the pool there. Run `kubectl --context k3d-kore-local --namespace workers get workerpools.ate.dev` to see the replicas.",
+  );
+});
+
+test("a Deployment that no controller made is named as such, with the command that shows why", async () => {
+  const { check } = checkFor(
+    ENTRY,
+    new Error(
+      'Error from server (NotFound): deployments.apps "pool" not found',
+    ),
+  );
+
+  await expect(check!.run("5m")).rejects.toThrow(
+    '"pool" not found. No controller made deployment/pool in namespace workers. Run `kubectl --context k3d-kore-local --namespace workers get events` and read the log of the controller that makes it.',
   );
 });
