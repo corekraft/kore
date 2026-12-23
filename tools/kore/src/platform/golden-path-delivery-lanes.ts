@@ -1,11 +1,15 @@
 import { access } from "node:fs/promises";
-import type { Repository } from "../config/index.js";
+import {
+  committedEnvironment,
+  servicesDirectory,
+  type Repository,
+} from "../config/index.js";
 
 const lanesRecord = "infra/services/lanes.yaml";
 
-async function lanesRecordExists(root: string): Promise<boolean> {
+async function fileExists(path: string): Promise<boolean> {
   try {
-    await access(`${root}/${lanesRecord}`);
+    await access(path);
     return true;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -21,7 +25,11 @@ export async function lanesDeliveryValues(
   if (repository.environment.features?.["lanes-delivery"] === true) {
     return {};
   }
-  return (await lanesRecordExists(repository.root))
-    ? { heldServices: ["lanes"] }
-    : {};
+  const suborgRecord = `${servicesDirectory(committedEnvironment(repository.environment))}/lanes.json`;
+  for (const record of [lanesRecord, suborgRecord]) {
+    if (await fileExists(`${repository.root}/${record}`)) {
+      return { heldServices: ["lanes"] };
+    }
+  }
+  return {};
 }

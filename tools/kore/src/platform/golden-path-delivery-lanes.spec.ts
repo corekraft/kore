@@ -5,6 +5,9 @@ import { lanesDeliveryValues } from "./golden-path-delivery-lanes.js";
 
 vi.mock("node:fs/promises");
 
+const yamlRecord = "/repo/infra/services/lanes.yaml";
+const suborgRecord = "/repo/infra/environments/nonprod/services/lanes.json";
+
 function repositoryIn(name: string, features: Record<string, boolean>) {
   return {
     root: "/repo",
@@ -12,12 +15,12 @@ function repositoryIn(name: string, features: Record<string, boolean>) {
   } as unknown as Repository;
 }
 
-function recordExists(exists: boolean) {
+function recordsPresent(present: string[]) {
   vi.mocked(access).mockImplementation((async (path: string) => {
-    if (path !== "/repo/infra/services/lanes.yaml") {
+    if (path !== yamlRecord && path !== suborgRecord) {
       throw new Error(`unexpected access of ${path}`);
     }
-    if (!exists) {
+    if (!present.includes(path)) {
       throw Object.assign(new Error("missing"), { code: "ENOENT" });
     }
   }) as unknown as typeof access);
@@ -25,7 +28,7 @@ function recordExists(exists: boolean) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  recordExists(true);
+  recordsPresent([yamlRecord]);
 });
 
 test("holds back the lanes record while lanes-delivery is off and the record exists", async () => {
@@ -40,6 +43,14 @@ test("holds back the lanes record while lanes-delivery is absent and the record 
   expect(values).toEqual({ heldServices: ["lanes"] });
 });
 
+test("holds back the lanes record while lanes-delivery is off and only the environment's lanes.json exists, so suborg tenancy holds it too", async () => {
+  recordsPresent([suborgRecord]);
+  const values = await lanesDeliveryValues(
+    repositoryIn("nonprod", { "lanes-delivery": false }),
+  );
+  expect(values).toEqual({ heldServices: ["lanes"] });
+});
+
 test("holds nothing while lanes-delivery is on, so the sync selects the lanes record", async () => {
   const values = await lanesDeliveryValues(
     repositoryIn("nonprod", { "lanes-delivery": true }),
@@ -49,7 +60,7 @@ test("holds nothing while lanes-delivery is on, so the sync selects the lanes re
 });
 
 test("holds nothing while lanes-delivery is off and no lanes record exists, so the render stays the same as main", async () => {
-  recordExists(false);
+  recordsPresent([]);
   const values = await lanesDeliveryValues(
     repositoryIn("nonprod", { "lanes-delivery": false }),
   );

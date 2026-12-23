@@ -167,6 +167,42 @@ test("with undercurrent-delivery on, the observability chart keeps the undercurr
   ]);
 });
 
+function withLanesFlag(on: boolean, names: string[]): Repository {
+  const repo = withUndercurrentFlag(true, names);
+  return {
+    ...repo,
+    environment: {
+      ...repo.environment,
+      features: { "undercurrent-delivery": true, "lanes-delivery": on },
+    },
+  };
+}
+
+test("with lanes-delivery off, the dashboard, the probe target and the probe alert get no lanes record, so the held Service record gets none of them", () => {
+  markers();
+  const repo = withLanesFlag(false, ["checkout", "lanes"]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout"]],
+  ]);
+  const checkout = { name: "checkout", organization: "platform" };
+  expect(vi.mocked(probeTargetHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout]],
+  ]);
+  expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [checkout]],
+  ]);
+});
+
+test("with lanes-delivery on, the lanes record keeps its dashboard and its probe target", () => {
+  markers();
+  const repo = withLanesFlag(true, ["checkout", "lanes"]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout", "lanes"]],
+  ]);
+});
+
 function withServices(environment: string, records: ServiceRecord[]) {
   const repo = withUndercurrentFlag(true, []);
   return {

@@ -73,3 +73,34 @@ test("without heldServices, the records Application still holds back only underc
   expect(rendered).toContain('      exclude: "undercurrent.yaml"');
   expect(rendered).not.toContain("lanes");
 });
+
+test("with heldServices and suborgTenancy on, the records Application holds back lanes.json next to the release files and undercurrent.json", async () => {
+  const rendered = await delivery(
+    ...heldLanes,
+    ...recordsOn,
+    "--set",
+    "suborgTenancy=true",
+  );
+  expect(rendered).toContain(
+    '      exclude: "{*.release.json,lanes.json,undercurrent.json}"',
+  );
+});
+
+test("with heldServices, suborgTenancy and undercurrent-delivery on, the records Application holds back lanes.json next to the release files", async () => {
+  const rendered = await delivery(
+    ...heldLanes,
+    ...recordsOn,
+    "--set",
+    "suborgTenancy=true",
+    "--set",
+    "undercurrentDelivery=true",
+  );
+  expect(rendered).toContain('      exclude: "{*.release.json,lanes.json}"');
+});
+
+test("with suborgTenancy on and nothing held, the records Application keeps its release and undercurrent excludes, so the render is unchanged", async () => {
+  const rendered = await delivery(...recordsOn, "--set", "suborgTenancy=true");
+  expect(rendered).toContain(
+    '      exclude: "{*.release.json,undercurrent.json}"',
+  );
+});
