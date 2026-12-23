@@ -13,19 +13,22 @@ On a pass it writes one line to `--out` for each image: the name and the sha256 
 ## What it reads
 
 - Each layer of the image file, also a file that a later layer deletes.
-- Each environment value and each label of the image, and the rest of the configuration: the command and the history.
+- Each environment value and each label of the image, with its name, and the rest of the configuration: the command and the history.
+- Each member of the image file that the manifest does not name, and the names of all its members.
 - The content of each archive and packed stream: `zip`, `jar`, `tar`, `ar`, `gzip`, `xz`, `lzma`, `bzip2` and `zlib`.
 - The names and link targets of each `tar` archive.
 
 It gives TruffleHog the printable text of each file, also the text that a file holds as UTF-16. So TruffleHog skips no file by its type. A `trufflehog:ignore` comment in a file does not turn a finding off.
 
-It stops when it cannot read a file: an archive that is broken, cut off, locked, too large or too deep, data after the end of an archive or of a packed stream, bytes of a zip archive that no entry of its directory accounts for, a tar entry of an unknown type, a format that it cannot open (`zstd`, `7z`, `rar`, `lz4`, `lzip`, `lzop`, `compress`, `cab`, `squashfs`, `cpio`, `rpm`), or a skip that TruffleHog logs.
+It stops when it cannot read a file: an archive that is broken, cut off, locked, too large or too deep, data after the end of an archive or of a packed stream, bytes of a zip archive that no entry of its directory accounts for, a tar entry of an unknown type, two members of the image file with one name, a key that stands twice in the manifest or the configuration, a format that it cannot open (`zstd`, `7z`, `rar`, `lz4`, `lzip`, `lzop`, `compress`, `cab`, `squashfs`, `cpio`, `rpm`, `xar`, framed `snappy`, a git pack file), or a skip that TruffleHog logs.
 
 ## What it cannot find
 
 - A secret with no known form, for example a password that a person chose.
 - A secret that the image holds encrypted, or in an encoding that TruffleHog does not decode.
-- A secret in a packed stream that has no marker at its start, such as `brotli`.
+- A secret in a packed stream that has no marker at its start, such as `brotli`. A web asset that Brotli packed passes.
+- A secret in a packed stream in the middle of a file of an unknown type.
+- A secret in a compressed entry of a Java image file, such as `lib/modules` made with compression.
 - A key in a binary form, such as DER.
 
 ## A false finding
