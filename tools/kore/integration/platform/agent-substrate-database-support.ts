@@ -141,17 +141,7 @@ export async function startDatabase(
     ...server.args!,
   ]);
   await postStart(id, server);
-  const setUpTheServerThatStays = await run("docker", [
-    "exec",
-    `${id}-postgres`,
-    "nc",
-    "-z",
-    "127.0.0.1",
-    "5432",
-  ]).then(
-    () => true,
-    () => false,
-  );
+  const setUpTheServerThatStays = await serverIsOpen(id);
   const [program, ...rest] = reloader.command!;
   await run("docker", [
     "run",
@@ -173,6 +163,21 @@ export async function startDatabase(
   ]);
   const ip = stdout.trim();
   return { id, dir, ip, setUpTheServerThatStays, server, reloader };
+}
+
+export async function serverIsOpen(id: string): Promise<boolean> {
+  const { stdout } = await run("docker", [
+    "exec",
+    `${id}-postgres`,
+    "sh",
+    "-c",
+    "nc -z 127.0.0.1 5432; echo $?",
+  ]);
+  const status = stdout.trim();
+  if (status === "0" || status === "1") return status === "0";
+  throw new Error(
+    `nc in ${id}-postgres ended with status ${status}, so the port was not asked. Run \`docker logs ${id}-postgres\` to see the server.`,
+  );
 }
 
 export async function postStart(id: string, server: Container) {
@@ -208,8 +213,10 @@ export async function query(
     sql,
   ]).then(
     ({ stdout }) => stdout.trim(),
-    (error: { stderr: string }) =>
-      /(FATAL|ERROR): +(.*)/.exec(error.stderr)?.[2] ?? error.stderr,
+    (error: { code?: unknown; stderr: string }) => {
+      if (error.code !== 1 && error.code !== 2) throw error;
+      return /(FATAL|ERROR): +(.*)/.exec(error.stderr)?.[2] ?? error.stderr;
+    },
   );
 }
 
