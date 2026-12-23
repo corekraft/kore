@@ -96,6 +96,27 @@ describe.each(CALLERS)("permissionProblems: the triggers of %s", (file) => {
   });
 });
 
+const PUSH_KEY = (file: string, key: string) =>
+  `${file}: push has ${key}, which lets a run that is not a push to main reach the signing job; remove the ${key} key, and keep only \`branches: [main]\` under push`;
+
+describe.each(CALLERS)("permissionProblems: the push keys of %s", (file) => {
+  it.each(["tags", "tags-ignore", "branches-ignore"])(
+    "refuses a push with a %s key beside branches main, since a tag push could sign",
+    (key) => {
+      const on = `  push:\n    branches: [main]\n    ${key}: [v1]`;
+      expect(caller(file, imagesCaller({ on }))).toEqual([PUSH_KEY(file, key)]);
+    },
+  );
+
+  it.each(["paths", "paths-ignore"])(
+    "accepts a push with a %s key beside branches main",
+    (key) => {
+      const on = `  push:\n    branches: [main]\n    ${key}: [apps/x]`;
+      expect(caller(file, imagesCaller({ on }))).toEqual([]);
+    },
+  );
+});
+
 describe.each(CALLERS)("permissionProblems: the scopes of %s", (file) => {
   it.each(["id-token", "packages"])(
     "refuses %s write on a second job, naming the images job",
