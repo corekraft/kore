@@ -31,6 +31,7 @@ test("the closing-words step reads the job token and no other secret", async () 
   const steps = await releasePleaseSteps();
   const step = steps.find((s) => s.includes("release-closing-words")) ?? "";
   assert.ok(step.includes("GH_TOKEN: ${{ github.token }}"), "the job token");
+  assert.ok(step.includes('MISE_TASK_RUN_AUTO_INSTALL: "false"'), "no tool install");
   assert.ok(!step.includes("secrets."), "no other secret");
 });
 
