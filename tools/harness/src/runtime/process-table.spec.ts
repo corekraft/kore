@@ -1,39 +1,29 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { processTable } from "./process-table.js";
-import type { RunResult } from "./runner.js";
 
 const NAMES = ["KORE_ROLE", "KORE_AGENT"];
 const STATUS = "Name:\tclaude\nUmask:\t0022\nPPid:\t12\nUid:\t1001\n";
+const FIX =
+  "Remove the cause of that error, such as too many open files, then rerun the command.";
+
+const failure = (code: string) =>
+  Object.assign(new Error(`${code}: boom`), { code });
 
 function sources(
   platform: NodeJS.Platform,
   files: Record<string, string> = {},
-  answers: Record<string, string> = {},
+  code = "EACCES",
 ) {
-  const answer = (args: readonly string[]): RunResult => {
-    const stdout = answers[args.slice(0, -2).join(" ")];
-    return stdout === undefined
-      ? { code: 1, stdout: "", stderr: "no such process" }
-      : { code: 0, stdout, stderr: "" };
-  };
-  const run = vi.fn(
-    (_command: string, args: readonly string[], _env?: object) =>
-      Promise.resolve(answer(args)),
-  );
+  const read = (path: string) =>
+    files[path] === undefined
+      ? Promise.reject(failure(code))
+      : Promise.resolve(files[path]);
   return {
-    run,
     table: processTable({
       platform,
       pid: 40,
-      runner: { run },
-      readFile: (path: string) =>
-        files[path] === undefined
-          ? Promise.reject(new Error(`EACCES: ${path}`))
-          : Promise.resolve(files[path]),
-      readlink: (path: string) =>
-        files[path] === undefined
-          ? Promise.reject(new Error(`EACCES: ${path}`))
-          : Promise.resolve(files[path]),
+      readFile: read,
+      readlink: read,
     }),
   };
 }
@@ -104,84 +94,52 @@ describe("the process table on Linux", () => {
   });
 });
 
-const PARENT_AND_NAME = "-ww -o ppid= -o comm=";
-const ARGUMENTS = "-ww -o command=";
-const WITH_ENVIRONMENT = "-E -ww -o command=";
+describe("the process table on Linux when a read fails", () => {
+  it.each(["ENOENT", "ESRCH", "EACCES", "EPERM"])(
+    "gives nothing for a process that ended or is not readable, as %s says",
+    async (code) => {
+      const { table } = sources("linux", {}, code);
 
-describe("the process table on macOS", () => {
-  it("asks the system ps, with no inherited variable, for the parent and program", async () => {
-    const { table, run } = sources(
-      "darwin",
-      {},
-      { [PARENT_AND_NAME]: "   12 /opt/tools/claude\n" },
-    );
-
-    expect(await table.entry(30)).toEqual({
-      parent: 12,
-      name: "claude",
-      program: "/opt/tools/claude",
-    });
-    expect(run).toHaveBeenCalledWith(
-      "/bin/ps",
-      ["-ww", "-o", "ppid=", "-o", "comm=", "-p", "30"],
-      { env: {} },
-    );
-  });
-
-  it("gives no entry when ps cannot show the process", async () => {
-    const { table } = sources("darwin");
-
-    expect(await table.entry(30)).toBeUndefined();
-  });
-
-  it("gives the named values shown after the arguments, and none from the arguments", async () => {
-    const args = "claude say KORE_ROLE=writer";
-    const { table } = sources(
-      "darwin",
-      {},
-      {
-        [ARGUMENTS]: `${args}\n`,
-        [WITH_ENVIRONMENT]: `${args} HOME=/Users/a KORE_ROLE=judge KORE_AGENT=judge-a\n`,
-      },
-    );
-
-    expect(await table.startValues(30, NAMES)).toEqual(
-      new Map([
-        ["KORE_ROLE", "judge"],
-        ["KORE_AGENT", "judge-a"],
-      ]),
-    );
-  });
+      expect(await table.entry(30)).toBeUndefined();
+      expect(await table.startValues(30, NAMES)).toBeUndefined();
+    },
+  );
 
   it.each([
-    [
-      "shows no environment",
-      { [ARGUMENTS]: "claude\n", [WITH_ENVIRONMENT]: "claude\n" },
-    ],
-    [
-      "cannot show the arguments",
-      { [WITH_ENVIRONMENT]: "claude KORE_ROLE=judge\n" },
-    ],
-    ["cannot show the environment", { [ARGUMENTS]: "claude\n" }],
-    [
-      "shows other arguments the second time",
-      {
-        [ARGUMENTS]: "claude a\n",
-        [WITH_ENVIRONMENT]: "claude b KORE_ROLE=judge\n",
-      },
-    ],
-  ])("gives nothing when ps %s", async (_case, answers) => {
-    const { table } = sources("darwin", {}, answers);
+    ["status", {}],
+    ["exe", { "/proc/30/status": STATUS }],
+  ])(
+    "passes on another error reading the %s file, with its cause and the fix",
+    async (file, files) => {
+      const { table } = sources("linux", files, "EMFILE");
 
-    expect(await table.startValues(30, NAMES)).toBeUndefined();
+      await expect(table.entry(30)).rejects.toThrow(
+        `Reading /proc/30/${file} failed: EMFILE: boom. ${FIX}`,
+      );
+    },
+  );
+
+  it("passes on another error reading the start environment, and keeps it as the cause", async () => {
+    const { table } = sources("linux", {}, "EMFILE");
+
+    await expect(table.startValues(30, NAMES)).rejects.toMatchObject({
+      message: `Reading /proc/30/environ failed: EMFILE: boom. ${FIX}`,
+      cause: { code: "EMFILE" },
+    });
   });
 });
 
-describe("the process table on another platform", () => {
-  it("gives no entry and no values", async () => {
-    const { table } = sources("win32", { "/proc/30/status": STATUS });
+describe("the process table on a platform other than Linux", () => {
+  it.each(["darwin", "win32"] as const)(
+    "gives no entry and no values on %s",
+    async (platform) => {
+      const { table } = sources(platform, {
+        "/proc/30/status": STATUS,
+        "/proc/30/environ": environ("KORE_ROLE=judge"),
+      });
 
-    expect(await table.entry(30)).toBeUndefined();
-    expect(await table.startValues(30, NAMES)).toBeUndefined();
-  });
+      expect(await table.entry(30)).toBeUndefined();
+      expect(await table.startValues(30, NAMES)).toBeUndefined();
+    },
+  );
 });

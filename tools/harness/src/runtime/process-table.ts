@@ -1,6 +1,3 @@
-import { basename } from "node:path";
-import type { Runner } from "./runner.js";
-
 export interface ProcessEntry {
   readonly parent: number;
   readonly name: string;
@@ -21,16 +18,25 @@ export interface ProcessTable {
 export interface ProcessSources {
   readonly platform: NodeJS.Platform;
   readonly pid: number;
-  readonly runner: Runner;
   readonly readFile: (path: string) => Promise<string>;
   readonly readlink: (path: string) => Promise<string>;
 }
 
 type Reader = Pick<ProcessTable, "entry" | "startValues">;
 
-const PS = "/bin/ps";
+const UNREADABLE: readonly unknown[] = ["ENOENT", "ESRCH", "EACCES", "EPERM"];
 
-const unread = () => undefined;
+const unread =
+  (path: string) =>
+  (error: unknown): undefined => {
+    if (UNREADABLE.includes((error as NodeJS.ErrnoException).code)) {
+      return undefined;
+    }
+    throw new Error(
+      `Reading ${path} failed: ${(error as Error).message}. Remove the cause of that error, such as too many open files, then rerun the command.`,
+      { cause: error },
+    );
+  };
 
 function pick(
   entries: readonly string[],
@@ -51,48 +57,24 @@ function pick(
 }
 
 function linux({ readFile, readlink }: ProcessSources): Reader {
+  const read = (path: string) => readFile(path).catch(unread(path));
   return {
     async entry(pid) {
-      const status =
-        (await readFile(`/proc/${pid}/status`).catch(unread)) ?? "";
+      const status = (await read(`/proc/${pid}/status`)) ?? "";
       const name = /^Name:\t(.*)$/m.exec(status)?.[1];
       const parent = /^PPid:\t(\d+)$/m.exec(status)?.[1];
       if (name === undefined || parent === undefined) {
         return undefined;
       }
-      const program = await readlink(`/proc/${pid}/exe`).catch(unread);
+      const exe = `/proc/${pid}/exe`;
+      const program = await readlink(exe).catch(unread(exe));
       return { parent: Number(parent), name, program };
     },
     async startValues(pid, names) {
-      const environ = await readFile(`/proc/${pid}/environ`).catch(unread);
+      const environ = await read(`/proc/${pid}/environ`);
       return environ === undefined || environ === ""
         ? undefined
         : pick(environ.split("\0"), names);
-    },
-  };
-}
-
-function mac({ runner }: ProcessSources): Reader {
-  const ps = async (flags: readonly string[], pid: number) => {
-    const done = await runner.run(PS, [...flags, "-p", String(pid)], {
-      env: {},
-    });
-    return done.code === 0 ? done.stdout.replace(/\n+$/, "") : undefined;
-  };
-  return {
-    async entry(pid) {
-      const shown = await ps(["-ww", "-o", "ppid=", "-o", "comm="], pid);
-      const [, parent, program] = /^\s*(\d+)\s+(.+)$/.exec(shown ?? "") ?? [];
-      return parent === undefined || program === undefined
-        ? undefined
-        : { parent: Number(parent), name: basename(program), program };
-    },
-    async startValues(pid, names) {
-      const args = await ps(["-ww", "-o", "command="], pid);
-      const all = await ps(["-E", "-ww", "-o", "command="], pid);
-      return args === undefined || all?.startsWith(`${args} `) !== true
-        ? undefined
-        : pick(all.slice(args.length + 1).split(" "), names);
     },
   };
 }
@@ -102,11 +84,7 @@ const blind: Reader = {
   startValues: () => Promise.resolve(undefined),
 };
 
-const READERS: Partial<
-  Record<NodeJS.Platform, (sources: ProcessSources) => Reader>
-> = { linux, darwin: mac };
-
 export function processTable(sources: ProcessSources): ProcessTable {
-  const reader = READERS[sources.platform]?.(sources) ?? blind;
+  const reader = sources.platform === "linux" ? linux(sources) : blind;
   return { pid: sources.pid, ...reader };
 }
