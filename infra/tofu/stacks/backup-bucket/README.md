@@ -70,8 +70,9 @@ existing token. OpenTofu never creates a token or a key.
 
 Make each key after `tofu apply`, in the dashboard under R2. Choose **Manage API
 Tokens**, then **Create Account API token**. Set **Apply to specific buckets
-only** to the one bucket that the key serves, and set a 12-month TTL. The
-dashboard shows the Secret Access Key once. A token scope is per bucket, so each
+only** to the one bucket that the key serves. A person sets the lifetime of the
+key at the provider to about 100 days, not 12 months. Thus a forgotten key ends
+by itself soon after its 90 days. The dashboard shows the Secret Access Key once. A token scope is per bucket, so each
 bucket needs its own key.
 
 | Key                     | Bucket               | Permission          | Where it is kept                                    |
