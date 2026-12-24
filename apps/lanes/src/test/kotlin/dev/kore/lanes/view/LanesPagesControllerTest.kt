@@ -47,11 +47,20 @@ class LanesPagesControllerTest {
 
         val body = controller.index(signedIn).body as String
 
-        val classes = Size.entries.map { "size-${it.name.lowercase()}" } +
-            Colour.entries.map { "colour-${it.name.lowercase()}" } +
-            Ring.entries.map { "ring-${it.name.lowercase()}" }
-        classes.forEach { assertThat(body).`as`("a rule for .$it").contains(".$it {") }
+        assertThat(declarationsOf(body, ".dot")).contains("display: inline-block")
+        Size.entries.forEach {
+            assertThat(declarationsOf(body, ".size-${it.name.lowercase()}")).contains("width:", "height:")
+        }
+        Colour.entries.forEach {
+            assertThat(declarationsOf(body, ".colour-${it.name.lowercase()}")).contains("background:")
+        }
+        Ring.entries.forEach {
+            assertThat(declarationsOf(body, ".ring-${it.name.lowercase()}")).contains("border-style:")
+        }
     }
+
+    private fun declarationsOf(body: String, selector: String): String =
+        Regex("${Regex.escape(selector)} \\{([^}]*)}").find(body)?.groupValues?.get(1).orEmpty()
 
     @Test
     fun `draws a request in grilling on the index as a dot in the grilling station, linked to its product`() {
