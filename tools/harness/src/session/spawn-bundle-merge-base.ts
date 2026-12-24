@@ -81,6 +81,8 @@ function short(sha: string): string {
   return sha.slice(0, 12);
 }
 
+class GitFailure extends Error {}
+
 async function gitText(
   deps: Deps,
   root: string,
@@ -91,7 +93,7 @@ async function gitText(
     env: withoutGitEnv(deps.env),
   });
   if (done.code !== 0) {
-    throw new Error(done.stderr.trim() || `exit code ${done.code}`);
+    throw new GitFailure(done.stderr.trim() || `exit code ${done.code}`);
   }
   return done.stdout.trim();
 }
@@ -168,11 +170,17 @@ export async function mergeBaseGate(
   try {
     base = await gitText(deps, root, ["merge-base", "HEAD", "origin/main"]);
   } catch (error) {
+    if (!(error instanceof GitFailure)) {
+      throw error;
+    }
     return refusal(noBase(error));
   }
   try {
     return await againstBase(deps, root, stamp, role, base);
   } catch (error) {
+    if (!(error instanceof GitFailure)) {
+      throw error;
+    }
     return refusal(
       `Could not compare the harness bundle (${stamp}) with the merge base of this head: ${messageOf(error)}. ${leadLine(root)}`,
     );

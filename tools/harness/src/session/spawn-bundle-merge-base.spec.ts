@@ -240,3 +240,28 @@ describe("mergeBaseOn reads the spawn-bundle-merge-base flag from the main check
     });
   });
 });
+
+describe("mergeBaseGate passes on an error that is not from git, instead of turning it into advice", () => {
+  it("passes on an error that is not from git, when the merge base is looked up", async () => {
+    deps.runner.run.mockRejectedValue(new Error("spawn ENOENT"));
+
+    await expect(mergeBaseGate(deps, ROOT, STAMP_OF, "writer")).rejects.toThrow(
+      "spawn ENOENT",
+    );
+  });
+
+  it("passes on an error that is not from git, when the bundle is compared with the merge base", async () => {
+    deps.runner.run.mockImplementation((_command, args) => {
+      if (args.join(" ") === FRESH) {
+        return Promise.reject(new Error("spawn ENOENT"));
+      }
+      return Promise.resolve(
+        ok(args.join(" ") === MERGE_BASE ? `${BASE}\n` : ""),
+      );
+    });
+
+    await expect(mergeBaseGate(deps, ROOT, STAMP_OF, "writer")).rejects.toThrow(
+      "spawn ENOENT",
+    );
+  });
+});

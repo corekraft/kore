@@ -289,6 +289,9 @@ describe("harness bundle build tells the truth about the guard and about session
       "session spawn takes this bundle for a head that changes tools/harness while the flag spawn-bundle-merge-base is on; while it is off, spawn refuses that head.",
     );
     expect(help).not.toContain("does not yet take this bundle");
+    expect(help).toContain(
+      "With the flag off, a bundle from mise run harness-build on that head passes",
+    );
     expect(help).not.toContain(
       "so the Reviewer of its head reads the harness of main: always",
     );

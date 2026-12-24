@@ -67,6 +67,13 @@ describe("spawnHelp: the record `session spawn --help` prints", () => {
     expect(detail).toContain("older than the sources");
   });
 
+  it("says that, with the flag off, a bundle from mise run harness-build on a changed head passes, and only one from harness bundle build is refused", () => {
+    const detail = spawnHelp.effects?.detail ?? "";
+    expect(detail).toContain("a bundle from harness bundle build");
+    expect(detail).toContain("a bundle from mise run harness-build");
+    expect(detail).toContain("passes");
+  });
+
   it("names the bundle refusals under exit code 1, for the flag on and the flag off", () => {
     const meaning = spawnHelp.exits?.[1]?.meaning ?? "";
     expect(meaning).toContain(

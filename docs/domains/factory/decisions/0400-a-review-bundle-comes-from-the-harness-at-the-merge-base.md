@@ -23,13 +23,15 @@ A worktree's harness bundle was built from that worktree's own harness. A head t
 
 - A head that changes the harness is reviewed by main's harness, so no change is judged by its own code.
 - The Reviewer's own definitions, including the skills that `.claude` links to, cannot be changed by the head under review, because such a head is held.
-- `session spawn` does not yet take this bundle for a head that changes `tools/harness`; until its Reviewer check is on main, that head is refused.
+- `session spawn` does not yet take this bundle for a head that changes `tools/harness`; until its Reviewer check is on main, that head is refused. With the flag off, the refusal is for a bundle from `harness bundle build`; see the refinement below.
 
 ## Refinement, dated 2026-12-24
 
 This refines the consequence about `session spawn` above:
 
 > session spawn takes this bundle for a head that changes tools/harness while the flag spawn-bundle-merge-base is on; while it is off, spawn refuses that head.
+
+With the flag off, that refusal is for a bundle from `harness bundle build`. A bundle from `mise run harness-build` on that head passes, because it is built from the head's own sources.
 
 With the flag on, three more points hold. With the flag off, main's check runs and none of them applies.
 
