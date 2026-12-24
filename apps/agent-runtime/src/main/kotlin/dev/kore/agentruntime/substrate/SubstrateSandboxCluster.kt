@@ -13,8 +13,10 @@ import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Files
 import java.time.Instant
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
@@ -55,11 +57,26 @@ class SubstrateSandboxCluster(
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
 ) : SandboxCluster, SandboxActions {
-    override fun suspend(id: String) = change("suspend", "suspend the actor", id)
+    override fun suspend(id: String) {
+        if (records.get(id)?.spec?.signIn == true) {
+            throw SandboxActionUnavailable(
+                "blocked: the agent sandbox $id is marked for sign-in, and a suspend writes its memory to a " +
+                    "snapshot; leave it running, or stop it",
+            )
+        }
+        change("suspend", "suspend the actor", id)
+    }
 
-    override fun resume(id: String) = change("resume", "start the actor", id)
+    override fun resume(id: String) {
+        confine(actorOf(id))
+        change("resume", "start the actor", id)
+    }
 
-    override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
+    override fun run(id: String, command: String): CommandResult {
+        val name = actorOf(id)
+        requirePolicy(name)
+        return channel.run(name, command)
+    }
 
     private fun change(verb: String, action: String, id: String) {
         val name = actorOf(id)
@@ -68,20 +85,24 @@ class SubstrateSandboxCluster(
     }
 
     private val json = JsonMapper.builder().build()
+    private val egress = EgressPolicy.listed()
 
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         requireSupported(spec)
         val name = actorOf(spec.id)
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
+        val before = records.get(spec.id)
+        if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
+        if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
-        if (records.get(spec.id)?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
         val unfinished = record.copy(spec = record.spec.copy(requestKey = null))
         records.put(unfinished)
         var ours = false
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
+            confine(name, kept = !ours)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
             records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey)) } ?: records.put(record)
@@ -98,6 +119,46 @@ class SubstrateSandboxCluster(
         if (ALREADY_EXISTS in made.stderr) return false
         throw failed("create the actor", name, made)
     }
+
+    private fun confine(name: String, kept: Boolean = true) {
+        val manifest = Files.createTempFile("egress-", ".json")
+        try {
+            Files.writeString(manifest, egress.manifest(settings.atespace))
+            val made = askPolicy("create", name, "-f", manifest.toString())
+            if (made.exit != 0 && ALREADY_EXISTS !in made.stderr) {
+                throw failed("create the egress policy of the actor", name, made, afterFailedCall(name, kept))
+            }
+        } finally {
+            Files.deleteIfExists(manifest)
+        }
+        requirePolicy(name, kept)
+    }
+
+    private fun requirePolicy(name: String, kept: Boolean = true) {
+        val live = askPolicy("get", name, "-o", "json")
+        if (live.exit != 0) {
+            throw failed("report the egress policy of the actor", name, live, afterFailedCall(name, kept))
+        }
+        val wrong = when {
+            live.stdout.isBlank() -> "The actor $name has no egress policy"
+            egress.isHeldBy(parsed(live, name, afterFailedCall(name, kept))) -> return
+            else -> "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives"
+        }
+        throw SubstrateFailed("$wrong, so the service starts nothing in it. ${afterRefusal(name, kept)}", retry = false)
+    }
+
+    private fun afterRefusal(name: String, kept: Boolean): String =
+        if (kept) {
+            "Run kubectl-ate get egress-policy $name -a ${settings.atespace} to read it. " +
+                "Then stop the agent sandbox and start a new one."
+        } else {
+            "The service deletes the actor that this start made, so no command can read its policy after that. " +
+                "Check what else writes egress policies in the atespace ${settings.atespace}, and that " +
+                "sandbox-egress-hosts.txt of this service is current. Then send the start again."
+        }
+
+    private fun askPolicy(verb: String, name: String, vararg rest: String): AteResult =
+        ate.run(listOf(verb, "egress-policy", name, "-a", settings.atespace) + rest)
 
     private fun discard(id: String, failure: RuntimeException) {
         val name = actorOf(id)
@@ -181,17 +242,26 @@ class SubstrateSandboxCluster(
     private fun ask(verb: String, name: String?, vararg rest: String): AteResult =
         ate.run(listOfNotNull(verb, "actor", name) + listOf("-a", settings.atespace) + rest)
 
-    private fun parsed(answer: AteResult, name: String): JsonNode =
+    private fun parsed(answer: AteResult, name: String, next: String = lookAt(name)): JsonNode =
         try {
             json.readTree(answer.stdout)
         } catch (_: JacksonException) {
-            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. ${lookAt(name)}")
+            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. $next")
         }
 
-    private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
+    private fun afterFailedCall(name: String, kept: Boolean): String =
+        if (kept) {
+            "Run kubectl-ate get egress-policy $name -a ${settings.atespace}, and check that the service may " +
+                "create and get egress policies there."
+        } else {
+            "Check that the service may create and get egress policies in the atespace ${settings.atespace}, " +
+                "then send the start again."
+        }
+
+    private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
-        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}", retry)
+        return SubstrateFailed("Substrate did not $action: $detail. $next", retry)
     }
 
     private fun lookAt(name: String): String {

@@ -861,7 +861,9 @@
             "sandboxconfig/gvisor-default",
             "deployment/ate-api-server",
             "deployment/ate-controller",
-            "statefulset/ate-golden-store"
+            "daemonset/atelet",
+            "statefulset/ate-golden-store",
+            "statefulset/postgres"
           ]
       },
       {
