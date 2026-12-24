@@ -111,9 +111,7 @@ class Relay(BaseHTTPRequestHandler):
         except work.BadSource as refused:
             return self.refuse(400, str(refused))
         except (OSError, subprocess.TimeoutExpired) as failed:
-            full = getattr(failed, "errno", None) in FULL_DISK
-            advice = "Free the disk of the sandbox" if full else "Remove the cause that it names, under ~/ticket"
-            return self.refuse(500, "The relay cannot start the work: %s. %s, then call again." % (failed, advice))
+            return self.refuse(500, "The relay cannot start the work: %s. %s, then call again." % (failed, advice(failed)))
         self.answer(200, said)
 
     def do_GET(self):
@@ -145,7 +143,7 @@ class Relay(BaseHTTPRequestHandler):
         except claude_input.HcFailed as failed:
             return self.refuse(500, "The relay cannot read the state of Claude Code: %s. Run hc server status in the sandbox, open terminal main, then call again." % failed)
         except (OSError, subprocess.TimeoutExpired) as failed:
-            return self.refuse(500, "The relay cannot read the result: %s. Repair the git repository in ~/ticket/source, then call again." % failed)
+            return self.refuse(500, "The relay cannot read the result: %s. %s, then call again." % (failed, advice(failed)))
         if found is None:
             return self.refuse(404, "The relay holds no work of ticket %d. Start it with PUT /work/%d." % (number, number))
         self.answer(200, found)
@@ -275,6 +273,11 @@ def keep_alive(connection, done):
 
 def length(text, limit):
     return int(text) if text.isascii() and text.isdigit() and int(text) <= limit else None
+
+
+def advice(failed):
+    full = getattr(failed, "errno", None) in FULL_DISK
+    return "Free the disk of the sandbox" if full else "Remove the cause that it names, under ~/ticket"
 
 
 def given_work(body):

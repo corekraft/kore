@@ -25,6 +25,7 @@ ANSWER_LIMIT = 8 * 1024 * 1024
 SUBMODULE = "160000"
 CUT_OFF = "The relay stopped before it saw Claude Code start. Read terminal main before another call."
 KEPT = ("number", "state", "base", "said", "started", "result", "waiting", "waits")
+RECORD = "state.json"
 
 
 class Busy(Exception):
@@ -49,23 +50,25 @@ class Work:
         self.started = set()
         self.lock = threading.Lock()
         self.last = folder + ".last"
-        self.record = folder + ".json"
+        self.staging = folder + ".new"
         self.load()
 
     def path(self, name):
         return os.path.join(self.folder, name)
 
     def load(self):
-        if os.path.exists(self.record):
-            with open(self.record, encoding="utf-8") as file:
+        self.restore()
+        if os.path.exists(self.path(RECORD)):
+            with open(self.path(RECORD), encoding="utf-8") as file:
                 kept = json.load(file)
             self.__dict__.update(kept, started=set(kept["started"]))
 
-    def save(self):
+    def save(self, folder=None):
+        record = os.path.join(folder or self.folder, RECORD)
         kept = {name: getattr(self, name) for name in KEPT}
-        with open(self.record + ".new", "w", encoding="utf-8") as file:
+        with open(record + ".new", "w", encoding="utf-8") as file:
             json.dump({**kept, "started": sorted(self.started)}, file)
-        os.replace(self.record + ".new", self.record)
+        os.replace(record + ".new", record)
 
     def start(self, number, ticket, archive):
         with self.lock:
@@ -82,19 +85,26 @@ class Work:
             return self.begin(number, ticket, archive)
 
     def begin(self, number, ticket, archive):
-        before = {name: getattr(self, name) for name in KEPT if name != "started"}
-        base = self.place(ticket, archive)
+        before = {name: getattr(self, name) for name in KEPT}
+        base = self.prepare(ticket, archive)
         self.number, self.base, self.state = number, base, "notStarted"
         self.result, self.waiting = None, False
         self.said = {"state": "notStarted", "error": CUT_OFF}
-        self.save()
+        if before["number"] not in (None, number):
+            self.started = self.started | {before["number"]}
+        try:
+            self.save(self.staging)
+            self.put_in_place()
+        except OSError:
+            self.__dict__.update(before)
+            self.restore()
+            raise
         names = {"ticket": self.path("ticket.md"), "source": self.path("source"), "marker": self.path("done")}
         try:
             self.claude.say(SENTENCE.format(**names))
         except claude_input.NotWaiting:
             self.take_back()
             self.__dict__.update(before)
-            self.save()
             raise
         except claude_input.NotStarted as failed:
             sys.stderr.write("%s\n" % failed)
@@ -102,8 +112,6 @@ class Work:
         else:
             self.state, self.said = "working", {"state": "working"}
             self.started.add(number)
-        if before["number"] not in (None, number):
-            self.started.add(before["number"])
         self.save()
         remove(self.last)
         return self.said
@@ -140,18 +148,28 @@ class Work:
             self.started.add(self.number)
             self.save()
 
+    def put_in_place(self):
+        remove(self.last)
+        if os.path.lexists(self.folder):
+            os.rename(self.folder, self.last)
+        os.rename(self.staging, self.folder)
+
     def take_back(self):
-        remove(self.folder)
-        if os.path.lexists(self.last):
+        remove(self.staging)
+        os.rename(self.folder, self.staging)
+        self.restore()
+        remove(self.staging)
+
+    def restore(self):
+        if not os.path.lexists(self.folder) and os.path.lexists(self.last):
             os.rename(self.last, self.folder)
 
-    def place(self, ticket, archive):
-        staging = self.folder + ".new"
-        remove(staging)
-        source = os.path.join(staging, "source")
+    def prepare(self, ticket, archive):
+        remove(self.staging)
+        source = os.path.join(self.staging, "source")
         os.makedirs(source)
         unpack(archive, source)
-        with open(os.path.join(staging, "ticket.md"), "w", encoding="utf-8") as file:
+        with open(os.path.join(self.staging, "ticket.md"), "w", encoding="utf-8") as file:
             file.write(ticket)
         git(source, "init", "--quiet")
         git(source, "config", "user.name", "agent")
@@ -160,12 +178,7 @@ class Work:
         if not git(source, "ls-files"):
             raise BadSource("The source holds no file below its top folder. Send the archive as GitHub gives it.")
         git(source, "commit", "--quiet", "--message", "base")
-        base = git(source, "rev-parse", "HEAD").strip()
-        remove(self.last)
-        if os.path.lexists(self.folder):
-            os.rename(self.folder, self.last)
-        os.rename(staging, self.folder)
-        return base
+        return git(source, "rev-parse", "HEAD").strip()
 
 
 def unpack(archive, target):
