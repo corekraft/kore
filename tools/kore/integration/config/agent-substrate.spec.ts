@@ -84,6 +84,8 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
       id: "Deployment/podcertificate-controller/controller",
       memory: "128Mi",
     },
+    { id: "DaemonSet/atelet/objectstore-plugin", memory: "512Mi" },
+    { id: "DaemonSet/atelet/atelet", memory: "512Mi" },
     { id: "Deployment/atenet-egress/node-address", memory: "512Mi" },
     { id: "Deployment/atenet-egress/envoy", memory: "512Mi" },
     { id: "Deployment/atenet-egress/ext-proc", memory: "256Mi" },
@@ -95,6 +97,8 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
     },
     { id: "Deployment/ate-api-server/ate-api-server", memory: "512Mi" },
     { id: "Deployment/ate-controller/ate-controller", memory: "256Mi" },
+    { id: "StatefulSet/postgres/tls-reloader", memory: "32Mi" },
+    { id: "StatefulSet/postgres/postgres", memory: "512Mi" },
     { id: "StatefulSet/ate-golden-store/ate-golden-store", memory: "512Mi" },
     {
       id: "StatefulSet/ate-golden-store/ate-golden-store-forwarder",
@@ -103,7 +107,7 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
   ]);
 });
 
-test("each image of Agent Substrate is an approved image pinned by digest: release v1.1.0, the object store, and the Node runtime of the pool Job", async () => {
+test("each image of Agent Substrate is an approved image pinned by digest: release v1.1.0, the object store, the database, and the Node runtime of the pool Job", async () => {
   const approved = approvedImageList(await loadRepository("local")).map(
     (entry) => entry.image,
   );
@@ -111,7 +115,7 @@ test("each image of Agent Substrate is an approved image pinned by digest: relea
   expect(images.length).toBeGreaterThan(0);
   for (const image of images) {
     expect(image).toMatch(
-      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|chrislusf\/seaweedfs:4\.58|gcr\.io\/distroless\/nodejs26-debian13:nonroot)@sha256:[0-9a-f]{64}$/,
+      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|chrislusf\/seaweedfs:4\.58|postgres:18-alpine|gcr\.io\/distroless\/nodejs26-debian13:nonroot)@sha256:[0-9a-f]{64}$/,
     );
     expect(approved).toContain(image);
   }
@@ -123,10 +127,12 @@ test("an environment can point each image at its mirror with no chart change", a
       "image",
       "images.ateapi",
       "images.atecontroller",
+      "images.atelet",
       "images.atenet",
       "images.envoy-dataplane",
       "images.objectstore-plugin",
       "images.seaweedfs",
+      "images.postgres",
     ].flatMap((key) => ["--set", `${key}.repository=mirror.test/a`]),
   );
   expect(mirrored.map(({ image }) => image)).toEqual(
