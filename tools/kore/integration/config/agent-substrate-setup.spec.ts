@@ -91,7 +91,7 @@ test("refuses to make a template while the atespace holds a sandbox, and names t
   server.state.actors.push({ metadata: { name: "sandbox-of-a-person" } });
 
   await expect(server.run()).rejects.toThrow(
-    'Atespace agent-runtime holds the sandbox sandbox-of-a-person, and a golden build must not run beside a sandbox. A stop does not remove a sandbox from this list. Delete each one only as step 1 of the image change says, after its recorded decision. That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream files". Then run `kore platform up --environment <environment>` again.',
+    'Atespace agent-runtime holds the sandbox sandbox-of-a-person, and a golden build must not run beside a sandbox. A stop does not remove a sandbox from this list. Delete each one only as the step of the image change that lists and deletes each agent sandbox says, after its recorded decision. That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream files". Then run `kore platform up --environment <environment>` again.',
   );
   expect(server.state.templates.size).toBe(0);
 });
