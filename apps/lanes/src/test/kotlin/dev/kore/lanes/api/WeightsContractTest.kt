@@ -77,6 +77,7 @@ class WeightsContractTest {
     fun `names the header and the reused-key cases in the 400 answer`() {
         val response = operation("put", "/weights/{product}")["responses"].asMap()["400"].asMap()
         assertThat(response["description"].toString()).contains("Idempotency-Key").contains("bad-request")
+        assertThat(response["description"].toString()).contains("completed for another change")
     }
 
     @Test

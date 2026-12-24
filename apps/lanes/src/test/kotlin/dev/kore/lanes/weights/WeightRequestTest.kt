@@ -113,6 +113,27 @@ class WeightRequestTest {
     }
 
     @Test
+    fun `names the version in the refusal for a call with no body`() {
+        val refusal = assertThrows<WeightRefused> { parseSetWeight(null) }
+
+        assertThat(refusal.error.message).contains("version")
+    }
+
+    @Test
+    fun `names the version in the refusal for a body that is not JSON`() {
+        val refusal = assertThrows<WeightRefused> { parseSetWeight("""{"weight":""") }
+
+        assertThat(refusal.error.message).contains("version")
+    }
+
+    @Test
+    fun `names the version in the refusal for a body that is not a JSON object`() {
+        val refusal = assertThrows<WeightRefused> { parseSetWeight("[1,2]") }
+
+        assertThat(refusal.error.message).contains("version")
+    }
+
+    @Test
     fun `names the field to fix and the next step in a weight refusal`() {
         val refusal = assertThrows<WeightRefused> { parseSetWeight("""{"weight":1.5,"reason":"r"}""") }
 
