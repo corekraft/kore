@@ -15,6 +15,14 @@ describe("the whole command table passes the help registry the CLI checks, with 
   });
 });
 
+describe("publishHelp says which step link the snapshot leaves out", () => {
+  it("names each issue or pull link outside the repository of the records", () => {
+    expect(publishHelp.purpose).toContain(
+      "a github.com issue or pull link outside https://github.com/corekraft/kore/",
+    );
+  });
+});
+
 describe("publishHelp tells the truth about the network and the credential", () => {
   it("says the dry run makes no network call and reads no credential", () => {
     expect(publishHelp.flags["dry-run"]).toContain("makes no network call");

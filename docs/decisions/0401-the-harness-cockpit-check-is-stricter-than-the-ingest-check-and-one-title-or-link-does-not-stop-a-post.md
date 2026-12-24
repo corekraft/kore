@@ -1,7 +1,7 @@
 ---
 status: accepted
 scope: platform
-summary: The harness checks each text of a cockpit record more strictly than the ingest does; a refused title gets a fixed text with its number and the post goes on; a step link of another github.com owner is left out of its step.
+summary: The harness checks each text of a cockpit record more strictly than the ingest does; a refused title gets a fixed text with its number and the post goes on; a github.com issue or pull link outside https://github.com/corekraft/kore/ is left out of its step.
 date: 2026-12-24
 last-verified: 2026-12-24
 ---

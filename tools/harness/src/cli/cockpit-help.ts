@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const publishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. Only the plan block is built: each service's ideas and features are empty, and changes is empty, because this run reads no GitHub issue and no flag. Each service's uptime is empty, except the undercurrent service when --tiles-url names an environment. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses. A step link to another github.com owner than corekraft is left out of the step, and stderr names the step and never prints the link.",
+    "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. Only the plan block is built: each service's ideas and features are empty, and changes is empty, because this run reads no GitHub issue and no flag. Each service's uptime is empty, except the undercurrent service when --tiles-url names an environment. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses. A step link that is a github.com issue or pull link outside https://github.com/corekraft/kore/ is left out of the step, and stderr names the step and never prints the link.",
   when: "To see the plan block that the cockpit would show for each service, before anything posts to Undercurrent.",
   whenNot:
     "To post a snapshot by hand. The post runs in a workflow, and it stays off until COCKPIT_PUBLISH is 1.",
