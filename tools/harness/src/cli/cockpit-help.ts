@@ -35,7 +35,7 @@ export const publishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "--dry-run is missing, a plan holds a token, a key or a private path, a plan has no Purpose section, or the snapshot fails the contract; the reason is printed to stderr and nothing is printed to stdout",
+        "--dry-run is missing, a plan holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/, a plan has no Purpose section, or the snapshot fails the contract; the reason is printed to stderr and nothing is printed to stdout",
     },
   ],
   effects: {
