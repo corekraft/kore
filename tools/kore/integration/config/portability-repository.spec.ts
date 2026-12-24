@@ -140,6 +140,16 @@ test("portability scans a .yaml file below a chart's upstream folder whole when 
   );
 });
 
+test("portability scans a .yaml file below a chart's upstream folder whole when an alias has no anchor, so its comment is refused while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/alias.yaml":
+        "# GKE\na: *nope\n",
+    }),
+    /platform-substrate: provider-specific reference GKE in .*platform-substrate\/upstream\/manifests\/alias\.yaml/,
+  );
+});
+
 test("portability refuses a vendor name in a comment of a template of a Kore chart while the flag is on", async () => {
   await assert.rejects(
     validatePlatformChartFiles({

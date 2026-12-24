@@ -93,13 +93,17 @@ function isUpstreamYaml(chart: PlatformChart, path: string): boolean {
 }
 
 function withoutYamlComments(contents: string): string {
-  const documents = parseAllDocuments(contents);
-  if (documents.some((document) => document.errors.length > 0)) {
+  try {
+    const documents = parseAllDocuments(contents);
+    if (documents.some((document) => document.errors.length > 0)) {
+      return contents;
+    }
+    return documents
+      .map((document) => stringify(document.toJS(), { lineWidth: 0 }))
+      .join("---\n");
+  } catch {
     return contents;
   }
-  return documents
-    .map((document) => stringify(document.toJS(), { lineWidth: 0 }))
-    .join("---\n");
 }
 
 async function scanPlatformChart(
