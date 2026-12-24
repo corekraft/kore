@@ -408,6 +408,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run lint:yaml-flow",
     "mise run lint:yaml-scalars",
     "mise run scan",
+    "npm ci --prefix tools/kore",
+    "mise run test-integration-scanner-options",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "mise run test-flagger",
