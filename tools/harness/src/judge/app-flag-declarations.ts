@@ -27,8 +27,8 @@ export const REFUSAL = {
     "the tool cannot read what the app declares at the merge base. Make the nonprod release file on main name a commit that holds the app's flags.yaml",
   prodUnreadable:
     "the tool cannot read prod's value at the merge base. Repair a prod value that is not true or false, or move prod's release to a commit whose flags.yaml gives the flag a true or false default",
-  notInProd: (app: string) =>
-    `prod's release of ${app} does not declare it, so prod has no value to read. Move infra/environments/prod/services/${app}.release.json to a commit whose flags.yaml declares it with the default false, merge that first, then rerun this turn-on`,
+  noFalseDefault: (app: string) =>
+    `prod's release of ${app} does not declare it, and ${app}'s flags.yaml at nonprod's release commit does not give it the default false. Declare it there with the default false, release the app to nonprod, then rerun this turn-on`,
   prodOverlayUnreadable:
     "the tool cannot read the prod overlay. Repair infra/environments/prod/environment.yaml on main",
   diffHoldsMore:
@@ -63,10 +63,13 @@ function commitOf(release: string | undefined): string | undefined {
   }
 }
 
+const isNamed = (entry: unknown): boolean =>
+  typeof (entry as { name?: unknown } | null)?.name === "string";
+
 function defaultsOf(text: string): Defaults | undefined {
   try {
     const list: unknown = (JSON.parse(text) as { flags?: unknown }).flags;
-    if (!Array.isArray(list)) {
+    if (!Array.isArray(list) || !list.every(isNamed)) {
       return undefined;
     }
     return new Map(
@@ -109,12 +112,14 @@ function prodValue(
   flag: string,
   prodOverlay: Record<string, unknown>,
   prodDefaults: Defaults | undefined,
-): boolean | undefined {
+): boolean | "undeclared" | undefined {
   if (Object.hasOwn(prodOverlay, flag)) {
     const set = prodOverlay[flag];
     return typeof set === "boolean" ? set : undefined;
   }
-  return prodDefaults?.get(flag);
+  return prodDefaults?.has(flag) === false
+    ? "undeclared"
+    : prodDefaults?.get(flag);
 }
 
 interface TurnOnIn {
@@ -252,13 +257,12 @@ async function readCandidate(
         reading.refused.push({
           flag,
           environment,
-          reason:
-            prodDefaults?.has(flag) === false &&
-            !Object.hasOwn(prodOverlay, flag)
-              ? REFUSAL.notInProd(app)
-              : REFUSAL.prodUnreadable,
+          reason: REFUSAL.prodUnreadable,
         });
-      } else if (prod) {
+      } else if (prod === "undeclared" && declared.get(flag) !== false) {
+        const reason = REFUSAL.noFalseDefault(app);
+        reading.refused.push({ flag, environment, reason });
+      } else if (prod === true) {
         reading.refused.push({ flag, environment, reason: REFUSAL.prodOn });
       } else {
         reading.off.push({ flag, environment });
