@@ -210,91 +210,97 @@ function verifying(args: string[]): string[] {
   return args.filter((arg) => arg !== "--no-verification");
 }
 
-describe.runIf(process.env["KORE_CHECK_SCANNER_OPTIONS"] === "1")(
-  "the pinned scanner runs each secret scan's options",
-  () => {
+const enabled = process.env["KORE_CHECK_SCANNER_OPTIONS"] === "1";
+
+function scannerSuite(name: string, tests: () => void): void {
+  describe.runIf(enabled)(name, () => {
     beforeAll(checkPinnedScanner);
+    tests();
+  });
+}
 
-    describe("the pinned scanner accepts each option set the secret scans pass", () => {
-      test("the publish scan accepts its options on clean text", async () => {
-        const result = await scan(PUBLISH, "no secret here\n");
-        assert.equal(result.status, 0, result.stderr);
-      });
+scannerSuite("the pinned scanner accepts each option set the secret scans pass", () => {
+  test("the publish scan accepts its options on clean text", async () => {
+    const result = await scan(PUBLISH, "no secret here\n");
+    assert.equal(result.status, 0, result.stderr);
+  });
 
-      test("the history pass accepts its options on a clean repository", async () => {
-        const dir = await repository("notes.txt", "no secret here\n");
-        const result = await scan(historyArgs(dir));
-        assert.equal(result.status, 0, result.stderr);
-      });
+  test("the history pass accepts its options on a clean repository", async () => {
+    const dir = await repository("notes.txt", "no secret here\n");
+    const result = await scan(historyArgs(dir));
+    assert.equal(result.status, 0, result.stderr);
+  });
 
-      test("the tree pass accepts its options on a clean folder", async () => {
-        const result = await scan(await treeArgs("no secret here\n"));
-        assert.equal(result.status, 0, result.stderr);
-      });
-    });
+  test("the tree pass accepts its options on a clean folder", async () => {
+    const result = await scan(await treeArgs("no secret here\n"));
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
 
-    describe("the publish scan reports a secret on a line tagged trufflehog:ignore", () => {
-      test("reports the made-up secret when the scan passes --no-ignore-tag", async () => {
-        const result = await scan(PUBLISH, TAGGED);
-        assert.equal(result.status, FINDINGS_EXIT, result.stderr);
-        assert.ok(result.findings.length > 0);
-      });
-    });
+scannerSuite("the publish scan reports a secret on a line tagged trufflehog:ignore", () => {
+  test("reports the made-up secret when the scan passes --no-ignore-tag", async () => {
+    const result = await scan(PUBLISH, TAGGED);
+    assert.equal(result.status, FINDINGS_EXIT, result.stderr);
+    assert.ok(result.findings.length > 0);
+  });
+});
 
-    describe("the history pass finds a made-up secret in a scratch repository", () => {
-      test("finds the secret committed to the repository", async () => {
-        const dir = await repository("leak.txt", `token ${SECRET}\n`);
-        const result = await scan(historyArgs(dir));
-        assert.equal(result.status, FINDINGS_EXIT, result.stderr);
-        assert.ok(result.findings.length > 0);
-      });
-    });
+scannerSuite("the history pass finds a made-up secret in a scratch repository", () => {
+  test("finds the secret committed to the repository", async () => {
+    const dir = await repository("leak.txt", `token ${SECRET}\n`);
+    const result = await scan(historyArgs(dir));
+    assert.equal(result.status, FINDINGS_EXIT, result.stderr);
+    assert.ok(result.findings.length > 0);
+  });
+});
 
-    describe("each secret scan sends no verification request with its options, as a local listener counts", () => {
-      test("the publish scan sends no request with its options, and one without --no-verification", async () => {
-        const listener = await listen();
-        try {
-          const config = await detectorConfig(listener.port);
-          const quiet = await scan(withConfig(PUBLISH, config), CONTROL_TEXT);
-          assert.equal(quiet.status, FINDINGS_EXIT, quiet.stderr);
-          assert.equal(listener.requests(), 0);
-          await scan(withConfig(verifying(PUBLISH), config), CONTROL_TEXT);
-          assert.ok(listener.requests() >= 1);
-        } finally {
-          await listener.close();
-        }
-      });
+scannerSuite("the publish scan sends no verification request with its options, as a local listener counts", () => {
+  test("the publish scan sends no request with its options, and one without --no-verification", async () => {
+    const listener = await listen();
+    try {
+      const config = await detectorConfig(listener.port);
+      const quiet = await scan(withConfig(PUBLISH, config), CONTROL_TEXT);
+      assert.equal(quiet.status, FINDINGS_EXIT, quiet.stderr);
+      assert.equal(listener.requests(), 0);
+      await scan(withConfig(verifying(PUBLISH), config), CONTROL_TEXT);
+      assert.ok(listener.requests() >= 1);
+    } finally {
+      await listener.close();
+    }
+  });
+});
 
-      test("the history pass sends no request with its options, and one without --no-verification", async () => {
-        const listener = await listen();
-        try {
-          const config = await detectorConfig(listener.port);
-          const dir = await repository("notes.txt", CONTROL_TEXT);
-          const args = historyArgs(dir);
-          const quiet = await scan(withConfig(args, config));
-          assert.equal(quiet.status, FINDINGS_EXIT, quiet.stderr);
-          assert.equal(listener.requests(), 0);
-          await scan(withConfig(verifying(args), config));
-          assert.ok(listener.requests() >= 1);
-        } finally {
-          await listener.close();
-        }
-      });
+scannerSuite("the history pass sends no verification request with its options, as a local listener counts", () => {
+  test("the history pass sends no request with its options, and one without --no-verification", async () => {
+    const listener = await listen();
+    try {
+      const config = await detectorConfig(listener.port);
+      const dir = await repository("notes.txt", CONTROL_TEXT);
+      const args = historyArgs(dir);
+      const quiet = await scan(withConfig(args, config));
+      assert.equal(quiet.status, FINDINGS_EXIT, quiet.stderr);
+      assert.equal(listener.requests(), 0);
+      await scan(withConfig(verifying(args), config));
+      assert.ok(listener.requests() >= 1);
+    } finally {
+      await listener.close();
+    }
+  });
+});
 
-      test("the tree pass sends no request with its options, and one without --no-verification", async () => {
-        const listener = await listen();
-        try {
-          const config = await detectorConfig(listener.port);
-          const args = await treeArgs(CONTROL_TEXT);
-          const quiet = await scan(withConfig(args, config));
-          assert.equal(quiet.status, FINDINGS_EXIT, quiet.stderr);
-          assert.equal(listener.requests(), 0);
-          await scan(withConfig(verifying(args), config));
-          assert.ok(listener.requests() >= 1);
-        } finally {
-          await listener.close();
-        }
-      });
-    });
-  },
-);
+scannerSuite("the tree pass sends no verification request with its options, as a local listener counts", () => {
+  test("the tree pass sends no request with its options, and one without --no-verification", async () => {
+    const listener = await listen();
+    try {
+      const config = await detectorConfig(listener.port);
+      const args = await treeArgs(CONTROL_TEXT);
+      const quiet = await scan(withConfig(args, config));
+      assert.equal(quiet.status, FINDINGS_EXIT, quiet.stderr);
+      assert.equal(listener.requests(), 0);
+      await scan(withConfig(verifying(args), config));
+      assert.ok(listener.requests() >= 1);
+    } finally {
+      await listener.close();
+    }
+  });
+});
