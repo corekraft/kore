@@ -22,6 +22,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import org.slf4j.LoggerFactory
 
 interface SandboxIds {
     fun next(): String
@@ -51,7 +52,6 @@ class SandboxService(
     private val identity: WorkerIdentityPort? = null,
     private val signIns: SignInPort = NoSignIn,
     private val history: ServiceHistory = ServiceHistory(),
-    private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
     private val results: ResultsPort = ResultsPort { false },
     private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
 ) {

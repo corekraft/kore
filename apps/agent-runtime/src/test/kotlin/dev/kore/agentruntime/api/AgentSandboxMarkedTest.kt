@@ -35,6 +35,10 @@ private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
     "get $ONE/terminal" to "",
 )
 
+private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
+
+private fun socketKey() = Base64.getEncoder().encodeToString(ByteArray(16))
+
 private fun refusal(id: String) =
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
         "terminal in it; start an agent sandbox without signIn to run commands, or get, list or stop this one"
