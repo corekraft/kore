@@ -15,15 +15,6 @@ const agentRuntime = {
   },
 };
 
-const setupJob = {
-  namespaceSelector: {
-    matchLabels: {
-      "kubernetes.io/metadata.name": "agent-runtime-substrate-setup",
-    },
-  },
-  podSelector: { matchLabels: { app: "substrate-setup" } },
-};
-
 async function networkPolicies(
   manifests: Promise<Manifest[]>,
   namespace = "ate-system",
@@ -91,7 +82,7 @@ export function workerPolicyTests() {
 }
 
 export function callerPolicyTests() {
-  test("lets only agent-runtime and the setup Job, beside the parts of Substrate, reach the Substrate API, on its API port", async () => {
+  test("lets only agent-runtime, beside the parts of Substrate, reach the Substrate API, on its API port", async () => {
     const api = (await installedPolicies())["ate-api-server"]!;
     expect(api.spec!.ingress![0]!.from).toEqual([
       {
@@ -111,7 +102,6 @@ export function callerPolicyTests() {
         },
       },
       agentRuntime,
-      setupJob,
     ]);
     expect(api.spec!.ingress![0]!.ports).toEqual([
       { protocol: "TCP", port: 443 },
