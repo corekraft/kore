@@ -59,16 +59,18 @@ The check is bound to Claude Code 2.1.357 and `hc` 0.1.23, the versions of the
 screen probe. A pin of another version of either one needs the screens probed
 again.
 
-A test of the agent sandbox image fails when a pin differs from these versions.
-The writer who changes a pin probes the screens again, and then changes the
-version in the test.
+The relay code is in
+[feat(agent-runtime): the relay types into Claude Code only when its input line waits and is empty](https://github.com/corekraft/kore/pull/8634).
+That pull request adds a version test to the agent sandbox image. With that
+test, a pin that differs from these versions fails CI. The writer who changes a
+pin then probes the screens again, and changes the version in the test.
 
 ## Consequences
 
 - A new release can change its screen. The tests of the screen check read
-  stored screens, so they do not see the change. The version test fails on each
-  new pin.
-- The version test reads the two pins. It does not read the versions that run.
+  stored screens, so they do not see the change. That pull request adds the
+  version test, which stops each new pin until a new probe.
+- That test will read the two pins. It will not read the versions that run.
   Another Claude Code that a person installs in an agent sandbox gets no refusal
   for its version. The screen check still refuses a screen that it does not know.
 - A grey suggestion in the input line reads as text, so the relay refuses.
