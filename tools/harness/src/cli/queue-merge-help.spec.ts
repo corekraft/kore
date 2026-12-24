@@ -42,8 +42,9 @@ describe("the queue merge help record", () => {
     expect(queueMergeHelp.effects.detail).toContain("waits for it");
   });
 
-  it("names the coordinator as the one who runs it, from the main checkout, and no judge pane", () => {
-    expect(queueMergeHelp.when).toContain("The coordinator runs it");
+  it("names the product-lead session as the one that runs it, from the main checkout, and no judge pane", () => {
+    expect(queueMergeHelp.when).toContain("The product-lead session runs it");
+    expect(queueMergeHelp.when).not.toContain("coordinator");
     expect(queueMergeHelp.when).toContain("from the main checkout");
     expect(queueMergeHelp.when).toContain("never a judge pane");
   });
