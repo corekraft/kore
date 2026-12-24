@@ -71,6 +71,7 @@
       "argocd-registry-trust": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,
@@ -169,8 +170,13 @@
     },
   "componentValues":
     {
+      "kore-agent-runtime":
+        ["infra/environments/nonprod/values/agent-runtime.yaml"],
       "kore-agent-substrate":
-        ["infra/environments/nonprod/values/mirror/agent-substrate.yaml"],
+        [
+          "infra/environments/nonprod/values/agent-substrate.yaml",
+          "infra/environments/nonprod/values/mirror/agent-substrate.yaml"
+        ],
       "kore-agent-substrate-pools":
         ["infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml"],
       "kore-agent-substrate-signer":
