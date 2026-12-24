@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, posix, resolve } from "node:path";
 import { JudgeError } from "../judge/index.js";
 import {
   withoutGitEnv,
@@ -64,12 +64,10 @@ export class BundleBuild {
       "origin/main",
     ]);
     for (const path of DEFINITIONS) {
-      const changed = await this.changed(worktree, base, [path]);
-      if (changed !== "") {
-        throw new JudgeError(
-          `This head changes ${path} against main (${changed.split("\n").join(", ")}), so the Reviewer would read its own definition from it. Hold this head for owner-main: report blocked to your lead, and build no bundle.`,
-        );
-      }
+      await this.refuseChanged(worktree, base, path);
+    }
+    for (const folder of await this.linkedFolders(worktree, base)) {
+      await this.refuseChanged(worktree, base, folder);
     }
     const rules = await this.changed(worktree, base, RULES);
     if (rules !== "") {
@@ -119,6 +117,43 @@ export class BundleBuild {
 
   private remove(worktree: string, scratch: string, fix: string) {
     return this.git(worktree, ["worktree", "remove", "--force", scratch], fix);
+  }
+
+  private async refuseChanged(
+    worktree: string,
+    base: string,
+    path: string,
+  ): Promise<void> {
+    const changed = await this.changed(worktree, base, [path]);
+    if (changed !== "") {
+      throw new JudgeError(
+        `This head changes ${path} against main (${changed.split("\n").join(", ")}), so the Reviewer would read its own definition from it. Hold this head and ask owner-main; build no bundle.`,
+      );
+    }
+  }
+
+  private async linkedFolders(
+    worktree: string,
+    base: string,
+  ): Promise<string[]> {
+    const listing = await this.git(worktree, [
+      "ls-tree",
+      "-r",
+      base,
+      "--",
+      ".claude",
+    ]);
+    const folders = new Set<string>();
+    for (const row of listing.split("\n")) {
+      const [meta = "", path = ""] = row.split("\t");
+      if (!meta.startsWith("120000 ")) {
+        continue;
+      }
+      const sha = meta.split(" ")[2] ?? "";
+      const target = await this.git(worktree, ["cat-file", "blob", sha]);
+      folders.add(posix.join(posix.dirname(path), target).split("/")[0] ?? "");
+    }
+    return [...folders];
   }
 
   private changed(worktree: string, base: string, paths: string[]) {
@@ -186,7 +221,7 @@ const buildHelp: CommandHelp = {
     "Builds the harness bundle skills/bin/harness.mjs for one worktree from the merge base's harness, in a scratch checkout that is removed after the build. The bundle commit it prints is the merge base. session spawn does not yet take this bundle for a head that changes tools/harness, because its Reviewer check still compares the bundle with HEAD; that check is a later change.",
   when: "The lead of the product runs it from its own terminal when session spawn refuses a Reviewer or writer with a bundle that is older than the worktree's sources.",
   whenNot:
-    "A writer never runs it, since the bundle holds the guard of that writer. A worktree with uncommitted changes, or a head that changes .claude or .mcp.json against main, is refused: that head is held for owner-main.",
+    "A writer never runs it, since the bundle holds the guard of that writer. A worktree with uncommitted changes, or a head that changes .claude, .mcp.json, or a folder that a .claude symlink points to, against main, is refused: that head is held for owner-main.",
   flags: {
     worktree:
       "The worktree whose bundle to build, a path to a checkout with its HEAD on the branch under review. Required.",
@@ -203,7 +238,7 @@ const buildHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the worktree has uncommitted changes, the head changes .claude or .mcp.json, git failed, or the build failed",
+        "the worktree has uncommitted changes, the head changes .claude, .mcp.json, or a folder that a .claude symlink points to, git failed, or the build failed",
     },
   ],
   effects: {

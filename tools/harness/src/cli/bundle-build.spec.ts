@@ -86,7 +86,7 @@ describe("BundleBuild refuses a head it cannot build a bundle for", () => {
     [".claude", ".claude/agents/principles-review.md"],
     [".mcp.json", ".mcp.json"],
   ])(
-    "refuses a head that changes %s against main, names the file, and says to hold the head",
+    "refuses a head that changes %s against main, names the file, and says what the lead does",
     async (path, changed) => {
       answerGit(
         ["diff", "--name-only", BASE, "HEAD", "--", path],
@@ -94,11 +94,28 @@ describe("BundleBuild refuses a head it cannot build a bundle for", () => {
       );
 
       await expect(build().run(WT)).rejects.toThrow(
-        `This head changes ${path} against main (${changed}), so the Reviewer would read its own definition from it. Hold this head for owner-main: report blocked to your lead, and build no bundle.`,
+        `This head changes ${path} against main (${changed}), so the Reviewer would read its own definition from it. Hold this head and ask owner-main; build no bundle.`,
       );
       expect(nonGit()).toEqual([]);
     },
   );
+
+  it("refuses a head that changes a folder a .claude symlink points to, names the folder, and builds nothing", async () => {
+    answerGit(
+      ["ls-tree", "-r", BASE, "--", ".claude"],
+      "120000 blob 5e7c\t.claude/skills/add-command\n",
+    );
+    answerGit(["cat-file", "blob", "5e7c"], "../../skills/add-command\n");
+    answerGit(
+      ["diff", "--name-only", BASE, "HEAD", "--", "skills"],
+      "skills/add-command/SKILL.md\n",
+    );
+
+    await expect(build().run(WT)).rejects.toThrow(
+      "This head changes skills against main (skills/add-command/SKILL.md), so the Reviewer would read its own definition from it. Hold this head and ask owner-main; build no bundle.",
+    );
+    expect(nonGit()).toEqual([]);
+  });
 });
 
 describe("BundleBuild always builds the merge base's harness in a scratch checkout", () => {
@@ -112,6 +129,7 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
       "git merge-base HEAD origin/main",
       `git diff --name-only ${BASE} HEAD -- .claude`,
       `git diff --name-only ${BASE} HEAD -- .mcp.json`,
+      `git ls-tree -r ${BASE} -- .claude`,
       `git diff --name-only ${BASE} HEAD -- ${RULE_PATHS.join(" ")}`,
       `git worktree add --detach ${SCRATCH} ${BASE}`,
       `npm ci --prefix ${SCRATCH}/tools/harness`,

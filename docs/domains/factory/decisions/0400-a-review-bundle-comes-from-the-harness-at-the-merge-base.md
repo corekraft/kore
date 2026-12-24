@@ -17,10 +17,10 @@ A worktree's harness bundle was built from that worktree's own harness. A head t
 
 ## Decision
 
-`harness bundle build --worktree <path>` builds the bundle from the harness at the merge base of the head and main, in a scratch checkout that it removes after the build. The bundle commit it prints is that merge base. A head that changes `.claude` or `.mcp.json` is refused and held for owner-main. A head that changes `AGENTS.md` or `CLAUDE.md` is not refused; the build prints one line that the Reviewer reads the rules of the head.
+`harness bundle build --worktree <path>` builds the bundle from the harness at the merge base of the head and main, in a scratch checkout that it removes after the build. The bundle commit it prints is that merge base. A head that changes `.claude`, `.mcp.json`, or a folder that a `.claude` symlink points to (such as `skills`) is refused and held for owner-main. A head that changes `AGENTS.md` or `CLAUDE.md` is not refused; the build prints one line that the Reviewer reads the rules of the head.
 
 ## Consequences
 
 - A head that changes the harness is reviewed by main's harness, so no change is judged by its own code.
-- The Reviewer's own definitions cannot be changed by the head under review, because such a head is held.
+- The Reviewer's own definitions, including the skills that `.claude` links to, cannot be changed by the head under review, because such a head is held.
 - `session spawn` does not yet take this bundle for a head that changes `tools/harness`; until its Reviewer check is on main, that head is refused.
