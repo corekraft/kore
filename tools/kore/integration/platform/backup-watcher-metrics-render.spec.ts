@@ -7,6 +7,7 @@ import {
   copyFacts,
   vpsRepository,
 } from "../contracts/secrets/backup-copy-support.js";
+import { withWatcherFlags } from "./backup-watcher-render-support.js";
 
 interface EnvVar {
   name: string;
@@ -114,7 +115,8 @@ test("with both flags on, the watcher is handed the names of the databases the d
 });
 
 test("with database-backups on and backup-request-hook absent, the watcher pod renders with KORE_WATCH_REQUESTS off", async () => {
-  const base = await vpsRepository(true, copyFacts);
+  const base = await withWatcherFlags(true, undefined);
+  expect(base.environment.features?.["backup-request-hook"]).toBeUndefined();
   const docs = documentsOf(renderChart(base));
   const variable = watcherPod(docs)[0]!.env!.find(
     (entry) => entry.name === "KORE_WATCH_REQUESTS",
