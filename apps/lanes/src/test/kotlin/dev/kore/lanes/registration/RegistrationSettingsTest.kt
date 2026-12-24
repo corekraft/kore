@@ -3,6 +3,7 @@ package dev.kore.lanes.registration
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.opentest4j.TestAbortedException
 
 class RegistrationSettingsTest {
     @Test
@@ -128,6 +129,20 @@ class RegistrationSettingsTest {
     fun `refuses a host that holds prod, even when the nonprod host variable names it`() {
         assertThatThrownBy { baseAddress("https://undercurrent-prod.example", "undercurrent-prod.example") }
             .hasMessageContaining("holds prod")
+            .hasMessageContaining(RegistrationTarget.VARIABLE)
+    }
+
+    @Test
+    fun `refuses a nonprod mirror whose host still holds prod once nonprod is removed`() {
+        assertThatThrownBy { baseAddress("https://nonprod-mirror.prod.example", "nonprod-mirror.prod.example") }
+            .hasMessageContaining("holds prod")
+            .hasMessageContaining(RegistrationTarget.VARIABLE)
+    }
+
+    @Test
+    fun `skips the contract when no base address variable is set, naming the variable`() {
+        assertThatThrownBy { RegistrationTarget.requireBaseAddress(emptyMap()) }
+            .isInstanceOf(TestAbortedException::class.java)
             .hasMessageContaining(RegistrationTarget.VARIABLE)
     }
 

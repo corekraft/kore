@@ -2,6 +2,7 @@ package dev.kore.lanes.registration
 
 import java.net.URI
 import java.net.URISyntaxException
+import org.junit.jupiter.api.Assumptions.assumeTrue
 
 object RegistrationTarget {
     const val VARIABLE = "LANES_UNDERCURRENT_REGISTRATION_BASE_URL"
@@ -28,9 +29,12 @@ object RegistrationTarget {
     private fun nonprodHostOf(environment: Map<String, String>): String? =
         environment[NONPROD_HOST_VARIABLE]?.trim()?.takeIf { it.isNotEmpty() }
 
-    private fun holdsProd(host: String): Boolean {
-        val lowered = host.lowercase()
-        return lowered.contains("prod") && !lowered.contains("nonprod")
+    private fun holdsProd(host: String): Boolean = host.lowercase().replace("nonprod", "").contains("prod")
+
+    fun requireBaseAddress(environment: Map<String, String>): String {
+        val baseUrl = baseAddressOf(environment)
+        assumeTrue(baseUrl != null, skipMessage())
+        return checkNotNull(baseUrl)
     }
 
     private fun notAllowedHost(value: String, host: String, environment: Map<String, String>): String {
