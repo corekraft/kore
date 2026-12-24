@@ -36,7 +36,12 @@ class AgentRuntimeSettings(
 
     class Dimensions(val vcpu: Int, val memoryGiB: Int)
 
-    class Expiry(val idleHours: Int, val aliveHours: Int)
+    class Expiry(
+        val idleHours: Int,
+        val aliveHours: Int,
+        val signInIdleHours: Int = 24,
+        val signInAliveHours: Int = 168,
+    )
 
     class Links(val telemetryBase: String, val transcriptBase: String)
 
