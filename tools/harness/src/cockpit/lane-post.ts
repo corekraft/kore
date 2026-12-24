@@ -190,7 +190,7 @@ function lockedOut(
   { name, command }: PostTarget,
 ): Outcome {
   return refused(
-    `Nothing is dispatched: the lock file ${lock} exists, so a ${name} post runs or a stopped one left the file. A run after ${new Date(since + STALE_LOCK_MS).toISOString()} takes the lock over by itself. Before that time, it is safe to delete ${lock} when no other ${command} run is active on this host. A stopped run may have posted and not written its time, so after a delete also wait ${minutes(POST_GAP_MS)} after that run. Then run the command again.`,
+    `Nothing is dispatched: the lock file ${lock} exists, so a ${name} post runs or a stopped one left the file. A run after ${new Date(since + STALE_LOCK_MS).toISOString()} takes the lock over by itself. Before that time, it is safe to delete ${lock} when no other ${command} run and no cockpit watch is active on this host. A stopped run may have posted and not written its time, so after a delete also wait ${minutes(POST_GAP_MS)} after that run. Then run the command again.`,
   );
 }
 
