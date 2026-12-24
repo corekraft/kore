@@ -1507,6 +1507,11 @@
       "home": "identity",
       "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
     },
+  "0403":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the one right of a named person on a marked agent sandbox, which the agent runtime service checks.",
+    },
   "0404":
     {
       "home": "agent-runtime",

@@ -42,6 +42,7 @@ import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 
 private fun settings(suspendEnabled: Boolean) = AgentRuntimeSettings(
@@ -91,7 +92,12 @@ fun withApi(
         .withBean(CallerResolver::class.java, Supplier { callers })
         .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
-        .run { context -> Api(MockMvcBuilders.webAppContextSetup(context).build(), service).check() }
+        .run { context ->
+            val mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters<DefaultMockMvcBuilder>(PersonRefusalAudit(callers))
+                .build()
+            Api(mvc, service).check()
+        }
 }
 
 val off = FlagSource { _, _ -> false }

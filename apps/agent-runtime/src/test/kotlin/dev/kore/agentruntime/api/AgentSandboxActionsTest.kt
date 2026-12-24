@@ -66,7 +66,7 @@ internal class ActingCluster(
         return CommandResult("out\n", "err\n", 3)
     }
 
-    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean): SandboxTerminal {
         record("terminal $id $name")
         if (full) throw TerminalsFull(8)
         if (!opens) throw SandboxActionFailed("Run kubectl-ate get actor.")
@@ -122,8 +122,8 @@ private class RoutedTerminals(private val channel: RouterChannel) :
 
     override fun run(id: String, command: String) = CommandResult("", "", 0)
 
-    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int) =
-        channel.terminal("sandbox-$id", name, key, rows, cols).also { opened++ }
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean) =
+        channel.terminal("sandbox-$id", name, key, rows, cols, person).also { opened++ }
 }
 
 private fun Api.held(holder: String = "session-1") =
@@ -200,7 +200,7 @@ class AgentSandboxActionsTest {
         val channel = RouterChannel(
             { SwitchedRouter() },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
         )
 
         val routed = RoutedTerminals(channel)
@@ -222,6 +222,23 @@ class AgentSandboxActionsTest {
             .andExpect(jsonPath("$.code").value("TERMINALS_FULL"))
             .andExpect(jsonPath("$.retry").value(true))
             .andExpect(jsonPath("$.message", containsString("after a terminal of the service closes")))
+    }
+
+    @Test
+    fun `an agent client with no terminal slot is told that a new call cannot succeed`() {
+        val channel = RouterChannel(
+            { SwitchedRouter() },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+        )
+
+        withApi(cluster = RoutedTerminals(channel)) {
+            terminal(held()).andExpect(status().isTooManyRequests)
+                .andExpect(jsonPath("$.retry").value(false))
+                .andExpect(jsonPath("$.message", not(containsString("0 terminals"))))
+                .andExpect(jsonPath("$.message", containsString("leaves agent clients no terminal slot")))
+                .andExpect(jsonPath("$.message", containsString("agent-runtime.substrate.terminal-sessions")))
+        }
     }
 
     @Test
