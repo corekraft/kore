@@ -22,7 +22,10 @@ vi.mock("../queue/index.js", () => ({
 }));
 vi.mock("./queue-merge-read.js", () => ({ readMergeQueue: vi.fn() }));
 vi.mock("./queue-merge-full.js", () => ({ dispatchFull: vi.fn() }));
-vi.mock("./queue-merge-land.js", () => ({ land: vi.fn() }));
+vi.mock("./queue-merge-land.js", () => ({
+  land: vi.fn(),
+  requireLander: vi.fn(),
+}));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
 vi.mock("./queue-error.js", async () => {
   const actual = await vi.importActual<{ QueueError: typeof Error }>(

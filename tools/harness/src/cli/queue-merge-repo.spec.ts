@@ -12,7 +12,10 @@ vi.mock("../queue/index.js", () => ({
   planMergeQueue: vi.fn(),
   runMergeQueue: vi.fn(),
 }));
-vi.mock("./queue-merge-land.js", () => ({ land: vi.fn() }));
+vi.mock("./queue-merge-land.js", () => ({
+  land: vi.fn(),
+  requireLander: vi.fn(),
+}));
 vi.mock("./queue-error.js", async () => {
   const actual = await vi.importActual<{ QueueError: typeof Error }>(
     "./queue-error.js",

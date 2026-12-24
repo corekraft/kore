@@ -1497,4 +1497,9 @@
       "home": "agent-runtime",
       "why": "Sets when the relay of an agent sandbox types into Claude Code, which only the agent runtime owns.",
     },
+  "0402":
+    {
+      "home": "factory",
+      "why": "Sets which session role may run the judge commands and the merge queue of the harness.",
+    },
 }

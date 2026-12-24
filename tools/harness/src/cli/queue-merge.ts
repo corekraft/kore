@@ -17,7 +17,7 @@ import { originOf } from "./judge-target.js";
 import { QueueError, repoFlagOf, rerunOf } from "./queue-error.js";
 import { repoName } from "./queue-gh.js";
 import { dispatchFull, type FullScope } from "./queue-merge-full.js";
-import { land } from "./queue-merge-land.js";
+import { land, requireLander } from "./queue-merge-land.js";
 import {
   judgeRead,
   readMergeQueue,
@@ -171,6 +171,9 @@ async function readModeOf(
 async function queueMerge(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
   const named = namedRepoOf(options);
+  if (options["dry-run"] !== true) {
+    await requireLander(deps);
+  }
   const root = await deps.root();
   const repo = named ?? (await repoName(context, root));
   const mode: ReadMode =

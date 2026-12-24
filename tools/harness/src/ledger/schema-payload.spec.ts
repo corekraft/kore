@@ -3,6 +3,7 @@ import { EVIDENCE_RULES } from "./schema-evidence.js";
 import { HOST_RULES } from "./schema-host.js";
 import { PAYLOAD_RULES } from "./schema-payload.js";
 import { PROOF_RULES } from "./schema-proof.js";
+import { ROLE_CHECK_RULES } from "./schema-role-check.js";
 import { ROLLOUT_RULES } from "./schema-rollout.js";
 import { UPSTREAM_RULES } from "./schema-upstream.js";
 import { WORKTREE_PRUNED_RULES } from "./schema-worktree-pruned.js";
@@ -16,6 +17,7 @@ describe("the payload rules", () => {
       ...WORKTREE_PRUNED_RULES,
       ...UPSTREAM_RULES,
       ...PROOF_RULES,
+      ...ROLE_CHECK_RULES,
     ]);
     expect(PAYLOAD_RULES.map((rule) => rule.field)).toEqual([
       "load",
@@ -35,6 +37,10 @@ describe("the payload rules", () => {
       "gate",
       "flags",
       "proof",
+      "roleFound",
+      "act",
+      "cause",
+      "wouldRefuse",
     ]);
   });
 });

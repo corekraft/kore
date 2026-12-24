@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import * as authorCheckUnit from "./author-check.js";
+import * as caller from "./caller.js";
 import * as charterFlag from "./charter-flag.js";
 import * as charterGather from "./charter-gather.js";
 import * as checklist from "./checklist.js";
@@ -34,6 +35,7 @@ import * as selfChangeFlag from "./self-change-flag.js";
 import * as sendBack from "./send-back.js";
 
 vi.mock("./author-check.js");
+vi.mock("./caller.js");
 vi.mock("./charter-flag.js");
 vi.mock("./charter-gather.js");
 vi.mock("./checklist.js");
@@ -178,6 +180,7 @@ const EXPORTED: readonly string[] = [
   "releaseContentProof",
   "releaseProofOn",
   "renderPrBody",
+  "requireJudge",
   "reviewBody",
   "reviewCheck",
   "reviewerBrief",
@@ -233,6 +236,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.RELEASE_LABEL).toBe(releaseGate.RELEASE_LABEL);
   expect(judge.RELEASE_BRANCH).toBe(releaseOrigin.RELEASE_BRANCH);
   expect(judge.releaseProofOn).toBe(releaseProofFlag.releaseProofOn);
+  expect(judge.requireJudge).toBe(caller.requireJudge);
   expect(judge.readPrDiff).toBe(prDiff.readPrDiff);
   expect(judge.summary).toBe(precheckSummary.summary);
   expect(judge.findingsFrom).toBe(reviewFindings.findingsFrom);

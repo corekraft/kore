@@ -19,6 +19,7 @@ vi.mock("../judge/index.js", () => ({
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
   summary: vi.fn(),
+  requireJudge: vi.fn(),
   approvalText: vi.fn(
     () => "the judge approval by kore-judge at 2026-01-02T03:00:00Z",
   ),

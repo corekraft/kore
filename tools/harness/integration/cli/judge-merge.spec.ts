@@ -79,6 +79,7 @@ describe("judge merge squash-merges only when the precheck passes", () => {
     expect(verbs.indexOf("pr view")).toBeLessThan(verbs.indexOf("pr merge"));
     expect(events(h)).toMatchObject([
       { kind: "precheck", label: "no-behaviour-change:pass" },
+      { kind: "judge.role-check", act: "merge" },
     ]);
   });
 

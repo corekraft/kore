@@ -3,6 +3,7 @@ import {
   carriedTrailOf,
   hasJudgeApproval,
   JudgeError,
+  requireJudge,
   summary,
   type Report,
   type Trail,
@@ -267,6 +268,7 @@ async function runApprove(context: CommandContext): Promise<number> {
     const caller = await callerOf(context, root, pr);
     const standing = await standingOf(context, root, repo, pr);
     assertCanApprove(standing, verified, caller, pr, rerunOf(context, pr));
+    await requireJudge(deps, "approve");
     const already = hasJudgeApproval(standing.trail, verified, caller);
     if (!already) {
       await approveReview(context, root, repo, pr, body);

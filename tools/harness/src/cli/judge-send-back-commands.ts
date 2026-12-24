@@ -4,6 +4,7 @@ import {
   approvedAfter,
   readPr,
   recordSendBackEvent,
+  requireJudge,
   sendBackBody,
   sendBackLabel,
   sentBackAt,
@@ -144,6 +145,7 @@ async function runSendBack(context: CommandContext): Promise<number> {
       pr,
       rerun: sendBackRerun(pr, named),
     });
+    await requireJudge(deps, "send back");
     if (postDue(view, reason, trail)) {
       const signed = signedBody(
         deps.env,
@@ -170,11 +172,10 @@ async function runSendBack(context: CommandContext): Promise<number> {
       { pr, label: sendBackLabel(reason, view.headSha), category },
       app,
     );
-    const carries = trail.carries ?? [];
     deps.stdout(
       json
-        ? `${JSON.stringify({ pr, sentBack: true, recorded: !app, ...carryJson(carries) })}\n`
-        : `${sentBackText(pr, repo, app)}${carryLines(carries)}`,
+        ? `${JSON.stringify({ pr, sentBack: true, recorded: !app, ...carryJson(trail.carries ?? []) })}\n`
+        : `${sentBackText(pr, repo, app)}${carryLines(trail.carries ?? [])}`,
     );
     return 0;
   } catch (error) {
@@ -184,7 +185,7 @@ async function runSendBack(context: CommandContext): Promise<number> {
 
 export const sendBackHelp: CommandHelp = {
   purpose:
-    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger, for origin only. It merges and approves nothing. It prints each carry as a carry line, and under --json as carries, with the send-back as one JSON object: pr, sentBack, recorded and carries.",
+    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger, for origin only. It merges and approves nothing. It prints each carry as a carry line, and under --json as carries, with the send-back as one JSON object: pr, sentBack, recorded and carries. With the judge-role-check flag on in the local overlay, it sends back only for a session launched as a judge, or for a command with no claude process above it. With that flag off, the check refuses no role: it writes what it would say to stderr and to the ledger. With that flag on or off, it refuses outside a checkout. With that flag on, macOS is not supported until a source with clear boundaries is proven.",
   when: "For the judge, when the precheck fails or the change should not merge, with a reason the writer can act on.",
   whenNot:
     "When the change passes, approve and merge it instead. A pane that is not the judge reports to the judge, which sends the change back.",
