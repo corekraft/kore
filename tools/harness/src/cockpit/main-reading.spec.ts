@@ -32,7 +32,7 @@ beforeEach(() => {
 interface Fake {
   required?: string[];
   checks?: Record<string, object[]>;
-  pushRuns?: { name: string; status: string }[];
+  pushRuns?: { name: string; status: string; conclusion?: string }[];
   failing?: string;
   garbled?: string;
   hidden?: number;
@@ -150,6 +150,22 @@ describe("a required check of the head commit of main", () => {
     },
   );
 
+  it.each([
+    ["green", "success", [PASSED]],
+    ["unknown", "startup_failure", [PASSED]],
+    ["unknown", "cancelled", [PASSED]],
+    ["unknown", "failure", [PASSED]],
+    ["unknown", "skipped", [PASSED]],
+    ["red", "cancelled", [done("failure")]],
+  ])(
+    "is %s when the push run of its name ended as %s",
+    async (state, conclusion, check) => {
+      const pushRuns = [{ name: "check", status: "completed", conclusion }];
+
+      expect(await reading({ pushRuns, checks: { check } }).run()).toBe(state);
+    },
+  );
+
   it.each<[string, Fake]>([
     ["gh cannot read the rules", { failing: "/rules/" }],
     ["gh cannot read the push runs", { failing: "/actions/runs?" }],
@@ -196,7 +212,7 @@ describe("the cause of a main that is not known", () => {
     [
       "a required check is missing",
       { checks: { integration: [] } },
-      `The required check \`integration\` of commit ${HEAD} has not passed: no run of it passed, or the workflow of that name still runs. Look with ${LOOK}, wait for a run that still goes or rerun one with no verdict, then run the command again.`,
+      `The required check \`integration\` of commit ${HEAD} has not passed: not every run of it has passed, or the workflow of that name still runs. Look with ${LOOK}, wait for a run that still goes or rerun one with no verdict, then run the command again.`,
     ],
   ])("says why when %s", async (_case, fake, cause) => {
     expect(await reading(fake).causes()).toContain(cause);

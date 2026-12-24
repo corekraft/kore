@@ -102,7 +102,7 @@ async function requiredNamesOf(
   return names;
 }
 
-function stateOf(runs: readonly Row[], stillRuns: boolean): MainState {
+function stateOf(runs: readonly Row[], unsettled: boolean): MainState {
   if (runs.some((run) => FAILED.has(String(run["conclusion"])))) {
     return "red";
   }
@@ -110,7 +110,7 @@ function stateOf(runs: readonly Row[], stillRuns: boolean): MainState {
     (run) => !NOT_COUNTED.has(String(run["conclusion"])),
   );
   const passed =
-    !stillRuns &&
+    !unsettled &&
     counted.length > 0 &&
     counted.every((run) => run["conclusion"] === "success");
   return passed ? "green" : "unknown";
@@ -133,15 +133,15 @@ async function headChecksOf(
   for (const name of names) {
     const path = `repos/${repo}/commits/${head}/check-runs?check_name=${encodeURIComponent(name)}&filter=latest`;
     const runs = await wholePageOf(runner, path, "check_runs", note);
-    const stillRuns =
+    const unsettled =
       pushed === undefined ||
       pushed.some(
-        (run) => run["name"] === name && run["status"] !== "completed",
+        (run) => run["name"] === name && run["conclusion"] !== "success",
       );
-    const state = runs === undefined ? "unknown" : stateOf(runs, stillRuns);
+    const state = runs === undefined ? "unknown" : stateOf(runs, unsettled);
     if (runs !== undefined && pushed !== undefined && state === "unknown") {
       note(
-        `The required check \`${name}\` of commit ${head} has not passed: no run of it passed, or the workflow of that name still runs. ${look(`${path}&per_page=${PAGE}`)}, wait for a run that still goes or rerun one with no verdict, ${AGAIN}`,
+        `The required check \`${name}\` of commit ${head} has not passed: not every run of it has passed, or the workflow of that name still runs. ${look(`${path}&per_page=${PAGE}`)}, wait for a run that still goes or rerun one with no verdict, ${AGAIN}`,
       );
     }
     states.push(state);
