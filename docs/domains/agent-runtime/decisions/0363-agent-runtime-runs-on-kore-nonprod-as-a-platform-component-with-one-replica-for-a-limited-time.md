@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: "Two temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, and it runs one replica, with Recreate and no disruption budget."
+summary: "Four temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, it runs one replica, with Recreate and no disruption budget, the claim of its records is in the workload release, and a person compares the GitHub ranges by hand."
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -22,7 +22,7 @@ moved them there from memory.
 
 ## Decision
 
-owner-main decided both exceptions on 2026-12-23. Each one applies to
+owner-main decided four exceptions on 2026-12-23. Each one applies to
 agent-runtime on kore-nonprod only.
 
 ### A platform component installs the chart
@@ -78,11 +78,51 @@ label on a namespace. So the policy does not refuse the one replica or the
 missing budget, and it needs no exemption. A change that puts the label on
 this namespace adds an exemption first.
 
+### The volume of the records is in the workload release
+
+agent-runtime does not follow one part of
+[Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md).
+Its claim `agent-runtime-records` is in the workload chart, not in a resources
+release that is ready first. The reason: the platform component installs one
+chart. The data stays: the claim has `helm.sh/resource-policy: keep`, the class
+keeps the volume, and only a person deletes the claim. The exception ends when
+the golden path can deploy a service component, and in each case before prod.
+
+## The service reaches GitHub by address
+
+owner-main approved this design on 2026-12-23, for kore-nonprod and one agent
+sandbox.
+
+- The network policy of the service pod lets it send TCP 443 to four IPv4
+  ranges of GitHub. The ranges are in
+  `infra/environments/nonprod/values/agent-runtime.yaml`.
+- The policy limits addresses, not host names. GitHub holds content of other
+  persons in these ranges. So the list of host names in the service is the real
+  limit.
+- The token issuer gets no public route. The service reads its key set from
+  Keycloak in the cluster, on port 8080.
+- Run `mise run github-ranges-compare` before each `platform up`. It fails when
+  GitHub no longer names a range. This is a manual step and an exception to
+  [It just works](../../../principles/platform/it-just-works.md), because no job
+  runs the compare yet. GitHub changes these ranges seldom, and with an old range
+  the service reaches less, not more. The exception ends when
+  [the scheduled job](https://github.com/corekraft/kore/issues/8893) runs, at the
+  latest on 2027-01-31.
+- Before a person signs in, a proof from the service pod on kore-nonprod shows
+  that GitHub answers. It also shows no answer from a public address outside the
+  ranges, a node address, `169.254.169.254` and a different namespace.
+- When GitHub does not answer through the four ranges, report the address. Do
+  not widen a range.
+
 ## Consequences
 
 - [It just works](../../../principles/platform/it-just-works.md) and
   [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)
   name this exception.
+- [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md)
+  names it too.
+- The compare of the GitHub ranges by hand is a manual step until the scheduled
+  job runs.
 - An update of agent-runtime on kore-nonprod is a short outage of its API, and
   it loses the count against the limits of the node.
-- A later record supersedes this one when both exceptions end.
+- A later record supersedes this one when all four exceptions end.
