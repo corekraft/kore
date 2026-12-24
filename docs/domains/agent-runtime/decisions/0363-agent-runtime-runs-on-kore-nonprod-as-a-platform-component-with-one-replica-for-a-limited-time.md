@@ -122,6 +122,52 @@ The exception for the backup ends when a backup with a passed restore drill
 covers the claim. In each case it ends before prod, before the second lane moves
 to an agent sandbox, and at the latest on 2027-01-31. The first of these counts.
 
+#### The steps after a loss
+
+The operator does these steps. Each run needs a yes of owner-main. For a sandbox
+with a sign-in, it also needs the yes of its owner. These steps are not proven
+on a cluster yet.
+
+In these commands, `<token-pipe>` stands for this text, with its pipe sign:
+
+`kubectl --context kore-nonprod --namespace agent-runtime--nonprod create token agent-runtime --audience api.ate-system.svc --duration 10m |`
+
+It makes a token of the service account that git makes the editor of the
+atespace `agent-runtime`. The values `caller.name` and `caller.namespace` of
+`kore-agent-substrate` name that account. Each token lives 10 minutes. It goes
+through the pipe only. Do not write it to the screen, to a command argument or
+to a file.
+
+1. First, show that the store accepts no write:
+   `kubectl --context kore-nonprod --namespace ate-system get pod ate-golden-store-0 -o 'jsonpath={.spec.volumes[?(@.name=="rights")].secret.items[0].key}'`.
+   It shows `s3-closed.json`. The command
+   `kubectl --context kore-nonprod --namespace ate-system get pod ate-golden-store-0`
+   shows `2/2` in the column `READY`. With another answer, the writes can be
+   open. Then do not suspend an actor with a sign-in, because a suspend can
+   upload its memory. Close the writes first, with no golden build in progress.
+2. List the actors:
+   `<token-pipe> kubectl ate get actors -a agent-runtime --context kore-nonprod --token-file -`.
+3. Read the ids of the records. The API of the service shows each caller only
+   its own sandboxes, so the record files are the full list. The main session on
+   the Mac runs this one command, which reads file names only:
+   `kubectl --context kore-nonprod --namespace agent-runtime--nonprod exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
+   Do not put the content of a record file in a message.
+4. Compare the two lists. The actor `sandbox-<id>` has a record when the file
+   `<id>.json` is there.
+5. Where the cluster has an egress gateway, set it to 0. No chart installs one
+   today, so this step has no command yet.
+6. For each actor without a record that has a sign-in, ask its owner. Wait for
+   the yes.
+7. Suspend each actor without a record:
+   `<token-pipe> kubectl ate suspend actor <name> -a agent-runtime --context kore-nonprod --token-file -`.
+8. Delete it. Do this also when the suspend fails:
+   `<token-pipe> kubectl ate delete actor <name> -a agent-runtime --context kore-nonprod --token-file -`.
+9. List the actors again with the command of step 2. Each actor in the list has
+   a record.
+
+[Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
+tells how to close the writes, and its step 8 has the form of steps 7 and 8.
+
 ## The service reaches GitHub by address
 
 owner-main approved this design on 2026-12-23, for kore-nonprod and one agent

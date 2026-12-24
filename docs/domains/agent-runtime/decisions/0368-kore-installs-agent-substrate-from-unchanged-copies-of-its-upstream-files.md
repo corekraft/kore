@@ -323,10 +323,12 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        - The directories of each node. As root on each node of
          `kubectl --context <context> get nodes`, run
          `ls -A /var/lib/ate/actors /var/lib/ate/snapshots`.
-       - The records of the service, on its retained volume. Run
-         `kubectl --context <context> --namespace agent-runtime exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
+       - The records of the service, on its retained volume.
+         `<service namespace>` is `agent-runtime--nonprod` on kore-nonprod and
+         `agent-runtime` on kore-local. Run
+         `kubectl --context <context> --namespace <service namespace> exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
          For each `<id>.json` file there, run
-         `kubectl --context <context> --namespace agent-runtime exec deployment/agent-runtime -- cat /var/lib/agent-runtime/records/<id>.json`.
+         `kubectl --context <context> --namespace <service namespace> exec deployment/agent-runtime -- cat /var/lib/agent-runtime/records/<id>.json`.
          Each record gives `spec.id`, `spec.suborg`, `holder`, `state`,
          `spec.signIn` and `lastActiveAt`. The field `holder` can be null.
 

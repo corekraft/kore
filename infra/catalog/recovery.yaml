@@ -316,7 +316,7 @@
         "schedule":
           {
             "kind": "on-demand",
-            "trigger": "after a loss: list the actors with kubectl-ate. Nobody deletes or overwrites the claim while an actor lives. End each actor without a record on the same day. For one with a sign-in, ask its owner first, and keep the egress gateway at 0 until the answer. No new sandbox starts before this is done"
+            "trigger": "after a loss: do the steps of the section No backup covers the records in the record agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time (docs/domains/agent-runtime/decisions/0363-agent-runtime-runs-on-kore-nonprod-as-a-platform-component-with-one-replica-for-a-limited-time.md)"
           },
         "rpoMinutes": null,
         "rtoMinutes": 30,
