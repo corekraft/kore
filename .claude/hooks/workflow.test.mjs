@@ -410,6 +410,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run scan",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
+    "npm exec -- playwright-core install chromium-headless-shell",
+    "npm run test:layout",
     "mise run test-flagger",
     "mise run test-session-mapper",
     "mise run test-grants",
@@ -427,6 +429,23 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-kore",
     ...installSteps,
   ]);
+});
+
+test("the undercurrent job installs the browser and then runs the layout test, with no way to skip it", () => {
+  const text = check();
+  const job = text.slice(
+    text.indexOf("\n  undercurrent:\n"),
+    text.indexOf("\n  flag-service:\n"),
+  );
+  const checks = job.indexOf("mise run test-undercurrent");
+  const install = job.indexOf(
+    "run: npm exec -- playwright-core install chromium-headless-shell",
+  );
+  const layout = job.indexOf("run: npm run test:layout");
+  assert.ok(checks > 0, "the job runs the Undercurrent checks");
+  assert.ok(install > checks, "the browser install follows the checks");
+  assert.ok(layout > install, "the layout test follows the browser install");
+  assert.doesNotMatch(job.slice(checks), /^\s+(if|continue-on-error):/m);
 });
 
 test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
