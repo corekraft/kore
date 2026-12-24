@@ -1,7 +1,5 @@
 package dev.kore.bff.signin
 
-import dev.kore.bff.liveness.LIVENESS_PATH
-
 object RoutePolicy {
     val publicPatterns: List<String> =
         listOf(
@@ -12,6 +10,5 @@ object RoutePolicy {
             "/login/oauth2/**",
             "/api/tiles",
             "/api/events",
-            LIVENESS_PATH,
         )
 }

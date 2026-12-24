@@ -201,7 +201,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-nonprod answers 404 from GET /api/liveness with the flag off, and the word up with the flag on"],
+        "criteria": ["a live run on kore-nonprod sends a signed-out GET /api/liveness to sign-in with the flag off, and answers the word up with the flag on"],
         "soakHours": 24
       }
     }
