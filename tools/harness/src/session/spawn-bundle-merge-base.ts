@@ -1,5 +1,9 @@
-import { environments, readOverlay } from "../flag/index.js";
-import { withoutGitEnv, type CliDeps } from "../runtime/index.js";
+import { environments, FlagError, readOverlay } from "../flag/index.js";
+import {
+  bundleMainRoot,
+  withoutGitEnv,
+  type CliDeps,
+} from "../runtime/index.js";
 import { definitionPaths } from "./definition-paths.js";
 import { FAILED } from "./output.js";
 
@@ -14,15 +18,31 @@ interface Refusal {
 
 type Deps = Pick<CliDeps, "runner" | "env">;
 
+function refusal(error: string): Refusal {
+  return { error, code: FAILED };
+}
+
 export async function mergeBaseOn(
-  fs: CliDeps["fs"],
-  root: string,
-): Promise<boolean> {
-  if (!(await environments(fs, root)).includes("local")) {
+  deps: Pick<CliDeps, "fs" | "env" | "runner" | "bundleUrl">,
+): Promise<boolean | Refusal> {
+  const main = await bundleMainRoot(deps);
+  if (main === undefined) {
     return false;
   }
-  const overlay = await readOverlay(fs, root, "local");
-  return overlay.features[MERGE_BASE_FLAG] === true;
+  if (!(await environments(deps.fs, main)).includes("local")) {
+    return false;
+  }
+  try {
+    const overlay = await readOverlay(deps.fs, main, "local");
+    return overlay.features[MERGE_BASE_FLAG] === true;
+  } catch (error) {
+    if (!(error instanceof FlagError)) {
+      throw error;
+    }
+    return refusal(
+      `The local overlay of the main checkout cannot be read, so the bundle check cannot tell whether ${MERGE_BASE_FLAG} is on: ${error.message}. Fix ${main}/infra/environments/local/environment.yaml, then rerun session spawn.`,
+    );
+  }
 }
 
 function leadLine(path: string): string {
@@ -31,10 +51,6 @@ function leadLine(path: string): string {
 
 function noStamp(root: string): string {
   return `The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. ${leadLine(root)}`;
-}
-
-function refusal(error: string): Refusal {
-  return { error, code: FAILED };
 }
 
 function messageOf(error: unknown): string {
@@ -47,6 +63,10 @@ function changedCount(stdout: string): number {
 
 function files(count: number): string {
   return count === 1 ? "file" : "files";
+}
+
+function differing(count: number): string {
+  return count === 1 ? "1 file differs" : `${count} files differ`;
 }
 
 function short(sha: string): string {
@@ -122,7 +142,7 @@ async function againstBase(
     return undefined;
   }
   return refusal(
-    `The harness bundle (built at ${stamp}) is older than the sources under tools/harness at the merge base ${short(base)}: ${changed} ${files(changed)} changed since. ${leadLine(root)}`,
+    `The harness bundle (built at ${stamp}) does not match the sources under tools/harness at the merge base ${short(base)}: ${differing(changed)}. ${leadLine(root)}`,
   );
 }
 

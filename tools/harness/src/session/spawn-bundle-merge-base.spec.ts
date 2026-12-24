@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { environments, readOverlay } from "../flag/index.js";
+import { environments, FlagError, readOverlay } from "../flag/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
 import { FAILED } from "./output.js";
 import {
@@ -14,8 +15,14 @@ vi.mock("../flag/index.js", async (original) => ({
   readOverlay: vi.fn(),
 }));
 
+vi.mock("../runtime/index.js", async (original) => ({
+  ...(await original<typeof import("../runtime/index.js")>()),
+  bundleMainRoot: vi.fn(),
+}));
+
 const STAMP = "abc1234";
 const ROOT = "/repo";
+const MAIN = "/main";
 const BASE = "9f8e7d6c5b4a3210";
 const SHORT = "9f8e7d6c5b4a";
 const LINK = "1a2b3c";
@@ -68,7 +75,7 @@ describe("mergeBaseGate compares every role's bundle with the merge base of the 
     expect(deps.stderr).not.toHaveBeenCalled();
   });
 
-  it("refuses a writer whose bundle is behind the merge base, naming the merge base and the lead's line", async () => {
+  it("refuses a writer whose bundle does not match the merge base, saying how many files differ and not that the bundle is older", async () => {
     gitAnswers({
       [MERGE_BASE]: ok(`${BASE}\n`),
       [FRESH]: ok("tools/harness/src/a.ts\ntools/harness/src/b.ts\n"),
@@ -77,7 +84,7 @@ describe("mergeBaseGate compares every role's bundle with the merge base of the 
     await expect(
       mergeBaseGate(deps, ROOT, STAMP_OF, "writer"),
     ).resolves.toEqual({
-      error: `The harness bundle (built at ${STAMP}) is older than the sources under tools/harness at the merge base ${SHORT}: 2 files changed since. ${LEAD}`,
+      error: `The harness bundle (built at ${STAMP}) does not match the sources under tools/harness at the merge base ${SHORT}: 2 files differ. ${LEAD}`,
       code: FAILED,
     });
   });
@@ -156,7 +163,7 @@ describe("mergeBaseGate holds a Reviewer's head that changes a definition since 
   });
 });
 
-describe("mergeBaseOn reads the spawn-bundle-merge-base flag from the worktree's local overlay", () => {
+describe("mergeBaseOn reads the spawn-bundle-merge-base flag from the main checkout's local overlay, never from the head", () => {
   const overlay = (features: Record<string, boolean>) => ({
     environment: "local",
     path: "p",
@@ -164,27 +171,48 @@ describe("mergeBaseOn reads the spawn-bundle-merge-base flag from the worktree's
     features,
   });
 
-  it("is on when the local overlay turns the flag on", async () => {
+  it("is on when the main checkout's local overlay turns the flag on", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
     vi.mocked(environments).mockResolvedValue(["local"]);
     vi.mocked(readOverlay).mockResolvedValue(
       overlay({ [MERGE_BASE_FLAG]: true }),
     );
 
-    await expect(mergeBaseOn(deps.fs, ROOT)).resolves.toBe(true);
-    expect(readOverlay).toHaveBeenCalledWith(deps.fs, ROOT, "local");
+    await expect(mergeBaseOn(deps)).resolves.toBe(true);
+    expect(readOverlay).toHaveBeenCalledWith(deps.fs, MAIN, "local");
   });
 
-  it("is off when the local overlay has the flag off or does not name it", async () => {
+  it("is off when the main checkout's local overlay has the flag off or does not name it", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
     vi.mocked(environments).mockResolvedValue(["local"]);
     vi.mocked(readOverlay).mockResolvedValue(overlay({}));
 
-    await expect(mergeBaseOn(deps.fs, ROOT)).resolves.toBe(false);
+    await expect(mergeBaseOn(deps)).resolves.toBe(false);
   });
 
-  it("is off, without reading an overlay, when the worktree has no local environment", async () => {
+  it("is off, without reading any overlay, when the main checkout is not known", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(undefined);
+
+    await expect(mergeBaseOn(deps)).resolves.toBe(false);
+    expect(readOverlay).not.toHaveBeenCalled();
+  });
+
+  it("is off, without reading an overlay, when the main checkout has no local environment", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
     vi.mocked(environments).mockResolvedValue([]);
 
-    await expect(mergeBaseOn(deps.fs, ROOT)).resolves.toBe(false);
+    await expect(mergeBaseOn(deps)).resolves.toBe(false);
     expect(readOverlay).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the fix, instead of throwing, when the main checkout's overlay cannot be read", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
+    vi.mocked(environments).mockResolvedValue(["local"]);
+    vi.mocked(readOverlay).mockRejectedValue(new FlagError("bad overlay"));
+
+    await expect(mergeBaseOn(deps)).resolves.toEqual({
+      error: `The local overlay of the main checkout cannot be read, so the bundle check cannot tell whether spawn-bundle-merge-base is on: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
+      code: FAILED,
+    });
   });
 });

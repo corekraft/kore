@@ -14,7 +14,10 @@ export interface BundleRefusal {
   code: number;
 }
 
-type Deps = Pick<CliDeps, "runner" | "root" | "stderr" | "env" | "fs">;
+type Deps = Pick<
+  CliDeps,
+  "runner" | "root" | "stderr" | "env" | "fs" | "bundleUrl"
+>;
 
 const FIX = "Update this worktree, then run `mise run harness-build`.";
 
@@ -77,10 +80,14 @@ async function originFreshness(
 export async function bundleGate(
   deps: Deps,
   stampOf: BundleStampOf,
-  role = "",
+  role: string,
 ): Promise<BundleRefusal | undefined> {
+  const merged = await mergeBaseOn(deps);
+  if (typeof merged !== "boolean") {
+    return merged;
+  }
   const root = await deps.root().catch(() => undefined);
-  if (root !== undefined && (await mergeBaseOn(deps.fs, root))) {
+  if (merged && root !== undefined) {
     return mergeBaseGate(deps, root, stampOf, role);
   }
   if (root === undefined) {

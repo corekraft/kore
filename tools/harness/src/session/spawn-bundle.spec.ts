@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { environments, readOverlay } from "../flag/index.js";
+import { environments, FlagError, readOverlay } from "../flag/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
 import { fakeDeps, type FakeDeps } from "./deps-support.js";
 import { FAILED } from "./output.js";
 import { bundleGate } from "./spawn-bundle.js";
@@ -10,8 +11,15 @@ vi.mock("../flag/index.js", async (original) => ({
   readOverlay: vi.fn(),
 }));
 
+vi.mock("../runtime/index.js", async (original) => ({
+  ...(await original<typeof import("../runtime/index.js")>()),
+  bundleMainRoot: vi.fn(),
+}));
+
 const STAMP = "abc1234";
 const ROOT = "/repo";
+const MAIN = "/main";
+const BASE = "9f8e7d6c5b4a3210";
 const STAMP_OF = () => STAMP;
 const GIT_DIFF = ["diff", "--name-only", STAMP, "HEAD", "--", "tools/harness"];
 const GIT_ANSWER = (stdout: string, code = 0, stderr = "") => ({
@@ -33,13 +41,14 @@ beforeEach(() => {
   deps = fakeDeps();
   deps.root.mockResolvedValue(ROOT);
   vi.mocked(environments).mockResolvedValue([]);
+  vi.mocked(bundleMainRoot).mockResolvedValue(undefined);
 });
 
 describe("bundleGate refuses a spawn from a bundle older than the worktree's sources", () => {
   it("refuses with the fix in the message, and asks origin/main nothing", async () => {
     answer(GIT_ANSWER("tools/harness/src/a.ts\ntools/harness/src/b.ts\n"));
 
-    await expect(bundleGate(deps, STAMP_OF)).resolves.toEqual({
+    await expect(bundleGate(deps, STAMP_OF, "writer")).resolves.toEqual({
       error: `The harness bundle (built at ${STAMP}) is older than the sources under tools/harness in this worktree: 2 files changed since. Update this worktree, run \`mise run harness-build\`, then rerun session spawn.`,
       code: FAILED,
     });
@@ -59,7 +68,7 @@ describe("bundleGate refuses a spawn from a bundle older than the worktree's sou
     deps.env = { PATH: "/usr/bin", GIT_DIR: "/elsewhere/.git" };
     answer(GIT_ANSWER("tools/harness/src/a.ts\n"));
 
-    await bundleGate(deps, STAMP_OF);
+    await bundleGate(deps, STAMP_OF, "writer");
 
     expect(deps.runner.run).toHaveBeenCalledWith("git", GIT_DIFF, {
       cwd: ROOT,
@@ -72,7 +81,7 @@ describe("bundleGate refuses a spawn it cannot compare with the worktree's sourc
   it("refuses when the worktree's checkout cannot be found, and runs no git or gh", async () => {
     deps.root.mockRejectedValue(new Error("no checkout"));
 
-    await expect(bundleGate(deps, STAMP_OF)).resolves.toEqual({
+    await expect(bundleGate(deps, STAMP_OF, "writer")).resolves.toEqual({
       error:
         "Could not find this worktree's checkout, so the harness bundle cannot be compared with its sources. Update this worktree, then run `mise run harness-build`.",
       code: FAILED,
@@ -84,7 +93,7 @@ describe("bundleGate refuses a spawn it cannot compare with the worktree's sourc
   it("refuses when the bundle carries no commit stamp, and runs no git or gh", async () => {
     answer(GIT_ANSWER(""));
 
-    await expect(bundleGate(deps, () => undefined)).resolves.toEqual({
+    await expect(bundleGate(deps, () => undefined, "writer")).resolves.toEqual({
       error:
         "The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. Update this worktree, then run `mise run harness-build`.",
       code: FAILED,
@@ -96,7 +105,7 @@ describe("bundleGate refuses a spawn it cannot compare with the worktree's sourc
   it("refuses when git cannot compare the stamp with HEAD, naming git's reason, and asks origin/main nothing", async () => {
     answer(GIT_ANSWER("", 128, "fatal: bad object abc1234\n"));
 
-    await expect(bundleGate(deps, STAMP_OF)).resolves.toEqual({
+    await expect(bundleGate(deps, STAMP_OF, "writer")).resolves.toEqual({
       error: `Could not compare the harness bundle (${STAMP}) with this worktree's sources: fatal: bad object abc1234. Update this worktree, then run \`mise run harness-build\`.`,
       code: FAILED,
     });
@@ -113,7 +122,7 @@ describe("bundleGate warns and goes on", () => {
   it("warns with the fix when the bundle is behind origin/main, and spawns", async () => {
     answer(GIT_ANSWER(""), GH_ANSWER("3\n"));
 
-    await expect(bundleGate(deps, STAMP_OF)).resolves.toBeUndefined();
+    await expect(bundleGate(deps, STAMP_OF, "writer")).resolves.toBeUndefined();
     expect(deps.runner.run).toHaveBeenCalledWith(
       "gh",
       expect.arrayContaining([
@@ -134,7 +143,7 @@ describe("bundleGate spawns from a current bundle as before", () => {
   it("returns no refusal and writes nothing when the bundle matches the sources and origin/main", async () => {
     answer(GIT_ANSWER(""), GH_ANSWER("0\n"));
 
-    await expect(bundleGate(deps, STAMP_OF)).resolves.toBeUndefined();
+    await expect(bundleGate(deps, STAMP_OF, "writer")).resolves.toBeUndefined();
     expect(deps.stderr).not.toHaveBeenCalled();
   });
 });
@@ -178,6 +187,7 @@ describe("with the spawn-bundle-merge-base flag off, a writer's bundle check is 
 
 describe("with the spawn-bundle-merge-base flag on, every role's bundle check compares with the merge base", () => {
   it("gates a writer against the merge base, not HEAD", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
     vi.mocked(environments).mockResolvedValue(["local"]);
     vi.mocked(readOverlay).mockResolvedValue({
       environment: "local",
@@ -205,4 +215,53 @@ describe("with the spawn-bundle-merge-base flag on, every role's bundle check co
       expect.anything(),
     );
   });
+
+  it("holds a Reviewer when the main checkout has the flag on, even though the head's overlay has it off", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
+    vi.mocked(environments).mockResolvedValue(["local"]);
+    vi.mocked(readOverlay).mockImplementation((_fs, root) =>
+      Promise.resolve({
+        environment: "local",
+        path: "p",
+        text: "",
+        features: root === MAIN ? { "spawn-bundle-merge-base": true } : {},
+      }),
+    );
+    deps.runner.run.mockImplementation((command, args) =>
+      Promise.resolve(
+        command === "git" ? GIT_ANSWER(gitOutput(args)) : GH_ANSWER("0\n"),
+      ),
+    );
+
+    await expect(
+      bundleGate(deps, STAMP_OF, "principles-review"),
+    ).resolves.toEqual({
+      error: `The head changes 1 file in the definitions (.claude, .mcp.json) since its merge base ${BASE.slice(0, 12)}. The Reviewer reads its own definition from these paths, so hold this head. Report blocked to your lead.`,
+      code: FAILED,
+    });
+    expect(readOverlay).toHaveBeenCalledWith(deps.fs, MAIN, "local");
+    expect(readOverlay).not.toHaveBeenCalledWith(deps.fs, ROOT, "local");
+  });
+
+  it("refuses with the fix and does not crash when the main checkout's overlay cannot be read", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
+    vi.mocked(environments).mockResolvedValue(["local"]);
+    vi.mocked(readOverlay).mockRejectedValue(new FlagError("bad overlay"));
+
+    await expect(bundleGate(deps, STAMP_OF, "writer")).resolves.toEqual({
+      error: `The local overlay of the main checkout cannot be read, so the bundle check cannot tell whether spawn-bundle-merge-base is on: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
+      code: FAILED,
+    });
+    expect(deps.runner.run).not.toHaveBeenCalled();
+  });
 });
+
+function gitOutput(args: readonly string[]): string {
+  if (args[0] === "merge-base") {
+    return `${BASE}\n`;
+  }
+  if (args[0] === "ls-tree") {
+    return "";
+  }
+  return args.includes(".mcp.json") ? ".claude/skills/review/SKILL.md\n" : "";
+}
