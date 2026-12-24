@@ -21,6 +21,7 @@ import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
+import org.hamcrest.Matchers.startsWith
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -31,6 +32,7 @@ import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 
@@ -67,11 +69,16 @@ class FakeIdentityConfig {
 }
 
 class AgentRuntimeWiringTest {
-    private fun started(vararg fakes: Class<*>, check: ConfigurableApplicationContext.() -> Unit) {
+    private fun started(
+        vararg fakes: Class<*>,
+        args: Array<String> = emptyArray(),
+        check: ConfigurableApplicationContext.() -> Unit,
+    ) {
         SpringApplicationBuilder(Application::class.java, *fakes)
             .run(
                 "--server.port=0",
                 "--agent-runtime.kubernetes.token-file=/nonexistent/token",
+                *args,
             )
             .use { it.check() }
     }
@@ -139,9 +146,24 @@ class AgentRuntimeWiringTest {
             Api(mvc, getBean(SandboxService::class.java)).start().refuses(
                 401,
                 "CALLER_UNKNOWN",
-                "The service cannot tell who calls, because no caller check is set. " +
-                    "Ask the owner of agent-runtime to add the caller check before you call this API.",
+                "The service cannot tell who calls, because its caller check is off. Ask the owner of " +
+                    "agent-runtime to set agent-runtime.caller-tokens.issuer and jwk-set-uri, and to turn on the " +
+                    "flag agent-runtime.caller-tokens.",
             )
+        }
+
+    @Test
+    fun `the wired service takes the realm from its settings and asks for a token`() =
+        started(
+            args = arrayOf(
+                "--agent-runtime.caller-tokens.issuer=https://keycloak.invalid/realms/platform",
+                "--agent-runtime.caller-tokens.jwk-set-uri=https://keycloak.invalid/certs",
+            ),
+        ) {
+            val mvc = MockMvcBuilders.webAppContextSetup(this as WebApplicationContext).build()
+
+            Api(mvc, getBean(SandboxService::class.java)).start()
+                .andExpect(jsonPath("$.message", startsWith("The call has no token.")))
         }
 
     @Test

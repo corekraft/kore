@@ -14,6 +14,7 @@ import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
+import dev.kore.agentruntime.sandbox.SignInChanged
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -26,10 +27,7 @@ data class ApiError(val code: String, val message: String?, val retry: Boolean, 
 
 data class WaitingSandbox(val waitReason: String, val step: String = "waiting")
 
-class CallerUnknown : RuntimeException(
-    "The service cannot tell who calls, because no caller check is set. " +
-        "Ask the owner of agent-runtime to add the caller check before you call this API.",
-)
+class CallerUnknown(message: String, val retry: Boolean = false) : RuntimeException(message)
 
 class FieldInvalid(val field: String, message: String) : RuntimeException(message)
 
@@ -61,8 +59,8 @@ private const val NOT_A_COMMAND = "The body is not a command request. Send a JSO
     "command, such as {\"command\": \"uname -a\"}."
 private const val NOT_A_START =
     "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
-        "idea and holder, and the boolean live. The list services, the string preset and the object " +
-        "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null."
+        "idea and holder, and the boolean live. The boolean signIn, the list services, the string preset " +
+        "and the object shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null."
 
 @RestControllerAdvice(basePackageClasses = [ApiError::class])
 class ApiErrors {
@@ -111,6 +109,10 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
 
     @ExceptionHandler
+    fun signInChanged(error: SignInChanged): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
+
+    @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, "ACTION_NOT_AVAILABLE", error, emptyMap())
 
@@ -152,7 +154,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun callerUnknown(error: CallerUnknown): ResponseEntity<ApiError> =
-        refuse(HttpStatus.UNAUTHORIZED, "CALLER_UNKNOWN", error, emptyMap())
+        refuse(HttpStatus.UNAUTHORIZED, "CALLER_UNKNOWN", error, emptyMap(), retry = error.retry)
 
     @ExceptionHandler
     fun identityRefused(error: IdentityRefused): ResponseEntity<ApiError> =

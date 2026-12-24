@@ -52,6 +52,7 @@ class SandboxService(
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
+    private val waitingMarks = ConcurrentHashMap<String, Boolean>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
 
@@ -67,7 +68,12 @@ class SandboxService(
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
-        if (repeated != null) return StartResult(view(repeated), true)
+        if (repeated != null) {
+            if (repeated.spec.signIn != request.signIn) throw SignInChanged()
+            return StartResult(view(repeated), true)
+        }
+        val asked = request.requestKey?.let { "${request.suborg}/$it" }
+        if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)
@@ -87,8 +93,16 @@ class SandboxService(
             size,
             request.requestKey,
             services,
+            signIn = request.signIn,
         )
-        return StartResult(view(createAdmitted(spec, request.holder)), false)
+        val created = try {
+            createAdmitted(spec, request.holder)
+        } catch (waiting: SandboxWaiting) {
+            asked?.let { waitingMarks[it] = request.signIn }
+            throw waiting
+        }
+        asked?.let(waitingMarks::remove)
+        return StartResult(view(created), false)
     }
 
     private fun createAdmitted(spec: SandboxSpec, holder: String, attempt: Int = 1): SandboxRecord {
@@ -121,7 +135,7 @@ class SandboxService(
     }
 
     private fun identify(spec: SandboxSpec, holder: String): SandboxSpec {
-        val port = identity ?: return spec
+        val port = identity?.takeUnless { spec.signIn } ?: return spec
         val hours = minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong()
         val answer = port.issue(
             IdentityRequest(
@@ -360,6 +374,7 @@ class SandboxService(
         size = record.spec.size,
         startedAt = record.startedAt,
         links = linksOf(record.spec),
+        signIn = record.spec.signIn,
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(
