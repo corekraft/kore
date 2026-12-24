@@ -5,8 +5,10 @@ const OPERATORS = new Set([";", "&&", "||", "|", "&", "\n"]);
 const isLineJoin = (command: string, i: number): boolean =>
   command[i] === "\\" && command[i + 1] === "\n";
 
-const charBefore = (command: string, i: number): string | undefined =>
-  isLineJoin(command, i - 2) ? charBefore(command, i - 2) : command[i - 1];
+const charBefore = (command: string, i: number): string =>
+  isLineJoin(command, i - 2)
+    ? charBefore(command, i - 2)
+    : (command[i - 1] ?? " ");
 
 const charAfter = (command: string, i: number): string | undefined =>
   isLineJoin(command, i + 1) ? charAfter(command, i + 2) : command[i + 1];
@@ -157,12 +159,15 @@ export const firstPositional = (args: readonly string[]): string | undefined =>
   args.find((arg) => !arg.startsWith("-"));
 
 export function shellText(command: string): string {
-  const start = command.indexOf("<<");
-  if (start < 0) {
+  const heredoc = command.indexOf("<<");
+  if (heredoc < 0) {
     return command;
   }
-  const newline = command.indexOf("\n", start);
-  return newline < 0 ? command : command.slice(0, newline);
+  let i = heredoc;
+  while (i < command.length && command[i] !== "\n") {
+    i += command[i] === "\\" ? 2 : 1;
+  }
+  return command.slice(0, i);
 }
 
 const WORD_BREAK = new Set([
@@ -310,10 +315,10 @@ export function execGlobQualifier(command: string): string | undefined {
       quote = char === quote ? null : quote;
     } else if (char === "'" || char === '"') {
       quote = char;
-    } else if (char === "(" && /[^\s$<>(;&|=]/.test(command[i - 1] ?? " ")) {
+    } else if (char === "(" && /[^\s$<>(;&|=]/.test(charBefore(command, i))) {
       const group = command.slice(i + 1).split(")")[0] as string;
       if (/(?:^|[^A-Za-z0-9])\+|e[^A-Za-z0-9]/.test(group)) {
-        return `${command.slice(Math.max(0, i - 1), i)}(${group})`;
+        return `${charBefore(command, i)}(${group})`;
       }
     }
   }

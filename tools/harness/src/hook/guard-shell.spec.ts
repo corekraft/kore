@@ -101,6 +101,16 @@ describe("shellText", () => {
     expect(shellText("ls -la")).toBe("ls -la");
     expect(shellText("cat <<EOF")).toBe("cat <<EOF");
   });
+
+  it("cuts a command at a newline that is not a line join", () => {
+    expect(shellText("cat <<EOF \\\n&& gh pr merge 1\nbody\nEOF")).toBe(
+      "cat <<EOF \\\n&& gh pr merge 1",
+    );
+  });
+
+  it("keeps the heredoc line whole when its body ends a line with a backslash", () => {
+    expect(shellText("cat <<EOF\nbody \\\nrm -rf /\nEOF")).toBe("cat <<EOF");
+  });
 });
 
 describe("rawWords", () => {
@@ -184,6 +194,12 @@ describe("execGlobQualifier", () => {
   it("ignores a substitution, and a qualifier inside quotes", () => {
     expect(execGlobQualifier("echo $(whoami)")).toBeUndefined();
     expect(execGlobQualifier("echo 'x(e:1)'")).toBeUndefined();
+  });
+
+  it("finds a glob qualifier whose parenthesis follows a line join", () => {
+    expect(execGlobQualifier("ls *\\\n(e:'rm -rf /':)")).toBe(
+      "*(e:'rm -rf /':)",
+    );
   });
 });
 
