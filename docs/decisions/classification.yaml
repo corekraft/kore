@@ -1492,6 +1492,11 @@
       "home": "agent-runtime",
       "why": "Sets how an agent sandbox ends and starts while the agent runtime has no archive adapter.",
     },
+  "0378":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the form of one command of Agent runtime, which only the agent runtime decides.",
+    },
   "0379":
     {
       "home": "agent-runtime",
