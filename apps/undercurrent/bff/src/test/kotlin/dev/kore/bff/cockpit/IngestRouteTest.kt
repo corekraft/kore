@@ -139,7 +139,7 @@ class IngestRouteTest :
                 IngestRoute(appender, check).post(snapshot) shouldBe IngestResult.Appended
 
                 appender.posts shouldHaveSize 1
-                lines.single() shouldEndWith "snapshot, field services, count 1."
+                lines.single() shouldEndWith "snapshot, field services, rule path-start, count 1."
             }
 
             it(

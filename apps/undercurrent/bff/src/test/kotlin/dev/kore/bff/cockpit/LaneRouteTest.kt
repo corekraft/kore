@@ -461,7 +461,8 @@ class LaneRouteTest :
                 LaneRoute(recorder, RateGate(), check).post(body) shouldBe IngestResult.Appended
 
                 recorder.posts.size shouldBe 1
-                lines.single() shouldEndWith "lane agent-runtime, field now, count 1."
+                lines.single() shouldEndWith
+                    "lane agent-runtime, field now, rule path-start, count 1."
             }
 
             it("refuses the record and answers how to fix it, with the flag on") {
