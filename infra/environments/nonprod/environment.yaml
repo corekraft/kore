@@ -141,7 +141,7 @@
         {
           "kind": "off-host",
           "endpoint": "https://s3.example.com",
-          "bucket": "kore-backups",
+          "bucket": "kore-backups-nonprod",
           "region": "auto",
           "pathStyle": true,
           "credentials": { "secret": "backup-write" }

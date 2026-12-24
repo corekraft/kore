@@ -4,9 +4,11 @@ This stack declares the off-host backup target's buckets, on Cloudflare R2.
 The decision is
 [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../../../../docs/domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md).
 
-The stack holds three buckets:
+The stack holds four buckets:
 
-- `kore-backups` holds the database backups.
+- `kore-backups` holds the database backups of vps and prod.
+- `kore-backups-nonprod` holds the database backups of nonprod. The nonprod
+  overlay names this bucket. The vps and prod overlays keep `kore-backups`.
 - `kore-stage-ledger` holds the copy of the stage ledger. Its key scope is this
   bucket only.
 - `kore-flagger-backups` holds the backups of the Flagger database. The path of
@@ -26,7 +28,8 @@ no key. A person makes each key by hand, after the bucket exists.
 - **Location.** No bucket sets a jurisdiction. R2 chooses the location of each
   bucket when it creates the bucket, and R2 never moves it.
 - **Size watch.** The account gets 10 GB of free R2 storage. The estimate for
-  the first two buckets is about 7 GB. The Flagger database has no estimate yet. The owner's ceiling is 1 US dollar each month.
+  `kore-backups` and `kore-stage-ledger` is about 7 GB. The nonprod bucket and
+  the Flagger database have no estimate yet. The owner's ceiling is 1 US dollar each month.
   Check the storage of all buckets in the dashboard each month. The owner
   decides the next step if a bill goes above 1 US dollar.
 
@@ -67,6 +70,7 @@ bucket needs its own key.
 | Key               | Bucket               | Permission          | Where it is kept                                    |
 | ----------------- | -------------------- | ------------------- | --------------------------------------------------- |
 | Box               | kore-backups         | Object Read & Write | sops, applied through stdin                         |
+| Nonprod box       | kore-backups-nonprod | Object Read & Write | the nonprod secret `backup-write`, once made        |
 | Controller read   | kore-backups         | Object Read only    | the controller's keychain, and the recovery kit     |
 | Stage-ledger copy | kore-stage-ledger    | Object Read & Write | the stage-ledger copy's own change sets it          |
 | Flagger backup    | kore-flagger-backups | Object Read & Write | the change that turns on the Flagger backup sets it |
@@ -83,6 +87,7 @@ bucket, then apply:
 
 ```sh
 tofu import cloudflare_r2_bucket.backups '<account_id>/kore-backups/default'
+tofu import cloudflare_r2_bucket.nonprod_backups '<account_id>/kore-backups-nonprod/default'
 tofu import cloudflare_r2_bucket.stage_ledger '<account_id>/kore-stage-ledger/default'
 tofu import cloudflare_r2_bucket.flagger_backups '<account_id>/kore-flagger-backups/default'
 tofu apply
