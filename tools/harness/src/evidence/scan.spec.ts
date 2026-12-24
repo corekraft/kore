@@ -16,10 +16,15 @@ describe("the secret scan runs the same TruffleHog check as mise run scan-secret
       "stdin",
       "--results=verified,unknown,unverified",
       "--no-update",
+      "--no-verification",
       "--fail",
       "--no-color",
       "--json",
     ]);
+  });
+
+  it("passes --no-verification to the scanner, so the secret scan runs offline", () => {
+    expect(SCAN_ARGS).toContain("--no-verification");
   });
 });
 
