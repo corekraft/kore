@@ -9,6 +9,8 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.RelayAnswer
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
@@ -77,6 +79,7 @@ class AgentSandboxRestartTest {
     private val appToken = "made-up-" + "installation"
     private var ticketBody = "do it"
     private var holdingStatus = 201
+    private var holdingWrites = 0
     private val bearers = mutableListOf<String>()
     private val sentToRelay = mutableListOf<String>()
     private val commands = mutableListOf<String>()
@@ -89,6 +92,7 @@ class AgentSandboxRestartTest {
                     """{"title":"t","body":"$ticketBody","state":"open","labels":[{"name":"product-agent-runtime"}],""" +
                         """"user":{"login":"the-owner","type":"User"}}"""
                 exchange.requestHeaders.getFirst("Authorization")?.let { bearers += it }
+                if ("/holding/" in path && exchange.requestMethod != "GET") holdingWrites++
                 val (code, body) =
                     when {
                         path.endsWith("/access_tokens") -> 201 to """{"token":"$appToken"}"""
@@ -188,7 +192,18 @@ class AgentSandboxRestartTest {
             object : SandboxIds {
                 override fun next() = "sbx-${++issued}"
             }
-        val service = SandboxService(cluster, settings, clock, ids, admission = LocalAdmission(), history = history)
+        var lastRead = ResultsPort { false }
+        val service =
+            SandboxService(
+                cluster,
+                settings,
+                clock,
+                ids,
+                NoArchiveAdapter,
+                admission = LocalAdmission(),
+                history = history,
+                results = ResultsPort { lastRead.readLast(it) },
+            )
         WebApplicationContextRunner()
             .withConfiguration(
                 AutoConfigurations.of(
@@ -210,6 +225,7 @@ class AgentSandboxRestartTest {
                 AgentSandboxWorkController::class.java,
                 ApiErrors::class.java,
             ).run { context ->
+                lastRead = context.getBeanProvider(ResultsPort::class.java).getIfAvailable { ResultsPort { false } }
                 val mvc = MockMvcBuilders.webAppContextSetup(context as WebApplicationContext).build()
                 Server(mvc, service) { context.getBean(ResultSweep::class.java).sweep() }.life()
             }
@@ -270,6 +286,23 @@ class AgentSandboxRestartTest {
         }
 
         assertEquals(1, puts)
+    }
+
+    @Test
+    fun `a stop of a marked agent sandbox takes the finished result of its ticket before the delete`() {
+        var notices = ""
+
+        serve {
+            val id = marked()
+            ticket(id).andExpect(jsonPath("$.state").value("WORKING"))
+            onRelay = """{"state":"ended","changes":[{"path":"a","mode":"100644","content":"dGV4dA=="}]}"""
+            service.stop(id)
+            notices = mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory")).andReturn().response.contentAsString
+        }
+
+        assertTrue(holdingWrites > 0, "The finished result never went to the holding repository")
+        assertTrue("sbx-1 is deleted, because it was stopped" in notices, notices)
+        assertFalse("The last results were not read." in notices, notices)
     }
 
     @Test
