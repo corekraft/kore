@@ -110,6 +110,6 @@ No ticket below is filed yet. Harness has no command that files an issue with it
 4. The judge's verdict readers check account type, not only login, and the self-change and challenge readers read the author's type.
 5. The idea marker is read from an issue body only when its author is a known account.
 
-## Owner note, 2026-12-24
+## Note, 2026-12-24
 
-Dated note, 2026-12-24: `decision-default-on-silence` is off in local from the day this change merges. Verdict comments of any account count until `marker-known-authors` is on. The flag goes on again after that, by its own request.
+Dated note: `decision-default-on-silence` is off in local from the day this change merges. Verdict comments of any account count until `marker-known-authors` is on. The flag goes on again after that, by its own request.
