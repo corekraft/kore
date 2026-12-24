@@ -1,4 +1,4 @@
-import { RELEASE_BRANCH } from "./release-origin.js";
+import { RELEASE_BRANCH } from "./release-branch.ts";
 
 export interface ReleasePullRequest {
   number: number;
