@@ -34,6 +34,7 @@ internal fun isDefect(failed: RuntimeException): Boolean = when (failed) {
 internal class Trace(failed: Throwable) : RuntimeException(failed.javaClass.name, failed.cause?.let(::Trace)) {
     init {
         stackTrace = failed.stackTrace
+        failed.suppressed.forEach { addSuppressed(Trace(it)) }
     }
 }
 
@@ -60,9 +61,14 @@ class NotMarkedForAPerson(val id: String) : RuntimeException(
         "Send the id of a marked agent sandbox.",
 )
 
-class SandboxMarked(val id: String) : RuntimeException(
+class SandboxMarked(val id: String, noArchive: Boolean = false) : RuntimeException(
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
-        "terminal in it; start an agent sandbox without signIn to run commands, or get, list or stop this one",
+        "terminal in it" + if (noArchive) {
+        ". The service starts no agent sandbox without signIn until the owner of agent-runtime sets an archive " +
+            "adapter; get, list or stop this one"
+    } else {
+        "; start an agent sandbox without signIn to run commands, or get, list or stop this one"
+    },
 )
 
 class TerminalsFull(val limit: Int) : RuntimeException(

@@ -28,8 +28,11 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -130,9 +133,21 @@ internal fun Api.act(id: String, action: String, body: String? = null): ResultAc
     return mvc.perform(if (body == null) request else request.contentType(MediaType.APPLICATION_JSON).content(body))
 }
 
-private fun Api.terminal(id: String, query: String = ""): ResultActions = mvc.perform(
-    get(URI.create("/api/v1/agent-sandboxes/$id/terminal$query")).header("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ=="),
+internal val UPGRADE_HEADERS = mapOf(
+    "Upgrade" to "websocket",
+    "Connection" to "Upgrade",
+    "Sec-WebSocket-Version" to "13",
+    "Sec-WebSocket-Key" to "dGhlIHNhbXBsZSBub25jZQ==",
 )
+
+internal fun MockHttpServletRequestBuilder.upgrading(headers: Map<String, String> = UPGRADE_HEADERS) =
+    apply { headers.forEach { (name, value) -> header(name, value) } }
+
+private fun Api.terminal(
+    id: String,
+    query: String = "",
+    headers: Map<String, String> = UPGRADE_HEADERS,
+): ResultActions = mvc.perform(get(URI.create("/api/v1/agent-sandboxes/$id/terminal$query")).upgrading(headers))
 
 class AgentSandboxActionsTest {
     private val cluster = ActingCluster()
@@ -227,6 +242,35 @@ class AgentSandboxActionsTest {
         mvc.perform(get(URI.create("/api/v1/agent-sandboxes/$id/terminal"))).andExpect(status().isBadRequest)
 
         assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @ParameterizedTest(name = "a GET whose {0} header is \"{1}\" is no websocket upgrade and opens no terminal")
+    @CsvSource(
+        "Upgrade, ''",
+        "Upgrade, h2c",
+        "Connection, ''",
+        "Connection, keep-alive",
+        "Sec-WebSocket-Version, ''",
+        "Sec-WebSocket-Version, 8",
+    )
+    fun noUpgrade(header: String, value: String) = withApi(cluster = cluster) {
+        val id = held()
+
+        terminal(id, headers = UPGRADE_HEADERS + (header to value)).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value("FIELD_INVALID"))
+            .andExpect(jsonPath("$.detail.field").value(header))
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `the upgrade headers count without regard to case, and Connection may list more`() = withApi(cluster = cluster) {
+        val id = held()
+        val headers = UPGRADE_HEADERS + ("Upgrade" to "WebSocket") + ("Connection" to "keep-alive, UPGRADE")
+
+        terminal(id, headers = headers).andExpect(status().isBadGateway)
+
+        assertEquals(listOf("terminal $id main"), cluster.done)
     }
 
     @Test
