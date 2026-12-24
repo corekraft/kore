@@ -22,6 +22,10 @@ data class SubjectRefusal(
                 ?: "Change the field so that it meets the layout."
 }
 
+private const val LIST_HINT =
+    "The allowed repositories are in apps/undercurrent/schema/text-rules.json; " +
+        "add a public repository there with a pull request."
+
 private val fixes =
     mapOf(
         "maxBytes" to "Send a body of at most 16 KiB.",
@@ -34,14 +38,14 @@ private val fixes =
         "minimum" to "Send a whole number of 0 or more.",
         "required" to "Add the field that the layout requires.",
         "unknown-field" to
-            "Remove each field that the layout does not name. A name that holds a path, a token, " +
-                "an email or an owner name is not shown: check each field of this object.",
+            "Remove each field that the layout does not name. Its name is not shown: " +
+                "check each field of this object.",
         "object" to "Send a JSON object.",
         "redaction" to
-            "Remove the path, the token, the email, the owner name, the tailnet address " +
+            "Remove the path, the token, the email, the owner name, the network address " +
                 "or a run of 32 or more letters, digits, +, _ or = with no break. " +
-                "Reword a word that starts with / or a web address outside " +
-                "https://github.com/corekraft/.",
+                "Reword a word that starts with / or a web address that is not an allowed link. " +
+                LIST_HINT,
         "spend-null-together" to "Send spendCents and currency both null, or both set.",
     )
 
@@ -58,15 +62,13 @@ private val bodyFields =
 private val requestFields =
     listOf("key", "title", "link", "station", "spendCents", "currency", "band", "sign")
 
-private val productShape = Regex("[a-z0-9-]{1,40}")
-private val linkShape = Regex("""https://github\.com/corekraft/[^/\s]+/(issues|pull)/[0-9]+""")
 private val currencyShape = Regex("[A-Z]{3}")
-private val tailnetShape = Regex("""\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2}\b""")
 
 private const val TIME_FIX = "Send a UTC time that ends in Z, such as 2026-12-23T08:00:00Z."
 private const val LINK_FIX =
-    "Send a link to an issue or a pull request of https://github.com/corekraft/, " +
-        "such as https://github.com/corekraft/kore/issues/1."
+    "Send a link to an issue or a pull request of an allowed repository, such as " +
+        "https://github.com/corekraft/kore/issues/1. " +
+        LIST_HINT
 private const val COUNT_FIX = "Send a whole number of 0 or more."
 private val stationFix = "Send one of ${stationNames.joinToString(", ")}."
 private val bandFix = "Send one of ${bandWords.joinToString(", ")}."
@@ -83,7 +85,8 @@ private val fieldFixes: Map<String, Map<String, String>> =
             mapOf(
                 "pattern" to
                     "Send a product of 1 to $PRODUCT_MAX characters: lower-case letters, " +
-                        "digits and hyphens, such as undercurrent.",
+                        "digits and hyphens, with no run of 20 or more hex characters, " +
+                        "such as undercurrent.",
                 "type" to STRING_FIX,
             ),
         "observedAt" to
@@ -126,15 +129,10 @@ private val fieldFixes: Map<String, Map<String, String>> =
         "spendCents" to mapOf("type" to COUNT_FIX, "minimum" to COUNT_FIX),
     ) + stationNames.associateWith { mapOf("type" to COUNT_FIX, "minimum" to COUNT_FIX) }
 
-private val laneRunShape = Regex("""[A-Za-z0-9+_=]{32,}""")
-
 private fun hidesText(text: String): Boolean =
     containsRedaction(text) ||
-        AT_SIGN in text ||
         leaksOwnerOrNamedToken(text) ||
-        laneRunShape.containsMatchIn(text) ||
-        tailnetShape.containsMatchIn(text) ||
-        failsStricterCheck(text)
+        TextRules.brokenRulesOf(text, "lane-subject").isNotEmpty()
 
 private class SubjectWalk {
     val refusals = mutableListOf<SubjectRefusal>()
@@ -146,7 +144,7 @@ private class SubjectWalk {
         }
         field(node, "", "kind") { value, pointer -> word(value, pointer, setOf("lane")) }
         field(node, "", "product") { value, pointer ->
-            shape(value, pointer) { productShape.matches(it) }
+            shape(value, pointer) { TextRules.isSlug(it) }
         }
         field(node, "", "observedAt") { value, pointer ->
             text(value, pointer, 1, TEXT_MAX) { UtcDateTime.isValid(it) }
@@ -187,7 +185,7 @@ private class SubjectWalk {
             redacted(value, path)
         }
         field(node, pointer, "link") { value, path ->
-            text(value, path, 1, TEXT_MAX) { linkShape.matches(it) }
+            text(value, path, 1, TEXT_MAX) { TextRules.isTicketLink(it) }
             redacted(value, path)
         }
         field(node, pointer, "station") { value, path -> word(value, path, stationNames.toSet()) }
@@ -216,17 +214,9 @@ private class SubjectWalk {
             return false
         }
         known.filterNot { node.has(it) }.forEach { refuse("$pointer/$it", "required") }
-        node
-            .properties()
-            .map { it.key }
-            .filterNot { it in known }
-            .forEach { name ->
-                val hidden = hidesText(name)
-                refuse(
-                    if (hidden) pointer else "$pointer/${escapePointerToken(name)}",
-                    "unknown-field",
-                )
-            }
+        if (node.properties().any { it.key !in known }) {
+            refuse("$pointer/<unknown-field>", "unknown-field")
+        }
         return true
     }
 

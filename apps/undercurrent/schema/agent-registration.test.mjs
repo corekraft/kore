@@ -79,8 +79,9 @@ test('accepts a capability of two slugs joined by one slash, such as undercurren
   assert.deepEqual(pathsWith((copy) => { copy.workItem.capability = 'undercurrent/product-card'; }), []);
 });
 
-test('refuses a link that is not an issue or pull of the corekraft organisation, and accepts one', () => {
+test('refuses a link that is not an issue or pull of an allowed repository, and accepts one', () => {
   assert.deepEqual(pathsWith((copy) => { copy.workItem.link = 'https://github.com/other/kore/issues/1'; }), ['$.workItem.link']);
+  assert.deepEqual(pathsWith((copy) => { copy.workItem.link = 'https://github.com/corekraft/other/issues/1'; }), ['$.workItem.link']);
   assert.deepEqual(pathsWith((copy) => { copy.workItem.link = 'https://github.com/corekraft/kore/pull/8600'; }), []);
 });
 

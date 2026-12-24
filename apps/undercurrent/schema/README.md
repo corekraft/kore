@@ -106,7 +106,9 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 
 ## Lane subject
 
-`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also refuses an owner name, a token shape or a tailnet address in a title, a key or a link. The schema refuses only its listed fragments (`ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/` and `@`) in `key` and `title`, and none of them in `link`. The BFF check is the stricter one. The route that takes the body is not in this layout yet.
+`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also applies the list of [Texts and links](#texts-and-links) to each title, key and link, and it refuses an owner name. The schema refuses only its listed fragments (`ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/` and `@`) in `key` and `title`. The BFF check is the stricter one.
+
+A link of a lane subject is an issue or a pull request of a repository in `allowedRepositories` of `text-rules.json`. To add a public repository, send a pull request that adds it there and to the link patterns of the schemas; `text-rules.test.mjs` holds them equal. The link of an agent registration follows the same rule. The route that takes the body is not in this layout yet.
 
 - A document is at most 16 KiB (`x-maxFileBytes`). The checker refuses an unknown field, at the root and in each request. The body must hold every field.
 - `product` is a slug of 1 to 40 characters. `observedAt` is a UTC time that ends in `Z`.

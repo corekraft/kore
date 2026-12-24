@@ -93,8 +93,9 @@ test('accepts a sign of ok, late, old or ?', () => {
   }
 });
 
-test('refuses a link that is not an issue or pull of the corekraft organisation, and accepts one', () => {
+test('refuses a link that is not an issue or pull of an allowed repository, and accepts one', () => {
   assert.deepEqual(pathsWith((copy) => { copy.requests[0].link = 'https://github.com/other/kore/issues/1'; }), ['$.requests[0].link']);
+  assert.deepEqual(pathsWith((copy) => { copy.requests[0].link = 'https://github.com/corekraft/other/issues/1'; }), ['$.requests[0].link']);
   assert.deepEqual(pathsWith((copy) => { copy.requests[0].link = 'https://github.com/corekraft/kore/pull/8291'; }), []);
 });
 
