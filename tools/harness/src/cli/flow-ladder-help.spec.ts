@@ -42,6 +42,12 @@ describe("the flow ladder help record (#2179)", () => {
     );
   });
 
+  it("says a reply to a default counts only from a known account while marker-known-authors is on, refuses a comment with no author or type then, and changes nothing with the flag off", () => {
+    expect(ladderHelp.purpose).toContain(
+      "With the local overlay's marker-known-authors flag on (off by default, [A marker counts only from a known account](https://github.com/corekraft/kore/blob/main/docs/domains/factory/decisions/0220-a-marker-counts-only-from-known-accounts.md)), a reply to a default comment counts only when its author is the ownerLogin in .claude/harness.json as a User, or a kore app account as a Bot; other comments are ignored, and the share refuses, with no share, when a comment carries no author or no type. With the flag off, every comment counts as before.",
+    );
+  });
+
   it("says decided comes from closed decision items or an accepted decided-by ADR, counted from the ADR's date", () => {
     expect(ladderHelp.purpose).toContain(
       "decided when its decision items are all closed, or an ADR it lists in decided-by is accepted, from the date the ADR gives",

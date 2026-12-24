@@ -1,6 +1,7 @@
-import type { MarkerAuthor } from "./trust.js";
+import { isTrusted, type AuthorTrust, type MarkerAuthor } from "./trust.js";
 
 type Obj = Record<string, unknown>;
+type Trusted<T> = { readonly rows: T[] } | { readonly error: string };
 const isObj = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null;
 
@@ -71,4 +72,25 @@ export function issueAuthorsOf(
     }
   }
   return { value: authors };
+}
+
+export function trustedRows<T extends Obj>(
+  rows: T[],
+  trust: AuthorTrust | undefined,
+  what: string,
+): Trusted<T> {
+  if (trust === undefined) {
+    return { rows };
+  }
+  const shape = authorShapeError(rows, "comments");
+  if (shape !== undefined) {
+    return {
+      error: `gh api read ${what}, but ${shape}, so no comment's author can be checked. Run that gh api call by hand and check that each comment has a user with login and type. If gh leaves them out, its output changed: update gh, then rerun.`,
+    };
+  }
+  return {
+    rows: rows.filter((row) =>
+      isTrusted({ author: authorOf(row["user"]) }, trust),
+    ),
+  };
 }
