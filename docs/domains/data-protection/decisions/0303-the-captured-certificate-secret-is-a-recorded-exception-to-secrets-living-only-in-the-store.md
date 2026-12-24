@@ -38,3 +38,11 @@ The principle [Secrets live only in the secrets store](../../../principles/platf
 - The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) and [AGENTS.md](../../../../AGENTS.md) name this record as an exception.
 - Git holds no copy of the certificate Secret, encrypted or not.
 - The record changes no code and turns on no flag. The ticket sets the capture code.
+
+## Refinement, 2026-12-24: the capture flag waits for three conditions
+
+The capture flag stays off on kore-nonprod and kore-prod.
+It stays off until the owner answers the bucket question.
+It stays off until a restore proves that a copy is ours.
+It stays off until ticket [Add the certificate restore step from the off-box backup behind a flag that is off](https://github.com/corekraft/kore/issues/6306) solves the 14-day end.
+The conditions are in [The backup write key is a recorded exception to secrets living only in the store](0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).

@@ -15,6 +15,8 @@ Request: [A database with its own backup target has no allowed key source: refus
 
 Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) allows a secret outside the store only when a recorded exception names it. This record is that exception.
 
+Refines: [The captured certificate Secret is a recorded exception to secrets living only in the store](0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md). This record adds conditions because the nonprod key can add copies that look like prod copies.
+
 Refines: [The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](../../../decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md). While this exception holds, the backup write key of kore-nonprod and kore-prod is not sealed into git. The reason is that the owner answered on 2026-12-24 that each key is never in git. The DNS-01 part of that record stays.
 
 A person writes each Secret by hand on kore-nonprod and kore-prod. This is an exception to the owner direction of 2026-12-12. The direction is in [Decision: Which route carries a merge to main to kore-nonprod and kore-prod through Argo CD alone?](https://github.com/corekraft/kore/issues/5136). That direction says that no person converges these clusters by hand. The exception holds only while this key exception holds, because the secrets store cannot serve the key to these jobs yet.
@@ -69,6 +71,8 @@ The owner answers one question before a person makes the kore-nonprod key. Does 
 [A restore of the secrets store proves that a snapshot is ours before it uses it](https://github.com/corekraft/kore/issues/8970) must be on main before prod writes a snapshot.
 
 [Add the certificate restore step from the off-box backup behind a flag that is off](https://github.com/corekraft/kore/issues/6306) must be on main before a restore uses a copy.
+
+Before a person makes the kore-prod key, no key of the vps reaches the bucket `kore-backups`.
 
 After that, kore-nonprod must get its key, the `database-backups` flag, and one full restore test. Prod must come after that.
 
@@ -131,8 +135,6 @@ When it ends, a person revokes each key and deletes each `backup-write` Secret.
 - [Add the certificate restore step from the off-box backup behind a flag that is off](https://github.com/corekraft/kore/issues/6306) must also solve the 14-day end.
 - The flag goes on only after that.
 - A copy that ends before the next copy comes is no backup.
-- [A restore of the secrets store proves that a snapshot is ours before it uses it](https://github.com/corekraft/kore/issues/8970) must be on main before prod writes a snapshot.
-- A person makes no key for kore-nonprod until the owner accepts the reach in this section.
 - Each environment has its own working recipient. [.sops.yaml](../../../../.sops.yaml) lists them.
 - The shared second recipient is the recovery recipient of [`Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller`](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), whose private part is on no server.
 - What the nonprod key holder can read, that person cannot open with anything that is on nonprod.
