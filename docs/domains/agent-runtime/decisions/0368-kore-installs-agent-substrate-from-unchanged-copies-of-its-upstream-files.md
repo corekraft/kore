@@ -223,8 +223,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     A change of the sandbox image has these steps, in this order:
 
-    1. This step has a condition: end rules A are on `main`. With them, a delete
-       ends a marked sandbox and frees its place. Their record has this title.
+    1. This step has a condition: the rules by which a delete ends a marked
+       sandbox are on `main`. With them, a delete also frees the place of the
+       sandbox. Their record has this title.
        [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](https://github.com/corekraft/kore/blob/582e50f976af7a29d05773186a92e0b0009abaa1/docs/domains/agent-runtime/decisions/0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
 
        Make sure that `agent-runtime.sandbox-api` is off, and that the
@@ -236,7 +237,23 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        sandbox with a sign-in or with work only after the yes of the owner.
        owner-main gets that yes. The person signs in again after the change.
 
-       Delete each agent sandbox. Then run
+       Delete each agent sandbox of `<environment>`. The `agent-runtime` service
+       of `<environment>` shows a caller only the sandboxes that the caller holds
+       or steers. So each holder deletes its own, with these calls and its own
+       token:
+
+       - `GET /api/v1/agent-sandboxes?suborg=<name>` lists the sandboxes of the
+         holder.
+       - `DELETE /api/v1/agent-sandboxes/{id}` ends one of them.
+
+       Send the `DELETE` for a sandbox with a sign-in or with work only after the
+       yes of the owner. Then the list of each holder must be empty. One empty
+       list shows nothing about other holders, because no call shows the
+       sandboxes of all holders. The calls need the caller check of the service,
+       which the flag `agent-runtime.caller-tokens` turns on. If a holder cannot
+       delete a sandbox, stop and ask owner-main.
+
+       Then run
        `ls -A /var/lib/ate/actors /var/lib/ate/snapshots` as root on each node of
        `kubectl --context <context> get nodes`.
        [The record of the store keys](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
