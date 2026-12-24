@@ -45,10 +45,10 @@ test("a Deployment in another namespace with an available replica is ready", asy
   ]);
 });
 
-test("a Deployment in another namespace at 0 replicas is not ready, and the message names the brake", async () => {
+test("a Deployment in another namespace at 0 replicas is not ready, and the message gives the command that shows the cause", async () => {
   const { wait } = waitOn([ENTRY], () => "");
 
   await expect(wait()).rejects.toThrow(
-    /^workers:deployment\/pool not ready .*deployment\/pool has no available replicas .*describe deployment\/pool` to see the cause\. At 0 replicas, its worker pool is at 0, and the brake /,
+    /^workers:deployment\/pool not ready .*deployment\/pool has no available replicas .*describe deployment\/pool` to see the cause\./,
   );
 });

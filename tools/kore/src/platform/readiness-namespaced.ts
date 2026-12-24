@@ -34,14 +34,10 @@ export function namespacedCheck(
   );
   const at = `--context ${kubeContext} --namespace ${namespace}`;
   const described = `Run \`kubectl ${at} describe ${resource}\` to see the cause.`;
-  const hint = (message: string): string => {
-    if (NOT_YET_THERE.test(message)) {
-      return `No controller made ${resource} in namespace ${namespace}. Run \`kubectl ${at} get events\` and read the log of the controller that makes it.`;
-    }
-    return message.includes("has no available replicas")
-      ? `${described} At 0 replicas, its worker pool is at 0, and the brake (a stop of all sandboxes by hand) may hold it there: run \`kubectl ${at} get workerpools.ate.dev\`, and ask who stopped them before you raise spec.replicas.`
+  const hint = (message: string): string =>
+    NOT_YET_THERE.test(message)
+      ? `No controller made ${resource} in namespace ${namespace}. Run \`kubectl ${at} get events\` and read the log of the controller that makes it.`
       : described;
-  };
   return {
     condition: `${check.condition} in namespace ${namespace}`,
     run: (timeout) =>
