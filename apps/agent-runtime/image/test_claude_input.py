@@ -140,11 +140,17 @@ class SayTest(unittest.TestCase):
         class Lost(Hc):
             def __call__(self, argv, **options):
                 if argv[1] == "get" and self.typed:
-                    raise subprocess.TimeoutExpired("hc", 30)
+                    raise self.failure
                 return super().__call__(argv, **options)
 
-        hc = Lost(sent=(0, '{"started":false,"status":"idle","turn":3}'))
-        self.assert_not_started(hc, "hc get main --json did not answer in 30 seconds")
+        for failure, cause in (
+            (subprocess.TimeoutExpired("hc", 30), "hc get main --json did not answer in 30 seconds"),
+            (OSError(11, "Resource temporarily unavailable"), "Resource temporarily unavailable"),
+        ):
+            with self.subTest(cause=cause):
+                hc = Lost(sent=(0, '{"started":false,"status":"idle","turn":3}'))
+                hc.failure = failure
+                self.assert_not_started(hc, cause)
 
 
 class WorkingTest(unittest.TestCase):

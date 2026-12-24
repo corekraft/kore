@@ -709,6 +709,71 @@ class UnreadableRecordTest(WorkCase):
                 self.restart()
 
 
+class AfterAnEffectTest(WorkCase):
+    def setUp(self):
+        super().setUp()
+        self.work.start(8519, TICKET, SOURCE)
+
+    def fail_after_the_sentence(self, module, name):
+        broken = mock.patch.object(module, name, side_effect=OSError(errno.ENOSPC, "No space left on device"))
+        self.addCleanup(broken.stop)
+        say = self.claude.say
+
+        def typed(sentence):
+            broken.start()
+            say(sentence)
+
+        self.claude.say = typed
+        return broken
+
+    def test_answers_that_the_work_started_when_the_disk_fails_after_the_sentence(self):
+        for module, name in ((work.os, "replace"), (work.shutil, "rmtree")):
+            with self.subTest(fails=name):
+                self.setUp()
+                self.end()
+                broken = self.fail_after_the_sentence(module, name)
+                self.assertEqual({"state": "working"}, self.work.start(8520, "next", SOURCE))
+                broken.stop()
+                self.assertEqual({"state": "working"}, self.work.read(8520))
+
+    def test_answers_that_a_seen_start_ended_when_the_record_cannot_be_saved(self):
+        self.claude.starts = False
+        self.end()
+        self.work.start(8520, "next", SOURCE)
+        self.end()
+        with mock.patch.object(work.os, "replace", side_effect=OSError(errno.ENOSPC, "No space")):
+            self.assertEqual({"state": "ended"}, self.work.start(8520, "next", SOURCE))
+
+    def test_says_that_claude_code_does_not_wait_when_the_cleanup_after_that_fails(self):
+        self.end()
+        broken = self.fail_after_the_sentence(work.shutil, "rmtree")
+        self.claude.waits = True
+        say = self.claude.say
+
+        def dialog(sentence):
+            self.claude.waits = False
+            say(sentence)
+
+        self.claude.say = dialog
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, "next", SOURCE)
+        broken.stop()
+        self.assertEqual("ended", self.work.read(8519)["state"])
+
+    def test_takes_the_next_tickets_when_an_old_source_holds_a_folder_with_no_rights(self):
+        outside = os.path.join(self.home.name, "outside")
+        os.mkdir(outside, 0o500)
+        os.makedirs(self.path("source", "locked", "deeper", "empty"))
+        os.symlink(outside, self.path("source", "out"))
+        os.chmod(self.path("source", "locked", "deeper"), 0o400)
+        os.chmod(self.path("source", "locked"), 0)
+        for number in (8520, 8521):
+            self.end()
+            self.assertEqual({"state": "working"}, self.work.start(number, "next", SOURCE))
+        self.assertFalse(os.path.lexists(self.folder + ".last"))
+        self.assertEqual(0o500, os.stat(outside).st_mode & 0o777)
+
+
 class Started:
     def __init__(self):
         self.answer = "working"
