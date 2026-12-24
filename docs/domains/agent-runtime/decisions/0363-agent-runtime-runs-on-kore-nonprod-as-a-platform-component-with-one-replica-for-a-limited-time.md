@@ -66,6 +66,10 @@ An update has these effects:
   release keeps the claim, and only a person deletes it.
 - The count against the limits of the node is in memory. The new pod does not
   count the actors that started before the update.
+  The fixed number and the size of the workers in the pool still limit the node.
+- No backup covers the claim of the records. After a loss of the records, the
+  service cannot get or stop an actor that has no record. A person ends each
+  such actor, and its owner signs in again.
 
 The service has no terminal route at this time. When it has one, an update
 closes each open terminal. Then do not update the service while a person is in a
