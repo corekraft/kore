@@ -138,6 +138,19 @@ describe("the images of agent-runtime are signed as each other app image", () =>
     expect(SIGNERS_THAT_SCAN_THE_IMAGE).toContain(pinned);
   });
 
+  it("keeps the publish off until the call pins a signer that is known to scan the image", async () => {
+    const images = callerJobText(await callerText(), "images");
+    const pinned = /app-images\.yml@([0-9a-f]{40})\n/.exec(images)?.[1];
+    const overlay = JSON.parse(await read(OVERLAY)) as {
+      features: Record<string, unknown>;
+    };
+
+    const on = overlay.features["agent-runtime-images"] === true;
+
+    expect(pinned).toBeDefined();
+    expect(!on || SIGNERS_THAT_SCAN_THE_IMAGE.includes(pinned ?? "")).toBe(true);
+  });
+
   it("publishes the service image alone, so the flag makes no sandbox image public", async () => {
     const images = JSON.parse(
       await read("apps/agent-runtime/images.json"),
