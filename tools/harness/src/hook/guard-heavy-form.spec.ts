@@ -10,7 +10,8 @@ import { splitOpenSegments } from "./guard-shell.js";
 import { heavyRunFindings } from "./guard-heavy-form.js";
 import type { GuardContext, Verdict } from "./guard-verdict.js";
 
-vi.mock("../heavy/index.js", () => ({
+vi.mock("../heavy/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../heavy/index.js")>()),
   heavyRunTail: vi.fn(),
   wrapperRefusal: vi.fn(),
   openExpansionRefusal: vi.fn(),

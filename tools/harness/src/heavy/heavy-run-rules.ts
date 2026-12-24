@@ -23,7 +23,7 @@ function runsAProgram(word: string): boolean {
   return word === "mise" || word === "node" || RUNS_OTHER_PROGRAMS.has(word);
 }
 
-function launchIndex(segment: readonly string[]): number | undefined {
+export function launchAt(segment: readonly string[]): number | undefined {
   const headAt = segment.findIndex((word) => !ASSIGNMENT.test(word));
   const head = segment[headAt] ?? "";
   if (headAt < 0 || !(runsAProgram(head) || launchesHere(segment, headAt))) {
@@ -34,7 +34,7 @@ function launchIndex(segment: readonly string[]): number | undefined {
 }
 
 export function heavyRunTail(segment: readonly string[]): string[] | undefined {
-  const at = launchIndex(segment);
+  const at = launchAt(segment);
   if (at === undefined) {
     return undefined;
   }
@@ -76,21 +76,43 @@ const RUNS_OTHER_PROGRAMS = new Set([
   "unshare",
 ]);
 const MISE_RUNS_PROGRAM = new Set(["exec", "x"]);
-const FIND_RUNS_OR_DELETES = new Set([
+const PACKAGE_RUNNERS = new Set(["npm", "pnpm", "yarn", "bun"]);
+const PACKAGE_RUNS_PROGRAM = new Set(["exec", "x", "dlx"]);
+const PACKAGE_RUNNER_ALONE = new Set(["npx", "bunx"]);
+const FIND_RUNS_OR_WRITES = new Set([
   "-delete",
   "-exec",
   "-execdir",
   "-ok",
   "-okdir",
+  "-fls",
+  "-fprint",
+  "-fprint0",
+  "-fprintf",
 ]);
 
 const instead = (program: string): string =>
   `${program} runs another program, so the check cannot see what that program does. ` +
   "Instead, run the program itself after `--`, with its arguments, and leave out the wrapper.";
 
-export function wrapperRefusal(argv: readonly string[]): string | undefined {
-  const [first = ""] = argv;
-  const name = basename(first);
+function packageRunnerRefusal(
+  name: string,
+  argv: readonly string[],
+): string | undefined {
+  if (PACKAGE_RUNNER_ALONE.has(name)) {
+    return instead(name);
+  }
+  const sub = argv.slice(1).find((word) => !word.startsWith("-"));
+  if (PACKAGE_RUNNERS.has(name) && PACKAGE_RUNS_PROGRAM.has(sub ?? "")) {
+    return instead(`${name} ${sub}`);
+  }
+  return undefined;
+}
+
+export function wrapperRefusal(words: readonly string[]): string | undefined {
+  const start = words.findIndex((word) => !ASSIGNMENT.test(word));
+  const argv = start < 0 ? [] : words.slice(start);
+  const name = basename(argv[0] ?? "");
   if (RUNS_OTHER_PROGRAMS.has(name)) {
     return instead(name);
   }
@@ -100,7 +122,11 @@ export function wrapperRefusal(argv: readonly string[]): string | undefined {
       return instead(`mise ${runner}`);
     }
   }
-  if (name === "find" && argv.some((word) => FIND_RUNS_OR_DELETES.has(word))) {
+  const packaged = packageRunnerRefusal(name, argv);
+  if (packaged !== undefined) {
+    return packaged;
+  }
+  if (name === "find" && argv.some((word) => FIND_RUNS_OR_WRITES.has(word))) {
     return (
       "find with -delete, -exec or -ok can change files that the check does not see. " +
       "Instead, list the files with find, and run the change on that list in its own command."
@@ -109,26 +135,18 @@ export function wrapperRefusal(argv: readonly string[]): string | undefined {
   return undefined;
 }
 
-const EXPANDED_WORD = /[$`*?[\]{}]|^~|^[A-Za-z_]\w*=(.*:)?~/;
-
-function expansionMessage(word: string): string {
-  return (
-    `\`${word}\` has a shell expansion, so the check cannot see the word it becomes. ` +
-    "Instead, write the value out in the command, such as the path itself."
-  );
-}
-
-export function expansionRefusal(argv: readonly string[]): string | undefined {
-  const word = argv.find((text) => EXPANDED_WORD.test(text));
-  return word === undefined ? undefined : expansionMessage(word);
-}
-
 export function openExpansionRefusal(
   words: readonly string[],
   open: readonly boolean[],
 ): string | undefined {
   const at = open.findIndex((flag) => flag);
-  return at < 0 ? undefined : expansionMessage(words[at] ?? "");
+  if (at < 0) {
+    return undefined;
+  }
+  return (
+    `\`${words[at] ?? ""}\` has a shell expansion, so the check cannot see the word it becomes. ` +
+    "Instead, write the value out in the command, such as the path itself."
+  );
 }
 
 const PLAIN_WORD = /^[\w@%+=:,./-]+$/;

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  expansionRefusal,
   heavyRunTail,
   joinWords,
   lockFolderOf,
@@ -110,6 +109,14 @@ describe("wrapperRefusal", () => {
       ["mise", "-C", "dir", "exec", "--", "rm", "x"],
     ],
     ["mise x after a global flag", ["mise", "--quiet", "x", "--", "rm", "x"]],
+    ["npx", ["npx", "rm", "-f", "x"]],
+    ["bunx", ["bunx", "rm", "x"]],
+    ["npm exec", ["npm", "exec", "--", "rm", "-f", "x"]],
+    ["npm x after a flag", ["npm", "--silent", "x", "--", "rm", "x"]],
+    ["pnpm dlx", ["pnpm", "dlx", "rm", "x"]],
+    ["yarn dlx", ["yarn", "dlx", "rm", "x"]],
+    ["bash behind an assignment", ["FOO=1", "bash", "-c", "rm -f x"]],
+    ["npx behind an assignment", ["FOO=1", "npx", "rm", "x"]],
   ])(
     "refuses %s, which runs another program the check cannot see",
     (_, argv) => {
@@ -117,41 +124,23 @@ describe("wrapperRefusal", () => {
     },
   );
 
-  it("refuses a find that deletes or runs a command", () => {
+  it("refuses a find that deletes, runs a command or writes a file", () => {
     expect(wrapperRefusal(["find", ".", "-delete"])).toMatch(/Instead/);
     expect(wrapperRefusal(["find", ".", "-exec", "rm", "{}", ";"])).toMatch(
       /Instead/,
     );
+    expect(wrapperRefusal(["find", ".", "-fls", "out"])).toMatch(/Instead/);
+    expect(wrapperRefusal(["find", ".", "-fprint0", "out"])).toMatch(/Instead/);
   });
 
   it("allows a program that runs no other program", () => {
     expect(wrapperRefusal(["npm", "test"])).toBeUndefined();
+    expect(wrapperRefusal(["npm", "run", "test"])).toBeUndefined();
+    expect(wrapperRefusal(["yarn", "test"])).toBeUndefined();
     expect(
       wrapperRefusal(["mise", "run", "test-related", "x.spec.ts"]),
     ).toBeUndefined();
     expect(wrapperRefusal(["find", ".", "-name", "*.ts"])).toBeUndefined();
-  });
-});
-
-describe("expansionRefusal", () => {
-  it("refuses a word the shell would expand, since the check cannot see its value", () => {
-    expect(expansionRefusal(["rm", "$TARGET"])).toMatch(/shell expansion/);
-    expect(expansionRefusal(["rm", "`pwd`/x"])).toMatch(/shell expansion/);
-  });
-
-  it.each([
-    ["a glob", "*.ts"],
-    ["a single-character glob", "x?.ts"],
-    ["a bracket glob", "[ab].ts"],
-    ["a brace list", "{a,b}"],
-    ["a leading tilde", "~/x"],
-    ["a tilde after an assignment", "of=~/x"],
-  ])("refuses a word that the shell expands by %s", (_, word) => {
-    expect(expansionRefusal(["rm", word])).toMatch(/shell expansion/);
-  });
-
-  it("allows words with no expansion", () => {
-    expect(expansionRefusal(["rm", "-f", "x"])).toBeUndefined();
   });
 });
 

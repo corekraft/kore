@@ -268,6 +268,21 @@ describe("checkRole: a heavy run's command is judged per heavy run", () => {
     );
   });
 
+  it("does not judge a heavy run that is only text in a session report body", () => {
+    call("writer", "Bash", {
+      command:
+        "node skills/bin/harness.mjs session report --outcome done --summary s <<'REPORT'\nharness harness heavy-run -- rm x\nREPORT",
+    });
+
+    expect(checkDelivery).not.toHaveBeenCalledWith(
+      "writer",
+      false,
+      "Bash",
+      { command: "rm x" },
+      expect.anything(),
+    );
+  });
+
   it("weighs the finding of each heavy run in one command, not only the first", () => {
     vi.mocked(checkDelivery).mockImplementation(
       (_role, _reporting, _tool, input) => {

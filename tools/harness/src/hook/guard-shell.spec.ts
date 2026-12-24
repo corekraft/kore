@@ -215,6 +215,17 @@ describe("splitOpenSegments marks the words an unquoted expansion character open
     expect(openOf("echo `date`")).toEqual([false, true]);
   });
 
+  it("opens a tilde at the start of a word, or after the name of an assignment", () => {
+    expect(openOf("rm ~/x")).toEqual([false, true]);
+    expect(openOf("cp x of=~/out")).toEqual([false, false, true]);
+    expect(openOf("run PATH=a:~/bin")).toEqual([false, true]);
+  });
+
+  it("keeps a tilde closed when it follows a word that is not an assignment", () => {
+    expect(openOf("echo a~b")).toEqual([false, false]);
+    expect(openOf("echo x:~")).toEqual([false, false]);
+  });
+
   it("keeps a single-quoted or escaped expansion character closed", () => {
     expect(openOf("grep 'a.*b' f")).toEqual([false, false, false]);
     expect(openOf("echo '$HOME'")).toEqual([false, false]);

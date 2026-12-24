@@ -2,8 +2,10 @@ import {
   openExpansionRefusal,
   heavyRunTail,
   joinWords,
+  launchAt,
   wrapperRefusal,
 } from "../heavy/index.js";
+import { shellOutsideBodies } from "./guard-heredoc.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import { splitOpenSegments } from "./guard-shell.js";
 import {
@@ -13,7 +15,6 @@ import {
   type Verdict,
 } from "./guard-verdict.js";
 
-const HARNESS_WORD = /(^|\/)harness(\.mjs)?$/;
 const HELP_FLAGS = ["--help", "-h"];
 
 const SEPARATOR_MESSAGE =
@@ -27,30 +28,6 @@ function asksForHelp(segment: readonly string[], at: number): boolean {
   );
 }
 
-const ASSIGNMENT = /^[A-Za-z_]\w*=/;
-const LAUNCHERS = new Set(["env", "node"]);
-
-function commandStart(segment: readonly string[]): number {
-  let at = 0;
-  while (
-    at < segment.length &&
-    (ASSIGNMENT.test(segment[at] ?? "") || LAUNCHERS.has(segment[at] ?? ""))
-  ) {
-    at += 1;
-  }
-  return at;
-}
-
-function namesHeavyRun(segment: readonly string[]): boolean {
-  const at = commandStart(segment);
-  return (
-    HARNESS_WORD.test(segment[at] ?? "") &&
-    segment[at + 1] === "harness" &&
-    segment[at + 2] === "heavy-run" &&
-    !asksForHelp(segment, at)
-  );
-}
-
 export async function heavyRunFindings(
   command: string,
   ctx: GuardContext,
@@ -58,7 +35,7 @@ export async function heavyRunFindings(
 ): Promise<Finding[]> {
   const found: Finding[] = [];
   for (const { words, open } of splitOpenSegments(
-    withoutDataHeredocs(command),
+    withoutDataHeredocs(shellOutsideBodies(command)),
   )) {
     found.push(...(await segmentFindings(words, open, ctx, judge)));
   }
@@ -71,11 +48,15 @@ async function segmentFindings(
   ctx: GuardContext,
   judge: (command: string, ctx: GuardContext) => Promise<Verdict>,
 ): Promise<Finding[]> {
+  const at = launchAt(segment);
+  if (at === undefined) {
+    return [];
+  }
   const tail = heavyRunTail(segment);
   if (tail === undefined || tail.length === 0) {
-    return namesHeavyRun(segment)
-      ? [block("heavy-run-form", SEPARATOR_MESSAGE)]
-      : [];
+    return asksForHelp(segment, at)
+      ? []
+      : [block("heavy-run-form", SEPARATOR_MESSAGE)];
   }
   const refusal =
     wrapperRefusal(tail) ??

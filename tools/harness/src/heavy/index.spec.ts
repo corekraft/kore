@@ -6,7 +6,6 @@ import {
   HEAVY_LOCK_NAME,
   HEAVY_LOCK_WAIT_SECONDS,
   HELD_MARK,
-  expansionRefusal,
   heavyRunTail,
   joinWords,
   lockFolderOf,
@@ -30,9 +29,8 @@ describe("the heavy barrel", () => {
     ).toEqual(["npm", "test"]);
   });
 
-  it("refuses a wrapper and an expansion, and quotes a word with a space", () => {
+  it("refuses a wrapper, and quotes a word with a space", () => {
     expect(wrapperRefusal(["bash", "-c", "x"])).toMatch(/Instead/);
-    expect(expansionRefusal(["rm", "$TARGET"])).toMatch(/shell expansion/);
     expect(joinWords(["echo", "a b"])).toBe("echo 'a b'");
   });
 

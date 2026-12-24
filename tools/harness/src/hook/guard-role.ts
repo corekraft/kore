@@ -1,3 +1,4 @@
+import { shellOutsideBodies } from "./guard-heredoc.js";
 import { checkDelivery, segmentFolders } from "./guard-role-delivery.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import { heavyRunTail, joinWords } from "../heavy/index.js";
@@ -104,7 +105,9 @@ function heavyFinding(
   if (tool !== "Bash" || typeof input["command"] !== "string") {
     return null;
   }
-  const segments = splitSegments(withoutDataHeredocs(input["command"]));
+  const segments = splitSegments(
+    withoutDataHeredocs(shellOutsideBodies(input["command"])),
+  );
   const folders = segmentFolders(segments, place.root, place.cwd);
   const found: Finding[] = [];
   segments.forEach((segment, at) => {

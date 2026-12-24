@@ -2,6 +2,7 @@ import { basename } from "node:path";
 
 const OPERATORS = new Set([";", "&&", "||", "|", "&", "\n"]);
 const OPEN_CHARS = /[$`*?[\]{}]/;
+const TILDE_OPENS = /^(?:[A-Za-z_]\w*=(?:.*:)?)?$/;
 
 export interface OpenSegment {
   words: string[];
@@ -48,7 +49,8 @@ class Splitter {
 
   private append(char: string, unquoted = false): void {
     this.open ||=
-      unquoted && (OPEN_CHARS.test(char) || (char === "~" && this.word === ""));
+      unquoted &&
+      (OPEN_CHARS.test(char) || (char === "~" && TILDE_OPENS.test(this.word)));
     this.word += char;
     this.inWord = true;
   }
