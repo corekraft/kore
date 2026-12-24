@@ -314,7 +314,7 @@ class NoArchiveAdapterTest {
     }
 
     @Test
-    fun `a cluster that keeps no records names only the flag, because no unmarked start works either`() {
+    fun `a cluster that keeps no records offers no unmarked start, because none works either`() {
         val forgets = object : SandboxCluster by cluster {
             override val keepsRecords = false
         }
@@ -323,7 +323,7 @@ class NoArchiveAdapterTest {
 
         assertEquals(
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
-                "not keep records through a restart; ask the owner of agent-runtime",
+                "not keep records through a restart; ask the owner of agent-runtime to run it on Agent Substrate",
             refused.message,
         )
     }

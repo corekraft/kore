@@ -210,7 +210,7 @@ class SignInEndRulesTest {
     private fun SandboxService.listed() = list("factory").single()
 
     @Test
-    fun `no marked agent sandbox starts in a cluster that keeps no records, and the refusal names the flag`() {
+    fun `no marked agent sandbox starts in a cluster that keeps no records, and the refusal asks the owner`() {
         val inner = FakeSandboxCluster()
         val forgets = object : SandboxCluster by inner {
             override val keepsRecords = false
@@ -220,7 +220,8 @@ class SignInEndRulesTest {
 
         assertEquals(
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
-                "not keep records through a restart; ask the owner of agent-runtime, or start with signIn false",
+                "not keep records through a restart; ask the owner of agent-runtime to run it on Agent Substrate, " +
+                "or start with signIn false",
             refused.message,
         )
         assertEquals(emptyList<SandboxRecord>(), inner.list("factory"))
