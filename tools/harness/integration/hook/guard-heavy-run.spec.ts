@@ -266,3 +266,36 @@ describe("a heavy run's words inside a data heredoc are text, not a command", ()
     );
   });
 });
+
+describe("a heavy run judges the assignments in front of its launch as a direct call does", () => {
+  const sameAsDirect = async (direct: string, heavy: string) => {
+    const expected = await writerBash(direct);
+    expect(expected.action).toBe("block");
+    expect(await writerBash(heavy)).toMatchObject({
+      action: "block",
+      rule: (expected as { rule: string }).rule,
+    });
+  };
+
+  it("refuses a git add with GIT_DIR and GIT_WORK_TREE in front, as the direct call is refused", async () => {
+    await sameAsDirect(
+      "GIT_DIR=/home/agent/other GIT_WORK_TREE=/home/agent/other git add x",
+      "GIT_DIR=/home/agent/other GIT_WORK_TREE=/home/agent/other harness harness heavy-run -- git add x",
+    );
+  });
+
+  it("refuses a git add with two assignments in front, as the direct call is refused", async () => {
+    await sameAsDirect(
+      "FOO=1 GIT_DIR=/home/agent/other git add x",
+      "FOO=1 GIT_DIR=/home/agent/other harness harness heavy-run -- git add x",
+    );
+  });
+
+  it("allows a harmless assignment in front of an allowed test command", async () => {
+    allowed(
+      await writerBash(
+        "FOO=1 harness harness heavy-run -- mise run test-related tools/harness/src/heavy/command-word.spec.ts",
+      ),
+    );
+  });
+});

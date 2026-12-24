@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { commandAt, isLeadingPrefix } from "./command-word.js";
+import { ASSIGNMENT, commandAt, isLeadingPrefix } from "./command-word.js";
 
 const HARNESS_SCRIPT = /(^|\/)harness(\.mjs|\.sh)?$/;
 const NAMES_HARNESS = /^harness([<>&|]|$)/;
@@ -61,6 +61,20 @@ export function heavyRunTail(segment: readonly string[]): string[] | undefined {
     return undefined;
   }
   return segment.slice(at + 4);
+}
+
+export function heavyRunJudged(
+  segment: readonly string[],
+): string[] | undefined {
+  const at = launchAt(segment);
+  const tail = heavyRunTail(segment);
+  if (at === undefined || tail === undefined) {
+    return undefined;
+  }
+  return [
+    ...segment.slice(0, at).filter((word) => ASSIGNMENT.test(word)),
+    ...tail,
+  ];
 }
 
 const RUNS_OTHER_PROGRAMS = new Set([

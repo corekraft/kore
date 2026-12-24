@@ -53,6 +53,7 @@ const launched = (
 
 const FORMS: Form[] = [
   inShell("the bare command", (run) => run, ALL),
+  inShell("an assignment in front", (run) => `GIT_DIR=/x ${run}`, ALL),
   inShell("a $( ) substitution", (run) => `echo $(${run})`, ALL),
   inShell(
     "an apostrophe in double quotes",

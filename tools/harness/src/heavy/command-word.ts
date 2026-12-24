@@ -1,4 +1,4 @@
-const ASSIGNMENT = /^[A-Za-z_]\w*=/;
+export const ASSIGNMENT = /^[A-Za-z_]\w*=/;
 const PREFIX_WORDS = new Set([
   "then",
   "do",

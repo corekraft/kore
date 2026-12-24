@@ -19,7 +19,7 @@ A run under the lock starts a second program, so the guard cannot read what that
 
 ## Decision
 
-The heavy run takes the shared lock, then runs its command in the caller's folder, inside the worktree. The heavy run and its command land in a later change. This change holds only the guard side. The guard judges the command after the separator with the same rules that it applies to a direct call, from the caller's folder. It judges its command in each folder in which the command may run. These refusals are enforced from the start, because no command uses the heavy run yet. A refusal that a direct call would receive is a refusal of the heavy run.
+The heavy run takes the shared lock, then runs its command in the caller's folder, inside the worktree. The heavy run and its command land in a later change. This change holds only the guard side. The guard judges the command after the separator, from the caller's folder, with the same rules that it applies to a direct call. The guard also judges the assignments in front of the launch with it. It judges its command in each folder in which the command may run. These refusals are enforced from the start, because no command uses the heavy run yet. A refusal that a direct call would receive is a refusal of the heavy run.
 
 The guard adds two rules. It refuses a command after the separator that runs another program, or that contains a shell expansion, because the guard cannot see what that command does. Its refusal names the plain form of the command to run instead.
 

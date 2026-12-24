@@ -74,7 +74,10 @@ describe("heavyRunFindings reads a launch behind each prefix the shell skips", (
 
       await heavyRunFindings(`${prefix} ${LAUNCH} -- cp a b`, ctx, judge);
 
-      expect(judge).toHaveBeenCalledWith("cp a b", ctx);
+      const judged = /^[A-Za-z_]\w*=/.test(prefix)
+        ? `${prefix} cp a b`
+        : "cp a b";
+      expect(judge).toHaveBeenCalledWith(judged, ctx);
     },
   );
 
@@ -269,5 +272,38 @@ describe("heavyRunFindings names a launch by the word harness and a word that st
     );
 
     expect(judge).toHaveBeenCalledWith("rm -f x", ctx);
+  });
+});
+
+describe("heavyRunFindings gives the judge the assignments in front of a launch, in order", () => {
+  it("judges GIT_DIR and GIT_WORK_TREE with the command", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    await heavyRunFindings(
+      `GIT_DIR=/x GIT_WORK_TREE=/y ${LAUNCH} -- git push origin main`,
+      ctx,
+      judge,
+    );
+
+    expect(judge).toHaveBeenCalledWith(
+      "GIT_DIR=/x GIT_WORK_TREE=/y git push origin main",
+      ctx,
+    );
+  });
+
+  it("judges two assignments in a row with the command", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    await heavyRunFindings(`FOO=1 BAR=2 ${LAUNCH} -- ls`, ctx, judge);
+
+    expect(judge).toHaveBeenCalledWith("FOO=1 BAR=2 ls", ctx);
+  });
+
+  it("judges an assignment in front and one after the separator, in the order the shell gives them", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    await heavyRunFindings(`GIT_DIR=/x ${LAUNCH} -- FOO=1 ls`, ctx, judge);
+
+    expect(judge).toHaveBeenCalledWith("GIT_DIR=/x FOO=1 ls", ctx);
   });
 });

@@ -1,5 +1,6 @@
 import {
   openExpansionRefusal,
+  heavyRunJudged,
   heavyRunTail,
   joinWords,
   launchAt,
@@ -111,7 +112,7 @@ async function segmentFindings(
   const refusal =
     wrapperRefusal(tail) ??
     openExpansionRefusal(tail, open.slice(open.length - tail.length));
-  const verdict = await judge(joinWords(tail), ctx);
+  const verdict = await judge(joinWords(heavyRunJudged(segment) ?? tail), ctx);
   const found: Finding[] =
     refusal === undefined ? [] : [block("heavy-run", refusal)];
   return verdict.action === "allow" ? found : [...found, verdict];

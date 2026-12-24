@@ -1,7 +1,7 @@
 import { isAbsolute } from "node:path";
 import { checkDelivery } from "./guard-role-delivery.js";
 import { heavyFolders } from "./guard-role-folders.js";
-import { heavyRunTail, joinWords } from "../heavy/index.js";
+import { heavyRunJudged, joinWords } from "../heavy/index.js";
 import { heavyScanSegments } from "./guard-heavy-form.js";
 import {
   AUDIT_ROLES,
@@ -110,27 +110,27 @@ function heavyFinding(
     return null;
   }
   const segments = heavyScanSegments(input["command"]);
-  const tails = segments.map((segment) => heavyRunTail(segment.words));
-  if (tails.every((tail) => tail === undefined)) {
+  const judged = segments.map((segment) => heavyRunJudged(segment.words));
+  if (judged.every((words) => words === undefined)) {
     return null;
   }
   const start = isAbsolute(place.cwd) ? place.cwd : place.root;
   const folders = heavyFolders(
     start,
     segments,
-    tails.map((tail) => tail !== undefined),
+    judged.map((words) => words !== undefined),
   );
   if (folders === undefined) {
     return block("heavy-run-form", FORM_MESSAGE);
   }
-  const found = tails.flatMap((tail, at) =>
-    tail === undefined
+  const found = judged.flatMap((words, at) =>
+    words === undefined
       ? []
       : (folders[at] ?? []).map((cwd) =>
           roleFinding(
             role,
             "Bash",
-            { command: joinWords(tail) },
+            { command: joinWords(words) },
             { root: place.root, cwd },
             false,
           ),

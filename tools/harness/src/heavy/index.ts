@@ -1,5 +1,6 @@
 export { commandAt } from "./command-word.js";
 export {
+  heavyRunJudged,
   heavyRunTail,
   joinWords,
   launchAt,

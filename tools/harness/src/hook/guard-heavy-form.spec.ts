@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
   launchAt,
   openExpansionRefusal,
+  heavyRunJudged,
   heavyRunTail,
   joinWords,
   formRefusal,
@@ -17,6 +18,7 @@ import type { GuardContext, Verdict } from "./guard-verdict.js";
 vi.mock("../heavy/index.js", () => ({
   launchAt: vi.fn(),
   heavyRunTail: vi.fn(),
+  heavyRunJudged: vi.fn(),
   wrapperRefusal: vi.fn(),
   openExpansionRefusal: vi.fn(),
   joinWords: vi.fn(),
@@ -73,6 +75,9 @@ function launchOf(segment: readonly string[]): number | undefined {
 
 function setUp(): Mock<Judge> {
   vi.clearAllMocks();
+  vi.mocked(heavyRunJudged).mockImplementation((segment) =>
+    vi.mocked(heavyRunTail)(segment),
+  );
   vi.mocked(shellOutsideBodies).mockImplementation((command) => command);
   vi.mocked(scriptOf).mockReturnValue(undefined);
   vi.mocked(substituted).mockReturnValue([]);
@@ -254,6 +259,9 @@ describe("heavyRunFindings: the judge and the wrapper and expansion rules", () =
 
   it("judges each heavy run of one command on its own", async () => {
     vi.mocked(heavyRunTail)
+      .mockReturnValueOnce(["cp", "a", "b"])
+      .mockReturnValueOnce(["rm", "c"]);
+    vi.mocked(heavyRunJudged)
       .mockReturnValueOnce(["cp", "a", "b"])
       .mockReturnValueOnce(["rm", "c"]);
 
