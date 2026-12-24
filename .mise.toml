@@ -113,6 +113,10 @@ run = "KORE_CHECK_SUBSTRATE_UPSTREAM=1 npm --prefix tools/kore run test:integrat
 description = "Run the refusals of the Agent Substrate admission rules on the pinned k3s API server, in one throwaway container. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_ADMISSION=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-admission.docker.spec.ts"
 
+[tasks.test-integration-agent-substrate-database]
+description = "Run the database of Agent Substrate and its certificate reloader as rendered, in Docker: the setup makes the roles, only the two users with their certificates connect, and the start holds with the few rights and the memory limit of the chart"
+run = "KORE_CHECK_SUBSTRATE_DATABASE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-database.docker.spec.ts"
+
 [tasks.test-integration-agent-substrate-store]
 description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
@@ -313,6 +317,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/flag-s
 description = "Run the integration spec of the config-delivery-composer platform flag alone: its manifest entry, its render-skips-flag-off prerequisite, and the flag schema that accepts it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/config-delivery-composer-flag.spec.ts"
 
+[tasks.test-integration-vps-agents-housekeeping-fstrim]
+description = "Run the integration spec of the fstrim timer drop-in of the agent runner: its four-hour schedule, its weekly reset, its no-catch-up setting, its root-only trim at low priority, and the play that applies the role. It renders a template to a temporary file, with no host, cluster or Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim.spec.ts"
+
+[tasks.test-integration-vps-agents-housekeeping-fstrim-flag]
+description = "Run the integration spec of the flag that gates the fstrim drop-ins on kore-agent-runner: its catalog entry for prod, its false value in the prod overlay, the play's default-false read, the flag-off skip of every new task, and the flag-off restore of both units. It reads files only: no playbook, no host, no cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim-flag.spec.ts"
+
 [tasks.test-integration-secrets-api-flag]
 description = "Run the integration spec of the secrets-api flag alone: its catalog entry, and its off value in each overlay it applies to. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-flag.spec.ts"
@@ -332,6 +344,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/enviro
 [tasks.test-integration-kore-cockpit-mandates-flag]
 description = "Run the integration spec of the kore-cockpit-mandates feature flag alone: its catalog entry, and its on value in the nonprod overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kore-cockpit-mandates-flag.spec.ts"
+
+[tasks.test-integration-agent-runtime-images-flag]
+description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry, and its false value in every overlay, so the agent-runtime image publish stays dark. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-images-flag.spec.ts"
+
+[tasks.test-integration-flag-manifest-vps]
+description = "Run the flag manifest and vps overlay specs alone: every flag the vps overlay lists is declared in the manifest as applying to vps, and every flag that applies to vps is listed. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/flag-manifest.spec.ts integration/config/vps-environment.spec.ts"
 
 [tasks.test-integration-gateway-overlays]
 description = "Run the integration spec of the local, vps and managed-example overlays alone: each loads with no gateway key, still answers kore-gateway as its internal Gateway with the same arguments, and passes the gateway checks. No cluster and no Docker"
@@ -398,6 +418,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/contracts/hos
 description = "Run the integration spec of the host port table alone: the port table's node ports and no address literal appear in no role or playbook, and host-published-ports is on in the vps overlay. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-ports.spec.ts"
 
+[tasks.test-integration-vps-epyc-state-disk]
+description = "Drive the state disk tasks of the role epyc-vms with ansible-playbook against a fake incus: only kore-nonprod gets the 30 GiB block volume. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-epyc-state-disk.spec.ts"
+
+[tasks.test-integration-vps-ate-state]
+description = "Drive the role ate-state with ansible-playbook on a scratch folder, and prove with one Docker container that root cannot write into its locked directory until a filesystem covers it. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ate-state.spec.ts integration/config/vps-ate-state-closed.spec.ts"
+
 [tasks.test-integration-vps-agent-runner-spike-writer-image]
 description = "Drive the agent-writer image import of the role agent-runner-spike with ansible-playbook against fake mise, cosign and k3s: a failed or missing verify imports nothing. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-writer-image.spec.ts"
@@ -413,6 +441,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 [tasks.test-integration-vps-host-update-removal]
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"
+
+[tasks.test-integration-vps-k3s-epyc-vms]
+description = "Run the integration spec of the kore-prod and kore-nonprod play alone: the k3s maintenance window is held weekly on Sunday at 03:00 UTC and marked confirmed, and the upgrade window stays off. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-epyc-vms.spec.ts"
+
+[tasks.test-integration-vps-k3s-upgrade-window]
+description = "Run the integration spec of the k3s upgrade window alone: the window refusals name the VM play of epyc.yaml, the window is read only while k3s_upgrade_window is true, and an upgrade outside the window is refused. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-upgrade-window.spec.ts"
 
 [tasks.test-integration-app-subjects]
 description = "Run the integration specs of the app workflow subjects: the nonprod and prod image-policy lists, and the subjects that verify-release checks. No cluster and no Docker"
@@ -489,6 +525,14 @@ run = "npm --prefix tools/kore run test:integration"
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
+
+[tasks.test-integration-path-filter]
+description = "Run the spec of the integration merge check's path filter, and the tier spec that reads its gates: each job's paths in integration.yml, and the workflow's triggers and jobs. Yq only, no cluster and no build"
+run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration -- integration/integration-path-filter.spec.ts integration/integration-tier.spec.ts"
+
+[tasks.test-workflow-file]
+description = "Run the workflow test file .claude/hooks/workflow.test.mjs alone, through the harness integration config: the proof for a change to a workflow file. Installs tools/harness and needs no tools/kore package"
+run = ["npm ci --prefix tools/harness", "npm --prefix tools/harness run test:integration -- ../../.claude/hooks/workflow.test.mjs"]
 
 [tasks.render-workload-identity]
 description = "Render the golden-path workload chart offline with real helm for the local, vps and managed-example issuers, with golden-path-bff-shared-session off, and print a SHA-256 of each render, so the merge base and the head can be compared. Read-only: it writes no file"

@@ -1,11 +1,12 @@
 import json
-import os
+import pathlib
+import re
 import subprocess
 import unittest
 
 import claude_input
 
-SCREENS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screens")
+IMAGE = pathlib.Path(__file__).parent
 SENTENCE = "Read the file, then do the work."
 IDLE = {"app": "claude-code", "state": "idle"}
 DONE = {"app": "claude-code", "state": "done"}
@@ -16,37 +17,23 @@ PERMISSION = {"app": "claude-code", "kind": "permission", "msg": "approve Bash: 
 QUESTION = {"app": "claude-code", "kind": "question", "msg": "answer: Which one? (a, b)", "state": "blocked"}
 
 WAITS = {
-    "empty-manual": IDLE,
-    "empty-auto": IDLE,
-    "empty-accept-edits": IDLE,
-    "empty-plan": IDLE,
-    "empty-bypass": IDLE,
-    "after-a-turn": DONE,
-    "after-an-error": ERROR,
+    **dict.fromkeys(("empty-manual", "empty-auto", "empty-accept-edits", "empty-plan", "empty-bypass"), IDLE),
+    "after-a-turn": DONE, "after-an-error": ERROR,
 }
 
 DOES_NOT_WAIT = {
-    "typed-text": IDLE,
-    "typed-second-line": IDLE,
-    "menu-model": IDLE,
-    "menu-config": IDLE,
-    "menu-help": IDLE,
-    "history-search": DONE,
-    "rewind": DONE,
-    "transcript": DONE,
+    **dict.fromkeys(("typed-text", "typed-second-line", "menu-model", "menu-config", "menu-help"), IDLE),
+    **dict.fromkeys(("history-search", "rewind", "transcript"), DONE),
     "working": WORKING,
     "trust-dialog": TRUST,
     "permission-prompt": PERMISSION,
     "question": QUESTION,
-    "api-key-dialog": None,
-    "bypass-warning": None,
-    "agents-view": None,
+    **dict.fromkeys(("api-key-dialog", "bypass-warning", "agents-view"), None),
 }
 
 
 def screen(name):
-    with open(os.path.join(SCREENS, name + ".txt")) as file:
-        return file.read()
+    return (IMAGE / "screens" / (name + ".txt")).read_text()
 
 
 class Hc:
@@ -60,12 +47,9 @@ class Hc:
         verb = argv[1]
         if verb == "send":
             self.typed.append(argv[2:])
-        if verb == "get" and verb not in self.answers:
-            later = 1 if self.typed else 0
-            return self.done(argv, (0, json.dumps({"name": "main", "status": self.status[later], "turn": self.turn[later]})))
-        return self.done(argv, self.answers[verb])
-
-    def done(self, argv, answer):
+        later = 1 if self.typed else 0
+        shown = (0, json.dumps({"name": "main", "status": self.status[later], "turn": self.turn[later]}))
+        answer = self.answers.get(verb, shown)
         if isinstance(answer, BaseException):
             raise answer
         return subprocess.CompletedProcess(argv, answer[0], answer[1], "no such terminal\n" if answer[0] else "")
@@ -102,16 +86,18 @@ class SayTest(unittest.TestCase):
             with self.subTest(status=status):
                 self.assert_types_nothing(Hc(status), "terminal main")
 
+    def test_says_to_wait_for_the_end_of_the_turn_while_claude_code_works(self):
+        self.assert_types_nothing(Hc(WORKING), "Claude Code is working in terminal main. Wait until its turn ends")
+
     def test_types_nothing_and_names_the_cause_when_hc_cannot_say_what_the_terminal_shows(self):
         late = subprocess.TimeoutExpired("hc", 30)
-        causes = (
+        for broken, cause in (
             ({"get": (3, "")}, "hc get main --json exited 3: no such terminal"),
             ({"get": late}, "hc get main --json did not answer in 30 seconds"),
             ({"get": (0, "not json")}, "hc get main --json answered no JSON object"),
             ({"read": (1, "")}, "hc read main --lines 0 exited 1: no such terminal"),
             ({"read": late}, "hc read main --lines 0 did not answer in 30 seconds"),
-        )
-        for broken, cause in causes:
+        ):
             with self.subTest(broken=broken):
                 hc = Hc()
                 hc.answers.update(broken)
@@ -140,14 +126,13 @@ class SayTest(unittest.TestCase):
         self.assertIn("read terminal main before another call", str(failed.exception))
 
     def test_says_why_the_work_did_not_start_and_does_not_type_again(self):
-        causes = (
+        for sent, cause in (
             ((0, '{"started":false,"status":"idle","turn":3}'), "Claude Code did not start"),
             ((0, '{"started":null,"status":null,"turn":3}'), "Claude Code did not start"),
             ((0, "not json"), "Claude Code did not start"),
             ((1, ""), "hc send --json exited 1: no such terminal"),
             (subprocess.TimeoutExpired("hc", 90), "hc send --json did not answer in 90 seconds"),
-        )
-        for sent, cause in causes:
+        ):
             with self.subTest(sent=sent):
                 self.assert_not_started(Hc(sent=sent), cause)
 
@@ -160,6 +145,13 @@ class SayTest(unittest.TestCase):
 
         hc = Lost(sent=(0, '{"started":false,"status":"idle","turn":3}'))
         self.assert_not_started(hc, "hc get main --json did not answer in 30 seconds")
+
+
+class ProbedVersionsTest(unittest.TestCase):
+    def test_fails_when_a_pin_differs_from_the_version_of_the_screen_probe(self):
+        again = "Probe the screens with the new version, store them in screens/, then set the version here."
+        self.assertEqual("2.1.357", json.loads((IMAGE / "claude-release.json").read_text())["version"], again)
+        self.assertEqual(["0.1.23"], re.findall(r"^ARG HC_VERSION=(\S+)$", (IMAGE / "Dockerfile").read_text(), re.M), again)
 
 
 if __name__ == "__main__":

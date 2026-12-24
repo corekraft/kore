@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
+import { titlesHeldOf } from "./held-titles.js";
 import {
   cockpitOf,
   freeTextsOf,
@@ -14,6 +15,7 @@ import {
   type PullNode,
   type SessionFact,
 } from "./lane-record.js";
+import { holdsTokenFragment } from "./redaction.js";
 
 export const SCHEMA_DIR = "apps/undercurrent/schema";
 const PULL_FIELDS =
@@ -38,7 +40,11 @@ export interface LaneReadInput {
 }
 
 export type CheckedLaneRecord =
-  | { ok: true; record: ReturnType<typeof laneRecordOf> }
+  | {
+      ok: true;
+      record: ReturnType<typeof laneRecordOf>;
+      notices: string[];
+    }
   | { ok: false; stderr: string[] };
 
 interface PullAnswer {
@@ -183,14 +189,16 @@ export async function unsafeTextsOf(
   }
   return texts.flatMap(([pointer, text], index) => [
     ...(holdsPathOrAddress(text) ? [{ pointer, rule: "path or address" }] : []),
-    ...(named.has(index) ? [{ pointer, rule: "owner name or secret" }] : []),
+    ...(named.has(index) || holdsTokenFragment(text)
+      ? [{ pointer, rule: "owner name or secret" }]
+      : []),
   ]);
 }
 
-async function redactionRefusal(
+async function redactedPartsOf(
   input: LaneReadInput,
   parts: LaneParts,
-): Promise<string | undefined> {
+): Promise<{ parts: LaneParts; notices: string[] } | string> {
   const unsafe = await unsafeTextsOf(
     input,
     freeTextsOf(parts),
@@ -199,10 +207,20 @@ async function redactionRefusal(
   if (typeof unsafe === "string") {
     return unsafe;
   }
-  const fields = [...new Set(unsafe.map((each) => each.pointer))];
-  return fields.length === 0
-    ? undefined
-    : `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\`, a pull title or a terminal name:\n${fields.join("\n")}`;
+  const { texts, notices, others } = titlesHeldOf(
+    unsafe,
+    /^\$\.pulls\[(\d+)\]\.title$/,
+    (index) => parts.pulls[index]!.url,
+  );
+  const fields = [...new Set(others.map((each) => each.pointer))];
+  if (fields.length > 0) {
+    return `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\` or a terminal name:\n${fields.join("\n")}`;
+  }
+  const pulls = parts.pulls.map((pull, index) => ({
+    ...pull,
+    title: texts.get(index) ?? pull.title,
+  }));
+  return { parts: { ...parts, pulls }, notices };
 }
 
 export async function checkedLaneRecordOf(
@@ -212,11 +230,11 @@ export async function checkedLaneRecordOf(
   if (typeof parts === "string") {
     return refused(parts);
   }
-  const unclean = await redactionRefusal(input, parts);
-  if (unclean !== undefined) {
-    return refused(unclean);
+  const redacted = await redactedPartsOf(input, parts);
+  if (typeof redacted === "string") {
+    return refused(redacted);
   }
-  const record = laneRecordOf(parts);
+  const record = laneRecordOf(redacted.parts);
   const schema = await checkedFile(
     input,
     "lane-record.json",
@@ -228,6 +246,6 @@ export async function checkedLaneRecordOf(
     ],
   );
   return schema.code === 0
-    ? { ok: true, record }
+    ? { ok: true, record, notices: redacted.notices }
     : { ok: false, stderr: [schema.stderr] };
 }
