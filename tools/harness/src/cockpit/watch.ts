@@ -52,7 +52,6 @@ const TURNS: Turn[] = [
 interface Pending {
   workflow: string;
   before: number | undefined;
-  id?: number | undefined;
   reads: number;
 }
 
@@ -87,7 +86,7 @@ function stepOf(input: WatchInput, run: Pending, answer: Answer): Step {
   const reads = run.reads + 1;
   input.stderr(noticeOf(answer, reads));
   return reads < MAX_READS
-    ? { at, pending: { ...run, id: answer.id, reads } }
+    ? { at, pending: { ...run, reads } }
     : { at, ended: 1 };
 }
 
@@ -133,8 +132,8 @@ async function turnOf(
   pending: Pending | undefined,
 ): Promise<Step> {
   if (pending !== undefined) {
-    const { workflow, before, id } = pending;
-    const answer = await rereadOf(input, workflow, before, id);
+    const { workflow, before } = pending;
+    const answer = await rereadOf(input, workflow, before);
     const read = stepOf(input, pending, answer);
     if (read.pending !== undefined || read.ended !== undefined) {
       return read;

@@ -9,11 +9,14 @@ import {
 
 const FACTORY = "cockpit-factory-post.yml";
 const LANE = "cockpit-lane-post.yml";
+const OWN = "cockpit-lane-post undercurrent";
 const run = (
   databaseId: number,
   status: string,
   conclusion = status === "completed" ? "success" : "",
+  displayTitle = OWN,
 ): Run => ({
+  displayTitle,
   databaseId,
   status,
   conclusion,
@@ -92,31 +95,27 @@ describe("reading the post runs", () => {
         "--workflow",
         FACTORY,
         "--limit",
-        "5",
+        "50",
         "--json",
-        "databaseId,status,conclusion,url",
+        "databaseId,status,conclusion,url,displayTitle",
       ],
       { timeoutMs: 60_000 },
     );
   });
 
-  it("says why the runs are not known when gh cannot list them", async () => {
-    const reader = fake({ listFails: true });
+  it.each([
+    [1, `gh could not list the runs of ${FACTORY}: not signed in.`],
+    [
+      124,
+      `gh did not answer in 60 seconds, so the runs of ${FACTORY} are not known.`,
+    ],
+  ])("says why, within 60 seconds, when gh exits %i", async (listCode, why) => {
+    const reader = fake({ listFails: true, listCode });
 
     expect(await listingsOf(reader.input.runner, [FACTORY])).toBe(
-      `gh could not list the runs of ${FACTORY}: not signed in. Run \`gh auth status\`. The post is tried again at its next turn.`,
+      `${why} Run \`gh auth status\`. The post is tried again at its next turn.`,
     );
-  });
-
-  it("names a call to gh that did not answer in 60 seconds, and limits each call to 60 seconds", async () => {
-    const runner = {
-      run: vi.fn(async () => ({ code: 124, stdout: "", stderr: "" })),
-    };
-
-    expect(await listingsOf(runner, [FACTORY])).toBe(
-      `gh did not answer in 60 seconds, so the runs of ${FACTORY} are not known. Run \`gh auth status\`. The post is tried again at its next turn.`,
-    );
-    expect(runner.run).toHaveBeenCalledWith("gh", expect.any(Array), {
+    expect(reader.runner.run).toHaveBeenCalledWith("gh", expect.any(Array), {
       timeoutMs: 60_000,
     });
   });
@@ -132,38 +131,36 @@ describe("reading the post runs", () => {
 });
 
 describe("the ingest answer of a finished run", () => {
-  it("gives no answer to stop on for a run that says 202", async () => {
+  const at = "in https://github.com/corekraft/kore/actions/runs/6";
+
+  it.each([
+    ["says nothing for a 202", "success", "202", undefined, []],
+    [
+      "stops for a 202 in a run that failed",
+      "failure",
+      "202",
+      1,
+      [
+        `The ingest API answered 202 ${at}, but the run ended with conclusion failure. Read the failed steps with gh run view 6 --log-failed. The watch stops.\n`,
+      ],
+    ],
+    [
+      "stops for another answer, and names the run",
+      "success",
+      "500",
+      1,
+      [
+        `The ingest API answered with status 500 ${at}. The watch stops. Read the run log with gh run view 6 --log, fix the cause, then start the watch again.\n`,
+      ],
+    ],
+  ])("%s", async (_case, conclusion, status, result, said) => {
     const reader = fake({
-      snapshots: [[run(6, "completed")]],
-      log: ACCEPTED("202"),
+      snapshots: [[run(6, "completed", conclusion)]],
+      log: ACCEPTED(status),
     });
 
-    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
-    expect(reader.stderr).toEqual([]);
-  });
-
-  it("prints a run that logs 202 but ends with a failure, and stops", async () => {
-    const reader = fake({
-      snapshots: [[run(6, "completed", "failure")]],
-      log: ACCEPTED("202"),
-    });
-
-    expect(await answerOf(reader.input, LANE, 5)).toBe(1);
-    expect(reader.stderr.join("")).toContain(
-      "The ingest API answered 202 in https://github.com/corekraft/kore/actions/runs/6, but the run ended with conclusion failure. Read the failed steps with gh run view 6 --log-failed. The watch stops.",
-    );
-  });
-
-  it("prints the run URL and returns 1 for an answer other than 202", async () => {
-    const reader = fake({
-      snapshots: [[run(6, "completed")]],
-      log: ACCEPTED("500"),
-    });
-
-    expect(await answerOf(reader.input, LANE, 5)).toBe(1);
-    expect(reader.stderr.join("")).toContain(
-      "The ingest API answered with status 500 in https://github.com/corekraft/kore/actions/runs/6.",
-    );
+    expect(await answerOf(reader.input, LANE, 5)).toBe(result);
+    expect(reader.stderr).toEqual(said);
   });
 
   it("waits for the new run, not for the run that was newest before the dispatch", async () => {
@@ -186,7 +183,6 @@ describe("the ingest answer of a finished run", () => {
     expect(await answerOf(reader.input, LANE, 5)).toEqual({
       unread: `The ${LANE} run did not finish in 10 minutes.`,
       command: "gh run view 6",
-      id: 6,
     });
     expect(reader.sleeps()).toBe(60);
   });
@@ -200,28 +196,10 @@ describe("a run that cannot be read cleanly", () => {
     const reader = fake({ snapshots: [[run(5, "completed")]] });
 
     expect(await answerOf(reader.input, LANE, 5)).toEqual({
-      unread: `No new run of ${LANE} appeared in 10 minutes.`,
+      unread: `No new run of ${LANE} named \`${OWN}\` appeared in 10 minutes.`,
       command: LIST,
     });
     expect(reader.sleeps()).toBe(60);
-  });
-
-  it("says that a call to read the log did not answer, and how to read it", async () => {
-    const reader = fake({
-      snapshots: [[run(6, "completed")]],
-      log: { code: 124, stdout: "", stderr: "" },
-    });
-
-    expect(await answerOf(reader.input, LANE, 5)).toEqual({
-      unread: `gh did not answer in 60 seconds, so the log of the run ${RUN_6} is not read. Run \`gh auth status\`.`,
-      command: "gh run view 6 --log",
-      id: 6,
-    });
-    expect(reader.runner.run).toHaveBeenCalledWith(
-      "gh",
-      expect.arrayContaining(["--log"]),
-      { timeoutMs: 60_000 },
-    );
   });
 
   it.each([
@@ -237,14 +215,24 @@ describe("a run that cannot be read cleanly", () => {
       `gh could not read the log of the run ${RUN_6}: not signed in. Run \`gh auth status\`.`,
       "--log",
     ],
+    [
+      "gives no log in 60 seconds",
+      { code: 124, stdout: "", stderr: "" },
+      `gh did not answer in 60 seconds, so the log of the run ${RUN_6} is not read. Run \`gh auth status\`.`,
+      "--log",
+    ],
   ])("says why when a finished run %s", async (_case, log, cause, flag) => {
     const reader = fake({ snapshots: [[run(6, "completed")]], log });
 
     expect(await answerOf(reader.input, LANE, 5)).toEqual({
       unread: cause,
       command: `gh run view 6 ${flag}`,
-      id: 6,
     });
+    expect(reader.runner.run).toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining(["--log"]),
+      { timeoutMs: 60_000 },
+    );
   });
 });
 
@@ -272,49 +260,39 @@ describe("a list of the runs that fails while the watch waits", () => {
     expect(reader.stderr.join("")).toContain("status 500");
   });
 
-  it("says after 10 minutes why the runs are not known", async () => {
-    const reader = fake({ listFails: true });
+  it.each([
+    [1, 0, `gh could not list the runs of ${LANE}: not signed in.`, 60],
+    [
+      124,
+      60_000,
+      `gh did not answer in 60 seconds, so the runs of ${LANE} are not known.`,
+      9,
+    ],
+  ])(
+    "says after 10 minutes why, when gh exits %i after %i ms",
+    async (listCode, listMs, why, sleeps) => {
+      const reader = fake({ listFails: true, listCode, listMs });
 
-    expect(await answerOf(reader.input, LANE, 5)).toEqual({
-      unread: `gh could not list the runs of ${LANE}: not signed in. Run \`gh auth status\`.`,
-      command: LIST,
-    });
-    expect(reader.sleeps()).toBe(60);
-    expect(reader.stderr).toEqual([]);
-  });
-
-  it("keeps to 10 minutes when each call hangs", async () => {
-    const reader = fake({ listFails: true, listCode: 124, listMs: 60_000 });
-
-    expect(await answerOf(reader.input, LANE, 5)).toEqual({
-      unread: `gh did not answer in 60 seconds, so the runs of ${LANE} are not known. Run \`gh auth status\`.`,
-      command: LIST,
-    });
-    expect(reader.sleeps()).toBe(9);
-  });
+      expect(await answerOf(reader.input, LANE, 5)).toEqual({
+        unread: `${why} Run \`gh auth status\`.`,
+        command: LIST,
+      });
+      expect(reader.sleeps()).toBe(sleeps);
+      expect(reader.stderr).toEqual([]);
+    },
+  );
 });
 
 describe("a later read of an answer that was not read", () => {
-  it("lists once, does not wait, and keeps the run it looks for", async () => {
+  it("lists once and does not wait", async () => {
     const reader = fake({ snapshots: [[run(6, "in_progress")]] });
 
-    expect(await rereadOf(reader.input, LANE, 5, 6)).toEqual({
+    expect(await rereadOf(reader.input, LANE, 5)).toEqual({
       unread: `The run ${RUN_6} has not finished.`,
       command: "gh run view 6",
-      id: 6,
     });
     expect(reader.sleeps()).toBe(0);
     expect(reader.runner.run).toHaveBeenCalledOnce();
-  });
-
-  it("reads the run it already knows, though a newer one is listed", async () => {
-    const reader = fake({
-      snapshots: [[run(8, "completed"), run(6, "completed")]],
-      log: ACCEPTED("500"),
-    });
-
-    expect(await rereadOf(reader.input, LANE, 5, 6)).toBe(1);
-    expect(reader.stderr.join("")).toContain(`status 500 in ${RUN_6}.`);
   });
 
   it("takes a new run when none was seen, and says when none is there", async () => {
@@ -324,20 +302,19 @@ describe("a later read of an answer that was not read", () => {
     });
     const none = fake({ snapshots: [[run(5, "completed")]] });
 
-    expect(await rereadOf(found.input, LANE, 5, undefined)).toBeUndefined();
-    expect(await rereadOf(none.input, LANE, 5, undefined)).toEqual({
-      unread: `No new run of ${LANE} is listed.`,
+    expect(await rereadOf(found.input, LANE, 5)).toBeUndefined();
+    expect(await rereadOf(none.input, LANE, 5)).toEqual({
+      unread: `No new run of ${LANE} named \`${OWN}\` is listed.`,
       command: LIST,
     });
   });
 
-  it("keeps the run it looks for when gh cannot list", async () => {
+  it("says how to list the runs when gh cannot", async () => {
     const reader = fake({ listFails: true });
 
-    expect(await rereadOf(reader.input, LANE, 5, 6)).toEqual({
+    expect(await rereadOf(reader.input, LANE, 5)).toEqual({
       unread: `gh could not list the runs of ${LANE}: not signed in. Run \`gh auth status\`.`,
-      command: "gh run view 6 --log",
-      id: 6,
+      command: LIST,
     });
   });
 });

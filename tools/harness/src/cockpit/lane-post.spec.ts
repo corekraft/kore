@@ -33,6 +33,7 @@ interface Fake {
   mainSilent?: boolean;
   lastActivityAt?: string;
   staleMs?: number;
+  record?: object;
 }
 
 const answer = (stdout: string, stderr?: string) => ({
@@ -44,9 +45,10 @@ const answer = (stdout: string, stderr?: string) => ({
 function posting(fake: Fake = {}) {
   vi.mocked(checkedLaneRecordOf).mockResolvedValue({
     ok: true,
-    record: (fake.lastActivityAt === undefined
-      ? RECORD
-      : { ...RECORD, lastActivityAt: fake.lastActivityAt }) as never,
+    record: (fake.record ??
+      (fake.lastActivityAt === undefined
+        ? RECORD
+        : { ...RECORD, lastActivityAt: fake.lastActivityAt })) as never,
   });
   const { flagFile = flags(true), main = flags(true) } = fake;
   const files = new Map(fake.last === undefined ? [] : [[STAMP, fake.last]]);
@@ -282,4 +284,33 @@ describe("a read of the flag on main that does not answer", () => {
     });
     expect(lane.run.mock.calls).toHaveLength(1);
   });
+});
+
+const bytes = (record: object) => Buffer.byteLength(JSON.stringify(record));
+const sized = (size: number) => ({
+  ...RECORD,
+  pad: "x".repeat(size - bytes({ ...RECORD, pad: "" })),
+});
+
+describe("the size of a lane record", () => {
+  it("dispatches a record of 6144 bytes", async () => {
+    const lane = posting({ record: sized(6144) });
+
+    expect((await lane.publish()).ok).toBe(true);
+  });
+
+  it.each([sized(6145), { ...RECORD, pad: "é".repeat(3100) }])(
+    "refuses a record above 6144 bytes before the dispatch, with its fix",
+    async (record) => {
+      const lane = posting({ record });
+
+      expect(await lane.publish()).toEqual({
+        ok: false,
+        stderr: [
+          `Nothing is dispatched: the lane record is ${bytes(record)} bytes, and a lane record is at most 6144 bytes. Read what is long with \`harness cockpit lane-publish --dry-run\`, shorten the Cockpit lines in handoff/undercurrent-lead.md or the pull request titles, then run the command again.\n`,
+        ],
+      });
+      expect(lane.dispatches()).toEqual([]);
+    },
+  );
 });

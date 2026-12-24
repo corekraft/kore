@@ -1,4 +1,5 @@
 name: cockpit-lane-post
+run-name: cockpit-lane-post ${{ fromJSON(inputs.record).name }}
 
 on:
   workflow_dispatch:

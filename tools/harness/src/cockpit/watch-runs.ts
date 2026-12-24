@@ -1,22 +1,26 @@
 import type { Clock, Runner } from "../runtime/index.js";
 import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
+import { LANE } from "./lane-record.js";
 
 const REPO = "corekraft/kore";
 const LIVE = ["queued", "in_progress"];
 const POLL_MS = 10_000;
 const WAIT_MS = 600_000;
+const RUN_NAMES: Record<string, string> = {
+  "cockpit-lane-post.yml": `cockpit-lane-post ${LANE}`,
+};
 
 export interface Run {
   databaseId: number;
   status: string;
   conclusion: string;
   url: string;
+  displayTitle: string;
 }
 
 export interface Unread {
   unread: string;
   command: string;
-  id?: number | undefined;
 }
 
 export type Answer = number | Unread | undefined;
@@ -41,9 +45,9 @@ async function runsOf(
       "--workflow",
       workflow,
       "--limit",
-      "5",
+      "50",
       "--json",
-      "databaseId,status,conclusion,url",
+      "databaseId,status,conclusion,url,displayTitle",
     ],
     { timeoutMs: CALL_LIMIT_MS },
   );
@@ -78,36 +82,37 @@ export function liveRunsOf(listed: Record<string, Run[]>): Run[] {
 
 const listOf = (workflow: string) => `gh run list --workflow ${workflow}`;
 
-function dispatchedRunOf(
-  [newest, ...older]: Run[],
-  before: number | undefined,
-  id: number | undefined,
-): Run | undefined {
-  if (id !== undefined) {
-    return [newest, ...older].find((run) => run?.databaseId === id);
-  }
-  return newest?.databaseId === before ? undefined : newest;
-}
-
-function unlisted(
-  cause: string,
+function ownRunsOf(
+  runs: Run[],
   workflow: string,
-  id: number | undefined,
-): Unread {
-  return {
-    unread: cause,
-    command: id === undefined ? listOf(workflow) : `gh run view ${id} --log`,
-    id,
-  };
+  before: number | undefined,
+): Run[] {
+  const name = RUN_NAMES[workflow];
+  return runs.filter(
+    (run) =>
+      run.databaseId > (before ?? 0) &&
+      (name === undefined || run.displayTitle === name),
+  );
 }
 
-async function finishedRunOf(
+function nameOf(workflow: string): string {
+  const name = RUN_NAMES[workflow];
+  return name === undefined ? workflow : `${workflow} named \`${name}\``;
+}
+
+const finished = (run: Run) => run.status === "completed";
+
+function unlisted(cause: string, workflow: string): Unread {
+  return { unread: cause, command: listOf(workflow) };
+}
+
+async function finishedRunsOf(
   input: RunsInput,
   workflow: string,
   before: number | undefined,
-): Promise<Run | Unread> {
+): Promise<Run[] | Unread> {
   const deadline = input.clock.now().getTime() + WAIT_MS;
-  let id: number | undefined;
+  let own: Run[] = [];
   let failed: string | undefined;
   while (input.clock.now().getTime() < deadline) {
     await input.clock.sleep(POLL_MS);
@@ -117,24 +122,23 @@ async function finishedRunOf(
       continue;
     }
     failed = undefined;
-    const run = dispatchedRunOf(runs, before, id);
-    if (run?.status === "completed") {
-      return run;
+    own = ownRunsOf(runs, workflow, before);
+    if (own.length > 0 && own.every(finished)) {
+      return own;
     }
-    id = run?.databaseId ?? id;
   }
   if (failed !== undefined) {
-    return unlisted(failed, workflow, id);
+    return unlisted(failed, workflow);
   }
-  return id === undefined
-    ? {
-        unread: `No new run of ${workflow} appeared in 10 minutes.`,
-        command: listOf(workflow),
-      }
+  const waiting = own.find((run) => !finished(run));
+  return waiting === undefined
+    ? unlisted(
+        `No new run of ${nameOf(workflow)} appeared in 10 minutes.`,
+        workflow,
+      )
     : {
         unread: `The ${workflow} run did not finish in 10 minutes.`,
-        command: `gh run view ${id}`,
-        id,
+        command: `gh run view ${waiting.databaseId}`,
       };
 }
 
@@ -152,39 +156,50 @@ async function verdictOf(
   return ingestAnswerOf(input, run);
 }
 
+async function verdictsOf(
+  input: RunsInput,
+  workflow: string,
+  runs: Run[],
+): Promise<Answer> {
+  let unread: Answer;
+  for (const run of runs) {
+    const answer = await verdictOf(input, workflow, run);
+    if (typeof answer === "number") {
+      return answer;
+    }
+    unread ??= answer;
+  }
+  return unread;
+}
+
 export async function answerOf(
   input: RunsInput,
   workflow: string,
   before: number | undefined,
 ): Promise<Answer> {
-  const run = await finishedRunOf(input, workflow, before);
-  return "unread" in run ? run : verdictOf(input, workflow, run);
+  const runs = await finishedRunsOf(input, workflow, before);
+  return Array.isArray(runs) ? verdictsOf(input, workflow, runs) : runs;
 }
 
 export async function rereadOf(
   input: RunsInput,
   workflow: string,
   before: number | undefined,
-  id: number | undefined,
 ): Promise<Answer> {
   const runs = await runsOf(input.runner, workflow);
   if (typeof runs === "string") {
-    return unlisted(runs, workflow, id);
+    return unlisted(runs, workflow);
   }
-  const run = dispatchedRunOf(runs, before, id);
-  if (run === undefined) {
-    return {
-      unread: `No new run of ${workflow} is listed.`,
-      command: listOf(workflow),
-      id,
-    };
+  const own = ownRunsOf(runs, workflow, before);
+  if (own.length === 0) {
+    return unlisted(`No new run of ${nameOf(workflow)} is listed.`, workflow);
   }
-  return run.status === "completed"
-    ? verdictOf(input, workflow, run)
+  const waiting = own.find((run) => !finished(run));
+  return waiting === undefined
+    ? verdictsOf(input, workflow, own)
     : {
-        unread: `The run ${run.url} has not finished.`,
-        command: `gh run view ${run.databaseId}`,
-        id: run.databaseId,
+        unread: `The run ${waiting.url} has not finished.`,
+        command: `gh run view ${waiting.databaseId}`,
       };
 }
 
@@ -193,7 +208,6 @@ async function ingestAnswerOf(input: RunsInput, run: Run): Promise<Answer> {
   const unread = (cause: string, flag: string): Unread => ({
     unread: cause,
     command: `${view} ${flag}`,
-    id: run.databaseId,
   });
   const log = await input.runner.run(
     "gh",

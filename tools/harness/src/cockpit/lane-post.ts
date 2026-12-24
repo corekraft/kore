@@ -15,6 +15,7 @@ const MINUTE_MS = 60_000;
 const CALL_GAP_MS = 2000;
 const STALE_LOCK_MS = 1_800_000;
 const minutes = (ms: number) => `${ms / MINUTE_MS} minutes`;
+const RECORD_BYTES = 6144;
 const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
 
 export interface PostTarget {
@@ -249,6 +250,16 @@ function staleRefusal(
   );
 }
 
+function sizeRefusal(record: object): Outcome | undefined {
+  const bytes = Buffer.byteLength(JSON.stringify(record));
+  if (bytes <= RECORD_BYTES) {
+    return undefined;
+  }
+  return refused(
+    `Nothing is dispatched: the lane record is ${bytes} bytes, and a lane record is at most ${RECORD_BYTES} bytes. Read what is long with \`harness cockpit lane-publish --dry-run\`, shorten the Cockpit lines in handoff/undercurrent-lead.md or the pull request titles, then run the command again.`,
+  );
+}
+
 export async function lanePublishOf(input: LanePublishInput): Promise<Outcome> {
   const checked = await checkedLaneRecordOf(input);
   if (!checked.ok) {
@@ -259,6 +270,7 @@ export async function lanePublishOf(input: LanePublishInput): Promise<Outcome> {
   }
   return (
     staleRefusal(input, checked.record.lastActivityAt) ??
+    sizeRefusal(checked.record) ??
     dispatchedOf(input, checked.record, LANE_POST)
   );
 }

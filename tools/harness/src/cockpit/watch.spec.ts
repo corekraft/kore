@@ -59,12 +59,10 @@ function ghOf(fake: Fake) {
     const workflow = args[args.indexOf("--workflow") + 1];
     const listed = fake.runs
       .filter((run) => run.workflow === workflow)
-      .slice(0, 5)
-      .map(({ databaseId, status, conclusion, url: link }) => ({
-        databaseId,
-        status,
-        conclusion,
-        url: link,
+      .slice(0, 50)
+      .map((run) => ({
+        ...run,
+        displayTitle: "cockpit-lane-post undercurrent",
       }));
     return { code: 0, stdout: JSON.stringify(listed), stderr: "" };
   };
