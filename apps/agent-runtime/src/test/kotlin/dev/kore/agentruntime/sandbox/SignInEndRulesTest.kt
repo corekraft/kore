@@ -272,7 +272,7 @@ class SignInEndRulesTest {
         clock.atHour(22)
 
         val warning = service.listed().endWarning.orEmpty()
-        assertTrue("ends at 2026-12-24T08:00:00Z with no work" in warning, warning)
+        assertEquals("ends at 2026-12-24T08:00:00Z; this end time is fixed", warning)
     }
 
     @Test
