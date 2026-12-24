@@ -125,7 +125,7 @@
           "type": "boolean"
         },
         "clients": {
-          "description": "The agent clients, each with its name, clientId, credential mode and displayName. A client has no roles key.",
+          "description": "The agent clients, each with its name, clientId, credential mode and displayName. A client that names the audience agent-runtime also names its suborg, and the chart renders its token mappers and its five-minute token lifespan. A client has no roles key.",
           "type": "array",
           "items": {
             "type": "object",
@@ -147,6 +147,20 @@
               "displayName": {
                 "type": "string",
                 "minLength": 1
+              },
+              "audience": {
+                "description": "The audience the token of the client holds. The chart maps only agent-runtime, the one audience an agent client takes.",
+                "type": "string",
+                "minLength": 1
+              },
+              "suborg": {
+                "description": "The home suborg of the client. The token carries it in the fixed claim kore_suborg, which a caller cannot set.",
+                "type": "string",
+                "minLength": 1
+              },
+              "disabled": {
+                "description": "true ends the client: the chart renders enabled false. Removing the client from values does not end it, because the object is orphaned.",
+                "type": "boolean"
               }
             }
           }

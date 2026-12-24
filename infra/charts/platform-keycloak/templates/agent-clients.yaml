@@ -6,6 +6,15 @@
 {{- if ne .credential "client-secret" }}
 {{- fail (printf "The agent client %q asks for the credential mode %q, which the chart does not map for agents. Give the client the credential mode client-secret, the only mode that an agent uses." .name .credential) }}
 {{- end }}
+{{- if and .audience (ne .audience "agent-runtime") }}
+{{- fail (printf "The agent client %q names the audience %q, which the chart does not map. Set audience to agent-runtime, the only audience an agent client takes." .name .audience) }}
+{{- end }}
+{{- if and .audience (not .suborg) }}
+{{- fail (printf "The agent client %q names the audience %q but no suborg. Add the home suborg of the client as suborg, so the token carries it in kore_suborg." .name .audience) }}
+{{- end }}
+{{- if and .suborg (not .audience) }}
+{{- fail (printf "The agent client %q names the suborg %q but no audience. Add audience agent-runtime, or remove suborg." .name .suborg) }}
+{{- end }}
 ---
 apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: Client
@@ -23,16 +32,89 @@ spec:
     realmId: platform
     clientId: {{ .clientId }}
     name: {{ .displayName }}
-    enabled: true
+    enabled: {{ if .disabled }}false{{ else }}true{{ end }}
     accessType: CONFIDENTIAL
     standardFlowEnabled: false
     implicitFlowEnabled: false
     directAccessGrantsEnabled: false
     serviceAccountsEnabled: true
     oauth2DeviceAuthorizationGrantEnabled: false
-    standardTokenExchangeEnabled: true
+    standardTokenExchangeEnabled: {{ if .audience }}false{{ else }}true{{ end }}
+{{- if .audience }}
+    fullScopeAllowed: false
+    accessTokenLifespan: "300"
+{{- end }}
     clientSecretSecretRef:
       name: {{ .name }}-oidc
       key: client-secret
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .name }}-oidc
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  secretStoreRef:
+    kind: SecretStore
+    name: keycloak-secrets
+  refreshInterval: 1m
+  target:
+    name: {{ .name }}-oidc
+    creationPolicy: Owner
+    deletionPolicy: Delete
+  data:
+    - secretKey: client-secret
+      remoteRef:
+        key: {{ printf "keycloak/agent-clients/%s" .name | quote }}
+        property: value
+{{- if .audience }}
+---
+apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
+kind: AudienceProtocolMapper
+metadata:
+  name: {{ .name }}-audience
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: {{ .name }}
+    name: {{ .name }} audience
+    includedCustomAudience: {{ .audience | quote }}
+    addToAccessToken: true
+    addToIdToken: false
+---
+apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
+kind: HardcodedClaimProtocolMapper
+metadata:
+  name: {{ .name }}-suborg
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: {{ .name }}
+    name: {{ .name }} suborg
+    claimName: kore_suborg
+    claimValue: {{ .suborg | quote }}
+    claimValueType: String
+    addToAccessToken: true
+    addToIdToken: false
+    addToUserinfo: false
+{{- end }}
 {{- end }}
 {{- end }}
