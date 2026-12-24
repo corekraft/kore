@@ -540,9 +540,9 @@ class SandboxService(
 
     internal fun alarmUnrecorded() = cluster.unrecorded().filter(alarmed::add).forEach { actor ->
         log.error(
-            "ALARM: Substrate has the actor {} and no record names it, so the service never ends it. Look at it " +
-                "with kubectl-ate, then delete it. If someone signed in there, end that session in the account " +
-                "settings.",
+            "ALARM: Substrate has the actor {} and no record names it, so the service never ends it. If " +
+                "someone signed in there, end that session in the account settings. Then stop and ask " +
+                "agent-runtime.",
             actor,
         )
     }

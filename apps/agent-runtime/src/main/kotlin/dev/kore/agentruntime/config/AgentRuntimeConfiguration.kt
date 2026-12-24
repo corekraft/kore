@@ -21,7 +21,6 @@ import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.ResultsPort
-import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -29,6 +28,7 @@ import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.sandbox.signInFor
+import dev.kore.agentruntime.sandbox.withoutOutput
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
 import dev.kore.agentruntime.substrate.HistoryFile
@@ -51,6 +51,9 @@ private const val CALLERS_OFF = "The service cannot tell who calls, because its 
     "owner of agent-runtime to set agent-runtime.caller-tokens.issuer and jwk-set-uri, and to turn on the flag " +
     "$CALLER_TOKENS."
 
+private const val LEFT_RECORDS_NEXT = "Turn the flag on again. If you cannot, stop and ask agent-runtime. " +
+    "End their sessions in the account settings."
+
 private fun markedOrUnreadable(directory: Path): List<String> {
     val files = SandboxRecordFiles(directory)
     return files.all().filter { it.spec.signIn }.map { it.spec.id } + files.unreadable()
@@ -61,23 +64,24 @@ internal fun alarmLeftRecords(records: String, leftIn: (Path) -> List<String> = 
     val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
     val left = try {
         leftIn(directory)
-    } catch (failed: SandboxActionFailed) {
+    } catch (failed: RuntimeException) {
         log.error(
-            "ALARM: the flag {} is off, and the service cannot read the records in {}: {}",
+            "ALARM: the flag {} is off, and the service cannot read the records in {}: {}. {}",
             SUBSTRATE,
             directory,
-            failed.withoutOutput,
+            withoutOutput(failed),
+            LEFT_RECORDS_NEXT,
         )
         return
     }
     if (left.isEmpty()) return
     log.error(
         "ALARM: the flag {} is off, so the service ends none of the agent sandboxes of these records in {}: {}. " +
-            "A person can have signed in there. Turn the flag on again, or delete their actors with kubectl-ate " +
-            "and end their sessions in the account settings.",
+            "A person can have signed in there. {}",
         SUBSTRATE,
         directory,
         left.joinToString(),
+        LEFT_RECORDS_NEXT,
     )
 }
 
