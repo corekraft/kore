@@ -49,6 +49,7 @@ export async function answerProbe(
   beat: Beat,
   path: string | undefined,
   readMetrics: () => Promise<string>,
+  report: (message: string) => void = () => {},
 ): Promise<ProbeAnswer> {
   if (path !== "/metrics") {
     return { status: probeStatus(beat, path), body: "" };
@@ -56,10 +57,10 @@ export async function answerProbe(
   try {
     return { status: 200, body: await readMetrics() };
   } catch (error) {
-    return {
-      status: 500,
-      body: error instanceof Error ? error.message : String(error),
-    };
+    const cause = error instanceof Error ? error.message : String(error);
+    const message = `the watcher cannot serve /metrics: ${cause}. Fix the cause above, because Prometheus has no backup numbers until /metrics answers 200`;
+    report(message);
+    return { status: 500, body: message };
   }
 }
 
@@ -69,7 +70,9 @@ function listenForProbes(
   readMetrics: () => Promise<string>,
 ): Promise<Server> {
   const server = createServer((request, response) => {
-    void answerProbe(beat, request.url, readMetrics).then((answer) => {
+    void answerProbe(beat, request.url, readMetrics, (message) =>
+      console.error(message),
+    ).then((answer) => {
       response
         .writeHead(answer.status, {
           "content-type": "text/plain; version=0.0.4",

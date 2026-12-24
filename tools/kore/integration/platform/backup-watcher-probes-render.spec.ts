@@ -25,7 +25,10 @@ interface Document {
   kind: string;
   metadata: { name: string };
   spec?: {
-    template?: { spec?: { containers?: Container[]; volumes?: unknown[] } };
+    template?: {
+      metadata?: { annotations?: Record<string, string> };
+      spec?: { containers?: Container[]; volumes?: unknown[] };
+    };
   };
 }
 
@@ -81,6 +84,34 @@ test("with both flags on, the container sets KORE_WATCH_PROBE_PORT, 8081 by defa
       (entry) => entry.name === "KORE_WATCH_PROBE_PORT",
     ),
   ).toEqual([{ name: "KORE_WATCH_PROBE_PORT", value: "8081" }]);
+});
+
+async function watcherAnnotations(
+  extra: string[] = [],
+): Promise<Record<string, string>> {
+  const docs = documentsOf<Document>(
+    renderWatcherChart(await withWatcherFlags(true, true), extra),
+  );
+  const deployment = docs.find(
+    (doc) => doc.kind === "Deployment" && doc.metadata.name === watcher,
+  );
+  return deployment!.spec!.template!.metadata!.annotations!;
+}
+
+test("with both flags on, the watcher pod is scraped at /metrics on the probe port 8081 by default", async () => {
+  expect(await watcherAnnotations()).toEqual({
+    "prometheus.io/scrape": "true",
+    "prometheus.io/port": "8081",
+    "prometheus.io/path": "/metrics",
+  });
+});
+
+test("a set backupJobs.watcherProbePort moves the scrape port with it", async () => {
+  expect(
+    (await watcherAnnotations(["--set", "backupJobs.watcherProbePort=9091"]))[
+      "prometheus.io/port"
+    ],
+  ).toBe("9091");
 });
 
 test("with both flags on, the container names the backed-up databases in KORE_BACKUP_DATABASES as a JSON array", async () => {

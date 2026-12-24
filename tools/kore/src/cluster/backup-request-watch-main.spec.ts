@@ -110,6 +110,23 @@ test("answers 500 on /metrics and names the cause when the metrics cannot be rea
   expect(response.body).toContain("failed with HTTP 403");
 });
 
+test("reports a failed /metrics read to the log with the fix to make", async () => {
+  const reports: string[] = [];
+
+  await answerProbe(
+    beatAged(0),
+    "/metrics",
+    async () => {
+      throw new Error("the token file is missing");
+    },
+    (message) => reports.push(message),
+  );
+
+  expect(reports.join("\n")).toMatch(
+    /cannot serve \/metrics: the token file is missing\. Fix the cause above/,
+  );
+});
+
 test("answers the probes without reading the metrics", async () => {
   const read = async (): Promise<string> => {
     throw new Error("the metrics must not be read on a probe");
