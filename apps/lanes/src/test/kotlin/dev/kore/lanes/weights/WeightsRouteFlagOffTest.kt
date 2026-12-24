@@ -1,5 +1,6 @@
 package dev.kore.lanes.weights
 
+import dev.kore.lanes.audit.AuditStore
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
 import java.net.URI
@@ -26,8 +27,11 @@ class WeightsRouteFlagOffTest {
     @Autowired
     private lateinit var store: WeightStore
 
+    @Autowired
+    private lateinit var audits: AuditStore
+
     @Test
-    fun `answers 404 to a set-weight call with the right scope, and writes no weight, while the flag is off`() {
+    fun `answers 404 to a set-weight call with the right scope, and writes no weight or audit entry, while the flag is off`() {
         val token = listOf("weights", "off", "set").joinToString("-")
         authorizer.grant(token, setOf("set-weight"))
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/weights/off-alpha"))
@@ -40,6 +44,7 @@ class WeightsRouteFlagOffTest {
 
         assertThat(response.statusCode()).isEqualTo(404)
         assertThat(store.entries()).isEmpty()
+        assertThat(audits.entries()).isEmpty()
     }
 
     @Test

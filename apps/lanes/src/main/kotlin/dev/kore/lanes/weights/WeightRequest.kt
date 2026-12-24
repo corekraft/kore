@@ -1,6 +1,7 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.redaction.refusal
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
 
@@ -50,8 +51,25 @@ fun parseSetWeight(body: String?): SetWeightRequest {
             "Send the request again with a reason that says why the weight changes.",
         )
     }
-    return SetWeightRequest(weight = weight.asLong(), reason = reason.asString())
+    val text = reason.asString()
+    if (text.length > MAX_REASON_CHARACTERS) {
+        refuse(
+            "reason-invalid",
+            "The reason is longer than $MAX_REASON_CHARACTERS characters. Send a reason of 1 to $MAX_REASON_CHARACTERS characters.",
+            "Send the request again with a shorter reason that says why the weight changes.",
+        )
+    }
+    refusal(text)?.let { problem ->
+        refuse(
+            "reason-refused",
+            "The reason holds text that Lanes refuses ($problem). Send a reason with no token or path.",
+            "Send the request again with a reason that says why the weight changes, without a token or a path.",
+        )
+    }
+    return SetWeightRequest(weight = weight.asLong(), reason = text)
 }
+
+private const val MAX_REASON_CHARACTERS = 200
 
 private fun refuse(code: String, message: String, next: String): Nothing =
     throw WeightRefused(ErrorBody(code = code, message = message, next = next))

@@ -1,20 +1,29 @@
 package dev.kore.lanes.weights
 
+import dev.kore.lanes.audit.AuditLog
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.BDDMockito.given
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 
 class WeightBoardTest {
     private val store = mock(WeightStore::class.java)
     private val claims = mock(OpenClaimCounter::class.java)
-    private val board = WeightBoard(store, claims)
+    private val audit = mock(AuditLog::class.java)
+    private val board = WeightBoard(store, claims, audit)
 
     @BeforeEach
     fun storeNoWeightsAndNoClaims() {
         given(store.currentWeights()).willReturn(emptyMap())
+        given(store.entries()).willReturn(emptyList())
         given(claims.openClaimsByProduct()).willReturn(emptyMap())
     }
 
@@ -23,6 +32,39 @@ class WeightBoardTest {
         board.setWeight("alpha", 3, "a reason")
 
         verify(store).append(WeightEntry("alpha", 3, "a reason"))
+    }
+
+    @Test
+    fun `writes one audit entry for a change of weight from 0 to 3, with the reason`() {
+        board.setWeight("alpha", 3, "owner sets alpha")
+
+        verify(audit).audit(caller = "set-weight", subject = "weight/alpha", before = "0", after = "3", reason = "owner sets alpha")
+    }
+
+    @Test
+    fun `keeps the weight unchanged when the audit write fails, and the same call again stores the weight and one entry`() {
+        doThrow(IllegalStateException("the audit store is down"))
+            .doNothing()
+            .`when`(audit).audit(anyString(), anyString(), anyString(), anyString(), anyString())
+
+        assertThatThrownBy { board.setWeight("alpha", 3, "owner sets alpha") }.isInstanceOf(IllegalStateException::class.java)
+        verify(store, never()).append(WeightEntry("alpha", 3, "owner sets alpha"))
+
+        board.setWeight("alpha", 3, "owner sets alpha")
+
+        verify(store).append(WeightEntry("alpha", 3, "owner sets alpha"))
+        verify(audit, times(2)).audit(anyString(), anyString(), anyString(), anyString(), anyString())
+    }
+
+    @Test
+    fun `writes no second audit entry for a repeat of the same weight with the same reason`() {
+        given(store.currentWeights()).willReturn(mapOf("alpha" to 3L))
+        given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "owner sets alpha")))
+
+        board.setWeight("alpha", 3, "owner sets alpha")
+
+        verifyNoInteractions(audit)
+        verify(store, never()).append(WeightEntry("alpha", 3, "owner sets alpha"))
     }
 
     @Test

@@ -68,4 +68,20 @@ class WeightRequestTest {
         assertThat(refusal.error.message).contains("weight")
         assertThat(refusal.error.next).contains("whole number")
     }
+
+    @Test
+    fun `refuses a reason of more than 200 characters with the code reason-invalid`() {
+        val refusal = assertThrows<WeightRefused> { parseSetWeight("""{"weight":3,"reason":"${"x".repeat(201)}"}""") }
+
+        assertThat(refusal.error.code).isEqualTo("reason-invalid")
+    }
+
+    @Test
+    fun `refuses a reason with a joined token with the code reason-refused, without echoing the token`() {
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val refusal = assertThrows<WeightRefused> { parseSetWeight("""{"weight":3,"reason":"use $token"}""") }
+
+        assertThat(refusal.error.code).isEqualTo("reason-refused")
+        assertThat(refusal.error.message).doesNotContain(token)
+    }
 }

@@ -28,7 +28,7 @@ paths:
         '204':
           description: The server sets the weight and writes an audit entry. It returns no body.
         '400':
-          description: The weight is not a whole number of zero or more. The code is weight-invalid. Any other invalid body has the code bad-request.
+          description: The weight is not a whole number of zero or more. The code is weight-invalid. A reason longer than 200 characters has the code reason-invalid, and a reason that holds a token or a path has the code reason-refused. Any other invalid body has the code bad-request.
           content:
             application/json:
               schema:
@@ -135,7 +135,9 @@ components:
           description: The weight of the product. Zero means the product takes no free slot.
         reason:
           type: string
-          description: Why the owner changes the weight. The audit entry keeps it.
+          minLength: 1
+          maxLength: 200
+          description: Why the owner changes the weight. The audit entry keeps it. It passes the redaction check.
     SetSlotsRequest:
       type: object
       required:
@@ -178,6 +180,7 @@ components:
       description: The entry that a change of a weight, a slot or a queue writes.
       required:
         - caller
+        - subject
         - at
         - before
         - after
@@ -186,6 +189,9 @@ components:
         caller:
           type: string
           description: The identity that made the change.
+        subject:
+          type: string
+          description: What changed, such as weight/<product> for a weight. Later changes name a queue or the slots.
         at:
           type: string
           format: date-time
@@ -211,6 +217,8 @@ components:
             - forbidden
             - bad-request
             - weight-invalid
+            - reason-invalid
+            - reason-refused
         message:
           type: string
           description: What went wrong.
