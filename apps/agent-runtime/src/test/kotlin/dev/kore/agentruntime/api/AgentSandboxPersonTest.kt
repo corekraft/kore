@@ -1,16 +1,20 @@
 package dev.kore.agentruntime.api
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
 import com.nimbusds.jwt.JWTClaimsSet
 import dev.kore.agentruntime.access.PersonValues
-import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import java.util.Base64
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.slf4j.LoggerFactory
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
@@ -22,7 +26,6 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
-import java.util.Base64
 
 private const val SANDBOXES = "/api/v1/agent-sandboxes"
 private const val PERSON = "made-up-person"
@@ -76,18 +79,6 @@ class AgentSandboxPersonTest {
     }
 
     @Test
-    fun `the person opens no terminal in an agent sandbox without the mark`() =
-        withRealm(person = person, cluster = cluster) {
-            val id = sandbox(signIn = false)
-
-            with(personToken(), terminal(id))
-                .andExpect(status().isForbidden)
-                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_MARKED"))
-
-            assertEquals(emptyList<String>(), cluster.done)
-        }
-
-    @Test
     fun `does not read a failed token check as a caller that is not the person`() {
         val callers = PlatformTokenCallers({ error("made-up decoder failure") }, person)
         val request = MockHttpServletRequest().apply { addHeader("Authorization", "Bearer made-up") }
@@ -95,20 +86,9 @@ class AgentSandboxPersonTest {
         assertThrows(IllegalStateException::class.java) { callers.isPerson(request) }
     }
 
-    @Test
-    fun `another sub opens no terminal`() = withRealm(person = person, cluster = cluster) {
-        val id = sandbox()
-
-        with(personToken { subject("made-up-second-person") }, terminal(id))
-            .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.code").value("PERSON_REFUSED"))
-
-        assertEquals(emptyList<String>(), cluster.done)
-    }
-
     @ParameterizedTest(name = "refuses the token of the person to {0}")
     @ValueSource(strings = ["list", "start", "stop", "suspend", "resume", "run a command"])
-    fun onlyReadAndTerminal(action: String) = withRealm(person = person, cluster = cluster) {
+    fun onlyRead(action: String, output: CapturedOutput) = withRealm(person = person, cluster = cluster) {
         val id = sandbox()
         val one = "$SANDBOXES/$id"
         val request = when (action) {
@@ -124,18 +104,21 @@ class AgentSandboxPersonTest {
         with(personToken(), request).refuses(
             403,
             "PERSON_NOT_ALLOWED",
-            "The token is of a person. A person only reads a marked agent sandbox by its id and opens its " +
-                "terminal. Send each other call with the token of an agent client.",
+            "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
+                "Send each other call with the token of an agent client.",
         )
 
         assertEquals(emptyList<String>(), cluster.done)
         assertEquals(listOf(id), service.list("factory").map { it.id })
         assertEquals("HELD", service.get(id) {}.state.name)
+        assertTrue("caller=person refused call=" in output.all, output.all)
+        assertTrue("cause=not-a-read-call" in output.all, output.all)
+        assertFalse(PERSON in output.all, output.all)
     }
 
     @ParameterizedTest(name = "refuses a token of the client of the person with {0}")
     @ValueSource(strings = ["another sub", "no sub", "a kore_suborg"])
-    fun notThePerson(case: String) = withRealm(person = person, cluster = cluster) {
+    fun notThePerson(case: String, output: CapturedOutput) = withRealm(person = person, cluster = cluster) {
         val id = sandbox()
         val sent = when (case) {
             "another sub" -> personToken { subject("made-up-second-person") }
@@ -151,6 +134,10 @@ class AgentSandboxPersonTest {
         }
 
         with(sent, get("$SANDBOXES/$id")).refuses(403, "PERSON_REFUSED", message)
+        val cause = if (case == "a kore_suborg") "kore_suborg" else "not-the-person"
+        assertTrue("caller=person refused call=GET $SANDBOXES/$id cause=$cause" in output.all, output.all)
+        assertFalse("made-up-second-person" in output.all, output.all)
+        assertFalse(PERSON in output.all, output.all)
     }
 
     @Test
@@ -193,12 +180,81 @@ class AgentSandboxPersonTest {
         }
 
     @Test
-    fun `with the caller check off for the client of the person, the person is refused`() =
+    fun `with the caller check off for the client of the person, the person is refused`(output: CapturedOutput) =
         withRealm(onlyFor = "lane-writer", person = person, cluster = cluster) {
             val id = sandbox()
 
             with(personToken(), get("$SANDBOXES/$id"))
                 .andExpect(status().isUnauthorized)
                 .andExpect(jsonPath("$.code").value("CALLER_UNKNOWN"))
+
+            assertTrue("caller=person refused call=GET $SANDBOXES/$id cause=caller-check-off" in output.all, output.all)
+            assertFalse("caller=person call=" in output.all, output.all)
+            assertFalse(PERSON in output.all, output.all)
         }
+
+    @Test
+    fun `the person opens a terminal of a marked agent sandbox, and a failed upgrade closes it`() =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox()
+            cluster.opens = true
+
+            repeat(2) { runCatching { with(personToken(), terminal(id)) } }
+
+            val attempt = listOf("terminal $id main", "closed $id")
+            assertEquals(attempt + attempt, cluster.done)
+        }
+
+    @Test
+    fun `a second terminal of the person in one agent sandbox is refused`() =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox()
+            cluster.opens = true
+            service.openPersonTerminal(id, "main", "made-up-key", 24, 80)
+
+            with(personToken(), terminal(id))
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("PERSON_TERMINAL_OPEN"))
+        }
+
+    @Test
+    fun `with the audit log off, the person opens no terminal`() = withRealm(person = person, cluster = cluster) {
+        val id = sandbox()
+        val audit = LoggerFactory.getLogger("dev.kore.agentruntime.audit") as Logger
+        val level = audit.level
+        audit.level = Level.WARN
+
+        try {
+            with(personToken(), terminal(id))
+                .andExpect(status().isServiceUnavailable)
+                .andExpect(jsonPath("$.code").value("AUDIT_NOT_WRITTEN"))
+        } finally {
+            audit.level = level
+        }
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `the person opens no terminal in an agent sandbox without the mark`() =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox(signIn = false)
+
+            with(personToken(), terminal(id))
+                .andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_MARKED"))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `another sub opens no terminal`() = withRealm(person = person, cluster = cluster) {
+        val id = sandbox()
+
+        with(personToken { subject("made-up-second-person") }, terminal(id))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value("PERSON_REFUSED"))
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
 }

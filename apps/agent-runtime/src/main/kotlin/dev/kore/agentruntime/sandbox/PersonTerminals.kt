@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory
 
 private const val AUDIT_LOGGER = "dev.kore.agentruntime.audit"
 private val LONGEST = Duration.ofHours(1)
+private val CLOSE_WAIT = Duration.ofSeconds(1)
 
 class AuditNotWritten : RuntimeException(
     "blocked: the audit log is off, so no terminal opens. " +
@@ -18,7 +19,8 @@ class AuditNotWritten : RuntimeException(
 )
 
 class PersonTerminalOpen(val id: String) : RuntimeException(
-    "blocked: a terminal of the person is open in the agent sandbox $id. Close that terminal, then open a new one.",
+    "blocked: a terminal of the person is open in the agent sandbox $id. Close that terminal, then open a new one. " +
+        "If its connection is lost, wait 2 minutes and open it again.",
 )
 
 fun interface PersonAudit {
@@ -64,7 +66,23 @@ class PersonTerminals(
     }
 
     fun close(sandboxId: String) {
-        open[sandboxId]?.terminal?.close()
+        val terminal = open[sandboxId]?.terminal ?: return
+        val closing = Thread.ofVirtual().start {
+            runCatching(terminal::close).onFailure {
+                log.warn(
+                    "The terminal of the person in the agent sandbox {} did not close: {}",
+                    sandboxId,
+                    it.javaClass.simpleName,
+                )
+            }
+        }
+        if (!closing.join(CLOSE_WAIT)) {
+            log.warn(
+                "The terminal of the person in the agent sandbox {} is still closing, and the service goes on. " +
+                    "If this repeats, read the log of atenet-router.",
+                sandboxId,
+            )
+        }
     }
 
     fun closeStale(admits: (String) -> Boolean) {

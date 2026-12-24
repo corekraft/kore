@@ -254,7 +254,7 @@ class SubstrateRestartTest {
         assertEquals(SandboxState.ARCHIVING, service.list("factory").single().state)
         assertEquals(
             listOf(
-                "The service cannot read the record of the agent sandbox bad, so it does not end it. " +
+                "The service could not read the record of the agent sandbox bad, so it did not end it. " +
                     "End its session in the account settings. Then restore bad.json in the directory of " +
                     "agent-runtime.substrate.records; the service log names the cause. Only if the file " +
                     "does not parse, delete it and its actor with kubectl-ate.",
@@ -290,7 +290,7 @@ class SubstrateRestartTest {
         val signedIn = object : SignInPort {
             override fun hasSignedIn(id: String) = true
 
-            override fun signOut(id: String) = Unit
+            override fun signOut(id: String) = true
         }
         fun service() = SandboxService(
             cluster(),
@@ -381,10 +381,19 @@ class SubstrateRestartTest {
         assertEquals(emptyMap<String, String>(), ate.actors)
         assertEquals(listOf(reason), service.ended("factory").map { it.endedBecause })
         val id = service.ended("factory").single().id
+        val suspended = "The agent sandbox $id was suspended, so a copy of its memory can exist. The service " +
+            "deletes it with no archive. End its session in the account settings."
+        val crashed = "The agent sandbox $id crashed and its files are gone. The service deletes it with no " +
+            "archive. End its session in the account settings."
+        val lost = "The agent sandbox $id is deleted, because it was not found. " +
+            "End its session in the account settings."
         assertEquals(
-            listOf(
+            listOfNotNull(
+                suspended.takeIf { reason == EndReason.SUSPENDED },
+                crashed.takeIf { reason == EndReason.CRASHED },
                 "The service could not check for a sign-in in the agent sandbox $id, and it could not sign " +
                     "out. If you signed in there, end its session in the account settings.",
+                lost.takeIf { reason == EndReason.LOST },
             ),
             service.notices("factory").map { it.message },
         )

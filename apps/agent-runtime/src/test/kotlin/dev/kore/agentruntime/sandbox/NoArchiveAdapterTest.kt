@@ -43,9 +43,10 @@ class NoArchiveAdapterTest {
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String) = signedIn
 
-        override fun signOut(id: String) {
+        override fun signOut(id: String): Boolean {
             done += "sign out"
             check(!signOutFails) { "no answer" }
+            return signedIn
         }
     }
 
@@ -99,12 +100,13 @@ class NoArchiveAdapterTest {
         ExpirySweeper(this, settings, clock).sweep()
     }
 
-    private val deleted = "The agent sandbox 7 is deleted. No archive of it exists, because no archive adapter is set."
+    private fun deleted(cause: String = "it was stopped") =
+        "The agent sandbox 7 is deleted, because $cause. No archive of it exists, because no archive adapter is set."
     private val endSession = "End its session in the account settings."
     private val signOutFailed = "Its sign-out failed. End its session in the account settings now."
     private val unread = "The last results were not read."
 
-    private fun assertEnded(service: SandboxService, notice: String = "$deleted $endSession") {
+    private fun assertEnded(service: SandboxService, notice: String = "${deleted()} $endSession") {
         assertEquals(listOf("read", "sign out", "delete"), done)
         assertNull(cluster.find("7"))
         assertEquals(notice, service.told().last())
@@ -126,7 +128,7 @@ class NoArchiveAdapterTest {
 
         service.sweepAfter(24)
 
-        assertEnded(service)
+        assertEnded(service, "${deleted("no command ran in it before its idle end")} $endSession")
     }
 
     @Test
@@ -139,7 +141,7 @@ class NoArchiveAdapterTest {
 
         service.sweepAfter(1)
 
-        assertEnded(service)
+        assertEnded(service, "${deleted("no sign-in was made in it in time")} $endSession")
     }
 
     @Test
@@ -153,7 +155,7 @@ class NoArchiveAdapterTest {
 
         service.sweepAfter(8)
 
-        assertEnded(service)
+        assertEnded(service, "${deleted("it reached its last end")} $endSession")
     }
 
     @Test
@@ -163,7 +165,7 @@ class NoArchiveAdapterTest {
 
         service.stop(service.started())
 
-        assertEnded(service, "$deleted $signOutFailed")
+        assertEnded(service, "${deleted()} $signOutFailed")
     }
 
     @Test
@@ -173,7 +175,7 @@ class NoArchiveAdapterTest {
 
         service.stop(service.started())
 
-        assertEnded(service, "$deleted $unread $endSession")
+        assertEnded(service, "${deleted()} $unread $endSession")
     }
 
     @Test
@@ -183,7 +185,7 @@ class NoArchiveAdapterTest {
 
         service.stop(service.started())
 
-        assertEnded(service, "$deleted $unread $endSession")
+        assertEnded(service, "${deleted()} $unread $endSession")
     }
 
     @Test
@@ -195,7 +197,7 @@ class NoArchiveAdapterTest {
 
         service.stop(service.started())
 
-        assertEquals("$deleted $unread $endSession", service.told().last())
+        assertEquals("${deleted()} $unread $endSession", service.told().last())
     }
 
     @Test
@@ -208,7 +210,7 @@ class NoArchiveAdapterTest {
         service.stop(service.started())
 
         assertEquals(listOf("sign out", "delete"), done)
-        assertEquals("$deleted $unread $endSession", service.told().last())
+        assertEquals("${deleted()} $unread $endSession", service.told().last())
     }
 
     @Test

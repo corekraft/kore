@@ -209,8 +209,9 @@ that the agent sandbox did not send is lost. The service starts no new one by
 itself, and a person decides. An agent sandbox with no mark keeps the rule
 Archive first with no exception.
 
-A start that did not finish gets no notice from these ends. If the service saw a
-sign-in there, or cannot tell, the owner gets the notice. The service runs no
+A start that did not finish gets no notice from these ends only when the service
+knows that nobody signed in there. If the service saw a sign-in there, or
+cannot tell, the owner gets the notice. The service runs no
 command in such an agent sandbox, so nobody can sign in to it. The sweep removes
 it if the actor does not exist, or if Substrate reports the actor as suspended or
 crashed. It deletes the actor, the record and the worker identity.
@@ -242,8 +243,10 @@ The rules are in
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
 
-Work is a command, or the opening of the terminal by the one named person. The
-service does not see a model call yet, so a model call does not count as work.
+The service does not see a model call yet. So it counts a command and an opening of
+a terminal as work. An opening counts from its start, also when the terminal then
+does not open. Typing in a terminal does not count. No agent client runs a command
+in a marked agent sandbox, so there only an opening of its terminal is work.
 This refines the first end rule of that record, which also counts a model call.
 
 A worker identity ends at most 24 hours after the service asks for it. The record
@@ -259,9 +262,13 @@ sign-out that fails does not stop the delete, because the delete removes the dis
 that holds the sign-in. The service tells the owner to end the session in the
 account settings.
 
-A restart must lose no notice. So the service keeps each notice, each ended
-marked agent sandbox and the archive of a warning. It keeps them in the file
-`history/history.json` of the directory for the records.
+Each end of a marked agent sandbox tells the owner that the service deletes or
+deleted it, why, and to end the session. The one exception is the start above
+with no sign-in.
+
+A restart must lose no notice. So the service keeps each notice and each ended
+marked agent sandbox in the file `history/history.json` of the directory for the
+records. The record file of an agent sandbox keeps the archive of its warning.
 
 The service writes each end there before the delete. So a stop between the
 delete and the notice loses nothing, and the next sweep finishes that end. The
@@ -287,38 +294,6 @@ the mark for sign-in says. The third applies while the service has no archive ad
 gives it. In that state, no agent sandbox with no mark starts.
 
 The notices go out through the port `OwnerNotice`, and the list shows them.
-
-## The one named person
-
-The owner makes the sign-in in the terminal of a marked agent sandbox. See
-([The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)).
-No agent client can do that step. So one person that the owner names can read a
-marked agent sandbox of each suborg by its id and open its terminal.
-
-The person signs in with the device grant to a client of its own. The token has
-the audience `agent-runtime`. It lives five minutes. It has no claim for a
-suborg.
-
-agent-runtime compares the client and the subject of the token with two values.
-It reads them at its start. Without a value, no caller is the person. No
-token exchange gives that client, so no other token becomes a token of it. Each
-other call refuses the token of the person.
-
-The limits:
-
-- The service checks the token only when the terminal opens. So an open terminal
-  can live longer than the token. The service closes it after one hour. It also
-  closes it when the agent sandbox ends, when the service cannot read the agent
-  sandbox and when the service stops.
-- An agent sandbox has at most one open terminal of the person. One terminal
-  session of the service stays free for the person.
-- The service writes an audit line before the terminal opens. If it cannot write
-  the line, it does not open the terminal.
-- A person who can write the two values decides who the person is. So limit who
-  can write them.
-- The opening of the terminal by the person counts as work of the agent sandbox.
-  An open terminal and typing in it do not, so they do not stop the idle time
-  limit.
 
 ## Consequences
 

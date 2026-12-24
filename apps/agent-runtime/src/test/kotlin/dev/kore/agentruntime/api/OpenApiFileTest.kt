@@ -61,6 +61,13 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the view says that signInEnd can be null, as an unmarked agent sandbox has none`() {
+        val signInEnd = schema("AgentSandbox").path("properties").path("signInEnd")
+
+        assertEquals(listOf("string", "null"), names(signInEnd.path("type")))
+    }
+
+    @Test
     fun `the answer 404 of a start names the code STARTS_OFF`() {
         assertTrue("STARTS_OFF" in start().path("responses").path("404").path("description").asString())
     }
@@ -121,7 +128,6 @@ class OpenApiFileTest {
                 "post $one/resume",
                 "post $one/commands",
                 "get $one/terminal",
-                "get /api/v1/agent-sandboxes/owner-notices",
             ),
             answers.keys,
         )
@@ -140,6 +146,41 @@ class OpenApiFileTest {
             listOf("101", "400", "401", "403", "404", "409", "410", "422", "429", "502", "503"),
             answers["get $one/terminal"],
         )
+    }
+
+    @Test
+    fun `the terminal route names the codes of the person`() {
+        val terminal = file.path("paths").path("/api/v1/agent-sandboxes/{id}/terminal").path("get")
+        val codes = mapOf(
+            "403" to listOf("NOT_THE_HOLDER", "SANDBOX_MARKED", "SANDBOX_NOT_MARKED", "PERSON_REFUSED"),
+            "409" to listOf("SANDBOX_NOT_HELD", "PERSON_TERMINAL_OPEN"),
+            "503" to listOf("AUDIT_NOT_WRITTEN"),
+        )
+
+        val missing = codes.flatMap { (status, names) ->
+            val text = terminal.path("responses").path(status).path("description").asString("")
+            names.filterNot { it in text }.map { "$status $it" }
+        }
+
+        assertEquals(emptyList<String>(), missing)
+    }
+
+    @Test
+    fun `the file names no engine and no tool of an operator`() {
+        val text = file.toString().lowercase()
+
+        assertEquals(emptyList<String>(), listOf("substrate", "kubectl", "actor").filter { it in text })
+    }
+
+    @Test
+    fun `each route lists the answer 401 CALLER_UNKNOWN`() {
+        val routes = file.path("paths").values().flatMap { it.values() }
+
+        assertEquals(8, routes.size)
+        routes.forEach {
+            val description = it.path("responses").path("401").path("description").asString("")
+            assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")
+        }
     }
 
     @Test
@@ -170,23 +211,5 @@ class OpenApiFileTest {
         }
 
         assertEquals(emptyList<String>(), missing)
-    }
-
-    @Test
-    fun `the file names no engine and no tool of an operator`() {
-        val text = file.toString().lowercase()
-
-        assertEquals(emptyList<String>(), listOf("substrate", "kubectl", "actor").filter { it in text })
-    }
-
-    @Test
-    fun `each route lists the answer 401 CALLER_UNKNOWN`() {
-        val routes = file.path("paths").values().flatMap { it.values() }
-
-        assertEquals(9, routes.size)
-        routes.forEach {
-            val description = it.path("responses").path("401").path("description").asString("")
-            assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")
-        }
     }
 }

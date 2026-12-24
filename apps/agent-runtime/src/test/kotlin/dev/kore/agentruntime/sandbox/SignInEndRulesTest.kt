@@ -10,6 +10,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -77,6 +78,50 @@ private class CutOffBeforeKey(private val inner: FakeSandboxCluster) : SandboxCl
     }
 }
 
+private class FaultingCluster(private val inner: SandboxCluster = FakeSandboxCluster()) :
+    SandboxCluster by inner, SandboxActions {
+    var fault: ActorFault? = null
+    var deleteFails = false
+    var lostFails = false
+    var storeFails = false
+    var brokenSuborg: String? = null
+
+    override fun fault(id: String) = fault
+    override fun suborgs(): Set<String> = setOfNotNull(brokenSuborg)
+
+    override fun list(suborg: String): List<SandboxRecord> {
+        check(suborg != brokenSuborg) { "the list of $suborg is broken" }
+        return inner.list(suborg)
+    }
+
+    override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord {
+        if (storeFails) throw noAnswer()
+        return inner.setState(id, state, holder)
+    }
+    override fun suspend(id: String) = Unit
+    override fun resume(id: String) = Unit
+    override fun run(id: String, command: String): CommandResult {
+        return CommandResult("", "", 0)
+    }
+
+    override fun lost(suborg: String): List<SandboxRecord> {
+        check(!lostFails) { "the list of actors is broken" }
+        return inner.lost(suborg)
+    }
+
+    override fun delete(id: String) {
+        if (deleteFails) throw noAnswer()
+        inner.delete(id)
+    }
+
+    override fun remember(record: SandboxRecord) {
+        if (storeFails && inner.find(record.spec.id) != null) throw noAnswer()
+        inner.remember(record)
+    }
+
+    private fun noAnswer() = SandboxActionFailed("no answer: made-up-value", withoutOutput = "no answer")
+}
+
 private class OpenAdmission : AdmissionPort {
     val released = mutableListOf<String>()
 
@@ -105,13 +150,14 @@ class SignInEndRulesTest {
             return signedIn
         }
 
-        override fun signOut(id: String) {
+        override fun signOut(id: String): Boolean {
             done += "sign out $id"
             if (stopsInSignOut) {
                 signedIn = false
                 throw Error("the service stops here")
             }
             check(!signOutFails) { "no answer" }
+            return signedIn
         }
     }
 
@@ -129,6 +175,7 @@ class SignInEndRulesTest {
     private fun service(
         cluster: SandboxCluster = LoggedCluster(FakeSandboxCluster(), done) { deleteFails },
         admission: AdmissionPort? = null,
+        noArchive: Boolean = false,
     ): SandboxService {
         val ids = object : SandboxIds {
             override fun next(): String = "7"
@@ -140,7 +187,8 @@ class SignInEndRulesTest {
         }
         val history = ServiceHistory(stored)
         return SandboxService(
-            cluster, settings, clock, ids, archive, admission = admission, signIns = signIns, history = history,
+            cluster, settings, clock, ids, if (noArchive) NoArchiveAdapter else archive,
+            admission = admission, signIns = signIns, history = history,
         )
     }
 
@@ -270,7 +318,7 @@ class SignInEndRulesTest {
         clock.atHour(166)
 
         val warning = service.listed().endWarning.orEmpty()
-        assertEquals("ends at 2026-12-30T07:00:00Z with no work; the owner opening its terminal is work", warning)
+        assertEquals("ends at 2026-12-30T07:00:00Z with no work; an opening of its terminal is work", warning)
         assertEquals(false, service.listed().takesNewTickets)
     }
 
@@ -382,7 +430,8 @@ class SignInEndRulesTest {
 
         ExpirySweeper(second, settings, clock).sweep()
 
-        val missing = "The agent sandbox $id is deleted at its last end with no archive."
+        val missing = "The agent sandbox $id is deleted at its last end with no archive. " +
+            "End its session in the account settings."
         assertEquals(listOf(missing), second.told().filter { "deleted" in it })
         assertEquals(listOf(id), second.ended("factory").map { it.id })
     }
@@ -400,9 +449,13 @@ class SignInEndRulesTest {
         second.stop(id)
 
         assertEquals(
-            listOf("The agent sandbox $id ends and is signed out. End its session in the account settings."),
+            listOf(
+                "The service could not sign out the agent sandbox $id. End its session in the account settings now.",
+                "The agent sandbox $id is deleted, because it was stopped. End its session in the account settings.",
+            ),
             second.told(),
         )
+        assertEquals(listOf(false), second.ended("factory").map { it.signedOut })
     }
 
     @Test
@@ -485,6 +538,273 @@ class SignInEndRulesTest {
         assertTrue("sign out $id" in done, done.toString())
     }
 
+    private fun suspendedWithNoDelete(cluster: FaultingCluster, service: SandboxService): String {
+        val id = service.started()
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.deleteFails = true
+        service.stateAt(1)
+        cluster.fault = null
+        return id
+    }
+
+    @Test
+    fun `a delete that failed is done at the next sweep, also when the fault is gone`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = suspendedWithNoDelete(cluster, service)
+        cluster.deleteFails = false
+
+        service.stateAt(2)
+
+        assertEquals(emptyList<SandboxView>(), service.list("factory"))
+        assertEquals(listOf(id), service.ended("factory").map { it.id })
+    }
+
+    @Test
+    fun `an agent sandbox whose end has started runs no command`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = suspendedWithNoDelete(cluster, service)
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { service.runCommand(id, "id") }
+
+        assertEquals(
+            "blocked: the end of the agent sandbox $id has started, so it runs nothing. The service deletes it " +
+                "at the next sweep; then start a new one with a new key.",
+            refused.message,
+        )
+    }
+
+    @Test
+    fun `a repeat of a marked start is refused while its end is not finished`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        service.start(keyed)
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.deleteFails = true
+        service.stateAt(1)
+        cluster.fault = null
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
+    }
+
+    @Test
+    fun `a repeat of a cut-off marked start is refused while its end is not finished`() {
+        val cuts = CutOffBeforeKey(FakeSandboxCluster())
+        val cluster = FaultingCluster(cuts)
+        val service = service(cluster, OpenAdmission())
+        assertThrows(Error::class.java) { service.start(keyed) }
+        cuts.cutsOff = false
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.deleteFails = true
+        service.stateAt(1)
+        cluster.fault = null
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
+    }
+
+    @Test
+    fun `an end that a later sweep finishes signs out again, and is not listed as signed out if that fails`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = suspendedWithNoDelete(cluster, service)
+        cluster.deleteFails = false
+        signOutFails = true
+
+        service.stateAt(2)
+
+        assertEquals(2, done.count { it == "sign out $id" })
+        assertEquals(listOf(false), service.ended("factory").map { it.signedOut })
+        val failed = "The service could not sign out the agent sandbox $id. " +
+            "End its session in the account settings now."
+        assertTrue(failed in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `each try of a stop signs out again`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = service.started()
+        cluster.deleteFails = true
+        assertThrows(SandboxActionFailed::class.java) { service.stop(id) }
+        cluster.deleteFails = false
+
+        service.stop(id)
+
+        assertEquals(2, done.count { it == "sign out $id" })
+    }
+
+    @Test
+    fun `a defect in one step of the sweep does not stop the delete of a suspended agent sandbox`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        service.started()
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.lostFails = true
+
+        val defect = assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
+
+        assertEquals("the list of actors is broken", defect.message)
+        assertEquals(emptyList<SandboxView>(), service.list("factory"))
+    }
+
+    @Test
+    fun `a sign-in that was seen and whose file is gone counts as a failed sign-out`(output: CapturedOutput) {
+        val service = service()
+        val id = service.started()
+        clock.atHour(23)
+        service.list("factory")
+        signedIn = false
+
+        service.stop(id)
+
+        assertEquals(listOf(false), service.ended("factory").map { it.signedOut })
+        val failed = "The service could not sign out the agent sandbox $id. " +
+            "End its session in the account settings now."
+        assertTrue(failed in service.told(), service.told().toString())
+        assertTrue("is gone after a sign-in, and no sign-out is proven" in output.out, output.out)
+    }
+
+    @Test
+    fun `an agent sandbox with no sign-in is not listed as signed out`() {
+        signedIn = false
+        val service = service()
+
+        val id = service.started()
+
+        service.stop(id)
+
+        assertEquals(listOf(false), service.ended("factory").map { it.signedOut })
+        val deleted = "The agent sandbox $id is deleted, because it was stopped. " +
+            "End its session in the account settings."
+        assertEquals(listOf(deleted), service.told())
+    }
+
+    @Test
+    fun `a sign-out that succeeded counts also when a later try finds no file, after a restart`() {
+        val cluster = FaultingCluster()
+        val first = service(cluster)
+        val id = first.started()
+        cluster.deleteFails = true
+        assertThrows(SandboxActionFailed::class.java) { first.stop(id) }
+        signedIn = false
+        cluster.deleteFails = false
+        val second = service(cluster)
+
+        second.stop(id)
+
+        assertEquals(listOf(true), second.ended("factory").map { it.signedOut })
+        assertFalse(second.told().any { "could not sign out" in it }, second.told().toString())
+    }
+
+    @Test
+    fun `the notices follow the last try of the sign-out`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = service.started()
+        cluster.deleteFails = true
+        signInUnknown = true
+        signOutFails = true
+        assertThrows(SandboxActionFailed::class.java) { service.stop(id) }
+        signInUnknown = false
+
+        assertThrows(SandboxActionFailed::class.java) { service.stop(id) }
+
+        val failed = "The service could not sign out the agent sandbox $id. " +
+            "End its session in the account settings now."
+        assertTrue(failed in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `with no archive adapter, a record that cannot be written does not stop the delete`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster, noArchive = true)
+        val id = service.started()
+        cluster.storeFails = true
+
+        service.stop(id)
+
+        assertEquals(emptyList<SandboxView>(), service.list("factory"))
+    }
+
+    @Test
+    fun `a lost agent sandbox is told as deleted with no archive`() {
+        val cluster = LosesActors(FakeSandboxCluster())
+        val service = service(cluster, noArchive = true)
+        val id = service.started()
+        cluster.gone += id
+
+        service.stateAt(1)
+
+        val deleted = "The agent sandbox $id is deleted, because it was not found. No archive of it exists"
+        assertTrue(service.told().any { it.startsWith(deleted) }, service.told().toString())
+    }
+
+    @Test
+    fun `an end that waits keeps its reason, also when the agent sandbox is due`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        suspendedWithNoDelete(cluster, service)
+        service.stateAt(24)
+        cluster.deleteFails = false
+
+        service.stateAt(25)
+
+        assertEquals(listOf(EndReason.SUSPENDED), service.ended("factory").map { it.endedBecause })
+    }
+
+    @Test
+    fun `a suborg that cannot be listed does not stop the sweep of the others`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        service.started()
+        cluster.fault = ActorFault.SUSPENDED
+        cluster.brokenSuborg = "broken"
+
+        val defect = assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
+
+        assertEquals("the list of broken is broken", defect.message)
+        assertEquals(emptyList<SandboxView>(), service.list("factory"))
+    }
+
+    @Test
+    fun `a delete that fails at the sweep is logged with no output`(output: CapturedOutput) {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        service.started()
+        cluster.deleteFails = true
+
+        service.stateAt(24)
+
+        assertTrue("The sweep tries the agent sandbox 7 again: no answer" in output.out, output.out)
+        assertFalse("made-up-value" in output.out, output.out)
+    }
+
+    @Test
+    fun `an end that is finished later is logged with no output`(output: CapturedOutput) {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        suspendedWithNoDelete(cluster, service)
+
+        service.stateAt(2)
+
+        assertTrue("The end of the agent sandbox 7 is finished later: no answer" in output.out, output.out)
+        assertFalse("made-up-value" in output.out, output.out)
+    }
+
+    @Test
+    fun `a time of use that is not stored is logged with no output`(output: CapturedOutput) {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = service.started(signIn = false)
+        cluster.storeFails = true
+
+        service.runCommand(id, "id")
+
+        assertTrue("its time of use is not stored" in output.out, output.out)
+        assertFalse("made-up-value" in output.out, output.out)
+    }
+
     @Test
     fun `with a damaged history, no marked agent sandbox starts, and one with no mark does`() {
         val damaged = object : HistoryStore by MemoryHistory() {
@@ -527,7 +847,10 @@ class SignInEndRulesTest {
         service.stop(service.started())
 
         assertEquals(
-            listOf("The agent sandbox 7 ends and is signed out. End its session in the account settings."),
+            listOf(
+                "The agent sandbox 7 ends and is signed out. End its session in the account settings.",
+                "The agent sandbox 7 is deleted, because it was stopped. End its session in the account settings.",
+            ),
             service.told(),
         )
     }
@@ -572,7 +895,7 @@ class SignInEndRulesTest {
         assertThrows(SandboxNotHeld::class.java) { service.runCommand(id, "id") }
         assertEquals(SandboxState.ARCHIVING, service.stateAt(25))
 
-        assertEquals(listOf("sign out 7", "archive 7", "archive 7"), done)
+        assertEquals(listOf("sign out 7", "archive 7", "sign out 7", "archive 7"), done)
     }
 
     @Test
@@ -591,7 +914,8 @@ class SignInEndRulesTest {
             assertEquals(SandboxState.GONE, service.stateAt(168))
 
             assertEquals("delete 7", done.last())
-            val missing = "The agent sandbox 7 is deleted at its last end with no archive."
+            val missing = "The agent sandbox 7 is deleted at its last end with no archive. " +
+                "End its session in the account settings."
             assertEquals(missing, service.told().last())
         }
     }
@@ -609,7 +933,7 @@ class SignInEndRulesTest {
         service.stateAt(26)
         service.stateAt(27)
 
-        assertEquals(3, done.count { it == "sign out 7" })
+        assertEquals(4, done.count { it == "sign out 7" })
         assertEquals(
             listOf(
                 "The service could not sign out the agent sandbox 7. End its session in the account settings now.",
@@ -649,7 +973,8 @@ class SignInEndRulesTest {
         assertEquals(SandboxState.GONE, service.stateAt(168))
 
         assertEquals(
-            "The agent sandbox 7 is deleted at its last end. Only its archive from before that end is confirmed.",
+            "The agent sandbox 7 is deleted at its last end. Only its archive from before that end is confirmed. " +
+                "End its session in the account settings.",
             service.told().last(),
         )
     }

@@ -40,7 +40,8 @@ fun interface ActorChannel {
         rows: Int,
         cols: Int,
         person: Boolean = false,
-    ): SandboxTerminal = throw SandboxActionUnavailable(NO_TERMINALS)
+    ): SandboxTerminal =
+        throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
 class SubstrateFailed(
@@ -98,7 +99,11 @@ class SubstrateSandboxCluster(
         rows: Int,
         cols: Int,
         person: Boolean,
-    ): SandboxTerminal = channel.terminal(actorOf(id), name, key, rows, cols, person)
+    ): SandboxTerminal {
+        val actor = actorOf(id)
+        requirePolicy(actor)
+        return channel.terminal(actor, name, key, rows, cols, person)
+    }
 
     private fun change(verb: String, action: String, id: String) {
         val name = actorOf(id)
@@ -235,7 +240,7 @@ class SubstrateSandboxCluster(
                 "The agent sandbox {} is not in the list of actors, and Substrate does not report its actor, " +
                     "so it does not end now. The next sweep asks again: {}",
                 id,
-                unanswered.message,
+                unanswered.withoutOutput,
             )
             false
         }
@@ -327,11 +332,7 @@ class SubstrateSandboxCluster(
     private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
-        return SubstrateFailed(
-            "Substrate did not $action: $detail. $next",
-            retry,
-            withoutOutput = "Substrate did not $action. $next",
-        )
+        return SubstrateFailed("Substrate did not $action: $detail. $next", retry)
     }
 
     private fun lookAt(name: String): String {

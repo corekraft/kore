@@ -118,6 +118,10 @@ export function callerPolicyTests() {
         },
       },
       agentRuntime,
+      setupJob,
+    ]);
+    expect(api.spec!.ingress![0]!.ports).toEqual([
+      { protocol: "TCP", port: 443 },
     ]);
     expect(api.spec!.ingress![0]!.ports).toEqual([
       { protocol: "TCP", port: 443 },

@@ -10,11 +10,19 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 private class MovingClock(var now: Instant = Instant.parse("2026-12-23T08:00:00Z")) : Clock() {
     override fun getZone(): ZoneId = ZoneOffset.UTC
@@ -24,8 +32,9 @@ private class MovingClock(var now: Instant = Instant.parse("2026-12-23T08:00:00Z
     override fun instant(): Instant = now
 }
 
+@ExtendWith(OutputCaptureExtension::class)
 class PersonTerminalsTest {
-    private val done = mutableListOf<String>()
+    private val done = CopyOnWriteArrayList<String>()
     private val clock = MovingClock()
     private var writes = true
     private val terminals = PersonTerminals(
@@ -36,7 +45,11 @@ class PersonTerminalsTest {
         clock,
     )
 
-    private fun terminal(label: String = "one", shown: InputStream = ByteArrayInputStream(byteArrayOf(1))) =
+    private fun terminal(
+        label: String = "one",
+        shown: InputStream = ByteArrayInputStream(byteArrayOf(1)),
+        onClose: () -> Unit = {},
+    ) =
         object : SandboxTerminal {
             override val accept = "abc"
             override val fromSandbox = shown
@@ -44,13 +57,19 @@ class PersonTerminalsTest {
 
             override fun close() {
                 done += "closed $label"
+                onClose()
             }
         }
 
-    private fun open(id: String = "sbx-1", label: String = "one", shown: InputStream = ByteArrayInputStream(byteArrayOf(1))) =
+    private fun open(
+        id: String = "sbx-1",
+        label: String = "one",
+        shown: InputStream = ByteArrayInputStream(byteArrayOf(1)),
+        onClose: () -> Unit = {},
+    ) =
         terminals.open(id) {
             done += "opened $label"
-            terminal(label, shown)
+            terminal(label, shown, onClose)
         }
 
     @Test
@@ -160,5 +179,34 @@ class PersonTerminalsTest {
         terminals.closeAll()
 
         assertEquals(setOf("closed one", "closed two"), done.filter { it.startsWith("closed") }.toSet())
+    }
+
+    @Test
+    fun `the refusal of a second terminal says what to do when the connection is lost`() {
+        open()
+
+        val refused = assertThrows(PersonTerminalOpen::class.java) { open(label = "two") }
+
+        val message = refused.message.orEmpty()
+        assertTrue("If its connection is lost, wait 2 minutes and open it again." in message, message)
+    }
+
+    @ParameterizedTest(name = "a close that {0} holds no caller, stops no other close and logs no output")
+    @ValueSource(strings = ["throws", "never returns"])
+    fun badClose(
+        close: String,
+        output: CapturedOutput,
+    ) {
+        val stuck = CountDownLatch(1)
+        open("sbx-1", "one") { if (close == "throws") throw IOException("made-up-output") else stuck.await() }
+        open("sbx-2", "two")
+
+        assertTimeoutPreemptively(Duration.ofSeconds(10)) { terminals.closeAll() }
+
+        assertEquals(setOf("closed one", "closed two"), done.filter { it.startsWith("closed") }.toSet())
+        assertTrue("sbx-1" in output.all, output.all)
+        assertFalse("made-up-output" in output.all, output.all)
+        open("sbx-1", "three")
+        stuck.countDown()
     }
 }

@@ -34,7 +34,7 @@ class SubstrateCannotCheckTest {
     private val ate = FakeAte()
     private val clock = Clock.fixed(Instant.parse("2026-12-23T08:00:00Z"), ZoneOffset.UTC)
     private var issued = 0
-    private var checkExit = 1
+    private var checkExit = 11
     private var routerFailure: SubstrateFailed? = null
 
     private val settings = AgentRuntimeSettings(
@@ -123,14 +123,37 @@ class SubstrateCannotCheckTest {
 
         service.sweep()
 
-        assertEquals(listOf(unchecked(id)), service.told())
+        val deleted = "The agent sandbox $id is deleted, because it was not found. No archive of it exists, " +
+            "because no archive adapter is set. The last results were not read. The service could not check for a " +
+            "sign-in there. If you signed in, end its session in the account settings."
+        val crashed = "The agent sandbox $id crashed and its files are gone. The service deletes it with no " +
+            "archive. End its session in the account settings."
+        val told = listOfNotNull(
+            crashed.takeIf { reason == EndReason.CRASHED },
+            unchecked(id),
+            deleted.takeIf { reason == EndReason.LOST },
+        )
+        assertEquals(told, service.told())
         assertEquals(listOf(reason), service.ended("single").map { it.endedBecause })
         assertEquals(emptyMap<String, String>(), ate.actors)
     }
 
     @Test
-    fun `the owner of a suspended cut-off start is told only that the service could not check`() =
-        toldOfACutOffStartAs("ACTOR_STATE_SUSPENDED", EndReason.SUSPENDED)
+    fun `the owner of a suspended cut-off start is also told that a copy of its memory can exist`(
+        output: CapturedOutput,
+    ) {
+        val id = cutOffStart()
+        ate.actors[ate.actors.keys.single()] = "ACTOR_STATE_SUSPENDED"
+        val service = service()
+
+        service.sweep()
+
+        val suspended = "The agent sandbox $id was suspended, so a copy of its memory can exist. The service " +
+            "deletes it with no archive. End its session in the account settings."
+        assertEquals(listOf(suspended, unchecked(id)), service.told())
+        assertEquals(listOf(EndReason.SUSPENDED), service.ended("single").map { it.endedBecause })
+        assertTrue("ALARM: Substrate suspended the marked agent sandbox $id" in output.out, output.out)
+    }
 
     @Test
     fun `the owner of a crashed cut-off start is told only that the service could not check`() =
@@ -166,7 +189,8 @@ class SubstrateCannotCheckTest {
         assertEquals(
             listOf(
                 unchecked(id),
-                "The agent sandbox $id is deleted. No archive of it exists, because no archive adapter is set. " +
+                "The agent sandbox $id is deleted, because it was stopped. " +
+                    "No archive of it exists, because no archive adapter is set. " +
                     "The last results were not read. The service could not check for a sign-in there. If you " +
                     "signed in, end its session in the account settings.",
             ),

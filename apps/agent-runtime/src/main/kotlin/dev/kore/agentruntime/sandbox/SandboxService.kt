@@ -15,7 +15,6 @@ import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.annotation.PreDestroy
-import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -54,6 +53,7 @@ class SandboxService(
     private val history: ServiceHistory = ServiceHistory(),
     private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
     private val results: ResultsPort = ResultsPort { false },
+    private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
@@ -64,7 +64,6 @@ class SandboxService(
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
-    private val signedOut = ConcurrentHashMap.newKeySet<String>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val signInUnchecked = ConcurrentHashMap.newKeySet<String>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
@@ -82,14 +81,17 @@ class SandboxService(
         locked(suborgLocks, request.suborg) { startLocked(request, requireStartsOn) }
 
     private fun startLocked(request: SandboxRequest, requireStartsOn: () -> Unit): StartResult {
+        request.requestKey?.let { refuseEnding(request.suborg, it) }
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
         if (repeated != null) {
+            if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             return StartResult(view(repeated), true)
         }
+        requireStartsOn()
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
         if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
@@ -104,7 +106,6 @@ class SandboxService(
             }
             request.requestKey?.let { refuseEnded(request.suborg, it) }
         }
-        requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)
         val quota = settings.quotaOf(request.suborg)
@@ -134,6 +135,11 @@ class SandboxService(
         }
         asked?.let(waitingMarks::remove)
         return StartResult(view(created), false)
+    }
+
+    private fun refuseEnding(suborg: String, key: String) {
+        val ending = history.pendingEnds()
+        if (keyedIds(suborg, key).any { it in ending }) throw StartEnded()
     }
 
     private fun refuseEnded(suborg: String, key: String) {
@@ -314,6 +320,11 @@ class SandboxService(
             acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
         }
         val result = actions.run(id, command)
+        countAsWork(id)
+        return result
+    }
+
+    private fun countAsWork(id: String) {
         try {
             touch(id)
         } catch (failed: SandboxActionFailed) {
@@ -321,7 +332,15 @@ class SandboxService(
         } catch (gone: SandboxNotFound) {
             timeNotStored(id, gone)
         }
-        return result
+    }
+
+    private fun timeNotStored(id: String, failed: RuntimeException) {
+        log.warn(
+            "Work in the agent sandbox {}: its time of use is not stored. Its idle end counts from " +
+                "earlier work: {}",
+            id,
+            withoutOutput(failed),
+        )
     }
 
     fun openTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
@@ -329,21 +348,9 @@ class SandboxService(
             refuseFaulted(id)
             acting(id) { SandboxActionUnavailable(NO_TERMINALS) }
         }
-        return countedAsWork(id, actions.terminal(id, name, key, rows, cols))
-    }
-
-    private fun countedAsWork(id: String, terminal: SandboxTerminal): SandboxTerminal {
+        val terminal = actions.terminal(id, name, key, rows, cols)
         runCatching { touch(id) }.onFailure { terminal.close() }.getOrThrow()
         return terminal
-    }
-
-    private fun timeNotStored(id: String, failed: RuntimeException) {
-        log.warn(
-            "The command ran in the agent sandbox {}, and its time of use is not stored. Its idle end counts " +
-                "from the command before it.",
-            id,
-            failed,
-        )
     }
 
     fun openPersonTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
@@ -352,7 +359,10 @@ class SandboxService(
             val record = find(id)
             if (!view(record).signIn) throw NotMarkedForAPerson(id)
             val actions = held(record) { SandboxActionUnavailable(NO_TERMINALS) }
-            countedAsWork(id, persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) })
+            persons.open(id) {
+                countAsWork(id)
+                actions.terminal(id, name, key, rows, cols, person = true)
+            }
         }
 
     fun closePersonTerminals() = persons.closeStale(::admitsThePerson)
@@ -364,10 +374,10 @@ class SandboxService(
         false
     } catch (unreadable: RuntimeException) {
         log.warn(
-            "Closed the terminal of the person: the service could not read the agent sandbox {}. " +
-                "Correct the cause below, then attach again.",
+            "Closed the terminal of the person: the service could not read the agent sandbox {}: {}. " +
+                "Correct that cause, then attach again.",
             id,
-            unreadable,
+            withoutOutput(unreadable),
         )
         false
     }
@@ -396,6 +406,8 @@ class SandboxService(
 
     internal fun runEnded(id: String): Boolean = cluster.runEnded(id)
 
+    internal fun endIsPending(id: String): Boolean = id in history.pendingEnds()
+
     internal fun hasSignedIn(id: String): Boolean = mayHaveSignedIn(id)
 
     fun notices(suborg: String, canSee: (holder: String?, sandboxId: String) -> Boolean = { _, _ -> true }): List<Notice> {
@@ -407,26 +419,50 @@ class SandboxService(
 
     fun ended(suborg: String): List<EndedSandbox> = history.endedOf(suborg)
 
-    internal fun finishEnds() = history.pendingEnds().forEach { id ->
+    internal fun finishEnds() = eachOne(history.pendingEnds()) { id ->
         try {
             if (locked(sandboxLocks, id) { finishEnd(id) }) {
                 kept[id]?.let { freePlace(it.spec) } ?: admission?.release(id)
             }
         } catch (failed: SandboxActionFailed) {
             finishedLater(id, failed)
+            if (history.endedAtOnce(id)) notDeleted(id, failed.withoutOutput)
+        }
+    }
+
+    private fun <T> eachOne(all: Iterable<T>, run: (T) -> Unit) {
+        val defects = all.mapNotNull {
+            try {
+                run(it)
+                null
+            } catch (defect: RuntimeException) {
+                defect
+            }
+        }
+        defects.firstOrNull()?.let { first ->
+            defects.drop(1).forEach(first::addSuppressed)
+            throw first
         }
     }
 
     private fun finishEnd(id: String): Boolean {
-        if (cluster.find(id) != null) return false
+        val live = cluster.find(id)
+        if (live?.state == SandboxState.ARCHIVING) return false
+        live?.let { signOutAgain(merged(it)) }
         cluster.delete(id)
         history.finishEnd(id)
         kept[id]?.let { record -> keep(record) { it.copy(state = SandboxState.GONE) } }
         return true
     }
 
+    private fun signOutAgain(record: SandboxRecord) {
+        val id = record.spec.id
+        signOut(record)
+        history.signOutResult(id, history.wasSignedOut(id), id in signInUnchecked, id in signOutFailed)
+    }
+
     internal fun endLost(suborg: String) = locked(suborgLocks, suborg) {
-        cluster.lost(suborg).forEach { candidate ->
+        eachOne(cluster.lost(suborg)) { candidate ->
             val id = candidate.spec.id
             try {
                 locked(sandboxLocks, id) {
@@ -458,11 +494,9 @@ class SandboxService(
                 drop(record)
                 return@locked true
             }
-            if (signIn == true) {
-                when (fault) {
-                    ActorFault.SUSPENDED -> alarm(record)
-                    ActorFault.CRASHED -> tell(record, NoticeKind.CrashedAndDeleted)
-                }
+            when (fault) {
+                ActorFault.SUSPENDED -> alarm(record)
+                ActorFault.CRASHED -> tell(record, NoticeKind.CrashedAndDeleted)
             }
             val reason = when (fault) {
                 ActorFault.SUSPENDED -> EndReason.SUSPENDED
@@ -483,6 +517,12 @@ class SandboxService(
 
     private fun refuseFaulted(id: String) {
         val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return
+        if (id in history.pendingEnds()) {
+            throw SandboxActionUnavailable(
+                "blocked: the end of the agent sandbox $id has started, so it runs nothing. The service deletes " +
+                    "it at the next sweep; then start a new one with a new key.",
+            )
+        }
         val faulted = cluster.fault(id) != null
         if (record.unfinished) {
             throw SandboxActionUnavailable(
@@ -518,17 +558,26 @@ class SandboxService(
         persons.close(id)
         signOut(record)
         revokeOrKeep(record)
-        val signed = id in signedOut
+        val signed = history.wasSignedOut(id)
         val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), signed, reason)
-        history.ending(PendingEnd(ended, spec.requestKey, null))
+        val lastEnd = LastEnd.NO_ADAPTER_UNREAD.takeIf { noArchive && reason == EndReason.LOST }
+        history.ending(
+            PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, causeOf(reason)),
+        )
         cluster.delete(id)
         history.finishEnd(id)
         kept.remove(id)
         admission?.release(id)
     }
 
+    private fun causeOf(reason: EndReason): EndCause = when (reason) {
+        EndReason.CRASHED -> EndCause.CRASHED
+        EndReason.SUSPENDED -> EndCause.SUSPENDED
+        EndReason.LOST -> EndCause.LOST
+    }
+
     private fun finishedLater(id: String, failed: RuntimeException) {
-        log.warn("The end of the agent sandbox {} is finished later: {}", id, failed.message, failed)
+        log.warn("The end of the agent sandbox {} is finished later: {}", id, withoutOutput(failed))
     }
 
     internal fun tellUnreadable(suborgs: Collection<String>) {
@@ -587,11 +636,17 @@ class SandboxService(
         val unarchivable = record.spec.signIn && noArchive
         val read = unarchivable && readLastResults(id)
         val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
-        if (record.spec.signIn && id !in signedOut) signOut(record)
-        val archiving = keep(record) {
+        if (record.spec.signIn) signOut(record)
+        val change = { it: SandboxRecord ->
             it.copy(state = state, endedBy = if (record.state == SandboxState.HELD) cause else it.endedBy)
         }
-        cluster.setState(id, state, record.holder)
+        val archiving = try {
+            keep(record, change).also { cluster.setState(id, state, record.holder) }
+        } catch (failed: SandboxActionFailed) {
+            if (!unarchivable) throw failed
+            log.warn("The agent sandbox {} ends although its state is not stored: {}", id, failed.withoutOutput)
+            change(record)
+        }
         if (unarchivable) {
             revokeOrKeep(record)
             return delete(record, archiving, null, if (read) LastEnd.NO_ADAPTER else LastEnd.NO_ADAPTER_UNREAD)
@@ -610,7 +665,7 @@ class SandboxService(
     private fun readLastResults(id: String): Boolean = try {
         cluster.fault(id) == null && results.readLast(id)
     } catch (failed: RuntimeException) {
-        log.warn("The last read of the agent sandbox {} failed: {}", id, causeOf(failed))
+        log.warn("The last read of the agent sandbox {} failed: {}", id, withoutOutput(failed))
         false
     }
 
@@ -654,7 +709,7 @@ class SandboxService(
             port.revoke(workerIdentityId)
             true
         } catch (failed: RuntimeException) {
-            log.warn("The worker identity of {} is not revoked yet: {}", id, causeOf(failed))
+            log.warn("The worker identity of {} is not revoked yet: {}", id, withoutOutput(failed))
             false
         }
     }
@@ -668,8 +723,13 @@ class SandboxService(
         val id = record.spec.id
         if (record.spec.signIn) {
             val spec = record.spec
-            val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), id in signedOut)
-            history.ending(PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked))
+            val signed = history.wasSignedOut(id)
+            val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), signed)
+            val expired = archiving.endedBy == SandboxEnd.EXPIRY
+            val cause = if (expired) ends.cause(record, clock.instant()) else EndCause.STOPPED
+            history.ending(
+                PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, cause),
+            )
         }
         cluster.delete(id)
         history.finishEnd(id)
@@ -687,17 +747,23 @@ class SandboxService(
         val id = record.spec.id
         val signIn = signInMade(id)
         try {
-            signIns.signOut(id)
-            signedOut += id
-            if (signIn != false) {
-                tell(record, NoticeKind.SignedOut)
+            if (signIns.signOut(id)) {
+                history.provenSignOut(id, true)
+            } else if (signIn == true && !history.wasSignedOut(id)) {
+                throw SandboxSignInFailed(
+                    "The credential file of the agent sandbox $id is gone after a sign-in, and no sign-out is proven. " +
+                        "End its session in the account settings.",
+                )
             }
+            signOutFailed -= id
+            signInUnchecked -= id
+            if (history.wasSignedOut(id)) tell(record, NoticeKind.SignedOut)
         } catch (failed: RuntimeException) {
-            log.warn("The sign-out of the agent sandbox {} failed: {}", id, causeOf(failed))
-            if (signIn == null) signInUnchecked += id
-            if (signOutFailed.add(id)) {
-                tell(record, if (signIn == null) NoticeKind.SignInUnchecked else NoticeKind.SignOutFailed)
-            }
+            history.provenSignOut(id, false)
+            signOutFailed += id
+            log.warn("The sign-out of the agent sandbox {} failed: {}", id, withoutOutput(failed))
+            if (signIn == null) signInUnchecked += id else signInUnchecked -= id
+            tell(record, if (signIn == null) NoticeKind.SignInUnchecked else NoticeKind.SignOutFailed)
         }
     }
 
@@ -711,15 +777,9 @@ class SandboxService(
         log.warn(
             "The service cannot tell if a sign-in was made in the agent sandbox {}, so it takes it as made: {}",
             id,
-            causeOf(unknown),
+            withoutOutput(unknown),
         )
         null
-    }
-
-    private fun causeOf(failed: RuntimeException): String? = when (failed) {
-        is SandboxActionFailed -> failed.withoutOutput
-        is NoSignOutAdapter, is SandboxSignInFailed -> failed.message
-        else -> failed.javaClass.simpleName
     }
 
     private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =

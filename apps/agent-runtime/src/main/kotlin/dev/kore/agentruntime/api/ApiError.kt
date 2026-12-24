@@ -20,7 +20,13 @@ import dev.kore.agentruntime.sandbox.ShapeRefused
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.sandbox.TerminalsFull
 import dev.kore.agentruntime.sandbox.UnknownService
-import dev.kore.agentruntime.sandbox.WorkerNotRevoked
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxNotHeld
+import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
+import dev.kore.agentruntime.sandbox.PersonTerminalOpen
+import dev.kore.agentruntime.sandbox.RequestKeyRefused
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -90,7 +96,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> {
-        log.warn("The sandbox cluster did not do a call", error)
+        log.warn("The sandbox cluster did not do a call: {}", error.withoutOutput)
         if (error.mayHaveRun) {
             val unsure = SandboxActionFailed(MAY_HAVE_RUN)
             return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", unsure, emptyMap(), retry = false)
@@ -143,6 +149,30 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
 
     @ExceptionHandler
+    fun personNotAllowed(error: PersonNotAllowed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "PERSON_NOT_ALLOWED", error, emptyMap())
+
+    @ExceptionHandler
+    fun personRefused(error: PersonRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "PERSON_REFUSED", error, emptyMap())
+
+    @ExceptionHandler
+    fun notMarkedForAPerson(error: NotMarkedForAPerson): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "SANDBOX_NOT_MARKED", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun personTerminalOpen(error: PersonTerminalOpen): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "PERSON_TERMINAL_OPEN", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun auditNotWritten(error: AuditNotWritten): ResponseEntity<ApiError> =
+        refuse(HttpStatus.SERVICE_UNAVAILABLE, "AUDIT_NOT_WRITTEN", error, emptyMap())
+
+    @ExceptionHandler
+    fun terminalsFull(error: TerminalsFull): ResponseEntity<ApiError> =
+        refuse(HttpStatus.TOO_MANY_REQUESTS, "TERMINALS_FULL", error, mapOf("limit" to error.limit), retry = true)
+
+    @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, "ACTION_NOT_AVAILABLE", error, emptyMap())
 
@@ -161,6 +191,11 @@ class ApiErrors {
     @ExceptionHandler
     fun sandboxExpired(error: SandboxExpired): ResponseEntity<ApiError> =
         refuse(HttpStatus.GONE, "SANDBOX_EXPIRED", error, emptyMap())
+
+    @ExceptionHandler
+    fun notANumber(error: MethodArgumentTypeMismatchException): ResponseEntity<ApiError> = fieldInvalid(
+        FieldInvalid(error.name, "The query parameter ${error.name} is not a whole number. Send a whole number."),
+    )
 
     @ExceptionHandler
     fun fieldInvalid(error: FieldInvalid): ResponseEntity<ApiError> =

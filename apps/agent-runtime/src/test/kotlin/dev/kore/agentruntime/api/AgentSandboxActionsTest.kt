@@ -12,9 +12,13 @@ import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.TerminalsFull
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.substrate.RouterChannel
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.Socket
 import java.net.URI
 import java.time.Clock
 import java.time.Instant
@@ -41,11 +45,7 @@ internal class ActingCluster(
     var sends = true
     var mute = false
     var full = false
-    var goesUnreadable = false
-    private var unreadable = false
-
-    override fun find(id: String) =
-        if (unreadable) throw SandboxActionFailed("no answer in this test") else pods.find(id)
+    var opens = false
 
     override fun suspend(id: String) {
         record("suspend $id")
@@ -63,18 +63,10 @@ internal class ActingCluster(
         return CommandResult("out\n", "err\n", 3)
     }
 
-    override fun terminal(
-        id: String,
-        name: String,
-        key: String,
-        rows: Int,
-        cols: Int,
-        person: Boolean,
-    ): SandboxTerminal {
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean): SandboxTerminal {
         record("terminal $id $name")
         if (full) throw TerminalsFull(8)
-        if (!goesUnreadable) throw SandboxActionFailed("no actor in this test")
-        unreadable = true
+        if (!opens) throw SandboxActionFailed("Run kubectl-ate get actor.")
         return object : SandboxTerminal {
             override val accept = "abc"
             override val fromSandbox = InputStream.nullInputStream()
@@ -100,6 +92,37 @@ private class Later(var now: Instant = Instant.parse("2026-12-22T08:00:00Z")) : 
     override fun withZone(zone: ZoneId): Clock = this
 
     override fun instant(): Instant = now
+}
+
+private const val SWITCHED_ANSWER = "HTTP/1.1 101 Switching Protocols\r\n" +
+    "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n"
+
+private class SwitchedRouter : Socket() {
+    private val answer = SWITCHED_ANSWER.byteInputStream()
+
+    override fun getInputStream(): InputStream = answer
+
+    override fun getOutputStream(): OutputStream = OutputStream.nullOutputStream()
+
+    override fun setSoTimeout(timeout: Int) = Unit
+
+    override fun setKeepAlive(on: Boolean) = Unit
+
+    override fun close() = Unit
+}
+
+private class RoutedTerminals(private val channel: RouterChannel) :
+    SandboxCluster by FakeSandboxCluster(), SandboxActions {
+    var opened = 0
+
+    override fun suspend(id: String) = Unit
+
+    override fun resume(id: String) = Unit
+
+    override fun run(id: String, command: String) = CommandResult("", "", 0)
+
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean) =
+        channel.terminal("sandbox-$id", name, key, rows, cols, person).also { opened++ }
 }
 
 private fun Api.held(holder: String = "session-1") =
@@ -140,22 +163,42 @@ class AgentSandboxActionsTest {
         }
 
     @Test
-    fun `a terminal name that starts with an underscore says what a name starts with`() = withApi(cluster = cluster) {
-        val id = held()
-
-        terminal(id, "?name=_build").andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.message", containsString("starts with a letter or a digit")))
-
-        assertEquals(emptyList<String>(), cluster.done)
-    }
-
-    @Test
     fun `the holder's terminal fails with a retry when the sandbox cluster cannot open it`() = withApi(cluster = cluster) {
         val id = held()
 
         terminal(id, "?name=build").andExpect(status().isBadGateway).andExpect(jsonPath("$.retry").value(true))
 
         assertEquals(listOf("terminal $id build"), cluster.done)
+    }
+
+    @Test
+    fun `a terminal whose connection cannot be upgraded is closed, so its place is free again`() =
+        withApi(cluster = cluster) {
+            cluster.opens = true
+            val id = held()
+
+            runCatching { terminal(id) }
+
+            assertEquals(listOf("terminal $id main", "closed $id"), cluster.done)
+        }
+
+    @Test
+    fun `a terminal whose upgrade fails gives its place on the router back to the next terminal`() {
+        val channel = RouterChannel(
+            { SwitchedRouter() },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
+        )
+
+        val routed = RoutedTerminals(channel)
+
+        withApi(cluster = routed) {
+            val id = held()
+
+            repeat(2) { runCatching { terminal(id) } }
+        }
+
+        assertEquals(2, routed.opened)
     }
 
     @Test
@@ -167,17 +210,6 @@ class AgentSandboxActionsTest {
             .andExpect(jsonPath("$.retry").value(true))
             .andExpect(jsonPath("$.message", containsString("after a terminal of the service closes")))
     }
-
-    @Test
-    fun `a terminal is closed again when the agent sandbox cannot be read after it opens`() =
-        withApi(cluster = cluster) {
-            val id = held()
-            cluster.goesUnreadable = true
-
-            terminal(id).andExpect(status().isBadGateway)
-
-            assertEquals(listOf("terminal $id main", "closed $id"), cluster.done)
-        }
 
     @Test
     fun `a terminal size that is not a number names the parameter and opens no terminal`() =
@@ -193,7 +225,8 @@ class AgentSandboxActionsTest {
     fun `a bad terminal name, or a request that is no websocket, opens no terminal`() = withApi(cluster = cluster) {
         val id = held()
 
-        terminal(id, "?name=a%20HTTP/1.1").andExpect(status().isBadRequest)
+        terminal(id, "?name=_build").andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message", containsString("starts with a letter or a digit")))
         mvc.perform(get(URI.create("/api/v1/agent-sandboxes/$id/terminal"))).andExpect(status().isBadRequest)
 
         assertEquals(emptyList<String>(), cluster.done)
@@ -267,7 +300,7 @@ class AgentSandboxActionsTest {
             act(id, "commands", """{"command": "echo out"}""").refuses(
                 403,
                 "NOT_THE_HOLDER",
-                NOT_THE_HOLDER_OF + "$id runs commands and opens terminals in it. " +
+                "Only the holder of the agent sandbox $id runs commands and opens terminals in it. " +
                     "Ask the holder, or start an agent sandbox that you hold.",
             )
 

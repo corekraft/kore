@@ -62,8 +62,9 @@ class SubstrateSignInTest {
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String) = true
 
-        override fun signOut(id: String) {
+        override fun signOut(id: String): Boolean {
             signedOut += id
+            return true
         }
     }
     private val marked = SandboxRequest(
@@ -193,7 +194,20 @@ class SubstrateSignInTest {
     }
 
     @Test
-    fun `a delete that fails is an error line with no answer of Substrate, and the next sweep deletes it`(
+    fun `a delete that keeps failing is an error line at every sweep`(output: CapturedOutput) {
+        val service = service()
+        service.start(marked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += "delete"
+
+        repeat(3) { service.sweep() }
+
+        val errors = output.out.lines().filter { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
+        assertEquals(3, errors.size, output.out)
+    }
+
+    @Test
+    fun `a delete that fails is an error line with its cause, and the next sweep deletes it`(
         output: CapturedOutput,
     ) {
         val service = service()
@@ -204,9 +218,9 @@ class SubstrateSignInTest {
         service.sweep()
 
         val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
-        val cause = "Substrate did not delete the actor. Run kubectl-ate get actor sandbox-7 -a trial-space"
-        assertTrue(cause in line, line)
-        assertTrue("code = Unavailable" !in output.out, output.out)
+        assertTrue("Substrate did not delete the actor: " in line, line)
+        assertTrue("code = Unavailable" in line, line)
+        assertTrue("Run kubectl-ate get actor sandbox-7 -a trial-space" in line, line)
 
         ate.broken -= "delete"
         service.sweep()
@@ -304,11 +318,8 @@ class SubstrateSignInTest {
         cluster.runEnded("7")
         cluster.delete("7")
 
-        val ofActor = ate.calls.filter { it.split(' ')[1] == "actor" }
-        assertEquals(setOf("get", "create", "resume", "delete"), ofActor.map { it.substringBefore(' ') }.toSet())
-        val others = ate.calls - ofActor.toSet()
-        val ofPolicy = others.map { it.split(' ').take(2).joinToString(" ") }.toSet()
-        assertEquals(setOf("create egress-policy", "get egress-policy"), ofPolicy)
+        val allowed = "get actor,create actor,resume actor,delete actor,create egress-policy,get egress-policy"
+        assertEquals(allowed.split(',').toSet(), ate.calls.map { it.split(' ').take(2).joinToString(" ") }.toSet())
         assertEquals(1, ate.calls.count { it.endsWith("--template sandbox-template") })
     }
 
@@ -323,7 +334,7 @@ class SubstrateSignInTest {
 
         assertEquals(listOf("7"), signedOut)
         assertEquals(listOf("7"), service.ended("factory").map { it.id })
-        assertEquals(1, service.notices("factory").size)
+        assertEquals(2, service.notices("factory").size)
         assertThrows(StartEnded::class.java) { service.start(marked) }
         assertEquals(emptyList<SandboxRecord>(), SandboxRecordFiles(directory).all())
     }

@@ -5,6 +5,7 @@ import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.Notice
@@ -16,7 +17,6 @@ import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import java.time.Instant
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -70,8 +70,8 @@ data class CommandRequest(val command: String)
 data class SandboxRunState(val id: String, val runState: String)
 
 class PersonNotAllowed : RuntimeException(
-    "The token is of a person. A person only reads a marked agent sandbox by its id and opens its " +
-        "terminal. Send each other call with the token of an agent client.",
+    "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
+        "Send each other call with the token of an agent client.",
 )
 
 class PersonRefused(reason: String) : RuntimeException(reason)
@@ -83,6 +83,9 @@ class NotTheHolder(id: String) :
     )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
+private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
+private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
+private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 
 @RestController
@@ -194,11 +197,13 @@ class AgentSandboxController(
             } else {
                 service.openTerminal(id, name, key, rows, cols)
             }
-        response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
-        response.setHeader("Upgrade", "websocket")
-        response.setHeader("Connection", "Upgrade")
-        response.setHeader("Sec-WebSocket-Accept", terminal.accept)
-        request.upgrade(TerminalUpgrade::class.java).carry(terminal, "terminal $name of the agent sandbox $id")
+        runCatching {
+            response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
+            response.setHeader("Upgrade", "websocket")
+            response.setHeader("Connection", "Upgrade")
+            response.setHeader("Sec-WebSocket-Accept", terminal.accept)
+            request.upgrade(TerminalUpgrade::class.java).carry(terminal, "terminal $name of the agent sandbox $id")
+        }.onFailure { terminal.close() }.getOrThrow()
     }
 
     private fun requireHolder(id: String, request: HttpServletRequest) {

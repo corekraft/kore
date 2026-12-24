@@ -30,13 +30,13 @@ sealed interface NoticeKind {
     }
 
     data object DeletedWithNoArchive : NoticeKind {
-        override fun message(sandboxId: String) =
-            "The agent sandbox $sandboxId is deleted at its last end with no archive."
+        override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted at its last end with " +
+            "no archive. End its session in the account settings."
     }
 
     data object DeletedWithEarlyArchive : NoticeKind {
         override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted at its last end. " +
-            "Only its archive from before that end is confirmed."
+            "Only its archive from before that end is confirmed. End its session in the account settings."
     }
 
     data object SignInUnchecked : NoticeKind {
@@ -45,13 +45,19 @@ sealed interface NoticeKind {
                 "out. If you signed in there, end its session in the account settings."
     }
 
+    data class Deleted(val cause: EndCause) : NoticeKind {
+        override fun message(sandboxId: String) = "The agent sandbox $sandboxId is deleted, because " +
+            "${cause.told}. End its session in the account settings."
+    }
+
     data class DeletedUnarchived(
         val resultsRead: Boolean,
         val signedOut: Boolean,
+        val cause: EndCause,
         val unchecked: Boolean = false,
     ) : NoticeKind {
         override fun message(sandboxId: String) = listOfNotNull(
-            "The agent sandbox $sandboxId is deleted.",
+            "The agent sandbox $sandboxId is deleted, because ${cause.told}.",
             "No archive of it exists, because no archive adapter is set.",
             "The last results were not read.".takeUnless { resultsRead },
             when {
@@ -79,7 +85,7 @@ sealed interface NoticeKind {
 
     data object UnreadableRecord : NoticeKind {
         override fun message(sandboxId: String) =
-            "The service cannot read the record of the agent sandbox $sandboxId, so it does not end it. " +
+            "The service could not read the record of the agent sandbox $sandboxId, so it did not end it. " +
                 "End its session in the account settings. Then restore $sandboxId.json in the directory of " +
                 "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
                 "parse, delete it and its actor with kubectl-ate."
@@ -91,6 +97,8 @@ fun interface OwnerNotice {
 }
 
 data class Notice(val id: String, val sandboxId: String, val message: String)
+
+private val TOLD_AT_ONCE = setOf(EndReason.CRASHED, EndReason.SUSPENDED)
 
 class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerNotice {
     private val log = LoggerFactory.getLogger(ServiceHistory::class.java)
@@ -121,10 +129,27 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
     fun ending(end: PendingEnd) = keep(history.copy(pending = history.pending + (end.ended.id to end)))
 
     @Synchronized
+    fun signOutResult(id: String, signedOut: Boolean, unchecked: Boolean, failed: Boolean) {
+        val end = history.pending[id] ?: return
+        ending(end.copy(ended = end.ended.copy(signedOut = signedOut), unchecked = unchecked, signOutFailed = failed))
+    }
+
+    @Synchronized
+    fun provenSignOut(id: String, proven: Boolean) {
+        val changed = if (proven) history.signedOut + id else history.signedOut - id
+        if (changed != history.signedOut) keep(history.copy(signedOut = changed))
+    }
+
+    @Synchronized
+    fun wasSignedOut(id: String): Boolean = id in history.signedOut
+
+    @Synchronized
     fun finishEnd(id: String) {
         val end = history.pending[id] ?: return
         val suborg = end.ended.suborg
-        end.lastEnd?.let { tell(suborg, id, it.kind(end.ended.signedOut, end.unchecked)) }
+        val told = end.lastEnd?.kind(!end.signOutFailed, end.unchecked, end.cause)
+            ?: NoticeKind.Deleted(end.cause).takeIf { end.ended.endedBecause !in TOLD_AT_ONCE }
+        told?.let { tell(suborg, id, it) }
         keep(
             history.copy(
                 ended = history.ended + end.ended,
@@ -160,6 +185,9 @@ class ServiceHistory(private val store: HistoryStore = MemoryHistory()) : OwnerN
 
     @Synchronized
     fun pendingEnds(): Set<String> = history.pending.keys.toSet()
+
+    @Synchronized
+    fun endedAtOnce(id: String): Boolean = history.pending[id]?.ended?.endedBecause != null
 
     @Synchronized
     fun hasEnded(suborg: String, requestKey: String): Boolean = "$suborg/$requestKey" in history.endedKeys ||

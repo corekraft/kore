@@ -66,7 +66,7 @@ class RoutedSandboxes {
         RouterChannel(
             { Socket(router.inetAddress, router.localPort) },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalIdleSeconds = 2, terminalSessions = 2),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalIdleSeconds = 2, terminalSessions = 3),
         ),
     )
 

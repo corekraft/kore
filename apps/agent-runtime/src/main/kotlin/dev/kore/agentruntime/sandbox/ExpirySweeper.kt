@@ -15,17 +15,31 @@ class ExpirySweeper(
     fun sweep(): List<ArchiveNotConfirmed> {
         service.closePersonTerminals()
         val suborgs = settings.quotas.keys + service.startedSuborgs()
-        service.tellUnreadable(suborgs)
-        service.finishEnds()
-        service.retryRevokes()
-        suborgs.forEach(service::endLost)
         val defects = mutableListOf<RuntimeException>()
-        val unconfirmed = suborgs.flatMap { service.records(it) }.mapNotNull { sweep(it, defects) }
+        step("close the terminals of the person", defects) { service.closePersonTerminals() }
+        step("tell of unreadable records", defects) { service.tellUnreadable(suborgs) }
+        step("finish the ends that started", defects) { service.finishEnds() }
+        step("revoke the worker identities", defects) { service.retryRevokes() }
+        suborgs.forEach { suborg -> step("end the lost ones of $suborg", defects) { service.endLost(suborg) } }
+        val records = suborgs.flatMap { suborg ->
+            step("list the agent sandboxes of $suborg", defects) { service.records(suborg) }.orEmpty()
+        }
+        val unconfirmed = records.mapNotNull { sweep(it, defects) }
         defects.firstOrNull()?.let { first ->
             defects.drop(1).forEach(first::addSuppressed)
             throw first
         }
         return unconfirmed
+    }
+
+    private fun <T> step(what: String, defects: MutableList<RuntimeException>, run: () -> T): T? = try {
+        run()
+    } catch (failed: SandboxActionFailed) {
+        log.warn("The sweep failed to {}, and tries again: {}", what, failed.withoutOutput)
+        null
+    } catch (defect: RuntimeException) {
+        defects += defect
+        null
     }
 
     private fun mustStop(record: SandboxRecord): Boolean = when (record.state) {
@@ -43,6 +57,7 @@ class ExpirySweeper(
     private fun sweep(record: SandboxRecord, defects: MutableList<RuntimeException>): ArchiveNotConfirmed? = try {
         val id = record.spec.id
         when {
+            record.state == SandboxState.HELD && service.endIsPending(id) -> Unit
             record.spec.signIn && service.endFaulted(record.spec.suborg, id) -> Unit
             mustStop(record) -> service.stop(id)
             due(record) -> service.expire(id) { due(it) }
@@ -61,7 +76,7 @@ class ExpirySweeper(
     }
 
     private fun tryAgain(record: SandboxRecord, failed: RuntimeException): ArchiveNotConfirmed? {
-        log.warn("The sweep tries the agent sandbox {} again: {}", record.spec.id, failed.message, failed)
+        log.warn("The sweep tries the agent sandbox {} again: {}", record.spec.id, withoutOutput(failed))
         return null
     }
 }

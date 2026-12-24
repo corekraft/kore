@@ -35,10 +35,6 @@ private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
     "get $ONE/terminal" to "",
 )
 
-private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
-
-private fun socketKey() = Base64.getEncoder().encodeToString(ByteArray(16))
-
 private fun refusal(id: String) =
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
         "terminal in it; start an agent sandbox without signIn to run commands, or get, list or stop this one"
@@ -130,7 +126,9 @@ class AgentSandboxMarkedTest {
                 val (verb, path) = route.split(" ")
                 val call = request(HttpMethod.valueOf(verb.uppercase()), path.replace("{id}", id))
 
-                mvc.perform(call.header(SOCKET_KEY_HEADER, socketKey()).contentType(MediaType.APPLICATION_JSON).content(body))
+                call.header("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+
+                mvc.perform(call.contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isForbidden)
                     .andExpect(jsonPath("$.code").value("SANDBOX_MARKED"))
             }

@@ -18,7 +18,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
@@ -62,7 +62,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "HOLDER_FORBIDDEN: the holder is not the caller. PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
+            "description": "HOLDER_FORBIDDEN: the holder is not the caller. PERSON_NOT_ALLOWED: the token is of a person.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -70,7 +70,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: an earlier start with this Idempotency-Key left a stop that is not done. Send the stop of the agent sandbox again, then repeat the start. REQUEST_KEY_CONFLICT: the first start with this Idempotency-Key has another value of signIn, or its marked agent sandbox has ended before a restart, and nothing is created. Send a new Idempotency-Key.",
+            "description": "SANDBOX_NOT_HELD: an earlier start with this Idempotency-Key left a stop that is not done. Send the stop of the agent sandbox again, then repeat the start. REQUEST_KEY_CONFLICT: the first start with this Idempotency-Key has another value of signIn, or its marked agent sandbox has ended, and nothing is created. Send a new Idempotency-Key.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -78,7 +78,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the service keeps no records through a restart, or signIn is false and no archive adapter is set, and nothing is created.",
+            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the service keeps no records through a restart, or signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -131,7 +131,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person reads and opens only an agent sandbox that is marked for sign-in.",
+            "description": "PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person reads only an agent sandbox that is marked for sign-in.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -153,7 +153,7 @@
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
         "responses": {
           "200": {
-            "description": "The agent sandbox in the state GONE, after its archive is confirmed.",
+            "description": "The agent sandbox in the state GONE, after its archive is confirmed. A marked agent sandbox also ends with no confirmed archive: while no archive adapter is set, and at its last end.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
           },
           "401": {
@@ -161,7 +161,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -169,7 +169,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "ARCHIVE_NOT_CONFIRMED: the archive failed, and the agent sandbox stays. Fix the archive and send the request again. WORKER_NOT_REVOKED: Identity did not revoke the worker identity, and the agent sandbox stays. Send the request again.",
+            "description": "ARCHIVE_NOT_CONFIRMED: the archive failed, and the agent sandbox stays. Fix the archive and send the request again. WORKER_NOT_REVOKED: Identity did not revoke the worker identity, and an agent sandbox with no mark stays. Send the request again. A marked one is deleted all the same.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -197,7 +197,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -237,7 +237,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -285,7 +285,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client runs a command in it. PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client runs a command in it. PERSON_NOT_ALLOWED: the token is of a person.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -324,7 +324,7 @@
         "responses": {
           "101": { "description": "The websocket is open. A binary frame holds bytes of the terminal, in each direction. A text frame `resize <rows> <cols>` from the caller sets the size. Answer each ping with a pong: the relay in the agent sandbox ends the terminal of a caller that sends nothing for 90 seconds." },
           "400": {
-            "description": "FIELD_INVALID: the name is not valid, or the request is not a websocket.",
+            "description": "FIELD_INVALID: the name or a size is not valid, or the request is not a websocket.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "401": {
@@ -332,7 +332,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client opens its terminal. PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person reads and opens only an agent sandbox that is marked for sign-in.",
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client opens its terminal. PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person opens only an agent sandbox that is marked for sign-in.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -340,7 +340,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. PERSON_TERMINAL_OPEN: the person holds a terminal of this agent sandbox open. Close it, then attach again.",
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. PERSON_TERMINAL_OPEN: the person holds a terminal of this agent sandbox open. Close it, or if its connection is lost, wait 2 minutes, then attach again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -348,7 +348,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "ACTION_NOT_AVAILABLE: this cluster has no terminal.",
+            "description": "ACTION_NOT_AVAILABLE: this cluster opens no terminal now.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -472,7 +472,7 @@
             "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start."
           },
           "signInEnd": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "Set for a marked agent sandbox: the last possible end, date and time, and the act of the owner."
           },
           "archiveNote": {
