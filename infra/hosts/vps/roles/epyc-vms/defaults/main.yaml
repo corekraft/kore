@@ -5,7 +5,7 @@ epyc_vms_slice: kore-vms.slice
 epyc_vms:
   - name: kore-prod
     cpus: 12
-    memory: 32GiB
+    memory: 24GiB
     disk: 100GiB
     cpu_weight: 1000
     bridge: incusbr-prod
@@ -14,15 +14,16 @@ epyc_vms:
     ssh_port: 2210
   - name: kore-nonprod
     cpus: 12
-    memory: 24GiB
+    memory: 32GiB
     disk: 60GiB
     cpu_weight: 300
+    state_disk: 30GiB
     bridge: incusbr-nonprod
     bridge_address: 10.81.0.1/24
     address: 10.81.0.10
     ssh_port: 2211
   - name: kore-agent-runner
-    cpus: 24
+    cpus: 32
     memory: 60GiB
     disk: 220GiB
     cpu_weight: 50

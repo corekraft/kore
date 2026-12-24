@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The Claude sign-in that the owner makes personally, through the terminal, in the unmodified Claude Code is the one credential that can exist inside one agent sandbox of kore-nonprod, after seven conditions and three output limits are in place.
+summary: The Claude sign-in that the owner makes personally, through the terminal, in the unmodified Claude Code is the one credential that can exist inside one agent sandbox of kore-nonprod, after the conditions and limits of this record are in place.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -51,7 +51,8 @@ Permit one exception to the rule that no token enters an agent sandbox.
 These can read it:
 
 - the agent in that sandbox
-- the holder of its command and terminal routes
+- the person of
+  [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md)
 - root on the node
 - a cluster administrator
 - each identity that can open the shell, or can get one that can.
@@ -75,18 +76,17 @@ These can read it:
 4. No terminal recording, transcript, log or telemetry holds terminal input or
    output during the sign-in. A test with a made-up marker text looks in each
    of these places.
-5. Egress is default-deny. The sandbox reaches only these destinations:
+5. Egress is default-deny. The sandbox reaches only the four hosts that
+   owner-main approved. The list is in git. It holds no GitHub host and no
+   package source. A new name needs the approval of owner-main. A recorded run
+   shows that a connection to a destination outside the list fails.
 
-   - the hosts of the sign-in and the model
-   - GitHub
-   - the package sources that the work needs.
-
-   The list is in git. A recorded run shows that a connection to a destination
-   outside the list fails.
+   A settings file that root owns turns off the claude.ai connectors and the
+   Artifact tool.
 
 6. Kore puts the credential into no copy, no shared volume and no backup. At
-   each end, the sandbox runs the sign-out of Claude Code. Then the service
-   deletes the sandbox with its disk. At each end, the service also tells the
+   each end of a sandbox that can still run, the sandbox runs the sign-out of
+   Claude Code. Then the service deletes the sandbox with its disk. At each end, the service also tells the
    owner to end that session in the account settings. Before the first sign-in,
    the owner checks that they can find that place.
 7. A proof with no real account covers the whole path up to the sign-in prompt.
@@ -100,17 +100,59 @@ Each limit has a test on a made-up value.
    filter before storage. The filter knows the forms of a Claude credential. A
    hit removes the value and warns the owner without the value.
 2. Only the owner and the service can read the archive. It is never public.
-3. The secret scan before a push or a comment from the sandbox also knows these
-   forms.
+3. The scan of each result, and of each copy from the holding repository to
+   `kore`, also knows these forms.
 
 The filter and the scan work on the form of a value. They never read the
 credential file. On a hit, the lane stops, and the owner ends the session at
 once.
 
+### How work goes in and comes out
+
+The sandbox has no GitHub access and holds no GitHub credential. The service is
+the only door.
+
+- In: the service reads the ticket and the source. It puts them into the sandbox
+  through the router, as one compressed archive of at most 32 MiB. The archive
+  holds no secret and no private note, and a scan of the ticket text for the
+  forms of a secret shows this. The sandbox makes a local git repository with no
+  remote. The text of the ticket comes from GitHub through the service.
+- Out: the service reads the changed files only. The limits are 200 files, 1 MiB
+  for each file and 5 MiB in total. They count the bytes after unpacking. The
+  service checks them again.
+- The service treats the answer as hostile. It refuses a link, a device, an
+  absolute path, a path with `..` and a path into `.git`. It also refuses a
+  change to `.github`, a hook, an agent instruction file or agent configuration.
+- Only the service writes into the private holding repository.
+
+The filter on the result knows the forms of a Claude credential, a GitHub token,
+an AWS key and a private key. It decodes each value one time from base64,
+base64url, hexadecimal and URL encoding, and it joins split lines. A hit writes
+nothing and warns the owner without the value. The sandbox then takes no more
+tickets. The filter marks an unknown long string that looks random for the
+reader, and it does not stop it.
+
+The limit of the filter: it knows forms only. A credential that the agent encodes
+two times, encrypts or splits in another way passes. Then only the private
+repository and its reader remain.
+
+The second door is from the holding repository to `kore`. A change goes through
+only after a second scan and after a reader who did not write it reads it. The
+reader also reads the file names, the commit texts and the pull request texts.
+No automatic copy does this.
+
 ### Limits of the exception
 
 - kore-nonprod only.
-- One sandbox first. More sandboxes come only after a report.
+- One sandbox first. A second sandbox needs a new word of owner-main, and each of
+  these first:
+  - a disk limit for each sandbox
+  - a closed
+    [`chore(agent-runtime): no GitHub App with all repositories reaches the holding repository, before the second sandbox`](https://github.com/corekraft/kore/issues/8596)
+  - a closed
+    [`feat(agent-runtime): a filter before the Substrate API passes agent-runtime only its actor calls, off`](https://github.com/corekraft/kore/issues/8585)
+  - a trial of a separate Unix user inside the sandbox
+  - a report on the first sandbox.
 - One marked agent sandbox can take many tickets of one lane, each from a
   clean worktree. It never serves two lanes.
 - The sandbox ends after 7 days at most.
@@ -127,8 +169,9 @@ the owner each time.
 Owner-main ruled these end rules on 2026-12-23. Each agent sandbox without the
 mark keeps the end after 2 hours idle.
 
-1. The sandbox ends after 24 hours with no work. Work is a command or a model
-   call of its lane. An open terminal is not work.
+1. The sandbox ends after 24 hours with no work. Work is a command, an opening
+   of the terminal, or a model call of its lane. A terminal that stays open is not
+   work, and typing in it is not work.
 2. The sandbox ends at most 7 days after its start, with work or without work.
 3. A marked agent sandbox that waits for its first sign-in ends after 24 hours.
 4. The owner can end the sandbox at any time. The list of agent sandboxes warns
@@ -141,19 +184,136 @@ mark keeps the end after 2 hours idle.
    If the archive is not confirmed, the sandbox stays signed out, takes no work,
    and the service tries the archive again. If the sign-out fails, the service
    tells the owner at once to end the session. In both cases the service deletes
-   the sandbox at the 7 day limit, also with no archive, and tells the owner that
-   the archive is missing.
+   the sandbox at the 7 day limit, also with no archive. It then tells the owner
+   that the archive is missing.
+
+While the service has no archive adapter, rule 5 does not apply.
+See [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
+The service reads the last results, runs the
+sign-out, deletes the sandbox and tells the owner that no archive exists. No step
+stops the delete.
+
+Owner-main set one more end on 2026-12-23, for marked agent sandboxes only. The
+service deletes one that Substrate suspends or has suspended. It does this at its
+next sweep, at most 60 seconds later, with no archive. It tells the owner to end
+the session.
+
+A marked agent sandbox that crashed has no files left to archive. The service
+deletes it at the next sweep and tells the owner to end the session.
+
+A start that did not finish gets no notice, because no command and no terminal
+opens in it. If the service saw a sign-in there, or cannot tell, the owner gets
+the notice.
+
+To find a sign-in, the service looks only for the credential file. It never reads
+that file. If the check cannot run, the service counts that as a sign-in. The
+notice then says that the service could not check. It does not say that the owner
+signed in.
+
+A start can stop before it finishes, and its agent sandbox then does not run. The
+service refuses each command there. The refusal says to start a new one with a
+new key. The next sweep deletes that agent sandbox.
+
+The record
+[agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+refines this section. It names the ends with no archive. A command and an opening
+of a terminal count as work until the service sees a model call.
+
+No sign-out can run at these two ends, and rule 5 does not apply to them.
+
+A sudden end of a marked agent sandbox loses the work that it finished in the
+last 60 seconds. It also loses the ticket that was in work. The lane that gave
+the work writes a note on that ticket.
 
 These rules have a cost. Suspend is off, so an idle marked agent sandbox holds
-about 6 GiB of kore-nonprod and a live credential. This is acceptable for one sandbox.
-Look again before the second one.
+the memory of its worker, 2304 MiB of kore-nonprod, and a live credential. This
+is acceptable for one sandbox. Look again before the second one.
+
+### Snapshots that Substrate can still make
+
+Condition 2 stops the suspend call of the service. It does not stop Substrate.
+Agent Substrate v1.1.0 has no switch that forbids a snapshot of one actor.
+
+A suspend can start in these ways:
+
+1. A caller of the Substrate API with the right `can_suspend`. Each editor of the
+   atespace of the sandbox has this right, and so does each global owner. The
+   service is such an editor.
+2. `atelet`, when a worker asks it. No access policy controls this call. No
+   program of release v1.1.0 makes the request.
+3. The golden build, for its golden actor only. It does not reach a marked agent
+   sandbox.
+
+Substrate starts no suspend when `atelet` starts again or a sandbox stops with
+an error. It starts none when it replaces a worker or the node starts again.
+After a restart of `atelet` the sandbox stays in operation. In the other cases it
+has the state crashed. This is from a read of the source code.
+
+A run on 2026-12-23 at commit `ab24ae903e1ea69af3b91c69c86a024ed4dd43ba` tried
+three of these events. It used a test cluster of one node, not kore-nonprod, with
+Substrate v1.1.0. It read the state about each second, so it can miss a shorter
+state.
+
+- The run deleted the worker pod of a sandbox that was in operation. The sandbox
+  had the state crashed after 5 seconds, and the node had no file of the actor.
+- The run changed the worker pool. The result was the same.
+- The run restarted the `atelet` pod. The sandbox stayed in operation, with its
+  memory and its files.
+
+No event made a suspend. The number of objects in the store did not change, and
+the log of the API server had no suspend line. The run did not try a restart of
+the node.
+
+A change of the worker pool ends a sandbox that is in operation. So nobody
+changes the worker pool, the worker image or an actor template while a marked
+agent sandbox is in operation. Owner-main forbids it. How a program enforces this
+is still open.
+
+A suspend writes the memory of the sandbox to the disk of the node, and that
+memory can hold the credential. It does this also while the object store refuses
+each write, because the store setting stops only the copy to the store.
+
+Owner-main accepts this risk as a recorded rest, for one marked agent sandbox on
+kore-nonprod. These conditions also hold before the first real sign-in:
+
+1. The chart pins each image of Substrate by digest.
+2. The admission rules of the worker pods are on.
+3. The setup Job makes no template while a sandbox is in operation, and the pool
+   holds one sandbox. So a golden build and a sandbox never run together.
+4. The service deletes a crashed marked agent sandbox at its next sweep, at most
+   60 seconds later. Until then it refuses each command and each terminal. It
+   tells the owner to end the session.
+5. The service itself finds a suspend or a snapshot of a marked agent sandbox. No
+   alert system is in this path. It deletes the sandbox at its next sweep, at
+   most 60 seconds later. Until then it refuses each command and each terminal.
+   It tells the owner to end the session. A test shows that the delete removes
+   the memory files on the node and each object in the store.
+6. The stored access policy gives the editor role to the service only. It gives
+   the viewer role only to the egress gateway and the template reader of the
+   compare Job. That Job only reads. The compare runs before the first sign-in.
+7. A test from inside an agent sandbox tries as the user of the sandbox and as
+   root in it. Neither one reaches a port or the socket of `atelet`, or reads the
+   certificate of the worker. If one of them can, this acceptance ends.
+
+A person with the disk of the node, or with root on the host, can read the
+memory of a sandbox. A snapshot is not necessary for this. These conditions do
+not change that.
+
+The request for such a switch is
+[feat(agent-runtime): Agent Substrate can forbid each snapshot of a marked agent sandbox](https://github.com/corekraft/kore/issues/8701).
+It is a ticket of Kore only. No lane posts to the upstream project without the
+word of owner-main.
 
 ### The risk that stays
 
-After the sign-in, the agent can read the credential. GitHub is an allowed
-host. So the credential can reach a transcript, telemetry, the archive or
-GitHub. No test can exclude this. The three limits on what leaves the sandbox
-lower the risk, and they do not remove it.
+After the sign-in, the agent can read the credential. A listed host is still a
+way out. The agent can also put the credential into its result in a form that the
+filter does not know. So the credential can reach a listed host, a transcript,
+telemetry, the archive or the private holding repository. No test can exclude
+this. The limits lower the risk, and they do not remove it.
+
+The text of the ticket comes from GitHub through the service, and it can hold
+instructions of other persons. The agent can follow them. This risk stays.
 
 A copied credential can stay valid after the sign-out. Owner-main accepts this risk for the first sandbox.
 
@@ -166,9 +326,9 @@ stays on hold. Kore buys no API key.
 
 ## Consequences
 
-- No person signs in with a real account before each of the seven conditions
-  and each of the three output limits is in place. This record builds none of
-  the conditions, limits or end rules.
+- No person signs in with a real account before each condition and each limit of
+  this record is in place. This record builds none of the conditions, limits or
+  end rules.
 - Each other agent sandbox keeps the rule: no token enters it.
 - Git holds no copy of the sign-in, not even encrypted.
 - Another credential in a sandbox is a violation of this record. A copy of the
