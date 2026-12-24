@@ -6,10 +6,61 @@ import org.junit.jupiter.api.assertThrows
 
 class WeightRequestTest {
     @Test
-    fun `accepts a whole weight of zero with a reason`() {
-        val request = parseSetWeight("""{"weight":0,"reason":"pause alpha"}""")
+    fun `accepts a whole weight of zero with a reason and the version it starts from`() {
+        val request = parseSetWeight("""{"weight":0,"reason":"pause alpha","version":0}""")
 
-        assertThat(request).isEqualTo(SetWeightRequest(weight = 0, reason = "pause alpha"))
+        assertThat(request).isEqualTo(SetWeightRequest(weight = 0, reason = "pause alpha", version = 0))
+    }
+
+    @Test
+    fun `refuses a body with no version with the code bad-request`() {
+        val refusal = assertThrows<WeightRefused> { parseSetWeight("""{"weight":3,"reason":"r"}""") }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
+        assertThat(refusal.error.message).contains("version")
+    }
+
+    @Test
+    fun `refuses a version of minus one with the code bad-request`() {
+        val refusal = assertThrows<WeightRefused> { parseSetWeight("""{"weight":3,"reason":"r","version":-1}""") }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
+    }
+
+    @Test
+    fun `refuses a version of one and a half with the code bad-request, and says to read GET weights`() {
+        val refusal = assertThrows<WeightRefused> { parseSetWeight("""{"weight":3,"reason":"r","version":1.5}""") }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
+        assertThat(refusal.error.next).contains("GET /weights")
+    }
+
+    @Test
+    fun `accepts an Idempotency-Key of one character and of 64 characters`() {
+        assertThat(parseIdempotencyKey("a")).isEqualTo("a")
+        assertThat(parseIdempotencyKey("k".repeat(64))).hasSize(64)
+    }
+
+    @Test
+    fun `refuses a missing Idempotency-Key with the code bad-request, and names the header`() {
+        val refusal = assertThrows<WeightRefused> { parseIdempotencyKey(null) }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
+        assertThat(refusal.error.message).contains("Idempotency-Key")
+    }
+
+    @Test
+    fun `refuses an empty Idempotency-Key with the code bad-request`() {
+        val refusal = assertThrows<WeightRefused> { parseIdempotencyKey("") }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
+    }
+
+    @Test
+    fun `refuses an Idempotency-Key of 65 characters with the code bad-request`() {
+        val refusal = assertThrows<WeightRefused> { parseIdempotencyKey("k".repeat(65)) }
+
+        assertThat(refusal.error.code).isEqualTo("bad-request")
     }
 
     @Test

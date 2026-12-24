@@ -45,12 +45,45 @@ class WeightsContractTest {
     }
 
     @Test
-    fun `takes a whole weight of zero or more and a reason to set one product's weight`() {
+    fun `takes a whole weight of zero or more, a reason and the version it starts from to set one product's weight`() {
         val body = component(requestSchemaRef("put", "/weights/{product}"))
-        assertThat(body["required"].asList()).containsExactlyInAnyOrder("weight", "reason")
+        assertThat(body["required"].asList()).containsExactlyInAnyOrder("weight", "reason", "version")
         val weight = body["properties"].asMap()["weight"].asMap()
         assertThat(weight["type"]).isEqualTo("integer")
         assertThat(weight["minimum"]).isEqualTo(0)
+        val version = body["properties"].asMap()["version"].asMap()
+        assertThat(version["type"]).isEqualTo("integer")
+        assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `takes an Idempotency-Key header of 1 to 64 characters to set one product's weight`() {
+        val header = operation("put", "/weights/{product}")["parameters"].asList()
+            .map { it.asMap() }
+            .single { it["name"] == "Idempotency-Key" }
+        assertThat(header["in"]).isEqualTo("header")
+        assertThat(header["required"]).isEqualTo(true)
+        assertThat(header["schema"].asMap()["minLength"]).isEqualTo(1)
+        assertThat(header["schema"].asMap()["maxLength"]).isEqualTo(64)
+    }
+
+    @Test
+    fun `says in the 204 answer that a repeat of a completed key writes nothing`() {
+        val response = operation("put", "/weights/{product}")["responses"].asMap()["204"].asMap()
+        assertThat(response["description"].toString()).contains("Idempotency-Key").contains("writes nothing")
+    }
+
+    @Test
+    fun `names the header and the reused-key cases in the 400 answer`() {
+        val response = operation("put", "/weights/{product}")["responses"].asMap()["400"].asMap()
+        assertThat(response["description"].toString()).contains("Idempotency-Key").contains("bad-request")
+    }
+
+    @Test
+    fun `answers 409 with the code version-stale when the version is not current`() {
+        val response = operation("put", "/weights/{product}")["responses"].asMap()["409"].asMap()
+        assertThat(response["description"].toString()).contains("version-stale")
+        assertThat(schemaRefOf(response)).isEqualTo("#/components/schemas/Error")
     }
 
     @Test
@@ -65,7 +98,8 @@ class WeightsContractTest {
         val list = dig("paths", "/weights", "get", "responses", "200", "content", "application/json", "schema").asMap()
         assertThat(list["type"]).isEqualTo("array")
         val product = component(list["items"].asMap()["\$ref"].toString())
-        assertThat(product["required"].asList()).containsExactlyInAnyOrder("product", "weight", "share", "realShare")
+        assertThat(product["required"].asList()).containsExactlyInAnyOrder("product", "weight", "share", "realShare", "version")
+        assertThat(product["properties"].asMap()["version"].asMap()["type"]).isEqualTo("integer")
         assertThat(product["properties"].asMap()["share"].asMap()["type"]).isEqualTo("number")
         assertThat(product["properties"].asMap()["realShare"].asMap()["type"]).isEqualTo("number")
     }
@@ -173,7 +207,7 @@ class WeightsContractTest {
         const val CONTRACT_PATH = "api/weights.openapi.yaml"
         val HTTP_METHODS = setOf("get", "put", "post", "delete", "patch", "options", "head", "trace")
         val SCOPES = listOf("read", "set-weight", "order-queue", "write-request-state", "make-claim", "record-spend")
-        val ERROR_CODES = listOf("unauthorized", "forbidden", "bad-request", "weight-invalid")
+        val ERROR_CODES = listOf("unauthorized", "forbidden", "bad-request", "weight-invalid", "version-stale")
 
         fun loadContract(): Map<String, Any?> {
             val file = File(CONTRACT_PATH)

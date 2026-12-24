@@ -38,7 +38,7 @@ class WeightsRouteTest {
 
     @Test
     fun `answers 204 to a set-weight call, and the list then shows the product with that weight`() {
-        val put = put("/weights/route-alpha", setWeightToken, """{"weight":3,"reason":"owner sets alpha"}""")
+        val put = put("/weights/route-alpha", setWeightToken, """{"weight":3,"reason":"owner sets alpha","version":0}""")
         val list = get("/weights", readToken)
 
         assertThat(put.statusCode()).isEqualTo(204)
@@ -48,8 +48,8 @@ class WeightsRouteTest {
 
     @Test
     fun `answers 400 with the code weight-invalid for a weight of minus one and for a weight of one and a half`() {
-        val minusOne = put("/weights/route-minus", setWeightToken, """{"weight":-1,"reason":"r"}""")
-        val oneAndAHalf = put("/weights/route-half", setWeightToken, """{"weight":1.5,"reason":"r"}""")
+        val minusOne = put("/weights/route-minus", setWeightToken, """{"weight":-1,"reason":"r","version":0}""")
+        val oneAndAHalf = put("/weights/route-half", setWeightToken, """{"weight":1.5,"reason":"r","version":0}""")
 
         assertThat(minusOne.statusCode()).isEqualTo(400)
         assertThat(minusOne.body()).contains("\"code\":\"weight-invalid\"")
@@ -59,7 +59,7 @@ class WeightsRouteTest {
 
     @Test
     fun `answers 403 with the code forbidden when the token lacks the set-weight scope`() {
-        val response = put("/weights/route-forbidden", orderQueueToken, """{"weight":3,"reason":"r"}""")
+        val response = put("/weights/route-forbidden", orderQueueToken, """{"weight":3,"reason":"r","version":0}""")
 
         assertThat(response.statusCode()).isEqualTo(403)
         assertThat(response.body()).contains("\"code\":\"forbidden\"")
@@ -67,7 +67,7 @@ class WeightsRouteTest {
 
     @Test
     fun `answers 401 with the code unauthorized when the set-weight call has no token`() {
-        val response = put("/weights/route-anonymous", null, """{"weight":3,"reason":"r"}""")
+        val response = put("/weights/route-anonymous", null, """{"weight":3,"reason":"r","version":0}""")
 
         assertThat(response.statusCode()).isEqualTo(401)
         assertThat(response.body()).contains("\"code\":\"unauthorized\"")
