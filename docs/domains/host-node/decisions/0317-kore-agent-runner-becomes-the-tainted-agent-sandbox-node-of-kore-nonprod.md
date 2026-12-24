@@ -62,4 +62,5 @@ Facts on 2026-12-19:
   owner's own yes.
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](../../agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
   says that Agent Substrate runs each agent sandbox. The place of its
-  workers is open: the [Agent Runner Migration Plan](../../../../infra/plans/28-agent-runner-migration.md) decides it.
+  workers is open. No plan or record on main decides the node that the workers
+  run on yet.

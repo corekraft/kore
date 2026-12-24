@@ -17,7 +17,7 @@ exception, with its own conditions and limits. See
 
 The decision is
 [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
-The record [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md) replaces the runtime of that decision: Agent Substrate runs the agent sandboxes. The [Agent Runner Migration Plan](../../../infra/plans/28-agent-runner-migration.md) decides the node that their workers run on.
+The record [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md) replaces the runtime of that decision: Agent Substrate runs the agent sandboxes. No plan or record on main decides the node that the workers run on yet.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
@@ -60,8 +60,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Factory** spawns sessions through the API and moves its lanes into agent
   sandboxes one at a time.
 - **Host and node** has no agent sandbox node on main: the role that made
-  kore-agent-runner one is removed. The [Agent Runner Migration Plan](../../../infra/plans/28-agent-runner-migration.md)
-  decides the node that the workers run on.
+  kore-agent-runner one is removed. No plan or record on main decides the node
+  that the workers run on yet.
 - **Identity** owns the grants. Until the Grants service is delivered, the
   grants of the `factory` suborg are one interim list. Identity approves that
   list, and this domain reads it.
