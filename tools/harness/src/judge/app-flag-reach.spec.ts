@@ -77,6 +77,14 @@ describe("readAppFlags counts nothing off that reaches past the app's flag file"
     },
   );
 
+  it("refuses a nonprod turn-on in a flag file that the diff moved there from outside the nonprod flag files", async () => {
+    const moved = {
+      ...turnOn("undercurrent"),
+      previousPath: "infra/environments/prod/flags/undercurrent.json",
+    };
+    expect(await reading([moved])).toEqual(refusedFor(REFUSAL.diffHoldsMore));
+  });
+
   it("refuses a nonprod turn-on while the owner's stop stands, and gives the stop's reason", async () => {
     expect(await reading([turnOn("undercurrent")], async () => HELD)).toEqual(
       refusedFor(HELD),
