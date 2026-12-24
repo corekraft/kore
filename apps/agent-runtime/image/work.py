@@ -149,8 +149,8 @@ class Work:
         else:
             self.state, self.said = "working", {"state": "working"}
             self.started.add(number)
-        self.save()
-        remove(self.last)
+        after_the_effect(self.save)
+        after_the_effect(remove, self.last)
         return self.said
 
     def read(self, number):
@@ -186,7 +186,7 @@ class Work:
         ):
             self.state = "working"
             self.started.add(self.number)
-            self.save()
+            after_the_effect(self.save)
 
     def put_in_place(self):
         remove(self.last)
@@ -198,7 +198,7 @@ class Work:
         remove(self.staging)
         os.rename(self.folder, self.staging)
         self.restore()
-        remove(self.staging)
+        after_the_effect(remove, self.staging)
 
     def restore(self):
         if not os.path.lexists(self.folder) and os.path.lexists(self.last):
@@ -267,15 +267,23 @@ def unpack(archive, target):
         raise BadSource(REFUSED % ("%r: %s" % (member, failed.strerror))) from None
 
 
-def remove(folder):
-    def write_and_try_again(function, path, failure):
-        if not isinstance(failure, PermissionError) or function not in (os.unlink, os.rmdir):
-            raise failure
-        os.chmod(os.path.dirname(path), stat.S_IRWXU)
-        function(path)
+def after_the_effect(step, *arguments):
+    try:
+        step(*arguments)
+    except OSError as failed:
+        sys.stderr.write("The relay did the work of the call, but a later step failed: %s\n" % failed)
 
-    if os.path.lexists(folder):
-        shutil.rmtree(folder, onexc=write_and_try_again)
+
+def remove(folder):
+    if not os.path.lexists(folder):
+        return
+    if not os.path.islink(folder):
+        os.chmod(folder, stat.S_IRWXU)
+        for held, folders, _ in os.walk(folder):
+            for path in (os.path.join(held, name) for name in folders):
+                if not os.path.islink(path):
+                    os.chmod(path, stat.S_IRWXU)
+    shutil.rmtree(folder)
 
 
 def result(source, base, index):

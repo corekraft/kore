@@ -49,7 +49,7 @@ def say(sentence, run=subprocess.run):
         sent = hc(run, SEND_SECONDS, "send", "--json", TERMINAL, sentence, shown=2)
         if not said_started(sent) and not began_after(terminal(run), before):
             raise NotStarted("Claude Code did not start")
-    except HcFailed as failed:
+    except (HcFailed, OSError) as failed:
         raise NotStarted(failed) from None
 
 
