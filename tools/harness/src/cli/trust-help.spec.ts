@@ -6,15 +6,15 @@ import { runHelp } from "./review-commands.js";
 import { sendBackHelp } from "./judge-send-back-commands.js";
 
 const PRECHECK =
-  "With marker-known-authors on, only a verdict from a trusted account counts, a left-out verdict is printed, and the command refuses when no ownerLogin is set or a comment has no author; with it off, a verdict from any author counts.";
+  "With marker-known-authors on, only a verdict from a trusted account counts, a left-out verdict is printed, and the command refuses when no ownerLogin is set or the fetch carries no author or type field; with it off, a verdict from any author counts.";
 const QUEUE =
-  "With the local overlay's marker-known-authors flag on, a light pull request's failed verdict counts only from a trusted account; a left-out verdict is printed, and the command refuses when no ownerLogin is set or a comment has no author.";
+  "With the local overlay's marker-known-authors flag on, a light pull request's failed verdict counts only from a trusted account; a left-out verdict is printed, and the command refuses when no ownerLogin is set or the fetch carries no author or type field.";
 const SEND_BACK =
-  "With the local overlay's marker-known-authors flag on, an earlier send-back comment on the head counts only from a trusted account; a left-out send-back is printed, and the command refuses when no ownerLogin is set or a comment has no author.";
+  "With the local overlay's marker-known-authors flag on, an earlier send-back comment on the head counts only from a trusted account; a left-out send-back is printed, and the command refuses when no ownerLogin is set or the fetch carries no author or type field.";
 const REVIEW_RUN =
-  "With the local overlay's marker-known-authors and review-delta flags on, for a pull request given by number, an earlier verdict or send-back counts only from a trusted account; a left-out line is printed, and the command refuses when no ownerLogin is set or a comment has no author.";
+  "With the local overlay's marker-known-authors and review-delta flags on, for a pull request given by number, an earlier verdict or send-back counts only from a trusted account; a left-out line is printed, and the command refuses when no ownerLogin is set or the fetch carries no author or type field.";
 const SPAWN =
-  "For the judge role with --pr on a conflicting pull request, with the local overlay's marker-known-authors flag on, a send-back comment counts only from a trusted account; a left-out send-back is printed, and the command refuses when no ownerLogin is set or a comment has no author.";
+  "For the judge role with --pr on a conflicting pull request, with the local overlay's marker-known-authors flag on, a send-back comment counts only from a trusted account; a left-out send-back is printed, and the command refuses when no ownerLogin is set or the fetch carries no author or type field.";
 
 describe("the trust sentence of each changed command says what its code reads", () => {
   it("states the precheck's rule for a light pull request", () => {
