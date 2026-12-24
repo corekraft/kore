@@ -87,8 +87,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     [Restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md)
     for the store and the database, on kore-local and kore-nonprod only, until
     2027-01-31. Before that date, a backup with a restore drill exists, or a drill
-    shows that the setup Job makes both again from git. Before prod, one of the two
-    exists in each case.
+    shows that the setup Job and the golden build make the atespace, the access
+    policy, the actor template, the golden snapshots and their tags again from
+    git. The records of the actors do not come back; so the drill starts from a
+    cluster with no agent sandbox. Before prod, one of the two exists in each
+    case.
 
     This is an exception to
     [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md).
