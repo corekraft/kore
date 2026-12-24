@@ -59,10 +59,12 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    each labelled namespace. It admits the pods of the setup Job, with the label
    `app=substrate-setup` in `agent-runtime-substrate-setup`, only while the
    bootstrap list names that Job. The Job makes the atespace, the access policy
-   and the actor template, so it needs the API. `atenet-router` admits only the
-   pods of `agent-runtime`, in place of each source. `atenet-egress` admits only
-   the worker pods of `agent-sandbox-workers`, in place of those of each
-   namespace. A new policy limits where the egress gateway connects.
+   and the actor template, so it needs the API.
+
+   `atenet-router` admits only the pods of `agent-runtime`, in place of each
+   source. `atenet-egress` admits only the worker pods of
+   `agent-sandbox-workers`, in place of those of each namespace. A new policy
+   limits where the egress gateway connects.
 
    Kore installs no `ate-system-observability` of upstream, because each
    ingress rule of Kore names its sources. The metrics and health ports then
