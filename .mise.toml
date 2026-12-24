@@ -144,6 +144,15 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 [tasks.test-integration-platform-keycloak-flag-service-clients]
 description = "Run the config spec of the flag service clients in the platform Keycloak chart, rendered by helm alone: each Crossplane client orphans on delete and is never pruned, the chart's list of the four clients is the namedClients output, and a credential mode or role the chart does not map fails the render. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-flag-service-clients.spec.ts"
+
+[tasks.test-integration-platform-keycloak-crd-schema]
+description = "Run the schema spec of the platform Keycloak chart: with every client on, each provider object the chart renders has no spec field that its CRD schema in the pinned provider package lacks and no value outside an enum, and each managed object keeps the orphan rule. Helm only, no cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-crd-schema.spec.ts"
+
+[tasks.test-integration-platform-keycloak-agent-and-cli-clients]
+description = "Run the config specs of the agent clients and of the kore-cli client in the platform Keycloak chart, rendered by helm alone: each Client keeps the orphan rule and is never pruned by a sync, and the mappers of an agent client with an audience keep it too. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-agent-clients.spec.ts integration/config/platform-keycloak-cli-client.spec.ts"
+
 [tasks.test-integration-agent-runtime-operator-client]
 description = "Run the config spec of the agent-runtime-operator client in the platform Keycloak chart, rendered by helm alone: the flag is off in local and nonprod and in no other overlay, the client takes the client credentials grant with a 300-second token, the audience of agent-runtime and the suborg factory, the default scope basic only, no optional scope, and its secret written to agent-runtime-operator-oidc. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-operator-client.spec.ts integration/config/agent-runtime-operator-client-switch.spec.ts"

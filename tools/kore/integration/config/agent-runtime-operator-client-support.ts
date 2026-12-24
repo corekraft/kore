@@ -37,7 +37,7 @@ export interface Resource {
     annotations?: Record<string, string>;
   };
   spec: {
-    deletionPolicy?: string;
+    managementPolicies?: string[];
     writeConnectionSecretToRef?: { name: string };
     forProvider: Record<string, unknown>;
   };
