@@ -154,6 +154,14 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the owner notices route says that it answers no caller with the caller check off`() {
+        val route = file.path("paths").path("/api/v1/agent-sandboxes/owner-notices").path("get")
+        val text = route.path("responses").path("200").path("description").asString("")
+
+        assertTrue("With the caller check off, the route gives no caller an answer." in text, text)
+    }
+
+    @Test
     fun `the terminal route names the codes of the person`() {
         val terminal = file.path("paths").path("/api/v1/agent-sandboxes/{id}/terminal").path("get")
         val codes = mapOf(

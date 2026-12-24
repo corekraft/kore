@@ -7,6 +7,8 @@ import ch.qos.logback.classic.turbo.TurboFilter
 import ch.qos.logback.core.spi.FilterReply
 import com.nimbusds.jwt.JWTClaimsSet
 import dev.kore.agentruntime.access.PersonValues
+import dev.kore.agentruntime.config.AgentRuntimeConfiguration
+import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
@@ -203,6 +205,37 @@ class AgentSandboxPersonTest {
             assertFalse("caller=person call=" in output.all, output.all)
             assertFalse(PERSON in output.all, output.all)
         }
+
+    @Test
+    fun `with the caller check set up and off, the owner notices give no caller an answer`() =
+        withRealm(onlyFor = "nobody", person = person, cluster = cluster) {
+            sandbox()
+
+            with(token(), get("$SANDBOXES/owner-notices"))
+                .andExpect(status().isUnauthorized)
+                .andExpect(jsonPath("$.code").value("CALLER_UNKNOWN"))
+                .andExpect(jsonPath("$.sandboxes").doesNotExist())
+            with(personToken(), get("$SANDBOXES/owner-notices"))
+                .andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value("PERSON_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.sandboxes").doesNotExist())
+        }
+
+    @Test
+    fun `with no values for the caller check, the owner notices give no caller an answer`() {
+        val unset = AgentRuntimeConfiguration().callerResolver(FlagSource { _, _ -> true }, "", "", person)
+
+        withApi(callers = unset, cluster = cluster) {
+            sandbox()
+
+            listOf(token(), personToken()).forEach {
+                with(it, get("$SANDBOXES/owner-notices"))
+                    .andExpect(status().isUnauthorized)
+                    .andExpect(jsonPath("$.code").value("CALLER_UNKNOWN"))
+                    .andExpect(jsonPath("$.sandboxes").doesNotExist())
+            }
+        }
+    }
 
     @Test
     fun `the person opens a terminal of a marked agent sandbox, and a failed upgrade closes it`() =

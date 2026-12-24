@@ -1,8 +1,6 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
-import dev.kore.agentruntime.flags.CALLER_TOKENS
-import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.CommandResult
@@ -114,8 +112,6 @@ class AgentSandboxSignInTest {
 
     private val ownerNotices = "/api/v1/agent-sandboxes/owner-notices"
 
-    private val callerChecked = FlagSource { flag, _ -> flag == CALLER_TOKENS }
-
     private fun markedBy(holder: String) =
         SandboxRequest("factory", "a6", "agent-runtime", "trial", holder, false, signIn = true)
 
@@ -126,12 +122,7 @@ class AgentSandboxSignInTest {
     fun `a caller of another suborg gets the same owner notices with and without a marked sandbox of this one`() {
         val history = ServiceHistory()
 
-        withApi(
-            flags = callerChecked,
-            cluster = cluster(),
-            notices = history,
-            caller = Caller("reader", "other", emptySet()),
-        ) {
+        withApi(cluster = cluster(), notices = history, caller = Caller("reader", "other", emptySet())) {
             val asked = "$ownerNotices?suborg=factory"
             val none = textOf(asked)
 
@@ -148,7 +139,7 @@ class AgentSandboxSignInTest {
         val history = ServiceHistory()
 
         withApi(
-            flags = callerChecked,
+            flags = off,
             cluster = cluster(),
             archive = confirming,
             notices = history,
@@ -167,18 +158,6 @@ class AgentSandboxSignInTest {
                 answer.path("notices").values().map { it.path("sandboxId").asString() }.toSet(),
             )
             assertEquals(listOf("sbx-2"), answer.path("ended").values().map { it.path("id").asString() })
-        }
-    }
-
-    @Test
-    fun `with the caller check off, the owner notices hold only what the caller holds`() {
-        val history = ServiceHistory()
-
-        withApi(cluster = cluster(), notices = history, caller = Caller("reader", "factory", emptySet())) {
-            service.start(markedBy("session-9"))
-            history.tell("factory", "sbx-1", NoticeKind.SignOutFailed)
-
-            assertEquals("""{"suborg":"factory","sandboxes":[],"notices":[],"ended":[]}""", textOf(ownerNotices))
         }
     }
 
