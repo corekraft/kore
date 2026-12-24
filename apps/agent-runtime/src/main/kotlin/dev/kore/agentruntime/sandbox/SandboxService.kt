@@ -812,12 +812,12 @@ class SandboxService(
                 "marked one. Ask the owner of the service to repair it; the service log names the file."
         const val NO_MARK =
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
-                "not keep records through a restart; turn on the flag agent-runtime.substrate"
+                "not keep records through a restart; ask the owner of agent-runtime"
         const val NO_ARCHIVE_NOTE =
             "No archive adapter is set, so no transcript is kept, and an agent sandbox with no mark does not start."
         const val NO_UNMARKED =
-            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end. Start one with " +
-                "signIn true, or ask the owner of agent-runtime to set an archive adapter."
+            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end; ask the owner of " +
+                "agent-runtime to set an archive adapter."
         const val NO_COMMANDS =
             "blocked: this cluster runs no command in an agent sandbox; ask the owner of agent-runtime"
     }

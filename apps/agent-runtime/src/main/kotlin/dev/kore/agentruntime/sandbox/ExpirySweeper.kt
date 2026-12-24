@@ -25,8 +25,9 @@ class ExpirySweeper(
         val unconfirmed = records.mapNotNull { sweep(it, defects) }
         defects += service.takeDefects()
         defects.firstOrNull()?.let { first ->
-            defects.drop(1).forEach(first::addSuppressed)
-            throw first
+            val thrown = Trace(first)
+            defects.drop(1).forEach { thrown.addSuppressed(Trace(it)) }
+            throw thrown
         }
         return unconfirmed
     }

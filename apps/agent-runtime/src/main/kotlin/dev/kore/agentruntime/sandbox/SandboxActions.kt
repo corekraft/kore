@@ -31,6 +31,7 @@ internal fun isDefect(failed: RuntimeException): Boolean = when (failed) {
 internal class Trace(failed: Throwable) : RuntimeException(failed.javaClass.name, failed.cause?.let(::Trace)) {
     init {
         stackTrace = failed.stackTrace
+        failed.suppressed.forEach { addSuppressed(Trace(it)) }
     }
 }
 
