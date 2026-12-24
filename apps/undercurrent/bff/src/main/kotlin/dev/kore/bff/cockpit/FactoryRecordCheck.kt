@@ -3,9 +3,12 @@ package dev.kore.bff.cockpit
 import tools.jackson.databind.JsonNode
 
 object FactoryRecordCheck {
-    fun check(json: JsonNode): List<String> {
+    fun check(
+        json: JsonNode,
+        placesOnly: Boolean = false,
+    ): List<String> {
         if (json.toString().toByteArray(Charsets.UTF_8).size > MAX_BYTES) return listOf("")
-        return Walk(::hidesFactoryName)
+        return Walk(placesOnly, ::hidesFactoryName)
             .apply { record(json, "", factoryFields()) }
             .pointers
             .toList()

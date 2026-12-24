@@ -4,7 +4,7 @@
 
 ## Texts and links
 
-`text-rules.json` is the one list of rules for the texts and links of the cockpit records, and `text-examples.json` holds its examples. The harness applies the list, and `text-rules.spec.ts` of the harness tests it on the examples. A test here, `text-rules.test.mjs`, holds the slug patterns of the schemas equal to the list.
+`text-rules.json` is the one list of rules for the texts and links of the cockpit records, and `text-examples.json` holds its examples. The harness applies the list, and `text-rules.spec.ts` of the harness tests it on the examples. The ingest of the BFF applies the same list behind the flag `undercurrent.cockpit-text-check`, and `TextRulesTest` tests it on the same examples. A test here, `text-rules.test.mjs`, holds the slug patterns of the schemas equal to the list.
 
 The harness holds its own copy of the list, `tools/harness/src/cockpit/text-rules.json`, so that a build of the harness needs no other folder. A change of the list changes both files, and the tests hold them equal.
 

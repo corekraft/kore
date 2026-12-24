@@ -445,6 +445,15 @@ class FactoryRouteTest :
         }
 
         describe("FactoryRoute and the stricter text check") {
+            it("gives only the place of an unknown field, with the flag on") {
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val route = FactoryRoute(FactoryRecorder(), RateGate(), check)
+                val text = factoryText { put("colour", "red") }
+                val record = JsonMapper.builder().build().readTree(text)
+
+                route.post(record) shouldBe IngestResult.Invalid(listOf("/<unknown-field>"))
+            }
+
             val body =
                 JsonMapper.builder()
                     .build()
@@ -458,7 +467,8 @@ class FactoryRouteTest :
                 FactoryRoute(recorder, RateGate(), check).post(body) shouldBe IngestResult.Appended
 
                 recorder.posts.size shouldBe 1
-                lines.single() shouldEndWith "factory record, field release, count 1."
+                lines.single() shouldEndWith
+                    "factory record, field release, rule path-start, count 1."
             }
 
             it("refuses the record and answers how to fix it, with the flag on") {

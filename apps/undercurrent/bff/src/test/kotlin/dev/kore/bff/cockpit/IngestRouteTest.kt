@@ -6,6 +6,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldEndWith
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.File
 import tools.jackson.databind.JsonNode
@@ -139,7 +140,7 @@ class IngestRouteTest :
                 IngestRoute(appender, check).post(snapshot) shouldBe IngestResult.Appended
 
                 appender.posts shouldHaveSize 1
-                lines.single() shouldEndWith "snapshot, field services, count 1."
+                lines.single() shouldEndWith "snapshot, field services, rule path-start, count 1."
             }
 
             it(
@@ -156,6 +157,15 @@ class IngestRouteTest :
                 }
 
                 lines.shouldBeEmpty()
+            }
+
+            it("names no unknown field, with the flag on") {
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val snapshot = allWell().apply { put("colour", "red") }
+
+                val result = IngestRoute(RecordingAppender(), check).post(snapshot)
+
+                (result as IngestResult.Invalid).errors.single() shouldNotContain "colour"
             }
 
             it("refuses the snapshot and says how to fix it, with the flag on") {
