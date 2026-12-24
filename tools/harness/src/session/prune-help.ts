@@ -33,12 +33,12 @@ export const pruneHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the listing printed, or with --apply the pass ran, whatever the verdicts or refusals are, as long as some agent worktree was checked for a live hc terminal; when none could be, exit 1 instead",
+        "every other completed pass: the listing printed, or with --apply the pass ran, whatever the verdicts or refusals are",
     },
     {
       code: 1,
       meaning:
-        "the main checkout could not be found, git worktree list failed, or no agent worktree could be checked for a live hc terminal because hc could not be listed, so nothing was pruned; stderr names the hc failure and its fix",
+        "the main checkout could not be found, git worktree list failed, or the hc check was blind (hc could not be listed, or a live terminal's cwd could not be resolved) while at least one agent worktree needed it, so nothing was pruned; stderr names the hc failure and its fix",
     },
     {
       code: 2,

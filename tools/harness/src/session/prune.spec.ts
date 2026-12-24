@@ -229,7 +229,10 @@ describe("session prune refuses when no worktree could be checked for a live hc 
     verdict: "unchecked",
     reason: `${WORKTREE} cannot be checked for a live hc terminal: ${CANNOT_LIST}`,
   };
-  const REFUSAL = `No worktree could be checked for a live hc terminal, so nothing was pruned. ${UNCHECKED_WORKTREE.reason} Then rerun \`harness session prune\`.`;
+  const refusalWith = (rerun: string) =>
+    `No worktree could be checked for a live hc terminal, so nothing was pruned. ${UNCHECKED_WORKTREE.reason} Then rerun \`${rerun}\`.`;
+  const REFUSAL = refusalWith("harness session prune");
+  const APPLY_REFUSAL = refusalWith("harness session prune --apply");
 
   beforeEach(() => {
     vi.mocked(classifyWorktrees).mockResolvedValue([
@@ -248,7 +251,7 @@ describe("session prune refuses when no worktree could be checked for a live hc 
     expect(await prune({ json: false, deps, options: { apply: true } })).toBe(
       FAILED,
     );
-    expect(fail).toHaveBeenCalledWith(deps, false, FAILED, REFUSAL);
+    expect(fail).toHaveBeenCalledWith(deps, false, FAILED, APPLY_REFUSAL);
     const commands = run.mock.calls.map(([command, args]) =>
       [command, ...args].join(" "),
     );

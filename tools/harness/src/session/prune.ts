@@ -186,11 +186,12 @@ async function classifyAndPrint(
   );
   const blocked = verdicts.find(isUnchecked);
   if (blocked !== undefined) {
+    const rerun = apply ? rerunFor(operand) : pruneCommandFor(operand);
     return fail(
       deps,
       json,
       FAILED,
-      `No worktree could be checked for a live hc terminal, so nothing was pruned. ${blocked.reason} Then rerun \`${pruneCommandFor(operand)}\`.`,
+      `No worktree could be checked for a live hc terminal, so nothing was pruned. ${blocked.reason} Then rerun \`${rerun}\`.`,
     );
   }
   const where = { main, rerun: rerunFor(operand) };
