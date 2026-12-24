@@ -295,7 +295,7 @@ class WeightBoardTest {
     }
 
     @Test
-    fun `answers a repeat of a completed key as repeated when a new board reads the same store, as after a restart`() {
+    fun `answers a repeat of a completed key as repeated when a new board reads the same store`() {
         val entries = CopyOnWriteArrayList<WeightEntry>()
         val sharedStore = mock(WeightStore::class.java)
         given(sharedStore.entries()).willAnswer { entries.toList() }
@@ -305,8 +305,8 @@ class WeightBoardTest {
         }.`when`(sharedStore).append(anyEntry())
         WeightBoard(sharedStore, claims).setWeight("key-r", "alpha", 3, "x", 0)
 
-        val restarted = WeightBoard(sharedStore, claims)
-        val outcome = restarted.setWeight("key-r", "alpha", 3, "x", 0)
+        val secondBoard = WeightBoard(sharedStore, claims)
+        val outcome = secondBoard.setWeight("key-r", "alpha", 3, "x", 0)
 
         assertThat(outcome).isEqualTo(SetWeightOutcome.Repeated)
         assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-r", version = 0))
