@@ -1,6 +1,12 @@
 package dev.kore.lanes.weights
 
-data class ProductWeight(val product: String, val weight: Long, val share: Double, val realShare: Double)
+data class ProductWeight(
+    val product: String,
+    val weight: Long,
+    val share: Double,
+    val realShare: Double,
+    val version: Long,
+)
 
 sealed class SetWeightOutcome {
     object Written : SetWeightOutcome()
@@ -18,11 +24,6 @@ class WeightBoard(
     private val store: WeightStore,
     private val claims: OpenClaimCounter,
 ) {
-    @Synchronized
-    fun setWeight(product: String, weight: Long, reason: String) {
-        store.append(WeightEntry(product, weight, reason))
-    }
-
     @Synchronized
     fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long): SetWeightOutcome {
         val entries = store.entries()
@@ -45,6 +46,7 @@ class WeightBoard(
 
     fun listWeights(): List<ProductWeight> {
         val weights = store.currentWeights()
+        val versions = store.entries().filter { it.changed }.groupingBy { it.product }.eachCount()
         val openClaims = claims.openClaimsByProduct()
         val products = (weights.keys + openClaims.keys).sorted()
         val weightTotal = products.sumOf { weights[it] ?: 0L }
@@ -57,6 +59,7 @@ class WeightBoard(
                 weight = weight,
                 share = ratio(weight, weightTotal),
                 realShare = ratio(claimCount, claimTotal),
+                version = (versions[product] ?: 0).toLong(),
             )
         }
     }
