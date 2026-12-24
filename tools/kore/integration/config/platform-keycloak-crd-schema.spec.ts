@@ -17,7 +17,6 @@ const fixturePath =
   "tools/kore/integration/config/keycloak-provider-crds.jsonl";
 const pinPath = "infra/environments/common/values/keycloak-provider.yaml";
 const clientGroup = "openidclient.keycloak.m.crossplane.io";
-const managedGroups = [clientGroup, "openidgroup.keycloak.m.crossplane.io"];
 const orphanPolicies = ["Observe", "Create", "Update", "LateInitialize"];
 
 interface Schema {
@@ -188,15 +187,13 @@ function orphanProblems(object: ManagedObject): string[] {
   ];
 }
 
-const isManaged = (object: ManagedObject): boolean =>
-  managedGroups.some((apiGroup) =>
-    object.apiVersion.startsWith(`${apiGroup}/`),
-  );
+const keycloakGroup = /(^|\.)keycloak\.m\.crossplane\.io\//;
 
-const isProviderObject = (object: ManagedObject, fixture: Fixture): boolean =>
-  fixture.definitions.some((definition) =>
-    object.apiVersion.startsWith(`${definition.group}/`),
-  );
+const isProviderObject = (object: ManagedObject): boolean =>
+  keycloakGroup.test(object.apiVersion);
+
+const isManaged = (object: ManagedObject): boolean =>
+  isProviderObject(object) && object.kind !== "ClusterProviderConfig";
 
 const client = { apiVersion: `${clientGroup}/v1alpha1`, kind: "Client" };
 
@@ -204,14 +201,14 @@ test("the fixture names the package that the environment pins, so a pin change w
   assert.equal(
     (await loadFixture()).package,
     await pinnedPackage(),
-    `${fixturePath} must name the package that ${pinPath} pins. Regenerate it from that package.`,
+    `${fixturePath} must name the package that ${pinPath} pins. Regenerate it: mise exec -- crane export <pinned package> - | tar -x -C <empty dir> package.yaml, then keep one JSON line per CRD of the chart's kinds, after a line with the package.`,
   );
 });
 
 test("each provider object of the render with every client on has no unknown field and no value outside an enum", async () => {
   const fixture = await loadFixture();
   const objects = (await renderEveryClient()).filter((object) =>
-    isProviderObject(object, fixture),
+    isProviderObject(object),
   );
   assert.equal(
     objects.length,
