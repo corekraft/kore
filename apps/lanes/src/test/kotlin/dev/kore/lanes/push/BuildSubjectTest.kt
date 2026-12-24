@@ -117,13 +117,55 @@ class BuildSubjectTest {
     @Test
     fun `refuses the whole subject when a request key is longer than 60 characters, without echoing the key`() {
         val longKey = "k".repeat(61)
-        val refusal = refusedOf(listOf(request(longKey, Station.LIVE)))
+        val refusal = refusedOf(listOf(request(longKey, Station.LIVE, title = "Show the run age")))
 
         assertThat(refusal.code).isEqualTo("subject-refused")
         assertThat(refusal.message)
             .doesNotContain(longKey)
+            .contains("\"Show the run age\"")
             .contains("https://github.com/corekraft/kore/issues/8291")
             .contains("1 to 60 characters")
+    }
+
+    @Test
+    fun `refuses the whole subject when a request title holds a gho, ghu, ghs or ghr token, and builds no subject`() {
+        for (prefix in listOf("gho_", "ghu_", "ghs_", "ghr_")) {
+            val token = prefix + "0123456789abcdefABCDwxyz"
+            val outcome = buildSubject("undercurrent", listOf(request("14", Station.LIVE, title = "Fix $token")), now)
+
+            assertThat(outcome).describedAs(prefix).isInstanceOf(SubjectBuild.Refused::class.java)
+            assertThat((outcome as SubjectBuild.Refused).message).describedAs(prefix).doesNotContain(token)
+        }
+    }
+
+    @Test
+    fun `refuses a title that holds a ghs token with an invalid link, without echoing the title or the token`() {
+        val token = listOf("ghs", "0123456789abcdefABCDwxyz").joinToString("_")
+        val title = "Fix $token"
+        val refusal = refusedOf(listOf(request("15", Station.LIVE, title = title, link = "https://example.com/issues/8")))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message)
+            .contains("`15`")
+            .doesNotContain(title)
+            .doesNotContain(token)
+    }
+
+    @Test
+    fun `refuses the whole subject when a request title holds an AWS key id or a JSON web token`() {
+        val keyId = listOf("AKIA", "IOSFODNN7EXAMPLE").joinToString("")
+        val jwt =
+            listOf(
+                listOf("ey", "JhbGciOiJIUzI1NiJ9"),
+                listOf("ey", "JzdWIiOiIxMjM0In0"),
+                listOf("abcdefghij", "0123456789"),
+            ).joinToString(".") { it.joinToString("") }
+
+        for (secret in listOf(keyId, jwt)) {
+            val refusal = refusedOf(listOf(request("16", Station.LIVE, title = "Paste $secret here")))
+
+            assertThat(refusal.message).describedAs(secret).doesNotContain(secret)
+        }
     }
 
     @Test
