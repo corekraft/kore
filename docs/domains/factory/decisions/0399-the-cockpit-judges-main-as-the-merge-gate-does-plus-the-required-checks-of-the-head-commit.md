@@ -23,18 +23,22 @@ The reading of the merge gate alone does not show that main passed. For the gate
 
 The cockpit judges main as the merge gate does, and it also reads the required checks of the head commit.
 
-1. **One reading of red push runs.** The cockpit uses `readMainRed`, the reading of the merge gate. It adds no second rule for a push run.
+1. **One reading of red push runs.** The cockpit uses `readMainRed`, the reading of the merge gate. No other rule makes main red from a push run.
 2. **The required checks.** The cockpit reads the check names from the rules of main on GitHub. It reads the check runs with those names on the head commit of main.
-3. **Red.** The merge gate holds a run, or a required check of the head commit failed. A rerun that still runs is a run that the gate holds.
-4. **Unknown.** No condition of item 3 applies. The cockpit cannot read the gate, the rules of main or a required check. Or the rules name no required check. Or a required check is missing, has no verdict or still runs. Item 6 also applies.
-5. **Green.** The gate holds no run, and each required check of the head commit passed. An unknown state is never green.
-6. **The push workflow of the same name.** A required check stays unknown while that workflow runs on the head commit. It also stays unknown when that push run ended without success. Such a run may not have posted its checks. The release workflow posts a check with the name `integration` too. So one passed check of that name does not show that the integration workflow passed.
+3. **Red.** The merge gate holds a run. Or a required check of the head commit failed, timed out, was cancelled, did not start or needs an action. The gate also holds a rerun of the check workflow that still runs.
+4. **Unknown.** No condition of item 3 applies, and item 6 or one of these applies.
+   - The cockpit cannot read the gate, the rules, the push runs or a check.
+   - The rules name no required check.
+   - A required check is missing, still runs or is stale.
+   - Each run of a required check has the conclusion skipped or neutral.
+5. **Green.** No condition of item 3, 4 or 6 applies. Each required check of the head commit passed. An unknown state is never green.
+6. **The push workflow of the same name.** A passed check does not count while a push workflow of its name runs on the head commit. It also does not count when a push run of that workflow ended without success. Such a run may not have posted its checks. The release workflow posts a check with the name `integration` too. So one passed check of that name does not show that the integration workflow passed.
 7. **A skipped check run.** A skipped or neutral check run does not count against a passed run of the same name.
-8. **The cause.** When the state is unknown, `harness cockpit factory-publish` prints each cause on stderr, with a next step.
+8. **The cause.** When the state is unknown, `harness cockpit factory-publish` prints the causes on stderr, each with a next step.
 
 ## Consequences
 
 - A failed full run alone does not turn the line red, because the gate does not hold main red for it. The link to the run stays in the record.
-- The line shows unknown while the checks of a new head commit run. In that time the gate can let a merge through.
+- The line does not show green while the checks of a new head commit run. In that time the gate can let a merge through.
 - One reading of the state adds five calls to the GitHub REST API beside the calls of the gate. A new required check adds one call.
-- Item 6 works while a workflow has the same name as the required check that it posts. A change of such a workflow name needs a change of this rule.
+- Item 6 covers only a required check that has a push workflow with the same name. The check `scan` has none. A change of such a workflow name needs a change of this rule.
