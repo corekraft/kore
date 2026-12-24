@@ -9,7 +9,6 @@ import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
   carryOf,
   challengedHeads,
-  ignoredVerdictLine,
   JudgeError,
   loopSelfChangeOn,
   readChangeCommits,
@@ -126,10 +125,6 @@ export async function guardSelfChange(
     runner: context.deps.runner,
     repo,
   });
-  const left = ignoredVerdictLine(view.comments, trust, pr);
-  if (left !== undefined) {
-    context.deps.stderr(`${left}\n`);
-  }
   return withItem(
     report,
     selfChangeCheck(view, reviewers, parseWriterMarker, commits, {
