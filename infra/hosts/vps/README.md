@@ -112,8 +112,13 @@ each VM's QEMU process into its own scope, `kore-vm-<name>.scope` in
 in `incus.service` until the next tick. The
 firewall drops forwarded traffic between the bridges, except from the agent
 runner to `kore-nonprod` and to TCP 5000 on `kore-prod`, the registry. In the
-agent runner, `fstrim.timer` gives freed blocks back to the thin pool, and
-`kore-worktree-prune.timer` runs `harness session prune --apply` every 6 hours.
+agent runner, drop-ins on `fstrim.timer` and `fstrim.service` give freed blocks back to the thin pool
+every four hours, at 00, 04, 08, 12, 16 and 20 UTC, with no random delay and no catch-up run at boot. The
+service drop-in trims the root filesystem only, at nice 19 and idle I/O priority. The drop-ins and their tasks run only while the flag
+`agent-runner-fstrim-four-hours` is on in `infra/environments/prod/environment.yaml`. It is off
+until owner-main's live run, and the overlay turns it on only after that run. With the flag
+off, the role removes both drop-ins and restarts the timer, so the stock weekly schedule and the stock service return. The prod and nonprod VMs keep the weekly timer. `kore-worktree-prune.timer`
+runs `harness session prune --apply` every 6 hours.
 The agent runner sets `agents_loop_host: false`, so the delivery loop's timers
 (triage, decision schedule, ledger copy, delivery, scorecard) stay on
 `kore-agents`. The `hc` role installs hc for `debian` on the host, the two
@@ -231,13 +236,13 @@ changed. A run with the flag off changes nothing here.
 
 ### Upgrading k3s
 
-The window is checked only while the overlay's `k3s-upgrade-window` flag is on, and
-the flag is off until a check-mode run on kore-vps is recorded. With the flag off a run is today's run: it neither reads the window nor
-refuses a pin change.
+The window is checked only while `k3s_upgrade_window` is true in the VM play of `epyc.yaml`.
+That play sets it false, so the overlay's `k3s-upgrade-window` flag does not reach it, and
+no run of that play reads the window nor refuses a pin change.
 
-With the flag on, a run that changes the `k3s_version` pin upgrades k3s only inside
+With `k3s_upgrade_window` true, a run that changes the `k3s_version` pin upgrades k3s only inside
 the maintenance window, a weekday and an hour in UTC that recur every week. The window was
-every Sunday at 03:00 UTC, as [the owner's decision on the maintenance window](https://github.com/corekraft/kore/issues/2594) recorded. It was the `k3s_maintenance_window` of the kore-vps entry, which was removed with the kore-vps target. No inventory names the window now, so with the flag on every run stops before any host change until a window is set again. A k3s that is installed but
+every Sunday at 03:00 UTC, as [the owner's decision on the maintenance window](https://github.com/corekraft/kore/issues/2594) recorded. It was the `k3s_maintenance_window` of the kore-vps entry, which was removed with the kore-vps target. The window now sits in the VM play of `epyc.yaml`, for kore-prod and kore-nonprod, marked `confirmed: true`, as the owner answered. Their `k3s_upgrade_window` stays false, so no run reads the window yet. A k3s that is installed but
 prints a version the role cannot read (`vX.Y.Z+k3sN`) stops the run before any host
 change, and says what to check, rather than skipping the window. Outside the window the run
 stops before it changes the host, and names the window and the override. A run
