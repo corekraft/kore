@@ -125,6 +125,10 @@
             "message": "import from the help barrel (help/index.js), not one of its files"
           },
           {
+            "group": ["**/holding/**", "!**/holding/index.js"],
+            "message": "import from the holding barrel (holding/index.js), not one of its files"
+          },
+          {
             "group": ["**/hook/**", "!**/hook/index.js"],
             "message": "import from the hook barrel (hook/index.js), not one of its files"
           },
@@ -320,6 +324,10 @@
               {
                 "group": ["**/help/**", "!**/help/index.js"],
                 "message": "import from the help barrel (help/index.js), not one of its files"
+              },
+              {
+                "group": ["**/holding/**", "!**/holding/index.js"],
+                "message": "import from the holding barrel (holding/index.js), not one of its files"
               },
               {
                 "group": ["**/hook/**", "!**/hook/index.js"],
