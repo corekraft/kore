@@ -83,5 +83,5 @@ of them still reaches each agent sandbox. See
   no suborg.
 - No real person can use the right before the public client `kore-terminal` is on.
   It is on main and off in every environment
-  ([decision](../../identity/decisions/0386-the-kore-terminal-client-is-a-separate-public-client-that-gives-a-person-a-token-for-agent-runtime.md)).
+  ([The kore-terminal client is a separate public client that gives a person a token for agent-runtime](../../identity/decisions/0386-the-kore-terminal-client-is-a-separate-public-client-that-gives-a-person-a-token-for-agent-runtime.md)).
   To turn it on is a separate request to owner-main.

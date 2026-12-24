@@ -49,7 +49,7 @@ class PersonRefusalAudit(private val callers: CallerResolver) : OncePerRequestFi
             .onFailure {
                 log.warn(
                     "The audit line of a refused call of the person is not written: {}. " +
-                        "Check the log setup of agent-runtime: set the logger dev.kore.agentruntime.audit to INFO.",
+                        "Check the log appenders of agent-runtime.",
                     it.javaClass.simpleName,
                 )
             }
