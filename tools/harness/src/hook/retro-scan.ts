@@ -9,7 +9,9 @@ import {
   type GuardCounts,
   type Outcome,
 } from "./retro-session.js";
-import type { Transcript } from "./retro-transcript.js";
+import { readSessions, type SessionSource } from "./retro-scan-sessions.js";
+
+export type { SessionSource };
 
 export {
   extendSpan,
@@ -20,13 +22,6 @@ export {
 export interface SessionText {
   id: string;
   text: string;
-}
-
-export interface SessionSource {
-  id: string;
-  first: string | null;
-  last: string | null;
-  read(): Promise<Transcript>;
 }
 
 export interface ScanOptions {
@@ -286,23 +281,19 @@ export async function scan(
     .sort((a, b) => (a.first ?? "").localeCompare(b.first ?? ""));
   const tally = new Tally(audit, knownSkills, roles);
   tally.addFigures(ledgerAudits);
-  let skippedLines = 0;
-  for (const source of included) {
-    const session = await source.read();
-    skippedLines += session.skipped;
-    tally.add(
-      source.id,
-      new SessionAnalysis(session, { launchPromptExclusion }),
-    );
-  }
-  const firsts = included.flatMap((item) => item.first ?? []).sort();
-  const lasts = included.flatMap((item) => item.last ?? []).sort();
+  const { counted, skippedLines } = await readSessions(
+    included,
+    (id, session) =>
+      tally.add(id, new SessionAnalysis(session, { launchPromptExclusion })),
+  );
+  const firsts = counted.flatMap((item) => item.first ?? []).sort();
+  const lasts = counted.flatMap((item) => item.last ?? []).sort();
   return {
     sessions: {
-      count: included.length,
+      count: counted.length,
       first: firsts[0] ?? null,
       last: lasts.at(-1) ?? null,
-      list: included.map(({ id, first, last }) => ({ id, first, last })),
+      list: counted.map(({ id, first, last }) => ({ id, first, last })),
     },
     skippedLines,
     guards: tally.sortedGuards(),

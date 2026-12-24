@@ -7,7 +7,7 @@ const KOTLIN = new URL('../bff/src/main/kotlin/dev/kore/bff/cockpit/FactoryRedac
 const source = readFileSync(KOTLIN, 'utf8');
 
 test('the workflow check refuses the same owner names as the factory route', () => {
-  const list = source.match(/private val ownerNames = listOf\(([^)]*)\)/);
+  const list = source.match(/(?:private|internal) val ownerNames = listOf\(([^)]*)\)/);
   assert.ok(list, 'FactoryRedaction.kt declares no ownerNames list that this test can read');
   assert.deepEqual(OWNER_NAMES, [...list[1].matchAll(/"([^"]*)"/g)].map((name) => name[1]));
 });
