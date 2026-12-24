@@ -1135,6 +1135,11 @@
         "applies": ["local"]
       },
       {
+        "name": "evidence-no-test-fails",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "proof-run-gate",
         "kind": "harness",
         "applies": ["local"],
