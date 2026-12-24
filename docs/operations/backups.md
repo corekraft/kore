@@ -106,6 +106,8 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   On the R2 target, which has no write-only key, the box holds an Object Read &
   Write key limited to `kore-backups`, and the 13-day lock of `kore-backups` is
   what refuses a delete or an overwrite ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
+  A person withdraws the vps key and makes no new one, before a person makes the
+  kore-prod key. The order is in [The backup write key is a recorded exception to secrets living only in the store](../domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 - **Retention and prune (built, dark).** The newest 14 daily backups per database
   are kept. Where the target cannot enforce that itself, `kore backup prune
 --environment vps` removes the rest as the controller: it lists with the read
@@ -113,7 +115,7 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   delete credential, each backup's manifest first. It refuses in a job or a pod,
   and while `database-backups` is off. `kore backup policy --environment vps`
   prints the box's write-only policy: `s3:PutObject` alone, with an explicit deny
-  on every delete and retention right. The vps R2 bucket, `kore-backups`, expires
+  on every delete and retention right. The R2 bucket, `kore-backups`, expires
   every object at 14 days by itself, so it needs no prune credential, and R2
   cannot apply that S3 policy. On an R2 target, `kore backup policy --environment vps`
   prints the bucket lock instead: the Object Read & Write key limited to the one
