@@ -14,6 +14,15 @@ This record adds one rule to the decision
 which has the number 0360. The ticket is
 [feat(agent-runtime): a marked agent sandbox gets its work by ticket number only](https://github.com/corekraft/kore/issues/8519).
 
+This record also changes one rule of
+[agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
+That record says that the relay in the agent sandbox only forwards to the `hc`
+server. Now the relay also checks the state and the screen before it types, and
+it refuses when they do not show an empty input line. The reason is that `hc`
+alone does not show this, as the Context says. The check runs in the relay,
+because the relay is next to `hc`. So little time passes between the check and
+the sentence.
+
 ## Context
 
 The relay gives Claude Code its work as one fixed sentence in the terminal that
@@ -50,11 +59,18 @@ The check is bound to Claude Code 2.1.357 and `hc` 0.1.23, the versions of the
 screen probe. A pin of another version of either one needs the screens probed
 again.
 
+A test of the agent sandbox image fails when a pin differs from these versions.
+The writer who changes a pin probes the screens again, and then changes the
+version in the test.
+
 ## Consequences
 
-- A new release can change its screen. The relay then types nothing until a
-  writer probes the screens again. The tests read stored screens, so they stay
-  green.
+- A new release can change its screen. The tests of the screen check read
+  stored screens, so they do not see the change. The version test fails on each
+  new pin.
+- The version test reads the two pins. It does not read the versions that run.
+  Another Claude Code that a person installs in an agent sandbox gets no refusal
+  for its version. The screen check still refuses a screen that it does not know.
 - A grey suggestion in the input line reads as text, so the relay refuses.
 - A person can press a key between the check and the sentence. This window is
   small, but it is not zero.
