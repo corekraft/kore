@@ -7,9 +7,12 @@ import re
 import stat
 import tempfile
 import threading
+import traceback
 import unittest
 import unittest.mock
 import urllib.parse
+import urllib.request
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import install_claude
@@ -159,6 +162,35 @@ class InstallClaudeTest(unittest.TestCase):
 
         self.assertIn("Cannot write " + self.target, str(refused.exception))
         self.assertNotIn("egress", str(refused.exception))
+
+    def printed(self, environment, releases):
+        with tempfile.TemporaryDirectory(dir=self.directory.name) as home, io.StringIO() as output:
+            with (
+                unittest.mock.patch.dict(os.environ, {"HOME": home, **environment}, clear=True),
+                unittest.mock.patch.object(urllib.request, "_opener", None),
+                unittest.mock.patch.object(install_claude.json, "load", return_value=self.pin),
+                contextlib.redirect_stdout(output),
+                contextlib.redirect_stderr(output),
+            ):
+                try:
+                    install_claude.main(releases)
+                except SystemExit as ended:
+                    print("exit", ended.code)
+                except Exception:
+                    traceback.print_exc()
+            return output.getvalue().replace(home, "~")
+
+    def test_connects_directly_and_reads_no_proxy_setting(self):
+        made_up = uuid.uuid4().hex
+        for value in ("http:/user:%s@proxy.invalid" % made_up, "http://user:%s" % made_up):
+            proxies = dict.fromkeys(("http_proxy", "https_proxy", "all_proxy"), value)
+            for releases, outcome in ((self.base, "is at"), ("https://127.0.0.1:1", "Connection refused")):
+                with self.subTest(value=value.replace(made_up, "made-up"), releases=releases):
+                    said = self.printed(proxies, releases)
+
+                    self.assertNotIn(made_up, said)
+                    self.assertIn(outcome, said)
+                    self.assertEqual(self.printed({}, releases), said)
 
     def test_git_holds_an_exact_version_and_checksum_and_the_download_host_is_permitted(self):
         with open(os.path.join(HERE, "claude-release.json")) as file:
