@@ -53,6 +53,6 @@ This decision takes the attempt number over an expiry, for three reasons:
   the same attempt gets the code attempt-stale.
 - Lanes keeps the record of attempts in memory, one entry for each sandbox id.
   The record is lost when the process restarts, and it grows with the number of
-  sandbox ids. A restart of the process erases the record.
+  sandbox ids.
   [feat(lanes): the admissions survive a restart of Lanes](https://github.com/corekraft/kore/issues/8368)
   persists the attempts with the admissions, so the record survives a restart.

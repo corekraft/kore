@@ -41,6 +41,7 @@ class AdmissionLedger(
     private val waiting = LinkedHashMap<String, Shape>()
     private val lastGrants = HashMap<String, Instant>()
     private val latestAttempts = HashMap<String, Int>()
+    private val refusedAttempts = HashMap<String, Int>()
     private var grants = 0L
 
     @Synchronized
@@ -64,6 +65,7 @@ class AdmissionLedger(
             waiting[sandboxId] = shape
         } else if (held != shape) {
             val heldAttempt = checkNotNull(latest)
+            refusedAttempts[sandboxId] = maxOf(attempt, refusedAttempts[sandboxId] ?: attempt)
             throw ShapeConflict(
                 "Sandbox `$sandboxId` is held with product `${held.product}`, lane `${held.lane}`, " +
                     "${held.cpuMillis} millicpu, ${held.memoryMiB} MiB and services ${held.services}. " +
@@ -80,7 +82,8 @@ class AdmissionLedger(
     fun release(sandboxId: String, attempt: Int) {
         val latest = latestAttempts[sandboxId]
         if (latest != null && attempt < latest) return
-        latestAttempts[sandboxId] = attempt
+        val refused = refusedAttempts.remove(sandboxId) ?: attempt
+        latestAttempts[sandboxId] = maxOf(attempt, refused)
         running.remove(sandboxId)
         waiting.remove(sandboxId)
         startWaiters()
