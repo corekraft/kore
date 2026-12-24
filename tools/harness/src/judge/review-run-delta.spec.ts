@@ -50,6 +50,8 @@ function ports() {
     read: vi.fn<ReviewPorts["read"]>(),
     close: vi.fn<ReviewPorts["close"]>(),
     record: vi.fn<ReviewPorts["record"]>(),
+    runLine: vi.fn<ReviewPorts["runLine"]>(),
+    bundleSound: vi.fn<ReviewPorts["bundleSound"]>(),
   };
 }
 
@@ -60,6 +62,8 @@ beforeEach(() => {
   io.wait.mockResolvedValue({ outcome: "done" });
   io.read.mockResolvedValue("PANE");
   io.deltaOn.mockResolvedValue(false);
+  io.runLine.mockResolvedValue(NOW_LINE);
+  io.bundleSound.mockResolvedValue(true);
   vi.mocked(earlierReview).mockReturnValue(undefined);
   vi.mocked(readVerdict).mockReturnValue([]);
   vi.mocked(postReview).mockResolvedValue({
@@ -73,10 +77,15 @@ beforeEach(() => {
   });
 });
 
+const EARLIER_FULL = "bbbbbbbb33333333bbbbbbbb33333333bbbbbbbb";
+const BUNDLE = "cccccccc44444444cccccccc44444444cccccccc";
+const EARLIER_LINE = { branch: "fix-x", head: EARLIER_FULL, bundle: BUNDLE };
+const NOW_LINE = `review-run: worktree fix-x at ${HEAD_A}, bundle ${BUNDLE}`;
 const EARLIER: EarlierReview = {
   head: "bbbbbbbb",
   findings: ["a.ts:1 | rule | wrong | fix", "b.ts:2 | rule | bad | fix"],
   sendBack: "the body has no declaration",
+  line: EARLIER_LINE,
 };
 
 describe("ReviewRun with review-delta on gives a re-review the last verdict and only the change since it", () => {
@@ -122,6 +131,7 @@ describe("ReviewRun with review-delta on gives a re-review the last verdict and 
       head: "bbbbbbbb",
       findings: [],
       sendBack: undefined,
+      line: EARLIER_LINE,
     });
     await new ReviewRun(io).run(42, WHO);
     const brief = io.spawn.mock.calls[0]?.[1] ?? "";
@@ -170,6 +180,54 @@ describe("ReviewRun labels a delta review and reads its earlier verdict from the
   });
 });
 
+describe("ReviewRun reads the whole difference against main when the earlier verdict fails the gate's bundle check", () => {
+  beforeEach(() => {
+    io.view.mockResolvedValue(view(HEAD_A));
+    io.deltaOn.mockResolvedValue(true);
+  });
+
+  it("gives the full review, with no re-review brief, when the earlier verdict has no review-run line", async () => {
+    vi.mocked(earlierReview).mockReturnValue({ ...EARLIER, line: undefined });
+    await new ReviewRun(io).run(42, WHO);
+    expect(io.spawn.mock.calls[0]?.[1]).toBe(reviewerBrief(42, HEAD_A));
+    expect(io.record).toHaveBeenNthCalledWith(1, 42, "started:aaaaaaaa");
+  });
+
+  it("gives the full review when the earlier line's bundle is not the harness of the merge base", async () => {
+    vi.mocked(earlierReview).mockReturnValue(EARLIER);
+    io.bundleSound.mockResolvedValue(false);
+    await new ReviewRun(io).run(42, WHO);
+    expect(io.bundleSound).toHaveBeenCalledWith(BUNDLE, EARLIER_FULL);
+    expect(io.spawn.mock.calls[0]?.[1]).toBe(reviewerBrief(42, HEAD_A));
+  });
+
+  it("gives the full review when the earlier line names another head than the earlier verdict", async () => {
+    vi.mocked(earlierReview).mockReturnValue({
+      ...EARLIER,
+      line: { ...EARLIER_LINE, head: HEAD_A },
+    });
+    await new ReviewRun(io).run(42, WHO);
+    expect(io.bundleSound).not.toHaveBeenCalled();
+    expect(io.spawn.mock.calls[0]?.[1]).toBe(reviewerBrief(42, HEAD_A));
+  });
+
+  it("keeps the re-review brief when the earlier line names its head and its bundle is the merge base's harness", async () => {
+    vi.mocked(earlierReview).mockReturnValue(EARLIER);
+    await new ReviewRun(io).run(42, WHO);
+    expect(io.spawn.mock.calls[0]?.[1]).toMatch(/This is a re-review/);
+  });
+
+  it("posts the verdict with the review-run line of this worktree", async () => {
+    io.view.mockResolvedValue(view(HEAD_A));
+    await new ReviewRun(io).run(42, WHO);
+    expect(postReview).toHaveBeenCalledWith(
+      expect.objectContaining({ runLine: NOW_LINE }),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+});
+
 describe("ReviewRun with review-delta off gives today's brief whatever the comments say", () => {
   it("never reads the comments for an earlier verdict, and labels the start as a full review", async () => {
     io.view.mockResolvedValue(view(HEAD_A));
@@ -177,6 +235,7 @@ describe("ReviewRun with review-delta off gives today's brief whatever the comme
       head: "bbbbbbbb",
       findings: ["a.ts:1 | rule | wrong | fix"],
       sendBack: "reason",
+      line: undefined,
     });
     await new ReviewRun(io).run(42, WHO);
     expect(io.spawn.mock.calls[0]?.[1]).toBe(reviewerBrief(42, HEAD_A));

@@ -1,5 +1,6 @@
 import { withoutSender } from "../sender/index.js";
 import type { PrView } from "./checks.js";
+import { reviewRunLineOf, type ReviewRunLine } from "./review-run-line.js";
 import { NAMED_HEAD, VERDICT_LINE } from "./review-verdict.js";
 import { sendBackReason } from "./send-back.js";
 
@@ -7,6 +8,7 @@ export interface EarlierReview {
   head: string;
   findings: string[];
   sendBack: string | undefined;
+  line: ReviewRunLine | undefined;
 }
 
 function findingsAfter(text: string, line: RegExpExecArray): string[] {
@@ -33,6 +35,7 @@ export function earlierReview(view: PrView): EarlierReview | undefined {
       head,
       findings: findingsAfter(text, line),
       sendBack: bodies.map(sendBackReason).find((r) => r !== undefined),
+      line: reviewRunLineOf(text),
     };
   }
   return undefined;

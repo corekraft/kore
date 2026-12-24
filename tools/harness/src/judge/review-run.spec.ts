@@ -60,8 +60,12 @@ function ports() {
     read: vi.fn<ReviewPorts["read"]>(),
     close: vi.fn<ReviewPorts["close"]>(),
     record: vi.fn<ReviewPorts["record"]>(),
+    runLine: vi.fn<ReviewPorts["runLine"]>(),
+    bundleSound: vi.fn<ReviewPorts["bundleSound"]>(),
   };
 }
+
+const RUN_LINE = `review-run: worktree fix-x at ${HEAD_A}, bundle ${"c".repeat(40)}`;
 
 let io: ReturnType<typeof ports>;
 beforeEach(() => {
@@ -71,6 +75,7 @@ beforeEach(() => {
   io.read.mockResolvedValue("PANE");
   io.deltaOn.mockResolvedValue(false);
   io.reviewers.mockResolvedValue(undefined);
+  io.runLine.mockResolvedValue(RUN_LINE);
   vi.mocked(earlierReview).mockReturnValue(undefined);
   vi.mocked(readVerdict).mockReturnValue([]);
   vi.mocked(ruleLabels).mockReturnValue([]);
@@ -89,7 +94,7 @@ describe("ReviewRun reviews one PR head and posts the verdict for it", () => {
     expect(io.read).toHaveBeenCalledWith("pr42-reviewer");
     expect(io.close).toHaveBeenCalledWith("pr42-reviewer");
     expect(postReview).toHaveBeenCalledExactlyOnceWith(
-      { pr: 42, findings: [], dryRun: false, sender: WHO },
+      { pr: 42, findings: [], dryRun: false, sender: WHO, runLine: RUN_LINE },
       view(HEAD_A),
       expect.any(Function),
     );

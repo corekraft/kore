@@ -51,6 +51,20 @@ describe("earlierReview finds the last verdict on another head", () => {
     });
   });
 
+  it("reads the review-run line of that verdict, and no line for a verdict posted before the line", () => {
+    const full = "aaaaaaaa55555555aaaaaaaa55555555aaaaaaaa";
+    const bundle = "dddddddd66666666dddddddd66666666dddddddd";
+    const withLine = earlierReview(
+      view(
+        `${verdict("aaaaaaaa")}\nreview-run: worktree fix-x at ${full}, bundle ${bundle}`,
+      ),
+    );
+    const without = earlierReview(view(verdict("aaaaaaaa")));
+
+    expect(withLine?.line).toEqual({ branch: "fix-x", head: full, bundle });
+    expect(without?.line).toBeUndefined();
+  });
+
   it("reads a clean verdict as no findings", () => {
     expect(
       earlierReview(view("principles-review: No violations. (head aaaaaaaa)")),
