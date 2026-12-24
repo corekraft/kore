@@ -31,6 +31,8 @@ interface Fake {
   main?: string;
   mainError?: string;
   mainSilent?: boolean;
+  lastActivityAt?: string;
+  staleMs?: number;
 }
 
 const answer = (stdout: string, stderr?: string) => ({
@@ -42,7 +44,9 @@ const answer = (stdout: string, stderr?: string) => ({
 function posting(fake: Fake = {}) {
   vi.mocked(checkedLaneRecordOf).mockResolvedValue({
     ok: true,
-    record: RECORD as never,
+    record: (fake.lastActivityAt === undefined
+      ? RECORD
+      : { ...RECORD, lastActivityAt: fake.lastActivityAt }) as never,
   });
   const { flagFile = flags(true), main = flags(true) } = fake;
   const files = new Map(fake.last === undefined ? [] : [[STAMP, fake.last]]);
@@ -81,6 +85,7 @@ function posting(fake: Fake = {}) {
     env: { HOME: "/host" },
     root: "/repo",
     dryRun: fake.dryRun ?? false,
+    staleMs: fake.staleMs,
   } as unknown as LanePublishInput;
   const dispatches = () =>
     run.mock.calls.filter(([, args]) => args[0] === "workflow");
@@ -163,14 +168,40 @@ describe("the flag that gates the lane post", () => {
   });
 });
 
-describe("a lane post that is refused", () => {
-  it("refuses a second post within 10 minutes", async () => {
-    const lane = posting({ last: "2026-03-04T09:51:00.000Z" });
+describe("a lane row whose last activity is old", () => {
+  it("refuses a row whose last activity is 30 minutes old", async () => {
+    const lane = posting({
+      lastActivityAt: "2026-03-04T09:30:00.000Z",
+      staleMs: 1_800_000,
+    });
 
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        "The last lane post was at 2026-03-04T09:51:00.000Z. A lane posts at most once in 10 minutes. Run the command again after 2026-03-04T10:01:00.000Z.\n",
+        "Nothing is dispatched: the last activity of the lane, 2026-03-04T09:30:00.000Z, is 30 minutes old or older, so the post is withheld and the screen marks the row silent. If the lane is active, update undercurrent-lead.state or handoff/undercurrent-lead.md, then run the command again.\n",
+      ],
+    });
+    expect(lane.dispatches()).toEqual([]);
+  });
+
+  it("posts a row whose last activity is 29 minutes old", async () => {
+    const lane = posting({
+      lastActivityAt: "2026-03-04T09:31:00.000Z",
+      staleMs: 1_800_000,
+    });
+
+    expect((await lane.publish()).ok).toBe(true);
+  });
+});
+
+describe("a lane post that is refused", () => {
+  it("refuses a second post within 4 minutes", async () => {
+    const lane = posting({ last: "2026-03-04T09:57:00.000Z" });
+
+    expect(await lane.publish()).toEqual({
+      ok: false,
+      stderr: [
+        "The last lane post was at 2026-03-04T09:57:00.000Z. A lane posts at most once in 4 minutes. Run the command again after 2026-03-04T10:01:00.000Z.\n",
       ],
     });
     expect(lane.dispatches()).toEqual([]);
@@ -184,7 +215,7 @@ describe("a lane post that is refused", () => {
       expect(await lane.publish()).toEqual({
         ok: false,
         stderr: [
-          `Nothing is dispatched: ${STAMP} holds no time, so the age of the last lane post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.\n`,
+          `Nothing is dispatched: ${STAMP} holds no time, so the age of the last lane post is not known. If the last post is more than 4 minutes old, delete the file and run the command again.\n`,
         ],
       });
       expect(lane.dispatches()).toEqual([]);

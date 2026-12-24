@@ -10,9 +10,11 @@ import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
 import type { Outcome } from "./publish.js";
 
 const REPO = "corekraft/kore";
-const POST_GAP_MS = 600_000;
+export const POST_GAP_MS = 240_000;
+const MINUTE_MS = 60_000;
 const CALL_GAP_MS = 2000;
 const STALE_LOCK_MS = 1_800_000;
+const minutes = (ms: number) => `${ms / MINUTE_MS} minutes`;
 const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
 
 export interface PostTarget {
@@ -25,7 +27,7 @@ export interface PostTarget {
   stampFile: string;
 }
 
-const LANE_POST: PostTarget = {
+export const LANE_POST: PostTarget = {
   flag: "undercurrent.cockpit-lane-publish",
   workflow: "cockpit-lane-post.yml",
   command: "lane-publish",
@@ -54,7 +56,8 @@ export type PostInput = Pick<LaneReadInput, "runner" | "root"> & {
   env: CliDeps["env"];
 };
 
-export type LanePublishInput = LaneReadInput & PostInput & { dryRun: boolean };
+export type LanePublishInput = LaneReadInput &
+  PostInput & { dryRun: boolean; staleMs?: number };
 
 const refused = (line: string): Outcome => ({
   ok: false,
@@ -125,13 +128,13 @@ async function posted(
     const at = Date.parse(last);
     if (Number.isNaN(at) || new Date(at).toISOString() !== last) {
       return refused(
-        `Nothing is dispatched: ${stamp} holds no time, so the age of the last ${name} post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.`,
+        `Nothing is dispatched: ${stamp} holds no time, so the age of the last ${name} post is not known. If the last post is more than ${minutes(POST_GAP_MS)} old, delete the file and run the command again.`,
       );
     }
     const next = at + POST_GAP_MS;
     if (now.getTime() < next) {
       return refused(
-        `The last ${name} post was at ${last}. ${subject} posts at most once in 10 minutes. Run the command again after ${new Date(next).toISOString()}.`,
+        `The last ${name} post was at ${last}. ${subject} posts at most once in ${minutes(POST_GAP_MS)}. Run the command again after ${new Date(next).toISOString()}.`,
       );
     }
   }
@@ -195,7 +198,7 @@ function lockedOut(
   { name, command }: PostTarget,
 ): Outcome {
   return refused(
-    `Nothing is dispatched: the lock file ${lock} exists, so a ${name} post runs or a stopped one left the file. A run after ${new Date(since + STALE_LOCK_MS).toISOString()} takes the lock over by itself. Before that time, it is safe to delete ${lock} when no other ${command} run is active on this host. A stopped run may have posted and not written its time, so after a delete also wait 10 minutes after that run. Then run the command again.`,
+    `Nothing is dispatched: the lock file ${lock} exists, so a ${name} post runs or a stopped one left the file. A run after ${new Date(since + STALE_LOCK_MS).toISOString()} takes the lock over by itself. Before that time, it is safe to delete ${lock} when no other ${command} run and no cockpit watch is active on this host. A stopped run may have posted and not written its time, so after a delete also wait ${minutes(POST_GAP_MS)} after that run. Then run the command again.`,
   );
 }
 
@@ -230,12 +233,31 @@ export async function dispatchedOf(
   }
 }
 
+function staleRefusal(
+  { clock, staleMs }: LanePublishInput,
+  lastActivityAt: string,
+): Outcome | undefined {
+  if (
+    staleMs === undefined ||
+    clock.now().getTime() - Date.parse(lastActivityAt) < staleMs
+  ) {
+    return undefined;
+  }
+  return refused(
+    `Nothing is dispatched: the last activity of the lane, ${lastActivityAt}, is ${minutes(staleMs)} old or older, so the post is withheld and the screen marks the row silent. If the lane is active, update undercurrent-lead.state or handoff/undercurrent-lead.md, then run the command again.`,
+  );
+}
+
 export async function lanePublishOf(input: LanePublishInput): Promise<Outcome> {
   const checked = await checkedLaneRecordOf(input);
   if (!checked.ok) {
     return checked;
   }
-  return input.dryRun
-    ? { ok: true, stdout: `${JSON.stringify(checked.record, null, 2)}\n` }
-    : dispatchedOf(input, checked.record, LANE_POST);
+  if (input.dryRun) {
+    return { ok: true, stdout: `${JSON.stringify(checked.record, null, 2)}\n` };
+  }
+  return (
+    staleRefusal(input, checked.record.lastActivityAt) ??
+    dispatchedOf(input, checked.record, LANE_POST)
+  );
 }

@@ -43,7 +43,7 @@ interface Fake {
   graphqlCode?: number;
   terminalError?: { message: string; hint?: string };
   getError?: "not-found" | "unavailable";
-  silent?: "api";
+  silent?: "api" | "check-cli.mjs" | "check-factory-redaction.mjs";
 }
 
 function reading(fake: Fake = {}) {
@@ -74,7 +74,8 @@ function reading(fake: Fake = {}) {
     runner: {
       run: async (_command, args, options) => {
         limits.push(options?.timeoutMs);
-        if (fake.silent === args[0]) {
+        const asked = args[0] === "api" ? "api" : args[0]!.split("/").at(-1);
+        if (fake.silent === asked) {
           return { code: 124, stdout: "", stderr: "timed out" };
         }
         if (args[0] === "api") {
@@ -281,13 +282,16 @@ describe("the rules that refuse a free text", () => {
   });
 });
 
+const unchecked = (script: string) =>
+  `node apps/undercurrent/schema/${script} did not answer in 60 seconds, so nothing is posted. Run it on the record in this checkout to see why, then run the command again.`;
+
 describe("a command of the lane record that does not answer", () => {
-  it("has 60 seconds for the pull query", async () => {
+  it("has 60 seconds, for the pull query and for each check", async () => {
     const reader = reading();
 
     await reader.run();
 
-    expect(reader.limits[0]).toBe(60_000);
+    expect(reader.limits).toEqual([60_000, 60_000, 60_000]);
   });
 
   it.each([
@@ -295,6 +299,11 @@ describe("a command of the lane record that does not answer", () => {
       "api" as const,
       "gh did not answer in 60 seconds, so the pull requests of the lane are not read. Run `gh auth status`, then run the command again.",
     ],
+    [
+      "check-factory-redaction.mjs" as const,
+      unchecked("check-factory-redaction.mjs"),
+    ],
+    ["check-cli.mjs" as const, unchecked("check-cli.mjs")],
   ])("is named with its fix: %s", async (silent, line) => {
     expect(await reading({ silent }).run()).toEqual(refusal(line));
   });

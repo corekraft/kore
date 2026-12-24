@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
 import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
@@ -164,9 +164,17 @@ export async function checkedFile(
 ) {
   const path = join(input.root, ".kore/cockpit", `${randomUUID()}-${name}`);
   await input.fs.writeFile(path, JSON.stringify(value));
-  const result = await input.runner.run("node", args(path));
+  const command = args(path);
+  const result = await input.runner.run("node", command, {
+    timeoutMs: CALL_LIMIT_MS,
+  });
   await input.fs.remove(path);
-  return result;
+  return result.code === TIMED_OUT
+    ? {
+        ...result,
+        stderr: `node ${SCHEMA_DIR}/${basename(command[0]!)} did not answer in 60 seconds, so nothing is posted. Run it on the record in this checkout to see why, then run the command again.\n`,
+      }
+    : result;
 }
 
 export async function unsafeTextsOf(
@@ -184,6 +192,9 @@ export async function unsafeTextsOf(
       path,
     ],
   );
+  if (check.code === TIMED_OUT) {
+    return check.stderr.trim();
+  }
   const named = new Set(
     [...check.stderr.matchAll(/^\$\.owner\[(\d+)\]\.text$/gm)].map((match) =>
       Number(match[1]),
