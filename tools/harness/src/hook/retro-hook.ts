@@ -173,7 +173,7 @@ const retroScanHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "reads the transcripts and the ledger. With secret-output-check on in the local overlay, it runs trufflehog once on each transcript it reads, and the report gains secrets (the file, line and detector of each finding, never the value) and secretFaults (each transcript whose secret scan failed; the session still counts). For each pull request that a judge warning names, it runs gh pr view once, to tell whether the warning was heeded; the factory-budget rule reads the ledger only, and runs no gh. A scan of the repository's own transcripts appends one retro.main-session ledger event to the main checkout's ledger, and only when the main-session-figures flag is on in the local overlay; a refused event fails the scan",
+      "reads the transcripts and the ledger. With secret-output-check on in the local overlay, it runs trufflehog once on each transcript it reads, and the report gains secrets (the file, line and detector of each finding, never the value) and secretFaults (each transcript whose secret scan failed; the session still counts, except when its transcript could not be read). For each pull request that a judge warning names, it runs gh pr view once, to tell whether the warning was heeded; the factory-budget rule reads the ledger only, and runs no gh. A scan of the repository's own transcripts appends one retro.main-session ledger event to the main checkout's ledger, and only when the main-session-figures flag is on in the local overlay; a refused event fails the scan",
   },
   seeAlso: ["retro due", "retro record", "guardrail request"],
 };

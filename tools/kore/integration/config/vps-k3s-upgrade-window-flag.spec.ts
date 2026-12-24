@@ -164,7 +164,13 @@ test("with the flag on and k3s installed, a version the pattern cannot read stop
   assert.match(code(refuse), /^ {6}- k3s_installed_version != ''$/m);
   assert.match(refuse, /fail_msg:/);
   assert.match(refuse, /k3s --version/);
-  assert.match(refuse, /k3s-upgrade-window/);
+  assert.match(refuse, /inventory_hostname/);
+  assert.match(
+    refuse,
+    /set k3s_upgrade_window false in the VM play of infra\/hosts\/vps\/epyc\.yaml/,
+  );
+  assert.doesNotMatch(refuse, /kore-vps/);
+  assert.doesNotMatch(refuse, /k3s-upgrade-window/);
   assert.ok(
     tasks.indexOf("- name: Note the k3s version this run finds installed\n") <
       tasks.indexOf(

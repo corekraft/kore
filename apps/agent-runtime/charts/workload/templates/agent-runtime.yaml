@@ -36,6 +36,8 @@ spec:
               value: "false"
             - name: AGENTRUNTIME_SUBSTRATE_RECORDS
               value: /var/lib/agent-runtime/records
+            - name: AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS
+              value: {{ .Values.substrate.installTimeoutSeconds | quote }}
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 10
