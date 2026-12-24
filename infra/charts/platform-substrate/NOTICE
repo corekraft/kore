@@ -103,9 +103,10 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    Before the flag is on in nonprod, a readiness check must cover the
    pool.
 
-While a marked agent sandbox runs, change no worker pool, worker image or actor template. A
-change ends the sandbox, and its owner must sign in again. The steps below, to free the disk and
-to rebuild, make such changes. So first tell the owner of each such sandbox.
+While an agent sandbox with a sign-in or work runs, change no worker pool, worker image or actor
+template. A change ends the sandbox. Its owner must sign in again, and the work can be lost. The
+steps below, to free the disk and to rebuild, make such changes. So first tell the owner of each
+such sandbox.
 
 A sandbox with a sign-in or work goes only after the owner's yes, through owner-main. Record that
 yes. That yes stands before a worker pool goes to 0 or away.

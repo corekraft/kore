@@ -23,6 +23,7 @@ async function part(file: string, from: string, to: string): Promise<string> {
 const listStep = () => part(record, "A change of the sandbox image has these steps", "2. Read the three sources of step 1");
 const rebuild = () => part(record, "No command lists the atespaces before step 4", "2. In `infra/environments/<environment>/values/platform-substrate.yaml`");
 const removal = () => part(notice, "To remove the component, do these steps", "If a command fails or a check is not true, stop at that step. The deletion of the pools");
+const warning = () => part(notice, "While ", "To free the space of /var/lib/ate");
 
 test("the list step counts the names in the directories before the delete, and matches none", async () => {
   const step = await listStep();
@@ -63,9 +64,17 @@ test("that yes stands before the first step that can remove actor state, the wor
   expect(await listStep()).toContain("It stands before the first command that can remove actor state, also before a worker pool goes.");
   expect(await rebuild()).toContain("That yes stands before you delete a worker pool in step 1");
   expect(await removal()).toContain("That yes stands before you delete a WorkerPool");
-  expect(await part(notice, "While a marked agent sandbox runs", "To free the space of /var/lib/ate")).toContain(
-    "That yes stands before a worker pool goes to 0 or away.",
-  );
+  expect(await warning()).toContain("That yes stands before a worker pool goes to 0 or away.");
+});
+
+test("a sandbox with work is guarded like one with a sign-in, a throwaway local cluster included", async () => {
+  const guard = await rebuild();
+
+  expect(guard).toContain("Tell the holder of each agent sandbox with a sign-in or work first.");
+  expect(guard).toContain("hold stored data, or an agent sandbox with a sign-in or work.");
+  expect(guard).toContain("On a throwaway local cluster with no agent sandbox that has a sign-in or work, no decision is necessary.");
+  expect(guard).toContain("Treat a sandbox with no record as one with a sign-in or work.");
+  expect(await warning()).toContain("While an agent sandbox with a sign-in or work runs, change no worker pool");
 });
 
 test("the record says that the owner's yes refines the money record, who decided it and why", async () => {

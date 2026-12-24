@@ -151,21 +151,22 @@ nobody pushed. Each other case stays as that record says.
     comes from the database, so the loss of the database also removes it. Use two
     sources for this case only.
 
-    Tell the holder of each signed-in agent sandbox first, because the rebuild
-    ends the sign-in. Read the sources again directly before step 1, the
-    delete of the actor state. If they show a sandbox that the recorded list does
+    Tell the holder of each agent sandbox with a sign-in or work first. The
+    rebuild ends the sign-in, and it can lose the work. Read the sources again
+    directly before step 1, the delete of the actor state. If they show a sandbox that the recorded list does
     not name, or a directory name that the request does not give, stop.
 
-    On a cluster that holds a signed-in agent sandbox or stored data, the
-    rebuild starts only after a recorded decision on this exact list. The
-    decision goes by the way of
+    Some clusters hold stored data, or an agent sandbox with a sign-in or work.
+    There the rebuild starts only after a recorded decision on this exact list.
+    The decision goes by the way of
     [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
     the advisor, or a brief with a challenger.
 
     A sandbox with a sign-in or work goes only after the owner's yes for this
     exact list, through owner-main. That yes stands before you delete a worker
     pool in step 1, because atelet then removes actor state. On a throwaway
-    local cluster with no signed-in agent sandbox, no decision is necessary.
+    local cluster with no agent sandbox that has a sign-in or work, no decision
+    is necessary.
 
     An agent or a person then runs the rebuild, with the access that the
     environment gives. A second one looks for actor state and must find none. If
@@ -183,8 +184,8 @@ nobody pushed. Each other case stays as that record says.
 
        From here on there is no way back for the sandboxes; step 3 deletes the
        database, too. The records
-       show the mark in `spec.signIn`. Treat a sandbox with no record as a
-       marked one. Run `ls -A /var/lib/ate/actors` on each node. If a list is
+       show the mark in `spec.signIn`. Treat a sandbox with no record as one
+       with a sign-in or work. Run `ls -A /var/lib/ate/actors` on each node. If a list is
        not empty, an agent sandbox can run there. Then go on only with the
        decision above.
 
