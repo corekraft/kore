@@ -112,4 +112,4 @@ No ticket below is filed yet. Harness has no command that files an issue with it
 
 ## Note, 2026-12-24
 
-Dated note: `decision-default-on-silence` is off in local from the day this change merges. Verdict comments of any account count until `marker-known-authors` is on. The flag goes on again after that, by its own request.
+Dated note: `decision-default-on-silence` is off in local from the merge of [fix(flags): stop the default on silence in local until marker-known-authors is on](https://github.com/corekraft/kore/pull/8971). Verdict comments of any account count until `marker-known-authors` is on. The flag goes on again after that, by its own request.
