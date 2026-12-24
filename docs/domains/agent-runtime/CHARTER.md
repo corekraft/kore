@@ -2,7 +2,7 @@
 status: active
 summary: The agent runtime runs each agent session in its own throwaway microVM, an agent sandbox, on Kubernetes. The sandbox gets only what its grants allow, holds no token except under one recorded exception for the Claude sign-in of the owner, and shows in the owner's Herdr. It is a first-class product for tenants, and the factory's lanes use it as the factory suborg.
 last-verified: 2026-12-19
-owns: ["docs/domains/agent-runtime/**", "apps/agent-runtime/**"]
+owns: ["docs/domains/agent-runtime/**", "apps/agent-runtime/**", "tools/agent-terminal/**"]
 ---
 
 # Agent runtime

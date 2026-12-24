@@ -144,7 +144,8 @@
       "pvc-ownership-admission": false,
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,
-      "agent-substrate": false
+      "agent-substrate": false,
+      "agent-runtime-owner-client": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
