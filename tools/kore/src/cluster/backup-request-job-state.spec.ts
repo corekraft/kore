@@ -22,7 +22,10 @@ test("returns the existing Job when both its labels name this request, so a retr
     [`GET ${jobsPath}/${jobName}`]: jobFor(requestName, { succeeded: 1 }),
   });
 
-  await expect(startBackupRun(api, requestObject())).resolves.toBe(jobName);
+  await expect(startBackupRun(api, requestObject())).resolves.toEqual({
+    job: jobName,
+    uid: "uid-current",
+  });
   expect(calls.some((call) => call.method === "POST")).toBe(false);
   expect(calls.some((call) => call.method === "DELETE")).toBe(false);
 });
@@ -113,7 +116,7 @@ test("returns the name when the create loses to this request's own Job", async (
       lostRace(jobFor(requestName, { active: 1 })),
       requestObject(),
     ),
-  ).resolves.toBe(jobName);
+  ).resolves.toEqual({ job: jobName, uid: "uid-current" });
 });
 
 test("refuses, naming the holder and the fix, when the create loses to another request's Job", async () => {
