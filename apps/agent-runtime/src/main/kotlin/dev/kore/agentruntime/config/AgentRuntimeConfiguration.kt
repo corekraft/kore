@@ -51,12 +51,16 @@ private const val CALLERS_OFF = "The service cannot tell who calls, because its 
     "owner of agent-runtime to set agent-runtime.caller-tokens.issuer and jwk-set-uri, and to turn on the flag " +
     "$CALLER_TOKENS."
 
-private fun alarmLeftRecords(records: String) {
+private fun markedOrUnreadable(directory: Path): List<String> {
+    val files = SandboxRecordFiles(directory)
+    return files.all().filter { it.spec.signIn }.map { it.spec.id } + files.unreadable()
+}
+
+internal fun alarmLeftRecords(records: String, leftIn: (Path) -> List<String> = ::markedOrUnreadable) {
     val directory = records.takeIf { it.isNotBlank() }?.let { Path.of(it) }?.takeIf { Files.isDirectory(it) } ?: return
     val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
     val left = try {
-        val files = SandboxRecordFiles(directory)
-        files.all().filter { it.spec.signIn }.map { it.spec.id } + files.unreadable()
+        leftIn(directory)
     } catch (failed: SandboxActionFailed) {
         log.error(
             "ALARM: the flag {} is off, and the service cannot read the records in {}: {}",
