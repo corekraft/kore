@@ -125,7 +125,7 @@ const podContainers = (doc: Doc): Container[] => [
   ...(doc.spec?.template?.spec?.initContainers ?? []),
 ];
 
-test.skip("Capability request (Platform releases): the backup request hook of the golden-path workload chart, behind backup-request-hook", async () => {
+test("Capability request (Platform releases): the backup request hook of the golden-path workload chart, behind backup-request-hook", async () => {
   const docs = parseDocuments(await render(...hookOn));
 
   const requestRole = docs.filter(
@@ -195,4 +195,102 @@ test("with backup-request-hook off the workload renders byte-identical to the go
   expect(withoutSourceHeaders(docs.join("\n---\n")).trimEnd()).toBe(
     golden.trimEnd(),
   );
+});
+
+const hookRoleVerbs = ["create", "get", "watch", "delete"];
+
+const outcomeOf = (...set: string[]): Promise<string> =>
+  render(...set).then(
+    () => "rendered",
+    (error: Error) => error.message,
+  );
+
+test("refuses a backup image given as a tag alone, because the image needs a digest", async () => {
+  expect(
+    await outcomeOf(
+      ...workloadValues,
+      ...flagsOn,
+      "--set",
+      "features.backup-request-hook=true",
+      "--set",
+      "migration.backup.image=ghcr.io/corekraft/kore/kore-backup:v0.26.0",
+    ),
+  ).toContain("/migration/backup/image");
+});
+
+test("with backup-request-hook on and no backup image, the render names migration.backup.image and the value to set", async () => {
+  expect(
+    await outcomeOf(
+      ...workloadValues,
+      ...flagsOn,
+      "--set",
+      "features.backup-request-hook=true",
+    ),
+  ).toContain("migration.backup.image");
+});
+
+test("refuses a render with the migration on, app-delivery off and both backup flags on, naming the app-delivery feature", async () => {
+  expect(
+    await outcomeOf(
+      ...workloadValues,
+      ...flagsOn,
+      "--set",
+      "features.app-delivery=false",
+      "--set",
+      "features.backup-request-hook=true",
+      "--set",
+      `migration.backup.image=${backupImage}`,
+    ),
+  ).toContain("migration.enabled needs the app-delivery feature");
+});
+
+test("the hook's Role gives only create, get, watch and delete on BackupRequest objects, and no other right", async () => {
+  const docs = parseDocuments(await render(...hookOn));
+  const roles = docs.filter(
+    (doc) =>
+      doc.kind === "Role" &&
+      (doc.rules ?? []).some((rule) =>
+        rule.resources?.includes("backuprequests"),
+      ),
+  );
+  expect(roles, "the render holds one Role for BackupRequest").toHaveLength(1);
+  expect(roles[0]?.rules).toEqual([
+    {
+      apiGroups: ["backup.kore.dev"],
+      resources: ["backuprequests"],
+      verbs: hookRoleVerbs,
+    },
+  ]);
+});
+
+test("the hook's RoleBinding binds that Role to the hook's service account only", async () => {
+  const docs = parseDocuments(await render(...hookOn));
+  const role = docs.find(
+    (doc) =>
+      doc.kind === "Role" &&
+      (doc.rules ?? []).some((rule) =>
+        rule.resources?.includes("backuprequests"),
+      ),
+  );
+  const bindings = docs.filter(
+    (doc) =>
+      doc.kind === "RoleBinding" && doc.roleRef?.name === role?.metadata.name,
+  );
+  expect(bindings).toHaveLength(1);
+  expect(bindings[0]?.subjects?.map((subject) => subject.name)).toEqual([
+    "auth-backup",
+  ]);
+});
+
+test("with backup-request-hook off, no Role grants any right on BackupRequest objects", async () => {
+  const docs = parseDocuments(await render(...hookOff));
+  expect(
+    docs.filter(
+      (doc) =>
+        doc.kind === "Role" &&
+        (doc.rules ?? []).some((rule) =>
+          rule.resources?.includes("backuprequests"),
+        ),
+    ),
+  ).toEqual([]);
 });

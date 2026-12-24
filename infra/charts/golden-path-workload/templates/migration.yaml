@@ -188,7 +188,13 @@ spec:
               drop: [ALL]
 {{- end }}
 {{- if $backupOn }}
-{{- if not $migration.backup.command }}
+{{- $requestOn := index (.Values.features | default dict) "backup-request-hook" }}
+{{- if $requestOn }}
+{{- if not $migration.backup.image }}
+{{- fail "migration.backup.image needs the digest-pinned kore-backup image the request hook runs, for example registry.example/kore-backup@sha256:<64 hex characters>: set migration.backup.image while backup-request-hook is on" }}
+{{- end }}
+{{- end }}
+{{- if and (not $requestOn) (not $migration.backup.command) }}
 {{- fail "migration.backup.command needs the backup command: the on-demand backup the Sync-phase hook runs, taken from the backup contract (issue 2534), for example [\"kore-backup\", \"--mode\", \"backup\"]" }}
 {{- end }}
 ---
@@ -204,6 +210,54 @@ metadata:
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     argocd.argoproj.io/sync-wave: "-5"
 automountServiceAccountToken: false
+{{- if $requestOn }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $.Values.service }}-backup
+  labels:
+    app.kubernetes.io/name: {{ $.Values.service }}-backup
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-4"
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 6000
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $.Values.service }}-backup
+        app.kubernetes.io/part-of: {{ $.Values.service }}
+    spec:
+{{- if $.Values.imagePullSecret }}
+      imagePullSecrets:
+        - name: {{ $.Values.imagePullSecret }}
+{{- end }}
+      serviceAccountName: {{ $.Values.service }}-backup
+      automountServiceAccountToken: true
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backup
+          image: {{ $migration.backup.image | quote }}
+          command: ["/nodejs/bin/node", "/app/dist/src/cluster/backup-request-main.js"]
+          env:
+            - name: KORE_BACKUP_REQUEST
+              valueFrom: {fieldRef: {fieldPath: metadata.uid}}
+            - name: KORE_BACKUP_NAMESPACE
+              valueFrom: {fieldRef: {fieldPath: metadata.namespace}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+{{- else }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -245,5 +299,6 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+{{- end }}
 {{- end }}
 {{- end }}
