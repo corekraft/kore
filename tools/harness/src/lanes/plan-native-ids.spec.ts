@@ -53,11 +53,17 @@ describe("planSync: a bd-native id beside numeric ids", () => {
   const prs = [pr(30, { body: "Refs #12" })];
 
   it("writes the numeric ids' creates, edges and closes exactly as without it", () => {
-    const withoutNative = planSync({ issues, prs, bd: [bd("kore-9")] });
+    const withoutNative = planSync({
+      issues,
+      prs,
+      bd: [bd("kore-9")],
+      trust: undefined,
+    });
     const withNative = planSync({
       issues,
       prs,
       bd: [bd("kore-9"), bd("kore-m7eh")],
+      trust: undefined,
     });
     expect(withNative).toEqual(withoutNative);
     expect(withNative.map((w) => w.op)).toEqual([
@@ -75,6 +81,7 @@ describe("planSync: a bd-native id beside numeric ids", () => {
       issues,
       prs,
       bd: [bd("kore-9"), bd("kore-m7eh", { dependsOn: ["kore-12"] })],
+      trust: undefined,
     });
     expect(JSON.stringify(writes)).not.toContain("m7eh");
   });
@@ -85,6 +92,7 @@ describe("planSync: a bd-native id beside numeric ids", () => {
         issues: [issue(9, { state: "CLOSED" })],
         prs: [],
         bd: [bd("kore-m7eh")],
+        trust: undefined,
       }),
     ).toEqual([]);
   });

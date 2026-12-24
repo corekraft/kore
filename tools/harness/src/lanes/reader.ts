@@ -1,3 +1,8 @@
+import {
+  issueAuthorsOf,
+  type AuthorTrust,
+  type MarkerAuthor,
+} from "../marker-author/index.js";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { LanesError } from "./lanes-error.js";
 import type { BdItem, LanesSyncInput, PlanIssue, PlanPr } from "./plan.js";
@@ -112,10 +117,31 @@ async function blockersOfOpen(
   return found;
 }
 
+async function authorsOf(
+  runner: Runner,
+  root: string,
+  repo: string,
+): Promise<ReadonlyMap<number, MarkerAuthor | null>> {
+  const found = issueAuthorsOf(
+    await read(runner, root, [
+      "api",
+      `repos/${repo}/issues?state=all&per_page=100`,
+      "--paginate",
+      "--slurp",
+    ]),
+    repo,
+  );
+  if ("error" in found) {
+    throw new LanesError(found.error);
+  }
+  return found.value;
+}
+
 async function readIssues(
   runner: Runner,
   root: string,
   repo: string,
+  trust: AuthorTrust | undefined,
 ): Promise<PlanIssue[]> {
   const rows = rowsOf(
     await read(runner, root, [
@@ -145,9 +171,14 @@ async function readIssues(
     .filter((issue) => issue.state === "OPEN")
     .map((issue) => issue.number);
   const blockers = await blockersOfOpen(runner, root, repo, open);
+  const authors =
+    trust === undefined ? undefined : await authorsOf(runner, root, repo);
   return listed.map((issue) => ({
     ...issue,
     blockedBy: blockers.get(issue.number) ?? [],
+    ...(authors === undefined
+      ? {}
+      : { author: authors.get(issue.number) ?? null }),
   }));
 }
 
@@ -250,10 +281,11 @@ export async function readLanesInput(
   runner: Runner,
   root: string,
   database: string,
+  trust: AuthorTrust | undefined,
 ): Promise<LanesSyncInput> {
   const bd = await readBd(runner, root, database);
   const repo = await repoOf(runner, root);
-  const issues = await readIssues(runner, root, repo);
+  const issues = await readIssues(runner, root, repo, trust);
   const prs = await readPrs(runner, root);
-  return { issues, prs, bd };
+  return { issues, prs, bd, trust };
 }

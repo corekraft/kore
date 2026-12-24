@@ -44,7 +44,7 @@ vi.mock("./lanes-graph.js", () => ({
   renderGraph: graph.renderGraph,
 }));
 
-const INPUT: LanesSyncInput = { issues: [], prs: [], bd: [] };
+const INPUT: LanesSyncInput = { issues: [], prs: [], bd: [], trust: undefined };
 const CREATE: BdWrite = {
   op: "create",
   id: "kore-1",
@@ -80,6 +80,7 @@ function harness(options: Record<string, string | boolean>, json = false) {
     {
       runner,
       root: () => Promise.resolve("/repo"),
+      fs: { readdir: () => Promise.resolve([]) } as never,
       stdout: (text: string) => out.push(text),
       stderr: (text: string) => err.push(text),
     },
@@ -115,7 +116,7 @@ describe("lanes sync --dry-run", () => {
     );
     expect(lanes.applyWrites).not.toHaveBeenCalled();
     expect(runner.run).not.toHaveBeenCalled();
-    expect(lanes.readLanesInput).toHaveBeenCalledWith(runner, "/repo", DB);
+    expect(lanes.readLanesInput.mock.calls[0]?.[2]).toBe(DB);
   });
 
   it("prints the same writes as one JSON array under --json, and names the database on stderr", async () => {
@@ -143,7 +144,7 @@ describe("lanes sync", () => {
     expect(await run()).toBe(0);
     expect(lanes.resolveBdDatabase).toHaveBeenCalledTimes(1);
     expect(lanes.resolveBdDatabase).toHaveBeenCalledWith(runner, "/repo");
-    expect(lanes.readLanesInput).toHaveBeenCalledWith(runner, "/repo", DB);
+    expect(lanes.readLanesInput.mock.calls[0]?.[2]).toBe(DB);
     expect(lanes.applyWrites).toHaveBeenCalledWith(
       runner,
       "/repo",

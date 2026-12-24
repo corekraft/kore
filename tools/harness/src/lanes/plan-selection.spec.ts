@@ -53,6 +53,7 @@ describe("planSync: the reference script's selection", () => {
       issues: [issue(2154, { labels: ["placed", "spec", "plan-18"] })],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([]);
   });
@@ -62,6 +63,7 @@ describe("planSync: the reference script's selection", () => {
       issues: [issue(12, { subIssues: 3 })],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([]);
   });
@@ -71,6 +73,7 @@ describe("planSync: the reference script's selection", () => {
       issues: [issue(12, { body: IDEA_BODY })],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([]);
   });
@@ -80,6 +83,7 @@ describe("planSync: the reference script's selection", () => {
       issues: [issue(12, { body: "Filed by the coordinator.\n\nDetails." })],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([]);
   });
@@ -92,6 +96,7 @@ describe("planSync: the reference script's selection", () => {
       ],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([
       expect.objectContaining({ op: "create", id: "kore-12" }),
@@ -103,6 +108,7 @@ describe("planSync: the reference script's selection", () => {
       issues: [issue(2154, { labels: ["placed", "spec", "plan-18"] })],
       prs: [],
       bd: [bd("kore-2154")],
+      trust: undefined,
     });
     expect(writes).toEqual([]);
   });
@@ -114,6 +120,7 @@ describe("planSync: the selection keeps what the reference script keeps", () => 
       issues: [issue(2200, { labels: ["placed", "plan-18"], subIssues: 4 })],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([
       expect.objectContaining({ op: "create", id: "kore-2200" }),
@@ -128,6 +135,7 @@ describe("planSync: the selection keeps what the reference script keeps", () => 
       ],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes.map((w) => (w.op === "create" ? w.id : ""))).toEqual([
       "kore-1988",
@@ -140,6 +148,7 @@ describe("planSync: the selection keeps what the reference script keeps", () => 
       issues: [issue(2154, { labels: ["placed", "spec"] })],
       prs: [pr(30, { body: "Refs #2154" })],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([
       expect.objectContaining({ op: "create", id: "kore-pr30" }),

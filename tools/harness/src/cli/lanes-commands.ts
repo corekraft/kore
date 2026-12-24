@@ -7,6 +7,7 @@ import {
   resolveBdDatabase,
   type BdWrite,
 } from "../lanes/index.js";
+import { markerAuthorsOn } from "../marker-author/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import {
   leadReportOf,
@@ -20,6 +21,7 @@ import {
   type OpenGraph,
 } from "./lanes-graph.js";
 import { syncHelp } from "./lanes-help.js";
+import { markerTrustOf } from "./poll-helpers.js";
 
 const FAILED = 1;
 
@@ -82,9 +84,18 @@ async function printLead(
 async function runSync(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const root = await deps.root();
+  const trust = await markerTrustOf(
+    context,
+    (await markerAuthorsOn(deps.fs, root)) === true,
+  );
+  if ("error" in trust) {
+    throw new LanesError(trust.error);
+  }
   const database = await resolveBdDatabase(deps.runner, root);
   printDatabase(context, database);
-  const writes = planSync(await readLanesInput(deps.runner, root, database));
+  const writes = planSync(
+    await readLanesInput(deps.runner, root, database, trust.value),
+  );
   if (context.options["dry-run"] === true) {
     printWrites(context, writes);
   } else {

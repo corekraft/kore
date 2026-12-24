@@ -29,7 +29,7 @@ describe("reading bd from the named database", () => {
   it("names the bd database on every bd call, so bd never picks one from the cwd or the environment", async () => {
     answerRowsFrom(FULL_ROWS);
     const { runner, run } = runnerAnswering(FULL);
-    await readLanesInput(runner, "/repo", DB);
+    await readLanesInput(runner, "/repo", DB, undefined);
     const bdCalls = run.mock.calls.filter(([command]) => command === "bd");
     expect(bdCalls.length).toBeGreaterThan(0);
     for (const [, args] of bdCalls) {
@@ -43,7 +43,7 @@ describe("reading bd from the named database", () => {
       ...FULL,
       [BD_LIST]: { code: 1, stderr: "database locked" },
     });
-    const attempt = readLanesInput(runner, "/repo", DB);
+    const attempt = readLanesInput(runner, "/repo", DB, undefined);
     await expect(attempt).rejects.toBeInstanceOf(LanesError);
     await expect(attempt).rejects.toThrow(
       /bd list failed in bd database \/repo\/\.beads\/embeddeddolt: database locked/,
@@ -57,13 +57,19 @@ describe("reading bd from the named database", () => {
       throw stub;
     });
     const { runner } = runnerAnswering(FULL);
-    await expect(readLanesInput(runner, "/repo", DB)).rejects.toBe(stub);
+    await expect(readLanesInput(runner, "/repo", DB, undefined)).rejects.toBe(
+      stub,
+    );
   });
+});
 
+describe("reading bd ids and list failures", () => {
   it("refuses a bd item with no id, since skipping it would let sync create a duplicate", async () => {
     answerRowsFrom({ ...FULL_ROWS, "bd list": [{ status: "open" }] });
     const { runner } = runnerAnswering(FULL);
-    await expect(readLanesInput(runner, "/repo", DB)).rejects.toThrow(
+    await expect(
+      readLanesInput(runner, "/repo", DB, undefined),
+    ).rejects.toThrow(
       /bd list returned an item with no id from bd database \/repo\/\.beads\/embeddeddolt.*bd doctor/,
     );
   });
@@ -84,7 +90,7 @@ describe("reading bd from the named database", () => {
       ],
     });
     const { runner } = runnerAnswering(FULL);
-    const input = await readLanesInput(runner, "/repo", DB);
+    const input = await readLanesInput(runner, "/repo", DB, undefined);
     expect(input.bd).toEqual([
       {
         id: "kore-m7eh",

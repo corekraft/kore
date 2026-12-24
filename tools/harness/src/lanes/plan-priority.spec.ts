@@ -38,6 +38,7 @@ describe("planSync: priority", () => {
       ],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toContainEqual(
       expect.objectContaining({ op: "create", id: "kore-12", priority: 2 }),
