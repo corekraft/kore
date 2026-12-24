@@ -171,7 +171,8 @@ to a file.
    While the count is 0, no sandbox that stays has a way out. After step 9, run
    the `scale` command of this step with `--replicas=1`. If the service stays
    off, say so on the ticket instead. An install of `kore-agent-substrate` also
-   sets the count to 1 again.
+   sets the count to 1 again. So from the scale to 0, run no `platform up` on
+   kore-nonprod until you finish step 9 and the ticket holds the answer.
 6. For each actor without a record, ask for a yes with the request on the
    ticket. Without a record the holder is not known. On kore-nonprod one named
    person signs in: ask that person. Wait until the ticket records the yes.
