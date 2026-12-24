@@ -36,10 +36,11 @@ const reading = (
   files: ChangedFile[],
   stop?: () => Promise<string>,
   features: Record<string, unknown> = {},
+  texts = TEXTS,
 ) => {
   vi.mocked(mergeBaseOf).mockResolvedValue("merge");
   vi.mocked(fileAt).mockImplementation(
-    async (_api, _repo, path, sha) => TEXTS[`${path}@${sha}`],
+    async (_api, _repo, path, sha) => texts[`${path}@${sha}`],
   );
   vi.mocked(appFlagChanges).mockImplementation(([changed]) =>
     changed?.added.length
@@ -96,6 +97,7 @@ describe("readAppFlags counts nothing off that reaches past the app's flag file"
   );
 
   it.each([
+    ["covers nonprod only", "local", {}],
     ["covers nonprod only", "vps", {}],
     ["covers nonprod only", "prod", {}],
   ])(
@@ -107,6 +109,21 @@ describe("readAppFlags counts nothing off that reaches past the app's flag file"
       expect(refused[0]?.reason).toContain("entry to infra/activations.yaml");
     },
   );
+
+  it("names the way out for a flag that prod's release does not declare yet", async () => {
+    const older = {
+      ...TEXTS,
+      "infra/environments/prod/services/undercurrent.release.json@merge": `{"spec":{"commit":"older-commit"}}`,
+      "apps/undercurrent/flags.yaml@older-commit": `{"flags":[]}`,
+    };
+    expect(
+      await reading([turnOn("undercurrent")], undefined, {}, older),
+    ).toEqual(
+      refusedFor(
+        "prod's release of undercurrent does not declare it, so prod has no value to read. Move infra/environments/prod/services/undercurrent.release.json to a commit whose flags.yaml declares it with the default false, merge that first, then rerun this turn-on",
+      ),
+    );
+  });
 
   it("says that prod has the flag on, and to take the turn-on out", async () => {
     const prod = { [FLAG]: true };

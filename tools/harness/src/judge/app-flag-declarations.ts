@@ -27,6 +27,8 @@ export const REFUSAL = {
     "the tool cannot read what the app declares at the merge base. Make the nonprod release file on main name a commit that holds the app's flags.yaml",
   prodUnreadable:
     "the tool cannot read prod's value at the merge base. Repair a prod value that is not true or false, or move prod's release to a commit whose flags.yaml gives the flag a true or false default",
+  notInProd: (app: string) =>
+    `prod's release of ${app} does not declare it, so prod has no value to read. Move infra/environments/prod/services/${app}.release.json to a commit whose flags.yaml declares it with the default false, merge that first, then rerun this turn-on`,
   prodOverlayUnreadable:
     "the tool cannot read the prod overlay. Repair infra/environments/prod/environment.yaml on main",
   diffHoldsMore:
@@ -250,7 +252,11 @@ async function readCandidate(
         reading.refused.push({
           flag,
           environment,
-          reason: REFUSAL.prodUnreadable,
+          reason:
+            prodDefaults?.has(flag) === false &&
+            !Object.hasOwn(prodOverlay, flag)
+              ? REFUSAL.notInProd(app)
+              : REFUSAL.prodUnreadable,
         });
       } else if (prod) {
         reading.refused.push({ flag, environment, reason: REFUSAL.prodOn });

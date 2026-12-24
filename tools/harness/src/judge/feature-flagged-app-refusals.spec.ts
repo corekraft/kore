@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
+import { readAppFlags } from "./app-flag-declarations.js";
+import { featureGatesOf } from "./feature-gates.js";
 import { hintsFor, type BaseOverlay } from "./hints.js";
+import { overlayEditGatesOf } from "./overlay-edit-sources.js";
+import { overlayLayersOn } from "./overlay-layers-flag.js";
 import { NO_GATE_TEXTS } from "./upstream-gate.js";
 import { add, del, file } from "./tooling.fixtures.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./tooling.js", () => ({ isTooling: () => false }));
+vi.mock("./app-flag-declarations.js");
+vi.mock("./overlay-edit-sources.js");
+vi.mock("./overlay-layers-flag.js");
 
 const FLAG = "undercurrent.cockpit-product-card";
 const NEW = "undercurrent.cockpit-ledger";
@@ -16,8 +23,13 @@ const OVERLAYS: BaseOverlay[] = [
   { environment: "prod", features: {} },
 ];
 
-const flagFile = (flag: string, from: boolean, to: boolean) =>
-  file("infra/environments/nonprod/flags/undercurrent.json", [
+const flagFile = (
+  flag: string,
+  from: boolean,
+  to: boolean,
+  environment = "nonprod",
+) =>
+  file(`infra/environments/${environment}/flags/undercurrent.json`, [
     [
       del(JSON.stringify({ flags: { [flag]: from } })),
       add(JSON.stringify({ flags: { [flag]: to } })),
@@ -85,5 +97,45 @@ describe("assess feature-flagged only refuses more when the app flag reading ref
       patternMatches: false,
       patternMismatch: `feature-flagged, but ${refused}`,
     });
+  });
+});
+
+const LOCAL_OFF: BaseOverlay[] = [
+  { environment: "local", features: { [FLAG]: false } },
+  ...OVERLAYS.slice(1),
+];
+
+const localTurnOn = flagFile(FLAG, false, true, "local");
+
+const judgedByTheGate = async (
+  files: ReturnType<typeof flagFile>[],
+  ruleOn: boolean,
+) => {
+  vi.mocked(overlayLayersOn).mockReturnValue(ruleOn);
+  vi.mocked(overlayEditGatesOf).mockResolvedValue({});
+  vi.mocked(readAppFlags).mockImplementation(async (read) => ({
+    off: [],
+    refused: read.files
+      .filter((f) => f.path.includes("/flags/"))
+      .map(() => ({ flag: FLAG, environment: "local", reason: REASON })),
+  }));
+  const view = { baseSha: "base", headSha: "head" };
+  const gates = await featureGatesOf(LOCAL_OFF, vi.fn(), "r", view, files);
+  const hints = hintsFor("feature-flagged", files, LOCAL_OFF, [], {
+    ...NO_GATE_TEXTS,
+    ...gates,
+  });
+  return assess("feature-flagged", hints, files);
+};
+
+describe("assess feature-flagged gives a turn-on in local the same verdict while judge-app-flag-refusals is on", () => {
+  it.each([
+    ["passes", "its entry", [localTurnOn, entry(FLAG, "local")], true],
+    ["still refuses", "no entry", [localTurnOn], false],
+  ])("%s a turn-on in local with %s", async (_, __, files, passes) => {
+    const off = await judgedByTheGate(files, false);
+    const on = await judgedByTheGate(files, true);
+    expect(on).toEqual(off);
+    expect(on.patternMatches).toBe(passes);
   });
 });
