@@ -13,6 +13,7 @@ Refines:
 
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
 - [The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+- [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md), for the delete of an agent sandbox with a sign-in or work
 
 ## Context
 
@@ -23,6 +24,13 @@ release.
 A person must also see each change that Kore makes to a file of another project.
 Owner-main set the conditions for the copies on 2026-12-23. They are in the
 ticket [feat(agent-runtime): a platform component installs a pinned Agent Substrate with a memory limit for each part, off](https://github.com/corekraft/kore/issues/8479).
+
+The record [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+gives destruction of data to the advisor or to a brief with a challenger. That
+is so also where a rule names the owner. This record makes one exception: the
+delete of an agent sandbox with a sign-in or work. Owner-main decided on
+2026-12-24 that this delete needs the owner's yes. Nobody can bring back a sign-in, or work that
+nobody pushed. Each other case stays as that record says.
 
 ## Decision
 

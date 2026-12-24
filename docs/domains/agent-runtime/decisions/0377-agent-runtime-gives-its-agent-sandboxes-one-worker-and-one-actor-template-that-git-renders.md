@@ -77,7 +77,9 @@ who writes the template or who can use the atespace.
     its full head, a recorded decision on the exact list of agent sandboxes. The
     decision goes by the way of
     [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
-    the advisor, or a brief with a challenger.
+    the advisor, or a brief with a challenger. For a list with a sandbox with a
+    sign-in or work, that decision is the owner's yes, through owner-main. The
+    record of the image change holds this exception and its reason.
   - The golden digest of the new template is in the record and verified.
   - The next pull request takes the account out on the same day, also when the
     Job failed.

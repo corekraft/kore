@@ -5,6 +5,8 @@ import { findRoot } from "../../src/config/index.js";
 
 const record =
   "docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md";
+const template =
+  "docs/domains/agent-runtime/decisions/0377-agent-runtime-gives-its-agent-sandboxes-one-worker-and-one-actor-template-that-git-renders.md";
 const notice = "infra/charts/platform-substrate/NOTICE";
 const ownerYes = "only after the owner's yes for this exact list, through owner-main";
 
@@ -64,6 +66,20 @@ test("that yes stands before the first step that can remove actor state, the wor
   expect(await part(notice, "While a marked agent sandbox runs", "To free the space of /var/lib/ate")).toContain(
     "That yes stands before a worker pool goes to 0 or away.",
   );
+});
+
+test("the record says that the owner's yes refines the money record, who decided it and why", async () => {
+  const head = await part(record, "Refines:", "## Decision");
+
+  expect(head).toContain("0222-the-owner-keeps-only-money.md), for the delete of an agent sandbox with a sign-in or work");
+  expect(head).toContain("Owner-main decided on 2026-12-24 that this delete needs the owner's yes.");
+  expect(head).toContain("Nobody can bring back a sign-in, or work that nobody pushed.");
+});
+
+test("the template record names the same consenter for that list", async () => {
+  const conditions = await part(template, "Its conditions are:", "The golden digest of the new template");
+
+  expect(conditions).toContain("For a list with a sandbox with a sign-in or work, that decision is the owner's yes, through owner-main.");
 });
 
 test("the removal leaves no name in a directory for a person to delete", async () => {
