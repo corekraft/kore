@@ -59,7 +59,15 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    pods of `agent-runtime` and the pods of the setup Job, which have the label
    `app=substrate-setup` in the namespace `agent-runtime-substrate-setup`.
    `atenet-router` admits only the pods of `agent-runtime`, in place of each
-   source.
+   source. Kore installs no `ate-system-observability` of upstream, because each
+   ingress rule of Kore names its sources. The metrics and health ports then
+   admit only the probes of the node.
+
+   Kore adds a policy for the namespace of the certificate signer. No pod
+   connects to a pod of that namespace. Its pods connect to the cluster DNS, and to port 6443 to any address. That is not
+   only the API server: Kore keeps no address of a node in git. An environment
+   that names the address in `apiServer.cidrs` narrows the rule.
+
 10. The golden snapshots are in a store in the cluster: SeaweedFS, with one
     replica. No cloud store and no cost start with it. Its claim has the class
     `kore-standard`, and no backup covers it, because a golden build makes the
@@ -225,6 +233,19 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     tokens and certificates. `ate-api-server` permits each of these calls only
     from the `atelet` on the node of that worker or actor. Check this list at
     each upgrade of Substrate.
+
+15. No part of Substrate has a system-critical priority class, and Kore renders
+    no pod quota for those classes. Upstream runs `atelet` at
+    `system-cluster-critical`. An environment of Kore can have one node, which
+    also runs databases. On such a node, a critical pod that does not fit
+    preempts another pod. The kubelet also never evicts a critical pod, so it
+    does not apply the size limit of its `emptyDir` volume.
+
+    The cost: the kubelet can evict `atelet`. While a node is under disk
+    pressure, the kubelet then refuses the new `atelet` pod, and only `atelet`
+    removes files below `/var/lib/ate`. So a person may have to free the disk, with
+    the steps in the `NOTICE` of the chart.
+    Owner-main agreed on 2026-12-23.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
