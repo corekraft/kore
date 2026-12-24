@@ -17,8 +17,11 @@ const TRUFFLEHOG_ARGS = [
   "--json",
   "--no-update",
   "--no-verification",
+  "--no-ignore-tag",
   "--no-color",
 ];
+const ACTION =
+  ": remove the value and reference it from the secrets store by name";
 export async function plaintextFailures(
   source: PlaintextSource,
   input: PlaintextScanInput,
@@ -107,7 +110,7 @@ function scanError(error: unknown): Error {
 }
 
 function formatFinding(finding: Finding): string {
-  return `${finding.path}:${finding.line}: ${finding.rule}`;
+  return `${finding.path}:${finding.line}: ${finding.rule}${ACTION}`;
 }
 
 function byLocation(a: Finding, b: Finding): number {

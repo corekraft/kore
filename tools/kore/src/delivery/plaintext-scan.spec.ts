@@ -37,6 +37,9 @@ const REFERENCES = [
 
 const LITERAL = ["name: leads", `stripe: ${TOKEN}`].join("\n");
 
+const ACTION =
+  ": remove the value and reference it from the secrets store by name";
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(detectDocument).mockReturnValue([]);
@@ -75,7 +78,7 @@ async function errorOf(promise: Promise<unknown>): Promise<string> {
   return "";
 }
 
-test("a literal token is reported as file and line only, and the value never appears in the report", async () => {
+test("a literal token is reported by file and line, with what to do, and the value never appears in the report", async () => {
   const runner = trufflehog({
     stdout: `${finding(`${dir}/config.yaml`, 2, "Stripe")}\n`,
   });
@@ -83,7 +86,7 @@ test("a literal token is reported as file and line only, and the value never app
     runner,
     dir,
   });
-  expect(report).toEqual(["config.yaml:2: plaintext-secret:Stripe"]);
+  expect(report).toEqual([`config.yaml:2: plaintext-secret:Stripe${ACTION}`]);
   expect(JSON.stringify(report)).not.toContain(TOKEN);
 });
 
@@ -109,6 +112,7 @@ test("the scanner runs once over the tracked files' paths in the app directory, 
     "--json",
     "--no-update",
     "--no-verification",
+    "--no-ignore-tag",
     "--no-color",
     `${dir}/config.yaml`,
     `${dir}/deploy/app.yaml`,
@@ -145,11 +149,11 @@ test("an app with a literal token, a private key and a SOPS document fails, nami
     { runner, dir },
   );
   expect(report).toEqual([
-    "certs/app.key:1: private-key",
-    "config.yaml:2: plaintext-secret:Stripe",
-    "config/secrets.sops.yaml:2: sops-encrypted-value",
-    "config/secrets.sops.yaml:3: sops-document",
-    "config/secrets.sops.yaml:6: sops-encrypted-value",
+    `certs/app.key:1: private-key${ACTION}`,
+    `config.yaml:2: plaintext-secret:Stripe${ACTION}`,
+    `config/secrets.sops.yaml:2: sops-encrypted-value${ACTION}`,
+    `config/secrets.sops.yaml:3: sops-document${ACTION}`,
+    `config/secrets.sops.yaml:6: sops-encrypted-value${ACTION}`,
   ]);
   expect(JSON.stringify(report)).not.toContain(TOKEN);
 });

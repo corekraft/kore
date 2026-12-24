@@ -193,6 +193,10 @@ mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p ima
 npm --prefix tools/kore run test:keycloak-image
 """
 
+[tasks.test-integration-scanner-options]
+description = "Run the plaintext scan's real-scanner spec with the pinned trufflehog 3.99.7 on PATH: a made-up secret is refused by file and line on any line, tagged or not, and a file of secret references passes. Sets KORE_CHECK_SCANNER_OPTIONS=1, so a missing scanner fails it. No cluster, no network"
+run = "npm --prefix tools/kore run test:scanner-options"
+
 [tasks.test-integration-keycloak-image-release]
 description = "Run the config spec of the Keycloak image release job alone: the session mapper jar built under pinned Java and Gradle before the image, the image signed and verified by digest, tag-only, the lock written, verified and attached, and every release action pinned by digest. Reads release.yaml, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/keycloak-image-release.spec.ts"
