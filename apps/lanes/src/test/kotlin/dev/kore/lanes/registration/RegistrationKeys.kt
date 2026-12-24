@@ -8,6 +8,7 @@ import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import com.sun.net.httpserver.HttpServer
+import java.net.BindException
 import java.net.InetSocketAddress
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -20,7 +21,7 @@ class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : Au
     private val pair: KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
     private val keyId: String = "lanes-" + UUID.randomUUID()
     private val keySetJson: String = JWKSet(RSAKey.Builder(pair.public as RSAPublicKey).keyID(keyId).build()).toString()
-    private val server = HttpServer.create(InetSocketAddress("0.0.0.0", port), 0)
+    private val server = bind(port)
     val issuer: String = "http://$advertisedHost:${server.address.port}"
     val keySetAddress: String = issuer + KEY_SET_PATH
 
@@ -64,5 +65,17 @@ class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : Au
         const val SUBJECT = "lanes"
         private const val KEY_SET_PATH = "/.well-known/jwks.json"
         private const val TOKEN_SECONDS = 300L
+
+        private fun bind(port: Int): HttpServer =
+            try {
+                HttpServer.create(InetSocketAddress("0.0.0.0", port), 0)
+            } catch (failure: BindException) {
+                throw IllegalStateException(
+                    "The registration key set cannot bind to port $port, which ${RegistrationTarget.KEY_SET_PORT_VARIABLE} selects. " +
+                        "The cause: ${failure.message}. " +
+                        "Set ${RegistrationTarget.KEY_SET_PORT_VARIABLE} to a free port, or unset it for a port that the system chooses.",
+                    failure,
+                )
+            }
     }
 }
