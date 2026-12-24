@@ -1,7 +1,7 @@
 ---
 status: accepted
 scope: platform
-summary: The harness checks each text of a cockpit record more strictly than the ingest does; a refused title gets a fixed text with its number and the post goes on; a step link of another github.com owner is left out of its step.
+summary: The harness checks each text of a cockpit record more strictly than the ingest does; a refused title gets a fixed text with its number and the post goes on; a github.com issue or pull link outside https://github.com/corekraft/kore/ is left out of its step.
 date: 2026-12-24
 last-verified: 2026-12-24
 ---
@@ -43,9 +43,9 @@ data for every lane and every plan.
   harness names the place of that key, and never the key.
 - **The ingest applies the same list.** The flag
   `undercurrent.cockpit-text-check` gates the list. While the flag is off, the
-  ingest reports the field, the rule and a count, and takes the record. While the
-  flag is on, the ingest refuses the record. The ingest never names a key that
-  the layout does not name.
+  ingest reports the field, the rule and a count, and takes the record. Its
+  answers do not change. While the flag is on, the ingest refuses the record. It
+  then gives only the place of a key that the layout does not name.
 - **The harness refusal starts at the merge, with no observe stage.** A check
   that only reports would let the text leave the host.
 

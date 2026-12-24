@@ -41,7 +41,7 @@ class FactoryRoute(
     fun admit(): RateDecision = rate(FACTORY_RATE_BUCKET)
 
     fun post(json: JsonNode): IngestResult {
-        val errors = FactoryRecordCheck.check(json)
+        val errors = FactoryRecordCheck.check(json, textCheck.isOn())
         if (errors.isNotEmpty()) return IngestResult.Invalid(errors)
         return textCheck.redactionOf("factory record", json) ?: handOn(json)
     }

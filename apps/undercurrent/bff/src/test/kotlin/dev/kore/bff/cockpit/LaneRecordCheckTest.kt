@@ -54,9 +54,17 @@ class LaneRecordCheckTest :
                 LaneRecordCheck.check(lane("refused-lane-path")) shouldContainExactly listOf("/now")
             }
 
-            it("gives the place of an unknown field and not its name") {
+            it("names the field colour when the record carries an unknown field") {
                 LaneRecordCheck.check(lane("refused-lane-unknown-field")) shouldContainExactly
-                    listOf("/<unknown-field>")
+                    listOf("/colour")
+            }
+
+            it("gives only the place of an unknown field with the text check flag on") {
+                val record = lane("lane-agent-runtime")
+                record.firstWriter().put("colour", "red")
+
+                LaneRecordCheck.check(record, placesOnly = true) shouldContainExactly
+                    listOf("/writers/0/<unknown-field>")
             }
 
             it("names the field goal when its text is one character over the limit") {
@@ -122,8 +130,7 @@ class LaneRecordCheckTest :
                 val record = lane("lane-agent-runtime")
                 record.firstWriter().put("colour", "red")
 
-                LaneRecordCheck.check(record) shouldContainExactly
-                    listOf("/writers/0/<unknown-field>")
+                LaneRecordCheck.check(record) shouldContainExactly listOf("/writers/0/colour")
             }
 
             it("refuses a word that the enum does not list") {

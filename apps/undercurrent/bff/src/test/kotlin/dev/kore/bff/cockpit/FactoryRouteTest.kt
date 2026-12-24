@@ -203,7 +203,7 @@ class FactoryRouteTest :
                         )
 
                 result.response.status shouldBe 422
-                result.response.contentAsString shouldBe """{"pointers":["/<unknown-field>"]}"""
+                result.response.contentAsString shouldBe """{"pointers":["/colour"]}"""
                 recorder.posts.isEmpty() shouldBe true
             }
 
@@ -445,6 +445,15 @@ class FactoryRouteTest :
         }
 
         describe("FactoryRoute and the stricter text check") {
+            it("gives only the place of an unknown field, with the flag on") {
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val route = FactoryRoute(FactoryRecorder(), RateGate(), check)
+                val text = factoryText { put("colour", "red") }
+                val record = JsonMapper.builder().build().readTree(text)
+
+                route.post(record) shouldBe IngestResult.Invalid(listOf("/<unknown-field>"))
+            }
+
             val body =
                 JsonMapper.builder()
                     .build()

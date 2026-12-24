@@ -6,8 +6,9 @@ object SchemaCheck {
     fun check(
         json: JsonNode,
         runAddresses: Boolean = true,
+        placesOnly: Boolean = false,
     ): List<String> =
-        Layout(if (runAddresses) factoryRunAddressFields else emptyList())
+        Layout(if (runAddresses) factoryRunAddressFields else emptyList(), placesOnly)
             .apply { snapshot(json) }
             .errors
 }
@@ -173,7 +174,10 @@ private fun Layout.factoryTotals(
     }
 }
 
-private class Layout(val runAddressFields: List<String>) {
+private class Layout(
+    val runAddressFields: List<String>,
+    private val placesOnly: Boolean,
+) {
     val errors = mutableListOf<String>()
 
     fun snapshot(json: JsonNode) {
@@ -280,13 +284,24 @@ private class Layout(val runAddressFields: List<String>) {
             .forEach {
                 errors += "$path is missing the required field `$it`."
             }
-        val names = known + optional
-        if (node.properties().any { it.key !in names }) {
+        refuseUnknown(node, path, known + optional)
+        return true
+    }
+
+    private fun refuseUnknown(
+        node: JsonNode,
+        path: String,
+        names: List<String>,
+    ) {
+        val unknown = node.properties().map { it.key }.filterNot { it in names }
+        val allowed = "The layout allows: ${names.joinToString()}."
+        if (!placesOnly) {
+            unknown.forEach { errors += "$path has an unknown field `$it`. $allowed" }
+        } else if (unknown.isNotEmpty()) {
             errors +=
                 "$path has an unknown field. Remove each field that the layout does not name. " +
-                    "The layout allows: ${names.joinToString()}."
+                    allowed
         }
-        return true
     }
 
     fun each(
@@ -313,7 +328,7 @@ private class Layout(val runAddressFields: List<String>) {
             return
         }
         node.properties().forEachIndexed { index, (env, value) ->
-            val shown = if (TextRules.isSlug(env)) env else "<key ${index + 1}>"
+            val shown = if (!placesOnly || TextRules.isSlug(env)) env else "<key ${index + 1}>"
             check(value, "$path.$shown")
         }
     }
