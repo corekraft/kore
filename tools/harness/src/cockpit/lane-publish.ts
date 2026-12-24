@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
+import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
 import {
   cockpitOf,
   freeTextsOf,
@@ -81,6 +82,22 @@ async function detailedOf(
   return detailed;
 }
 
+async function repositoryOf(
+  runner: Runner,
+): Promise<PullAnswer["data"]["repository"] | string> {
+  const query = await runner.run(
+    "gh",
+    ["api", "graphql", "-f", `query=${QUERY}`],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (query.code === TIMED_OUT) {
+    return "gh did not answer in 60 seconds, so the pull requests of the lane are not read. Run `gh auth status`, then run the command again.";
+  }
+  return query.code === 0
+    ? (JSON.parse(query.stdout) as PullAnswer).data.repository
+    : `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
+}
+
 async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   const observedAt = input.clock.now();
   const state = join(input.lanesDir, `${LEAD}.state`);
@@ -98,17 +115,11 @@ async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   if (typeof cockpit === "string") {
     return cockpit;
   }
-  const query = await input.runner.run("gh", [
-    "api",
-    "graphql",
-    "-f",
-    `query=${QUERY}`,
-  ]);
-  if (query.code !== 0) {
-    return `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
+  const repository = await repositoryOf(input.runner);
+  if (typeof repository === "string") {
+    return repository;
   }
-  const { open, merged } = (JSON.parse(query.stdout) as PullAnswer).data
-    .repository;
+  const { open, merged } = repository;
   const terminals = await input.terminals.list({ withoutLabels: true });
   if ("error" in terminals) {
     return hcFailure("list the terminals", terminals);
@@ -153,9 +164,17 @@ export async function checkedFile(
 ) {
   const path = join(input.root, ".kore/cockpit", `${randomUUID()}-${name}`);
   await input.fs.writeFile(path, JSON.stringify(value));
-  const result = await input.runner.run("node", args(path));
+  const command = args(path);
+  const result = await input.runner.run("node", command, {
+    timeoutMs: CALL_LIMIT_MS,
+  });
   await input.fs.remove(path);
-  return result;
+  return result.code === TIMED_OUT
+    ? {
+        ...result,
+        stderr: `node ${SCHEMA_DIR}/${basename(command[0]!)} did not answer in 60 seconds, so nothing is posted. Run it on the record in this checkout to see why, then run the command again.\n`,
+      }
+    : result;
 }
 
 export async function unsafeTextsOf(
@@ -173,6 +192,9 @@ export async function unsafeTextsOf(
       path,
     ],
   );
+  if (check.code === TIMED_OUT) {
+    return check.stderr.trim();
+  }
   const named = new Set(
     [...check.stderr.matchAll(/^\$\.owner\[(\d+)\]\.text$/gm)].map((match) =>
       Number(match[1]),

@@ -16,6 +16,7 @@ export {
 export { dryRunUptimeOf, postUptimeOf } from "./uptime-publish.js";
 export { lanePublishOf } from "./lane-post.js";
 export { watchOf, type WatchInput } from "./watch.js";
+export { limitedRunner } from "./call-limit.js";
 export { factoryPublishOf } from "./factory-post.js";
 export { tilesCheckOf, type UptimeCheck } from "./uptime-tiles.js";
 export { gitLogAt, sinceDate, type GitLog } from "./since.js";

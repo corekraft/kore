@@ -70,7 +70,7 @@ async function stoppedAt(at: number) {
 const held = (path: string, since: number) => ({
   ok: false,
   stderr: [
-    `Nothing is dispatched: the lock file ${path} exists, so a lane post runs or a stopped one left the file. A run after ${iso(since + 30 * MINUTE)} takes the lock over by itself. Before that time, it is safe to delete ${path} when no other lane-publish run is active on this host. A stopped run may have posted and not written its time, so after a delete also wait 4 minutes after that run. Then run the command again.\n`,
+    `Nothing is dispatched: the lock file ${path} exists, so a lane post runs or a stopped one left the file. A run after ${iso(since + 30 * MINUTE)} takes the lock over by itself. Before that time, it is safe to delete ${path} when no other lane-publish run and no cockpit watch is active on this host. A stopped run may have posted and not written its time, so after a delete also wait 4 minutes after that run. Then run the command again.\n`,
   ],
 });
 

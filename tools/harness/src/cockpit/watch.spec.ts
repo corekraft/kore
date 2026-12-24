@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { CommandError } from "../runtime/index.js";
 import { POST_GAP_MS } from "./lane-post.js";
 import { watchOf, type WatchInput } from "./watch.js";
 import type { Outcome } from "./publish.js";
@@ -215,6 +216,7 @@ describe("the watch: what it posts", () => {
     await watch.watch();
     expect(POST_GAP_MS).toBe(240_000);
     expect(watch.seen[2]! - watch.seen[0]!).toBeGreaterThanOrEqual(POST_GAP_MS);
+    expect(watch.seen[3]! - watch.seen[1]!).toBeGreaterThanOrEqual(POST_GAP_MS);
   });
 
   it("waits until a dispatched run finishes before the other post", async () => {
@@ -258,5 +260,25 @@ describe("the watch: what it posts", () => {
     expect(await watch.watch()).toBe(0);
     expect(watch.publish.factory).not.toHaveBeenCalled();
     expect(watch.stderr[0]).toContain("gh could not list the runs");
+  });
+});
+
+describe("a post that throws", () => {
+  it("prints the reason of a command error, and the watch goes on", async () => {
+    const watch = world({ stopAfterSleeps: 3 });
+    watch.publish.factory.mockRejectedValueOnce(
+      new CommandError("git did not answer in time."),
+    );
+
+    expect(await watch.watch()).toBe(0);
+    expect(watch.stderr).toContain("git did not answer in time.\n");
+    expect(watch.publish.lane).toHaveBeenCalled();
+  });
+
+  it("does not hide any other error", async () => {
+    const watch = world();
+    watch.publish.factory.mockRejectedValueOnce(new Error("disk full"));
+
+    await expect(watch.watch()).rejects.toThrow("disk full");
   });
 });

@@ -74,6 +74,7 @@ beforeEach(() => {
 interface Fake {
   fullRuns?: (typeof FULL_OF_OLDER_COMMIT)[];
   failing?: "graphql" | "full.yml" | "check.yml";
+  silent?: string;
   terminalError?: { message: string };
   answer?: () => Promise<Response>;
 }
@@ -85,17 +86,20 @@ function reading(fake: Fake = {}) {
   const urls: string[] = [];
   const slept: number[] = [];
   const limits: boolean[] = [];
+  const timeouts: (number | undefined)[] = [];
   const input: FactoryReadInput = {
     runner: {
-      run: async (command, args) => {
+      run: async (command, args, options) => {
         calls.push([command, ...args]);
+        timeouts.push(options?.timeoutMs);
         const source = args[0] === "api" ? "graphql" : args[5]!;
         const stdout = {
           graphql: JSON.stringify(ANSWER),
           "full.yml": JSON.stringify(listed(fake.fullRuns ?? [], args)),
           "check.yml": JSON.stringify(listed([PUSH], args)),
         }[source]!;
-        const code = fake.failing === source ? 1 : 0;
+        const failed = fake.failing === source ? 1 : 0;
+        const code = fake.silent === source ? 124 : failed;
         return { code, stdout, stderr: "HTTP 502\n" };
       },
     },
@@ -116,7 +120,8 @@ function reading(fake: Fake = {}) {
     },
     localHost: "kore-agent-runner",
   };
-  return { run: () => factoryPartsOf(input), calls, urls, slept, limits };
+  const run = () => factoryPartsOf(input);
+  return { run, calls, urls, slept, limits, timeouts };
 }
 
 describe("the parts of the factory record", () => {
@@ -221,5 +226,32 @@ describe("a source of the factory record", () => {
     ],
   ])("stop when a source fails: %j", async (fake, line) => {
     expect(await reading(fake).run()).toBe(line);
+  });
+});
+
+describe("a gh call of the factory record that does not answer", () => {
+  it("has 60 seconds", async () => {
+    const reader = reading();
+
+    await reader.run();
+
+    expect(reader.timeouts).toEqual([60_000, 60_000, 60_000]);
+  });
+
+  it.each([
+    [
+      "graphql",
+      "gh did not answer in 60 seconds, so the GitHub query for the factory record has no result. Run `gh auth status`, then run the command again.",
+    ],
+    [
+      "full.yml",
+      "gh did not answer in 60 seconds, so the full.yml runs of main are not known. Run `gh auth status`, then run the command again.",
+    ],
+    [
+      "check.yml",
+      "gh did not answer in 60 seconds, so the check.yml runs of main are not known. Run `gh auth status`, then run the command again.",
+    ],
+  ])("is named with its fix: %s", async (silent, line) => {
+    expect(await reading({ silent }).run()).toBe(line);
   });
 });

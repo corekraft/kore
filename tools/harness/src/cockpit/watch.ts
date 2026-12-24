@@ -1,5 +1,10 @@
 import { join } from "node:path";
-import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  type Clock,
+  type FileSystem,
+  type Runner,
+} from "../runtime/index.js";
 import {
   FACTORY_POST,
   LANE_POST,
@@ -41,6 +46,17 @@ interface Step {
   ended?: number | undefined;
 }
 
+async function outcomeOf(input: WatchInput, turn: Turn): Promise<Outcome> {
+  try {
+    return await turn.post(input.publish);
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return { ok: false, stderr: [`${error.message}\n`] };
+    }
+    throw error;
+  }
+}
+
 async function postOf(input: WatchInput, turn: Turn): Promise<Step> {
   const now = input.clock.now().getTime();
   const listed = await listingsOf(
@@ -60,7 +76,7 @@ async function postOf(input: WatchInput, turn: Turn): Promise<Step> {
   }
   const { workflow } = turn.target;
   const before = listed[workflow]?.[0]?.databaseId;
-  const outcome = await turn.post(input.publish);
+  const outcome = await outcomeOf(input, turn);
   const at = input.clock.now().getTime();
   if (!outcome.ok) {
     for (const line of outcome.stderr) {
