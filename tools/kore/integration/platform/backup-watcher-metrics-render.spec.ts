@@ -111,7 +111,9 @@ test("with both flags on, the watcher is handed the names of the databases the d
     (entry) => entry.name === "KORE_BACKUP_DATABASES",
   );
 
-  expect(JSON.parse(variable!.value!)).toEqual(databaseNamesOfDailyJob(docs));
+  const handed = JSON.parse(variable!.value!) as string[];
+  expect(handed.length).toBeGreaterThan(0);
+  expect(handed).toEqual(databaseNamesOfDailyJob(docs));
 });
 
 test("with database-backups on and backup-request-hook absent, the watcher pod renders with KORE_WATCH_REQUESTS off", async () => {
