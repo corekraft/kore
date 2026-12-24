@@ -712,7 +712,7 @@ description = "Run tofu validate in every infra/tofu/stacks directory that holds
 run = "infra/tofu/validate-stacks.sh"
 
 [tasks.test-integration-credential-provider-stack]
-description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider: no cluster, no apply"
+description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider. Its apply script runs from scratch git checkouts against a stub OpenBao with made-up values, and refuses each head, list and token that the stack refuses: no cluster, no apply to a real OpenBao"
 run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/credential-provider-stack.spec.ts"
 
 [tasks.test-opa]

@@ -7,8 +7,9 @@ mock_provider "vault" {
 }
 
 variables {
-  suborgs       = ["alpha-1", "beta"]
-  vault_address = "https://openbao.kore-nonprod.example.invalid"
+  operator_token = "made-up-operator-token"
+  suborgs        = ["alpha-1", "beta"]
+  vault_address  = "https://openbao.kore-nonprod.example.invalid"
 }
 
 run "one_read_path_per_suborg" {

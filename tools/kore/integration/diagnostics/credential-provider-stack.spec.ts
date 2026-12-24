@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { readdir, readFile, stat } from "node:fs/promises";
+import {
+  cp,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { createServer, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
@@ -189,3 +199,197 @@ test("declares no variable for the ServiceAccount, its namespace, the policy, th
     );
   }
 });
+
+const operatorToken = "made-up-operator-token";
+const environmentToken = "made-up-environment-token";
+
+test("takes the operator token as one ephemeral sensitive variable with no default, and gives it to the vault provider", async () => {
+  const block = variableBlock(await stackFile("variables.tf"), "operator_token");
+  assert.match(block, /ephemeral\s*=\s*true/);
+  assert.match(block, /sensitive\s*=\s*true/);
+  assert.doesNotMatch(block, /default\s*=/);
+  assert.match(await stackFile("main.tf"), /token\s*=\s*var\.operator_token/);
+});
+
+test("keeps the suborg list in git, in one named file that holds an explicit list", async () => {
+  assert.match(await stackFile("kore-nonprod.tfvars"), /^suborgs\s*=\s*\[/m);
+});
+
+type OpenBaoRequest = { method: string; path: string; token: string | undefined };
+
+type OpenBaoStub = {
+  address: string;
+  requests: OpenBaoRequest[];
+  close: () => Promise<void>;
+};
+
+function answer(response: ServerResponse, status: number, body?: unknown): void {
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(body === undefined ? undefined : JSON.stringify(body));
+}
+
+async function startOpenBaoStub(): Promise<OpenBaoStub> {
+  const requests: OpenBaoRequest[] = [];
+  const server = createServer((request, response) => {
+    const header = request.headers["x-vault-token"];
+    requests.push({
+      method: request.method ?? "",
+      path: (request.url ?? "").replace(/^\/v1\//, ""),
+      token: typeof header === "string" ? header : undefined,
+    });
+    answer(response, 403, { errors: ["permission denied"] });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (typeof address !== "object" || address === null) {
+    throw new Error("The OpenBao stub did not start on a local port.");
+  }
+  return {
+    address: `http://127.0.0.1:${address.port}`,
+    requests,
+    close: () =>
+      new Promise((resolve, reject) => {
+        server.closeAllConnections();
+        server.close((error) => (error ? reject(error) : resolve()));
+      }),
+  };
+}
+
+async function git(cwd: string, args: readonly string[]): Promise<void> {
+  await execFileAsync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Made Up",
+      GIT_AUTHOR_EMAIL: "made-up@example.invalid",
+      GIT_COMMITTER_NAME: "Made Up",
+      GIT_COMMITTER_EMAIL: "made-up@example.invalid",
+    },
+  });
+}
+
+type Checkout = { parent: string; stack: string };
+
+async function scratchCheckout(): Promise<Checkout> {
+  const parent = await mkdtemp(join(tmpdir(), "credential-provider-apply-"));
+  const origin = join(parent, "origin.git");
+  const directory = join(parent, "checkout");
+  const stack = join(directory, "infra/tofu/stacks/credential-provider");
+  await git(parent, ["init", "--quiet", "--bare", "--initial-branch=main", origin]);
+  await git(parent, ["init", "--quiet", "--initial-branch=main", directory]);
+  await cp(stackDirectory, stack, {
+    recursive: true,
+    filter: (source) => !source.split("/").includes(".terraform"),
+  });
+  await git(directory, ["add", "--all"]);
+  await git(directory, ["commit", "--quiet", "--message", "chore: scratch copy of the stack"]);
+  await git(directory, ["remote", "add", "origin", origin]);
+  await git(directory, ["push", "--quiet", "origin", "main"]);
+  return { parent, stack };
+}
+
+type ApplyRun = { code: number; output: string };
+
+function runApply(stack: string, args: readonly string[], input: string): Promise<ApplyRun> {
+  return new Promise((resolve) => {
+    const child = execFile(
+      join(stack, "apply.sh"),
+      args,
+      {
+        cwd: stack,
+        env: {
+          ...process.env,
+          VAULT_TOKEN: environmentToken,
+          TF_VAR_operator_token: environmentToken,
+        },
+        timeout: 280_000,
+        maxBuffer: 16 * 1024 * 1024,
+      },
+      (error, stdout, stderr) => {
+        const code = error === null ? 0 : typeof error.code === "number" ? error.code : 1;
+        resolve({ code, output: `${stdout}${stderr}` });
+      },
+    );
+    child.stdin?.on("error", () => undefined);
+    child.stdin?.end(input);
+  });
+}
+
+async function withApplyFixtures(
+  check: (fixture: { stack: string; openBao: OpenBaoStub }) => Promise<void>,
+): Promise<void> {
+  const checkout = await scratchCheckout();
+  const openBao = await startOpenBaoStub();
+  try {
+    await check({ stack: checkout.stack, openBao });
+  } finally {
+    await openBao.close();
+    await rm(checkout.parent, { recursive: true, force: true });
+  }
+}
+
+function applyArguments(openBao: OpenBaoStub, suborgs: string | undefined): string[] {
+  return [
+    ...(suborgs === undefined ? [] : ["--suborgs", suborgs]),
+    "--vault-address",
+    openBao.address,
+  ];
+}
+
+test("refuses a run with no suborg list, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, undefined), `${operatorToken}\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /suborg list/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses a suborg list that git does not track, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    await writeFile(join(stack, "unlisted.tfvars"), "suborgs = [\"alpha-1\"]\n");
+    const run = await runApply(stack, applyArguments(openBao, "unlisted.tfvars"), `${operatorToken}\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /not in git/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses an apply from a head that is not the head of main, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    await git(stack, ["switch", "--quiet", "-c", "made-up-branch"]);
+    await writeFile(join(stack, "scratch-note.txt"), "made up\n");
+    await git(stack, ["add", "scratch-note.txt"]);
+    await git(stack, ["commit", "--quiet", "--message", "chore: made-up change off main"]);
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), `${operatorToken}\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /head of main/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses an operator token that is only in the environment, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "");
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /operator token/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses a suborg list outside the stack folder that differs from the head of main, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const root = join(stack, "../../../..");
+    const outside = join(root, "outside.tfvars");
+    await writeFile(outside, "suborgs = []\n");
+    await git(root, ["add", "outside.tfvars"]);
+    await git(root, ["commit", "--quiet", "--message", "chore: made-up list outside the stack"]);
+    await git(root, ["push", "--quiet", "origin", "main"]);
+    await writeFile(outside, 'suborgs = ["alpha-1"]\n');
+    const run = await runApply(stack, applyArguments(openBao, "../../../../outside.tfvars"), `${operatorToken}\nyes\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /differs from the head of main/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
