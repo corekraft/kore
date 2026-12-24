@@ -21,6 +21,7 @@ const PUBLIC_NAMES = [
   "markerAuthorsOn",
   "trustedAuthor",
   "trustedComments",
+  "trustedRows",
 ];
 
 describe("marker-author barrel", () => {

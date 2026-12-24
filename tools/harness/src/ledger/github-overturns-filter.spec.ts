@@ -5,6 +5,8 @@ import { KEEP } from "./github-owner-actions-support.js";
 import { fromOverturns } from "./github-overturns.js";
 import { FakeRunner } from "../testing/index.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 const REPO = "corekraft/kore";
 const OWNER = "junners";
 const ISSUE = 7;
