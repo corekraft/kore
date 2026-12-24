@@ -32,7 +32,7 @@ delete of an agent sandbox with a sign-in or work. Owner-main decided on
 2026-12-24 that this delete needs the owner's yes. Nobody can bring back a
 sign-in or lost work. Each other case stays as that record says.
 
-This is a stricter limit than the general one, as
+This is the recorded exception that is stricter, as
 [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md)
 permits: an agent can make the limit stricter.
 
@@ -170,8 +170,9 @@ permits: an agent can make the limit stricter.
     sign-in mark apply here, too. A sandbox with a sign-in or work, or in doubt,
     goes only after the owner's yes that names that sandbox, through owner-main.
     That yes stands before you delete a worker pool in step 1, because atelet
-    then removes actor state. On a throwaway local cluster with no agent sandbox
-    that has a sign-in or work, no decision is necessary.
+    then removes actor state. Record each yes as that step says. On a
+    throwaway local cluster with no agent sandbox that has a sign-in or work, no
+    decision is necessary.
 
     An agent or a person then runs the rebuild, with the access that the
     environment gives. A second one looks for actor state and must find none. If
@@ -407,9 +408,15 @@ permits: an agent can make the limit stricter.
 
        Delete a sandbox with a sign-in or work, or in doubt, only after the
        owner's yes that names that sandbox, through owner-main. A yes for a group
-       or for "all old ones" is no yes. Record each yes. It stands before the
-       first command that can remove actor state, also before a worker pool goes.
-       A later delete of such a sandbox needs that yes, too.
+       or for "all old ones" is no yes. It stands before the first command that
+       can remove actor state, also before a worker pool goes. A later delete of
+       such a sandbox needs that yes, too.
+
+       Owner-main records each yes as a comment on the ticket of the request,
+       before the delete. The comment gives the owner's yes in the owner's words,
+       the sandbox id and the time of the yes. It gives no name, no mail address
+       and nothing of what is in the sandbox. Without this comment there is no
+       yes, and a comment of another session is none.
 
        Read the three sources again directly before the delete. If they show a
        sandbox that the request does not name, stop. A second run can show fewer,

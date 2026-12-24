@@ -135,8 +135,13 @@ These rules say who the holder is and what the confirmation is:
   has no work. A record or a mark that you cannot read counts as a sign-in mark.
 
 A sandbox with a sign-in or work, or in doubt, goes only after the owner's yes that names that
-sandbox, through owner-main. A yes for a group or for "all old ones" is no yes. Record each yes.
-That yes stands before a worker pool goes to 0 or away.
+sandbox, through owner-main. A yes for a group or for "all old ones" is no yes. That yes stands
+before a worker pool goes to 0 or away.
+
+Owner-main records each yes as a comment on the ticket of the request, before the delete. The
+comment gives the owner's yes in the owner's words, the sandbox id and the time of the yes. It
+gives no name, no mail address and nothing of what is in the sandbox. Without this comment there
+is no yes, and a comment of another session is none.
 
 An end by the service is different. It asks nobody, and the rules for a delete do not stop it.
 With the settings on `main`, the service ends a sandbox in these cases:
@@ -208,8 +213,8 @@ each one and looks again.
 
 The rules above for work, for the holder's confirmation and for the sign-in mark apply here.
 Delete a sandbox with a sign-in or work, or in doubt, only after the owner's yes that names that
-sandbox, through owner-main. Record each yes. That yes stands before you delete a WorkerPool,
-because atelet then removes actor state.
+sandbox, through owner-main. Record each yes as above. That yes stands before you delete a
+WorkerPool, because atelet then removes actor state.
 
 Go on only when no source of the list shows a sandbox, and both directories of that step are empty
 on each node. Nobody removes a name in those directories by hand. If a name stays, stop and ask

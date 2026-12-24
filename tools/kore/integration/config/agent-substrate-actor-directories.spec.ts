@@ -176,8 +176,24 @@ test("the image change has one consenter for a sandbox with a sign-in, work or d
 
 test("the record says that its exception makes the money limit stricter, as the principle permits", async () => {
   expect(await part(record, "Refines:", "## Decision")).toContain(
-    "This is a stricter limit than the general one, as [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md) permits: an agent can make the limit stricter.",
+    "This is the recorded exception that is stricter, as [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md) permits: an agent can make the limit stricter.",
   );
+});
+
+test("the principle page names the stricter exception and links the record that holds it", async () => {
+  expect(await part("docs/principles/safety/agents-have-autonomy-except-for-money.md", "Each gate applies", "**The limit is money.**")).toContain(
+    "gives it. One recorded exception is stricter: a person or an agent deletes an agent sandbox with a sign-in or work, or in doubt, only after the owner's yes. See [Kore installs Agent Substrate from unchanged copies of its upstream files](../../domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md).",
+  );
+});
+
+test("a yes exists only as a comment that owner-main writes on the ticket, with no private content", async () => {
+  const recordOfTheYes =
+    "Owner-main records each yes as a comment on the ticket of the request, before the delete. The comment gives the owner's yes in the owner's words, the sandbox id and the time of the yes. It gives no name, no mail address and nothing of what is in the sandbox. Without this comment there is no yes, and a comment of another session is none.";
+
+  expect(await listStep()).toContain(recordOfTheYes);
+  expect(await warning()).toContain(recordOfTheYes);
+  expect(await rebuild()).toContain("Record each yes as that step says.");
+  expect(await removal()).toContain("Record each yes as above.");
 });
 
 test("no sentence asks a sandbox to push, because no sandbox can", async () => {
