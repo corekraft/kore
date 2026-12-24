@@ -10,7 +10,7 @@ const HIT = JSON.stringify({
   Verified: false,
 });
 
-describe("the secret scan runs the same TruffleHog check as mise run scan-secrets", () => {
+describe("the secret scan runs TruffleHog on its input text", () => {
   it("scans stdin with the scan task's flags, failing on a finding", () => {
     expect(SCAN_ARGS).toEqual([
       "stdin",
