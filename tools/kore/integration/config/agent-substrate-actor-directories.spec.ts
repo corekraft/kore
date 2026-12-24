@@ -243,8 +243,17 @@ test("the chart NOTICE copies no delete rule, so the rules live in one place", a
   expect(chart).not.toMatch(/rules above|yes as above|Owner-main records each yes|request in a ticket/);
 });
 
-test("the steps to free the disk and to remove the component each name the step of the record", async () => {
-  expect(await freeSpace()).toContain(`Before step 2, do the list-and-delete step of the record "${recordTitle}".`);
+test("before the disk is freed, the record's list, request and yes come before the pools go to 0", async () => {
+  expect(await freeSpace()).toContain(
+    `Before step 2, use the list-and-delete step of the record "${recordTitle}" to turn the sandbox API off, to make the list, to write the request and to get each yes. Use its sources, its stop rules and its rules for a delete. Do not use its delete or wait, or its pull request, because step 4 here deletes the actor state. The request gives each record and each name that you found in the directories. Each yes stands before step 2. Read the sources again directly before step 2. If they show a sandbox or a name that the request does not give, stop. 1. Save the replica counts.`,
+  );
+});
+
+test("after the disk is freed, the sandbox API goes on again only if it was on before", async () => {
+  expect(await freeSpace()).toContain("--replicas=<count> Then turn the sandbox API on again, if it was on before.");
+});
+
+test("the removal of the component names the step of the record", async () => {
   expect(await removal()).toContain("The rules of the list-and-delete step of the record apply here.");
 });
 
