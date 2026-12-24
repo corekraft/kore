@@ -335,8 +335,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
        Then each holder deletes its own sandboxes with
        `DELETE /api/v1/agent-sandboxes/{id}` and its own token. A delete does not
-       go back. A second delete of the same sandbox answers 404, which is no
-       failure. The calls need the caller check of the service, which the flag
+       go back. A delete that stopped half way can run again. A second delete
+       answers 200 with the state `GONE`, or 404 with the code
+       `SANDBOX_NOT_FOUND`. Neither answer is a failure.
+
+       The calls need the caller check of the service, which the flag
        `agent-runtime.caller-tokens` turns on.
 
        Or wait until the service ends each sandbox, at most 7 days. From the
