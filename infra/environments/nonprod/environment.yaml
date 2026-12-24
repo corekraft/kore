@@ -164,6 +164,12 @@
     },
   "componentValues":
     {
+      "kore-agent-substrate":
+        ["infra/environments/nonprod/values/mirror/agent-substrate.yaml"],
+      "kore-agent-substrate-pools":
+        ["infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml"],
+      "kore-agent-substrate-signer":
+        ["infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
       "kore-image-policy":
