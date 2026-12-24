@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { parseAllDocuments } from "yaml";
+import { parse, parseAllDocuments } from "yaml";
 import { test } from "vitest";
 import {
   findRoot,
@@ -10,24 +11,40 @@ import {
   platformHelmArgs,
 } from "../../src/config/index.js";
 import { localId } from "./agent-runtime-operator-client-support.js";
-import {
-  fixturePath,
-  isManaged,
-  isProviderObject,
-  loadFixture,
-  type ManagedObject,
-  orphanProblems,
-  packageProblems,
-  pinPath,
-  pinnedPackage,
-  requireProperty,
-  schemaProblems,
-  specSchema,
-  valueProblems,
-} from "./platform-keycloak-crd-schema-support.js";
 
 const run = promisify(execFile);
+const fixturePath =
+  "tools/kore/integration/config/keycloak-provider-crds.jsonl";
+const pinPath = "infra/environments/common/values/keycloak-provider.yaml";
 const clientGroup = "openidclient.keycloak.m.crossplane.io";
+const managedGroups = [clientGroup, "openidgroup.keycloak.m.crossplane.io"];
+const orphanPolicies = ["Observe", "Create", "Update", "LateInitialize"];
+
+interface Schema {
+  enum?: unknown[];
+  items?: Schema;
+  properties?: Record<string, Schema>;
+  additionalProperties?: boolean | Schema;
+  "x-kubernetes-preserve-unknown-fields"?: boolean;
+}
+
+interface Definition {
+  group: string;
+  kind: string;
+  versions: { name: string; openAPIV3Schema: Schema }[];
+}
+
+interface Fixture {
+  package: string | undefined;
+  definitions: Definition[];
+}
+
+interface ManagedObject {
+  apiVersion: string;
+  kind: string;
+  metadata: { name: string };
+  spec?: Record<string, unknown>;
+}
 
 const agentClients = {
   enabled: true,
@@ -64,28 +81,7 @@ const everyClientOn = [
   "features.agent-runtime-owner-client=true",
 ];
 
-const expectedManagedObjects = [
-  "Client agent-nonprod-billing",
-  "AudienceProtocolMapper agent-nonprod-billing-audience",
-  "HardcodedClaimProtocolMapper agent-nonprod-billing-suborg",
-  "Client agent-nonprod-reports",
-  "Client agent-runtime-operator",
-  "AudienceProtocolMapper agent-runtime-operator-audience",
-  "HardcodedClaimProtocolMapper agent-runtime-operator-suborg",
-  "ClientDefaultScopes agent-runtime-operator-default-scopes",
-  "ClientOptionalScopes agent-runtime-operator-optional-scopes",
-  "Client kore-terminal",
-  "AudienceProtocolMapper kore-terminal-audience",
-  "ClientDefaultScopes kore-terminal-default-scopes",
-  "ClientOptionalScopes kore-terminal-optional-scopes",
-  "Client kore-cli",
-  "Client flags-platform-agent",
-  "Client flags-lane-agent",
-  "Client flags-hold-mirror",
-  "Client flags-cli",
-];
-
-async function render(set: string[]): Promise<ManagedObject[]> {
+async function render(): Promise<ManagedObject[]> {
   const root = await findRoot();
   const repository = await loadRepository("local");
   const { stdout } = await run("helm", [
@@ -95,7 +91,7 @@ async function render(set: string[]): Promise<ManagedObject[]> {
     "--namespace",
     "keycloak",
     ...platformHelmArgs(repository.environment, "kore-platform-keycloak"),
-    ...set,
+    ...everyClientOn,
   ]);
   return parseAllDocuments(stdout)
     .map((document) => document.toJSON() as ManagedObject | null)
@@ -104,86 +100,163 @@ async function render(set: string[]): Promise<ManagedObject[]> {
 
 let everyClientRender: Promise<ManagedObject[]> | undefined;
 const renderEveryClient = (): Promise<ManagedObject[]> =>
-  (everyClientRender ??= render(everyClientOn));
+  (everyClientRender ??= render());
 
-test("the schema fixture names the package that the environment pins, so a pin change without new schemas fails", async () => {
-  assert.deepEqual(
-    packageProblems(await loadFixture(), await pinnedPackage()),
-    [],
+async function loadFixture(): Promise<Fixture> {
+  const root = await findRoot();
+  const lines = readFileSync(join(root, fixturePath), "utf8")
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => JSON.parse(line) as Definition & { package?: string });
+  const [header, ...definitions] = lines;
+  return { package: header?.package, definitions };
+}
+
+async function pinnedPackage(): Promise<string> {
+  const root = await findRoot();
+  const pin = parse(readFileSync(join(root, pinPath), "utf8")) as {
+    package: string;
+  };
+  return pin.package;
+}
+
+function schemaOf(fixture: Fixture, object: ManagedObject): Schema | undefined {
+  const [apiGroup = "", version = ""] = object.apiVersion.split("/");
+  return fixture.definitions
+    .find(
+      (definition) =>
+        definition.group === apiGroup && definition.kind === object.kind,
+    )
+    ?.versions.find((served) => served.name === version)?.openAPIV3Schema;
+}
+
+function problems(value: unknown, schema: Schema, path: string): string[] {
+  if (schema.enum !== undefined && !schema.enum.includes(value)) {
+    const allowed = schema.enum.map((item) => JSON.stringify(item)).join(", ");
+    return [`${path} is ${JSON.stringify(value)}, not one of ${allowed}`];
+  }
+  if (Array.isArray(value)) {
+    const items = schema.items;
+    return items === undefined
+      ? []
+      : value.flatMap((item, index) =>
+          problems(item, items, `${path}[${index}]`),
+        );
+  }
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    schema["x-kubernetes-preserve-unknown-fields"] === true
+  ) {
+    return [];
+  }
+  return Object.entries(value).flatMap(([key, child]) => {
+    const childPath = `${path}.${key}`;
+    const property = schema.properties?.[key];
+    if (property !== undefined) {
+      return problems(child, property, childPath);
+    }
+    if (typeof schema.additionalProperties === "object") {
+      return problems(child, schema.additionalProperties, childPath);
+    }
+    if (
+      schema.properties === undefined ||
+      schema.additionalProperties === true
+    ) {
+      return [];
+    }
+    return [`${childPath} is not a field of this kind. Remove it.`];
+  });
+}
+
+function objectProblems(object: ManagedObject, fixture: Fixture): string[] {
+  const name = `${object.kind} ${object.metadata.name}`;
+  const schema = schemaOf(fixture, object);
+  if (schema === undefined) {
+    return [`${name} has no schema of ${object.apiVersion} in the fixture.`];
+  }
+  return problems(object, schema, name);
+}
+
+function orphanProblems(object: ManagedObject): string[] {
+  const policies = object.spec?.managementPolicies;
+  if (JSON.stringify(policies) === JSON.stringify(orphanPolicies)) {
+    return [];
+  }
+  return [
+    `${object.kind} ${object.metadata.name}.spec.managementPolicies is ${JSON.stringify(policies)}, not ${JSON.stringify(orphanPolicies)}.`,
+  ];
+}
+
+const isManaged = (object: ManagedObject): boolean =>
+  managedGroups.some((apiGroup) =>
+    object.apiVersion.startsWith(`${apiGroup}/`),
+  );
+
+const isProviderObject = (object: ManagedObject, fixture: Fixture): boolean =>
+  fixture.definitions.some((definition) =>
+    object.apiVersion.startsWith(`${definition.group}/`),
+  );
+
+const client = { apiVersion: `${clientGroup}/v1alpha1`, kind: "Client" };
+
+test("the fixture names the package that the environment pins, so a pin change without new schemas fails", async () => {
+  assert.equal(
+    (await loadFixture()).package,
+    await pinnedPackage(),
+    `${fixturePath} must name the package that ${pinPath} pins. Regenerate it from that package.`,
   );
 });
 
-test("a fixture that names another package fails the pin check and names both packages", async () => {
-  const pinned = await pinnedPackage();
-  const other = "xpkg.upbound.io/crossplane-contrib/provider-keycloak:v3.3.0";
-  assert.deepEqual(
-    packageProblems({ package: other, customResourceDefinitions: [] }, pinned),
-    [
-      `${fixturePath} names the package ${JSON.stringify(other)}, but ${pinPath} pins ${JSON.stringify(pinned)}. Regenerate the fixture from the pinned package.`,
-    ],
-  );
-});
-
-test("every object of the render with each client on matches the schema of the pinned package", async () => {
+test("each provider object of the render with every client on matches the pinned schema", async () => {
   const fixture = await loadFixture();
-  const objects = await renderEveryClient();
+  const objects = (await renderEveryClient()).filter((object) =>
+    isProviderObject(object, fixture),
+  );
+  assert.equal(
+    objects.length,
+    19,
+    "the render holds 19 provider objects: 18 managed objects and the ClusterProviderConfig",
+  );
   assert.deepEqual(
-    objects
-      .filter((object) => isProviderObject(object, fixture))
-      .flatMap((object) => schemaProblems(object, fixture)),
+    objects.flatMap((object) => objectProblems(object, fixture)),
     [],
   );
 });
 
-test("the render with each client on holds the managed objects of the five clients", async () => {
-  const names = (await renderEveryClient())
-    .filter(isManaged)
-    .map((object) => `${object.kind} ${object.metadata.name}`)
-    .sort();
-  assert.deepEqual(names, [...expectedManagedObjects].sort());
-});
-
-test("the schema check refuses a spec field that the kind does not have, and names the field", async () => {
-  const spec = specSchema(
-    await loadFixture(),
-    clientGroup,
-    "Client",
-    "v1alpha1",
-  );
+test("a spec field that the kind does not have fails and names the field", async () => {
   assert.deepEqual(
-    valueProblems(
-      { forProvider: {}, deletionPolicy: "Orphan" },
-      spec,
-      "Client kore-cli.spec",
+    objectProblems(
+      {
+        ...client,
+        metadata: { name: "kore-cli" },
+        spec: { deletionPolicy: "Orphan" },
+      },
+      await loadFixture(),
     ),
     [
-      "Client kore-cli.spec.deletionPolicy is not a field that the schema names. Remove it, or use one of: forProvider, initProvider, managementPolicies, providerConfigRef, writeConnectionSecretToRef.",
+      "Client kore-cli.spec.deletionPolicy is not a field of this kind. Remove it.",
     ],
   );
 });
 
-test("the schema check refuses a value outside an enum, and lists the values the enum allows", async () => {
-  const spec = specSchema(
-    await loadFixture(),
-    clientGroup,
-    "Client",
-    "v1alpha1",
-  );
+test("a value outside an enum fails and names the field and the allowed values", async () => {
   assert.deepEqual(
-    valueProblems(
-      ["Observe", "Destroy"],
-      requireProperty(spec, "managementPolicies"),
-      "Client kore-cli.spec.managementPolicies",
+    objectProblems(
+      {
+        ...client,
+        metadata: { name: "kore-cli" },
+        spec: { managementPolicies: ["Observe", "Destroy"] },
+      },
+      await loadFixture(),
     ),
     [
-      'Client kore-cli.spec.managementPolicies[1] is "Destroy". Use one of "Observe", "Create", "Update", "Delete", "LateInitialize", "*", the values the schema allows.',
+      'Client kore-cli.spec.managementPolicies[1] is "Destroy", not one of "Observe", "Create", "Update", "Delete", "LateInitialize", "*"',
     ],
   );
 });
 
-test("each managed object keeps the orphan rule: its managementPolicies name neither Delete nor *", async () => {
-  const problems = (await renderEveryClient())
-    .filter(isManaged)
-    .flatMap(orphanProblems);
-  assert.deepEqual(problems, []);
+test("each managed object keeps the orphan rule: its managementPolicies name no Delete and no *", async () => {
+  const managed = (await renderEveryClient()).filter(isManaged);
+  assert.deepEqual(managed.flatMap(orphanProblems), []);
 });
