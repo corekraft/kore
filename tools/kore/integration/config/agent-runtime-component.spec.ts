@@ -142,6 +142,17 @@ test("the signature policy exists before the service starts", async () => {
   );
 });
 
+test("the issuer of the service certificate exists before the service starts", async () => {
+  const repository = withService(await loadRepository("nonprod"));
+  const order = enabledComponents(repository).map(({ name }) => name);
+
+  expect(component(repository, release).dependencies).toContain(
+    "kore-local-tls",
+  );
+  expect(order.indexOf("kore-local-tls")).toBeGreaterThan(-1);
+  expect(order.indexOf("kore-local-tls")).toBeLessThan(order.indexOf(release));
+});
+
 async function nonprodWithService(substrate: boolean) {
   const repository = withService(await loadRepository("nonprod"));
   const { environment } = repository;
