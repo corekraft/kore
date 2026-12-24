@@ -55,6 +55,7 @@ const globexBillingToken: SuborgApiToken = {
 
 export const consumers: readonly TokenConsumer[] = [
   { name: "billing-job", token: acmeToken },
+  { name: "billing-report-job", token: acmeToken },
   { name: "reporting-job", token: globexToken },
   { name: "audit-job", token: acmeAuditToken },
   { name: "ledger-job", token: globexBillingToken },
@@ -114,6 +115,18 @@ export const breaksRotationRuleStore: SuborgTokenStore = {
   },
 };
 
+export const breaksFirstConsumerOnlyStore: SuborgTokenStore = {
+  ...keepsRuleStore,
+  rotate(token, all) {
+    const own = all.filter(
+      (consumer) =>
+        consumer.token.suborg === token.suborg &&
+        consumer.token.name === token.name,
+    );
+    return { rolled: own.slice(0, 1).map((consumer) => consumer.name) };
+  },
+};
+
 export function assertKeptInOwnStore(store: SuborgTokenStore): void {
   for (const token of [acmeToken, globexToken]) {
     const { suborgStore } = store.keep(token);
@@ -154,13 +167,25 @@ export function assertRefusesOtherSuborg(store: SuborgTokenStore): void {
   );
 }
 
+const consumersOfAcmeToken: readonly string[] = [
+  "billing-job",
+  "billing-report-job",
+];
+
 export function assertRotationRollsOnlyConsumers(
   store: SuborgTokenStore,
 ): void {
   const { rolled } = store.rotate(acmeToken, consumers);
-  assert.deepEqual(
-    [...rolled],
-    ["billing-job"],
-    `the rotation of the API token rolled ${rolled.join(", ")}, not only its consumers`,
-  );
+  for (const name of consumersOfAcmeToken) {
+    assert.ok(
+      rolled.includes(name),
+      `the rotation of the API token did not roll its consumer ${name}`,
+    );
+  }
+  for (const name of rolled) {
+    assert.ok(
+      consumersOfAcmeToken.includes(name),
+      `the rotation of the API token rolled ${name}, which is not its consumer`,
+    );
+  }
 }

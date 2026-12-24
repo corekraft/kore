@@ -6,6 +6,7 @@ import {
   assertRefusesOtherSuborg,
   assertRotationRollsOnlyConsumers,
   breaksAcmeStoreRuleStore,
+  breaksFirstConsumerOnlyStore,
   breaksOwnStoreRuleStore,
   breaksRotationRuleStore,
   breaksSuborgRuleStore,
@@ -69,7 +70,14 @@ describe("suborg API token store: Secrets wrote this test for the absent request
   test("the rule model fails against a store that rolls every consumer on a rotation", () => {
     assert.throws(
       () => assertRotationRollsOnlyConsumers(breaksRotationRuleStore),
-      /rolled/,
+      /which is not its consumer/,
+    );
+  });
+
+  test("the rule model fails against a store that rolls only the first consumer of the token", () => {
+    assert.throws(
+      () => assertRotationRollsOnlyConsumers(breaksFirstConsumerOnlyStore),
+      /did not roll its consumer billing-report-job/,
     );
   });
 
