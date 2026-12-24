@@ -4,6 +4,7 @@ import { JudgeError } from "./errors.js";
 import {
   earlierReview,
   ignoredSendBackOf,
+  ignoredVerdictLine,
   type DeltaTrust,
   type EarlierReview,
 } from "./review-delta.js";
@@ -104,9 +105,14 @@ export class ReviewRun {
   ) {}
 
   private notice(seen: PrView, pr: number, trust: DeltaTrust): void {
-    const left = ignoredSendBackOf(seen, trust, pr);
-    if (left !== undefined) {
-      this.ports.notice?.(left);
+    const lines = [
+      ignoredSendBackOf(seen, trust, pr),
+      ignoredVerdictLine(seen.comments, trust, pr),
+    ];
+    for (const left of lines) {
+      if (left !== undefined) {
+        this.ports.notice?.(left);
+      }
     }
   }
 

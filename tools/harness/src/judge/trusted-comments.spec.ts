@@ -7,7 +7,11 @@ import {
 import type { FileSystem } from "../runtime/index.js";
 import { JudgeError } from "./errors.js";
 import { parsePrComments } from "./pr-comments.js";
-import { trustedPrComments, trustOf } from "./trusted-comments.js";
+import {
+  ignoredVerdictLine,
+  trustedPrComments,
+  trustOf,
+} from "./trusted-comments.js";
 
 vi.mock("../marker-author/index.js");
 
@@ -132,6 +136,43 @@ describe("trustedPrComments keeps none of a deleted account's row, and never ref
       { login: "", type: "" },
       "junners",
     );
+  });
+});
+
+describe("ignoredVerdictLine names a verdict the filter left out, by count and pull request only", () => {
+  const verdict = (author: string) => ({
+    ...from(author, "User"),
+    body: "principles-review: 2 violations",
+  });
+
+  it("prints one line with the count and the pull request, and no text or author", () => {
+    vi.mocked(trustedAuthor).mockImplementation(
+      (author) => author?.login === "junners",
+    );
+    const line = ignoredVerdictLine(
+      [verdict("someone"), verdict("junners"), from("someone", "User")],
+      TRUST,
+      42,
+    );
+    expect(line).toBe(
+      "Left out 1 comment on PR #42 that holds a verdict, because its author is not trusted (marker-known-authors).",
+    );
+    expect(line).not.toContain("someone");
+    expect(line).not.toContain("2 violations");
+  });
+
+  it("uses the plural when the filter leaves out more than one verdict", () => {
+    expect(
+      ignoredVerdictLine([verdict("someone"), verdict("other")], TRUST, 42),
+    ).toBe(
+      "Left out 2 comments on PR #42 that hold a verdict, because their authors are not trusted (marker-known-authors).",
+    );
+  });
+
+  it("prints nothing while the filter is off", () => {
+    expect(
+      ignoredVerdictLine([verdict("someone")], undefined, 42),
+    ).toBeUndefined();
   });
 });
 
