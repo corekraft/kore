@@ -37,6 +37,7 @@
   "features":
     {
       "agent-runtime-images": false,
+      "secret-reference-kind": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "local-up-skip-without-identity": false,

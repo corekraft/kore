@@ -1,0 +1,89 @@
+import { describe, expect, test } from "vitest";
+import {
+  namespaceOfService,
+  secretReferenceKind,
+  type SecretReferenceRequest,
+} from "./secret-reference-kind.js";
+
+const secretValue = ["sample", "payload", "4c7e"].join("-");
+
+function requestOf(
+  overrides: Partial<SecretReferenceRequest> = {},
+): SecretReferenceRequest {
+  return {
+    service: "undercurrent",
+    environment: "nonprod",
+    namespace: "undercurrent-platform-nonprod",
+    secretNames: ["billing-api-key"],
+    ...overrides,
+  };
+}
+
+describe("secretReferenceKind", () => {
+  test("accepts a secret reference in the namespace of its service and holds the namespace and the secret names only", () => {
+    const decision = secretReferenceKind(requestOf());
+
+    expect(decision).toEqual({
+      accepted: true,
+      reference: {
+        namespace: "undercurrent-platform-nonprod",
+        secretNames: ["billing-api-key"],
+      },
+    });
+  });
+
+  test("refuses a secret reference that carries a secret value, and the refusal holds no value", () => {
+    const decision = secretReferenceKind(requestOf({ value: secretValue }));
+
+    expect(decision.accepted).toBe(false);
+    if (decision.accepted) {
+      return;
+    }
+    expect(decision.message).toMatch(/holds the secret name only/);
+    expect(decision.message).not.toContain(secretValue);
+  });
+
+  test("refuses a secret reference sent to the namespace of another service, and the refusal names the namespace of its own service", () => {
+    const decision = secretReferenceKind(
+      requestOf({ namespace: "flags-platform-nonprod" }),
+    );
+
+    expect(decision.accepted).toBe(false);
+    if (decision.accepted) {
+      return;
+    }
+    expect(decision.message).toContain("undercurrent-platform-nonprod");
+  });
+
+  test("refuses a prod reference sent to the nonprod namespace of the same service, and the refusal names the prod namespace", () => {
+    const decision = secretReferenceKind(
+      requestOf({
+        environment: "prod",
+        namespace: "undercurrent-platform-nonprod",
+      }),
+    );
+
+    expect(decision.accepted).toBe(false);
+    if (decision.accepted) {
+      return;
+    }
+    expect(decision.message).toContain("undercurrent-platform-prod");
+  });
+
+  test("accepts a prod reference in the prod namespace of its service", () => {
+    const decision = secretReferenceKind(
+      requestOf({
+        environment: "prod",
+        namespace: "undercurrent-platform-prod",
+      }),
+    );
+
+    expect(decision.accepted).toBe(true);
+  });
+});
+
+describe("namespaceOfService", () => {
+  test("names the namespace of a service by its service and environment", () => {
+    expect(namespaceOfService("flags", "prod")).toBe("flags-platform-prod");
+  });
+});
