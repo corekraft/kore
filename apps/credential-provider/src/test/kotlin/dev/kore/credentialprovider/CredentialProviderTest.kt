@@ -97,10 +97,9 @@ class CredentialProviderTest {
         providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
 
         val line = lines.single()
-        assertTrue(line.contains("its state is expired"), line)
-        assertTrue(line.contains("ends at ${NOW.minusSeconds(1)}"), line)
-        assertFalse(line.contains("revoked"), line)
-        assertFalse(line.contains("unknown"), line)
+        assertTrue(line.contains("its state is expired; its end time is ${NOW.minusSeconds(1)}"), line)
+        assertFalse(line.contains("its state is revoked"), line)
+        assertFalse(line.contains("its state is unknown"), line)
     }
 
     @Test
@@ -112,8 +111,8 @@ class CredentialProviderTest {
 
         val line = lines.single()
         assertTrue(line.contains("its state is unknown"), line)
-        assertFalse(line.contains("revoked"), line)
-        assertFalse(line.contains("expired"), line)
+        assertFalse(line.contains("its state is revoked"), line)
+        assertFalse(line.contains("its state is expired"), line)
     }
 
     @Test
