@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.builder.SpringApplicationBuilder
@@ -35,6 +37,19 @@ class SandboxApiOnAlone {
     @Bean
     @Primary
     fun sandboxApiOnFlags(): FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API }
+}
+
+class SubstrateCounted {
+    @Bean
+    @Primary
+    fun countedFlags(): FlagSource = FlagSource { flag, _ ->
+        if (flag == SUBSTRATE) reads.incrementAndGet()
+        false
+    }
+
+    companion object {
+        val reads = AtomicInteger()
+    }
 }
 
 class SubstrateWiringTest {
@@ -99,6 +114,13 @@ class SubstrateWiringTest {
         started(SubstrateOn::class.java, settings = settings).use {
             assertInstanceOf(SubstrateSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
         }
+    }
+
+    @Test
+    fun `the service reads the flag of Substrate one time`() {
+        SubstrateCounted.reads.set(0)
+
+        started(SubstrateCounted::class.java).use { assertEquals(1, SubstrateCounted.reads.get()) }
     }
 
     @Test
