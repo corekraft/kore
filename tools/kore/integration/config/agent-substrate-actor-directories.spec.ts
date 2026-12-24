@@ -42,8 +42,8 @@ const serviceEnds = [
   "The service deletes a lost sandbox at once, with no archive.",
   "It does the same with a marked one that crashed or that Substrate suspended.",
   "Nobody uses an end by the service to get round the rules for a delete.",
-  "You can wait for the time end of a sandbox with work only if its holder knows the end time.",
-  "The holder must also have the result outside the sandbox, or give it up in a comment on the ticket of the request.",
+  "For a sandbox with work, two more things are necessary. Its holder knows the end time.",
+  "The holder also has the result outside the sandbox, or gives it up in a comment on the ticket of the request.",
 ];
 
 async function part(file: string, from: string, to: string): Promise<string> {
@@ -255,6 +255,18 @@ test("after the disk is freed, the sandbox API goes on again only if the ticket 
 
 test("the removal of the component names the step of the record", async () => {
   expect(await removal()).toContain("The rules of the list-and-delete step of the record apply here.");
+});
+
+test("a second run of the removal goes on only with the recorded list and each yes that it needs", async () => {
+  expect(await part(notice, "A second run can follow", "First delete each WorkerPool")).toContain(
+    "Then do not make the list again. Keep the recorded list and each recorded yes of that run. If there is no recorded list, or if a yes that the list needs is missing, stop and ask agent-runtime.",
+  );
+});
+
+test("the wait has the owner's yes as its scope first, and two more conditions for a sandbox with work", async () => {
+  expect(await listStep()).toContain(
+    "Nobody uses an end by the service to get round the rules for a delete. As a step of this procedure, you can wait for the time end of a sandbox with a sign-in or work, or in doubt, only after the owner's yes that names that sandbox, through owner-main. For a sandbox with work, two more things are necessary. Its holder knows the end time. The holder also has the result outside the sandbox, or gives it up in a comment on the ticket of the request. The service itself ends a sandbox at its time and asks nobody.",
+  );
 });
 
 test("the safety principles name the stricter exception beside the money limit", async () => {

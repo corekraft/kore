@@ -189,8 +189,8 @@ command:
     kubectl --context <context> --namespace ate-system get deployment ate-api-server --ignore-not-found
 
 If it prints nothing, an earlier run removed the release. Then do not make the list again. Keep the
-recorded list and the recorded decision of that run. If there are none, stop and ask
-agent-runtime.
+recorded list and each recorded yes of that run. If there is no recorded list, or if a yes that the
+list needs is missing, stop and ask agent-runtime.
 
 First delete each WorkerPool while ate-controller still runs. This command returns when they are
 gone:

@@ -461,14 +461,13 @@ permits: an agent can make the limit stricter.
        what counts as work. If nothing that counts happens, the sandbox ends 24
        hours after its start.
 
-       Nobody uses an end by the service to get round the rules for a delete.
-       You can wait for the time end of a sandbox with work only if its holder
-       knows the end time. The holder must also have the result outside the
-       sandbox, or give it up in a comment on the ticket of the request. As a
-       step of this procedure, you can
-       wait for the time end of a sandbox with a sign-in or work, or in doubt,
-       only after the owner's yes that names that sandbox, through owner-main.
-       The service itself ends a sandbox at its time and asks nobody.
+       Nobody uses an end by the service to get round the rules for a delete. As
+       a step of this procedure, you can wait for the time end of a sandbox with
+       a sign-in or work, or in doubt, only after the owner's yes that names that
+       sandbox, through owner-main. For a sandbox with work, two more things are
+       necessary. Its holder knows the end time. The holder also has the result
+       outside the sandbox, or gives it up in a comment on the ticket of the
+       request. The service itself ends a sandbox at its time and asks nobody.
 
        From the start of the wait, nobody starts a new agent sandbox. The wait
        replaces the delete, not the look afterwards: the step goes on only when
