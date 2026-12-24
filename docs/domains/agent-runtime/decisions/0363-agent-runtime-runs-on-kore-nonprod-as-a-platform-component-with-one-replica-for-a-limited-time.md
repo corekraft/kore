@@ -40,8 +40,6 @@ adds them.
   image workflow.
 - The chart creates no namespace `agent-sandboxes` and grants no right on pods
   or Secrets. Its one network policy is for the pod of the service.
-- The image will come by digest. The signature check of each other app image
-  will apply to its namespace.
 - The exception ends when the golden path can deploy a service component. The
   ticket is [feat(app-release): the golden path deploys a service component with its own chart values, off](https://github.com/corekraft/kore/issues/8569).
 
@@ -149,8 +147,8 @@ to a file.
 2. List the actors:
    `<token-pipe> kubectl ate get actors -a agent-runtime --context kore-nonprod --token-file -`.
 3. Read the ids of the records. The API of the service shows each caller only
-   its own sandboxes, so the record files are the full list. The main session on
-   the Mac runs this one command, which reads file names only:
+   its own sandboxes, so the record files are the full list. The operator runs
+   this one command, which reads file names only:
    `kubectl --context kore-nonprod --namespace agent-runtime--nonprod exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
    Do not put the content of a record file in a message.
 4. Compare the two lists. The actor `sandbox-<id>` has a record when the file
