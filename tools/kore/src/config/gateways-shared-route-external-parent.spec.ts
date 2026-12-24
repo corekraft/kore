@@ -51,3 +51,15 @@ test("with platform-shared-gateway off no shared Gateway value is handed over, s
     sharedGatewayArgs(environment, "kore-golden-path-delivery", plan),
   ).toEqual([]);
 });
+
+test("the agent-runtime chart is handed the shared Gateway and the zone of the platform organization", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  expect(sharedGatewayArgs(environment, "kore-agent-runtime", plan)).toEqual([
+    "--set-string",
+    "sharedGateway.name=kore-gateway",
+    "--set-string",
+    "sharedGateway.namespace=kore-system",
+    "--set-string",
+    "sharedGateway.domain=platform.kore.internal",
+  ]);
+});

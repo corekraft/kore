@@ -1449,6 +1449,7 @@
         "chart": "apps/agent-runtime/charts/workload",
         "version": "local",
         "featureFlag": "agent-runtime-service",
+        "sharedGatewayRoutes": true,
         "ownsCRDs": [],
         "dependencies": [
           "kore-agent-substrate",
