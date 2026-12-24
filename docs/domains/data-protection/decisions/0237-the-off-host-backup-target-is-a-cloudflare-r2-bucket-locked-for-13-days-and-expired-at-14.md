@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The off-host backup target is three Cloudflare R2 buckets, kore-backups for the database backups, kore-stage-ledger for the stage-ledger copy and kore-flagger-backups for the Flagger backups, made by a person-applied OpenTofu stack with no backend; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
+summary: The off-host backup target is three Cloudflare R2 buckets, kore-backups for the database backups, kore-stage-ledger for the stage-ledger copy, and kore-flagger-backups, which stays unused, made by a person-applied OpenTofu stack with no backend; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
 date: 2026-12-08
 last-verified: 2026-12-08
 ---
@@ -149,10 +149,14 @@ No environment declares an entry yet, and `database-backups` is off.
 
 While `database-backups` is on, `kore validate` refuses each `backup.databaseTargets` entry. The message names the entry and [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927). An own target has no allowed source for its keys, so validation refuses the entry. With the flag off, validation accepts an entry, as before, and no overlay declares one. This section refines "The overlay gives a database its own bucket" above.
 
-## Refinement, 2026-12-24: the own-target paths refuse for good
+## Refinement, 2026-12-24: the own-target write and restore refuse for good
 
-[A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927) makes two paths refuse. `kore backup write-credential --database <claim name>` refuses for every database, and a restore of a backup under a service path refuses before it reads any identity. Both refusals are final. No database gets its own backup target, bucket, path or key. This reverses the refinement "Flagger has its own backup bucket" of 2026-12-23 above: the Flagger database's backups go into the main backup bucket, `kore-backups`, under its service path, and `kore-flagger-backups` stays unused. A bucket of its own would be an own target for one database, and that path refuses for good.
+[A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927) makes two paths refuse. `kore backup write-credential --database <claim name>` refuses after the `database-backups` check, so nothing is read or applied. A restore of a backup under a service path refuses before it reads any identity, because only an own backup target writes a service path. Both refusals are final. No database gets its own backup target, bucket, path or key.
 
-The main target's write command works only in the `vps` environment in this change. A later change opens nonprod and prod. Every other environment refuses it for now. The main target's restore is unchanged.
+This section refines "The write key" and "Restore" above. With the flag off, the output stays the same as on main.
 
-This section refines "The write key" and "Restore" above. Each new refusal comes after the check of `database-backups`, so with the flag off the output stays the same as on main.
+## Refinement, 2026-12-24: the main write works only in vps, and Flagger's backups go into kore-backups
+
+This reverses the refinement "Flagger has its own backup bucket" of 2026-12-23 above. The Flagger database's backups go into the main backup bucket, `kore-backups`, under the shared key form `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`. `kore-flagger-backups` stays unused. The reason is that a bucket of its own would be an own target for one database, and that path refuses for good.
+
+The main target's write command works only in the `vps` environment in this change, and only for a target of kind `interim`. Every other environment refuses it, and a `vps` target of another kind is refused too, so nothing is read or applied. A later change opens nonprod and prod. Each refusal comes after the check of `database-backups`, so with the flag off the output stays the same as on main. This section refines "The write key" and "Restore" above.

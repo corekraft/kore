@@ -66,22 +66,61 @@ export function parseBackupWriteDocument(input: string): S3Credentials {
   };
 }
 
-function databaseRefusal(environment: string, database: string): string {
-  return `kore backup write-credential refuses --database ${database} in ${environment}, so nothing was read or applied: a database with its own backup target is refused for good. Do not pipe this key again. Remove the own target of the database, and see ${OWN_TARGET_DOCUMENT}; ${OWN_TARGET_TICKET} names the ticket that refuses it`;
+function nextStepForDatabase(
+  environment: Repository["environment"],
+  database: string,
+): string {
+  if (
+    (environment.backup?.databaseTargets ?? []).some(
+      (entry) => entry.database === database,
+    )
+  ) {
+    return `Do not pipe this key again. Remove the entry for ${database} from backup.databaseTargets in the ${environment.name} overlay`;
+  }
+  if (environment.name === "vps") {
+    return "Do not pipe this key again. Drop --database to write the shared target's key";
+  }
+  return `Do not pipe this key: ${environment.name} waits for a later change that opens it`;
 }
 
 function environmentRefusal(environment: string): string {
   return `kore backup write-credential refuses ${environment}, so nothing was read or applied: only the vps environment may write its backup-write credential in this change, and no command applies this key for ${environment}. Do not pipe this key: ${environment} waits for a later change that opens it. ${OWN_TARGET_TICKET} names the ticket that refuses the own-target path; ${OWN_TARGET_DOCUMENT} says why`;
 }
 
-function ownTargetRefusal(
-  environment: string,
+function kindRefusal(environment: string, kind: string): string {
+  return `kore backup write-credential refuses ${environment}, so nothing was read or applied: its backup target has kind ${kind}, and this change writes the backup-write credential only for an interim target. Declare the vps target as interim, or see ${OWN_TARGET_DOCUMENT}`;
+}
+
+function interimSecretName(environment: Repository["environment"]): string {
+  const declared = environment.backup;
+  if (declared === undefined) {
+    throw new Error(
+      `no backup.target is declared for ${environment.name}; declare it in the ${environment.name} overlay first`,
+    );
+  }
+  if (declared.target.kind !== "interim") {
+    throw new Error(kindRefusal(environment.name, declared.target.kind));
+  }
+  return declared.target.credentials.secret;
+}
+
+function refusalBeforeRead(
+  repository: Repository,
   database: string | undefined,
 ): string | undefined {
+  const { environment } = repository;
   if (database !== undefined) {
-    return databaseRefusal(environment, database);
+    return databaseRefusal(repository, database);
   }
-  return environment === "vps" ? undefined : environmentRefusal(environment);
+  return environment.name === "vps"
+    ? undefined
+    : environmentRefusal(environment.name);
+}
+
+function databaseRefusal(repository: Repository, database: string): string {
+  const { environment } = repository;
+  const nextStep = nextStepForDatabase(environment, database);
+  return `kore backup write-credential refuses --database ${database} in ${environment.name}, so nothing was read or applied: a database with its own backup target is refused for good. ${nextStep}. ${OWN_TARGET_TICKET} names the ticket that refuses it; ${OWN_TARGET_DOCUMENT} says why`;
 }
 
 export async function writeBackupWriteCredential(
@@ -96,17 +135,11 @@ export async function writeBackupWriteCredential(
       `database-backups is off in ${environment.name}, so nothing was read or applied; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
     );
   }
-  const refusal = ownTargetRefusal(environment.name, database);
+  const refusal = refusalBeforeRead(repository, database);
   if (refusal !== undefined) {
     throw new Error(refusal);
   }
-  const declared = environment.backup;
-  if (declared === undefined) {
-    throw new Error(
-      `no backup.target is declared for ${environment.name}; declare it in the ${environment.name} overlay first`,
-    );
-  }
-  const name = declared.target.credentials.secret;
+  const name = interimSecretName(environment);
   const credentials = parseBackupWriteDocument(await readStdin());
   const namespace = backupJobNamespace;
   const target = [

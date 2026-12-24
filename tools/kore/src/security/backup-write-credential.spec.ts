@@ -200,26 +200,7 @@ test.each(["vps", "nonprod"])(
   },
 );
 
-test.each(["nonprod", "prod"])(
-  "refuses the main target in %s, naming the ticket that refuses an own backup target, before stdin is read or kubectl runs: only vps may write its credential",
-  async (name) => {
-    const { runner, run } = kubectl();
-    const stdin = vi.fn(async () => document);
-    const message = await refusalOf(() =>
-      writeBackupWriteCredential(
-        fakeRepository({ ...environment, name }),
-        runner,
-        stdin,
-      ),
-    );
-    expect(message).toContain("ticket 8927");
-    expect(message).toContain("only the vps environment");
-    expect(stdin).not.toHaveBeenCalled();
-    expect(run).not.toHaveBeenCalled();
-  },
-);
-
-test("the --database refusal says not to pipe this key again, and names the next step", async () => {
+test("the --database refusal in vps says to drop --database for the shared key, when the overlay has no entry for it", async () => {
   const { runner } = kubectl();
   const message = await refusalOf(() =>
     writeBackupWriteCredential(
@@ -230,7 +211,44 @@ test("the --database refusal says not to pipe this key again, and names the next
     ),
   );
   expect(message).toContain("Do not pipe this key again");
-  expect(message).toContain("Remove the own target of the database");
+  expect(message).toContain("Drop --database to write the shared target's key");
+  expect(message).not.toContain("Remove the entry");
+});
+
+test("the --database refusal says to remove the entry only when the overlay declares that entry", async () => {
+  const { runner } = kubectl();
+  const declared = fakeRepository({
+    ...environment,
+    backup: {
+      ...backup,
+      databaseTargets: [{ database: "flag-service-db" }],
+    },
+  });
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(
+      declared,
+      runner,
+      async () => document,
+      "flag-service-db",
+    ),
+  );
+  expect(message).toContain(
+    "Remove the entry for flag-service-db from backup.databaseTargets in the vps overlay",
+  );
+});
+
+test("the --database refusal in nonprod keeps the text that the environment waits, when the overlay has no entry", async () => {
+  const { runner } = kubectl();
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(
+      fakeRepository({ ...environment, name: "nonprod" }),
+      runner,
+      async () => document,
+      "flag-service-db",
+    ),
+  );
+  expect(message).toContain("nonprod waits for a later change that opens it");
+  expect(message).not.toContain("Drop --database");
 });
 
 test("with database-backups off, a database and a non-vps environment get the flag refusal, as on main, so the output stays the same", async () => {
@@ -255,4 +273,38 @@ test("with database-backups off, a database and a non-vps environment get the fl
       ),
     ),
   ).toContain("database-backups is off in nonprod");
+});
+
+test.each(["nonprod", "prod"])(
+  "refuses the main target in %s, naming the ticket that refuses an own backup target, before stdin is read or kubectl runs: only vps may write its credential",
+  async (name) => {
+    const { runner, run } = kubectl();
+    const stdin = vi.fn(async () => document);
+    const message = await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, name }),
+        runner,
+        stdin,
+      ),
+    );
+    expect(message).toContain("ticket 8927");
+    expect(message).toContain("only the vps environment");
+    expect(stdin).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  },
+);
+
+test("refuses a vps target that is off-host, before stdin is read or kubectl runs, so nothing is applied", async () => {
+  const { runner, run } = kubectl();
+  const stdin = vi.fn(async () => document);
+  const offHost = {
+    ...environment,
+    backup: { ...backup, target: { ...backup.target, kind: "off-host" } },
+  };
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(fakeRepository(offHost), runner, stdin),
+  );
+  expect(message).toContain("its backup target has kind off-host");
+  expect(stdin).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
 });

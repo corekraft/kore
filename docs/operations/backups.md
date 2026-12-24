@@ -76,8 +76,9 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   backups, `kore-stage-ledger` for the stage-ledger copy and
   `kore-flagger-backups`, which stays unused, since no database can use it as
   its own bucket and validation refuses an own backup target. The Flagger
-  database's backups go into `kore-backups`, under its service path. The buckets
-  are made by
+  database's backups go into `kore-backups` under the shared key form
+  `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`. The
+  buckets are made by
   `infra/tofu/stacks/backup-bucket`, each locked for 13 days and expired at 14
   ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that

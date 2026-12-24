@@ -52,7 +52,7 @@ test("the restore refusal of a service path says nobody restores under it, and n
   expect(() =>
     targetOf(`corekraft/platform/svc/flagger/${PARTITIONS}`, [FLAGGER]),
   ).toThrow(
-    "nobody restores a backup under a service path, since flag-service-db has its own backup target",
+    "only an own backup target writes a service path, and validation refuses own backup targets for good",
   );
   expect(() =>
     targetOf(`corekraft/platform/svc/flagger/${PARTITIONS}`, [FLAGGER]),
