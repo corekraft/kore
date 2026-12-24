@@ -81,3 +81,15 @@ describe("pr evidence's help record, for the writer's author line", () => {
     );
   });
 });
+
+describe("pr evidence's help record, for a run that ran no test", () => {
+  it("says that exit 0 needs a test to have run, and lists the exit 1 of the flag under code 1", () => {
+    expect(refusalOf(0)).toContain(
+      "every --run command exited 0 and, with evidence-no-test-fails on, no --run command or named test ran no test",
+    );
+    expect(refusalOf(0)).not.toContain("exits 1");
+    expect(refusalOf(1)).toContain(
+      "With evidence-no-test-fails on, a --run command or named test that ran no test is still posted, with a failure status, and the run exits 1.",
+    );
+  });
+});

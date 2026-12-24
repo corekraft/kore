@@ -195,3 +195,99 @@ describe("activationRule refuses an unreadable or unchanged overlay", () => {
     expect(result.refusals.join(" ")).toContain("turns no flag on");
   });
 });
+
+const RECORDS = "infra/activations.yaml";
+const ENTRY = {
+  flag: "in-cluster-ca",
+  environment: "vps",
+  activatedAt: "2026-12-23T10:00:00.000Z",
+  proof: "0100",
+};
+
+describe("activationRule accepts the activations file as its one added entry", () => {
+  const records = {
+    path: RECORDS,
+    before: { activations: [] },
+    after: { activations: [ENTRY] },
+  };
+
+  it("passes a flip beside one added entry that matches it, and returns the entry", () => {
+    const result = activationRule(
+      [file(VPS), file(RECORDS)],
+      [
+        pair(
+          "vps",
+          { features: { "in-cluster-ca": false }, production: true },
+          { features: { "in-cluster-ca": true }, production: true },
+        ),
+      ],
+      records,
+    );
+    expect(result.refusals).toEqual([]);
+    expect(result.entries).toEqual([ENTRY]);
+  });
+
+  it("refuses the activations file when it is deleted", () => {
+    const result = activationRule(
+      [file(VPS), file(RECORDS, { deleted: true })],
+      [
+        pair(
+          "vps",
+          { features: { "in-cluster-ca": false } },
+          { features: { "in-cluster-ca": true } },
+        ),
+      ],
+      records,
+    );
+    expect(result.flips).toEqual([]);
+    expect(result.refusals.join(" ")).toContain(`${RECORDS} is deleted`);
+  });
+
+  it("refuses the activations file when no pair of its entries was read", () => {
+    const result = activationRule(
+      [file(VPS), file(RECORDS)],
+      [
+        pair(
+          "vps",
+          { features: { "in-cluster-ca": false } },
+          { features: { "in-cluster-ca": true } },
+        ),
+      ],
+      undefined,
+    );
+    expect(result.refusals.join(" ")).toContain(`${RECORDS} cannot be read`);
+  });
+});
+
+describe("activationRule holds one turn-on in a production activation", () => {
+  const PROD_VPS = pair(
+    "vps",
+    { features: { "in-cluster-ca": false }, production: true },
+    { features: { "in-cluster-ca": true }, production: true },
+  );
+  const NONPROD_TWO = pair(
+    "nonprod",
+    { features: { "in-cluster-ca": false, gateway: false }, production: false },
+    { features: { "in-cluster-ca": true, gateway: true }, production: false },
+  );
+
+  it("refuses a production turn-on that comes with a second turn-on in the same pull request", () => {
+    const result = activationRule(
+      [file(VPS), file("infra/environments/nonprod/environment.yaml")],
+      [PROD_VPS, NONPROD_TWO],
+    );
+    expect(result.flips).toEqual([]);
+    expect(result.refusals.join(" ")).toContain(
+      "a production activation holds one turn-on; this PR turns on 3",
+    );
+  });
+
+  it("passes two turn-ons in nonproduction, as before", () => {
+    const result = activationRule(
+      [file("infra/environments/nonprod/environment.yaml")],
+      [NONPROD_TWO],
+    );
+    expect(result.refusals).toEqual([]);
+    expect(result.flips).toHaveLength(2);
+  });
+});
