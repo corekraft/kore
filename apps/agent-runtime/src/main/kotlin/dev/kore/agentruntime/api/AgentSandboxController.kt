@@ -1,9 +1,12 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.EndedSandbox
+import dev.kore.agentruntime.sandbox.Notice
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -32,9 +35,16 @@ data class StartRequest(
     val services: List<String?> = emptyList(),
     val preset: String? = null,
     val shape: WorkloadShape? = null,
+    val signIn: Boolean = false,
 )
 
-data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
+data class SandboxList(
+    val suborg: String,
+    val sandboxes: List<SandboxView>,
+    val notices: List<Notice>,
+    val ended: List<EndedSandbox>,
+    val archiveNote: String? = null,
+)
 
 data class CommandRequest(val command: String)
 
@@ -65,15 +75,16 @@ class AgentSandboxController(
             )
         }
         requireLabelValue("suborg", suborg)
-        return SandboxList(suborg, Visibility.filter(callers.resolve(request), service.list(suborg)))
+        val caller = callers.resolve(request)
+        val notices = service.notices(suborg) { holder, id -> Visibility.canSee(caller, suborg, holder, id) }
+        val ended = service.ended(suborg).filter { Visibility.canSee(caller, suborg, it.holder, it.id) }
+        val sandboxes = Visibility.filter(caller, service.list(suborg))
+        return SandboxList(suborg, sandboxes, notices, ended, service.archiveNote)
     }
 
     @GetMapping("/{id}")
-    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView {
-        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
-        val caller = callers.resolve(request)
-        return service.get(id) { Visibility.require(caller, it) }
-    }
+    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView =
+        visible(id, callers.resolve(request))
 
     @DeleteMapping("/{id}")
     fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
@@ -101,7 +112,12 @@ class AgentSandboxController(
         @RequestBody body: CommandRequest,
         request: HttpServletRequest,
     ): CommandResult {
-        if (get(id, request).holder != callers.resolve(request).id) throw NotTheHolder(id)
+        val caller = callers.resolve(request)
+        val sandbox = visible(id, caller)
+        if (sandbox.holder != caller.id) {
+            service.requireUnmarked(sandbox)
+            throw NotTheHolder(id)
+        }
         if (body.command.isBlank()) {
             throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
         }
@@ -155,10 +171,16 @@ class AgentSandboxController(
                 services,
                 body.preset,
                 body.shape,
+                body.signIn,
             ),
         ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
+    }
+
+    private fun visible(id: String, caller: Caller): SandboxView {
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
+        return service.get(id) { Visibility.require(caller, it) }
     }
 
     private fun requireLabelValue(field: String, value: String) {
