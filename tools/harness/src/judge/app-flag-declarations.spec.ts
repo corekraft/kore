@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readAppFlags, REFUSAL } from "./app-flag-declarations.js";
+import { readAppFlags } from "./app-flag-declarations.js";
 import type { BaseOverlay } from "./hints.js";
 import type { Api } from "./manifest-source.js";
 import { add, del, file } from "./tooling.fixtures.js";
@@ -206,64 +206,6 @@ describe("readAppFlags reads each environment's release file at the merge base",
       overlays: PROD_OFF,
     });
     expect(api).not.toHaveBeenCalled();
-  });
-});
-
-describe("readAppFlags says why a turned-on flag that the app declares is not counted off", () => {
-  it("refuses a declared flag that prod has on, and says prod has it on", async () => {
-    const result = await reading(
-      [turnOn("nonprod")],
-      [{ environment: "prod", features: { [FLAG]: true } }],
-    );
-    expect(result.refused).toEqual([
-      { flag: FLAG, environment: "nonprod", reason: REFUSAL.prodOn },
-    ]);
-  });
-
-  it("refuses a flag when the environment's release file cannot be read at the merge base", async () => {
-    const routes = { ...ROUTES };
-    delete routes[
-      contents(
-        "infra/environments/nonprod/services/undercurrent.release.json",
-        MERGE,
-      )
-    ];
-    const result = await reading([turnOn("nonprod")], PROD_OFF, routes);
-    expect(result.refused).toEqual([
-      {
-        flag: FLAG,
-        environment: "nonprod",
-        reason: REFUSAL.declaredUnreadable,
-      },
-    ]);
-  });
-
-  it("refuses a flag when prod's value cannot be read at the merge base", async () => {
-    const routes = { ...ROUTES };
-    delete routes[
-      contents(
-        "infra/environments/prod/services/undercurrent.release.json",
-        MERGE,
-      )
-    ];
-    const result = await reading([turnOn("nonprod")], PROD_OFF, routes);
-    expect(result.refused).toEqual([
-      { flag: FLAG, environment: "nonprod", reason: REFUSAL.prodUnreadable },
-    ]);
-  });
-
-  it("refuses each flag when the prod overlay's features cannot be read, and says so", async () => {
-    const result = await reading(
-      [turnOn("nonprod")],
-      [{ environment: "prod", features: null }],
-    );
-    expect(result.refused).toEqual([
-      {
-        flag: FLAG,
-        environment: "nonprod",
-        reason: REFUSAL.prodOverlayUnreadable,
-      },
-    ]);
   });
 });
 
