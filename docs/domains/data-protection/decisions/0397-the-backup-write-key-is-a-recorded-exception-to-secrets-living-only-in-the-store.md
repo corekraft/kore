@@ -66,6 +66,7 @@ Before a person makes a key, each of these must be on main:
 - [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935);
 - [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950);
 - the change that opens `kore backup write-credential` on kore-nonprod and kore-prod. Until that change, the command does not open for these two clusters.
+- [An alarm speaks when a database backup is missing, within 1.5 days on kore-nonprod](https://github.com/corekraft/kore/issues/8983). Owner-main ruled that no backup key is made for any environment until this ticket is on main. Its alarm covers kore-nonprod and kore-prod.
 
 Dated note, 2026-12-24: the owner answered that kore-nonprod gets its own bucket, `kore-backups-nonprod`, kept 3 days. Each key covers only its own bucket.
 
@@ -73,8 +74,7 @@ Before a person makes the kore-nonprod key, each of these must be on main:
 
 - the OpenTofu bucket `kore-backups-nonprod`, with a 2-day lock and a 3-day end;
 - the nonprod environment file, which names `kore-backups-nonprod` in place of `kore-backups`;
-- a retention schema that permits 3 daily copies for nonprod, in place of the fixed 14;
-- [An alarm speaks when a database backup is missing, within 1.5 days on kore-nonprod](https://github.com/corekraft/kore/issues/8983).
+- a retention schema that permits 3 daily copies for nonprod, in place of the fixed 14.
 
 [A restore of the secrets store proves that a snapshot is ours before it uses it](https://github.com/corekraft/kore/issues/8970) must be on main before prod writes a snapshot.
 
