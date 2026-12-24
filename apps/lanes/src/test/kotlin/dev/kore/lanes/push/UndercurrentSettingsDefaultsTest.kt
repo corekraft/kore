@@ -18,9 +18,8 @@ class UndercurrentSettingsDefaultsTest {
     }
 
     @Test
-    fun `gives the base of the push its nonprod address when no environment value is set`() {
-        assertThat(environment().getProperty("lanes.undercurrent.base"))
-            .isEqualTo("http://undercurrent-bff.undercurrent--nonprod.svc.cluster.local")
+    fun `leaves the base of the push unset when no environment value is set`() {
+        assertThat(environment().getProperty("lanes.undercurrent.base")).isNull()
     }
 
     @Test
@@ -30,7 +29,7 @@ class UndercurrentSettingsDefaultsTest {
     }
 
     @Test
-    fun `takes the base of the push from the LANES_UNDERCURRENT_BASE environment variable in place of its default`() {
+    fun `takes the base of the push from the LANES_UNDERCURRENT_BASE environment variable`() {
         val environment = environment(mapOf("LANES_UNDERCURRENT_BASE" to "http://undercurrent.example.test"))
 
         assertThat(environment.getProperty("lanes.undercurrent.base")).isEqualTo("http://undercurrent.example.test")

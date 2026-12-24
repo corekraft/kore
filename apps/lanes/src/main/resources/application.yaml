@@ -21,5 +21,4 @@ lanes:
     node-cpu-millis: 16000
     node-memory-mib: 21280
   undercurrent:
-    base: http://undercurrent-bff.undercurrent--nonprod.svc.cluster.local
     token-file: /var/run/secrets/undercurrent/token
