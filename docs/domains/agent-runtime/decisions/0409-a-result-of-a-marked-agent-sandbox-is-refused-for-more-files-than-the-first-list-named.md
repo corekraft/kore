@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: agent-runtime refuses a result of a marked agent sandbox for more files and paths than the first list named, and for a package.json that runs more code.
+summary: agent-runtime refuses a result of a marked agent sandbox for more files, paths and package.json content than the first list named, and names a changed check configuration to the reader.
 date: 2026-12-24
 last-verified: 2026-12-24
 ---
@@ -48,6 +48,12 @@ one that adds or changes `lint-staged`, `commitlint` or one of these scripts:
 `preinstall`, `install`, `postinstall`, `prepublish`, `preprepare`, `prepare`,
 `postprepare` and `dependencies`. The reason is that an install or a git hook
 runs this code before a person decides to run it.
+
+- The service does not refuse a check configuration. It names to the reader, in each
+  letter case: `.gitignore`, `.prettierignore`, `sgconfig.yml`, `tsconfig.json` and
+  `tsconfig.*.json`. Also `.eslintrc`, `.oxlintrc` and `.prettierrc`, with or without
+  an ending. Also each JavaScript or TypeScript configuration of ESLint, oxlint,
+  Prettier, Vite or Vitest, Vitest workspaces, and files below `ast-grep` or `semgrep`.
 
 ## Consequences
 
