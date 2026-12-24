@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseAllDocuments, visit } from "yaml";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
@@ -17,6 +18,7 @@ const environmentOverlay =
 const platformChartFlag = "platform-chart-portability";
 
 interface PlatformChart {
+  group: string;
   name: string;
   directory: string;
 }
@@ -72,7 +74,7 @@ async function platformCharts(root: string): Promise<PlatformChart[]> {
         }
         throw error;
       }
-      charts.push({ name, directory });
+      charts.push({ group, name, directory });
     }
   }
   return charts;
@@ -82,13 +84,60 @@ function withoutDeclaredGroups(contents: string, groups: string[]): string {
   return groups.reduce((text, group) => text.split(group).join(""), contents);
 }
 
+function isUpstreamYaml(chart: PlatformChart, path: string): boolean {
+  return (
+    chart.group === "charts" &&
+    path.startsWith(`${join(chart.directory, "upstream")}/`) &&
+    (path.endsWith(".yaml") || path.endsWith(".yml"))
+  );
+}
+
+function withoutYamlComments(contents: string): string {
+  try {
+    const documents = parseAllDocuments(contents);
+    const clean = documents.every(
+      (document) =>
+        document.errors.length === 0 && document.warnings.length === 0,
+    );
+    if (!clean) {
+      return contents;
+    }
+    for (const document of documents) {
+      document.comment = null;
+      document.commentBefore = null;
+      visit(document, (_key, node) => {
+        const commented = node as {
+          comment?: unknown;
+          commentBefore?: unknown;
+        };
+        if (node !== null && typeof node === "object") {
+          commented.comment = null;
+          commented.commentBefore = null;
+        }
+      });
+    }
+    return documents
+      .map((document) => document.toString({ lineWidth: 0 }))
+      .join("---\n");
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.startsWith("Unresolved alias")
+    ) {
+      return contents;
+    }
+    throw error;
+  }
+}
+
 async function scanPlatformChart(
   chart: PlatformChart,
   declaredGroups: string[],
 ): Promise<void> {
   for (const path of await filesIn(chart.directory)) {
+    const raw = await readFile(path, "utf8");
     const contents = withoutDeclaredGroups(
-      await readFile(path, "utf8"),
+      isUpstreamYaml(chart, path) ? withoutYamlComments(raw) : raw,
       declaredGroups,
     );
     const match = contents.match(providerSpecific);
