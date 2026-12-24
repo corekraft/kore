@@ -69,6 +69,9 @@ merge` dispatches once per landing for the head, and `check.yml` runs only the f
    Unit runs are capped so a busy host stays usable. Both packages' vitest
    configs read `tools/kore/.husky/test-workers.mjs`, run the threads pool
    (`pool: "threads"`), and start two workers on any host by default.
+   The full `tools/kore` run of the commit hook is the exception. That run
+   starts four, as CI does, because on main it took 171 s with two workers and
+   85 s with four, against the 120 s budget.
    `KORE_TEST_WORKERS` (a positive whole number exported in the shell)
    overrides it on a local host, for example for a run that wants more
    workers than a live cluster on the same host leaves room for (#405). CI's

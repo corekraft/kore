@@ -4,6 +4,11 @@ import {
   isLocalProvider,
   type Repository,
 } from "../config/index.js";
+import {
+  backupJobNamespace,
+  databaseBackupsFlag,
+  freshnessNamespace,
+} from "../cluster/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { declaredGateParameters } from "./admission-gate-schema.js";
 
@@ -64,6 +69,12 @@ export function platformGeneration(repository: Repository): string {
   return `g-${digest.slice(0, 12)}`;
 }
 
+function backupNamespaces(repository: Repository): string[] {
+  return featureEnabled(repository.environment, databaseBackupsFlag)
+    ? [backupJobNamespace, freshnessNamespace]
+    : [];
+}
+
 export function admissionGate(
   repository: Repository,
   state: "closed" | "open",
@@ -72,6 +83,7 @@ export function admissionGate(
     ...new Set([
       ...systemNamespaces,
       ...repository.catalog.components.map((component) => component.namespace),
+      ...backupNamespaces(repository),
     ]),
   ].sort();
   return {
