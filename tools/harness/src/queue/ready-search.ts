@@ -1,5 +1,10 @@
-import { issueAuthorsOf, type AuthorTrust } from "../marker-author/index.js";
+import {
+  issueAuthorsOf,
+  type AuthorTrust,
+  type MarkerAuthor,
+} from "../marker-author/index.js";
 import type { FrontierIssue } from "./exclusion.js";
+import { IDEA_MARKER } from "./labels.js";
 
 export class FrontierError extends Error {}
 
@@ -107,8 +112,24 @@ async function withAuthors(
   }
   return issues.map((issue) => ({
     ...issue,
-    author: read.value.get(issue.number) ?? null,
+    author: authorOf(issue, read.value),
   }));
+}
+
+function authorOf(
+  issue: FrontierIssue,
+  authors: ReadonlyMap<number, MarkerAuthor | null>,
+): MarkerAuthor | null {
+  const found = authors.get(issue.number);
+  if (found !== undefined) {
+    return found;
+  }
+  if (issue.body.trimStart().startsWith(IDEA_MARKER)) {
+    throw new FrontierError(
+      `Issue #${issue.number} changed during the read, so its author cannot be checked. Rerun the command.`,
+    );
+  }
+  return null;
 }
 
 export async function readReadyIssues(
