@@ -25,7 +25,7 @@ let calls = "";
 const GH_STUB = `#!/bin/sh
 echo "$*" >> "__CALLS__"
 case "$1" in
-  pr) echo '[{"number":8507,"title":"chore(main): release 0.86.0","url":"https://github.com/corekraft/kore/pull/8507","body":"* closes #7361"}]' ;;
+  pr) echo '[{"number":8507,"title":"chore(main): release 0.86.0","url":"https://github.com/corekraft/kore/pull/8507","body":"* closes #7361","labels":[{"name":"autorelease: pending"}]}]' ;;
   api) echo '{"body":"* refs #7361"}' ;;
 esac
 `;

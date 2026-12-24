@@ -22,6 +22,19 @@ async function runGh(args: string[]): Promise<string> {
   }
 }
 
+function releasePullNumber(released: string | undefined): number | undefined {
+  if (!released) {
+    return undefined;
+  }
+  const pull = JSON.parse(released) as { number?: unknown };
+  if (typeof pull.number !== "number") {
+    throw new ReleaseClosingWordsError(
+      `RELEASE_PR holds ${released}, which names no pull request number. The release-please step output pr must be the JSON of the pull request it wrote. Re-run the release-please job.`,
+    );
+  }
+  return pull.number;
+}
+
 async function main(): Promise<void> {
   const repository = process.env.GITHUB_REPOSITORY;
   if (!repository) {
@@ -31,6 +44,7 @@ async function main(): Promise<void> {
   }
   const edited = await removeClosingWords(
     githubReleasePullRequests(repository, runGh),
+    releasePullNumber(process.env.RELEASE_PR),
   );
   console.log(
     `Removed the closing words from ${edited.length} release pull request(s).`,

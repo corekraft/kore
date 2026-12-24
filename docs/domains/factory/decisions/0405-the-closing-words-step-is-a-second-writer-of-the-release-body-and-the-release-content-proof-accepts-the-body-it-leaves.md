@@ -30,7 +30,7 @@ Rule 18 of the release content proof compared the body with the header, the chan
 
 This record is a recorded exception to [One owner per resource](../../../principles/platform/one-owner-per-resource.md).
 
-1. The exception covers one resource only: the body of the open release pull request. The step reads only the open pull request from the release branch that carries the label `autorelease: pending`.
+1. The exception covers one resource only: the body of the open release pull request. The step lists the open pull requests from the release branch, and keeps only those whose labels hold `autorelease: pending`. The label is read from each pull request, not from the search, because the search index can lag. When release-please wrote a release pull request in this run, the step fails unless that pull request is one of those kept.
 2. Two writers write that body. Both belong to one owner: the release job of product-factory. They run in one job, one after the other. They never run at the same time.
 3. The second writer changes only the closing words before a ticket. Rule 18 of the release content proof refuses any other change. So neither writer can undo the other without notice.
 4. Reason: release-please has no setting that removes the closing words from the default notes. The pinned version is release-please 17.6.0, used by the release-please action at commit 45996ed1f6d02564a971a2fa1b5860e934307cf7. These files in that package were read:

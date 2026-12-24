@@ -5,6 +5,7 @@ export interface ReleasePullRequest {
   title: string;
   url: string;
   body: string;
+  labels: { name: string }[];
 }
 
 export interface ReleasePullRequestsHost {
@@ -16,6 +17,8 @@ export class ReleaseClosingWordsError extends Error {}
 
 const CLOSING_REFERENCE =
   /\b(close[sd]?|fix(?:e[sd]|es)?|resolve[sd]?)\b(:?[ \t]*)(?=(\[(?:[\w.-]+\/[\w.-]+)?#\d+\]\([^)\s]*\)|\[[^\]]*\]\(https?:\/\/[^)\s]*\/(?:issues|pull)\/\d+[^)\s]*\)|https?:\/\/[^\s)]*\/(?:issues|pull)\/\d+|[\w.-]+\/[\w.-]+#\d+|#\d+|GH-\d+))/gi;
+
+const PENDING_LABEL = "autorelease: pending";
 
 const NEXT_STEP =
   "Next step: re-run the release-please job of this workflow run, and do not merge the release pull request until that job is green.";
@@ -36,11 +39,23 @@ export function closingReferencesIn(body: string): string[] {
 
 export async function removeClosingWords(
   host: ReleasePullRequestsHost,
+  releasePull?: number,
 ): Promise<ReleasePullRequest[]> {
-  const pulls = await attempt(
+  const listed = await attempt(
     host.openReleasePullRequests(),
     "Could not read the open release pull requests, so no closing word was removed",
   );
+  const pulls = listed.filter((item) =>
+    item.labels.some((label) => label.name === PENDING_LABEL),
+  );
+  if (
+    releasePull !== undefined &&
+    !pulls.some((item) => item.number === releasePull)
+  ) {
+    throw new ReleaseClosingWordsError(
+      `Release-please wrote release pull request #${releasePull} in this run, but no open pull request on ${RELEASE_BRANCH} with the label "${PENDING_LABEL}" is #${releasePull}, so its closing words were not checked. Add the label "${PENDING_LABEL}" to pull request #${releasePull}. ${NEXT_STEP}`,
+    );
+  }
   const edited: ReleasePullRequest[] = [];
   for (const pull of pulls.filter(
     (item) => closingReferencesIn(item.body).length > 0,
@@ -82,12 +97,10 @@ export function githubReleasePullRequests(
         repository,
         "--state",
         "open",
-        "--label",
-        "autorelease: pending",
         "--head",
         RELEASE_BRANCH,
         "--json",
-        "number,title,url,body",
+        "number,title,url,body,labels",
       ]);
       return JSON.parse(listed) as ReleasePullRequest[];
     },

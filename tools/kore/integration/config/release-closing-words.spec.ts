@@ -99,3 +99,15 @@ test("the release-please job keeps its three permissions, so the step adds no ri
     ),
   );
 });
+
+test("the closing-words step gets the release pull request only when release-please wrote one in this run", async () => {
+  const [step] = (await releasePleaseSteps()).filter((s) =>
+    s.includes("release-closing-words"),
+  );
+  assert.ok(
+    step?.includes(
+      "RELEASE_PR: ${{ steps.release.outputs.prs_created == 'true' && steps.release.outputs.pr || '' }}",
+    ),
+    "RELEASE_PR is the pr output of the release step, empty when prs_created is not true",
+  );
+});

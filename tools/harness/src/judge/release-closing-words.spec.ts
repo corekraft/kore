@@ -33,9 +33,19 @@ const TICKET_FORMS = [
 
 const NEXT_STEP = "Next step: re-run the release-please job";
 
-function pull(number: number, body: string): release.ReleasePullRequest {
+function pull(
+  number: number,
+  body: string,
+  labels: string[] = ["autorelease: pending"],
+): release.ReleasePullRequest {
   const title = "chore(main): release 0.86.0";
-  return { number, title, url: `${LINK}/pull/${number}`, body };
+  return {
+    number,
+    title,
+    url: `${LINK}/pull/${number}`,
+    body,
+    labels: labels.map((name) => ({ name })),
+  };
 }
 
 function hostOf(
@@ -118,6 +128,16 @@ describe("closingReferencesIn finds each closing reference, so a merge closes no
 });
 
 describe("removeClosingWords edits each open release pull request that names a ticket", () => {
+  test("gets no edit for a pull request without the autorelease label, even with a closing word in its body", async () => {
+    const { host, writes } = hostOf([
+      pull(8512, RELEASE_BODY, []),
+      pull(8513, RELEASE_BODY, ["autorelease: pending"]),
+    ]);
+    const edited = await release.removeClosingWords(host);
+    expect(writes).toEqual([release.withoutClosingWords(RELEASE_BODY)]);
+    expect(edited.map((item) => item.number)).toEqual([8513]);
+  });
+
   test("edits the pull request that names a ticket, reports it, and leaves the clean one", async () => {
     const { host, writes } = hostOf([
       pull(8502, "### Bug fixes"),
@@ -182,7 +202,7 @@ describe("githubReleasePullRequests lists and writes release pull requests throu
     ]);
     expect(await host.updateBody(8507, "new body")).toBe("stored body");
     expect(calls.map((args) => args.join(" "))).toEqual([
-      "pr list --repo corekraft/kore --state open --label autorelease: pending --head release-please--branches--main --json number,title,url,body",
+      "pr list --repo corekraft/kore --state open --head release-please--branches--main --json number,title,url,body,labels",
       "api --method PATCH repos/corekraft/kore/pulls/8507 -f body=new body",
     ]);
   });
@@ -251,5 +271,36 @@ describe("removeClosingWords keeps its writes safe to repeat, against a host tha
     expect(bodyOf(8511)).toBe(release.withoutClosingWords(newer));
     expect(bodyOf(8511)).toContain("a newer change");
     expect(release.closingReferencesIn(bodyOf(8511))).toEqual([]);
+  });
+});
+
+describe("removeClosingWords requires the release pull request that release-please wrote in this run", () => {
+  test("fails when release-please wrote pull request 8514, and no open pull request on the release branch with the autorelease label is 8514", async () => {
+    const { host, writes } = hostOf([pull(8515, RELEASE_BODY)]);
+
+    await expect(release.removeClosingWords(host, 8514)).rejects.toThrow(
+      `#8514`,
+    );
+    await expect(release.removeClosingWords(host, 8514)).rejects.toThrow(
+      "autorelease: pending",
+    );
+    await expect(release.removeClosingWords(host, 8514)).rejects.toThrow(
+      NEXT_STEP,
+    );
+    expect(writes).toEqual([]);
+  });
+
+  test("passes when the pull request release-please wrote is open with the label, and edits it", async () => {
+    const { host } = hostOf([pull(8514, RELEASE_BODY)]);
+
+    const edited = await release.removeClosingWords(host, 8514);
+
+    expect(edited.map((item) => item.number)).toEqual([8514]);
+  });
+
+  test("passes when this run wrote no release pull request", async () => {
+    const { host } = hostOf([]);
+
+    expect(await release.removeClosingWords(host, undefined)).toEqual([]);
   });
 });

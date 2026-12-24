@@ -10,6 +10,7 @@ vi.mock("./release-closing-words.ts", async (importOriginal) => ({
 
 const savedExitCode = process.exitCode;
 const savedRepository = process.env["GITHUB_REPOSITORY"];
+const savedReleasePull = process.env["RELEASE_PR"];
 const logged: string[] = [];
 const failed: string[] = [];
 
@@ -17,6 +18,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.exitCode = undefined;
   delete process.env["GITHUB_REPOSITORY"];
+  delete process.env["RELEASE_PR"];
   logged.length = 0;
   failed.length = 0;
   vi.spyOn(console, "log").mockImplementation((text: unknown) => {
@@ -35,7 +37,19 @@ afterEach(() => {
   } else {
     process.env["GITHUB_REPOSITORY"] = savedRepository;
   }
+  if (savedReleasePull === undefined) {
+    delete process.env["RELEASE_PR"];
+  } else {
+    process.env["RELEASE_PR"] = savedReleasePull;
+  }
 });
+
+function fakeHost() {
+  return {
+    openReleasePullRequests: vi.fn(),
+    updateBody: vi.fn(),
+  };
+}
 
 async function runEntry(repository?: string): Promise<void> {
   if (repository !== undefined) {
@@ -56,6 +70,7 @@ test("the entry removes the closing words of the repository named by GITHUB_REPO
       title: "chore(main): release 0.86.0",
       url: "https://github.com/corekraft/kore/pull/8507",
       body: "* closes #7361",
+      labels: [{ name: "autorelease: pending" }],
     },
   ]);
 
@@ -140,5 +155,29 @@ test("the gh runner names the gh command and its stderr when gh fails", async ()
 
   await expect(gh?.(["pr", "list"])).rejects.toThrow(
     "gh pr list failed: HTTP 403: Resource not accessible",
+  );
+});
+
+test("the entry asks for the release pull request that release-please wrote, and passes no number when it wrote none", async () => {
+  const lib = await import("./release-closing-words.ts");
+  vi.mocked(lib.githubReleasePullRequests).mockReturnValue(fakeHost());
+  vi.mocked(lib.removeClosingWords).mockResolvedValue([]);
+  process.env["RELEASE_PR"] = JSON.stringify({ number: 8514, title: "x" });
+
+  await runEntry("corekraft/kore");
+
+  expect(lib.removeClosingWords).toHaveBeenCalledWith(expect.anything(), 8514);
+});
+
+test("the entry passes no release pull request number when release-please wrote none", async () => {
+  const lib = await import("./release-closing-words.ts");
+  vi.mocked(lib.githubReleasePullRequests).mockReturnValue(fakeHost());
+  vi.mocked(lib.removeClosingWords).mockResolvedValue([]);
+
+  await runEntry("corekraft/kore");
+
+  expect(lib.removeClosingWords).toHaveBeenCalledWith(
+    expect.anything(),
+    undefined,
   );
 });
