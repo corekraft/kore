@@ -80,10 +80,11 @@ test("with both flags on, the container has one port named probe, 8081 by defaul
 
 const backedUpDatabases = JSON.stringify(["leads-db", "shop-db", "canary-db"]);
 
-test("with both flags on, the container sets exactly KORE_WATCH_PROBE_PORT, 8081 by default, and KORE_BACKUP_DATABASES", async () => {
+test("with both flags on, the container sets exactly KORE_WATCH_PROBE_PORT, 8081 by default, KORE_BACKUP_DATABASES and KORE_WATCH_REQUESTS on", async () => {
   expect((await watcherContainer()).env).toEqual([
     { name: "KORE_WATCH_PROBE_PORT", value: "8081" },
     { name: "KORE_BACKUP_DATABASES", value: backedUpDatabases },
+    { name: "KORE_WATCH_REQUESTS", value: "on" },
   ]);
 });
 
@@ -124,6 +125,7 @@ test("a set backupJobs.watcherProbePort changes the container port and KORE_WATC
   expect(container.env).toEqual([
     { name: "KORE_WATCH_PROBE_PORT", value: "9091" },
     { name: "KORE_BACKUP_DATABASES", value: backedUpDatabases },
+    { name: "KORE_WATCH_REQUESTS", value: "on" },
   ]);
 });
 
@@ -149,11 +151,13 @@ test("with both flags on, the watcher pod has no volume, no volume mount, no Sec
   expect(pod?.containers?.flatMap((c) => c.ports ?? [])).toHaveLength(1);
 });
 
-test("with backup-request-hook on, the render holds the probe port, and with it off the render holds no probe port", async () => {
+test("with backup-request-hook on, the render holds the probe port and KORE_WATCH_REQUESTS on; with it off, the pod still renders with the probe port and KORE_WATCH_REQUESTS off", async () => {
   const on = await withWatcherFlags(true, true);
   expect(on.environment.features?.[hookFlag]).toBe(true);
   expect(renderWatcherChart(on)).toContain("KORE_WATCH_PROBE_PORT");
+  expect(renderWatcherChart(on)).toContain("KORE_WATCH_REQUESTS");
   const off = await withWatcherFlags(true, false);
   expect(off.environment.features?.[hookFlag]).toBe(false);
-  expect(renderWatcherChart(off)).not.toContain("KORE_WATCH_PROBE_PORT");
+  expect(renderWatcherChart(off)).toContain("KORE_WATCH_PROBE_PORT");
+  expect(renderWatcherChart(off)).toContain("KORE_WATCH_REQUESTS");
 });

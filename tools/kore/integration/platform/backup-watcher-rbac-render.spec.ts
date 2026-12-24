@@ -267,20 +267,35 @@ async function expectBaseline(flags: Flags, baseline: Flags) {
 test("with both flags off, the render equals the render with backup-request-hook absent and no object is named for the watcher", () =>
   expectBaseline([false, false], [false]));
 
-test("with database-backups on and backup-request-hook off, the render equals the render with backup-request-hook absent and no object is named for the watcher", () =>
-  expectBaseline([true, false], [true]));
+test("with database-backups on and backup-request-hook off, the watcher pod, its ServiceAccount and its freshness read right render, and no request right does", async () => {
+  const objects = documentsOf(renderChart(await withWatcherFlags(true, false)))
+    .filter((d) => d.metadata.name.startsWith(watcher))
+    .map((d) => `${d.kind}/${d.metadata.namespace ?? ""}`)
+    .sort();
+
+  expect(objects).toEqual([
+    "Deployment/kore-backup",
+    "Role/kore-backup-freshness",
+    "RoleBinding/kore-backup-freshness",
+    "ServiceAccount/kore-backup",
+  ]);
+});
 
 test("with backup-request-hook on and database-backups off, the render equals the render with both flags off and no object is named for the watcher", () =>
   expectBaseline([false, true], [false, false]));
 
 test.each([
-  ["watcherServiceAccount", "kore-backup-watcher"],
-  ["freshnessNamespace", "kore-backup-freshness"],
-  ["dailyCronJob", "kore-backup-daily"],
-  ["freshnessConfigMap", "kore-backup-freshness"],
+  ["watcherServiceAccount", "kore-backup-watcher", "database-backups is on"],
+  ["freshnessNamespace", "kore-backup-freshness", "database-backups is on"],
+  [
+    "dailyCronJob",
+    "kore-backup-daily",
+    "database-backups and backup-request-hook are on",
+  ],
+  ["freshnessConfigMap", "kore-backup-freshness", "database-backups is on"],
 ])(
   "with both flags on and a blank backupJobs.%s, the render refuses, naming the value and its example %s",
-  async (value, example) => {
+  async (value, example, condition) => {
     const repository = await withWatcherFlags(true, true);
     expect(() =>
       renderChart(repository, [
@@ -291,7 +306,7 @@ test.each([
       ]),
     ).toThrow(
       new RegExp(
-        `backupJobs\\.${value} must be set in the platform-config values while database-backups and backup-request-hook are on, for example ${example},`,
+        `backupJobs\\.${value} must be set in the platform-config values while ${condition}, for example ${example},`,
       ),
     );
   },

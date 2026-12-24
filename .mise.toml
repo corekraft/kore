@@ -273,6 +273,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/back
 description = "Run the integration spec of the backup watcher's rights: with database-backups and backup-request-hook on, the platform-config chart renders the watcher ServiceAccount, the ClusterRole with get, list and watch on backuprequests and update and patch on backuprequests/status, the Role in kore-backup with create, get, list and delete on jobs and get on the daily CronJob by name, and the Role in kore-backup-freshness with get on the one freshness ConfigMap by name; no rule uses a wildcard or names a Secret, no Role in kore-backup grants configmaps, and with either flag off no watcher object renders. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-rbac-render.spec.ts"
 
+[tasks.test-integration-backup-watcher-metrics-render]
+description = "Run the integration spec of the metrics of the backup watcher's Deployment: with database-backups and backup-request-hook on, the watcher pod carries the Prometheus scrape annotations for /metrics on its probe port, and the variable KORE_BACKUP_DATABASES names the databases the daily backup dumps; with database-backups off, no watcher pod renders. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-metrics-render.spec.ts"
+
 [tasks.test-integration-backup-watcher-probes-render]
 description = "Run the integration spec of the probes of the backup watcher's Deployment: HTTP readiness on /readyz and liveness on /livez with their periods, timeouts and thresholds, one port named probe and the variable KORE_WATCH_PROBE_PORT from backupJobs.watcherProbePort, a blank port refuses the render naming it, and no volume, no Secret and no second port. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-probes-render.spec.ts"

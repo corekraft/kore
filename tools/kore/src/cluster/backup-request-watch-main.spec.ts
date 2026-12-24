@@ -2,8 +2,10 @@ import { expect, test, vi } from "vitest";
 import type { Beat } from "./backup-request-watch-beat.js";
 import {
   answerProbe,
+  keepBeating,
   probePort,
   probeStatus,
+  requestsWatchedOf,
   type StopSource,
   watchRequestsUntilStopped,
 } from "./backup-request-watch-main.js";
@@ -125,6 +127,38 @@ test("reports a failed /metrics read to the log with the fix to make", async () 
   expect(reports.join("\n")).toMatch(
     /cannot serve \/metrics: the token file is missing\. Fix the cause above/,
   );
+});
+
+test("watches requests when KORE_WATCH_REQUESTS is on, and when it is not set", () => {
+  expect(requestsWatchedOf({ KORE_WATCH_REQUESTS: "on" })).toBe(true);
+  expect(requestsWatchedOf({})).toBe(true);
+});
+
+test("does not watch requests when KORE_WATCH_REQUESTS is off", () => {
+  expect(requestsWatchedOf({ KORE_WATCH_REQUESTS: "off" })).toBe(false);
+});
+
+test("refuses a KORE_WATCH_REQUESTS that is neither on nor off, and names the two values", () => {
+  expect(() => requestsWatchedOf({ KORE_WATCH_REQUESTS: "yes" })).toThrow(
+    /KORE_WATCH_REQUESTS is "yes", which is neither on nor off/,
+  );
+});
+
+test("keeps beating while requests are not watched, so the probes stay healthy", async () => {
+  vi.useFakeTimers();
+  try {
+    const beats = vi.fn();
+    const abort = new AbortController();
+    const idle = keepBeating(abort.signal, beats);
+
+    await vi.advanceTimersByTimeAsync(90_000);
+    abort.abort();
+    await idle;
+
+    expect(beats).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("answers the probes without reading the metrics", async () => {
