@@ -127,7 +127,13 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     all three sources.
 
     Do not use its condition about the delete rules, its delete or wait, or its
-    pull request.
+    pull request. Do not use its two count rules.
+
+    The rebuild deletes nothing by the API first, and after the loss of the
+    database the API cannot delete. So the request gives each record and each
+    name that you found in the directories. A name there is the UID of an actor,
+    so no record gives it. The decision accepts exactly those names.
+
     Its check of the pull request does not apply. The rebuild changes no image,
     and step 1, the delete of the actor state, ends each sandbox. Its conditions
     for open writes are true after step 3, the delete of the database.
@@ -140,14 +146,18 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     Tell the holder of each signed-in agent sandbox first, because the rebuild
     ends the sign-in. Read the sources again directly before step 1, the
     delete of the actor state. If they show a sandbox that the recorded list does
-    not name, stop.
+    not name, or a directory name that the request does not give, stop.
 
     On a cluster that holds a signed-in agent sandbox or stored data, the
     rebuild starts only after a recorded decision on this exact list. The
     decision goes by the way of
     [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
-    the advisor, or a brief with a challenger. On a throwaway local cluster no
-    decision is necessary.
+    the advisor, or a brief with a challenger.
+
+    A sandbox with a sign-in or work goes only after the owner's yes for this
+    exact list, through owner-main. That yes stands before you delete a worker
+    pool in step 1, because atelet then removes actor state. On a throwaway
+    local cluster with no signed-in agent sandbox, no decision is necessary.
 
     An agent or a person then runs the rebuild, with the access that the
     environment gives. A second one looks for actor state and must find none. If
@@ -335,8 +345,15 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
        - A command fails.
        - An id has no holder that you know.
-       - A name in a directory matches no record.
+       - `/var/lib/ate/actors` has more names, counted over all nodes, than
+         there are records.
+       - `/var/lib/ate/snapshots` has more names, counted over all nodes, than
+         there are records.
        - The list of a holder and the records of that holder differ.
+
+       A name in these directories is the UID of an actor. No record and no list
+       of a holder gives a UID. So count the names, and do not match them. More
+       names than records show an actor that the service did not make.
 
        The list cannot show an actor that has no record and no file on a node. An
        actor that a person made with `kubectl ate` can be such an actor.
@@ -346,10 +363,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        the sign-in, and it can lose work that nobody pushed. The person signs in
        again after the change.
 
-       Delete a sandbox with a sign-in or work only after a recorded decision on
-       this exact list. The decision goes by the way of
-       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
-       the advisor, or a brief with a challenger.
+       Delete a sandbox with a sign-in or work only after the owner's yes for
+       this exact list, through owner-main. Record that yes. It stands before the
+       first command that can remove actor state, also before a worker pool goes.
+       A later delete of such a sandbox needs that yes, too.
 
        Read the three sources again directly before the delete. If they show a
        sandbox that the request does not name, stop. A second run can show fewer,
@@ -373,7 +390,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
        After the delete or the wait, read the three sources again. Go on only
        when both directories are empty on each node and no other source shows a
-       sandbox. The writes open only on three conditions. No actor has a
+       sandbox. If a name stays there, stop and ask agent-runtime. Nobody
+       removes it by hand.
+
+       The writes open only on three conditions. No actor has a
        sign-in, no actor has the state suspended and no local snapshot waits for
        an upload.
 
@@ -389,7 +409,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        No source shows a sandbox. The pull request holds, with its full head, a
        recorded decision on this exact list. The decision goes by the way of
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
-       the advisor, or a brief with a challenger.
+       the advisor, or a brief with a challenger. For a list with a sandbox with
+       a sign-in or work, that decision is the owner's yes, through owner-main.
 
        If a source shows a sandbox, do not merge. Stop and ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
@@ -414,7 +435,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        If the output names a sandbox, end it only as step 1, the list and delete step, says. First get a
        recorded decision on this exact list. The decision goes by the way of
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
-       the advisor, or a brief with a challenger. Then run the command again.
+       the advisor, or a brief with a challenger. For a sandbox with a sign-in or
+       work, that is the owner's yes, through owner-main. Then run the command
+       again.
 
     3. Record the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.

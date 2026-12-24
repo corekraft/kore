@@ -1,0 +1,71 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { findRoot } from "../../src/config/index.js";
+
+const record =
+  "docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md";
+const notice = "infra/charts/platform-substrate/NOTICE";
+const ownerYes = "only after the owner's yes for this exact list, through owner-main";
+
+async function part(file: string, from: string, to: string): Promise<string> {
+  const text = (await readFile(join(await findRoot(), file), "utf8")).replace(/\s+/g, " ");
+  const start = text.indexOf(from);
+  const end = text.indexOf(to, start);
+  if (start < 0 || end < 0) {
+    throw new Error(`${file} has no part from "${from}" to "${to}". Restore that text, or change this spec with it.`);
+  }
+  return text.slice(start, end);
+}
+
+const listStep = () => part(record, "A change of the sandbox image has these steps", "2. Read the three sources of step 1");
+const rebuild = () => part(record, "No command lists the atespaces before step 4", "2. In `infra/environments/<environment>/values/platform-substrate.yaml`");
+const removal = () => part(notice, "To remove the component, do these steps", "If a command fails or a check is not true, stop at that step. The deletion of the pools");
+
+test("the list step counts the names in the directories before the delete, and matches none", async () => {
+  const step = await listStep();
+
+  expect(step).toContain("`/var/lib/ate/actors` has more names, counted over all nodes, than there are records.");
+  expect(step).toContain("`/var/lib/ate/snapshots` has more names, counted over all nodes, than there are records.");
+  expect(step).not.toContain("A name in a directory matches no record");
+  expect(step).toContain("The list of a holder and the records of that holder differ.");
+});
+
+test("after the delete by the API, a name left in a directory stops the step and nobody removes it", async () => {
+  const step = await listStep();
+
+  expect(step.indexOf("Then each holder deletes its own sandboxes")).toBeLessThan(
+    step.indexOf("Go on only when both directories are empty on each node"),
+  );
+  expect(step).toContain("If a name stays there, stop and ask agent-runtime. Nobody removes it by hand.");
+});
+
+test("the rebuild puts each directory name in its request, and the decision accepts exactly those names", async () => {
+  const guard = await rebuild();
+
+  expect(guard).toContain("A directory of an actor on a node that the list does not name stops the rebuild");
+  expect(guard).toContain("Do not use its two count rules.");
+  expect(guard).toContain("So the request gives each record and each name that you found in the directories.");
+  expect(guard).toContain("The decision accepts exactly those names.");
+  expect(guard).toContain("Read the sources again directly before step 1");
+  expect(guard).toContain("a directory name that the request does not give, stop");
+});
+
+test("a sandbox with a sign-in or with work goes only after the owner's yes, in all three cases", async () => {
+  expect(await listStep()).toContain(`Delete a sandbox with a sign-in or work ${ownerYes}`);
+  expect(await rebuild()).toContain(`A sandbox with a sign-in or work goes ${ownerYes}`);
+  expect(await removal()).toContain(`Delete a sandbox with a sign-in or work ${ownerYes}`);
+});
+
+test("that yes stands before the first step that can remove actor state, the worker pools included", async () => {
+  expect(await listStep()).toContain("It stands before the first command that can remove actor state, also before a worker pool goes.");
+  expect(await rebuild()).toContain("That yes stands before you delete a worker pool in step 1");
+  expect(await removal()).toContain("That yes stands before you delete a WorkerPool");
+  expect(await part(notice, "While a marked agent sandbox runs", "To free the space of /var/lib/ate")).toContain(
+    "That yes stands before a worker pool goes to 0 or away.",
+  );
+});
+
+test("the removal leaves no name in a directory for a person to delete", async () => {
+  expect(await removal()).toContain("Nobody removes a name in those directories by hand.");
+});
