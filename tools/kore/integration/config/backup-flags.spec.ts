@@ -42,7 +42,7 @@ test("a vps overlay declaring an off-host backup target on s3.example.com valida
   });
 });
 
-test("the nonprod and prod overlays keep the off-host backup target, with the retention and schedule of vps and nothing else, since only vps is interim", async () => {
+test("the prod overlay keeps the off-host backup target of vps, with the retention and schedule of vps and nothing else, since only vps is interim", async () => {
   const vps = await loadRepository("vps");
   const vpsBackup = vps.environment.backup;
   assert.ok(vpsBackup);
@@ -50,10 +50,23 @@ test("the nonprod and prod overlays keep the off-host backup target, with the re
     ...vpsBackup,
     target: { ...vpsBackup.target, kind: "off-host" },
   };
-  for (const name of ["nonprod", "prod"]) {
-    const repository = await loadRepository(name);
-    assert.deepEqual(repository.environment.backup, expected, name);
-  }
+  const prod = await loadRepository("prod");
+  assert.deepEqual(prod.environment.backup, expected, "prod");
+});
+
+test("the nonprod overlay names its own backup bucket, and keeps the off-host target, retention and schedule of vps and nothing else", async () => {
+  const vps = await loadRepository("vps");
+  const vpsBackup = vps.environment.backup;
+  assert.ok(vpsBackup);
+  const nonprod = await loadRepository("nonprod");
+  assert.deepEqual(nonprod.environment.backup, {
+    ...vpsBackup,
+    target: {
+      ...vpsBackup.target,
+      kind: "off-host",
+      bucket: "kore-backups-nonprod",
+    },
+  });
 });
 
 async function vpsWithTarget(

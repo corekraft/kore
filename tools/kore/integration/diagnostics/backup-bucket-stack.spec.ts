@@ -10,6 +10,7 @@ const day = 86_400;
 const keptDailyBackups = 14;
 const buckets = [
   { label: "backups", name: "kore-backups" },
+  { label: "nonprod_backups", name: "kore-backups-nonprod" },
   { label: "stage_ledger", name: "kore-stage-ledger" },
   { label: "flagger_backups", name: "kore-flagger-backups" },
 ];
@@ -107,7 +108,7 @@ test("the stack declares only the account id as a run-time value, with no defaul
   }
 });
 
-test("the stack declares exactly three buckets, the database backups, the stage-ledger copy and the Flagger backups, and no other", async () => {
+test("the stack declares exactly four buckets, the database backups, the nonprod database backups, the stage-ledger copy and the Flagger backups, and no other", async () => {
   const names = (await resources("cloudflare_r2_bucket")).map((block) =>
     attribute(block.body, "name"),
   );
