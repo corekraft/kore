@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { factoryPartsOf, type FactoryReadInput } from "./factory-reads.js";
 import { hasVerdict } from "./factory-record.js";
+import { mainStateOf } from "./main-reading.js";
 
 vi.mock("./factory-record.js", () => ({ hasVerdict: vi.fn() }));
+vi.mock("./main-reading.js", () => ({ mainStateOf: vi.fn() }));
 vi.mock("./lane-publish.js", () => ({
   hcFailure: (action: string) => `hc could not ${action}`,
 }));
@@ -66,6 +68,7 @@ const newestCancelled = (count: number) =>
   }));
 
 beforeEach(() => {
+  vi.mocked(mainStateOf).mockReset().mockResolvedValue("red");
   vi.mocked(hasVerdict).mockImplementation(
     (run) => run.conclusion === "success",
   );
@@ -115,6 +118,7 @@ function reading(fake: Fake = {}) {
       return (fake.answer ?? up)();
     },
     localHost: "kore-agent-runner",
+    root: "/repo",
   };
   return { run: () => factoryPartsOf(input), calls, urls, slept, limits };
 }
@@ -125,7 +129,12 @@ describe("the parts of the factory record", () => {
 
     expect(await reader.run()).toEqual({
       observedAt: NOW,
-      main: { headSha: HEAD, fullRuns: [], pushRuns: [PUSH] },
+      main: {
+        headSha: HEAD,
+        state: "red",
+        fullRuns: [],
+        pushRuns: [PUSH],
+      },
       envs: { nonprod: "up", prod: "up" },
       latestRelease: RELEASE,
       waiting: [item("issues", 7), item("pull", 9)],
@@ -138,6 +147,11 @@ describe("the parts of the factory record", () => {
       terminals: TERMINALS,
       localHost: "kore-agent-runner",
     });
+    expect(mainStateOf).toHaveBeenCalledWith(
+      expect.objectContaining({ root: "/repo" }),
+      "corekraft/kore",
+      HEAD,
+    );
     expect(reader.urls).toEqual([NONPROD, PROD]);
     expect(reader.slept).toEqual([2000, 2000]);
     expect(reader.limits).toEqual([true, true]);

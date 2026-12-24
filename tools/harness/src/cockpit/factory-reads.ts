@@ -9,6 +9,7 @@ import {
 import type { WaitingItem } from "./factory-sources.js";
 import type { Fetch } from "./ingest.js";
 import { hcFailure } from "./lane-publish.js";
+import { mainStateOf } from "./main-reading.js";
 import { TILES_TIMEOUT_MS } from "./tiles-probe.js";
 
 const REPO = "corekraft/kore";
@@ -28,6 +29,7 @@ export interface FactoryReadInput {
   terminals: Pick<Terminals, "list">;
   fetch: Fetch;
   localHost: string;
+  root: string;
 }
 
 interface Answer {
@@ -153,6 +155,7 @@ export async function factoryPartsOf(
   if (typeof pushRuns === "string") {
     return pushRuns;
   }
+  const state = await mainStateOf(input, REPO, headSha);
   const terminals = await input.terminals.list({ withoutLabels: true });
   if ("error" in terminals) {
     return hcFailure("list the terminals", terminals);
@@ -161,7 +164,7 @@ export async function factoryPartsOf(
   const prod = await envStateOf(ENV_URLS.prod, input.fetch);
   return {
     observedAt: now.toISOString(),
-    main: { headSha, fullRuns, pushRuns },
+    main: { headSha, state, fullRuns, pushRuns },
     envs: { nonprod, prod },
     latestRelease: repository.latestRelease,
     waiting: [
