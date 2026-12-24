@@ -1,12 +1,6 @@
-const REJECTED_PATTERNS = [
-  "ghp_",
-  "github_pat_",
-  "-----BEGIN",
-  "/home/",
-  "/Users/",
-  "~/",
-];
-const ALLOWED_ADDRESS = /https:\/\/github\.com(?:\/[\w./-]*|(?![\w-]|\.\w))/g;
+const TOKEN_FRAGMENTS = ["ghp_", "github_pat_", "-----BEGIN"];
+const REJECTED_PATTERNS = [...TOKEN_FRAGMENTS, "/home/", "/Users/", "~/"];
+const ALLOWED_ADDRESS = /https:\/\/github\.com\/corekraft\/[\w./-]*/g;
 const PATH_START = /(?<![\p{L}\p{Nd}])\/[\w.-]/u;
 
 export function outsideAllowedAddresses(text: string): string {
@@ -15,6 +9,10 @@ export function outsideAllowedAddresses(text: string): string {
 
 export function holdsPathStart(text: string): boolean {
   return PATH_START.test(outsideAllowedAddresses(text));
+}
+
+export function holdsTokenFragment(text: string): boolean {
+  return TOKEN_FRAGMENTS.some((fragment) => text.includes(fragment));
 }
 
 export function findSecrets(snapshot: unknown): string[] {

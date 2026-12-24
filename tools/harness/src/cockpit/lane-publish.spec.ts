@@ -226,7 +226,7 @@ describe("a terminal that a Writer line names", () => {
 });
 
 const UNCLEAN =
-  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n";
+  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n";
 
 describe("the checks before a lane record leaves the host", () => {
   it.each([
@@ -242,6 +242,8 @@ describe("the checks before a lane record leaves the host", () => {
     "/invented-notes",
     "read https://example.test/invented",
     "read https://github.com.example.test",
+    "read https://github.com/other/invented",
+    "read https://github.com/corekraft",
     "read https://github.com/corekraft,/invented-notes",
   ])("refuses %j and names only the field", async (text) => {
     const outcome = await reading({ handoff: section(`Now: ${text}`) }).run();
@@ -253,7 +255,6 @@ describe("the checks before a lane record leaves the host", () => {
     "work 24/7 and/or wait",
     "read https://github.com/corekraft/kore/pull/11",
     "read (https://github.com/corekraft/kore/issues/7), then wait",
-    "read https://github.com.",
   ])("accepts %j", async (text) => {
     const outcome = await reading({ handoff: section(`Now: ${text}`) }).run();
 
@@ -302,7 +303,6 @@ describe("the texts of a lane at the owner-name and token check", () => {
       "$.asks[0].to",
       { handoff: section("Now: A step", `Ask ${OWNER}: an invented ask`) },
     ],
-    ["$.pulls[0].title", { title: `fix: a change for ${OWNER}` }],
     [
       "$.pulls[0].waitingOn",
       { handoff: section("Now: A step", `Pull #11 waits on ${OWNER}`) },

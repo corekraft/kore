@@ -5,7 +5,7 @@ import tools.jackson.databind.JsonNode
 private val forbiddenFragments =
     listOf("ghp_", "github_pat_", "-----BEGIN", "/home/", "/Users/", "~/")
 
-private val allowedAddress = Regex("""https://github\.com(?:/[\w./-]*|(?![\w-]|\.\w))""")
+private val allowedAddress = Regex("""https://github\.com/corekraft/[\w./-]*""")
 private val pathStart = Regex("""(?<![\p{L}\p{Nd}])/[\w.-]""")
 
 internal fun containsRedaction(text: String): Boolean =

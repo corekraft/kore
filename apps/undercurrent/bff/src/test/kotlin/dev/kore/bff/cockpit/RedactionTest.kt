@@ -46,6 +46,8 @@ class RedactionTest :
                         "/invented",
                         "https://example.test/invented",
                         "https://github.com/corekraft,/invented",
+                        "https://github.com/other/invented",
+                        "https://github.com/corekraft",
                     )
                 for (text in textsWithAPathStart + others) {
                     val post = mapper.readTree("""{"note":"$text"}""")

@@ -98,6 +98,7 @@ describe("findSecrets judges a path by where it starts", () => {
     "read [/invented-notes]",
     "read </invented-notes>",
     "read first,/invented-notes",
+    "https://github.com/other/invented",
   ])("refuses %j", (title) => {
     expect(findSecrets({ title })).toEqual(["$.title"]);
   });

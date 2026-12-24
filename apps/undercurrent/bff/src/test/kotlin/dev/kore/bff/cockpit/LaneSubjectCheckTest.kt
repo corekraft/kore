@@ -216,12 +216,15 @@ class LaneSubjectCheckTest :
                 refusals(body).shouldContainExactly(expected)
             }
 
-            it("refuses a link outside the corekraft organisation with the rule pattern") {
+            it("refuses a link outside the corekraft organisation as a shape and as a path") {
                 val body = undercurrent()
                 body.firstRequest().put("link", "https://github.com/other/kore/issues/1")
-                val expected = SubjectRefusal("/requests/0/link", "pattern")
 
-                refusals(body).shouldContainExactly(expected)
+                refusals(body)
+                    .shouldContainExactly(
+                        SubjectRefusal("/requests/0/link", "pattern"),
+                        SubjectRefusal("/requests/0/link", "redaction"),
+                    )
             }
 
             it("refuses a negative spend with the rule minimum, at the pointer of the spend") {
