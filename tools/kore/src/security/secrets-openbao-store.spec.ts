@@ -4,8 +4,8 @@ import { openBaoSecretStore, type Transport } from "./secrets-openbao-store.js";
 const value = "value-under-test-b41c";
 const address = "https://openbao.test:8200";
 const acmeToken = "token-issued-for-acme";
-const dataRoute = "/v1/secret/data/";
-const metadataRoute = "/v1/secret/metadata/";
+const dataRoute = "/v1/kore-suborgs/data/";
+const metadataRoute = "/v1/kore-suborgs/metadata/";
 
 interface Recorded {
   method: string;
@@ -120,7 +120,7 @@ test("writes the value only under the caller's suborg path in the KV v2 data pat
   await storeWith(fake.transport).write("acme/billing/api-key", value);
   const writes = fake.requests.filter((r) => r.method === "POST");
   expect(writes.map((r) => r.url)).toEqual([
-    "/v1/secret/data/acme/billing/api-key",
+    "/v1/kore-suborgs/data/acme/billing/api-key",
   ]);
 });
 

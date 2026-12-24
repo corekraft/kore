@@ -58,10 +58,10 @@ test("a run drops each VAULT_ variable that the shell passes, so only the fake t
 
 test("the policy gives a caller one read path below its own namespace, and reads its own suborg's keys", () => {
   assert.deepEqual(policyFor("alpha"), [
-    { path: "secret/data/alpha/*", capabilities: ["read"] },
+    { path: "kore-suborgs/data/alpha/*", capabilities: ["read"] },
   ]);
   assert.equal(
-    granted(policyFor("alpha"), "secret/data/alpha/billing/api-key", "read"),
+    granted(policyFor("alpha"), "kore-suborgs/data/alpha/billing/api-key", "read"),
     true,
   );
 });
@@ -69,25 +69,25 @@ test("the policy gives a caller one read path below its own namespace, and reads
 test("a caller never reads a key of another suborg, of the preview namespace of a suborg, or of a namespace that only starts with its name, and the preview namespace reads its own keys", () => {
   const key = "billing/api-key";
   assert.equal(
-    granted(policyFor("alpha"), `secret/data/beta/${key}`, "read"),
+    granted(policyFor("alpha"), `kore-suborgs/data/beta/${key}`, "read"),
     false,
   );
   assert.equal(
-    granted(policyFor("alpha--preview"), `secret/data/beta/${key}`, "read"),
+    granted(policyFor("alpha--preview"), `kore-suborgs/data/beta/${key}`, "read"),
     false,
   );
   assert.equal(
-    granted(policyFor("beta"), `secret/data/alpha--preview/${key}`, "read"),
+    granted(policyFor("beta"), `kore-suborgs/data/alpha--preview/${key}`, "read"),
     false,
   );
   assert.equal(
-    granted(policyFor("alpha"), `secret/data/alpha-two/${key}`, "read"),
+    granted(policyFor("alpha"), `kore-suborgs/data/alpha-two/${key}`, "read"),
     false,
   );
   assert.equal(
     granted(
       policyFor("alpha--preview"),
-      `secret/data/alpha--preview/${key}`,
+      `kore-suborgs/data/alpha--preview/${key}`,
       "read",
     ),
     true,
@@ -97,16 +97,82 @@ test("a caller never reads a key of another suborg, of the preview namespace of 
 test("no caller reads a metadata path or writes a key", () => {
   const rules = policyFor("alpha");
   assert.equal(
-    granted(rules, "secret/metadata/alpha/billing/api-key", "read"),
+    granted(rules, "kore-suborgs/data/alpha/billing/api-key", "read"),
+    true,
+  );
+  assert.equal(
+    granted(rules, "kore-suborgs/metadata/alpha/billing/api-key", "read"),
     false,
   );
   assert.equal(
-    granted(rules, "secret/data/alpha/billing/api-key", "update"),
+    granted(rules, "kore-suborgs/data/alpha/billing/api-key", "update"),
     false,
   );
   assert.equal(
-    granted(rules, "secret/data/alpha/billing/api-key", "create"),
+    granted(rules, "kore-suborgs/data/alpha/billing/api-key", "create"),
     false,
+  );
+});
+
+test("a policy for namespace kore-workers grants nothing under secret/", () => {
+  const rules = policyFor("kore-workers");
+  assert.equal(
+    rules.some((rule) => rule.path.startsWith("secret/")),
+    false,
+  );
+  assert.equal(
+    granted(rules, "secret/data/kore-workers/acme/grant-one", "read"),
+    false,
+  );
+});
+
+test("a caller in namespace alpha cannot read alpha-x/ or alpha--preview/, because its path ends at the slash", () => {
+  assert.equal(
+    granted(policyFor("alpha"), "kore-suborgs/data/alpha/billing/api-key", "read"),
+    true,
+  );
+  assert.equal(
+    granted(
+      policyFor("alpha"),
+      "kore-suborgs/data/alpha-x/billing/api-key",
+      "read",
+    ),
+    false,
+  );
+  assert.equal(
+    granted(
+      policyFor("alpha"),
+      "kore-suborgs/data/alpha--preview/billing/api-key",
+      "read",
+    ),
+    false,
+  );
+});
+
+test("the mount, the policy and the store setting use one name, kore-suborgs", async () => {
+  const proof = await readFile(
+    join(stackDirectory, "../../../../tools/kore/src/platform/suborg-openbao-proof.live.ts"),
+    "utf8",
+  );
+  const store = await readFile(
+    join(stackDirectory, "../../../../tools/kore/src/security/secrets-openbao-store.ts"),
+    "utf8",
+  );
+  const kvMount = /export const kvMount = "([^"]+)"/.exec(proof)?.[1] ?? "";
+  assert.equal(kvMount, "kore-suborgs");
+  assert.match(main, /resource "vault_mount" "suborgs"[\s\S]*?path\s*=\s*"kore-suborgs"/);
+  assert.equal(template.includes(`path "${kvMount}/data/`), true);
+  assert.match(store, new RegExp(`options\\.mount \\?\\? "${kvMount}"`));
+});
+
+test("the kore-suborgs mount holds KV version 2, refuses destroy, and waits for the target gate", () => {
+  assert.match(
+    main,
+    /resource "vault_mount" "suborgs"[\s\S]*?version\s*=\s*"2"[\s\S]*?prevent_destroy\s*=\s*true/,
+  );
+  assert.match(
+    main,
+    /resource "vault_mount" "suborgs"[\s\S]*?depends_on\s*=\s*\[ephemeral\.vault_generic_secret\.target\]/,
   );
 });
 
@@ -135,11 +201,11 @@ test("the stack declares the KV version 2 mount, the Kubernetes auth method and 
   assert.match(main, /token_max_ttl\s*=\s*60/);
 });
 
-test("the five OpenBao objects refuse destroy", () => {
-  assert.equal([...main.matchAll(/prevent_destroy\s*=\s*true/g)].length, 5);
+test("the six OpenBao objects refuse destroy", () => {
+  assert.equal([...main.matchAll(/prevent_destroy\s*=\s*true/g)].length, 6);
 });
 
-test("the target gate reads the cluster name through an ephemeral resource, and the five OpenBao objects wait for that read", () => {
+test("the target gate reads the cluster name through an ephemeral resource, and the six OpenBao objects wait for that read", () => {
   assert.match(main, /ephemeral "vault_generic_secret" "target"/);
   assert.doesNotMatch(main, /data "vault_generic_secret"/);
   assert.doesNotMatch(main, /terraform_data/);
@@ -149,8 +215,16 @@ test("the target gate reads the cluster name through an ephemeral resource, and 
         /depends_on\s*=\s*\[ephemeral\.vault_generic_secret\.target\]/g,
       ),
     ].length,
-    5,
+    6,
   );
+});
+
+test("the page of steps checks the CA against the cluster's own certificate before any apply", async () => {
+  const readme = await read("README.md");
+  const step = readme.split("\n").find((line) => line.includes("kubernetes_ca_cert"));
+  assert.ok(step, "the page of steps must name kubernetes_ca_cert");
+  assert.match(step, /kube-root-ca\.crt/);
+  assert.match(step, /before any apply/);
 });
 
 test("the target address and the CA have no default, so a run names its target", () => {
@@ -163,8 +237,8 @@ test("the target address and the CA have no default, so a run names its target",
   }
 });
 
-test("the reader account name, the auth mount and the API host are fixed in main.tf, and a run cannot set them", () => {
-  assert.match(main, /reader_service_account\s*=\s*"suborg-reader"/);
+test("the reader ServiceAccount, the auth mount and the API host are fixed in main.tf, and a run cannot set them", () => {
+  assert.match(main, /reader_service_account\s*=\s*"kore-secret-reader"/);
   assert.match(main, /kubernetes_auth_mount\s*=\s*"kubernetes"/);
   assert.match(
     main,
