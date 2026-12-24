@@ -3,6 +3,7 @@ import {
   JudgeError,
   mainRedGate,
   MAIN_RED_RULE,
+  requireJudge,
   summary,
   type Approval,
   type ItemVerdict,
@@ -246,6 +247,7 @@ async function runMerge(context: CommandContext): Promise<number> {
       { repo, pr, rerun: `harness judge merge ${pr}${repoHint(app, repo)}` },
       report.idea,
     );
+    await requireJudge(deps, "merge");
     await (report.releaseProof === undefined
       ? squashMerge({ context, root, repo, pr, head: report.head }, app)
       : mergeRelease({ context, root, repo, pr, head: report.head }));

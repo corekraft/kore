@@ -20,6 +20,7 @@ vi.mock("../judge/index.js", () => ({
   mainRedGate: vi.fn(),
   UPSTREAM_RULE: "judge-upstream-gate",
   fullWorkflowPresent: vi.fn(),
+  requireJudge: vi.fn(),
 }));
 vi.mock("./queue-merge-full.js", () => ({
   runFullSuites: vi.fn(),

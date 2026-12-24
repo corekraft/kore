@@ -45,6 +45,7 @@
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
       "judge-queue": false,
+      "judge-role-check": false,
       "loop-scorecard": true,
       "lane-factory-budget": true,
       "lane-critical-path-order": true,
