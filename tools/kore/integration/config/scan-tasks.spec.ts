@@ -136,7 +136,7 @@ test("every pass of the secret scan runs offline with --no-verification, and the
   assert.doesNotMatch(block, /no-ignore-tag/);
   const script = await read("tools/kore/scripts/secret-history.sh");
   assert.equal(
-    script.match(/^exec trufflehog git .*--no-verification/gm)?.length,
+    script.match(/^\s*exec trufflehog git .*--no-verification/gm)?.length,
     2,
   );
 });
