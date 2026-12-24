@@ -126,6 +126,10 @@ internal object KeycloakForTests {
         admin("DELETE", "/${id(person)}", null)
     }
 
+    fun tokensLast(lifetime: Duration) {
+        admin("PUT", "", """{"accessTokenLifespan":${lifetime.seconds}}""", area = "")
+    }
+
     private fun realm(): String =
         json.writeValueAsString(
             mapOf(
@@ -173,12 +177,13 @@ internal object KeycloakForTests {
         method: String,
         path: String,
         body: String?,
+        area: String = "/users",
     ): String {
         val publisher =
             body?.let { HttpRequest.BodyPublishers.ofString(it) }
                 ?: HttpRequest.BodyPublishers.noBody()
         return send(
-            HttpRequest.newBuilder(URI.create("$root/admin/realms/$REALM/users$path"))
+            HttpRequest.newBuilder(URI.create("$root/admin/realms/$REALM$area$path"))
                 .header("Authorization", "Bearer ${adminToken()}")
                 .header("Content-Type", "application/json")
                 .method(method, publisher)
