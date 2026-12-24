@@ -146,9 +146,7 @@ class CockpitIngestController(
             answer.body((result as? IngestResult.Unavailable)?.reason)
         } else {
             val body = mapOf("pointers" to refused.pointers, "fix" to refused.fix)
-            answer
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(MAPPER.writeValueAsString(body))
+            answer.contentType(MediaType.APPLICATION_JSON).body(MAPPER.writeValueAsString(body))
         }
     }
 }
