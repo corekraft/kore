@@ -44,8 +44,9 @@ gives.
 ### GitHub
 
 - The egress list of a marked agent sandbox holds no host of GitHub.
-- The image of the sandbox holds the build tools. A tool does not download from
-  GitHub at run time.
+- The image of the sandbox starts from a pinned plain Debian image. See
+  [The image of an agent sandbox holds no Claude Code, and each sandbox gets the pinned release](0371-the-image-of-an-agent-sandbox-holds-no-claude-code-and-each-sandbox-gets-the-pinned-release.md).
+  A tool does not download from GitHub at run time.
 - agent-runtime does all of GitHub for the sandbox. It reads the ticket, its
   comments and the source of `main` with no token.
 - It keeps only the text of trusted accounts, by the rule in
@@ -142,8 +143,9 @@ Each change here is for a marked agent sandbox only.
 
 ### [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
 
-- Its condition on egress lists GitHub. This record removes GitHub. The other
-  destinations stay.
+- Its condition on egress lists GitHub. This record removes GitHub.
+  [The service gives each actor an egress policy from one host list before the actor runs](0373-the-service-gives-each-actor-an-egress-policy-from-one-host-list-before-the-actor-runs.md)
+  gives the list of destinations.
 - It lets the holder of the command and terminal routes read the sign-in. No
   agent client is such a holder now.
 - Its end rule counts a command of the lane as work. A lane has no command, so
@@ -182,6 +184,8 @@ Look at these again before the second sandbox.
   store. The store is off in kore-nonprod, so the key enters there only after a
   recorded exception names it, with its place, its readers, its rotation and its
   end.
+  [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+  is that exception.
 - A network policy must let the service reach the API of GitHub. It must not let
   a marked agent sandbox reach it.
 - A lane needs a reader session for each result. So a result waits for a second
