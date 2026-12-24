@@ -53,6 +53,9 @@ test.runIf(enabled)(
       expect(outcome.stdout).toMatch(
         /STOP: a row count is outside the range .*\. Next: /,
       );
+      expect(outcome.stdout).toMatch(
+        /tables \d+, changed during the export \d+, outside the range 1\n/,
+      );
       expect(outcome.stdout).not.toContain("PASSED");
       expect(await copyContainers()).toBe("");
     } finally {
@@ -165,7 +168,7 @@ test.runIf(enabled)(
     ]);
     try {
       await expect(waitForDatabase(name, fixture.image18, 2)).rejects.toThrow(
-        /the fake database kore-proof-startup-check did not start: .+\. Next: check that Docker can start the pinned image, then run the spec again\./,
+        /the fake database kore-proof-startup-check did not start: docker exec exited \d+: .*psql.*\. Next: check that Docker can start the pinned image, then run the spec again\./,
       );
     } finally {
       await docker(["rm", "-f", name]).catch(() => "");
