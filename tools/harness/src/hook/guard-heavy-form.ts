@@ -25,7 +25,8 @@ const HELP_FLAGS = ["--help", "-h"];
 const SEPARATOR_MESSAGE =
   "The heavy run has no command to run: no `--` comes before its command, or nothing follows the `--`. " +
   "Without the command, the guard cannot judge what would run. " +
-  "Instead, put `--` before the command to run, then its arguments, and send the whole line again.";
+  "Instead, put `--` before the command to run, then its arguments, and send the whole line again. " +
+  "Put a text that only quotes this command in a file.";
 
 function asksForHelp(segment: readonly string[], at: number): boolean {
   return (

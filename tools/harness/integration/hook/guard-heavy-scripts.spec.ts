@@ -115,6 +115,18 @@ describe("the guard refuses a heavy run that a substitution holds", () => {
       });
     },
   );
+
+  it("names the fix for a text that only quotes the heavy run", async () => {
+    const verdict = await bash(
+      "echo 'Run `harness harness heavy-run` to take the lock'",
+    );
+
+    expect(verdict).toMatchObject({
+      message: expect.stringContaining(
+        "Put a text that only quotes this command in a file.",
+      ),
+    });
+  });
 });
 
 describe("the guard reads a session report body as text, not as a heavy run", () => {

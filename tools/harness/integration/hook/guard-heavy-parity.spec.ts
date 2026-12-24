@@ -200,7 +200,7 @@ describe("a heavy run is refused wherever its direct call is refused", () => {
   it.each(ROWS)(
     "refuses a heavy run of `$command` in $form",
     async ({ heavy }) => {
-      expect(await verdictOf(heavy)).not.toBe("allow");
+      expect(await verdictOf(heavy)).toBe("block");
     },
   );
 });
