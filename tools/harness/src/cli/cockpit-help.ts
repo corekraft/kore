@@ -84,7 +84,7 @@ export const uptimeHelp: CommandHelp = {
 
 export const lanePublishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit record of the lane undercurrent and posts it with the workflow cockpit-lane-post.yml. The text comes from the `## Cockpit` section of handoff/undercurrent-lead.md, with the lines `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` and `Pull #<n> waits on <lane>`. No other line of a lane file leaves the host. The pulls come from one GitHub query. The writers are the writer sessions under the undercurrent-lead terminal and each live terminal that a `Writer` line names. Before it prints or posts, it runs the redaction checks and the lane record schema check.",
+    "Builds the cockpit record of the lane undercurrent and posts it with the workflow cockpit-lane-post.yml. The text comes from the `## Cockpit` section of handoff/undercurrent-lead.md, with the lines `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` and `Pull #<n> waits on <lane>`. No other line of a lane file leaves the host. The pulls come from one GitHub query. The writers are the writer sessions under the undercurrent-lead terminal and each live terminal that a `Writer` line names. Before it prints or posts, it runs the redaction checks and the lane record schema check. A pull title that a redaction check refuses does not stop the command: the record holds `#<number>: title not shown` in its place, and stderr names the pull request.",
   when: "To show the goal, the blockers, the open asks, the pulls and the writers of the lane undercurrent on the Undercurrent screen.",
   whenNot:
     "To post another lane: the lane name is fixed. A second post within 10 minutes is refused.",
@@ -104,7 +104,7 @@ export const lanePublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a lane file or its Cockpit section is missing or unreadable, a field holds a path, an address, an owner name or a token, the record fails the schema, the GitHub query, hc or the dispatch fails, the flag is not true on main and in this checkout, another lane post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
+        "a lane file or its Cockpit section is missing or unreadable, a field other than a pull title holds a path, an address, an owner name or a token, the record fails the schema, the GitHub query, hc or the dispatch fails, the flag is not true on main and in this checkout, another lane post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {
@@ -117,7 +117,7 @@ export const lanePublishHelp: CommandHelp = {
 
 export const factoryPublishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run.",
+    "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. A title of a waiting item that the redaction check refuses does not stop the command: the record holds `#<number>: title not shown` in its place, and stderr names the item. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run.",
   when: "To show main, the environments, the release, the wait on the owner and the totals on the Undercurrent screen.",
   whenNot:
     "To post on a schedule: nothing calls this command by itself. A second post within 10 minutes is refused.",
@@ -135,7 +135,7 @@ export const factoryPublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "GitHub, hc or the dispatch fails, a free text holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
+        "GitHub, hc or the dispatch fails, a free text other than a title holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {
