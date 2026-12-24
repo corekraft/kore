@@ -99,7 +99,7 @@ class Relay(BaseHTTPRequestHandler):
     def do_PUT(self):
         size = length(self.headers.get("Content-Length") or "0", WORK_LIMIT)
         if size is None:
-            return self.refuse(413, "Send a Content-Length from 0 to %d bytes." % WORK_LIMIT)
+            return self.refuse(413, "Send a Content-Length from 0 to %d bytes. A larger source fails again." % WORK_LIMIT)
         route = WORK_PATH.fullmatch(self.path)
         given = given_work(self.rfile.read(size))
         if route is None or given is None:
@@ -110,6 +110,8 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(409, str(refused))
         except work.BadSource as refused:
             return self.refuse(400, str(refused))
+        except work.BaseFailed as failed:
+            return self.refuse(500, str(failed))
         except work.Damaged as damaged:
             return self.refuse(500, str(damaged))
         except (OSError, subprocess.TimeoutExpired) as failed:

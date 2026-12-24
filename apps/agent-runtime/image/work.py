@@ -1,4 +1,5 @@
 import base64
+import errno
 import gzip
 import io
 import json
@@ -37,6 +38,9 @@ KINDS = {
 KEPT = tuple(KINDS)
 RECORD = "state.json"
 RECORD_LIMIT = 2 * ANSWER_LIMIT
+MEMBER_ERRORS = (errno.ENAMETOOLONG, errno.ENOTDIR, errno.EISDIR, errno.EEXIST, errno.ELOOP)
+REFUSED = "The relay refuses a member of the source: %s. Remove or change it in the repository, then send the new source. The same source fails again."
+BASE_FAILED = "git cannot make the base commit: %s. For a file of the source, change it in the repository and send the new source, because the same source fails again. For another cause, remove it, then call again."
 UNREADABLE = "The relay cannot read the record of the ticket: %s. Remove that cause, or move ~/ticket and any ~/ticket.last away to drop the ticket, then call again."
 
 
@@ -45,6 +49,10 @@ class Busy(Exception):
 
 
 class BadSource(Exception):
+    pass
+
+
+class BaseFailed(Exception):
     pass
 
 
@@ -203,14 +211,21 @@ class Work:
         unpack(archive, source)
         with open(os.path.join(self.staging, "ticket.md"), "w", encoding="utf-8") as file:
             file.write(ticket)
-        git(source, "init", "--quiet")
-        git(source, "config", "user.name", "agent")
-        git(source, "config", "user.email", "agent@sandbox.invalid")
-        git(source, "add", "--all", "--force")
-        if not git(source, "ls-files"):
-            raise BadSource("The source holds no file below its top folder. Send the archive as GitHub gives it.")
-        git(source, "commit", "--quiet", "--message", "base")
-        return git(source, "rev-parse", "HEAD").strip()
+        try:
+            return base_commit(source)
+        except (OSError, subprocess.TimeoutExpired) as failed:
+            raise BaseFailed(BASE_FAILED % failed) from None
+
+
+def base_commit(source):
+    git(source, "init", "--quiet")
+    git(source, "config", "user.name", "agent")
+    git(source, "config", "user.email", "agent@sandbox.invalid")
+    git(source, "add", "--all", "--force")
+    if not git(source, "ls-files"):
+        raise BadSource("The source holds no file below its top folder. Send an archive with one top folder that holds the files, as GitHub gives it. The same source fails again.")
+    git(source, "commit", "--quiet", "--message", "base")
+    return git(source, "rev-parse", "HEAD").strip()
 
 
 def read_record(path):
@@ -241,8 +256,15 @@ def unpack(archive, target):
     try:
         with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
             tar.extractall(target, filter=below_the_top_folder)
+    except (tarfile.FilterError, KeyError, ValueError) as refused:
+        raise BadSource(REFUSED % refused) from None
     except (tarfile.TarError, gzip.BadGzipFile, zlib.error, EOFError) as broken:
-        raise BadSource("The source is not a whole gzip tar that stays in its folder: %s. Send the archive again." % broken) from None
+        raise BadSource("The source is not a whole gzip tar: %s. Send the archive again." % broken) from None
+    except OSError as failed:
+        if failed.errno not in MEMBER_ERRORS:
+            raise
+        member = os.path.relpath(failed.filename, target)
+        raise BadSource(REFUSED % ("%r: %s" % (member, failed.strerror))) from None
 
 
 def remove(folder):
@@ -273,14 +295,14 @@ def result(source, base, index):
             change = {"path": name.decode()}
         except UnicodeDecodeError:
             written = name.decode(errors="backslashreplace")
-            return {"state": "unreadable", "error": "The file name %s is not UTF-8. Rename the file, in a new ticket." % written}
+            return {"state": "unreadable", "error": "The file name %s is not UTF-8. Rename the file in the repository if it holds it, then give a new ticket. Else give a new ticket that makes a UTF-8 name." % written}
         if status == "D":
             changes.append({**change, "deleted": True})
             continue
         size = 0 if mode == SUBMODULE else int(git(source, "cat-file", "-s", blob))
         total += size
         if size > FILE_LIMIT:
-            return too_large("The file %r is over the limit of %d MiB." % (change["path"], FILE_LIMIT >> 20))
+            return too_large("The file %r is over the limit of %d MiB." % (change["path"], FILE_LIMIT >> 20), "Give a new ticket that makes no file over the limit.")
         if total > TOTAL_LIMIT:
             return too_large("The changed files are over the limit of %d MiB in total." % (TOTAL_LIMIT >> 20))
         content = git(source, "cat-file", "blob", blob, text=False) if size else b""
@@ -291,8 +313,8 @@ def result(source, base, index):
     return answer
 
 
-def too_large(why):
-    return {"state": "tooLarge", "error": why + " Split the ticket into smaller tickets."}
+def too_large(why, then="Split the ticket into smaller tickets."):
+    return {"state": "tooLarge", "error": "%s %s" % (why, then)}
 
 
 def git(folder, *arguments, env=None, text=True):
