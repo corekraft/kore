@@ -77,6 +77,7 @@ describe("judge send-back checks the reason with the owner trust, so an outside 
 
   it("prints the left-out notice for a send-back from an outside account", async () => {
     const { context } = sendBackOf();
+    const stderr = vi.spyOn(context.deps, "stderr");
     const outside = {
       body: "Sent back by the judge: too slow",
       createdAt: "2026-12-24T00:00:00Z",
@@ -88,7 +89,7 @@ describe("judge send-back checks the reason with the owner trust, so an outside 
 
     await sendBackCommand.run(context);
 
-    expect(context.deps.stderr).toHaveBeenCalledWith(
+    expect(stderr).toHaveBeenCalledWith(
       "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).\n",
     );
   });
