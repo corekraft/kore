@@ -1,5 +1,7 @@
 import json
 import os
+import pathlib
+import re
 import subprocess
 import unittest
 
@@ -16,31 +18,19 @@ PERMISSION = {"app": "claude-code", "kind": "permission", "msg": "approve Bash: 
 QUESTION = {"app": "claude-code", "kind": "question", "msg": "answer: Which one? (a, b)", "state": "blocked"}
 
 WAITS = {
-    "empty-manual": IDLE,
-    "empty-auto": IDLE,
-    "empty-accept-edits": IDLE,
-    "empty-plan": IDLE,
-    "empty-bypass": IDLE,
+    **dict.fromkeys(("empty-manual", "empty-auto", "empty-accept-edits", "empty-plan", "empty-bypass"), IDLE),
     "after-a-turn": DONE,
     "after-an-error": ERROR,
 }
 
 DOES_NOT_WAIT = {
-    "typed-text": IDLE,
-    "typed-second-line": IDLE,
-    "menu-model": IDLE,
-    "menu-config": IDLE,
-    "menu-help": IDLE,
-    "history-search": DONE,
-    "rewind": DONE,
-    "transcript": DONE,
+    **dict.fromkeys(("typed-text", "typed-second-line", "menu-model", "menu-config", "menu-help"), IDLE),
+    **dict.fromkeys(("history-search", "rewind", "transcript"), DONE),
     "working": WORKING,
     "trust-dialog": TRUST,
     "permission-prompt": PERMISSION,
     "question": QUESTION,
-    "api-key-dialog": None,
-    "bypass-warning": None,
-    "agents-view": None,
+    **dict.fromkeys(("api-key-dialog", "bypass-warning", "agents-view"), None),
 }
 
 
@@ -160,6 +150,14 @@ class SayTest(unittest.TestCase):
 
         hc = Lost(sent=(0, '{"started":false,"status":"idle","turn":3}'))
         self.assert_not_started(hc, "hc get main --json did not answer in 30 seconds")
+
+
+class ProbedVersionsTest(unittest.TestCase):
+    def test_fails_when_a_pin_differs_from_the_version_of_the_screen_probe(self):
+        again = "Probe the screens with the new version, store them in screens/, then set the version here."
+        image = pathlib.Path(__file__).parent
+        self.assertEqual("2.1.357", json.loads((image / "claude-release.json").read_text())["version"], again)
+        self.assertEqual(["0.1.23"], re.findall(r"^ARG HC_VERSION=(\S+)$", (image / "Dockerfile").read_text(), re.M), again)
 
 
 if __name__ == "__main__":
