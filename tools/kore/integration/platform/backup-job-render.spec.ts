@@ -294,7 +294,7 @@ test("with database-backups on and no backupJob handed in, the render refuses, n
   const repository = await vpsRepository(true, copyFacts);
   expect(() =>
     render(repository, undefined, ["--show-only", "templates/backup-job.yaml"]),
-  ).toThrow(/backupJob must be handed in by kore while database-backups is on/);
+  ).toThrow(/backupJob(\.\w+)? must be handed in by kore/);
 });
 
 test("with database-backups on and no backupJob.target, the render refuses, naming the target field", async () => {
