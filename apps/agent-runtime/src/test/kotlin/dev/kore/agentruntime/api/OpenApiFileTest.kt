@@ -43,11 +43,11 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the start route lists the answers 201, 202, 400, 404, 410, 422 and 429`() {
+    fun `the start route lists the answers 201, 202, 400, 404, 409, 410, 422 and 429`() {
         val answers = start().path("responses").propertyNames()
 
         assertTrue(
-            answers.containsAll(listOf("201", "202", "400", "404", "410", "422", "429")),
+            answers.containsAll(listOf("201", "202", "400", "404", "409", "410", "422", "429")),
             "The route lists only $answers.",
         )
     }
@@ -58,6 +58,13 @@ class OpenApiFileTest {
             listOf("waiting", "granting", "provisioning", "ready", "ended"),
             names(schema("AgentSandbox").path("properties").path("step").path("enum")),
         )
+    }
+
+    @Test
+    fun `the view says that signInEnd can be null, as an unmarked agent sandbox has none`() {
+        val signInEnd = schema("AgentSandbox").path("properties").path("signInEnd")
+
+        assertEquals(listOf("string", "null"), names(signInEnd.path("type")))
     }
 
     @Test
