@@ -464,13 +464,17 @@ class LaneRouteTest :
                 lines.single() shouldEndWith "lane agent-runtime, field now, count 1."
             }
 
-            it("refuses the record, with the flag on") {
+            it("refuses the record and answers how to fix it, with the flag on") {
                 val recorder = LaneRecorder()
                 val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val route = LaneRoute(recorder, RateGate(), check)
 
-                LaneRoute(recorder, RateGate(), check).post(body) shouldBe
-                    IngestResult.Redacted(listOf("/now"))
+                route.post(body) shouldBe IngestResult.Redacted(listOf("/now"), REWORD_ANSWER)
+                val answer =
+                    laneMvc(LANES_ON, route).postLane("Bearer ${laneToken()}", body.toString())
 
+                answer.response.contentAsString shouldBe
+                    """{"pointers":["/now"],"fix":"$REWORD_ANSWER"}"""
                 recorder.posts.size shouldBe 0
             }
         }

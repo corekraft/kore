@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.core.env.Environment
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2TokenValidator
@@ -138,6 +139,15 @@ class CockpitIngestController(
         }
     }
 
-    private fun answerOf(result: IngestResult): ResponseEntity<String> =
-        ResponseEntity.status(result.httpStatus).body((result as? IngestResult.Unavailable)?.reason)
+    private fun answerOf(result: IngestResult): ResponseEntity<String> {
+        val fix = (result as? IngestResult.Redacted)?.fix
+        val answer = ResponseEntity.status(result.httpStatus)
+        return if (fix == null) {
+            answer.body((result as? IngestResult.Unavailable)?.reason)
+        } else {
+            answer
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(MAPPER.writeValueAsString(mapOf("fix" to fix)))
+        }
+    }
 }

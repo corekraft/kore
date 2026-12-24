@@ -461,13 +461,18 @@ class FactoryRouteTest :
                 lines.single() shouldEndWith "factory record, field release, count 1."
             }
 
-            it("refuses the record, with the flag on") {
+            it("refuses the record and answers how to fix it, with the flag on") {
                 val recorder = FactoryRecorder()
                 val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val route = FactoryRoute(recorder, RateGate(), check)
 
-                FactoryRoute(recorder, RateGate(), check).post(body) shouldBe
-                    IngestResult.Redacted(listOf("/release"))
+                route.post(body) shouldBe IngestResult.Redacted(listOf("/release"), REWORD_ANSWER)
+                val answer =
+                    factoryMvc(FACTORY_ON, route)
+                        .postFactory("Bearer ${factoryToken()}", body.toString())
 
+                answer.response.contentAsString shouldBe
+                    """{"pointers":["/release"],"fix":"$REWORD_ANSWER"}"""
                 recorder.posts.size shouldBe 0
             }
         }

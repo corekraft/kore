@@ -8,6 +8,10 @@ import tools.jackson.databind.json.JsonMapper
 internal val textsWithAPathStart =
     listOf("read [/invented]", "read </invented>", "read first,/invented")
 
+internal const val REWORD_ANSWER =
+    "Reword a word that starts with / or a web address outside https://github.com/corekraft/, " +
+        "then send the record again."
+
 private val otherTextsWithAPathStart =
     listOf(
         "/invented",

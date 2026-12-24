@@ -158,13 +158,13 @@ class IngestRouteTest :
                 lines.shouldBeEmpty()
             }
 
-            it("refuses the snapshot, with the flag on") {
+            it("refuses the snapshot and says how to fix it, with the flag on") {
                 val appender = RecordingAppender()
                 val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
                 val snapshot = allWell().withServiceName("read [/invented]")
 
                 IngestRoute(appender, check).post(snapshot) shouldBe
-                    IngestResult.Redacted(listOf("/services/0/name"))
+                    IngestResult.Redacted(listOf("/services/0/name"), REWORD_ANSWER)
 
                 appender.posts.shouldBeEmpty()
             }
