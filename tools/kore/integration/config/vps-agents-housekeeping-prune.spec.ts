@@ -16,6 +16,7 @@ const prodOverlayPath = "infra/environments/prod/environment.yaml";
 const flagName = "agent-runner-prune-finds-hc";
 const hcFolder = "/home/agent/.local/bin";
 const requireCheck = "--require-check";
+type Play = { hosts: string; vars?: Record<string, unknown> };
 const flagOffUnit = [
   "[Unit]",
   "Description=Remove merged, clean agent worktrees from /home/agent/development/corekraft/kore",
@@ -67,13 +68,13 @@ test("the prune flag is declared for prod, and its value in the prod overlay is 
 });
 
 test("the play reads the prune flag from the prod overlay, with a default of off", async () => {
-  const play = (
-    parse(await readFile(join(await findRoot(), epycPlayPath), "utf8")) as {
-      hosts: string;
-      vars?: Record<string, string>;
-    }[]
-  ).find((candidate) => candidate.hosts === "kore-agent-runner");
-  const source = play?.vars?.agents_housekeeping_prune_flag ?? "";
+  const plays: Play[] = parse(
+    await readFile(join(await findRoot(), epycPlayPath), "utf8"),
+  );
+  const play = plays.find(
+    (candidate) => candidate.hosts === "kore-agent-runner",
+  );
+  const source = String(play?.vars?.agents_housekeeping_prune_flag ?? "");
   assert.match(
     source,
     new RegExp(`features\\['${flagName}'\\] \\| default\\(false\\)`),
@@ -110,5 +111,8 @@ test("with the flag on, the prune service passes --require-check to session prun
   const exec = (await renderService(true)).find((line) =>
     line.startsWith("ExecStart="),
   );
-  assert.ok(exec?.endsWith(`session prune --apply ${requireCheck}`), exec);
+  assert.ok(
+    exec?.endsWith(`session prune --apply ${requireCheck}`),
+    exec ?? "the rendered prune service has no ExecStart line",
+  );
 });
