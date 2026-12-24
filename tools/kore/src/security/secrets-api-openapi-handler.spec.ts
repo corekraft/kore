@@ -8,7 +8,7 @@ import {
   type SecretsRequest,
 } from "./secrets-api.js";
 
-type Method = "get" | "put";
+type Method = "get" | "put" | "delete";
 
 interface Document {
   paths: Record<
@@ -160,6 +160,77 @@ const scenarios: Scenario[] = [
       authorization: bearer(reader),
     },
   },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: {
+      method: "DELETE",
+      path: putPath,
+      authorization: bearer(writer),
+      ifMatch: "1",
+    },
+  },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: { method: "DELETE", path: putPath, authorization: bearer(writer) },
+  },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: {
+      method: "DELETE",
+      path: putPath,
+      authorization: bearer(writer),
+      ifMatch: "2",
+    },
+  },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: {
+      method: "DELETE",
+      path: putPath,
+      authorization: bearer(writer),
+      ifMatch: "1",
+    },
+    storeRejects: true,
+  },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: { method: "DELETE", path: putPath },
+  },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: {
+      method: "DELETE",
+      path: putPath,
+      authorization: bearer(outsider),
+      ifMatch: "1",
+    },
+  },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: {
+      method: "DELETE",
+      path: putPath,
+      authorization: bearer(reader),
+      ifMatch: "1",
+    },
+  },
+  {
+    template: writeTemplate,
+    method: "delete",
+    request: {
+      method: "DELETE",
+      path: "/v1/suborgs/acme/secrets/Billing/api-key",
+      authorization: bearer(writer),
+      ifMatch: "1",
+    },
+  },
 ];
 
 function dependencies(storeRejects = false): SecretsDependencies {
@@ -176,8 +247,17 @@ function dependencies(storeRejects = false): SecretsDependencies {
     store: {
       write,
       list,
-      currentVersion: vi.fn(async () => 1),
-      delete: vi.fn(async () => {}),
+      currentVersion: vi.fn(async () => {
+        if (storeRejects) {
+          throw new Error("the store is unreachable");
+        }
+        return 1;
+      }),
+      delete: vi.fn(async () => {
+        if (storeRejects) {
+          throw new Error("the store is unreachable");
+        }
+      }),
     },
     log: vi.fn(),
     flagOn: () => true,

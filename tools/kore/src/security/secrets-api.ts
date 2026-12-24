@@ -264,7 +264,7 @@ async function deleteSecret(
   const missing = await firstValueMissing(deps.firstValue);
   if (missing.length > 0) {
     return reply(deps, request, 409, {
-      error: describeMissingFacts(missing),
+      error: describeMissingFacts(missing, "delete"),
     });
   }
   if (request.ifMatch === undefined) {

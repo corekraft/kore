@@ -1,4 +1,4 @@
-import type { SecretStore, SecretSummary } from "./secrets-api.js";
+import type { SecretDeleteStore, SecretSummary } from "./secrets-api.js";
 
 export type Transport = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -18,7 +18,9 @@ type Send = (
   query?: string,
 ) => Promise<Response>;
 
-export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
+export function openBaoSecretStore(
+  options: OpenBaoStoreOptions,
+): SecretDeleteStore {
   const base = options.address.replace(/\/+$/, "");
   const mount = options.mount ?? "secret";
   const transport: Transport =
@@ -62,6 +64,29 @@ export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
       return walk(send, mount, suborg, "");
+    },
+    async currentVersion(path) {
+      checkFlag(options.flagOn);
+      checkPath(path);
+      const response = await send("GET", "metadata", path);
+      if (response.status === 404) {
+        return undefined;
+      }
+      if (!response.ok) {
+        throw refusal("read", path, response.status, mount);
+      }
+      const { data } = await readJson<{
+        data: { current_version: number };
+      }>(response);
+      return data.current_version;
+    },
+    async delete(path) {
+      checkFlag(options.flagOn);
+      checkPath(path);
+      const response = await send("DELETE", "metadata", path);
+      if (!response.ok) {
+        throw refusal("delete", path, response.status, mount);
+      }
     },
   };
 }

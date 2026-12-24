@@ -168,7 +168,7 @@ test("refuses a delete while the first value waits for facts, and the store is n
     deps,
   );
   expect(response.status).toBe(409);
-  expect(JSON.stringify(response.body)).toContain("waits for facts");
+  expect(JSON.stringify(response.body)).toContain("Nothing was deleted");
   expect(currentVersion).not.toHaveBeenCalled();
   expect(deleteSecret).not.toHaveBeenCalled();
 });
