@@ -20,6 +20,10 @@ function answerGit(args: string[], out: string) {
   answers.set(args.join(" "), out);
 }
 
+function fails(command: string, stderr: string) {
+  failures.set(command, { code: 1, stdout: "", stderr });
+}
+
 function build(scratch = SCRATCH) {
   return new BundleBuild({
     runner,
@@ -46,6 +50,7 @@ beforeEach(() => {
   stdout = vi.fn<(text: string) => void>();
   discard = vi.fn<(path: string) => Promise<void>>(() => Promise.resolve());
   runner = { run: vi.fn<Runner["run"]>() };
+  answerGit(["rev-parse", "--show-toplevel"], `${WT}\n`);
   answerGit(["rev-parse", "HEAD"], `${HEAD}\n`);
   answerGit(["merge-base", "HEAD", "origin/main"], `${BASE}\n`);
   runner.run.mockImplementation((command, args) => {
@@ -60,6 +65,13 @@ beforeEach(() => {
 });
 
 describe("BundleBuild refuses a head it cannot build a bundle for", () => {
+  it("refuses a worktree path that is a folder inside its checkout, names the checkout root, and builds nothing", async () => {
+    await expect(build().run(`${WT}/tools`)).rejects.toThrow(
+      `${WT}/tools is inside the checkout at ${WT}, not its root, so the refusals below would match nothing there. Run \`harness bundle build --worktree ${WT}\`.`,
+    );
+    expect(nonGit()).toEqual([]);
+  });
+
   it("refuses a worktree with uncommitted changes, and installs and builds nothing", async () => {
     answerGit(["status", "--porcelain"], " M src/a.ts\n");
 
@@ -93,6 +105,7 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
     const done = await build().run(WT);
 
     expect(ran()).toEqual([
+      "git rev-parse --show-toplevel",
       "git status --porcelain",
       "git rev-parse HEAD",
       "git merge-base HEAD origin/main",
@@ -133,11 +146,10 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
   });
 
   it("removes the empty scratch folder and names git's reason when git cannot add the scratch checkout", async () => {
-    failures.set(`git worktree add --detach ${SCRATCH} ${BASE}`, {
-      code: 128,
-      stdout: "",
-      stderr: "fatal: 'x' already exists",
-    });
+    fails(
+      `git worktree add --detach ${SCRATCH} ${BASE}`,
+      "fatal: 'x' already exists",
+    );
 
     await expect(build().run(WT)).rejects.toThrow("fatal: 'x' already exists");
     expect(discard).toHaveBeenCalledExactlyOnceWith(SCRATCH);
@@ -145,16 +157,43 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
   });
 
   it("removes the scratch checkout, then names the failed build, when the build fails", async () => {
-    failures.set(`node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`, {
-      code: 1,
-      stdout: "",
-      stderr: "Could not resolve esbuild",
-    });
+    fails(
+      `node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`,
+      "Could not resolve esbuild",
+    );
 
     await expect(build().run(WT)).rejects.toThrow(
       `The harness bundle did not build in ${SCRATCH}: Could not resolve esbuild. Fix that, then rerun \`harness bundle build --worktree ${WT}\`.`,
     );
     expect(ran()).toContain(`git worktree remove --force ${SCRATCH}`);
+  });
+});
+
+describe("BundleBuild names the fix when git cannot add or remove the scratch checkout", () => {
+  const PRUNE = `Run \`git worktree prune\`, remove the scratch folder ${SCRATCH}, then rerun \`harness bundle build --worktree ${WT}\`.`;
+
+  it.each([
+    ["add", `git worktree add --detach ${SCRATCH} ${BASE}`],
+    ["remove", `git worktree remove --force ${SCRATCH}`],
+  ])(
+    "names git worktree prune and the scratch folder when git cannot %s the scratch checkout",
+    async (_verb, command) => {
+      fails(command, "fatal: locked");
+
+      await expect(build().run(WT)).rejects.toThrow(PRUNE);
+    },
+  );
+
+  it("keeps the build error, not the cleanup error, when the build and the removal both fail", async () => {
+    fails(
+      `node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`,
+      "Could not resolve esbuild",
+    );
+    fails(`git worktree remove --force ${SCRATCH}`, "fatal: locked");
+
+    await expect(build().run(WT)).rejects.toThrow(
+      `The harness bundle did not build in ${SCRATCH}: Could not resolve esbuild.`,
+    );
   });
 });
 

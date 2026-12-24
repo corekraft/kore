@@ -21,6 +21,14 @@ const BUNDLE_FILES = [
 const DEFINITIONS = [".claude", ".mcp.json"];
 const RULES = ["AGENTS.md", "CLAUDE.md"];
 
+function rerunFix(worktree: string): string {
+  return `Check the worktree path and that origin/main is fetched, then rerun \`harness bundle build --worktree ${worktree}\`.`;
+}
+
+function pruneFix(worktree: string, scratch: string): string {
+  return `Run \`git worktree prune\`, remove the scratch folder ${scratch}, then rerun \`harness bundle build --worktree ${worktree}\`.`;
+}
+
 export interface BundleBuildPorts {
   runner: Pick<Runner, "run">;
   env: Readonly<Record<string, string | undefined>>;
@@ -38,6 +46,7 @@ export class BundleBuild {
   constructor(private readonly ports: BundleBuildPorts) {}
 
   async run(worktree: string): Promise<BundleBuilt> {
+    await this.refuseSubfolder(worktree);
     const status = await this.git(worktree, ["status", "--porcelain"]);
     if (status !== "") {
       throw new JudgeError(
@@ -64,22 +73,46 @@ export class BundleBuild {
         `This head changes ${rules.split("\n").join(", ")} against main, so the Reviewer reads the rules of the head.\n`,
       );
     }
+    await this.buildInScratch(worktree, base);
+    this.ports.stdout(
+      `Built the harness bundle in ${worktree}: worktree HEAD ${head}, bundle commit ${base}.\n`,
+    );
+    return { head, bundle: base };
+  }
+
+  private async refuseSubfolder(worktree: string): Promise<void> {
+    const top = await this.git(worktree, ["rev-parse", "--show-toplevel"]);
+    if (top !== worktree) {
+      throw new JudgeError(
+        `${worktree} is inside the checkout at ${top}, not its root, so the refusals below would match nothing there. Run \`harness bundle build --worktree ${top}\`.`,
+      );
+    }
+  }
+
+  private async buildInScratch(worktree: string, base: string): Promise<void> {
     const scratch = await this.ports.scratch();
+    const fix = pruneFix(worktree, scratch);
     try {
-      await this.git(worktree, ["worktree", "add", "--detach", scratch, base]);
+      await this.git(
+        worktree,
+        ["worktree", "add", "--detach", scratch, base],
+        fix,
+      );
     } catch (error) {
       await this.ports.discard(scratch);
       throw error;
     }
     try {
       await this.compile(scratch, worktree);
-    } finally {
-      await this.git(worktree, ["worktree", "remove", "--force", scratch]);
+    } catch (error) {
+      await this.remove(worktree, scratch, fix).catch(() => undefined);
+      throw error;
     }
-    this.ports.stdout(
-      `Built the harness bundle in ${worktree}: worktree HEAD ${head}, bundle commit ${base}.\n`,
-    );
-    return { head, bundle: base };
+    await this.remove(worktree, scratch, fix);
+  }
+
+  private remove(worktree: string, scratch: string, fix: string) {
+    return this.git(worktree, ["worktree", "remove", "--force", scratch], fix);
   }
 
   private changed(worktree: string, base: string, paths: string[]) {
@@ -124,14 +157,18 @@ export class BundleBuild {
     }
   }
 
-  private async git(worktree: string, args: string[]): Promise<string> {
+  private async git(
+    worktree: string,
+    args: string[],
+    fix = rerunFix(worktree),
+  ): Promise<string> {
     const done = await this.ports.runner.run("git", args, {
       cwd: worktree,
       env: withoutGitEnv(this.ports.env),
     });
     if (done.code !== 0) {
       throw new JudgeError(
-        `git ${args[0]} failed in ${worktree}: ${done.stderr.trim()}. Check the worktree path and that origin/main is fetched, then rerun \`harness bundle build --worktree ${worktree}\`.`,
+        `git ${args[0]} failed in ${worktree}: ${done.stderr.trim()}. ${fix}`,
       );
     }
     return done.stdout.trim();
