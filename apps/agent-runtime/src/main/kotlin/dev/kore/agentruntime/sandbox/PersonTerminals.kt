@@ -74,6 +74,7 @@ class PersonTerminals(
                         "If this repeats, read the log of atenet-router.",
                     sandboxId,
                     it.javaClass.simpleName,
+                    Trace(it),
                 )
             }
         }
