@@ -83,7 +83,9 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 17. templates/servers.yaml gives ate-api-server an empty --egress-gateway-spiffe-id, so no identity
    holds the role that mints actor tokens and certificates. The gateway reads actors and their
    egress policies with the role viewer of the access policy of the atespace, which the setup Job
-   makes. Without that member the gateway refuses each connection.
+   makes. Without that member the gateway refuses each connection. Each second, ext-proc writes
+   "ATE API gRPC health check failed", because no role lets it list all actors. The gateway stays
+   Ready, because no readiness probe reads this check.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
