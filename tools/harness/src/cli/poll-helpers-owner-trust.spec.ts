@@ -87,7 +87,7 @@ describe("pollOutcomeSignals: the comment filter that the signals read with", ()
       {
         ok: false,
         field: "config",
-        message: expect.stringContaining("CLAUDE_PROJECT_DIR"),
+        message: expect.stringMatching(/no root.*CLAUDE_PROJECT_DIR/),
       },
     );
     expect(pollSignals).not.toHaveBeenCalled();
