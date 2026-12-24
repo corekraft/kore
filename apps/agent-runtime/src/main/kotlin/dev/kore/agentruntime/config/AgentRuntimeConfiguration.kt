@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.CallerResolver
@@ -148,6 +149,12 @@ class AgentRuntimeConfiguration {
     @Bean
     fun expirySweeper(service: SandboxService, settings: AgentRuntimeSettings, clock: Clock): ExpirySweeper =
         ExpirySweeper(service, settings, clock)
+
+    @Bean
+    fun personValues(
+        @Value("\${agent-runtime.person.client-id:}") clientId: String,
+        @Value("\${agent-runtime.person.directory:/etc/agent-runtime/person}") directory: String,
+    ): PersonValues = PersonValues.read(clientId, Path.of(directory))
 
     @Bean
     fun callerResolver(
