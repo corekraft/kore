@@ -95,8 +95,8 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
 --environment <env> --database <claim name>` refuses for every database, and a
   restore of a backup under a service path refuses before it reads any
   identity. Each refusal names
-  [ticket 8927](https://github.com/corekraft/kore/issues/8927), "A database with
-  its own backup target has no allowed key source". The reason: no allowed key
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927).
+  The reason: no allowed key
   source exists yet. The candidate that the review found, a second S3 write
   identity for one database in a Secret on the box, sits outside the secrets
   store, and no recorded exception names it. The refusals stay until an allowed
@@ -105,7 +105,8 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   The main target's write command applies only in the `vps` environment, where
   the SeaweedFS write identity is covered by
   [Application secrets never enter git, not even encrypted](../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md).
-  Every other environment refuses it, naming ticket 8927, and applies nothing.
+  Every other environment refuses it, naming
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927), and applies nothing.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and
@@ -161,7 +162,7 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   the error names the database and the command that drops it.
   It runs only while `database-backups` is on.
   A backup under a database's own backup target refuses, naming
-  [ticket 8927](https://github.com/corekraft/kore/issues/8927), before it reads
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927), before it reads
   any identity or credential. It refuses for the same reason as the write
   command above: no allowed key source exists yet. The restore of the shared
   target is unchanged.
