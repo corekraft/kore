@@ -179,6 +179,25 @@ class RelayTest(unittest.TestCase):
         with open(os.path.join(self.state.name, "runs")) as file:
             self.assertEqual(1, len(file.readlines()))
 
+    def test_starts_terminal_main_in_the_work_folder_and_each_other_one_where_it_is(self):
+        with mock.patch.dict(os.environ, {"HOME": self.state.name}):
+            for name in ("main", "proof"):
+                connection = connect(self.base + "/terminal?name=" + name)
+                self.read_until(connection, b"\n")
+                connection.close()
+        with open(os.path.join(self.state.name, "runs")) as file:
+            main, other = file.read().splitlines()
+        folder = os.path.join(os.path.realpath(self.state.name), "work")
+        self.assertIn("--name main --cwd %s -- bash" % folder, main)
+        self.assertTrue(os.path.isdir(folder))
+        self.assertNotIn("--cwd", other)
+
+    def test_opens_no_terminal_main_when_it_cannot_make_the_work_folder(self):
+        with mock.patch.dict(os.environ, {"HOME": self.hc}), self.assertRaises(ValueError) as refused:
+            connect(self.base + "/terminal?name=main")
+        self.assertIn("Not a directory", str(refused.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.state.name, "runs")))
+
     def test_refuses_a_terminal_that_it_cannot_open_and_says_why(self):
         for name, why in (("--help", "Send a name"), ("broken", "no hc server")):
             with self.assertRaises(ValueError) as refused:

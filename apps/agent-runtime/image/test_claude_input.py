@@ -37,7 +37,8 @@ def screen(name):
 
 
 class Hc:
-    def __init__(self, status=IDLE, text=None, sent=(0, '{"started":true,"status":"idle","turn":3}'), after=None):
+    def __init__(self, status=IDLE, text=None, sent=(0, '{"started":true,"status":"idle","turn":3}'), after=None, folder=None):
+        self.foreground = {"cwd": claude_input.work_folder() if folder is None else folder}
         self.status = [status, status if after is None else after[0]]
         self.turn = [3, 3 if after is None else after[1]]
         self.answers = {"read": (0, screen("empty-manual") if text is None else text), "send": sent}
@@ -48,7 +49,7 @@ class Hc:
         if verb == "send":
             self.typed.append(argv[2:])
         later = 1 if self.typed else 0
-        shown = (0, json.dumps({"name": "main", "status": self.status[later], "turn": self.turn[later]}))
+        shown = (0, json.dumps({"name": "main", "status": self.status[later], "turn": self.turn[later], "foreground": self.foreground}))
         answer = self.answers.get(verb, shown)
         if isinstance(answer, BaseException):
             raise answer
@@ -151,6 +152,23 @@ class SayTest(unittest.TestCase):
                 hc = Lost(sent=(0, '{"started":false,"status":"idle","turn":3}'))
                 hc.failure = failure
                 self.assert_not_started(hc, cause)
+
+
+class FolderTest(unittest.TestCase):
+    def test_types_nothing_into_a_claude_code_that_did_not_start_in_the_work_folder(self):
+        for folder in ("/home/agent", claude_input.work_folder() + "/below", ""):
+            hc = Hc(folder=folder)
+            with self.subTest(folder=folder), self.assertRaisesRegex(claude_input.NotWaiting, "cd ~/work"):
+                claude_input.say(SENTENCE, hc)
+            self.assertEqual([], hc.typed)
+
+    def test_types_nothing_when_hc_names_no_folder(self):
+        for foreground in (None, {}, "made-up"):
+            hc = Hc()
+            hc.foreground = foreground
+            with self.subTest(foreground=foreground), self.assertRaises(claude_input.NotWaiting):
+                claude_input.say(SENTENCE, hc)
+            self.assertEqual([], hc.typed)
 
 
 class OddHcTest(unittest.TestCase):
