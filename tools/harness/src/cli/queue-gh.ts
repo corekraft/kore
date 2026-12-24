@@ -1,28 +1,15 @@
-import { FlagError } from "../flag/index.js";
-import { markerAuthorsOn, type AuthorTrust } from "../marker-author/index.js";
+import type { AuthorTrust } from "../marker-author/index.js";
 import type { OpenPr } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { markerTrustOf } from "./poll-helpers.js";
+import { markerTrustFor } from "./poll-helpers.js";
 import { QueueError } from "./queue-error.js";
 
 const APPROVED_LABEL = "ready-for-agent";
 
 export async function frontierTrust(
   context: CommandContext,
-  root: string,
 ): Promise<AuthorTrust | undefined> {
-  let on: boolean;
-  try {
-    on = (await markerAuthorsOn(context.deps.fs, root)) === true;
-  } catch (error) {
-    if (!(error instanceof FlagError)) {
-      throw error;
-    }
-    throw new QueueError(
-      `The local flag overlay could not be read, so the marker-known-authors flag cannot be checked, with the flag on or off. ${error.message}`,
-    );
-  }
-  const trust = await markerTrustOf(context, on);
+  const trust = await markerTrustFor(context);
   if ("error" in trust) {
     throw new QueueError(trust.error);
   }
