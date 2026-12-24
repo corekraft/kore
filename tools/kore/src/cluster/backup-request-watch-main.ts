@@ -46,20 +46,6 @@ export function probePort(env: NodeJS.ProcessEnv): number {
   return port;
 }
 
-function withReadLimit(read: Promise<string>): Promise<string> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      reject,
-      metricsReadLimitMilliseconds,
-      new Error(
-        "the read of the freshness numbers did not finish within 5 seconds, so the Kubernetes API did not answer in time",
-      ),
-    );
-  });
-  return Promise.race([read, limit]).finally(() => clearTimeout(timer));
-}
-
 export async function answerProbe(
   beat: Beat,
   path: string | undefined,
@@ -70,7 +56,7 @@ export async function answerProbe(
     return { status: probeStatus(beat, path), body: "" };
   }
   try {
-    return { status: 200, body: await withReadLimit(readMetrics()) };
+    return { status: 200, body: await readMetrics() };
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
     const message = `the watcher cannot serve /metrics: ${cause}. Fix the cause above, because Prometheus has no backup numbers until /metrics answers 200`;
@@ -132,7 +118,9 @@ export async function watchRequestsUntilStopped(
   const probes = await listenForProbes(beat, probePort(env), async () =>
     backupMetricsText(
       expected,
-      await readFreshnessRecords(inClusterApiRequest(env)),
+      await readFreshnessRecords(
+        inClusterApiRequest(env, metricsReadLimitMilliseconds),
+      ),
     ),
   );
   try {

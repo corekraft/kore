@@ -24,6 +24,8 @@ export interface FakeApi {
   release: () => void;
   serveFreshnessRecord: (record: { database: string; time: string }) => void;
   failFreshnessRead: () => void;
+  hangFreshnessRead: () => void;
+  closedFreshnessReads: () => number;
   close: () => Promise<void>;
 }
 
@@ -40,6 +42,8 @@ export interface Watcher {
 
 export async function startFakeApi(): Promise<FakeApi> {
   let holding = false;
+  let hangingFreshness = false;
+  let closedFreshnessReads = 0;
   let freshness = { status: 404, body: "" };
   const held: ServerResponse[] = [];
   const answer = (response: ServerResponse) => {
@@ -51,6 +55,10 @@ export async function startFakeApi(): Promise<FakeApi> {
     if (request.headers.authorization !== `Bearer ${serviceAccountToken}`) {
       response.writeHead(401).end();
     } else if (request.method === "GET" && request.url === freshnessPath) {
+      if (hangingFreshness) {
+        response.on("close", () => (closedFreshnessReads += 1));
+        return;
+      }
       response.writeHead(freshness.status, {
         "content-type": "application/json",
       });
@@ -90,6 +98,10 @@ export async function startFakeApi(): Promise<FakeApi> {
     failFreshnessRead: () => {
       freshness = { status: 500, body: "etcd timeout" };
     },
+    hangFreshnessRead: () => {
+      hangingFreshness = true;
+    },
+    closedFreshnessReads: () => closedFreshnessReads,
     close: () =>
       new Promise((done) => {
         held.splice(0).forEach((response) => response.destroy());
@@ -155,7 +167,11 @@ export function probeStatus(port: number, path: string): Promise<number> {
   });
 }
 
-function probeAnswer(port: number, path: string): Promise<ProbeAnswer> {
+function probeAnswer(
+  port: number,
+  path: string,
+  idleMilliseconds = 2_000,
+): Promise<ProbeAnswer> {
   return new Promise((done) => {
     const outgoing = get({ host: "127.0.0.1", port, path }, (response) => {
       let body = "";
@@ -168,7 +184,7 @@ function probeAnswer(port: number, path: string): Promise<ProbeAnswer> {
       );
     });
     outgoing.on("error", () => done({ status: 0, body: "" }));
-    outgoing.setTimeout(2_000, () => outgoing.destroy());
+    outgoing.setTimeout(idleMilliseconds, () => outgoing.destroy());
   });
 }
 
@@ -179,10 +195,10 @@ export async function probeWithin(
   milliseconds: number,
 ): Promise<ProbeAnswer> {
   const deadline = Date.now() + milliseconds;
-  let answer = await probeAnswer(port, path);
+  let answer = await probeAnswer(port, path, milliseconds);
   while (answer.status !== wanted && Date.now() < deadline) {
     await new Promise((done) => setTimeout(done, 50));
-    answer = await probeAnswer(port, path);
+    answer = await probeAnswer(port, path, milliseconds);
   }
   return answer;
 }

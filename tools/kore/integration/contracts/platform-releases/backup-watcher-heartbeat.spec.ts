@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   freePort,
   probeStatus,
@@ -148,6 +148,22 @@ describe.runIf(process.env.KORE_CONTRACT_RUN === "1")(
       expect(answer.status).toBe(500);
       expect(answer.body).not.toContain("kore_backup_expected");
       expect(answer.body).not.toContain("kore:backup_last_success");
+    });
+
+    test("ends the freshness read after 5 seconds, so the API server sees its connection close", async () => {
+      api.hangFreshnessRead();
+
+      const answer = await probeWithin(
+        watcher.probePort,
+        "/metrics",
+        500,
+        startupMilliseconds,
+      );
+
+      expect(answer.status).toBe(500);
+      await vi.waitFor(() => expect(api.closedFreshnessReads()).toBe(1), {
+        timeout: 2_000,
+      });
     });
   },
 );
