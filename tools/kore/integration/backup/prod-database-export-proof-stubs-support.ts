@@ -55,6 +55,7 @@ fi
 if [ "$1" = stop ] && [ -n "\${DOCKER_KEEP_COPY:-}" ] && [ "\${runs:-0}" -ge 2 ]; then exit 0; fi
 if [ "$1" = stop ] && [ -n "\${DOCKER_FAIL_STOP:-}" ]; then echo "Error response from daemon: stop refused" >&2; exit 1; fi
 if [ "$1" = exec ] && [ -n "\${DOCKER_FAIL_RESTORE_CONN:-}" ] && [[ "$*" == *--single-transaction* ]]; then echo "could not connect to the copy server" >&2; exit 2; fi
+if [ "$1" = exec ] && [ -n "\${DOCKER_RESTORE_STDERR:-}" ] && [[ "$*" == *--single-transaction* ]]; then cat >/dev/null; printf '%s\\n' "psql:-:1: ERROR:  22P02" "\${DOCKER_RESTORE_STDERR}" >&2; exit 1; fi
 exec ${realDocker} "$@"
 `;
 }

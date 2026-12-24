@@ -1,14 +1,18 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { watch } from "node:fs";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
+  containsMarker,
   copyContainers,
   createFixture,
   destroyFixture,
   docker,
+  filesUnder,
   type Fixture,
+  marker,
   newRunDir,
   removeCopiesOf,
   resetDatabase,
@@ -231,12 +235,37 @@ test.runIf(enabled)(
   minute,
 );
 
-test("reads a restore error through a pipe, never through a here-string", async () => {
-  const script = await readFile(scriptPath, "utf8");
+test.runIf(enabled)(
+  "keeps a restore error of more than 64 KiB, with row data, off the temporary directory",
+  async () => {
+    const runDir = await newRunDir(fixture);
+    const copy = await scriptCopy(fixture, runDir);
+    const scratch = join(runDir, "scratch");
+    await mkdir(scratch);
+    const created: string[] = [];
+    const watcher = watch(scratch, (_event, name) => {
+      if (name) {
+        created.push(name);
+      }
+    });
+    const outcome = await runProof(fixture, copy, runDir, {
+      DOCKER_RESTORE_STDERR: `${marker} ${"x".repeat(70_000)}`,
+      TMPDIR: scratch,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    watcher.close();
 
-  expect(script).not.toMatch(/<<<\s*"\$restore_err"/);
-  expect(script).toMatch(/printf '%s\\n' "\$restore_err" \| grep -oE /);
-});
+    expect(outcome.code).toBe(1);
+    expect(outcome.stdout).toMatch(/STOP: restore failed\. Only the SQLSTATE/);
+    expect(created.filter((name) => name.startsWith("sh-thd"))).toEqual([]);
+    expect(await containsMarker(runDir, outcome)).toBe(false);
+    for (const file of await filesUnder(scratch)) {
+      expect(await readFile(file, "utf8")).not.toContain(marker);
+    }
+    expect(await copyContainers()).toBe("");
+  },
+  minute,
+);
 
 test("keeps the recipients of the script equal to the prod recipients in .sops.yaml", async () => {
   const sops = await readFile(
