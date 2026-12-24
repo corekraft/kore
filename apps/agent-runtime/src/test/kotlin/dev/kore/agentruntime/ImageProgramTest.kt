@@ -143,15 +143,23 @@ class ImageProgramTest {
         write(
             project.resolve("build/kubectl-ate/kubectl-ate"),
             "path\tx\ndep\texample.com/own\tv1\ndep\texample.com/own/v2\tv2\ndep\texample.org/bare\tv1\n" +
+                "dep\texample.org/outer\tv1\ndep\texample.org/outer/nested\tv1\n" +
                 built("goVersion"),
         )
         write(project.resolve("build/kubectl-ate-licences/_LICENSES/example.com/own/LICENSE"), "text")
         write(project.resolve("build/kubectl-ate-licences/_LICENSES/example.org/bare/README.md"), "text")
+        write(project.resolve("build/kubectl-ate-licences/_LICENSES/example.org/outer/nested/LICENSE"), "text")
 
         val (exit, output) = gradle(project, "kubectl-ate-licences.gradle.kts", "checkKubectlAteLicences")
 
         assertEquals(1, exit, output)
-        assertTrue("no licence file in the image: example.org/bare. " in output, output)
+        assertTrue("no licence file in the image: example.org/bare, example.org/outer. " in output, output)
+        assertTrue("infra/charts/platform-substrate/upstream.json" in output, output)
+        assertTrue(
+            "add a pinned licence file for the named module to the licence directory, " +
+                "with source and SHA-256, as for Go" in output,
+            output,
+        )
     }
 
     @Test
