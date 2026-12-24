@@ -89,7 +89,7 @@ test("a refused read of the signature tag stops the sign step before the next im
 
   expect(result.status).not.toBe(0);
   expect(result.stderr.split("\n").filter(Boolean)).toEqual([
-    `${API}: this image has no signature in the form that Policy Controller reads, so nothing more is published. Rerun the workflow.`,
+    `${API}: could not read this image's signature in the form that Policy Controller reads (the crane error is above), so nothing more is published. Check the registry and the login, then rerun the workflow.`,
   ]);
   expect(result.calls).toEqual([
     `${BUNDLE} ${API}`,
