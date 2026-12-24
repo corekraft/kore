@@ -19,6 +19,14 @@ import { precheck } from "./precheck.js";
 import { fakeDeps, ghAnswering, NO_CLAIMS } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
+vi.mock("../marker-author/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../marker-author/index.js")>()),
+  markerAuthorsOn: vi.fn(),
+}));
+vi.mock("./trusted-comments.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./trusted-comments.js")>()),
+  trustOf: vi.fn(),
+}));
 vi.mock("./precheck-checks.js");
 vi.mock("./live-run.js", () => ({
   attachLiveRun: async (...[, , , report]: unknown[]) => report,

@@ -23,6 +23,10 @@ import { readPr } from "./pr-read.js";
 import type { Api } from "./manifest-source.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./trusted-comments.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./trusted-comments.js")>()),
+  trustOf: vi.fn(),
+}));
 vi.mock("./live-run.js", () => ({
   attachLiveRun: async (...[, , , report]: unknown[]) => report,
 }));
