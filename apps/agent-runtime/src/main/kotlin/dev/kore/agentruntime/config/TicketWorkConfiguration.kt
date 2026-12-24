@@ -19,6 +19,7 @@ import dev.kore.agentruntime.result.WorkRecords
 import dev.kore.agentruntime.result.WorkRefusal
 import dev.kore.agentruntime.result.WorkRefused
 import dev.kore.agentruntime.result.WorkSandboxes
+import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxExpired
@@ -116,4 +117,7 @@ class TicketWorkConfiguration {
 
     @Bean
     fun resultSweep(work: TicketWork): ResultSweep = ResultSweep(work)
+
+    @Bean
+    fun lastRead(work: ObjectProvider<TicketWork>): ResultsPort = ResultsPort { work.getObject().readLast(it) }
 }
