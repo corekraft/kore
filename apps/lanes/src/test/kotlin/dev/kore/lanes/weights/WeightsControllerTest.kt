@@ -9,19 +9,20 @@ import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
+import org.mockito.Mockito.verifyNoMoreInteractions
 import org.springframework.http.HttpStatus
 
 class WeightsControllerTest {
     private val gate = mock(BearerGate::class.java)
     private val board = mock(WeightBoard::class.java)
-    private val validBody = """{"weight":3,"reason":"r"}"""
+    private val validBody = """{"weight":3,"reason":"r","version":0}"""
     private val flagOn = { flagName: String -> flagName == "lanes-weights" }
 
     @Test
     fun `answers 404 and writes nothing while the lanes-weights flag is off`() {
         val controller = WeightsController(board, gate) { false }
 
-        val response = controller.setWeight("alpha", "Bearer any-token", validBody)
+        val response = controller.setWeight("alpha", "Bearer any-token", "key-1", validBody)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         verifyNoInteractions(gate, board)
@@ -43,7 +44,7 @@ class WeightsControllerTest {
         val error = ErrorBody(code = "forbidden", message = "m", next = "n")
         given(gate.check("Bearer t", "set-weight")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
 
-        val response = controller.setWeight("alpha", "Bearer t", validBody)
+        val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat(response.body).isEqualTo(error)
@@ -51,23 +52,101 @@ class WeightsControllerTest {
     }
 
     @Test
-    fun `answers 204 with no body and writes the weight when the gate admits the call`() {
+    fun `answers 204 with no body, and passes the key and the version to the board, when the gate admits the call`() {
         val controller = WeightsController(board, gate, flagOn)
-        given(gate.check("Bearer t", "set-weight")).willReturn(GateVerdict.Admitted)
+        admit()
+        given(board.setWeight("key-1", "alpha", 3, "r", 0)).willReturn(SetWeightOutcome.Written)
 
-        val response = controller.setWeight("alpha", "Bearer t", validBody)
+        val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NO_CONTENT)
         assertThat(response.body).isNull()
-        verify(board).setWeight("alpha", 3, "r")
+        verify(board).setWeight("key-1", "alpha", 3, "r", 0)
+        verifyNoMoreInteractions(board)
+    }
+
+    @Test
+    fun `answers 204 to a repeat of a completed key, and sends the board the same key again`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+        given(board.setWeight("key-1", "alpha", 3, "r", 0)).willReturn(SetWeightOutcome.Repeated)
+
+        val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NO_CONTENT)
+        verify(board).setWeight("key-1", "alpha", 3, "r", 0)
+    }
+
+    @Test
+    fun `answers 400 with the code bad-request and writes nothing when the Idempotency-Key header is missing`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+
+        val response = controller.setWeight("alpha", "Bearer t", null, validBody)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat((response.body as ErrorBody).code).isEqualTo("bad-request")
+        verifyNoInteractions(board)
+    }
+
+    @Test
+    fun `answers 400 with the code bad-request and writes nothing when the Idempotency-Key is longer than 64 characters`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+
+        val response = controller.setWeight("alpha", "Bearer t", "k".repeat(65), validBody)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat((response.body as ErrorBody).code).isEqualTo("bad-request")
+        verifyNoInteractions(board)
+    }
+
+    @Test
+    fun `answers 400 with the code bad-request and writes nothing when the body has no version`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+
+        val response = controller.setWeight("alpha", "Bearer t", "key-1", """{"weight":3,"reason":"r"}""")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat((response.body as ErrorBody).code).isEqualTo("bad-request")
+        verifyNoInteractions(board)
+    }
+
+    @Test
+    fun `answers 409 with the code version-stale and a next step to read GET weights, when the version is not current`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+        given(board.setWeight("key-1", "alpha", 3, "r", 0)).willReturn(SetWeightOutcome.StaleVersion(current = 2))
+
+        val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("version-stale")
+        assertThat(error.next).contains("GET /weights")
+    }
+
+    @Test
+    fun `refuses a second use of a key with other content as key reused, with the code bad-request`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+        given(board.setWeight("key-1", "alpha", 3, "r", 0)).willReturn(SetWeightOutcome.KeyReused)
+
+        val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val error = response.body as ErrorBody
+        assertThat(error.code).isEqualTo("bad-request")
+        assertThat(error.message).contains("key reused")
     }
 
     @Test
     fun `answers 400 with the code weight-invalid and writes nothing for a weight of minus one`() {
         val controller = WeightsController(board, gate, flagOn)
-        given(gate.check("Bearer t", "set-weight")).willReturn(GateVerdict.Admitted)
+        admit()
 
-        val response = controller.setWeight("alpha", "Bearer t", """{"weight":-1,"reason":"r"}""")
+        val response = controller.setWeight("alpha", "Bearer t", "key-1", """{"weight":-1,"reason":"r","version":0}""")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat((response.body as ErrorBody).code).isEqualTo("weight-invalid")
@@ -77,7 +156,7 @@ class WeightsControllerTest {
     @Test
     fun `answers 200 with the weights when the gate admits a read`() {
         val controller = WeightsController(board, gate, flagOn)
-        val weights = listOf(ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0))
+        val weights = listOf(ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0, version = 1))
         given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted)
         given(board.listWeights()).willReturn(weights)
 
@@ -85,5 +164,9 @@ class WeightsControllerTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(weights)
+    }
+
+    private fun admit() {
+        given(gate.check("Bearer t", "set-weight")).willReturn(GateVerdict.Admitted)
     }
 }

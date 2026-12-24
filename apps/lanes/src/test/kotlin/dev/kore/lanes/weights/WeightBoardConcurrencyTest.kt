@@ -2,6 +2,7 @@ package dev.kore.lanes.weights
 
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
@@ -39,43 +40,42 @@ class WeightBoardConcurrencyTest {
     }
 
     @Test
-    fun `an unkeyed write waits for a keyed call that is checking its version, so no change lands between the check and the append`() {
+    fun `a second keyed write waits for a first keyed call that is checking its version, so it reads the version after the first append`() {
         val entries = CopyOnWriteArrayList<WeightEntry>()
         val insideVersionCheck = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val unkeyedAppended = CountDownLatch(1)
+        val versionChecks = AtomicInteger()
         val store = mock(WeightStore::class.java)
         given(store.entries()).willAnswer {
             val snapshot = entries.toList()
+            versionChecks.incrementAndGet()
             insideVersionCheck.countDown()
             release.await(5, java.util.concurrent.TimeUnit.SECONDS)
             snapshot
         }
         doAnswer {
-            val entry = it.getArgument<WeightEntry>(0)
-            entries.add(entry)
-            if (entry.key == null) unkeyedAppended.countDown()
+            entries.add(it.getArgument<WeightEntry>(0))
             null
         }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
         val board = WeightBoard(store, mock(OpenClaimCounter::class.java))
-        val keyed = Thread { board.setWeight("key-a", "alpha", 3, "x", 0) }
-        val unkeyed = Thread { board.setWeight("alpha", 5, "y") }
+        val outcomes = CopyOnWriteArrayList<SetWeightOutcome>()
+        val first = Thread { outcomes.add(board.setWeight("key-a", "alpha", 3, "x", 0)) }
+        val second = Thread { outcomes.add(board.setWeight("key-b", "alpha", 5, "y", 0)) }
         try {
-            keyed.start()
+            first.start()
             assertThat(insideVersionCheck.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
-            unkeyed.start()
-            assertThat(unkeyedAppended.await(200, java.util.concurrent.TimeUnit.MILLISECONDS))
-                .describedAs("the unkeyed write must wait until the keyed call has appended")
-                .isFalse()
+            second.start()
+            Thread.sleep(200)
+            assertThat(versionChecks.get())
+                .describedAs("the second keyed write must wait until the first keyed call has appended")
+                .isEqualTo(1)
         } finally {
             release.countDown()
-            keyed.join()
-            unkeyed.join()
+            first.join()
+            second.join()
         }
 
-        assertThat(entries).containsExactly(
-            WeightEntry("alpha", 3, "x", key = "key-a", version = 0),
-            WeightEntry("alpha", 5, "y"),
-        )
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-a", version = 0))
+        assertThat(outcomes).containsExactlyInAnyOrder(SetWeightOutcome.Written, SetWeightOutcome.StaleVersion(current = 1))
     }
 }

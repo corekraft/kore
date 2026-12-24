@@ -1,11 +1,13 @@
 package dev.kore.lanes.weights
 
+import java.util.concurrent.CopyOnWriteArrayList
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.BDDMockito.given
+import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
@@ -23,13 +25,6 @@ class WeightBoardTest {
         given(store.entries()).willReturn(emptyList())
         given(store.currentWeights()).willReturn(emptyMap())
         given(claims.openClaimsByProduct()).willReturn(emptyMap())
-    }
-
-    @Test
-    fun `appends the weight of a product to the store with its reason, without a key`() {
-        board.setWeight("alpha", 3, "a reason")
-
-        verify(store).append(WeightEntry("alpha", 3, "a reason"))
     }
 
     @Test
@@ -212,8 +207,8 @@ class WeightBoardTest {
         given(store.currentWeights()).willReturn(mapOf("alpha" to 3L, "beta" to 1L))
 
         assertThat(board.listWeights()).containsExactly(
-            ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.0),
-            ProductWeight(product = "beta", weight = 1, share = 0.25, realShare = 0.0),
+            ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.0, version = 0),
+            ProductWeight(product = "beta", weight = 1, share = 0.25, realShare = 0.0, version = 0),
         )
     }
 
@@ -222,8 +217,8 @@ class WeightBoardTest {
         given(store.currentWeights()).willReturn(mapOf("alpha" to 0L, "beta" to 0L))
 
         assertThat(board.listWeights()).containsExactly(
-            ProductWeight(product = "alpha", weight = 0, share = 0.0, realShare = 0.0),
-            ProductWeight(product = "beta", weight = 0, share = 0.0, realShare = 0.0),
+            ProductWeight(product = "alpha", weight = 0, share = 0.0, realShare = 0.0, version = 0),
+            ProductWeight(product = "beta", weight = 0, share = 0.0, realShare = 0.0, version = 0),
         )
     }
 
@@ -233,8 +228,8 @@ class WeightBoardTest {
         given(claims.openClaimsByProduct()).willReturn(mapOf("alpha" to 1, "beta" to 3))
 
         assertThat(board.listWeights()).containsExactly(
-            ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.25),
-            ProductWeight(product = "beta", weight = 1, share = 0.25, realShare = 0.75),
+            ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.25, version = 0),
+            ProductWeight(product = "beta", weight = 1, share = 0.25, realShare = 0.75, version = 0),
         )
     }
 
@@ -243,7 +238,7 @@ class WeightBoardTest {
         given(store.currentWeights()).willReturn(mapOf("alpha" to 3L))
 
         assertThat(board.listWeights()).containsExactly(
-            ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0),
+            ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0, version = 0),
         )
     }
 
@@ -253,9 +248,33 @@ class WeightBoardTest {
         given(claims.openClaimsByProduct()).willReturn(mapOf("beta" to 2))
 
         assertThat(board.listWeights()).containsExactly(
-            ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0),
-            ProductWeight(product = "beta", weight = 0, share = 0.0, realShare = 1.0),
+            ProductWeight(product = "alpha", weight = 3, share = 1.0, realShare = 0.0, version = 0),
+            ProductWeight(product = "beta", weight = 0, share = 0.0, realShare = 1.0, version = 0),
         )
+    }
+
+    @Test
+    fun `shows the version of each product as the number of its stored changes`() {
+        given(store.entries()).willReturn(
+            listOf(WeightEntry("alpha", 3, "a"), WeightEntry("alpha", 5, "b"), WeightEntry("beta", 1, "c")),
+        )
+        given(store.currentWeights()).willReturn(mapOf("alpha" to 5L, "beta" to 1L))
+
+        assertThat(board.listWeights().map { it.product to it.version })
+            .containsExactly("alpha" to 2L, "beta" to 1L)
+    }
+
+    @Test
+    fun `does not count a repeat kept as no change in the version, so a caller that reads it can send the next change`() {
+        given(store.entries()).willReturn(
+            listOf(
+                WeightEntry("alpha", 3, "a"),
+                WeightEntry("alpha", 3, "a", key = "key-9", version = 1, changed = false),
+            ),
+        )
+        given(store.currentWeights()).willReturn(mapOf("alpha" to 3L))
+
+        assertThat(board.listWeights().single().version).isEqualTo(1L)
     }
 
     @Test
@@ -263,6 +282,34 @@ class WeightBoardTest {
         given(store.currentWeights()).willReturn(mapOf("beta" to 1L, "alpha" to 1L))
 
         assertThat(board.listWeights().map { it.product }).containsExactly("alpha", "beta")
+    }
+
+    @Test
+    fun `refuses a key that a call for another product already used, since one key space covers the whole board`() {
+        given(store.entries()).willReturn(listOf(WeightEntry("beta", 1, "x", key = "key-s", version = 0)))
+
+        val outcome = board.setWeight("key-s", "alpha", 3, "x", 0)
+
+        assertThat(outcome).isEqualTo(SetWeightOutcome.KeyReused)
+        verify(store, never()).append(anyEntry())
+    }
+
+    @Test
+    fun `answers a repeat of a completed key as repeated when a new board reads the same store, as after a restart`() {
+        val entries = CopyOnWriteArrayList<WeightEntry>()
+        val sharedStore = mock(WeightStore::class.java)
+        given(sharedStore.entries()).willAnswer { entries.toList() }
+        doAnswer {
+            entries.add(it.getArgument<WeightEntry>(0))
+            null
+        }.`when`(sharedStore).append(anyEntry())
+        WeightBoard(sharedStore, claims).setWeight("key-r", "alpha", 3, "x", 0)
+
+        val restarted = WeightBoard(sharedStore, claims)
+        val outcome = restarted.setWeight("key-r", "alpha", 3, "x", 0)
+
+        assertThat(outcome).isEqualTo(SetWeightOutcome.Repeated)
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-r", version = 0))
     }
 
     private fun anyEntry(): WeightEntry = any(WeightEntry::class.java) ?: WeightEntry("", 0, "")
