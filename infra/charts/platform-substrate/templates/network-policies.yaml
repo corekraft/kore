@@ -2,14 +2,20 @@
   "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" .Values.caller.namespace))
   "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" .Values.caller.name))
 }}
+{{- $setup := dict
+  "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" .Values.setup.namespace))
+  "podSelector" (dict "matchLabels" (dict "app" .Values.setup.app))
+}}
 {{- range $source := splitList "\n---\n" (.Files.Get "upstream/manifests/ate-install/ate-system-networkpolicies.yaml") }}
 {{- $policy := fromYaml $source }}
+{{- if not (has $policy.metadata.name (list "ate-idp-server" "ate-system-observability")) }}
 {{- if eq $policy.metadata.name "ate-api-server" }}
 {{- $rule := index $policy.spec.ingress 0 }}
-{{- $_ := set $rule "from" (list (index $rule.from 0) $caller) }}
+{{- $_ := set $rule "from" (list (index $rule.from 0) $caller $setup) }}
 {{- else if eq $policy.metadata.name "atenet-router" }}
 {{- $_ := set (index $policy.spec.ingress 0) "from" (list $caller) }}
 {{- end }}
 ---
 {{ toYaml $policy }}
+{{- end }}
 {{- end }}
