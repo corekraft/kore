@@ -20,6 +20,7 @@ class AgentRuntimeSettings(
     val shapeLimits: ShapeLimits = ShapeLimits(),
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
     val flagger: Flagger = Flagger(),
+    val flagsFile: String = "",
     val substrate: Substrate = Substrate(),
     val suspendEnabled: Boolean = false,
 ) {
