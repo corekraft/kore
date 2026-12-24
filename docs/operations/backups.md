@@ -91,8 +91,8 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   `kore validate` refuses each entry, naming
   [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927):
   no database may have its own backup target, so remove the entry. With the flag
-  off, validation accepts an entry, as on main, and the backup job would mount
-  its Secret, so no overlay may declare an entry.
+  off, validation accepts an entry and no backup job runs. No overlay may declare
+  an entry.
 - **Own-target write (refused).** `kore backup write-credential --environment
 <env> --database <claim name>` refuses for every database, after the
   `database-backups` check, so nothing is read or applied. Each refusal names

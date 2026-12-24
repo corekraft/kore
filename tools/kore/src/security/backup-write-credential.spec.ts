@@ -219,6 +219,20 @@ test.each(["nonprod", "prod"])(
   },
 );
 
+test("the --database refusal says not to pipe this key again, and names the next step", async () => {
+  const { runner } = kubectl();
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(
+      fakeRepository(environment),
+      runner,
+      async () => document,
+      "flag-service-db",
+    ),
+  );
+  expect(message).toContain("Do not pipe this key again");
+  expect(message).toContain("Remove the own target of the database");
+});
+
 test("with database-backups off, a database and a non-vps environment get the flag refusal, as on main, so the output stays the same", async () => {
   const { runner } = kubectl();
   const off = { "database-backups": false };

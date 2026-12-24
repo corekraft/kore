@@ -48,6 +48,14 @@ test("a backup under a service path is refused, naming the ticket that refuses a
   ).toThrow("ticket 8927");
 });
 
+test("the restore refusal of a service path tells the reader to restore from the shared target", () => {
+  expect(() =>
+    targetOf(`corekraft/platform/svc/flagger/${PARTITIONS}`, [FLAGGER]),
+  ).toThrow(
+    "To restore from the shared target, remove the own target of the database",
+  );
+});
+
 test("a restore of a service path refuses before the identity is read, so no key of the own target is touched", () => {
   const repository = {
     root: "/repo",

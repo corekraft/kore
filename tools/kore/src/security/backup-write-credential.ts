@@ -67,7 +67,7 @@ export function parseBackupWriteDocument(input: string): S3Credentials {
 }
 
 function databaseRefusal(environment: string, database: string): string {
-  return `kore backup write-credential refuses --database ${database} in ${environment}, so nothing was read or applied: a database with its own backup target is refused for good: no database gets its own backup target, bucket, path or key. ${OWN_TARGET_TICKET} names the ticket that refuses it; ${OWN_TARGET_DOCUMENT} says why`;
+  return `kore backup write-credential refuses --database ${database} in ${environment}, so nothing was read or applied: a database with its own backup target is refused for good. Do not pipe this key again. Remove the own target of the database, and see ${OWN_TARGET_DOCUMENT}; ${OWN_TARGET_TICKET} names the ticket that refuses it`;
 }
 
 function environmentRefusal(environment: string): string {
