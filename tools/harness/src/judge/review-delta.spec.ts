@@ -43,6 +43,7 @@ describe("earlierReview finds the last verdict on another head", () => {
         verdict("11111111", "old.ts:1 | r | w | f"),
         verdict("aaaaaaaa", "a.ts:1 | r | w | f", "b.ts:2 | r | w | f"),
       ),
+      undefined,
     );
     expect(found).toEqual({
       head: "aaaaaaaa",
@@ -51,9 +52,27 @@ describe("earlierReview finds the last verdict on another head", () => {
     });
   });
 
+  it("reads the review-run line of that verdict, and no line for a verdict posted before the line", () => {
+    const full = "aaaaaaaa55555555aaaaaaaa55555555aaaaaaaa";
+    const bundle = "dddddddd66666666dddddddd66666666dddddddd";
+    const withLine = earlierReview(
+      view(
+        `${verdict("aaaaaaaa")}\nreview-run: worktree fix-x at ${full}, bundle ${bundle}`,
+      ),
+      undefined,
+    );
+    const without = earlierReview(view(verdict("aaaaaaaa")), undefined);
+
+    expect(withLine?.line).toEqual({ branch: "fix-x", head: full, bundle });
+    expect(without?.line).toBeUndefined();
+  });
+
   it("reads a clean verdict as no findings", () => {
     expect(
-      earlierReview(view("principles-review: No violations. (head aaaaaaaa)")),
+      earlierReview(
+        view("principles-review: No violations. (head aaaaaaaa)"),
+        undefined,
+      ),
     ).toMatchObject({ head: "aaaaaaaa", findings: [] });
   });
 
@@ -61,24 +80,25 @@ describe("earlierReview finds the last verdict on another head", () => {
     expect(
       earlierReview(
         view(verdict("aaaaaaaa", "a.ts:1 | r | w | f"), verdict("cccccccc")),
+        undefined,
       ),
     ).toMatchObject({ head: "aaaaaaaa" });
   });
 
   it("is undefined when the only verdict is on the current head", () => {
-    expect(earlierReview(view(verdict("cccccccc")))).toBeUndefined();
+    expect(earlierReview(view(verdict("cccccccc")), undefined)).toBeUndefined();
   });
 
   it("is undefined with no verdict comment at all", () => {
     expect(
-      earlierReview(view("looks good to me", "head aaaaaaaa")),
+      earlierReview(view("looks good to me", "head aaaaaaaa"), undefined),
     ).toBeUndefined();
-    expect(earlierReview(view())).toBeUndefined();
+    expect(earlierReview(view(), undefined)).toBeUndefined();
   });
 
   it("is undefined for a verdict that names no head, since the delta has no start", () => {
     expect(
-      earlierReview(view("principles-review: No violations.")),
+      earlierReview(view("principles-review: No violations."), undefined),
     ).toBeUndefined();
   });
 
@@ -87,8 +107,46 @@ describe("earlierReview finds the last verdict on another head", () => {
       body.replace(/^sender:.*\n/, ""),
     );
     expect(
-      earlierReview(view(`sender: x\n${verdict("aaaaaaaa")}`)),
+      earlierReview(view(`sender: x\n${verdict("aaaaaaaa")}`), undefined),
     ).toMatchObject({ head: "aaaaaaaa" });
+  });
+});
+
+describe("earlierReview reads a verdict only from the listed reviewers", () => {
+  const by = (author: string, body: string) => ({
+    body,
+    author,
+    createdAt: "2026-12-01T10:00:00Z",
+  });
+  const viewBy = (...comments: ReturnType<typeof by>[]): PrView => ({
+    baseSha: "",
+    body: "",
+    comments,
+    headCommittedAt: undefined,
+    headSha: HEAD,
+    rollup: [],
+  });
+
+  it("skips a newer verdict from an account that is not listed and gives the listed one before it", () => {
+    const found = earlierReview(
+      viewBy(
+        by("reviewer-bot", verdict("aaaaaaaa", "listed finding")),
+        by("stranger", verdict("bbbbbbbb", "unlisted finding")),
+      ),
+      ["reviewer-bot"],
+    );
+    expect(found).toMatchObject({
+      head: "aaaaaaaa",
+      findings: ["listed finding"],
+    });
+  });
+
+  it("gives no earlier verdict when only an account that is not listed posted one", () => {
+    expect(
+      earlierReview(viewBy(by("stranger", verdict("aaaaaaaa"))), [
+        "reviewer-bot",
+      ]),
+    ).toBeUndefined();
   });
 });
 
@@ -100,6 +158,7 @@ describe("earlierReview carries the judge's newest send-back reason", () => {
     expect(
       earlierReview(
         view(verdict("aaaaaaaa"), "SB first", "SB second", "chatter"),
+        undefined,
       ),
     ).toMatchObject({ sendBack: "second" });
   });
