@@ -238,9 +238,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        owner-main gets that yes. The person signs in again after the change.
 
        Delete each agent sandbox of `<environment>`. The `agent-runtime` service
-       of `<environment>` shows a caller only the sandboxes that the caller holds
-       or steers. So each holder deletes its own, with these calls and its own
-       token:
+       of `<environment>` shows each caller only the sandboxes that the caller
+       holds or steers, on purpose. So each holder deletes its own, with these
+       calls and its own token:
 
        - `GET /api/v1/agent-sandboxes?suborg=<name>` lists the sandboxes of the
          holder.
@@ -250,15 +250,22 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        yes of the owner. Then the list of each holder must be empty. One empty
        list shows nothing about other holders, because no call shows the
        sandboxes of all holders. The calls need the caller check of the service,
-       which the flag `agent-runtime.caller-tokens` turns on. If a holder cannot
-       delete a sandbox, stop and ask owner-main.
+       which the flag `agent-runtime.caller-tokens` turns on.
+
+       Or wait until the service ends each sandbox, at most 7 days. From the
+       start of the wait, nobody starts a new agent sandbox. The wait replaces
+       the delete, not the look afterwards: the step goes on only when each list
+       below is empty. In each other case, stop and ask the one whom
+       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+       names for destruction of data.
 
        Then run
        `ls -A /var/lib/ate/actors /var/lib/ate/snapshots` as root on each node of
-       `kubectl --context <context> get nodes`.
-       [The record of the store keys](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
-       opens the writes only on three conditions. No actor has a sign-in, no
-       actor has the state suspended and no local snapshot waits for an upload.
+       `kubectl --context <context> get nodes`. The writes open only on three
+       conditions. No actor has a sign-in, no actor has the state suspended and
+       no local snapshot waits for an upload. The record of these conditions has
+       this title.
+       [The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
        Last, make one pull request with the new `sandbox.image`. In it, name the
        setup account in `apiServer.bootstrapOwners`, set `setup.image` and set
@@ -278,8 +285,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
        You see: `made actor template sandbox-<12 hex>` in the output of
        `kubectl --context <context> --namespace agent-runtime-substrate-setup logs job/substrate-setup`.
-       If the output names a sandbox, stop that sandbox and run the command
-       again.
+       If the output names a sandbox, end it only as step 1 says, with the yes of
+       the owner. Then run the command again.
 
     3. Record the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
