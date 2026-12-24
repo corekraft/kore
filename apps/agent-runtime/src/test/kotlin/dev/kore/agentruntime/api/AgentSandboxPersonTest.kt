@@ -456,7 +456,7 @@ class AgentSandboxPersonTest {
                 context.turboFilterList.remove(failing)
             }
 
-            assertTrue("set the logger dev.kore.agentruntime.audit to INFO" in output.all, output.all)
+            assertTrue("Check the log appenders of agent-runtime." in output.all, output.all)
             assertFalse("made-up appender failure" in output.all, output.all)
         }
 
