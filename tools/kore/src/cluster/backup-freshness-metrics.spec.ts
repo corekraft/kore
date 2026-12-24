@@ -119,6 +119,30 @@ test("refuses a read the watcher is not allowed to make, and names the Role that
   );
 });
 
+test("refuses a failed read that is not a permission, and names the API error to fix instead of the Role", async () => {
+  const request: ApiRequest = async () => ({
+    status: 500,
+    body: "etcd timeout",
+  });
+
+  const failure = readFreshnessRecords(request);
+
+  await expect(failure).rejects.toThrow(/HTTP 500: etcd timeout/);
+  await expect(failure).rejects.toThrow(/Fix the API error above/);
+  await expect(failure).rejects.not.toThrow(/must grant get/);
+});
+
+test("refuses a record that is not JSON, and names the database, the ConfigMap and the fix", async () => {
+  const request: ApiRequest = async () => ({
+    status: 200,
+    body: JSON.stringify({ data: { leads: "{not json" } }),
+  });
+
+  await expect(readFreshnessRecords(request)).rejects.toThrow(
+    /the record of leads in the freshness record ConfigMap kore-backup-freshness in kore-backup-freshness is not JSON.*Run a new backup/,
+  );
+});
+
 test("reads the database names from KORE_BACKUP_DATABASES as a JSON array", () => {
   expect(
     expectedDatabasesOf({ KORE_BACKUP_DATABASES: '["leads","notes"]' }),

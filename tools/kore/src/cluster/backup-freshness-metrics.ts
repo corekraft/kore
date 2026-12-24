@@ -63,18 +63,37 @@ export async function readFreshnessRecords(
   if (response.status === 404) {
     return new Map();
   }
+  const where = `the freshness record ConfigMap ${freshnessConfigMap} in ${freshnessNamespace}`;
   if (response.status < 200 || response.status >= 300) {
+    const remedy =
+      response.status === 401 || response.status === 403
+        ? `The watcher's Role in ${freshnessNamespace} must grant get on that ConfigMap`
+        : `Fix the API error above; /metrics answers 500 until the read succeeds`;
     throw new Error(
-      `reading the freshness record ConfigMap ${freshnessConfigMap} in ${freshnessNamespace} failed with HTTP ${response.status}: ${response.body.trim()}. The watcher's Role in ${freshnessNamespace} must grant get on that ConfigMap`,
+      `reading ${where} failed with HTTP ${response.status}: ${response.body.trim()}. ${remedy}`,
     );
   }
-  const configMap = JSON.parse(response.body) as {
-    data?: Record<string, string>;
-  };
+  const configMap = parseJson<{ data?: Record<string, string> }>(
+    response.body,
+    `the body of ${where}`,
+  );
   return new Map(
     Object.entries(configMap.data ?? {}).map(([database, value]) => [
       database,
-      JSON.parse(value) as FreshnessRecord,
+      parseJson<FreshnessRecord>(
+        value,
+        `the record of ${database} in ${where}`,
+      ),
     ]),
   );
+}
+
+function parseJson<T>(text: string, what: string): T {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error(
+      `${what} is not JSON, so the watcher cannot read it. Run a new backup, which writes the record again, or fix the ConfigMap by hand`,
+    );
+  }
 }
