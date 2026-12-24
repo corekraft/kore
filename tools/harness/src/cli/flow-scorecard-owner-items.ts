@@ -33,7 +33,7 @@ interface Entry {
 }
 
 function refusal(what: string): string {
-  return `gh listed ${LIMIT} ${what}, the most one read takes, so the owner-items list could be short and nothing was written. Close or relabel some of those issues, or page the read in tools/harness/src/cli/flow-scorecard-owner-items.ts, then rerun.`;
+  return `gh listed ${LIMIT} ${what}, the most one read takes, so the owner-items list could be short and nothing was written. Page this read in tools/harness/src/cli/flow-scorecard-owner-items.ts, then rerun.`;
 }
 
 function listOf<T>(value: unknown, what: string): T[] | string {
