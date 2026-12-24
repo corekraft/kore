@@ -3,9 +3,13 @@ import type { Beat } from "./backup-request-watch-beat.js";
 import {
   probePort,
   probeStatus,
+  requireBackupRequestHook,
   type StopSource,
   watchRequestsUntilStopped,
 } from "./backup-request-watch-main.js";
+
+const refusalWhenUnset =
+  'the request watcher refuses to serve, because KORE_FLAG_BACKUP_REQUEST_HOOK is not set, not "on": the platform-config chart sets it to on only in the watcher Deployment, while the flag backup-request-hook is on. Run the watcher from that Deployment, with database-backups and backup-request-hook on in the overlay';
 
 vi.mock("./backup-request-watch-beat.js", () => ({
   createBeat: () => ({ beat: () => {}, beatWithin: () => false }),
@@ -43,6 +47,33 @@ test("refuses to start outside the cluster, and names the watcher and the fix", 
   ).rejects.toThrow(
     "KUBERNETES_SERVICE_HOST is not set, so the request watcher cannot reach the API server: run the request watcher in a pod of the cluster, because Kubernetes sets that variable in every pod",
   );
+});
+
+test("serves when KORE_FLAG_BACKUP_REQUEST_HOOK is on, the value the chart sets while the flag is on", () => {
+  expect(() =>
+    requireBackupRequestHook({ KORE_FLAG_BACKUP_REQUEST_HOOK: "on" }),
+  ).not.toThrow();
+});
+
+test("refuses to serve when KORE_FLAG_BACKUP_REQUEST_HOOK is not set, and names the variable, the flag and the fix", () => {
+  expect(() => requireBackupRequestHook({})).toThrow(refusalWhenUnset);
+});
+
+test("refuses to serve when KORE_FLAG_BACKUP_REQUEST_HOOK is any value but on, and names the value it found", () => {
+  expect(() =>
+    requireBackupRequestHook({ KORE_FLAG_BACKUP_REQUEST_HOOK: "off" }),
+  ).toThrow(
+    'the request watcher refuses to serve, because KORE_FLAG_BACKUP_REQUEST_HOOK is "off", not "on": the platform-config chart sets it to on only in the watcher Deployment, while the flag backup-request-hook is on. Run the watcher from that Deployment, with database-backups and backup-request-hook on in the overlay',
+  );
+});
+
+test("refuses to watch without the hook variable, once the cluster check has passed", async () => {
+  await expect(
+    watchRequestsUntilStopped(
+      { KUBERNETES_SERVICE_HOST: "10.0.0.1" },
+      recordingSignals(),
+    ),
+  ).rejects.toThrow(refusalWhenUnset);
 });
 
 test("answers 200 on /readyz while the last beat is at most 120 seconds old", () => {
