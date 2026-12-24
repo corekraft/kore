@@ -59,6 +59,18 @@ class PersonValuesTest {
         assertFalse("made-up-login" in output.all, output.all)
     }
 
+    @Test
+    fun `a value that cannot be read counts as not set, and the warning names the fix`(output: CapturedOutput) {
+        Files.createDirectory(directory.resolve("person-subject"))
+
+        val values = PersonValues.read("kore-terminal", directory)
+
+        assertEquals("", values.subject)
+        assertTrue("person set: no" in output.all, output.all)
+        assertTrue("person-subject" in output.all, output.all)
+        assertTrue("agent-runtime-person, then restart the service" in output.all, output.all)
+    }
+
     @ParameterizedTest(name = "with {0}, the start log says that no person is set")
     @ValueSource(strings = ["no subject", "no client id"])
     fun notSet(case: String, output: CapturedOutput) {

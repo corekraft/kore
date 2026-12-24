@@ -134,7 +134,7 @@ class TerminalSocketPortTest {
     }
 
     @Test
-    fun `no input reaches the sandbox after the router closed the terminal`() {
+    fun `the service closes its router connection after the router ends the terminal, also while the caller types`() {
         val id = service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
         val sandbox = sandbox(ends = { it.shutdownOutput() })
 

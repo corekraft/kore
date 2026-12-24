@@ -137,8 +137,8 @@ The limits of this route:
 - A cluster administrator still reaches each agent sandbox.
 - No test showed the reach between actors with an egress policy.
 - The trial had one fixed local caller. The route for commands has a test that
-  refuses a caller who is not the holder. The route for the terminal is not in
-  agent-runtime yet. It must have such a test before a person uses it.
+  refuses a caller who is not the holder. The route for the terminal is in
+  agent-runtime, and a test refuses a caller who is not the holder.
 
 ## The flag for the adapter
 
@@ -233,7 +233,7 @@ sandbox in
 [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 All other agent sandboxes keep 2 hours idle and 24 hours alive.
 The rules are in
-[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
+[`The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox`](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
 
 - A marked agent sandbox ends after 24 hours with no work.
 - It ends 7 days after its start.

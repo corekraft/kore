@@ -80,6 +80,22 @@ class SandboxRecordFilesTest {
     }
 
     @Test
+    fun `a file that is read again and then fails again is logged again`(output: CapturedOutput) {
+        val files = SandboxRecordFiles(directory)
+        val file = directory.resolve("7.json")
+        Files.writeString(file, "{")
+        files.all()
+        Files.delete(file)
+        files.put(record)
+        files.all()
+        Files.writeString(file, "{")
+
+        files.all()
+
+        assertEquals(2, output.out.lines().count { "$file is not a record" in it }, output.out)
+    }
+
+    @Test
     fun `a file that the list skips is logged once, with the cause`(output: CapturedOutput) {
         val files = SandboxRecordFiles(directory)
         Files.writeString(directory.resolve("8.json"), "not a record")
