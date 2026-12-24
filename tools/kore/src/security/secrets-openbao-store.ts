@@ -8,6 +8,7 @@ export interface OpenBaoStoreOptions {
   flagOn: () => boolean;
   transport?: Transport;
   mount?: string;
+  suborg?: string;
 }
 
 type Send = (
@@ -51,8 +52,7 @@ export function openBaoSecretStore(
 
   return {
     async write(path, value) {
-      checkFlag(options.flagOn);
-      checkPath(path);
+      guardPath(options, path);
       const response = await send("POST", "data", path, { data: { value } });
       if (!response.ok) {
         throw refusal("write", path, response.status, mount);
@@ -63,11 +63,11 @@ export function openBaoSecretStore(
     async list(suborg) {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
+      checkScope(options.suborg, suborg);
       return walk(send, mount, suborg, "");
     },
     async currentVersion(path) {
-      checkFlag(options.flagOn);
-      checkPath(path);
+      guardPath(options, path);
       const response = await send("GET", "metadata", path);
       if (response.status === 404) {
         return undefined;
@@ -81,8 +81,7 @@ export function openBaoSecretStore(
       return data.current_version;
     },
     async delete(path) {
-      checkFlag(options.flagOn);
-      checkPath(path);
+      guardPath(options, path);
       const response = await send("DELETE", "metadata", path);
       if (!response.ok) {
         throw refusal("delete", path, response.status, mount);
@@ -178,6 +177,21 @@ function checkSuborg(suborg: string): void {
   if (!isSegment(suborg) || suborg.includes("/")) {
     throw new Error(
       `The suborg must be one name, such as acme. Rename "${suborg}".`,
+    );
+  }
+}
+
+function guardPath(options: OpenBaoStoreOptions, path: string): void {
+  checkFlag(options.flagOn);
+  checkPath(path);
+  checkScope(options.suborg, path);
+}
+
+function checkScope(scope: string | undefined, target: string): void {
+  const suborg = target.split("/")[0]!;
+  if (scope !== undefined && suborg !== scope) {
+    throw new Error(
+      `This store serves the suborg ${scope}, so it refuses ${target}. Use the store of the suborg of ${target}, then try again.`,
     );
   }
 }
