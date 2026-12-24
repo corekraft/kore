@@ -96,9 +96,6 @@ class WorkRecords(
         }
     }
 
-    fun isOpen(sandboxId: String): Boolean =
-        openWorks().any { it.sandboxId == sandboxId && it.view.state == WorkPhase.WAITING_FOR_OWNER }
-
     fun requireReadable() {
         damage?.let { throw WorkRefused("WORK_STATE_DAMAGED", it) }
     }

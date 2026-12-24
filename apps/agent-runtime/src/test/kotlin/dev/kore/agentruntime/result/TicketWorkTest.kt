@@ -366,13 +366,12 @@ class TicketWorkTest {
     }
 
     @Test
-    fun `tells the owner once for each wait, and shows the open prompt`() {
+    fun `tells the owner once for each wait, and shows that the work waits for the owner`() {
         give()
 
         afterASweep("""{"state":"waiting","wait":1}""")
         work.takeResults()
 
-        assertTrue(records.isOpen("s1"))
         assertEquals(WorkPhase.WAITING_FOR_OWNER, give().state)
         assertEquals(1, told.distinct().size)
 
@@ -380,7 +379,7 @@ class TicketWorkTest {
         assertEquals(2, told.distinct().size)
 
         afterASweep("""{"state":"working"}""")
-        assertFalse(records.isOpen("s1"))
+        assertEquals(WorkPhase.WORKING, give().state)
     }
 
     @Test
