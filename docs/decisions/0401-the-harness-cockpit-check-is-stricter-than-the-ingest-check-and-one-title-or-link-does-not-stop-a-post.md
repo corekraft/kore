@@ -28,8 +28,9 @@ data for every lane and every plan.
   names the title and the rule. A refused text of a lane or of the factory
   itself still stops the post.
 - **The harness leaves a step link of another github.com owner out.** The step
-  keeps its text, and the command names the link. A link that holds a token
-  stops the snapshot, and the command names only its field.
+  keeps its text. The command names the step and the field, and never prints the
+  link. A link that holds a token stops the snapshot, and the command names only
+  its field.
 - **The harness check is stricter than the ingest check.**
 
 ## Reason
