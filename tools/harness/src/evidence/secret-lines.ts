@@ -41,10 +41,16 @@ export async function secretLines(
       `The secret scan could not scan ${file} (exit ${done.code}): ${done.stderr.trim() || "no output"}. ${actionFor(done.code, done.stderr)}`,
     );
   }
-  return findingsOf(done.stdout).map((found) => ({
+  const found = findingsOf(done.stdout);
+  if (done.code === FINDINGS_EXIT && found.length === 0) {
+    throw new SecretScanError(
+      `The secret scan of ${file} exited ${done.code} with no finding it could read, so the file is not called clean. Run 'trufflehog --version'; if it fails, run 'mise install'; then rerun.`,
+    );
+  }
+  return found.map((item) => ({
     file,
-    line: lineOf(text, found.raw),
-    detector: found.detector,
+    line: lineOf(text, item.raw),
+    detector: item.detector,
   }));
 }
 

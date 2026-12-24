@@ -87,6 +87,41 @@ describe("secretLines", () => {
   });
 });
 
+describe("secretLines: a findings exit with no readable finding", () => {
+  it("refuses to call the file clean, naming the file, the exit code and the next step", async () => {
+    const runner = scannerReplying(FINDINGS_EXIT, "not json\n");
+    const failure = secretLines("ledger.jsonl", "text", runner, "/repo");
+    await expect(failure).rejects.toThrow(SecretScanError);
+    await expect(failure).rejects.toThrow(
+      "The secret scan of ledger.jsonl exited 183 with no finding it could read, so the file is not called clean. Run 'trufflehog --version'; if it fails, run 'mise install'; then rerun.",
+    );
+  });
+
+  it("leaves the scanner's output out of the message, on stdout and on stderr", async () => {
+    const onStdout = ["made", "up", "stdout", "value"].join("-");
+    const onStderr = ["made", "up", "stderr", "value"].join("-");
+    const runner = scannerReplying(
+      FINDINGS_EXIT,
+      `${JSON.stringify({ Raw: onStdout })}\n`,
+      onStderr,
+    );
+    const failure = secretLines("ledger.jsonl", "text", runner, "/repo");
+    await expect(failure).rejects.toThrow(SecretScanError);
+    const message = await failure.catch((error: Error) => error.message);
+    expect(message).not.toContain(onStdout);
+    expect(message).not.toContain(onStderr);
+  });
+
+  it("keeps the readable findings when the output also holds other lines", async () => {
+    const text = 'first line\n{"key":"AKIA-VALUE"}\n';
+    const stdout = `not json\n${finding("AWS", "AKIA-VALUE")}trailing text\n`;
+    const runner = scannerReplying(FINDINGS_EXIT, stdout);
+    expect(await secretLines("ledger.jsonl", text, runner, "/repo")).toEqual([
+      { file: "ledger.jsonl", line: 2, detector: "AWS" },
+    ]);
+  });
+});
+
 describe("secretLineMessage", () => {
   it("names the file and the line, and never the value", () => {
     const message = secretLineMessage({

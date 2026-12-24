@@ -64,4 +64,18 @@ describe("harness secret scan", () => {
     );
     expect(deps.fs.readFile).not.toHaveBeenCalled();
   });
+
+  it("fails the scan of a file when the findings exit reads no finding, and prints no scanner output", async () => {
+    const leaked = ["made", "up", "scanner", "output"].join("-");
+    const { context, deps } = contextWith("ledger.jsonl", {
+      code: FINDINGS_EXIT,
+      stdout: `${JSON.stringify({ Raw: leaked })}\n`,
+    });
+    await expect(secretCommands["scan"]!.run(context)).rejects.toThrow(
+      "The secret scan of ledger.jsonl exited 183 with no finding it could read",
+    );
+    expect(deps.stderr).not.toHaveBeenCalledWith(
+      expect.stringContaining(leaked),
+    );
+  });
 });
