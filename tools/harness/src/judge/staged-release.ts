@@ -40,7 +40,7 @@ function diffFault(files: readonly ChangedFile[]): string | undefined {
     (file) => file.status !== "modified" || file.deleted,
   );
   if (unmoved.length > 0) {
-    return `the release file ${unmoved[0]?.path} is added, deleted, copied or renamed; staged-release needs a bump of a release file that exists at the merge base, so its previous file can be the revert.`;
+    return `the release file ${unmoved[0]?.path} is added, deleted, copied or renamed; staged-release needs a bump of a release file that exists at the merge base, so its previous file can be the revert. Change the existing release file in place, or declare the safety pattern that fits the diff.`;
   }
   return paths.length > 1
     ? `the diff changes ${paths.length} release files; staged-release allows exactly one. Split the bumps into one pull request each.`

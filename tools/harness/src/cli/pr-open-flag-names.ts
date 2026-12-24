@@ -1,9 +1,9 @@
-import { JudgeError, NONE, PATTERNS } from "../judge/index.js";
+import { JudgeError, NONE, PATTERNS, STAGED_RELEASE } from "../judge/index.js";
 import { proseOf } from "./pr-open-prose.js";
 
 const CANDIDATE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
 const CODE_SPAN = /`([^`\n]+)`/g;
-const NOT_FLAGS: readonly string[] = [...PATTERNS, NONE];
+const NOT_FLAGS: readonly string[] = [...PATTERNS, NONE, STAGED_RELEASE];
 
 export function flagNamesOf(body: string): string[] {
   const names: string[] = [];

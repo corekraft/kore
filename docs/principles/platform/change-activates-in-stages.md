@@ -10,7 +10,7 @@ feature flagged, dark launched, branch by abstraction, expand and contract, and
 staged release. Staged release is the one pattern that does not keep the new
 behaviour off at merge: a release file bump reaches kore-nonprod at merge. The
 judge accepts it only while the judge-staged-release flag is on, and the flag
-gates only the pattern. [A nonprod release bump declares staged-release](../../decisions/0352-a-nonprod-release-bump-declares-staged-release.md)
+gates only the pattern. [A nonprod release bump declares staged-release](../../decisions/0406-a-nonprod-release-bump-declares-staged-release.md)
 states this gap.
 
 The first stage is to observe. The change runs and records what it does, but

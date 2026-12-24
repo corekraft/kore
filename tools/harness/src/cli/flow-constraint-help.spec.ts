@@ -34,6 +34,12 @@ describe("the flow constraint help record (#2166)", () => {
     }
   });
 
+  it("names staged-release among the two-way-door patterns, as the wait counts it", () => {
+    expect(constraintHelp.purpose).toContain(
+      "no-behaviour-change, feature-flagged, dark-launched, expand-contract or staged-release",
+    );
+  });
+
   it("is read-only, and says it writes nothing", () => {
     expect(constraintHelp.effects.kind).toBe("read-only");
     expect(constraintHelp.effects.detail).toContain("writes nothing");

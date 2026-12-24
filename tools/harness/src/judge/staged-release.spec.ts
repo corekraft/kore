@@ -79,6 +79,15 @@ describe("the staged-release check refuses a release file that is not a plain bu
     );
   });
 
+  it("tells the writer to change the release file in place, or declare the pattern that fits", () => {
+    expect(
+      stagedReleaseCheck([file(RELEASE, RELEASE, "added")], BODY),
+    ).toStrictEqual({
+      ok: false,
+      reason: `the release file ${RELEASE} is added, deleted, copied or renamed; staged-release needs a bump of a release file that exists at the merge base, so its previous file can be the revert. Change the existing release file in place, or declare the safety pattern that fits the diff.`,
+    });
+  });
+
   it("refuses renaming a release file inside its folder, naming the rename rather than the file count", () => {
     refused(
       stagedReleaseCheck([file(RELEASE, OTHER_RELEASE, "renamed")], BODY),

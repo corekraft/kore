@@ -44,7 +44,7 @@ when the field is missing, repeated or unknown. Patterns (GLOSSARY.md, [Live pro
   `Decision: <comment URL>` line.
 - staged-release: one release file under `infra/environments/nonprod/services`
   changes, and nothing else. The body names `Prod render: byte-identical` and
-  `Revert: <that release file>` ([A nonprod release bump declares staged-release](../docs/decisions/0352-a-nonprod-release-bump-declares-staged-release.md)).
+  `Revert: <that release file>` ([A nonprod release bump declares staged-release](../docs/decisions/0406-a-nonprod-release-bump-declares-staged-release.md)).
 - none: no pattern fits, and it is only for a revertable fix that its own test
   proves ([A change no pattern fits declares none, with one reason](../docs/decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md)). Its title is a fix title with no `!`, it closes at least one
   issue in this repository and every closed issue carries the `bug` label, and no

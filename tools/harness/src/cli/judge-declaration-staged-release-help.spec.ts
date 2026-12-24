@@ -8,4 +8,11 @@ describe("harness judge declaration's help says staged-release is accepted only 
       "staged-release while the judge-staged-release flag is on in the local overlay",
     );
   });
+
+  it("lists the read of the judge-staged-release flag in its effects", () => {
+    const help = declarationCommands["declaration"]?.help;
+    expect(help?.effects.detail).toContain(
+      "reads the local overlay's judge-staged-release flag in the main checkout",
+    );
+  });
 });

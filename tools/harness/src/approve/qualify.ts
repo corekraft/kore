@@ -9,6 +9,9 @@ const REVERSIBLE: readonly string[] = [
   "branch-by-abstraction",
 ];
 
+const STAGED_RELEASE = "staged-release";
+const COUNTED_REVERSIBLE = `Only ${REVERSIBLE.slice(0, -1).join(", ")} and ${REVERSIBLE.at(-1)} count as reversible.`;
+
 const GUARDRAIL_ENFORCE = /guardrail[\s\S]*enforce|enforce[\s\S]*guardrail/i;
 
 export interface QualifyInput {
@@ -29,9 +32,14 @@ export function qualify(idea: IdeaRecord, input: QualifyInput): Verdict {
       "this is not a harness idea (no kind: harness hypothesis of metric, direction and window).",
     );
   }
+  if (idea.safetyPattern === STAGED_RELEASE) {
+    return refuse(
+      `safety pattern ${STAGED_RELEASE} is not one revertible change; the merge of a nonprod release bump reaches kore-nonprod. ${COUNTED_REVERSIBLE}`,
+    );
+  }
   if (!REVERSIBLE.includes(idea.safetyPattern)) {
     return refuse(
-      `safety pattern ${idea.safetyPattern} is not one revertible change; it migrates data or external state. Only ${REVERSIBLE.slice(0, -1).join(", ")} and ${REVERSIBLE.at(-1)} count as reversible.`,
+      `safety pattern ${idea.safetyPattern} is not one revertible change; it migrates data or external state. ${COUNTED_REVERSIBLE}`,
     );
   }
   const text = [idea.title, idea.summary, idea.expectedOutcome].join("\n");
