@@ -7,7 +7,7 @@ last-verified: 2026-12-24
 
 # ADR 0405: The closing-words step is a second writer of the release body, and the release content proof accepts the body it leaves
 
-Source: [release pull request closes no ticket through its body](https://github.com/corekraft/kore/issues/9044)
+Source: [fix(release): the release pull request closes no ticket through its change list](https://github.com/corekraft/kore/issues/9044)
 
 Refines: [A release pull request lands through the judge on a release content proof](0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md). Rule 18 of the proof no longer expects the changelog section as it is. It expects the section with each closing word before a ticket replaced by `refs`, and it refuses any other body.
 
