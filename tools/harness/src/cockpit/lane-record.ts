@@ -1,5 +1,5 @@
 import type { Terminal } from "../terminal/index.js";
-import { holdsPathStart, outsideAllowedAddresses } from "./redaction.js";
+import { brokenRulesOf, groupOf, isSlug } from "./text-rules.js";
 
 export const LANE = "undercurrent";
 export const LEAD = "undercurrent-lead";
@@ -9,11 +9,8 @@ const LIST_LIMIT = 10;
 const HOUR_MS = 3_600_000;
 const SECTION = "## Cockpit";
 const NOTE_LIMIT = 5;
-const LANE_NAME = /^[a-z0-9-]{1,40}$/;
 const LINE_HELP =
   "is not a Cockpit line. Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` or `Pull #<n> waits on <lane>`.";
-
-const RELATIVE_PATH = /[\w.-]+\/[\w.-]+\/|[\w-]+\/[\w-]+\.[a-z]{1,5}\b/;
 
 export interface Cockpit {
   goal: string;
@@ -68,8 +65,8 @@ function limitProblem({ blockers, asks, waits }: Cockpit): string | undefined {
     return `is one blocker or ask too many. A lane record holds at most ${NOTE_LIMIT} of each. Remove the line.`;
   }
   const lanes = [...asks.map((ask) => ask.to), ...waits.values()];
-  if (!lanes.every((lane) => lane === null || LANE_NAME.test(lane))) {
-    return "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, such as `owner-main`.";
+  if (!lanes.every((lane) => lane === null || isSlug(lane))) {
+    return "names no lane. Write a lane name of a to z, 0 to 9 and `-`, at most 40 characters, with no run of 20 or more hex characters, such as `owner-main`.";
   }
   return undefined;
 }
@@ -304,10 +301,6 @@ export function freeTextsOf({
   ];
 }
 
-export function holdsPathOrAddress(text: string): boolean {
-  return (
-    text.includes("@") ||
-    holdsPathStart(text) ||
-    RELATIVE_PATH.test(outsideAllowedAddresses(text))
-  );
+export function refusedGroupsOf(text: string): Set<string> {
+  return new Set(brokenRulesOf(text, "lane").map(groupOf));
 }

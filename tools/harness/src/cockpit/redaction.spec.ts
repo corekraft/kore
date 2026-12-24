@@ -132,3 +132,31 @@ describe("findSecrets passes what holds no secret", () => {
     ).toEqual([]);
   });
 });
+
+describe("findSecrets reads keys and values", () => {
+  const address = ["10.20.", "30.40"].join("");
+  const commit = "0123456789abcdef".repeat(3).slice(0, 40);
+
+  it("refuses a key and gives its place, never the key", () => {
+    expect(findSecrets({ uptime: { ok: 1, [address]: 2 } })).toEqual([
+      "$.uptime.<key 2>",
+    ]);
+  });
+
+  it("gives the place of a value below a refused key without the key", () => {
+    expect(findSecrets({ [address]: { title: address } })).toEqual([
+      "$.<key 1>",
+      "$.<key 1>.title",
+    ]);
+  });
+
+  it("passes a commit in each commit field of the layout", () => {
+    const release = { nonprodCommit: commit, mainHead: commit };
+
+    expect(findSecrets({ release })).toEqual([]);
+  });
+
+  it("refuses a commit in a text", () => {
+    expect(findSecrets({ title: `built ${commit}` })).toEqual(["$.title"]);
+  });
+});

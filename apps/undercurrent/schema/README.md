@@ -2,6 +2,16 @@
 
 `snapshot.schema.json` is the contract between a publisher and the cockpit of Undercurrent. A publisher sends one snapshot per service. The snapshot holds the ideas, the features by environment and the uptime of that service. It never holds a token, a key or a private path.
 
+## Texts and links
+
+`text-rules.json` is the one list of rules for the texts and links of the cockpit records, and `text-examples.json` holds its examples. The harness applies the list, and `text-rules.spec.ts` of the harness tests it on the examples. A test here, `text-rules.test.mjs`, holds the slug patterns of the schemas equal to the list.
+
+The harness holds its own copy of the list, `tools/harness/src/cockpit/text-rules.json`, so that a build of the harness needs no other folder. A change of the list changes both files, and the tests hold them equal.
+
+A sender does not put a commit into a text. It puts the commit into the link, as an address such as `https://github.com/corekraft/kore/commit/` and the commit. The rules refuse a long run of letters and digits in a text. A field of a layout that holds a commit is not a text: `commitFields` of the list names each one.
+
+A link in a text is an issue, a pull request, an Actions run, a commit or a file on main of `https://github.com/corekraft/kore/`. It has no query. Its only fragment is a comment of an issue.
+
 ## Rules
 
 - A text field holds at most 80 characters (`maxLength` in `$defs`). The exception is the title of a lane subject request, which holds at most 120 characters. Its layout is in `lane-subject.schema.json`.

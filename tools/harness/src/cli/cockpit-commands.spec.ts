@@ -163,7 +163,7 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
     expect({ code, out: found.out(), err: found.err() }).toEqual({
       code: 1,
       out: "",
-      err: "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. No snapshot is printed; reword that text in the plan, then run the command again.\n",
+      err: "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. No snapshot is printed; reword that text in the plan, then run the command again.\n",
     });
   });
 
@@ -183,7 +183,7 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
       expect({ code, out: found.out(), err: found.err() }).toEqual({
         code: 1,
         out: "",
-        err: "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. No snapshot is printed; reword that text in the plan, then run the command again.\n",
+        err: "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. No snapshot is printed; reword that text in the plan, then run the command again.\n",
       });
     },
   );
@@ -191,7 +191,10 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
   it("exits 1, prints no snapshot and names the field when a title is over 80 characters", async () => {
     const { found } = publishWith({
       [CATALOG_PATH]: "undercurrent 24-undercurrent-cockpit.md\n",
-      [PLAN_PATH]: PLAN.replace("Step 0: Add the probe", "x".repeat(81)),
+      [PLAN_PATH]: PLAN.replace(
+        "Step 0: Add the probe",
+        `${"word ".repeat(16)}x`,
+      ),
     });
 
     const code = await cockpitCommands["publish"]!.run(found.context);

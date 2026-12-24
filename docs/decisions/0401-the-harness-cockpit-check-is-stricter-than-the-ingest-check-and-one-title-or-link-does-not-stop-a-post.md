@@ -1,7 +1,7 @@
 ---
 status: accepted
 scope: platform
-summary: The harness checks each text of a cockpit record more strictly than the ingest does; a refused title gets a fixed text with its number and the post goes on; a step link of another github.com owner is left out of its step.
+summary: The harness checks each text of a cockpit record more strictly than the ingest does; a refused title gets a fixed text with its number and the post goes on; a github.com issue or pull link outside https://github.com/corekraft/kore/ is left out of its step.
 date: 2026-12-24
 last-verified: 2026-12-24
 ---
@@ -27,16 +27,20 @@ data for every lane and every plan.
   fixed text holds the number of the pull request or the ticket. The command
   names the title and the rule. A refused text of a lane or of the factory
   itself still stops the post.
-- **The harness leaves a step link of another github.com owner out.** The step
-  keeps its text. The command names the step and the field, and never prints the
-  link. One link stops the snapshot: a link that holds a token of a form that
-  the check knows (`holdsTokenFragment` in `redaction.ts`). The command then
-  names only its field. The harness leaves each other link of another
-  github.com owner out.
-- **The harness check is stricter than the ingest check.** The harness refuses a
-  word that starts with `/`. It also refuses a web address with `://` that is
-  outside `https://github.com/corekraft/`. A step link of another `github.com`
-  owner follows the bullet above.
+- **The harness leaves a step link out when it is not an allowed link.** This
+  includes a link of another github.com owner. The step keeps its text. The
+  command names the step and the field, and never prints the link. One link
+  stops the snapshot: a link that holds a token of a form that the check knows.
+  The command then names only its field.
+- **The rules are one list.** `apps/undercurrent/schema/text-rules.json` holds
+  the rules for the texts and links of the cockpit records, and
+  `text-examples.json` beside it holds the examples that test them. The harness
+  holds a copy of the list in its folder, and a test holds the two equal. An
+  allowed link is an issue, a pull request, an Actions run, a commit or a file
+  on main of `https://github.com/corekraft/kore/`.
+- **The harness check is stricter than the ingest check.** The harness applies
+  the list. A step link follows the bullet above. When a rule refuses a key, the
+  harness names the place of that key, and never the key.
 - **The ingest applies the same rule for such a word and address.** The flag
   `undercurrent.cockpit-text-check` gates the rule. While the flag is off, the
   ingest reports the field and a count, and takes the record. While the flag is

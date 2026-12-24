@@ -6,7 +6,7 @@ import { titlesHeldOf } from "./held-titles.js";
 import {
   cockpitOf,
   freeTextsOf,
-  holdsPathOrAddress,
+  refusedGroupsOf,
   laneRecordOf,
   LEAD,
   pullsOf,
@@ -15,7 +15,7 @@ import {
   type PullNode,
   type SessionFact,
 } from "./lane-record.js";
-import { holdsTokenFragment, REWORD_FIX } from "./redaction.js";
+import { REWORD_FIX } from "./redaction.js";
 
 export const SCHEMA_DIR = "apps/undercurrent/schema";
 const PULL_FIELDS =
@@ -187,12 +187,15 @@ export async function unsafeTextsOf(
   if (check.code !== 0 && named.size === 0) {
     return `check-factory-redaction.mjs exited ${check.code} and named no field, so nothing is posted. Run \`node ${SCHEMA_DIR}/check-factory-redaction.mjs --host-rules <record-file>\` in this checkout to see why.`;
   }
-  return texts.flatMap(([pointer, text], index) => [
-    ...(holdsPathOrAddress(text) ? [{ pointer, rule: "path or address" }] : []),
-    ...(named.has(index) || holdsTokenFragment(text)
-      ? [{ pointer, rule: "owner name or secret" }]
-      : []),
-  ]);
+  return texts.flatMap(([pointer, text], index) => {
+    const groups = refusedGroupsOf(text);
+    if (named.has(index)) {
+      groups.add("owner name or secret");
+    }
+    return ["path or address", "owner name or secret"]
+      .filter((rule) => groups.has(rule))
+      .map((rule) => ({ pointer, rule }));
+  });
 }
 
 async function redactedPartsOf(
