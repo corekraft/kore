@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findRoot, parseRecord } from "./index.js";
 
 const ALLOWED_SECRETS: readonly string[] = [];
@@ -8,17 +8,7 @@ const ALLOWED_SECRETS: readonly string[] = [];
 const FIX =
   'The Undercurrent app holds no GitHub token, a criterion of "show every lane\'s goal, blockers and open asks in the app as an owner monitor" (https://github.com/corekraft/kore/issues/5181): the publisher job holds it.';
 
-const CREDENTIALS = [
-  {
-    kind: "a GitHub credential variable",
-    shape:
-      /(?<![A-Z0-9])(?:GH|GITHUB)(?:_[A-Z0-9]+)*?_(?:TOKEN|PAT|KEY|SECRET|PASSWORD|CREDENTIALS?)(?![A-Z0-9])/u,
-  },
-  {
-    kind: "a GitHub credential key",
-    shape:
-      /github[-_.]?(?:app[-_.]?)?(?:token|pat(?![a-z_])|private[-_.]?key|client[-_.]?secret|secret|credential|password)/iu,
-  },
+const CREDENTIAL_VALUES = [
   {
     kind: "a GitHub token",
     shape: new RegExp(["gh[pousr]", "_[A-Za-z0-9]{8,}"].join(""), "u"),
@@ -31,6 +21,20 @@ const CREDENTIALS = [
     kind: "a private key",
     shape: new RegExp(["-----BEGIN [A-Z ]*", "PRIVATE KEY"].join(""), "u"),
   },
+];
+
+const CREDENTIALS = [
+  {
+    kind: "a GitHub credential variable",
+    shape:
+      /(?<![A-Z0-9])(?:GH|GITHUB)(?:_[A-Z0-9]+)*?_(?:TOKEN|PAT|KEY|SECRET|PASSWORD|CREDENTIALS?)(?![A-Z0-9])/u,
+  },
+  {
+    kind: "a GitHub credential key",
+    shape:
+      /github[-_.]?(?:app[-_.]?)?(?:token|pat(?![a-z_])|private[-_.]?key|client[-_.]?secret|secret|credential|password)/iu,
+  },
+  ...CREDENTIAL_VALUES,
 ];
 
 const NOT_DECLARED =
@@ -90,7 +94,7 @@ async function parsedQuietly(
       throw error;
     }
     throw new Error(
-      `${path} is not valid YAML or JSON, so it cannot be searched. Repair the file, then run the test again.`,
+      `${path} cannot be searched: the parser of Service records takes only one YAML or JSON document, with valid syntax, no alias and no duplicate key, and this file is not that. Keep one document in the file, write each alias out in full, and repair the syntax or the duplicate key. Then run the test again.`,
     );
   });
 }
@@ -117,15 +121,34 @@ interface ServiceSpec {
 async function fedSecrets(path: string, text: string): Promise<string[]> {
   const { spec } = (await parsedQuietly(path, text)) as { spec: ServiceSpec };
   return [
-    ...(spec.secrets ?? []),
-    ...(spec.envSecrets ?? []).map((secret) => secret.env),
+    ...[spec.secrets ?? []].flat().map((name, index) => ({
+      name,
+      at: `spec.secrets[${index}]`,
+    })),
+    ...[spec.envSecrets ?? []].flat().map(({ env }, index) => ({
+      name: env,
+      at: `spec.envSecrets[${index}].env`,
+    })),
   ]
-    .filter((name) => !ALLOWED_SECRETS.includes(name))
-    .map(
-      (name) =>
-        `${path} feeds the app the secret ${name}. ${FIX} Remove the secret, or, if it holds no GitHub credential, add ${name} to ALLOWED_SECRETS in this spec.`,
+    .filter(({ name }) => !ALLOWED_SECRETS.includes(name))
+    .map(({ name, at }) =>
+      CREDENTIAL_VALUES.some(({ shape }) => shape.test(name))
+        ? `${path} holds a token or private key at ${at}, where the name of a secret belongs. ${FIX} Remove the value from this file, and revoke it if it is real.`
+        : `${path} feeds the app the secret ${name}. ${FIX} Remove the secret, or, if it holds no GitHub credential, add ${name} to ALLOWED_SECRETS in this spec.`,
     );
 }
+
+const TOKEN = ["ghp", "Zq7".repeat(12)].join("_");
+
+const SECRET_VALUES = [
+  ["a classic token", TOKEN],
+  ["a fine-grained token", ["github", "pat", "Zq7".repeat(8)].join("_")],
+  ["a private key", ["-----BEGIN RSA", "PRIVATE KEY-----"].join(" ")],
+] as const;
+
+beforeEach(() => {
+  vi.spyOn(process, "emitWarning").mockImplementation(() => undefined);
+});
 
 describe("the GitHub credentials of the Undercurrent app", () => {
   it("are absent from the app and from each infra file of the app", async () => {
@@ -203,12 +226,45 @@ describe("an added GitHub credential", () => {
   });
 });
 
+describe("a token or private key where a Service record names a secret", () => {
+  const record = "infra/services/undercurrent.yaml";
+  const withheld = (at: string) =>
+    `${record} holds a token or private key at ${at}, where the name of a secret belongs. ${FIX} Remove the value from this file, and revoke it if it is real.`;
+
+  it.each(SECRET_VALUES)(
+    "is reported by field and entry index, and not printed, for %s",
+    async (_case, value) => {
+      const found = await fedSecrets(
+        record,
+        JSON.stringify({
+          spec: {
+            secrets: ["scm", value],
+            envSecrets: [{ env: value, key: "platform/undercurrent/scm" }],
+          },
+        }),
+      );
+
+      expect(found).toEqual([
+        expect.stringContaining("the secret scm."),
+        withheld("spec.secrets[1]"),
+        withheld("spec.envSecrets[0].env"),
+      ]);
+      expect(found.join()).not.toContain(value.slice(0, 8));
+    },
+  );
+
+  it("is not printed one character at a time when it stands where the list of secrets belongs", async () => {
+    const found = await fedSecrets(
+      record,
+      JSON.stringify({ spec: { secrets: TOKEN } }),
+    );
+
+    expect(found).toEqual([withheld("spec.secrets[0]")]);
+  });
+});
+
 describe("a failure of the credential test", () => {
-  it.each([
-    ["a classic token", ["ghp", "Zq7".repeat(12)].join("_")],
-    ["a fine-grained token", ["github", "pat", "Zq7".repeat(8)].join("_")],
-    ["a private key", ["-----BEGIN RSA", "PRIVATE KEY-----"].join(" ")],
-  ])(
+  it.each(SECRET_VALUES)(
     "is found as %s, and the finding does not print it",
     async (_case, value) => {
       const found = await namedCredentials(
@@ -223,24 +279,49 @@ describe("a failure of the credential test", () => {
     },
   );
 
-  it("is reported without the text of a config file that does not parse", async () => {
-    const value = ["ghp", "Zq7".repeat(12)].join("_");
+  const refusal =
+    "cannot be searched: the parser of Service records takes only one YAML or JSON document, with valid syntax, no alias and no duplicate key, and this file is not that. Keep one document in the file, write each alias out in full, and repair the syntax or the duplicate key. Then run the test again.";
 
-    await expect(
-      namedCredentials("broken.yaml", `token: ${value}: [\n`),
-    ).rejects.toThrow(/^broken\.yaml is not valid YAML or JSON/u);
-  });
+  it.each([
+    ["a syntax error", `token: ${TOKEN}: [\n`],
+    ["a second document", `a: 1\n---\ntoken: ${TOKEN}\n`],
+    ["an alias", `a: &shared ${TOKEN}\nb: *shared\n`],
+    ["a duplicate key", `token: 1\ntoken: ${TOKEN}\n`],
+  ])(
+    "names what the parser takes, and not the text of the file, for %s",
+    async (_case, text) => {
+      await expect(
+        namedCredentials("application.yaml", text),
+      ).rejects.toHaveProperty("message", `application.yaml ${refusal}`);
+    },
+  );
+
+  it.each([
+    ["an unknown tag", `key: !vault ${TOKEN}\n`],
+    ["a list as a key", `? [${TOKEN}]\n: 1\n`],
+    ["an unknown directive", `%NOTE ${TOKEN}\n---\na: 1\n`],
+  ])(
+    "raises no parser warning that prints the file, for %s",
+    async (_case, text) => {
+      const warnings: string[] = [];
+      const collect = (warning: Error) => warnings.push(warning.message);
+      process.on("warning", collect);
+
+      await namedCredentials("application.yaml", text);
+      await new Promise((delivered) => process.nextTick(delivered));
+      process.off("warning", collect);
+
+      expect(warnings).toEqual([]);
+    },
+  );
 
   it("is reported without the text of a Service record that does not parse", async () => {
-    const value = ["ghp", "Zq7".repeat(12)].join("_");
-
-    const failure = await fedSecrets(
-      "infra/services/undercurrent.yaml",
-      `spec: ${value}: [\n`,
-    ).catch((error: unknown) => String(error));
-
-    expect(failure).toContain("undercurrent.yaml is not valid YAML or JSON");
-    expect(failure).not.toContain(value.slice(0, 8));
+    await expect(
+      fedSecrets("infra/services/undercurrent.yaml", `spec: ${TOKEN}: [\n`),
+    ).rejects.toHaveProperty(
+      "message",
+      `infra/services/undercurrent.yaml ${refusal}`,
+    );
   });
 
   it("keeps the cause of a failure that is not a parse error", async () => {
