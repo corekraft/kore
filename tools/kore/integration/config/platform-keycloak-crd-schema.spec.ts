@@ -208,7 +208,7 @@ test("the fixture names the package that the environment pins, so a pin change w
   );
 });
 
-test("each provider object of the render with every client on matches the pinned schema", async () => {
+test("each provider object of the render with every client on has no unknown field and no value outside an enum", async () => {
   const fixture = await loadFixture();
   const objects = (await renderEveryClient()).filter((object) =>
     isProviderObject(object, fixture),

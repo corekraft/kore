@@ -48,7 +48,7 @@ The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded e
   - Step 1: apply `agentRuntimeOperatorClient.disabled` set to true on nonprod. Keycloak then shows the client with `enabled` false.
   - Step 2: confirm that Keycloak refuses a token request with the old secret.
   - Step 3: merge and apply one change that takes the declaration out of nonprod. That change removes both the flag `agent-runtime-operator-client` and the switch `agentRuntimeOperatorClient.disabled`, so no render shows the client as enabled. The spec test `the default render of local and nonprod names no agent-runtime-operator object, so with the flag off nothing reaches a cluster` asserts that no Client object stays in the render.
-  - Step 4: the Mac session deletes the five objects of the chart that remain, on the own line of owner-main: ClientOptionalScopes `agent-runtime-operator-optional-scopes`, ClientDefaultScopes `agent-runtime-operator-default-scopes`, HardcodedClaimProtocolMapper `agent-runtime-operator-suborg`, AudienceProtocolMapper `agent-runtime-operator-audience`, then Client `agent-runtime-operator`. The Client keeps its orphan rule, so Keycloak keeps the disabled client. Confirm its orphan rule on each live object first. Do not use `--cascade=orphan`.
+  - Step 4: the Mac session deletes the five objects of the chart that remain, on the own line of owner-main: ClientOptionalScopes `agent-runtime-operator-optional-scopes`, ClientDefaultScopes `agent-runtime-operator-default-scopes`, HardcodedClaimProtocolMapper `agent-runtime-operator-suborg`, AudienceProtocolMapper `agent-runtime-operator-audience`, then Client `agent-runtime-operator`. The Client keeps its orphan rule, so Keycloak keeps the disabled client. Confirm first that `spec.managementPolicies` of each live object is `["Observe", "Create", "Update", "LateInitialize"]`, with no `Delete` and no `*`. Do not use `--cascade=orphan`.
   - Step 5: the Mac session then deletes the Secret `keycloak/agent-runtime-operator-oidc`. Never print the Secret value.
   - Step 6: after 15 minutes, confirm that the Secret did not come back and that Keycloak still refuses a token request. The exception ends at this step.
   - The disabled client stays in Keycloak. The Mac session removes it on a separate line of owner-main, and identity-lead asks for that line.
@@ -56,6 +56,6 @@ The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded e
 
 ## Consequences
 
-- The objects of the client keep their orphan rule and the `Prune=false` annotation, so a removal from git does not delete them.
+- The objects of the client keep `spec.managementPolicies` set to `["Observe", "Create", "Update", "LateInitialize"]` and the `Prune=false` annotation, so a removal from git does not delete them.
 - Other agent clients keep their own secret reference, `clientSecretSecretRef`. This client writes its secret through `writeConnectionSecretToRef`.
 - The plan [Access and Grants Plan](../../../../infra/plans/26-access-and-grants.md) retires client secrets for callers outside the cluster once SPIRE issues their identities. That step is deferred, and it does not change the end condition above.

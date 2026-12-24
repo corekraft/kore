@@ -146,7 +146,7 @@ description = "Run the config spec of the flag service clients in the platform K
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-flag-service-clients.spec.ts"
 
 [tasks.test-integration-platform-keycloak-crd-schema]
-description = "Run the schema spec of the platform Keycloak chart: with every client on, each object the chart renders matches the CRD schemas of the pinned provider package that the fixture holds, and each managed object keeps the orphan rule. Helm only, no cluster"
+description = "Run the schema spec of the platform Keycloak chart: with every client on, each provider object the chart renders has no spec field that its CRD schema in the pinned provider package lacks and no value outside an enum, and each managed object keeps the orphan rule. Helm only, no cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-crd-schema.spec.ts"
 
 [tasks.test-integration-platform-keycloak-agent-and-cli-clients]
