@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.FakeAte
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
@@ -22,7 +23,7 @@ class AgentSandboxSignInTest {
         ate,
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    )
+    ) { _, _ -> CommandResult("", "", 0) }
 
     private fun withSuspendOn(check: Api.() -> Unit) =
         withApi(cluster = cluster(), suspendEnabled = true, check = check)
