@@ -120,7 +120,9 @@ commands and for the terminal.
   close to root on the node.
 - The router has one list of allowed SPIFFE IDs for all actors. It holds only the
   ID of agent-runtime. So agent-runtime checks the caller: only the holder of an
-  agent sandbox runs a command in it or opens its terminal.
+  agent sandbox runs a command in it or opens its terminal. Add no second caller
+  to that list, and make no second atespace, until the router limits a caller to
+  its atespace.
 
 A trial of 2026-12-22 showed this route. The router admitted the ID of
 agent-runtime and refused another ServiceAccount and `kubectl ate proxy actor`.
