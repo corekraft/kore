@@ -26,6 +26,7 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 - One write key for kore-nonprod. One write key for kore-prod. No other write key serves these jobs.
 - Each key has the level Object Read and Write. Each key covers the bucket `kore-backups` only.
 - Each key lives in one Kubernetes Secret, named `backup-write`, in the namespace `kore-backup`, on its own cluster.
+- The same Secret also holds the address of the backup target. This record does not write that address.
 - A person applies each Secret from standard input. No key enters git. No file holds a key.
 - A person makes a new key every 90 days. A person also makes a new key at once after a suspected exposure.
 
@@ -38,7 +39,7 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 
 ### Limits
 
-- The cost limit is 1 US dollar each month.
+- The cost limit is 1 US dollar each month for the whole R2 account, not for each key.
 - A warning comes at 4 GB for all backups together. The warning is [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934).
 - When the measured size goes above 5 GB, a person asks the owner again.
 
@@ -56,7 +57,7 @@ Then kore-nonprod gets its key, the `database-backups` flag, and one full restor
 
 ### Who can read the key
 
-Nobody checked a live cluster. Each line below comes from the source named with it, or from a chart at the version that [the chart cache lock](../../../../infra/catalog/chart-cache.lock.json) pins.
+Nobody checked a live cluster. Each line below comes from the source named with it, or from a chart at the version that [the chart cache lock](../../../../infra/catalog/chart-cache.lock.json) pins. Each reader below can read the whole Secret, so each can also read the address of the backup target.
 
 - The pods of the database backup job and of the snapshot job. Each mounts the Secret.
 - A cluster administrator, and root on a node of the cluster.
@@ -76,8 +77,6 @@ Nobody checked a live cluster. Each line below comes from the source named with 
 - An identity that can get, list or watch Secrets in `kore-backup`. This includes each subject of a binding above. It also includes each subject bound to the built-in roles `admin`, `edit` or `cluster-admin` in `kore-backup`.
 - An identity that can create a pod in `kore-backup`, run a command in one, or add a debug container. The service account `kore-backup-watcher` can create Jobs in `kore-backup`, and a Job creates a pod. The service account `argocd-application-controller` can create pods and run commands in pods in any namespace.
 
-The admission constraint `KoreRBAC` does not list the Argo CD roles or the role `secrets-unsealer`. The constraint runs in `dryrun`. So it reports those roles and refuses none of them.
-
 ### When it ends
 
 The exception ends at the first of these events:
@@ -89,5 +88,5 @@ The exception ends at the first of these events:
 
 - The principle and [AGENTS.md](../../../../AGENTS.md) name this record as an exception.
 - This record turns on no flag, makes no key and changes no cluster.
-- A person who reads a write key can write to `kore-backups` until a person replaces that key.
+- A person who reads a write key can write to `kore-backups` until a person replaces that key. That person can also read the address of the backup target.
 - Git does not show every subject that holds a binding in a cluster. The list above shows only what the sources show.
