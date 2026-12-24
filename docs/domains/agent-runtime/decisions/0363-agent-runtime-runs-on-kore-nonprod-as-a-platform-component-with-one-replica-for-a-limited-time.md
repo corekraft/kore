@@ -42,8 +42,6 @@ adds them.
   or Secrets. Its one network policy is for the pod of the service.
 - The image will come by digest. The signature check of each other app image
   will apply to its namespace.
-- Before the first install the operator verifies the signature of the image
-  digest.
 - The exception ends when the golden path can deploy a service component. The
   ticket is [feat(app-release): the golden path deploys a service component with its own chart values, off](https://github.com/corekraft/kore/issues/8569).
 
