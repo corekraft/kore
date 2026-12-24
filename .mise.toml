@@ -282,7 +282,7 @@ description = "Run the integration spec of the platform-config-delivery AppProje
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-config-delivery-project.spec.ts"
 
 [tasks.test-integration-backup-request-crd-render]
-description = "Run the integration spec of the BackupRequest CustomResourceDefinition: with database-backups on it renders group backup.kore.dev, version v1alpha1, namespaced scope, a status subresource, a schema that requires spec and spec.clusters with at least one cluster, and the exact status phase enum; with database-backups off it does not render. Renders with helm, no cluster and no Docker"
+description = "Run the integration spec of the BackupRequest CustomResourceDefinition: with database-backups on it renders group backup.kore.dev, version v1alpha1, namespaced scope, a status subresource, and the exact status phase enum; its spec requires spec.clusters with at least one cluster while backup-request-hook is off, and while backup-request-hook is on it requires nothing and keeps unknown fields; with database-backups off it does not render. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-request-crd-render.spec.ts"
 
 [tasks.test-integration-backup-watcher-rbac-render]

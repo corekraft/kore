@@ -74,7 +74,6 @@ export function optionsWith(
   return {
     namespace,
     name,
-    clusters: ["auth-cluster"],
     request,
     now: time.clock,
     pause: time.pause,
