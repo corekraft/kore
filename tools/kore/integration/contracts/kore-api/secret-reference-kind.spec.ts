@@ -7,7 +7,7 @@ import {
   assertReferenceHoldsNamesOnly,
   breaksNamespaceRuleKind,
   breaksValueRuleKind,
-  secretReferenceKind,
+  keepsRuleKind,
   type SecretReferenceKind,
 } from "./secret-reference-kind-support.js";
 
@@ -30,16 +30,16 @@ function exportsSecretReferenceKind(
 }
 
 describe("secret reference kind: Secrets wrote this test for the absent requester, the Kore API lane", () => {
-  test("a secret reference lives in the namespace of its service and holds the secret name only", () => {
-    assertReferenceHoldsNamesOnly(secretReferenceKind);
+  test("the rule model keeps a secret reference in the namespace of its service and holds the secret name only", () => {
+    assertReferenceHoldsNamesOnly(keepsRuleKind);
   });
 
-  test("a secret reference that carries a secret value is refused, and the refusal holds no value", () => {
-    assertRefusesValue(secretReferenceKind);
+  test("the rule model refuses a secret reference that carries a secret value, and the refusal holds no value", () => {
+    assertRefusesValue(keepsRuleKind);
   });
 
-  test("a secret reference written to the namespace of another service is refused, and the refusal names the namespace of its service", () => {
-    assertRefusesOtherNamespace(secretReferenceKind);
+  test("the rule model refuses a secret reference written to the namespace of another service, and the refusal names the namespace of its service", () => {
+    assertRefusesOtherNamespace(keepsRuleKind);
   });
 
   test("the rule model fails against a kind that stores the value in the reference", () => {
