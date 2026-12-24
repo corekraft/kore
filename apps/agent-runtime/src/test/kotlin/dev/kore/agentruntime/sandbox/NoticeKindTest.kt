@@ -41,6 +41,17 @@ class NoticeKindTest {
             NoticeKind.IdentityRevoked to "The worker identity of the agent sandbox sbx-1 is revoked.",
             NoticeKind.IdentityEnded(end) to "The worker identity of the agent sandbox sbx-1 has ended at " +
                 "2026-12-24T08:00:00Z and was not revoked.",
+            NoticeKind.WaitsForOwner(7, 2) to
+                "The agent sandbox sbx-1 waits for the owner on ticket 7, wait 2. Open its terminal.",
+            NoticeKind.ResultHoldsSecret(7) to
+                "The result of ticket 7 from the agent sandbox sbx-1 holds a secret. Nothing was pushed. " +
+                "End the sandbox, and end its session in the account settings.",
+            NoticeKind.TicketEndedWithSandbox(7) to
+                "The work of ticket 7 in the agent sandbox sbx-1 is interrupted. The sandbox ended before the " +
+                "service took its result, so unsent work is lost. It is not started again.",
+            NoticeKind.TicketLostBySandbox(7) to
+                "The work of ticket 7 in the agent sandbox sbx-1 is interrupted. The sandbox holds no work of it " +
+                "any more. It is not started again.",
         )
 
         assertEquals(NoticeKind::class.sealedSubclasses.size, texts.size)

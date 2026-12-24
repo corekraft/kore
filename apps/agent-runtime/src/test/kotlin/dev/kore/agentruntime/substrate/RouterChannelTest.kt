@@ -385,4 +385,25 @@ class RouterChannelTest {
 
         assertTrue(failed.retry && !failed.mayHaveRun, failed.message)
     }
+
+    @Test
+    fun `the work of a ticket goes to the relay of the named actor, and its answer comes back with the status`() {
+        val channel = channel(answer("409 Conflict", """{"error": "busy"}"""))
+
+        val answered = channel.exchange("sandbox-7", "PUT", "/work/8519", """{"ticket":"t"}""".toByteArray(), 100)
+
+        assertEquals(409 to """{"error": "busy"}""", answered.status to answered.body.decodeToString())
+        val sent = router.sent.toString()
+        assertTrue(sent.startsWith("PUT /work/8519 HTTP/1.1\r\n"), sent)
+        assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in sent, sent)
+        assertTrue(sent.endsWith("""{"ticket":"t"}"""), sent)
+        assertTrue(router.closed)
+    }
+
+    @Test
+    fun `no more than one byte over the limit of an answer is read from the sandbox`() {
+        val channel = channel(answer("200 OK", "x".repeat(500)))
+
+        assertEquals(101, channel.exchange("sandbox-7", "GET", "/work/8519", null, 100).body.size)
+    }
 }

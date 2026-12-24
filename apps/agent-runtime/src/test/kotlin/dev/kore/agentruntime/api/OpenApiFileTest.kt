@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.result.WorkPhase
 import java.nio.file.Files
 import java.nio.file.Path
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -127,6 +128,7 @@ class OpenApiFileTest {
                 "post $one/suspend",
                 "post $one/resume",
                 "post $one/commands",
+                "post $one/work",
             ),
             answers.keys,
         )
@@ -141,6 +143,24 @@ class OpenApiFileTest {
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
             answers["post $one/commands"],
         )
+        assertEquals(
+            listOf("200", "400", "401", "403", "404", "409", "410", "422", "502", "503"),
+            answers["post $one/work"],
+        )
+    }
+
+    @Test
+    fun `the file names each state that the work of a ticket can answer with`() {
+        val named = names(schema("Work").path("properties").path("state").path("enum"))
+
+        assertEquals((WorkPhase.entries - WorkPhase.STARTING).map { it.name }, named)
+    }
+
+    @Test
+    fun `the file names the request key of the call that gives a ticket`() {
+        val work = file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
+
+        assertEquals(listOf("id", "Idempotency-Key"), work.path("parameters").values().map { it.path("name").asString() })
     }
 
     @Test
@@ -154,7 +174,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(7, routes.size)
+        assertEquals(8, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")

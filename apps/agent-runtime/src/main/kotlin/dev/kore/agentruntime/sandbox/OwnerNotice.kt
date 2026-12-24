@@ -90,7 +90,31 @@ sealed interface NoticeKind {
                 "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
                 "parse, delete it and its actor with kubectl-ate."
     }
+
+    data class WaitsForOwner(val ticket: Int, val wait: Int) : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The agent sandbox $sandboxId waits for the owner on ticket $ticket, wait $wait. Open its terminal."
+    }
+
+    data class ResultHoldsSecret(val ticket: Int) : NoticeKind {
+        override fun message(sandboxId: String) =
+            "The result of ticket $ticket from the agent sandbox $sandboxId holds a secret. Nothing was pushed. " +
+                "End the sandbox, and end its session in the account settings."
+    }
+
+    data class TicketEndedWithSandbox(val ticket: Int) : NoticeKind {
+        override fun message(sandboxId: String) = interrupted(ticket, sandboxId) +
+            "The sandbox ended before the service took its result, so unsent work is lost. It is not started again."
+    }
+
+    data class TicketLostBySandbox(val ticket: Int) : NoticeKind {
+        override fun message(sandboxId: String) = interrupted(ticket, sandboxId) +
+            "The sandbox holds no work of it any more. It is not started again."
+    }
 }
+
+private fun interrupted(ticket: Int, sandboxId: String) =
+    "The work of ticket $ticket in the agent sandbox $sandboxId is interrupted. "
 
 fun interface OwnerNotice {
     fun tell(suborg: String, sandboxId: String, kind: NoticeKind)

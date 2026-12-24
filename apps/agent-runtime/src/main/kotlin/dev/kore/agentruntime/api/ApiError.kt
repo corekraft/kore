@@ -3,6 +3,9 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
+import dev.kore.agentruntime.result.AppKeyMissing
+import dev.kore.agentruntime.result.GitHubUnreachable
+import dev.kore.agentruntime.result.WorkRefused
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
@@ -99,6 +102,26 @@ class ApiErrors {
         val detail = if (left == null) emptyMap() else mapOf("id" to left)
         return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", SandboxActionFailed(next), detail, retry = error.retry)
     }
+
+    @ExceptionHandler
+    fun notTheHolderOfWork(error: NotTheHolderOfWork): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "NOT_THE_HOLDER", error, emptyMap())
+
+    @ExceptionHandler
+    fun workOff(error: WorkOff): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "WORK_OFF", error, mapOf("flag" to SANDBOX_API))
+
+    @ExceptionHandler
+    fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, error.code, error, emptyMap())
+
+    @ExceptionHandler
+    fun gitHubUnreachable(error: GitHubUnreachable): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "GITHUB_UNREACHABLE", error, emptyMap())
+
+    @ExceptionHandler
+    fun appKeyMissing(error: AppKeyMissing): ResponseEntity<ApiError> =
+        refuse(HttpStatus.SERVICE_UNAVAILABLE, "APP_KEY_MISSING", error, emptyMap())
 
     @ExceptionHandler
     fun notTheHolder(error: NotTheHolder): ResponseEntity<ApiError> =

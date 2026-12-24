@@ -32,6 +32,12 @@ agent-runtime:
   links:
     telemetry-base: https://telemetry.invalid
     transcript-base: https://transcripts.invalid
+  github:
+    app-id: ""
+    installation-id: ""
+    holding-repository: ""
+    owner-login: ""
+    key-file: /var/run/secrets/agent-runtime-github-app/private-key.pem
   flagger:
     base-url: ""
     key-file: /var/run/secrets/flagger/key

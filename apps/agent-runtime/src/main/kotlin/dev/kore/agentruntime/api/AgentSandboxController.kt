@@ -56,8 +56,8 @@ class NotTheHolder(id: String) :
             "Ask the holder to run the command, or start an agent sandbox that you hold.",
     )
 
-private const val REQUEST_KEY_HEADER = "Idempotency-Key"
-private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
+internal const val REQUEST_KEY_HEADER = "Idempotency-Key"
+internal val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 
 @RestController
 @RequestMapping("/api/v1/agent-sandboxes")

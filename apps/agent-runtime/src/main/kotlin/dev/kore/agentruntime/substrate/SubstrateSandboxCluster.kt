@@ -20,6 +20,8 @@ import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
 import java.time.Instant
 import org.slf4j.LoggerFactory
+import dev.kore.agentruntime.result.RelayAnswer
+import dev.kore.agentruntime.result.RelayTransport
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -37,6 +39,9 @@ fun interface ActorChannel {
 
     fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
         throw SandboxActionUnavailable(NO_TERMINALS)
+
+    fun exchange(actor: String, method: String, path: String, body: ByteArray?, answerLimit: Int): RelayAnswer =
+        throw SandboxActionUnavailable(NO_ROUTE)
 }
 
 class SubstrateFailed(
@@ -74,8 +79,11 @@ class SubstrateSandboxCluster(
     private val settings: AgentRuntimeSettings.Substrate,
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
-) : SandboxCluster, SandboxActions {
+) : SandboxCluster, SandboxActions, RelayTransport {
     private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
+
+    override fun send(sandboxId: String, method: String, path: String, body: ByteArray?, answerLimit: Int): RelayAnswer =
+        channel.exchange(actorOf(sandboxId), method, path, body, answerLimit)
 
     override fun suspend(id: String) {
         if (records.get(id)?.spec?.signIn == true) {

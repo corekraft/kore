@@ -1,0 +1,181 @@
+package dev.kore.agentruntime.result
+
+import com.sun.net.httpserver.HttpServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.URI
+import java.nio.file.Path
+import java.security.KeyStore
+import java.util.concurrent.CompletableFuture
+import javax.net.ssl.KeyManagerFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import kotlin.concurrent.thread
+
+private const val STORE_PASSWORD = "changeit"
+private const val RANGES = "140.82.112.0/20, 192.30.252.0/22, 185.199.108.0/22 and 143.55.64.0/20"
+
+class HttpGitHubTransportTest {
+    @TempDir
+    lateinit var folder: Path
+
+    private val asked = mutableListOf<String>()
+    private val askedElsewhere = mutableListOf<String>()
+    private val elsewhere =
+        serving { exchange ->
+            askedElsewhere += exchange.requestURI.toString()
+            exchange.sendResponseHeaders(200, -1)
+        }
+    private val server =
+        serving { exchange ->
+            val path = exchange.requestURI.toString()
+            val headers = exchange.requestHeaders
+            asked += listOf(
+                exchange.requestMethod,
+                path,
+                headers.getFirst("Accept"),
+                headers.getFirst("Authorization") ?: "no token",
+                exchange.requestBody.readBytes().decodeToString(),
+            ).joinToString("|")
+            if (path == "/moved") {
+                exchange.responseHeaders.add("Location", "${originOf(elsewhere)}/there")
+                exchange.sendResponseHeaders(302, -1)
+            } else {
+                val body = "answer".toByteArray()
+                exchange.sendResponseHeaders(if (path == "/absent") 404 else 200, body.size.toLong())
+                exchange.responseBody.write(body)
+            }
+        }
+    private val origin = originOf(server)
+
+    private fun serving(answer: (com.sun.net.httpserver.HttpExchange) -> Unit): HttpServer =
+        HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+            createContext("/") { exchange ->
+                answer(exchange)
+                exchange.close()
+            }
+            start()
+        }
+
+    private fun originOf(of: HttpServer) = URI.create("http://${of.address.hostString}:${of.address.port}")
+
+    @AfterEach
+    fun stop() {
+        server.stop(0)
+        elsewhere.stop(0)
+    }
+
+    @Test
+    fun `permits GitHub and its source host over TLS, and no other host`() {
+        assertEquals("https://api.github.com", GitHubHosts.PUBLIC.api.toString())
+        assertEquals("https://codeload.github.com", GitHubHosts.PUBLIC.source.toString())
+        val listed = javaClass.getResource("/github-hosts.txt")?.readText().orEmpty()
+        assertEquals("api.github.com\ncodeload.github.com\n", listed)
+    }
+
+    @Test
+    fun `reads with no token and gives the status and the body of the answer`() {
+        val github = HttpGitHubTransport(origin)
+
+        val answer = github.send("GET", "/absent", null)
+
+        assertEquals(404 to "answer", answer.status to answer.body.decodeToString())
+        assertEquals("GET|/absent|application/vnd.github+json|no token|", asked.single())
+    }
+
+    @Test
+    fun `sends the token and the body that the caller gives`() {
+        HttpGitHubTransport(origin) { "made-up" }.send("POST", "/x", "{}".toByteArray())
+
+        assertEquals("POST|/x|application/vnd.github+json|Bearer made-up|{}", asked.single())
+    }
+
+    @Test
+    fun `follows no redirect to another host`() {
+        val answer = HttpGitHubTransport(origin) { "made-up" }.send("GET", "/moved", null)
+
+        assertEquals(302, answer.status)
+        assertEquals(emptyList<String>(), askedElsewhere)
+    }
+
+    @Test
+    fun `refuses a path that would change the host of the request`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            HttpGitHubTransport(origin) { "made-up" }.send("GET", "@elsewhere.invalid/x", null)
+        }
+    }
+
+    @Test
+    fun `a failed connect names the host, its address and the four ranges`() {
+        val port = server.address.port
+        server.stop(0)
+        val github = HttpGitHubTransport(URI.create("http://localhost:$port"))
+
+        val failed = assertThrows(GitHubUnreachable::class.java) { github.send("GET", "/x", null) }
+
+        val message = failed.message.orEmpty()
+        assertTrue("localhost port $port at 127.0.0.1" in message, message)
+        assertTrue(RANGES in message, message)
+    }
+
+    @Test
+    fun `a name with no address says so, with the four ranges`() {
+        val github = HttpGitHubTransport(URI.create("https://github.invalid"))
+
+        val failed = assertThrows(GitHubUnreachable::class.java) { github.send("GET", "/x", null) }
+
+        val message = failed.message.orEmpty()
+        assertTrue("github.invalid port 443 at no address" in message, message)
+        assertTrue(RANGES in message, message)
+    }
+
+    @Test
+    fun `refuses a certificate that no trusted authority signed, and sends no request`() {
+        val context = selfSigned()
+        context.serverSocketFactory.createServerSocket().use { listening: ServerSocket ->
+            listening.bind(InetSocketAddress("localhost", 0))
+            val handshake =
+                CompletableFuture.supplyAsync {
+                    runCatching { (listening.accept() as SSLSocket).use { it.startHandshake() } }.isSuccess
+                }
+            val github = HttpGitHubTransport(URI.create("https://localhost:${listening.localPort}")) { "made-up" }
+
+            val failed = assertThrows(GitHubUnreachable::class.java) { github.send("GET", "/x", null) }
+
+            assertTrue("certificate" in failed.message.orEmpty(), failed.message)
+            assertEquals(false, handshake.get())
+        }
+    }
+
+    @Test
+    fun `answers with no status when the connection closes with no answer`() {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { listening ->
+            thread { runCatching { while (true) listening.accept().close() } }
+            val github = HttpGitHubTransport(URI.create("http://127.0.0.1:${listening.localPort}"))
+
+            assertEquals(0, github.send("POST", "/x", "{}".toByteArray()).status)
+        }
+    }
+
+    private fun selfSigned(): SSLContext {
+        val file = folder.resolve("identity.p12").toFile()
+        val keytool = "${System.getProperty("java.home")}/bin/keytool"
+        val made =
+            ProcessBuilder(
+                keytool, "-genkeypair", "-alias", "id", "-keyalg", "EC", "-groupname", "secp256r1",
+                "-dname", "CN=localhost", "-ext", "SAN=dns:localhost", "-storetype", "PKCS12",
+                "-keystore", file.path, "-storepass", STORE_PASSWORD,
+            ).inheritIO().start().waitFor()
+        check(made == 0)
+        val keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+        keys.init(KeyStore.getInstance(file, STORE_PASSWORD.toCharArray()), STORE_PASSWORD.toCharArray())
+        return SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, null) }
+    }
+}

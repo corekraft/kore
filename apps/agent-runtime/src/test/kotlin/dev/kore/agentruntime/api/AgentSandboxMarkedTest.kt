@@ -30,6 +30,8 @@ private val OPEN_TO_AN_AGENT_CLIENT = setOf(
 
 private val REFUSED_TO_AN_AGENT_CLIENT = mapOf("post $ONE/commands" to """{"command": "id"}""")
 
+private const val THE_ONE_EXCEPTION = "post $ONE/work"
+
 private fun refusal(id: String) =
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
         "terminal in it; start an agent sandbox without signIn to run commands, or get, list or stop this one"
@@ -98,7 +100,7 @@ class AgentSandboxMarkedTest {
             operations.propertyNames().map { "$it $path" }
         }
 
-        assertEquals(routes.toSet(), OPEN_TO_AN_AGENT_CLIENT + REFUSED_TO_AN_AGENT_CLIENT.keys)
+        assertEquals(routes.toSet(), OPEN_TO_AN_AGENT_CLIENT + REFUSED_TO_AN_AGENT_CLIENT.keys + THE_ONE_EXCEPTION)
     }
 
     @Test

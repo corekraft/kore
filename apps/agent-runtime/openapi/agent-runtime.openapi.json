@@ -218,6 +218,67 @@
         }
       }
     },
+    "/api/v1/agent-sandboxes/{id}/work": {
+      "post": {
+        "operationId": "giveWorkToAgentSandbox",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "The request key of this ticket call. A repeat with the same key, or with no key, never types the ticket a second time. To try again after NOT_STARTED, send a new key.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WorkRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The state of the work of this ticket. The same number again gives the state and starts nothing.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Work" } } }
+          },
+          "400": {
+            "description": "FIELD_INVALID: the field ticket is not a ticket number, or the Idempotency-Key is not valid.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see. WORK_OFF: the flag of the sandbox API is off.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "The work does not start. The code is a fixed code and the message names the next step, for example SANDBOX_NOT_MARKED, ANOTHER_TICKET_OPEN or TICKET_NOT_OPEN.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "422": {
+            "description": "ACTION_NOT_AVAILABLE: this cluster cannot do this call.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. GITHUB_UNREACHABLE: the service cannot connect to GitHub. The message names the address and the allowed IPv4 ranges.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "APP_KEY_MISSING: the key of the GitHub App is not mounted. The message names the missing Secret.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
     "/api/v1/agent-sandboxes/{id}/commands": {
       "post": {
         "operationId": "runCommandInAgentSandbox",
@@ -284,6 +345,21 @@
         "properties": {
           "id": { "type": "string" },
           "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] }
+        }
+      },
+      "WorkRequest": {
+        "type": "object",
+        "required": ["ticket"],
+        "properties": { "ticket": { "type": "integer", "minimum": 1, "description": "The number of a ticket of corekraft/kore." } }
+      },
+      "Work": {
+        "type": "object",
+        "required": ["ticket", "state"],
+        "properties": {
+          "ticket": { "type": "integer" },
+          "state": { "type": "string", "enum": ["WORKING", "WAITING_FOR_OWNER", "NOT_STARTED", "DONE", "REFUSED", "INTERRUPTED"] },
+          "link": { "type": ["string", "null"], "description": "The holding commit of a result that is DONE." },
+          "refusal": { "type": ["string", "null"], "description": "The fixed code of a REFUSED result or of INTERRUPTED work. Interrupted work is not started again." }
         }
       },
       "CommandRequest": {
@@ -369,7 +445,7 @@
           "signIn": { "type": "boolean", "description": "True when the agent sandbox is marked for sign-in." },
           "endWarning": {
             "type": ["string", "null"],
-            "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start."
+            "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start. It starts with 'a prompt is open' when the agent sandbox waits for the owner."
           },
           "signInEnd": {
             "type": ["string", "null"],

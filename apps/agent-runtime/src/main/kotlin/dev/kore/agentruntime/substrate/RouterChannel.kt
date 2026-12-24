@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.result.RelayAnswer
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
@@ -102,6 +103,19 @@ class RouterChannel(
                     result.path("stderr").asString(""),
                     result.path("exitCode").asInt(),
                 )
+            }
+        }
+    }
+
+    override fun exchange(actor: String, method: String, path: String, body: ByteArray?, answerLimit: Int): RelayAnswer {
+        val sent = body ?: ByteArray(0)
+        val headers = listOf("Content-Type: application/json", "Content-Length: ${sent.size}", "Connection: close")
+        return reach(actor, command = method != "GET") { socket ->
+            socket.use {
+                val answer = ask(it, "$method $path", actor, headers, sent)
+                if ("transfer-encoding" in answer.headers) throw refused(actor, answer.status, "a chunked answer.")
+                val length = answer.headers["content-length"]?.toIntOrNull() ?: (answerLimit + 1)
+                RelayAnswer(answer.status, answer.rest.readNBytes(minOf(length, answerLimit + 1)))
             }
         }
     }
