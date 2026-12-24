@@ -42,7 +42,13 @@ Each change of values that turns a flag on in an environment has these limits:
 - kore-nonprod is first.
 - No change sets `flags` for `prod` until a later decision permits it.
 
-A change that only turns flags off, or that removes the value `flags`, needs no yes. It can go at once.
+This is an exception to the principle "[A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md)". It also replaces the stages of the decision "[Feature flagging is a service with an API and database tables](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)". Both count for the flags from this file only. The reason: no environment runs the flag service, so without the file no flag of the service can go on. The proof that these limits name stands in for the proof of each stage.
+
+The exception ends when an environment runs the flag service and gives agent-runtime its address. That environment then removes the value `flags`.
+
+A change that only turns flags off, or that removes the value `flags`, needs no yes. It can go at once, with one exception. A change that turns `agent-runtime.substrate` off, or that removes the value `flags` while it is on, waits until no agent sandbox runs on Substrate. This is the switch rule of that flag. With the flag off, the expiry sweep does not run, so no sandbox there ends or signs out. To stop new agent sandboxes at once, turn `agent-runtime.sandbox-api` off.
+
+Turn `agent-runtime.caller-tokens` off only together with `agent-runtime.sandbox-api`, or after it. With the API on and that check off, the service does not start, so the expiry sweep does not run either.
 
 The file
 [`infra/environments/nonprod/flags/agent-runtime.json`](../../../../infra/environments/nonprod/flags/agent-runtime.json)
