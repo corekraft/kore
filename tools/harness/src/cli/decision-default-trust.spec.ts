@@ -156,7 +156,9 @@ describe("readDueDecisions with marker-known-authors off", () => {
       ],
     });
 
-    const read = await readDueDecisions(context(), REPO, OWNER, NOW);
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
+    });
 
     expect(ghJson).toHaveBeenCalledWith(expect.anything(), "issue view", [
       "issue",

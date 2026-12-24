@@ -60,7 +60,7 @@ export function carriedOfPort(
   repo: string,
   ledger: Pick<Ledger, "listOfKind">,
   unreadableOn = false,
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): CarriedOf {
   async function viewTrusted(issue: number, owner: AuthorTrust): Promise<Obj> {
     const read = await authoredIssueView(context, repo, issue, "body", owner);
