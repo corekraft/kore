@@ -123,15 +123,14 @@ image change that lists and deletes each agent sandbox. If you cannot read a sou
 agent-runtime.
 
 From that step, use only its sources, its stop rules and its request with the list. Read all three
-sources. Do not use its condition about the delete rules, its delete or wait, or its pull request.
-That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream
+sources. Do not use its condition about the delete rules, its wait or its pull request. Use its
+delete only where step 6 says it. That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream
 files". Its file is
 docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
 
-Step 2 ends each sandbox and its sign-in. So first tell the owner of each signed-in sandbox. For a
-sandbox with a sign-in or with work, get a decision on this exact list. The decision goes by the
-way of the record "The owner keeps only money": the advisor, or a brief with a challenger. Its
-file is docs/decisions/0222-the-owner-keeps-only-money.md.
+Step 2 ends each sandbox and its sign-in, and atelet then removes the actor state. So first tell
+the owner of each signed-in sandbox. A sandbox with a sign-in or work goes only after the owner's
+yes for this exact list, through owner-main. Record that yes before step 2.
 
 Read the sources again directly before step 2. If they show a sandbox that the recorded list does
 not name, stop.
@@ -145,25 +144,25 @@ If a command fails or a check is not true, stop at that step, and keep the sandb
     kubectl --context <context> -n agent-sandbox-workers scale deployment --all --replicas=0
 3. ssh <host> "findmnt -rno TARGET | grep ^/var/lib/ate/". If it prints a line, stop here.
 4. Delete only the image cache. A sandbox that runs uses these files. No sandbox runs after
-   step 2, so this delete is safe now. It keeps the actor state:
+   step 2, so this delete is safe now. It deletes no actor state:
     ssh <host> sudo find /var/lib/ate/image-cache -xdev -mindepth 1 -delete
-5. Look whether that was enough. With the second disk, run this command:
+5. Without the second disk, wait until the condition DiskPressure of the node is False. This
+   takes about 5 minutes. If it stays True, stop and ask agent-runtime, because a delete of an
+   actor needs atelet. Then start atelet again:
+    kubectl --context <context> -n ate-system delete pod -l app=atelet
+    kubectl --context <context> -n ate-system rollout status daemonset/atelet
+6. Look whether that was enough. With the second disk, run this command:
     ssh <host> df -h /var/lib/ate
 
    It is enough when less than 80 percent is in use. atelet frees the image cache down to that
-   level. Without the second disk, wait until the condition DiskPressure of the node is False.
-   This takes about 5 minutes.
+   level.
 
-   Only if it was not enough, delete the actor state. A directory of an actor that the list does
-   not name stops the steps. Look first:
-    ssh <host> ls -A /var/lib/ate/actors
+   Only if it was not enough, free the actor state. Only a delete by the API frees it. Each holder
+   deletes its own sandboxes by the API, as the step of the image change says. Then look:
+    ssh <host> ls -A /var/lib/ate/actors /var/lib/ate/snapshots
 
-   Then run:
-    ssh <host> sudo find /var/lib/ate/actors -xdev -mindepth 1 -delete
-
-   Without the second disk, wait again. If DiskPressure stays True, these files are not the cause.
-6. kubectl --context <context> -n ate-system delete pod -l app=atelet
-    kubectl --context <context> -n ate-system rollout status daemonset/atelet
+   Both directories must be empty on each node. If a name stays, stop and ask agent-runtime.
+   Nobody removes it by hand.
 7. Set each pool back to its count in that file, then delete the file:
     kubectl --context <context> -n agent-sandbox-workers scale workerpool <pool> --replicas=<count>
 

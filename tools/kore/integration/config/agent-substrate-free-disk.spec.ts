@@ -25,34 +25,41 @@ const order = (text: string, marks: string[]) => {
   expect(places.toSorted((a, b) => a.at - b.at).map(({ mark }) => mark)).toEqual(marks);
 };
 
-test("the free-disk steps turn the sandbox API off and get a decision on the list before they stop a sandbox", async () => {
+test("the free-disk steps turn the sandbox API off and get the owner's yes before they stop a sandbox", async () => {
   order(await freeDiskSteps(), [
     "turn agent-runtime.sandbox-api off, and see that the environment applied it",
     "make the list of the agent sandboxes",
-    "decision on this exact list",
+    "only after the owner's yes for this exact list, through owner-main",
     "Read the sources again directly before step 2",
     "1. Save the replica counts",
     "--replicas=0",
   ]);
 });
 
-test("the free-disk steps delete only the image cache first", async () => {
+test("the free-disk steps delete only the image cache by hand", async () => {
   const deletes = (await freeDiskSteps())
     .split("\n")
-    .filter((line) => line.includes("-delete"))
+    .filter((line) => /-delete$|\brm\b/.test(line.trim()))
     .map((line) => line.trim());
 
-  expect(deletes).toEqual([
-    "ssh <host> sudo find /var/lib/ate/image-cache -xdev -mindepth 1 -delete",
-    "ssh <host> sudo find /var/lib/ate/actors -xdev -mindepth 1 -delete",
+  expect(deletes).toEqual(["ssh <host> sudo find /var/lib/ate/image-cache -xdev -mindepth 1 -delete"]);
+});
+
+test("the free-disk steps free actor state only by the holders' delete, when the image cache was not enough", async () => {
+  order(await freeDiskSteps(), [
+    "find /var/lib/ate/image-cache",
+    "rollout status daemonset/atelet",
+    "Only if it was not enough",
+    "Each holder deletes its own sandboxes by the API",
+    "ls -A /var/lib/ate/actors /var/lib/ate/snapshots",
+    "If a name stays, stop and ask agent-runtime. Nobody removes it by hand.",
   ]);
 });
 
-test("the free-disk steps delete the actor state only when the image cache was not enough", async () => {
+test("the free-disk steps stop before atelet starts again when disk pressure stays", async () => {
   order(await freeDiskSteps(), [
-    "find /var/lib/ate/image-cache",
-    "Only if it was not enough",
-    "find /var/lib/ate/actors",
+    "If it stays True, stop and ask agent-runtime",
+    "delete pod -l app=atelet",
   ]);
 });
 
