@@ -27,15 +27,21 @@ function pending(): BackupRequestObject {
   };
 }
 
-function stopAfterPass() {
+function stopAfterPasses(passes: number) {
   const controller = new AbortController();
-  const pause = vi.fn(async () => controller.abort());
+  let pauses = 0;
+  const pause = vi.fn(async () => {
+    pauses += 1;
+    if (pauses === passes) {
+      controller.abort();
+    }
+  });
   return { controller, pause };
 }
 
 test("names the request and its cause on stderr when the result cannot be written, so the next pass checks it again", async () => {
-  const { controller, pause } = stopAfterPass();
-  const { request } = fakeApi({
+  const { controller, pause } = stopAfterPasses(2);
+  const { request, calls } = fakeApi({
     [`GET ${jobsPath}`]: json(200, { items: [] }),
     [`GET ${listPath}`]: json(200, { items: [pending()] }),
     [`GET ${cronJobPath}`]: cronJob(),
@@ -52,6 +58,9 @@ test("names the request and its cause on stderr when the result cannot be writte
     pause,
   });
 
+  expect(pause).toHaveBeenCalledTimes(2);
+  expect(calls.filter((call) => call.path === listPath)).toHaveLength(4);
+  expect(stderr).toHaveBeenCalledTimes(2);
   expect(stderr).toHaveBeenCalledWith(
     expect.stringMatching(
       new RegExp(
@@ -63,9 +72,9 @@ test("names the request and its cause on stderr when the result cannot be writte
 });
 
 test("names a result that cannot be read on stderr, so the next pass reads it again", async () => {
-  const { controller, pause } = stopAfterPass();
+  const { controller, pause } = stopAfterPasses(2);
   const started = { ...pending(), status: { phase: "Started" } };
-  const { request } = fakeApi({
+  const { request, calls } = fakeApi({
     [`GET ${listPath}`]: json(200, { items: [started] }),
     [`GET ${jobsPath}/${jobName}`]: json(500, { message: "unavailable" }),
   });
@@ -78,6 +87,11 @@ test("names a result that cannot be read on stderr, so the next pass reads it ag
     pause,
   });
 
+  expect(pause).toHaveBeenCalledTimes(2);
+  expect(
+    calls.filter((call) => call.path === `${jobsPath}/${jobName}`),
+  ).toHaveLength(2);
+  expect(stderr).toHaveBeenCalledTimes(2);
   expect(stderr).toHaveBeenCalledWith(
     expect.stringMatching(
       new RegExp(
@@ -89,7 +103,7 @@ test("names a result that cannot be read on stderr, so the next pass reads it ag
 });
 
 test("prints nothing on stderr when the result is recorded", async () => {
-  const { controller, pause } = stopAfterPass();
+  const { controller, pause } = stopAfterPasses(1);
   const { request } = fakeApi({
     [`GET ${jobsPath}`]: json(200, { items: [] }),
     [`GET ${listPath}`]: json(200, { items: [pending()] }),
