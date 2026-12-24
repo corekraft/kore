@@ -1527,6 +1527,11 @@
       "home": "images",
       "why": "Sets when a fixable Critical or High finding blocks the release job that builds a Kore image, after a clean audit window.",
     },
+  "0391":
+    {
+      "home": "identity",
+      "why": "Sets the confidential client agent-runtime-operator of local and nonprod, and its recorded secret exception, which the identity domain owns.",
+    },
   "0403":
     {
       "home": "agent-runtime",

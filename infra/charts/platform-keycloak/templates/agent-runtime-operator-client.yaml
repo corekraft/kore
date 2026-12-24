@@ -1,0 +1,115 @@
+{{- if or (index (.Values.features | default dict) "agent-runtime-operator-client") .Values.agentRuntimeOperatorClient.disabled }}
+{{- if not (regexMatch "^spiffe://[^/]+/ns/[^/]+/sa/agent-runtime-operator$" (.Values.agentRuntimeOperatorClient.clientId | default "")) }}
+{{- fail "The agent-runtime-operator client has no SPIFFE client id. Set agentRuntimeOperatorClient.clientId to spiffe://cluster.local/ns/<agents namespace>/sa/agent-runtime-operator in the environment's infra/environments/<env>/values/platform-keycloak.yaml, as the nonprod overlay does." }}
+{{- end }}
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: Client
+metadata:
+  name: agent-runtime-operator
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  writeConnectionSecretToRef:
+    name: agent-runtime-operator-oidc
+  forProvider:
+    realmId: platform
+    clientId: {{ .Values.agentRuntimeOperatorClient.clientId | quote }}
+    name: Agent runtime operator
+    enabled: {{ not .Values.agentRuntimeOperatorClient.disabled }}
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    oauth2DeviceAuthorizationGrantEnabled: false
+    standardTokenExchangeEnabled: false
+    fullScopeAllowed: false
+    accessTokenLifespan: "300"
+---
+apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
+kind: AudienceProtocolMapper
+metadata:
+  name: agent-runtime-operator-audience
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: agent-runtime-operator
+    name: agent-runtime-operator audience
+    includedCustomAudience: agent-runtime
+    addToAccessToken: true
+    addToIdToken: false
+---
+apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
+kind: HardcodedClaimProtocolMapper
+metadata:
+  name: agent-runtime-operator-suborg
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: agent-runtime-operator
+    name: agent-runtime-operator suborg
+    claimName: kore_suborg
+    claimValue: "factory"
+    claimValueType: String
+    addToAccessToken: true
+    addToIdToken: false
+    addToUserinfo: false
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientDefaultScopes
+metadata:
+  name: agent-runtime-operator-default-scopes
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: agent-runtime-operator
+    defaultScopes:
+      - basic
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientOptionalScopes
+metadata:
+  name: agent-runtime-operator-optional-scopes
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  deletionPolicy: Orphan
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: agent-runtime-operator
+    optionalScopes: []
+{{- end }}
