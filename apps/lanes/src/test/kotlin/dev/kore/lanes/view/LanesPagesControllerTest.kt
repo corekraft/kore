@@ -59,8 +59,26 @@ class LanesPagesControllerTest {
         }
     }
 
+    @Test
+    fun `gives each dot one border colour that no colour fill uses, so a ring shows on every colour`() {
+        catalog.hold("alpha")
+
+        val body = controller.index(signedIn).body as String
+
+        val border = colourOf(declarationsOf(body, ".dot"), "border-color")
+        assertThat(border).`as`("the border colour of .dot").isNotNull()
+        Colour.entries.forEach {
+            val fill = colourOf(declarationsOf(body, ".colour-${it.name.lowercase()}"), "background")
+            assertThat(fill).`as`("the fill of .colour-${it.name.lowercase()}").isNotNull()
+            assertThat(border).`as`("the border colour against the fill of ${it.name.lowercase()}").isNotEqualTo(fill)
+        }
+    }
+
     private fun declarationsOf(body: String, selector: String): String =
         Regex("${Regex.escape(selector)} \\{([^}]*)}").find(body)?.groupValues?.get(1).orEmpty()
+
+    private fun colourOf(declarations: String, property: String): String? =
+        Regex("$property: (#[0-9a-fA-F]+)").find(declarations)?.groupValues?.get(1)
 
     @Test
     fun `draws a request in grilling on the index as a dot in the grilling station, linked to its product`() {
