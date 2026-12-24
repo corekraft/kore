@@ -18,6 +18,13 @@ const BUNDLE = "exec -- cosign sign --yes";
 const LEGACY = `${BUNDLE} --new-bundle-format=false --use-signing-config=false`;
 const API = `ghcr.io/corekraft/kore/api@sha256:${"a".repeat(64)}`;
 const WEB = `ghcr.io/corekraft/kore/web@sha256:${"b".repeat(64)}`;
+const API_TAG = `ghcr.io/corekraft/kore/api:sha256-${"a".repeat(64)}.sig`;
+const WEB_TAG = `ghcr.io/corekraft/kore/web:sha256-${"b".repeat(64)}.sig`;
+const READ = "exec -- crane digest";
+const STAND_IN_MISE = `#!/usr/bin/env bash
+echo "$*" >> "$OUT/calls"
+[[ "$*" != "$REFUSED" ]]
+`;
 
 let dir: string;
 
@@ -40,10 +47,7 @@ async function sign(refusedCall = "none") {
     "utf8",
   );
   const mise = join(dir, "mise");
-  writeFileSync(
-    mise,
-    `#!/usr/bin/env bash\necho "$*" >> "$OUT/calls"\n[[ "$*" != "${refusedCall}" ]]\n`,
-  );
+  writeFileSync(mise, STAND_IN_MISE);
   chmodSync(mise, 0o755);
   const script = join(dir, "step.sh");
   writeFileSync(script, stepScript(workflow, SIGN_STEP));
@@ -53,11 +57,13 @@ async function sign(refusedCall = "none") {
       PATH: `${dir}:${process.env["PATH"] ?? ""}`,
       HOME: dir,
       OUT: dir,
+      REFUSED: refusedCall,
     }),
   });
   const calls = join(dir, "calls");
   return {
     status: result.status,
+    stderr: result.stderr,
     calls: existsSync(calls)
       ? readFileSync(calls, "utf8").split("\n").filter(Boolean)
       : [],
@@ -71,8 +77,24 @@ test("signs each image digest in the bundle form and then in the legacy form", a
   expect(result.calls).toEqual([
     `${BUNDLE} ${API}`,
     `${LEGACY} ${API}`,
+    `${READ} ${API_TAG}`,
     `${BUNDLE} ${WEB}`,
     `${LEGACY} ${WEB}`,
+    `${READ} ${WEB_TAG}`,
+  ]);
+});
+
+test("a refused read of the signature tag stops the sign step before the next image and says why in one line", async () => {
+  const result = await sign(`${READ} ${API_TAG}`);
+
+  expect(result.status).not.toBe(0);
+  expect(result.stderr.split("\n").filter(Boolean)).toEqual([
+    `${API}: this image has no signature in the form that Policy Controller reads, so nothing more is published. Rerun the workflow.`,
+  ]);
+  expect(result.calls).toEqual([
+    `${BUNDLE} ${API}`,
+    `${LEGACY} ${API}`,
+    `${READ} ${API_TAG}`,
   ]);
 });
 
