@@ -23,6 +23,8 @@ class CockpitTextCheck(
     private val onNames: () -> Set<String>,
     private val report: (String) -> Unit = { LOGGER.warn(it) },
 ) {
+    fun isOn(): Boolean = TEXT_CHECK_FLAG in onNames()
+
     fun redactionOf(
         record: String,
         json: JsonNode,
@@ -38,7 +40,7 @@ class CockpitTextCheck(
         json: JsonNode,
     ): List<String> {
         val findings = findingsIn(json, record.substringBefore(' '))
-        if (findings.isEmpty() || TEXT_CHECK_FLAG in onNames()) {
+        if (findings.isEmpty() || isOn()) {
             return findings.map { it.pointer }.distinct()
         }
         val lead = "Stricter text check, report only: ${labelOf(record)}"

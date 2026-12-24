@@ -70,7 +70,7 @@ class LaneRoute(
     fun admit(): RateDecision = rate(LANE_RATE_BUCKET)
 
     fun post(json: JsonNode): IngestResult {
-        val errors = LaneRecordCheck.check(json)
+        val errors = LaneRecordCheck.check(json, textCheck.isOn())
         if (errors.isNotEmpty()) return IngestResult.Invalid(errors)
         val record = "lane ${json.get("name").stringValue()}"
         return textCheck.redactionOf(record, json) ?: handOn(json)

@@ -49,7 +49,9 @@ class CockpitTextCheckTest :
                 }
             }
 
-            it("takes a slash after a letter or a digit, and an address of the organisation") {
+            it(
+                "takes a slash after a letter or a digit, and an allowed address of corekraft/kore"
+            ) {
                 for (text in plainTexts) {
                     val record = post("""{"note":"$text"}""")
 

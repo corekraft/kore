@@ -5,9 +5,12 @@ import java.time.YearMonth
 import tools.jackson.databind.JsonNode
 
 object LaneRecordCheck {
-    fun check(json: JsonNode): List<String> {
+    fun check(
+        json: JsonNode,
+        placesOnly: Boolean = false,
+    ): List<String> {
         if (json.toString().toByteArray(Charsets.UTF_8).size > MAX_BYTES) return listOf("")
-        return Walk().apply { record(json, "", laneFields()) }.pointers.toList()
+        return Walk(placesOnly).apply { record(json, "", laneFields()) }.pointers.toList()
     }
 }
 
@@ -38,7 +41,10 @@ private val outcomeWords = setOf("none", "merged", "sent-back", "failed")
 
 internal typealias Rule = (JsonNode, String) -> Unit
 
-internal class Walk {
+internal class Walk(
+    private val placesOnly: Boolean,
+    private val hidesName: (String) -> Boolean = ::containsRedaction,
+) {
     val pointers = linkedSetOf<String>()
 
     fun record(
@@ -57,7 +63,12 @@ internal class Walk {
         node.properties().forEach { (name, value) ->
             val rule = rules[name]
             if (rule == null) {
-                pointers += "$pointer/<unknown-field>"
+                pointers +=
+                    when {
+                        placesOnly -> "$pointer/<unknown-field>"
+                        hidesName(name) -> pointer
+                        else -> child(pointer, name)
+                    }
             } else {
                 rule(value, child(pointer, name))
             }

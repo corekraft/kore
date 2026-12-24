@@ -256,7 +256,7 @@ class LaneRouteTest :
                         .postLane("Bearer ${laneToken()}", laneText { put("colour", "red") })
 
                 result.response.status shouldBe 422
-                result.response.contentAsString shouldBe """{"pointers":["/<unknown-field>"]}"""
+                result.response.contentAsString shouldBe """{"pointers":["/colour"]}"""
                 recorder.posts.isEmpty() shouldBe true
             }
 
@@ -450,6 +450,15 @@ class LaneRouteTest :
         }
 
         describe("LaneRoute and the stricter text check") {
+            it("gives only the place of an unknown field, with the flag on") {
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val route = LaneRoute(LaneRecorder(), RateGate(), check)
+                val text = laneText { put("colour", "red") }
+                val record = JsonMapper.builder().build().readTree(text)
+
+                route.post(record) shouldBe IngestResult.Invalid(listOf("/<unknown-field>"))
+            }
+
             val body =
                 JsonMapper.builder().build().readTree(laneText { put("now", "read [/invented]") })
 
