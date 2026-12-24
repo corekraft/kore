@@ -278,3 +278,29 @@ describe("reviewCheck trusts the Reviewer App's verdict once the config names it
     });
   });
 });
+
+describe("reviewCheck takes a verdict only from a trusted account while marker-known-authors is on", () => {
+  const TRUST = { owner: "junners" };
+  const typed = (body: string, author: string, type: string) => ({
+    ...review(body, author),
+    type,
+  });
+
+  it("does not pass on a clean verdict from a bot that is named as the owner", () => {
+    const comments = [
+      typed("principles-review: No violations.", "junners", "Bot"),
+    ];
+    expect(reviewCheck(view({ comments }), ["junners"], [HEAD], TRUST)).toEqual(
+      expect.objectContaining({ result: "missing" }),
+    );
+  });
+
+  it("passes on the same clean verdict from the owner's user account", () => {
+    const comments = [
+      typed("principles-review: No violations.", "junners", "User"),
+    ];
+    expect(reviewCheck(view({ comments }), ["junners"], [HEAD], TRUST)).toEqual(
+      { result: "pass" },
+    );
+  });
+});
