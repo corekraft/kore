@@ -47,7 +47,7 @@ test("disabled changes only the Client's enabled, so the names, Orphan and Prune
   );
 });
 
-test("each object orphans on delete and is never pruned by a sync, so a removal from git does not end the client", async () => {
+test("each object keeps the orphan rule and is never pruned by a sync, so a removal from git does not end the client", async () => {
   const rendered = await render("nonprod", enabledNonprod);
   const documents = parseAllDocuments(rendered)
     .map((document) => document.toJS() as Resource | null)
@@ -57,10 +57,10 @@ test("each object orphans on delete and is never pruned by a sync, so a removal 
     );
   assert.equal(documents.length, ownedKinds.length);
   for (const resource of documents) {
-    assert.equal(
-      resource.spec.deletionPolicy,
-      "Orphan",
-      `${resource.kind} must orphan on delete`,
+    assert.deepEqual(
+      resource.spec.managementPolicies,
+      ["Observe", "Create", "Update", "LateInitialize"],
+      `${resource.kind} keeps the orphan rule`,
     );
     assert.equal(
       resource.metadata.annotations?.["argocd.argoproj.io/sync-options"],
