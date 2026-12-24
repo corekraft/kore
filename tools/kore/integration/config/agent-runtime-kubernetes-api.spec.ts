@@ -112,11 +112,15 @@ async function egressOnCluster(addresses: string[], substrate = true) {
   }
 }
 
-test("the pod may reach exactly the addresses and the port of the Kubernetes API of its cluster", async () => {
+async function expectOneMoreRule(found: unknown[], rule: unknown) {
   const before = await egress(false);
+  expect(found).toHaveLength(before.length + 1);
+  expect(found).toEqual(expect.arrayContaining([...before, rule]));
+}
 
-  expect(await egressOnCluster(["192.0.2.10", "2001:db8::10"])).toEqual([
-    ...before,
+test("the pod may reach exactly the addresses and the port of the Kubernetes API of its cluster", async () => {
+  await expectOneMoreRule(
+    await egressOnCluster(["192.0.2.10", "2001:db8::10"]),
     {
       to: [
         { ipBlock: { cidr: "192.0.2.10/32" } },
@@ -124,7 +128,7 @@ test("the pod may reach exactly the addresses and the port of the Kubernetes API
       ],
       ports: [{ protocol: "TCP", port: 6443 }],
     },
-  ]);
+  );
 });
 
 test("a cluster that gives no address of its API stops the install and says what to do", async () => {
@@ -134,7 +138,7 @@ test("a cluster that gives no address of its API stops the install and says what
 });
 
 test("a render with no cluster to read names a placeholder that is no address, so no cluster accepts it", async () => {
-  expect((await egress(true)).at(-1)).toEqual({
+  await expectOneMoreRule(await egress(true), {
     to: [
       {
         ipBlock: {
