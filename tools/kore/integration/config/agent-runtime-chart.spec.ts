@@ -199,7 +199,7 @@ test("the App id and the installation id come from a ConfigMap that the pod can 
   );
 });
 
-test("nonprod names the holding repository and the client of the person, and no other environment does", async () => {
+test("the chart names no holding repository and no client of a person, and the values of nonprod name both", async () => {
   const names = [
     "AGENTRUNTIME_GITHUB_HOLDINGREPOSITORY",
     "AGENTRUNTIME_PERSON_CLIENTID",
