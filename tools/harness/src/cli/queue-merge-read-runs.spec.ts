@@ -43,6 +43,7 @@ vi.mock("../queue/index.js", () => ({
   verdictCarryOn: vi.fn(),
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
+  ignoredVerdictLine: vi.fn(),
   trustOf: vi.fn(() => Promise.resolve(undefined)),
   localFlagOn: vi.fn(),
   authoredOf: vi.fn(async () => ({ reviews: [], comments: [] })),

@@ -172,6 +172,54 @@ describe("readMergeQueue prints the same verdict notice as the earlier review, f
   });
 });
 
+describe("readMergeQueue writes the verdict notice once per command, light or not", () => {
+  it("writes the verdict notice once for a pull request that is not light", async () => {
+    const outside = {
+      author: "someone",
+      type: "User",
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+    };
+    const stderr = vi.fn<(text: string) => void>();
+    vi.mocked(readPr).mockResolvedValue({ ...viewWith(), comments: [outside] });
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+    vi.mocked(isLightPullRequest).mockResolvedValue(false);
+
+    await readMergeQueue(
+      { ...repoRead.context, deps: { ...repoRead.context.deps, stderr } },
+      repoRead.root,
+      repoRead.repo,
+    );
+
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("Left out 1 comment on PR #"),
+    );
+  });
+
+  it("writes the verdict notice once, not twice, for a light pull request", async () => {
+    const outside = {
+      author: "someone",
+      type: "User",
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+    };
+    const stderr = vi.fn<(text: string) => void>();
+    vi.mocked(readPr).mockResolvedValue({ ...viewWith(), comments: [outside] });
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+    vi.mocked(isLightPullRequest).mockResolvedValue(true);
+
+    await readMergeQueue(
+      { ...repoRead.context, deps: { ...repoRead.context.deps, stderr } },
+      repoRead.root,
+      repoRead.repo,
+    );
+
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("Left out 1 comment on PR #"),
+    );
+  });
+});
+
 describe("readMergeQueue: a pull request with no review comment, by its light path", () => {
   async function factsOf() {
     const [pr] = (

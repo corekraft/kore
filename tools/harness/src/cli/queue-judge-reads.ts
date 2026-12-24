@@ -199,9 +199,7 @@ export async function checksOf(
         trust,
       )
     : [view.headSha];
-  const left = light
-    ? ignoredVerdictLine(view.comments, trust, target.pr)
-    : undefined;
+  const left = ignoredVerdictLine(view.comments, trust, target.pr);
   if (left !== undefined) {
     context.deps.stderr(`${left}\n`);
   }
