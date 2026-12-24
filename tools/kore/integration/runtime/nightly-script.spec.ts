@@ -121,6 +121,18 @@ test("the signer suite runs after every other suite but lifecycle, because its k
   ]);
 });
 
+test("the Argo CD registry trust Helm proof is skipped: it needs a throwaway cluster named by KORE_TRUST_PROOF_CONTEXT, which the night never creates", () => {
+  const { status, stderr, calls } = run([
+    "test:live:a",
+    "test:live:argocd-registry-trust",
+  ]);
+  expect(status).toBe(0);
+  expect(calls.filter((call) => call.startsWith("suite"))).toEqual([
+    "suite test:live:a",
+  ]);
+  expect(stderr).toMatch(/^skipped: test:live:argocd-registry-trust$/m);
+});
+
 test("the bare test:live task is not a nightly suite, because it runs the unit suite", () => {
   const { status, calls } = run(["test:live", "test:live:a"]);
   expect(status).toBe(0);
