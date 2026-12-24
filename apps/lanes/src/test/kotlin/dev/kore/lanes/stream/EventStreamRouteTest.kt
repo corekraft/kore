@@ -117,6 +117,17 @@ class EventStreamRouteTest {
     }
 
     @Test
+    fun `sends the data of each event as JSON with its id as text, its kind, product, time and detail`() {
+        val slotFree = store.append(NewEvent("slot-free", "route-data", "2026-12-23T09:00:00Z", mapOf("product" to "route-data")))
+
+        val lines = streamLines("route-data", lastEventId = null, count = 1)
+
+        assertThat(lines).contains(
+            "data:{\"id\":\"${slotFree?.id}\",\"kind\":\"slot-free\",\"product\":\"route-data\",\"at\":\"2026-12-23T09:00:00Z\",\"detail\":{\"product\":\"route-data\"}}",
+        )
+    }
+
+    @Test
     fun `does not send a claim-made event, which the queues contract does not name`() {
         store.append(NewEvent("claim-made", "route-kinds", "2026-12-23T09:00:00Z", mapOf("claim" to "k-1")))
         val slotFree = store.append(NewEvent("slot-free", "route-kinds", "2026-12-23T09:00:01Z", mapOf("product" to "route-kinds")))
