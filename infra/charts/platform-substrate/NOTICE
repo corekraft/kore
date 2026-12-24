@@ -108,69 +108,12 @@ template. A change ends the sandbox. Its holder must sign in again, and the work
 steps below, to free the disk and to rebuild, make such changes. So first tell the holder of each
 such sandbox.
 
-A delete by a person or a session has these rules.
-
-No source shows whether a sandbox holds work, so a missing sign-in mark does not show that a
-sandbox is free. Each agent sandbox counts as one with work until its holder confirms in writing
-that it has none.
-
-Work is one of these three things:
-
-- a ticket that runs
-- a result that the relay has not yet taken and stored outside the sandbox
-- a file that the holder still needs
-
-These rules say who the holder is and what the confirmation is:
-
-- The record names the holder: the person or the session for whom somebody started the sandbox.
-  Nobody confirms for another holder. A sandbox also counts as one with work when its record
-  names no holder, its holder no longer exists or no answer comes.
-- The confirmation names the exact sandbox and the time. It says that the sandbox holds none of
-  the three things.
-- A holder that is a session looks at the three things before it writes. "Probably empty" is no
-  confirmation.
-- The confirmation counts only for the state at its time. A sandbox that somebody used after that
-  time needs a new one.
-- A sandbox with a sign-in mark always needs the owner's yes, also when its holder says that it
-  has no work. A record or a mark that you cannot read counts as a sign-in mark.
-
-A sandbox with a sign-in or work, or in doubt, goes only after the owner's yes that names that
-sandbox, through owner-main. A yes for a group or for "all old ones" is no yes. That yes stands
-before a worker pool goes to 0 or away.
-
-First write a request in a ticket. It gives each such sandbox by its id, with its holder and what
-is in it, and the time of the list. It gives no private content, because the repository is public.
-
-Owner-main records each yes as a comment on the ticket of the request, before the delete. The
-comment gives the owner's yes in the owner's words, the sandbox id and the time of the yes. It
-gives no name, no mail address and nothing of what is in the sandbox. Without this comment there
-is no yes, and a comment of another session is none.
-
-An end by the service is different. It asks nobody, and the rules for a delete do not stop it.
-With the settings on `main`, the service ends a sandbox in these cases:
-
-- It is idle too long: 2 hours without the sign-in mark, 24 hours with it.
-- It reaches its last end: 24 hours after its start without the mark, 168 hours with it.
-- It has the mark and has no sign-in 24 hours after its start.
-- It is lost. Or it has the mark, and it crashed or Substrate suspended it.
-
-`main` has no archive adapter. So at an end by time, the service deletes a marked sandbox with no
-archive. Its work is lost. A sandbox without the mark stays. The service deletes a lost sandbox
-at once, with no archive. It does the same with a marked one that crashed or that Substrate
-suspended.
-
-The idle end of a marked sandbox comes after 24 hours with no work. The record "The Claude
-sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an
-agent sandbox" says what counts as work. If nothing that counts happens, the sandbox ends 24
-hours after its start.
-
-Nobody uses an end by the service to get round the rules for a delete. You can wait for the time
-end of a sandbox with work only if its holder knows the end time. The holder must also have the
-result outside the sandbox, or give it up in writing.
-
-As a step of this procedure, you can wait for the time end of a sandbox with a sign-in or work,
-or in doubt, only after the owner's yes that names that sandbox, through owner-main. The service
-itself ends a sandbox at its time and asks nobody.
+Before you delete an agent sandbox or its state, scale a worker pool to 0 or remove one, do the
+list-and-delete step of the record "Kore installs Agent Substrate from unchanged copies of its
+upstream files", in
+docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
+It says what work is, what the holder confirms, when the owner's yes is necessary and when the
+service ends a sandbox by itself. Without that step, delete nothing and scale no worker pool to 0.
 
 To free the space of /var/lib/ate by hand. That folder gets a second disk of its own on each
 node, and the kubelet does not count that disk for disk pressure. With that disk, do these steps
@@ -178,6 +121,9 @@ when a sandbox gets "No space left on device", and leave out step 5. Without tha
 when the kubelet refuses atelet under disk pressure. With it, these steps do not end that disk
 pressure. No run tested these steps yet. <context> is the kubeContext of the environment. <host>
 is the SSH name of its node.
+
+Before step 2, do the list-and-delete step of the record "Kore installs Agent Substrate from
+unchanged copies of its upstream files".
 
 1. Save the replica counts. This keeps the file of a run that stopped, whose pools are at 0 now:
     test -s pools-<context>.txt || kubectl --context <context> -n agent-sandbox-workers get workerpool > pools-<context>.txt
@@ -212,10 +158,8 @@ changes no image and opens no writes. Its check of the pull request and its cond
 writes do not apply. That step turns the sandbox API off, makes the list of the sandboxes, ends
 each one and looks again.
 
-The rules above for work, for the holder's confirmation and for the sign-in mark apply here.
-Delete a sandbox with a sign-in or work, or in doubt, only after the owner's yes that names that
-sandbox, through owner-main. Record each yes as above. That yes stands before you delete a
-WorkerPool, because atelet then removes actor state.
+The rules of the list-and-delete step of the record apply here. Delete a sandbox with a sign-in
+or work, or in doubt, only after the owner's yes that names that sandbox, through owner-main.
 
 Go on only when no source of the list shows a sandbox, and both directories of that step are empty
 on each node. Nobody removes a name in those directories by hand. If a name stays, stop and ask

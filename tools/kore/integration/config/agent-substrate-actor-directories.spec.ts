@@ -59,6 +59,8 @@ const listStep = () => part(record, "A change of the sandbox image has these ste
 const rebuild = () => part(record, "No command lists the atespaces before step 4", "2. In `infra/environments/<environment>/values/platform-substrate.yaml`");
 const removal = () => part(notice, "To remove the component, do these steps", "If a command fails or a check is not true, stop at that step. The deletion of the pools");
 const warning = () => part(notice, "While ", "To free the space of /var/lib/ate");
+const freeSpace = () => part(notice, "To free the space of /var/lib/ate", "To rebuild after");
+const recordTitle = "Kore installs Agent Substrate from unchanged copies of its upstream files";
 
 test("the list step counts the names in the directories before the delete, and matches none", async () => {
   const step = await listStep();
@@ -98,8 +100,6 @@ test("a sandbox with a sign-in or with work goes only after the owner's yes, in 
 test("that yes stands before the first step that can remove actor state, the worker pools included", async () => {
   expect(await listStep()).toContain("It stands before the first command that can remove actor state, also before a worker pool goes.");
   expect(await rebuild()).toContain("That yes stands before you delete a worker pool in step 1");
-  expect(await removal()).toContain("That yes stands before you delete a WorkerPool");
-  expect(await warning()).toContain("That yes stands before a worker pool goes to 0 or away.");
 });
 
 test("a sandbox with work is guarded like one with a sign-in, a throwaway local cluster included", async () => {
@@ -127,12 +127,10 @@ test("the template record names the same consenter for that list", async () => {
 });
 
 test("no source shows work, so a sandbox is free only after its holder confirms it in writing", async () => {
-  const [step, chart] = [await listStep(), await warning()];
+  const step = await listStep();
 
   expect(withWork.filter((sentence) => !step.includes(sentence))).toEqual([]);
-  expect(withWork.filter((sentence) => !chart.includes(sentence))).toEqual([]);
   expect(await rebuild()).toContain("The rules of that step for work, for the holder's confirmation and for the sign-in mark apply here, too.");
-  expect(await removal()).toContain("The rules above for work, for the holder's confirmation and for the sign-in mark apply here.");
 });
 
 test("the chart NOTICE calls the user of a sandbox its holder, and never its owner", async () => {
@@ -144,20 +142,20 @@ test("the chart NOTICE calls the user of a sandbox its holder, and never its own
 });
 
 test("an end by the service is told apart from a delete, with what is lost, and is no way round the yes", async () => {
-  for (const text of [await listStep(), await warning()]) {
-    expect(text.indexOf("A delete by a person or a session has these rules.")).toBeGreaterThanOrEqual(0);
-    expect(serviceEnds.filter((sentence) => !text.includes(sentence))).toEqual([]);
-    expect(text).not.toContain("Or wait until the service ends each sandbox");
-  }
+  const step = await listStep();
+
+  expect(step).toContain("A delete by a person or a session has these rules.");
+  expect(serviceEnds.filter((sentence) => !step.includes(sentence))).toEqual([]);
+  expect(step).not.toContain("Or wait until the service ends each sandbox");
 });
 
 test("a person or a session waits for the time end of a sandbox with work only after the owner's yes", async () => {
-  for (const text of [await listStep(), await warning()]) {
-    expect(text).toContain(
-      "As a step of this procedure, you can wait for the time end of a sandbox with a sign-in or work, or in doubt, only after the owner's yes that names that sandbox, through owner-main.",
-    );
-    expect(text).toContain("The service itself ends a sandbox at its time and asks nobody.");
-  }
+  const step = await listStep();
+
+  expect(step).toContain(
+    "As a step of this procedure, you can wait for the time end of a sandbox with a sign-in or work, or in doubt, only after the owner's yes that names that sandbox, through owner-main.",
+  );
+  expect(step).toContain("The service itself ends a sandbox at its time and asks nobody.");
 });
 
 test("the image change has one consenter for a sandbox with a sign-in, work or doubt", async () => {
@@ -189,9 +187,7 @@ test("a yes exists only as a comment that owner-main writes on the ticket, with 
     "Owner-main records each yes as a comment on the ticket of the request, before the delete. The comment gives the owner's yes in the owner's words, the sandbox id and the time of the yes. It gives no name, no mail address and nothing of what is in the sandbox. Without this comment there is no yes, and a comment of another session is none.";
 
   expect(await listStep()).toContain(recordOfTheYes);
-  expect(await warning()).toContain(recordOfTheYes);
   expect(await rebuild()).toContain("Record each yes as that step says.");
-  expect(await removal()).toContain("Record each yes as above.");
 });
 
 test("the list of principles names the stricter exception beside the money limit", async () => {
@@ -203,9 +199,6 @@ test("the list of principles names the stricter exception beside the money limit
 test("the yes has a request in a ticket to stand on, with no private content", async () => {
   const noPrivateContent = "It gives no private content, because the repository is public.";
 
-  expect(await warning()).toContain(
-    `First write a request in a ticket. It gives each such sandbox by its id, with its holder and what is in it, and the time of the list. ${noPrivateContent} Owner-main records each yes`,
-  );
   expect(await listStep()).toContain("Then write a request with the list in a ticket.");
   expect(await listStep()).toContain(`It gives the time of the list. ${noPrivateContent}`);
 });
@@ -213,14 +206,13 @@ test("the yes has a request in a ticket to stand on, with no private content", a
 test("the idle end of a marked sandbox is 24 hours with no work, as its record counts work", async () => {
   const title =
     "The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox";
-  const paragraph = (name: string) =>
-    `The idle end of a marked sandbox comes after 24 hours with no work. The record ${name} says what counts as work. If nothing that counts happens, the sandbox ends 24 hours after its start.`;
   const link = `[${title}](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)`;
-  const [step, chart] = [await listStep(), await warning()];
+  const step = await listStep();
 
-  expect(step).toContain(paragraph(link));
-  expect(chart).toContain(paragraph(`"${title}"`));
-  expect(`${step} ${chart}`).not.toMatch(/8519|ticket given/);
+  expect(step).toContain(
+    `The idle end of a marked sandbox comes after 24 hours with no work. The record ${link} says what counts as work. If nothing that counts happens, the sandbox ends 24 hours after its start.`,
+  );
+  expect(step).not.toMatch(/8519|ticket given/);
 });
 
 test("no sentence asks a sandbox to push, because no sandbox can", async () => {
@@ -236,4 +228,28 @@ test("no sentence asks a sandbox to push, because no sandbox can", async () => {
 
 test("the removal leaves no name in a directory for a person to delete", async () => {
   expect(await removal()).toContain("Nobody removes a name in those directories by hand.");
+});
+
+test("the chart NOTICE points to the list-and-delete step before any delete or worker pool change", async () => {
+  expect(await warning()).toContain(
+    `Before you delete an agent sandbox or its state, scale a worker pool to 0 or remove one, do the list-and-delete step of the record "${recordTitle}", in ${record}. It says what work is, what the holder confirms, when the owner's yes is necessary and when the service ends a sandbox by itself. Without that step, delete nothing and scale no worker pool to 0.`,
+  );
+});
+
+test("the chart NOTICE copies no delete rule, so the rules live in one place", async () => {
+  const chart = await part(notice, "While ", "A second run can follow");
+
+  expect([...withWork, ...serviceEnds].filter((sentence) => chart.includes(sentence))).toEqual([]);
+  expect(chart).not.toMatch(/rules above|yes as above|Owner-main records each yes|request in a ticket/);
+});
+
+test("the steps to free the disk and to remove the component each name the step of the record", async () => {
+  expect(await freeSpace()).toContain(`Before step 2, do the list-and-delete step of the record "${recordTitle}".`);
+  expect(await removal()).toContain("The rules of the list-and-delete step of the record apply here.");
+});
+
+test("the safety principles name the stricter exception beside the money limit", async () => {
+  expect(await part("docs/principles/safety/README.md", "[Agents have full autonomy, except for money]", "[Data outlives its workload]")).toContain(
+    "An agent asks the owner, who pays, before an action that adds cost. One recorded exception is stricter: the delete of an agent sandbox with a sign-in or work, or in doubt, also needs the owner's yes.",
+  );
 });
