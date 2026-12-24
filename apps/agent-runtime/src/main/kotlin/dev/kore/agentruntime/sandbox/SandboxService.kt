@@ -294,10 +294,10 @@ class SandboxService(
         return SandboxSize(name, shape.vcpu, shape.memoryGiB)
     }
 
-    fun get(id: String, requireVisible: (SandboxView) -> Unit = {}): SandboxView {
-        val record = find(id)
+    fun get(id: String, person: Boolean = false, requireVisible: (SandboxView) -> Unit = {}): SandboxView {
+        val record = find(id, person)
         requireVisible(view(record))
-        if (record.endedBy == SandboxEnd.EXPIRY && record.state in ENDING) throw SandboxExpired()
+        if (record.endedBy == SandboxEnd.EXPIRY && record.state in ENDING) throw SandboxExpired(person)
         return view(record)
     }
 
@@ -363,10 +363,10 @@ class SandboxService(
 
     fun openPersonTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
         locked(sandboxLocks, id) {
-            refuseFaulted(id)
-            val record = find(id)
+            refuseFaulted(id, person = true)
+            val record = find(id, person = true)
             if (!view(record).signIn) throw NotMarkedForAPerson(id)
-            val actions = held(record) { SandboxActionUnavailable(NO_TERMINALS) }
+            val actions = held(record, person = true) { SandboxActionUnavailable(NO_TERMINALS) }
             persons.open(id) {
                 countAsWork(id)
                 actions.terminal(id, name, key, rows, cols, person = true)
@@ -421,14 +421,15 @@ class SandboxService(
 
     private fun acting(id: String, unavailable: () -> SandboxActionUnavailable): SandboxActions {
         val record = find(id)
-        return held(record, unavailable).also { requireUnmarked(view(record)) }
+        return held(record, unavailable = unavailable).also { requireUnmarked(view(record)) }
     }
 
     private fun held(
         record: SandboxRecord,
+        person: Boolean = false,
         unavailable: () -> SandboxActionUnavailable = { SandboxActionUnavailable() },
     ): SandboxActions {
-        if (record.state != SandboxState.HELD) throw SandboxNotHeld(record.spec.id, record.state)
+        if (record.state != SandboxState.HELD) throw SandboxNotHeld(record.spec.id, record.state, person)
         return cluster as? SandboxActions ?: throw unavailable()
     }
 
@@ -549,30 +550,37 @@ class SandboxService(
         log.error("ALARM: the marked agent sandbox {} is not deleted. The next sweep tries again. {}", id, remedy)
     }
 
-    private fun refuseFaulted(id: String) {
+    private fun refuseFaulted(id: String, person: Boolean = false) {
         val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return
+        val afterTheSweep = "The service deletes it at the next sweep" + if (person) {
+            ". The agent client that holds it $NEW_MARKED_SANDBOX"
+        } else {
+            "; then start a new one with a new key."
+        }
         if (id in history.pendingEnds()) {
             throw SandboxActionUnavailable(
-                "blocked: the end of the agent sandbox $id has started, so it runs nothing. The service deletes " +
-                    "it at the next sweep; then start a new one with a new key.",
+                "blocked: the end of the agent sandbox $id has started, so it runs nothing. $afterTheSweep",
             )
         }
         val faulted = cluster.fault(id) != null
         if (record.unfinished) {
+            val notFinished = "blocked: the start of the agent sandbox $id did not finish"
+            val sendAgain = if (person) {
+                "The agent client that holds it sends the start again with its Idempotency-Key. Then attach again."
+            } else {
+                "Send the start again with its Idempotency-Key, or stop it."
+            }
             throw SandboxActionUnavailable(
                 if (faulted) {
-                    "blocked: the start of the agent sandbox $id did not finish and it does not run, so it runs " +
-                        "nothing. The service deletes it at the next sweep; then start a new one with a new key."
+                    "$notFinished and it does not run, so it runs nothing. $afterTheSweep"
                 } else {
-                    "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the " +
-                        "start again with its Idempotency-Key, or stop it."
+                    "$notFinished, so it runs nothing. $sendAgain"
                 },
             )
         }
         if (faulted) {
             throw SandboxActionUnavailable(
-                "blocked: the agent sandbox $id crashed or was suspended, so it runs nothing. The service deletes " +
-                    "it at the next sweep; then start a new one with a new key.",
+                "blocked: the agent sandbox $id crashed or was suspended, so it runs nothing. $afterTheSweep",
             )
         }
     }
@@ -845,9 +853,9 @@ class SandboxService(
     private fun <T> locked(locks: ConcurrentHashMap<String, ReentrantLock>, key: String, block: () -> T): T =
         locks.computeIfAbsent(key) { ReentrantLock() }.withLock(block)
 
-    private fun find(id: String): SandboxRecord = cluster.find(id)?.let { merged(it) }
+    private fun find(id: String, person: Boolean = false): SandboxRecord = cluster.find(id)?.let { merged(it) }
         ?: kept[id]?.takeIf { it.state == SandboxState.GONE }
-        ?: throw SandboxNotFound(id)
+        ?: throw SandboxNotFound(id, person)
 
     private fun merged(live: SandboxRecord): SandboxRecord = kept[live.spec.id]?.let { over(live, it) } ?: live
 

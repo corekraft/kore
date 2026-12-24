@@ -57,9 +57,17 @@ class RequestKeyHidden : RuntimeException(
 private const val NOT_DONE = "The sandbox cluster did not do the call"
 private const val ASK_OWNER = "ask the owner of agent-runtime; the service log names the cause."
 private const val SEND_AGAIN = "$NOT_DONE. Send the call again. If it fails again, $ASK_OWNER"
-private const val DO_NOT_SEND_AGAIN = "$NOT_DONE, and the same call gets the same answer. " +
-    "Ask the owner of agent-runtime; the service log names the cause. " +
-    "If the list of agent sandboxes shows one that you do not want, stop it."
+private const val SAME_ANSWER = "$NOT_DONE, and the same call gets the same answer. " +
+    "Ask the owner of agent-runtime; the service log names the cause."
+private const val DO_NOT_SEND_AGAIN = "$SAME_ANSWER If the list of agent sandboxes shows one that you do not want, " +
+    "stop it."
+
+private const val OF_THE_PERSON = "dev.kore.agentruntime.api.ofThePerson"
+
+internal fun HttpServletRequest.nameThePerson() = setAttribute(OF_THE_PERSON, true)
+
+private fun request(): HttpServletRequest? =
+    (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request
 
 private const val MAY_HAVE_RUN = "The sandbox cluster did not confirm the command, and it may have run. " +
     "Look at its effect before you send it again; the service log names the cause."
@@ -102,6 +110,7 @@ class ApiErrors {
             left != null -> "$NOT_DONE, and it did not confirm that it removed the agent sandbox $left. " +
                 "Stop the agent sandbox $left, then $ASK_OWNER"
             error.retry -> SEND_AGAIN
+            request()?.getAttribute(OF_THE_PERSON) != null -> SAME_ANSWER
             else -> DO_NOT_SEND_AGAIN
         }
         val detail = if (left == null) emptyMap() else mapOf("id" to left)
@@ -217,7 +226,7 @@ class ApiErrors {
         detail: Map<String, Any?>,
         retry: Boolean = false,
     ): ResponseEntity<ApiError> {
-        (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request?.nameRefusal(code)
+        request()?.nameRefusal(code)
         return ResponseEntity.status(status).body(ApiError(code, error.message, retry, detail))
     }
 }

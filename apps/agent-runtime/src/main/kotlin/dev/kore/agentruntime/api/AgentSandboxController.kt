@@ -116,7 +116,7 @@ class AgentSandboxController(
 
     @GetMapping("/{id}")
     fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView =
-        if (callers.isPerson(request)) marked(id) else seen(id, request)
+        if (isThePerson(request)) marked(id) else seen(id, request)
 
     @DeleteMapping("/{id}")
     fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
@@ -161,9 +161,9 @@ class AgentSandboxController(
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
-        val person = callers.isPerson(request)
+        val person = isThePerson(request)
         if (!person) requireHolder(id, request)
-        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person)
         val socketKey = requireWebSocket(request, key)
         if (!TERMINAL_NAME.matches(name)) {
             throw FieldInvalid(
@@ -262,9 +262,12 @@ class AgentSandboxController(
     private fun seen(id: String, request: HttpServletRequest): SandboxView =
         visible(id, callers.resolve(request))
 
+    private fun isThePerson(request: HttpServletRequest): Boolean =
+        callers.isPerson(request).also { if (it) request.nameThePerson() }
+
     private fun marked(id: String): SandboxView {
-        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
-        return service.get(id) {}.also { if (!it.signIn) throw NotMarkedForAPerson(id) }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        return service.get(id, person = true).also { if (!it.signIn) throw NotMarkedForAPerson(id) }
     }
 
     private fun visible(id: String, caller: Caller): SandboxView {

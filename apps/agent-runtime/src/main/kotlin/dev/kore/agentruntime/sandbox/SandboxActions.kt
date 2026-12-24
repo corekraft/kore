@@ -93,10 +93,17 @@ class TerminalsFull(val limit: Int, person: Boolean = false) : RuntimeException(
     },
 )
 
-class SandboxNotHeld(val id: String, state: SandboxState) : RuntimeException(
-    if (state == SandboxState.ARCHIVING) {
-        "blocked: the agent sandbox $id is not stopped yet, because its archive is not confirmed; send the stop again"
-    } else {
-        "blocked: the agent sandbox $id is not held by a caller any more; start a new one"
+internal const val NEW_MARKED_SANDBOX = "starts a new marked agent sandbox. Then attach to the new one with its id."
+
+private const val NOT_STOPPED = "is not stopped yet, because its archive is not confirmed"
+private const val NOT_HELD = "is not held by a caller any more"
+
+class SandboxNotHeld(val id: String, state: SandboxState, person: Boolean = false) : RuntimeException(
+    "blocked: the agent sandbox $id " + when {
+        state == SandboxState.ARCHIVING && person ->
+            "$NOT_STOPPED. The agent client that held it sends the stop again, then $NEW_MARKED_SANDBOX"
+        state == SandboxState.ARCHIVING -> "$NOT_STOPPED; send the stop again"
+        person -> "$NOT_HELD. The agent client that held it $NEW_MARKED_SANDBOX"
+        else -> "$NOT_HELD; start a new one"
     },
 )
