@@ -1,0 +1,29 @@
+---
+status: accepted
+summary: The portability check skips YAML comments only in upstream copies of platform charts, and a projected token audience is lower-case words joined by hyphens.
+date: 2026-12-24
+last-verified: 2026-12-24
+---
+
+# ADR 0407: Upstream YAML comments are skipped and audiences are named by format
+
+Source: [`infra/plans/2-implementation.md` § Step 14](../../../../infra/plans/2-implementation.md#step-14-portability-and-resilience-validation)
+
+Refines: [Render for portability and redact rendered output](0021-render-redaction-and-portability-rendering.md)
+
+## Context
+
+The portability check scans each platform chart for provider names, such as k3s, GKE and local-path. Some platform charts hold an upstream copy of a vendored manifest under `upstream/`. The copy stays unchanged, so its comments cannot be edited to drop a provider name. A comment renders nothing, so it cannot reach a cluster.
+
+The golden-path workload chart refused a projected token audience with a list of two Kubernetes values. That list named a vendor in the template, and it missed other bad values.
+
+## Decision
+
+1. A projected token audience is lower-case words that one or more hyphens join. The chart refuses every other value and names the example in its message. The template names no vendor, and the refusal is no weaker than before.
+2. The portability check skips a YAML comment line only in a `.yaml` or `.yml` file below `infra/charts/*/upstream/`. It parses each such file and scans the YAML it writes back without comments. A file that does not parse is scanned whole. Every other file, and every other line, stays under the full refusal.
+
+## Consequences
+
+- An upstream copy stays unchanged when its comments name a provider.
+- A provider name in a value or in a block text of an upstream file is still refused. A comment in a template of a Kore chart is still refused.
+- An audience with no hyphen, such as `registration`, is refused.
