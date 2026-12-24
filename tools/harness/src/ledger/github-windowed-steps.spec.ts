@@ -60,6 +60,7 @@ const read = (
       runner: fakeRunner(),
       clock: fakeClock(NOW),
       repo: REPO,
+      keep: (rows) => rows,
       owner: "junners",
       ...(since === undefined ? {} : { since }),
     },
@@ -116,7 +117,7 @@ describe("readWindowed: a long window caught up a day at a time (#2517)", () => 
       "2026-02-12T00:00:00Z",
       "2026-02-13T00:00:00Z",
     ]);
-    expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
+    expect(vi.mocked(fromActions).mock.calls[0]?.[4]).toBe(
       "2026-02-09T00:00:00Z",
     );
   });
@@ -164,13 +165,15 @@ describe("readWindowed: the owner's actions across a catch-up (#2517)", () => {
       throw new Error(first);
     }
     backlog([9, 10, 11, 12, 13, 14], 3);
-    vi.mocked(fromActions).mockImplementation(async (_r, _repo, _o, since) => ({
-      events:
-        Date.parse(since ?? "") <= Date.parse(comment.occurredAt)
-          ? [comment]
-          : [],
-      warnings: [],
-    }));
+    vi.mocked(fromActions).mockImplementation(
+      async (_r, _repo, _o, _keep, since) => ({
+        events:
+          Date.parse(since ?? "") <= Date.parse(comment.occurredAt)
+            ? [comment]
+            : [],
+        warnings: [],
+      }),
+    );
     const second = await read(
       first.through,
       undefined,
@@ -182,7 +185,7 @@ describe("readWindowed: the owner's actions across a catch-up (#2517)", () => {
     }
 
     expect(first.events).not.toContainEqual(comment);
-    expect(vi.mocked(fromActions).mock.calls.at(-1)?.[3]).toBe(
+    expect(vi.mocked(fromActions).mock.calls.at(-1)?.[4]).toBe(
       "2026-02-09T00:00:00Z",
     );
     expect(second.events).toContainEqual(comment);

@@ -2,7 +2,7 @@ import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { PollBudget } from "./github-gh.js";
 import { decisionIssues, fromOverturns } from "./github-overturns.js";
 import type { GithubPollResult } from "./github-poll.js";
-import { readWindowed } from "./github-windowed.js";
+import { readWindowed, type WindowedDeps } from "./github-windowed.js";
 import type { Ledger } from "./ledger.js";
 import { pollIndexOf, readPollCursor, writePollCursor } from "./poll-state.js";
 import { acquire } from "./poll-lock.js";
@@ -14,6 +14,7 @@ interface SignalsDeps {
   fs: FileSystem;
   repo: string;
   owner: string;
+  keep: WindowedDeps["keep"];
   since?: string;
   budget?: PollBudget;
 }
@@ -36,6 +37,19 @@ export async function pollSignals(
   }
 }
 
+function overturnsOf(deps: SignalsDeps, issues: number[], after?: number) {
+  return fromOverturns(
+    {
+      runner: deps.budget?.runner("overturns") ?? deps.runner,
+      repo: deps.repo,
+      owner: deps.owner,
+      keep: deps.keep,
+    },
+    issues,
+    after,
+  );
+}
+
 async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
   const index = await pollIndexOf(deps.ledger, deps.fs, deps.clock);
   const cursor = await readPollCursor(deps.fs, deps.ledger.path);
@@ -46,6 +60,7 @@ async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
       clock: deps.clock,
       repo: deps.repo,
       owner: deps.owner,
+      keep: deps.keep,
       ...(deps.since === undefined ? {} : { since: deps.since }),
     },
     index.latestGithub,
@@ -55,10 +70,8 @@ async function poll(deps: SignalsDeps): Promise<GithubPollResult> {
       ...(cursor.actions === undefined ? {} : { actions: cursor.actions }),
     },
   );
-  const overturns = await fromOverturns(
-    deps.budget?.runner("overturns") ?? deps.runner,
-    deps.repo,
-    deps.owner,
+  const overturns = await overturnsOf(
+    deps,
     decisionIssues(index.decided),
     cursor.overturns,
   );

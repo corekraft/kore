@@ -86,6 +86,7 @@ function setup(
       clock,
       fs,
       repo: REPO,
+      keep: (rows) => rows,
       owner: OWNER,
       ...(budget === undefined ? {} : { budget }),
     });
@@ -115,9 +116,7 @@ describe("pollSignals: the owner's replies to advisor decisions", () => {
 
     expect(decisionIssues).toHaveBeenCalledWith([{ number: DECISION.number }]);
     expect(fromOverturns).toHaveBeenCalledWith(
-      runner,
-      REPO,
-      OWNER,
+      { runner, repo: REPO, owner: OWNER, keep: expect.any(Function) },
       [862],
       undefined,
     );
@@ -181,9 +180,7 @@ describe("pollSignals: the decisions a default closed name their issues (#2265)"
 
     expect(decisionIssues).toHaveBeenCalledWith([{ number: CLOSED.number }]);
     expect(fromOverturns).toHaveBeenCalledWith(
-      runner,
-      REPO,
-      OWNER,
+      { runner, repo: REPO, owner: OWNER, keep: expect.any(Function) },
       [863],
       undefined,
     );
@@ -222,9 +219,12 @@ describe("pollSignals: the overturns pass under its share of the budget (#2517)"
       "/repo/.kore/state/ledger.jsonl",
     );
     expect(fromOverturns).toHaveBeenCalledWith(
-      runners.get("overturns"),
-      REPO,
-      OWNER,
+      {
+        runner: runners.get("overturns"),
+        repo: REPO,
+        owner: OWNER,
+        keep: expect.any(Function),
+      },
       [862],
       40,
     );

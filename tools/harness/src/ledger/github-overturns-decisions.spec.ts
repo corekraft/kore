@@ -1,3 +1,4 @@
+import { KEEP } from "./github-owner-actions-support.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { json, pages, type Raw } from "./github-gh.js";
@@ -81,7 +82,10 @@ describe("fromOverturns: the decision.overturned events of a decision the defaul
     vi.mocked(defaultedAt).mockReturnValue(DEFAULTED_AT);
     vi.mocked(decisionOverturnEvents).mockReturnValue([OVERTURN]);
 
-    const events = await fromOverturns({} as Runner, REPO, OWNER, [ISSUE]);
+    const events = await fromOverturns(
+      { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
+      [ISSUE],
+    );
 
     expect(pages).toHaveBeenCalledWith(
       {},
@@ -100,7 +104,10 @@ describe("fromOverturns: the decision.overturned events of a decision the defaul
     vi.mocked(pages).mockResolvedValue(COMMENTS);
     vi.mocked(defaultedAt).mockReturnValue(undefined);
 
-    const events = await fromOverturns({} as Runner, REPO, OWNER, [ISSUE]);
+    const events = await fromOverturns(
+      { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
+      [ISSUE],
+    );
 
     expect(pages).toHaveBeenCalledTimes(1);
     expect(json).not.toHaveBeenCalled();
@@ -113,7 +120,10 @@ describe("fromOverturns: the decision.overturned events of a decision the defaul
     vi.mocked(defaultedAt).mockReturnValue(DEFAULTED_AT);
     vi.mocked(json).mockResolvedValue("gh api graphql failed: boom");
 
-    const events = await fromOverturns({} as Runner, REPO, OWNER, [ISSUE]);
+    const events = await fromOverturns(
+      { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
+      [ISSUE],
+    );
 
     expect(events).toBe("gh api graphql failed: boom");
   });

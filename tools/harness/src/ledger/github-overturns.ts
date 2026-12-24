@@ -5,7 +5,11 @@ import {
   decisionOverturnEvents,
   defaultedAt,
 } from "./github-decision-overturns.js";
-import { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
+import {
+  APPROVED_MARKER,
+  REFUSED_MARKER,
+  type CommentFilter,
+} from "./github-owner-actions.js";
 import { BudgetSpent } from "./github-rate.js";
 import { verdictEvents } from "./github-verdicts.js";
 import type { EventInput } from "./schema.js";
@@ -159,12 +163,17 @@ async function recordsOf(
   repo: string,
   owner: string,
   issue: number,
+  keep: CommentFilter,
 ): Promise<EventInput[] | string> {
-  const comments = await pages(
+  const listed = await pages(
     runner,
     `api issues/${issue}/comments`,
     `repos/${repo}/issues/${issue}/comments`,
   );
+  if (typeof listed === "string") {
+    return listed;
+  }
+  const comments = keep(listed, `the comments on issue #${issue}`);
   if (typeof comments === "string") {
     return comments;
   }
@@ -182,20 +191,26 @@ async function recordsOf(
   ];
 }
 
+export interface OverturnDeps {
+  runner: Runner;
+  repo: string;
+  owner: string;
+  keep: CommentFilter;
+}
+
 export async function fromOverturns(
-  runner: Runner,
-  repo: string,
-  owner: string,
+  deps: OverturnDeps,
   issues: number[],
   after?: number,
 ): Promise<OverturnLap | string> {
+  const { runner, repo, owner, keep } = deps;
   const lap = lapOf(issues, after);
   const out: EventInput[] = [];
   let resume = after;
   for (const [done, issue] of lap.entries()) {
     let found: EventInput[] | string;
     try {
-      found = await recordsOf(runner, repo, owner, issue);
+      found = await recordsOf(runner, repo, owner, issue, keep);
     } catch (error) {
       if (!(error instanceof BudgetSpent)) {
         throw error;

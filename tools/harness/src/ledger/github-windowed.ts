@@ -1,6 +1,6 @@
 import type { Clock, Runner } from "../runtime/index.js";
 import { DAY_MS } from "./github-gh.js";
-import { fromActions } from "./github-owner-actions.js";
+import { fromActions, type CommentFilter } from "./github-owner-actions.js";
 import { BudgetSpent } from "./github-rate.js";
 import { fromStretch } from "./github-runs.js";
 import type { PollCursor } from "./poll-cursor.js";
@@ -60,12 +60,13 @@ async function ownerActions(
   runner: Runner,
   repo: string,
   owner: string,
+  keep: CommentFilter,
   since: string | undefined,
 ): Promise<
   { events: EventInput[]; warnings: string[]; from?: string } | string
 > {
   try {
-    return await fromActions(runner, repo, owner, since);
+    return await fromActions(runner, repo, owner, keep, since);
   } catch (error) {
     if (!(error instanceof BudgetSpent)) {
       throw error;
@@ -109,6 +110,7 @@ export interface WindowedDeps {
   clock: Clock;
   repo: string;
   owner: string;
+  keep: CommentFilter;
   since?: string;
 }
 
@@ -143,6 +145,7 @@ export async function readWindowed(
     deps.runner,
     deps.repo,
     deps.owner,
+    deps.keep,
     earliest(since, resume.actions),
   );
   if (typeof window === "string") {

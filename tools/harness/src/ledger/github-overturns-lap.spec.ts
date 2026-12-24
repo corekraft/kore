@@ -1,3 +1,4 @@
+import { KEEP } from "./github-owner-actions-support.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { pages } from "./github-gh.js";
@@ -74,7 +75,10 @@ describe("fromOverturns: one lap of the decided issues (#2517)", () => {
     answering();
 
     expect(
-      await fromOverturns({} as Runner, REPO, OWNER, [862, 7, 40]),
+      await fromOverturns(
+        { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
+        [862, 7, 40],
+      ),
     ).toEqual({ events: [7, 40, 862].map(overturnOf) });
     expect(listed()).toEqual([7, 40, 862]);
   });
@@ -82,7 +86,11 @@ describe("fromOverturns: one lap of the decided issues (#2517)", () => {
   it("resumes after the last issue the lap finished, and wraps round to it", async () => {
     answering();
 
-    await fromOverturns({} as Runner, REPO, OWNER, [7, 40, 862], 40);
+    await fromOverturns(
+      { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
+      [7, 40, 862],
+      40,
+    );
 
     expect(listed()).toEqual([862, 7, 40]);
   });
@@ -93,7 +101,10 @@ describe("fromOverturns: a lap under the overturns share of the budget (#2517)",
     answering(3);
 
     expect(
-      await fromOverturns({} as Runner, REPO, OWNER, [7, 40, 862, 900]),
+      await fromOverturns(
+        { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
+        [7, 40, 862, 900],
+      ),
     ).toEqual({
       events: [7, 40].map(overturnOf),
       resume: 40,
@@ -105,7 +116,12 @@ describe("fromOverturns: a lap under the overturns share of the budget (#2517)",
   it("starts the lap again next poll when the share ran out before any issue finished", async () => {
     answering(1);
 
-    expect(await fromOverturns({} as Runner, REPO, OWNER, [7, 40])).toEqual({
+    expect(
+      await fromOverturns(
+        { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
+        [7, 40],
+      ),
+    ).toEqual({
       events: [],
       warning: expect.stringContaining(
         "after 0 of 2 decided issues. The next poll starts the lap again",
@@ -115,15 +131,16 @@ describe("fromOverturns: a lap under the overturns share of the budget (#2517)",
 
   it("covers more decided issues than one share in two polls, with no gap and no duplicates", async () => {
     answering(3);
-    const first = await fromOverturns({} as Runner, REPO, OWNER, [7, 40, 862]);
+    const first = await fromOverturns(
+      { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
+      [7, 40, 862],
+    );
     if (typeof first === "string") {
       throw new Error(first);
     }
     answering(3);
     const second = await fromOverturns(
-      {} as Runner,
-      REPO,
-      OWNER,
+      { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
       [7, 40, 862],
       first.resume,
     );
@@ -140,8 +157,11 @@ describe("fromOverturns: a lap under the overturns share of the budget (#2517)",
   it("passes any other failure on, since only a spent share is a planned stop", async () => {
     vi.mocked(pages).mockRejectedValue(new Error("boom"));
 
-    await expect(fromOverturns({} as Runner, REPO, OWNER, [7])).rejects.toThrow(
-      "boom",
-    );
+    await expect(
+      fromOverturns(
+        { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP },
+        [7],
+      ),
+    ).rejects.toThrow("boom");
   });
 });
