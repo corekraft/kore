@@ -13,9 +13,13 @@ internal object SecretForms {
 
     fun foundIn(change: FileChange): Boolean {
         val content = if (change is WrittenFile) change.content else ByteArray(0)
-        return listOf(change.path.toByteArray(), content).any { bytes ->
-            val text = String(bytes, Charsets.ISO_8859_1)
-            ClaudeCredentialForms.foundIn(bytes) || otherForms.any { it.containsMatchIn(text) }
-        }
+        return listOf(change.path.toByteArray(), content).any(::holds)
+    }
+
+    private fun holds(content: ByteArray): Boolean = readings(content).any(::plainlyIn)
+
+    private fun plainlyIn(content: ByteArray): Boolean {
+        val text = String(content, Charsets.ISO_8859_1)
+        return ClaudeCredentialForms.foundIn(content) || otherForms.any { it.containsMatchIn(text) }
     }
 }

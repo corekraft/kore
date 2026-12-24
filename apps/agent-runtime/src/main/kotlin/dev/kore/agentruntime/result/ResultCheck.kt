@@ -39,8 +39,22 @@ class ResultCheck(private val limits: ResultLimits = ResultLimits()) {
     ): ResultVerdict {
         val refusal = refusalOf(changes, base)
         if (refusal != null) return ResultVerdict.Refused(refusal)
-        return ResultVerdict.Accepted(changes.map { it.path }.filter(ReaderFiles::holds).sorted())
+        val named = changes.filter { ReaderFiles.holds(it.path) || looksRandom(it) }
+        return ResultVerdict.Accepted(named.map { it.path }.sorted())
     }
+
+    private fun looksRandom(change: FileChange): Boolean {
+        if (change !is WrittenFile) return false
+        val text = String(change.content, Charsets.ISO_8859_1)
+        return holdsEach(text, LONG_RUN, 'A'..'Z', 'a'..'z', '0'..'9') ||
+            holdsEach(text, LONG_HEX, 'a'..'f', '0'..'9')
+    }
+
+    private fun holdsEach(
+        text: String,
+        form: Regex,
+        vararg kinds: CharRange,
+    ): Boolean = form.findAll(text).any { run -> kinds.all { kind -> run.value.any { it in kind } } }
 
     private fun refusalOf(
         changes: List<FileChange>,
@@ -75,5 +89,7 @@ class ResultCheck(private val limits: ResultLimits = ResultLimits()) {
         val FILE_MODES = setOf("100644", "100755")
         val NO_NAMES = setOf("", ".", "..")
         val PRINTABLE_ASCII = ' '..'~'
+        val LONG_RUN = Regex("""[A-Za-z0-9+/_-]{32,}""")
+        val LONG_HEX = Regex("""[0-9a-f]{32,}""")
     }
 }

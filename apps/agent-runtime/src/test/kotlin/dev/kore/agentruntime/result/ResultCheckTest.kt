@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.result
 
+import java.util.Base64
+import java.util.HexFormat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -311,6 +313,81 @@ class ResultCheckTest {
             ResultRefusal.RESULT_SECRET,
             listOf(classic, fine, aws, key, escaped).map { written("a", it) },
         )
+    }
+
+    @Test
+    fun `refuses a credential that is encoded one time`() {
+        val field = "{\"refresh" + "Token\": \"" + "?".repeat(40) + "\"}"
+        val base64 = Base64.getEncoder().encodeToString(claudeToken.toByteArray())
+        val standard = Base64.getEncoder().encodeToString(field.toByteArray())
+        val urlSafe = Base64.getUrlEncoder().withoutPadding().encodeToString(field.toByteArray())
+        val hex = HexFormat.of().formatHex(claudeToken.toByteArray())
+        val percent = claudeToken.replace("-", "%2D")
+
+        assertEachRefused(
+            ResultRefusal.RESULT_SECRET,
+            listOf(base64, standard, urlSafe, hex, "a$hex", percent).map { written("a", it) } +
+                written("notes/$base64"),
+        )
+    }
+
+    @Test
+    fun `refuses a credential that is split over lines, plain or encoded`() {
+        val split = claudeToken.chunked(5).joinToString("\n    ")
+        val trailing = claudeToken.chunked(5).joinToString("  \t\n\n  ")
+        val escaped = claudeToken.chunked(5).joinToString(" \\\n")
+        val wrapped = Base64.getEncoder().encodeToString(claudeToken.toByteArray()).chunked(20).joinToString("\r\n")
+        val field = "{\"access" + "Token\": \"" + "r".repeat(20) + "\"}"
+
+        assertEachRefused(
+            ResultRefusal.RESULT_SECRET,
+            listOf(split, trailing, escaped, wrapped, field).map { written("a", it) },
+        )
+    }
+
+    @Test
+    fun `names to the reader a file with a long string that looks random, not one with words or a file name`() {
+        val random = "Zq7Lm2Xv9Rt4".repeat(3)
+        val words = "The result check reads each file before the service shows anything to the operator."
+        val fileName = "docs/domains/agent-runtime/decisions/0353-the-claude-sign-in-that-the-owner-makes.md"
+        val changes = listOf(written("a", "key = $random"), written("b", words), written("c", fileName))
+
+        assertEquals(accepted("a"), check.check(changes))
+    }
+
+    @Test
+    fun `names to the reader a file with a long hex string, not one with digits or letters only`() {
+        val hex = "3f9a".repeat(8)
+        val changes = listOf(written("a", "key = $hex"), written("b", "1234".repeat(8)), written("c", "cafe".repeat(8)))
+
+        assertEquals(accepted("a"), check.check(changes))
+    }
+
+    @Test
+    fun `gives a verdict for one encoded run of five MiB`() {
+        val large = ResultCheck(ResultLimits(fileBytes = 5 * mebibyte))
+
+        assertEquals(accepted("a"), large.check(listOf(written("a", "q7Xz".repeat(5 * mebibyte / 4)))))
+    }
+
+    @Test
+    fun `gives a verdict for five MiB of spaces`() {
+        val large = ResultCheck(ResultLimits(fileBytes = 5 * mebibyte))
+
+        assertEquals(accepted(), large.check(listOf(written("a", " ".repeat(5 * mebibyte)))))
+    }
+
+    @Test
+    fun `accepts encoded text that holds no credential`() {
+        val text =
+            listOf(
+                Base64.getEncoder().encodeToString("an ordinary sentence".toByteArray()),
+                "0123456789abcdef".repeat(4),
+                "https://example.test/a%20b%2Fc",
+                "x".repeat(17),
+            ).joinToString("\n")
+
+        assertEquals(accepted("docs/a.md"), check.check(listOf(written("docs/a.md", text))))
     }
 
     @Test
