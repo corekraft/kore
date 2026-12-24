@@ -306,27 +306,33 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `a missing installer or python keeps the line that was said, and points at the image of the actor template`() {
-        for (exit in listOf(2, 127)) {
-            installed = CommandResult("", "python3: cannot open the file\n", exit)
+    fun `a missing installer or python points at the image of the actor template, with the line that was said`() {
+        for ((exit, printed) in listOf(2 to "python3: cannot open the file\n", 127 to "")) {
+            installed = CommandResult("", printed, exit)
 
             val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
 
             val message = failed.message.orEmpty()
-            assertTrue("python3: cannot open the file" in message, message)
+            assertTrue(printed.trim() in message, message)
             assertTrue("Check that the image of the actor template shell-template holds" in message, message)
+            assertTrue(ate.actors.isEmpty())
         }
     }
 
     @Test
-    fun `an installer that gives no reason points at the image of the actor template`() {
-        installed = CommandResult("", "", 127)
-
-        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "session-1", started) }
-
-        val message = failed.message.orEmpty()
-        assertTrue("Check that the image of the actor template shell-template holds" in message, message)
-        assertTrue(ate.actors.isEmpty())
+    fun `a signal says to try again and when to check the memory, and a crash is named`() {
+        fun failure(exit: Int, printed: String = ""): String {
+            installed = CommandResult("", printed, exit)
+            return assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }.message!!
+        }
+        for (exit in listOf(137, -9)) {
+            val message = failure(exit)
+            val sentence = "A signal ended the installer (exit code $exit). Try again. If a signal ends it again, " +
+                "check that an agent sandbox of the actor template shell-template has enough free memory."
+            assertTrue(message.endsWith(sentence), message)
+        }
+        val crash = failure(1, "Traceback (most recent call last):\nKeyError: 'version'\n")
+        assertTrue("exit code 1" in crash && "KeyError: 'version'" in crash && "owner of agent-runtime" in crash, crash)
     }
 
     @Test

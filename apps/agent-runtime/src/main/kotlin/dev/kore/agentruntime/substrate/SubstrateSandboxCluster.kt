@@ -47,11 +47,14 @@ class SubstrateFailed(
 private const val DETAIL_LIMIT = 300
 private const val INSTALL = "/usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
 private const val INSTALL_DETAIL_LIMIT = 600
+private const val INSTALLER_REFUSES_FOR_NOW = 1
 private const val NO_INSTALLER_FILE = 2
 private const val INSTALLER_REFUSES_FOR_GOOD = 3
 private const val NO_PYTHON = 127
 private val LASTING_INSTALL_EXITS = listOf(NO_INSTALLER_FILE, INSTALLER_REFUSES_FOR_GOOD, NO_PYTHON)
 private val IMAGE_EXITS = listOf(NO_INSTALLER_FILE, NO_PYTHON)
+private val REFUSAL_EXITS = listOf(INSTALLER_REFUSES_FOR_NOW, INSTALLER_REFUSES_FOR_GOOD)
+private val SIGNAL_EXITS = 129..192
 private const val NO_ROUTE =
     "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime"
 private const val NOT_FOUND = "code = NotFound"
@@ -142,11 +145,18 @@ class SubstrateSandboxCluster(
         if (done.exitCode == 0) return
         val last = done.stderr.ifBlank { done.stdout }.lines().lastOrNull { it.isNotBlank() }
         val said = last?.take(INSTALL_DETAIL_LIMIT)
-        val reason = if (said != null && done.exitCode !in IMAGE_EXITS) {
-            said
-        } else {
-            "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
-                "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
+        val reason = when {
+            done.exitCode < 0 || done.exitCode in SIGNAL_EXITS ->
+                "A signal ended the installer (exit code ${done.exitCode}). Try again. If a signal ends it again, " +
+                    "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
+            done.exitCode in IMAGE_EXITS ->
+                "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
+                    "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
+            said != null && done.exitCode in REFUSAL_EXITS && "Traceback (" !in done.stderr -> said
+            else ->
+                "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. Try again. If " +
+                    "the same exit code comes back, check the installer in the image of the actor template " +
+                    "${settings.template}, or ask the owner of agent-runtime."
         }
         throw SubstrateFailed(
             "Claude Code is not installed in the actor ${actorOf(id)}, so the start fails. $reason",
