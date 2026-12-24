@@ -5,7 +5,7 @@ import {
   type ReturnNotice,
 } from "../flag/index.js";
 import { flagAppClient } from "./flag-app-client.js";
-import { rolloutGhFor } from "./rollout-gh-reads.js";
+import { CommentAuthorError, rolloutGhFor } from "./rollout-gh-reads.js";
 import {
   connectionOf,
   FAILED,
@@ -81,6 +81,12 @@ async function mirrorAll(
           : { ...head, mirror: "commented", url: written.url };
       context.deps.stdout(`${JSON.stringify(line)}\n`);
     } catch (error) {
+      if (error instanceof CommentAuthorError) {
+        return fail(
+          context,
+          `Return notice ${notice.flag} ${notice.stage} ${notice.record_id} is not mirrored: ${error.message}`,
+        );
+      }
       if (!(error instanceof GhFailure)) {
         throw error;
       }
@@ -99,6 +105,9 @@ async function marked<T>(call: Promise<T>): Promise<T> {
   try {
     return await call;
   } catch (error) {
+    if (error instanceof CommentAuthorError) {
+      throw error;
+    }
     throw new GhFailure(
       error instanceof Error ? error.message : String(error),
       {

@@ -6,6 +6,7 @@ import { decisionDefaultHelp } from "./decision-default-help.js";
 import { decisionInboxHelp } from "./decision-inbox-help.js";
 import { askHelp } from "./decision-help.js";
 import { postHelp } from "./decision-post-help.js";
+import { flagAppHelp } from "./flag-app-help.js";
 import { guardrailLedgerCommands } from "./guardrail-request-commands.js";
 import { outcomeCommands } from "./outcome-commands.js";
 import { resumeHelp } from "./plan-resume-help.js";
@@ -16,6 +17,7 @@ import { triageRunHelp } from "./triage-help.js";
 const AFFECTED: ReadonlyArray<readonly [string, { readonly purpose: string }]> =
   [
     ["decision answer", decisionAnswerHelp],
+    ["flag app", flagAppHelp],
     ["decision default", decisionDefaultHelp],
     ["decision inbox", decisionInboxHelp],
     ["decision approve-all", decisionApproveAllHelp],

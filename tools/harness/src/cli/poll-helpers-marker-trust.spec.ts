@@ -83,6 +83,15 @@ describe("markerTrustFor", () => {
     expect(parseHarnessConfig).not.toHaveBeenCalled();
   });
 
+  it("refuses with the overlay's own reason when the overlay cannot be read", async () => {
+    vi.mocked(markerAuthorsOn).mockRejectedValue(
+      new Error("Cannot read environments (EACCES); fix its permissions."),
+    );
+    expect(await markerTrustFor(context())).toEqual({
+      error: "Cannot read environments (EACCES); fix its permissions.",
+    });
+  });
+
   it("trusts the configured ownerLogin when the local overlay's flag is on", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(true);
     vi.mocked(parseHarnessConfig).mockReturnValue(
