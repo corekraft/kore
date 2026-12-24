@@ -17,8 +17,7 @@ exception, with its own conditions and limits. See
 
 The decision is
 [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
-Where the agent sandboxes run is
-[kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md).
+The record [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md) replaces the runtime of that decision: Agent Substrate runs the agent sandboxes. The plan for kore-nonprod decides the node that their workers run on.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
