@@ -153,6 +153,36 @@ class SayTest(unittest.TestCase):
                 self.assert_not_started(hc, cause)
 
 
+class OddHcTest(unittest.TestCase):
+    def test_says_that_claude_code_does_not_wait_when_hc_cannot_start(self):
+        hc = Hc()
+        hc.answers["get"] = OSError(11, "Resource temporarily unavailable")
+        with self.assertRaisesRegex(claude_input.NotWaiting, "Resource temporarily unavailable.*hc server status"):
+            claude_input.say(SENTENCE, hc)
+        self.assertEqual([], hc.typed)
+        with self.assertRaisesRegex(claude_input.HcFailed, "Resource temporarily unavailable"):
+            claude_input.is_working(hc)
+
+    def test_types_nothing_after_an_answer_of_an_unknown_kind(self):
+        nested = Hc()
+        nested.answers["get"] = (0, "[" * 200000)
+        for hc in (Hc(status="x"), nested):
+            with self.subTest(status=hc.status[0]), self.assertRaises(claude_input.NotWaiting):
+                claude_input.say(SENTENCE, hc)
+            self.assertEqual([], hc.typed)
+
+    def test_says_not_started_for_each_odd_answer_after_the_sentence(self):
+        silent = (0, '{"started":false}')
+        for hc in (
+            Hc(sent=(0, "[" * 200000)),
+            Hc(sent=silent, after=(IDLE, "4")),
+            Hc(sent=silent, after=(IDLE, None)),
+            Hc(sent=silent, after=("x", 4)),
+        ):
+            with self.subTest(after=(hc.status[1], hc.turn[1])), self.assertRaises(claude_input.NotStarted):
+                claude_input.say(SENTENCE, hc)
+
+
 class WorkingTest(unittest.TestCase):
     def test_is_true_only_while_claude_code_works(self):
         for status, expected in ((WORKING, True), (IDLE, False), (QUESTION, False), (None, False)):

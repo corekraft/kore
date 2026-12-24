@@ -4,6 +4,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
@@ -774,6 +775,57 @@ class AfterAnEffectTest(WorkCase):
         self.assertEqual(0o500, os.stat(outside).st_mode & 0o777)
 
 
+    def disk_that_takes_no_record(self):
+        return mock.patch.object(work.os, "replace", side_effect=OSError(errno.ENOSPC, "No space left on device"))
+
+    def write_in_the_source(self, text):
+        with open(self.path("source", "README.md"), "w") as file:
+            file.write(text)
+
+    def test_keeps_the_result_that_it_gives_over_a_restart_after_a_save_that_failed(self):
+        self.write_in_the_source("first\n")
+        self.end()
+        with self.disk_that_takes_no_record(), self.assertRaises(OSError):
+            self.work.read(8519)
+        self.write_in_the_source("second\n")
+        given = self.work.read(8519)
+        self.write_in_the_source("third\n")
+        self.restart()
+        self.assertEqual(given, self.work.read(8519))
+
+    def test_numbers_each_wait_once_after_a_save_that_failed(self):
+        self.claude.works = False
+        with self.disk_that_takes_no_record(), self.assertRaises(OSError):
+            self.work.read(8519)
+        self.assertEqual({"state": "waiting", "wait": 1}, self.work.read(8519))
+        self.restart()
+        for self.claude.works in (True, False):
+            said = self.work.read(8519)
+        self.assertEqual({"state": "waiting", "wait": 2}, said)
+
+    def test_refuses_a_source_with_a_time_that_no_file_can_have(self):
+        stored = io.BytesIO()
+        with tarfile.open(fileobj=stored, mode="w:gz") as tar:
+            member = tarfile.TarInfo("top/a")
+            member.pax_headers = {"mtime": "1e30"}
+            tar.addfile(member)
+        self.end()
+        with self.assertRaisesRegex(work.BadSource, "out of range.*same source fails again"):
+            self.work.start(8520, "next", stored.getvalue())
+
+    def test_removes_an_old_source_with_a_path_over_the_limit_of_a_path(self):
+        handle = os.open(self.path("source"), os.O_RDONLY)
+        for _ in range(100):
+            os.mkdir("d" * 50, dir_fd=handle)
+            below = os.open("d" * 50, os.O_RDONLY, dir_fd=handle)
+            os.close(handle)
+            handle = below
+        os.close(handle)
+        self.end()
+        self.work.start(8520, "next", SOURCE)
+        self.assertFalse(os.path.lexists(self.folder + ".last"))
+
+
 class Started:
     def __init__(self):
         self.answer = "working"
@@ -887,6 +939,21 @@ class PutWorkTest(unittest.TestCase):
         for status, answer in (self.put(), self.get()):
             self.assertEqual(500, status)
             self.assertEqual({"error": "The relay cannot read the record of the ticket: no JSON."}, answer)
+
+    def test_answers_each_error_that_it_did_not_expect_and_logs_it(self):
+        self.work.answer = KeyError("odd")
+        for call in (self.put, self.get):
+            with self.subTest(call=call.__name__), mock.patch.object(sys, "stderr", io.StringIO()) as log:
+                status, answer = call()
+                self.assertEqual(500, status)
+                for part in ("KeyError: 'odd'", "defect", "read terminal main before another call"):
+                    self.assertIn(part, answer["error"])
+                self.assertIn("Traceback", log.getvalue())
+
+    def test_takes_a_body_that_it_cannot_parse_as_a_wrong_body(self):
+        status, answer = self.put(body=b"[" * 200000)
+        self.assertEqual(400, status)
+        self.assertIn("PUT /work/<number>", answer["error"])
 
     def test_says_why_a_replaced_ticket_has_no_result(self):
         self.work.answer = work.Replaced("A later ticket replaced ticket 8519. Drop this request.")
