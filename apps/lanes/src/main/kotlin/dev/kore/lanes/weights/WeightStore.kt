@@ -2,7 +2,13 @@ package dev.kore.lanes.weights
 
 import java.util.concurrent.CopyOnWriteArrayList
 
-data class WeightEntry(val product: String, val weight: Long, val reason: String)
+data class WeightEntry(
+    val product: String,
+    val weight: Long,
+    val reason: String,
+    val key: String? = null,
+    val version: Long? = null,
+)
 
 interface WeightStore {
     fun append(entry: WeightEntry)

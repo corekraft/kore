@@ -17,7 +17,6 @@ sealed class SetWeightOutcome {
 class WeightBoard(
     private val store: WeightStore,
     private val claims: OpenClaimCounter,
-    private val keys: CompletedKeyStore,
 ) {
     fun setWeight(product: String, weight: Long, reason: String) {
         store.append(WeightEntry(product, weight, reason))
@@ -25,17 +24,19 @@ class WeightBoard(
 
     @Synchronized
     fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long): SetWeightOutcome {
-        val call = CompletedSetWeight(product, weight, reason, version)
-        val completed = keys.find(key)
-        if (completed != null) return if (completed == call) SetWeightOutcome.Repeated else SetWeightOutcome.KeyReused
         val entries = store.entries()
+        val stored = entries.firstOrNull { it.key == key }
+        if (stored != null) {
+            val sameCall = stored.product == product && stored.weight == weight && stored.reason == reason &&
+                stored.version == version
+            return if (sameCall) SetWeightOutcome.Repeated else SetWeightOutcome.KeyReused
+        }
         val current = entries.count { it.product == product }.toLong()
         if (version != current) return SetWeightOutcome.StaleVersion(current)
         val last = entries.lastOrNull { it.product == product }
-        val unchanged = last != null && last.weight == weight && last.reason == reason
-        if (!unchanged) store.append(WeightEntry(product, weight, reason))
-        keys.record(key, call)
-        return if (unchanged) SetWeightOutcome.Unchanged else SetWeightOutcome.Written
+        if (last != null && last.weight == weight && last.reason == reason) return SetWeightOutcome.Unchanged
+        store.append(WeightEntry(product, weight, reason, key, version))
+        return SetWeightOutcome.Written
     }
 
     fun listWeights(): List<ProductWeight> {
