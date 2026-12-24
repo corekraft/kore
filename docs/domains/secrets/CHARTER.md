@@ -35,7 +35,7 @@ owns:
     "tools/kore/integration/platform/openbao-render-upstream.spec.ts",
     "tools/kore/integration/platform/secret-materialization.spec.ts",
     "tools/kore/integration/platform/suborg-secret-store-render.spec.ts",
-    "tools/kore/integration/diagnostics/openbao-vault-stack.spec.ts",
+    "tools/kore/integration/diagnostics/openbao-vault-stack*",
     "tools/*/integration/contracts/secrets/**",
   ]
 ---
