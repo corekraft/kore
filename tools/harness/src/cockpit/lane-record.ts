@@ -234,24 +234,34 @@ export interface LaneParts {
   writers: Awaited<ReturnType<typeof writersOf>>;
 }
 
+export function sentTextOf(text: string): string {
+  let kept = Array.from(text).slice(0, TEXT_LIMIT).join("");
+  while (holdsPathOrAddress(kept)) {
+    kept = kept.replace(/\s*\S*$/u, "");
+  }
+  return kept === "" && text !== "" ? "text not shown" : kept;
+}
+
 export function laneRecordOf(parts: LaneParts) {
   const { cockpit } = parts;
-  const cut = (text: string) => Array.from(text).slice(0, TEXT_LIMIT).join("");
   return {
     schemaVersion: 1,
     observedAt: parts.observedAt,
     name: LANE,
-    goal: cut(cockpit.goal),
-    now: cut(cockpit.now),
+    goal: sentTextOf(cockpit.goal),
+    now: sentTextOf(cockpit.now),
     lastActivityAt: parts.lastActivityAt,
     blockers: cockpit.blockers.map((each) => ({
       ...each,
-      text: cut(each.text),
+      text: sentTextOf(each.text),
     })),
-    asks: cockpit.asks.map((each) => ({ ...each, text: cut(each.text) })),
+    asks: cockpit.asks.map((each) => ({
+      ...each,
+      text: sentTextOf(each.text),
+    })),
     pulls: parts.pulls
       .slice(0, LIST_LIMIT)
-      .map((each) => ({ ...each, title: cut(each.title) })),
+      .map((each) => ({ ...each, title: sentTextOf(each.title) })),
     writers: parts.writers.slice(0, LIST_LIMIT),
     bench: [],
   };
