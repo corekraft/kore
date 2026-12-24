@@ -23,7 +23,9 @@ A person writes each Secret by hand on kore-nonprod and kore-prod. This is an ex
 
 ## Context
 
-The database backup job of prod will write its backups to `kore-backups`, once its flags are on. The nonprod environment file still names `kore-backups`, with 14 copies, until a later change names `kore-backups-nonprod`. The daily snapshot of the secrets store on prod is ticket [Snapshot OpenBao daily, encrypted, to the backup target](https://github.com/corekraft/kore/issues/1659). It will write to `kore-backups`, once its flags are on. Both need a write key. The secrets store cannot serve that key to these jobs yet. So the key sits outside the store, and this record names it.
+The database backup job of prod will write its backups to `kore-backups`, once its flags are on. The nonprod environment file still names `kore-backups`, with 14 copies, until a later change names `kore-backups-nonprod`. The daily snapshot of the secrets store on prod is ticket [Snapshot OpenBao daily, encrypted, to the backup target](https://github.com/corekraft/kore/issues/1659). It will write to `kore-backups`, once its flags are on.
+
+Both need a write key. The secrets store cannot serve that key to these jobs yet. So the key sits outside the store, and this record names it.
 
 ## Decision
 
