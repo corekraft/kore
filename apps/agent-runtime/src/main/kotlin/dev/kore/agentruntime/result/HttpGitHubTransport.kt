@@ -29,6 +29,7 @@ fun interface GitHubTransport {
 
 class HttpGitHubTransport(
     private val origin: URI,
+    private val hosts: GitHubHosts = GitHubHosts.PUBLIC,
     private val bearer: () -> String? = { null },
 ) : GitHubTransport {
     private val client =
@@ -39,6 +40,10 @@ class HttpGitHubTransport(
         path: String,
         body: ByteArray?,
     ): GitHubResponse {
+        require(origin == hosts.api || origin == hosts.source) {
+            "The service does not call $origin, so it sent nothing. " +
+                "Call ${hosts.api} or ${hosts.source}, the GitHub hosts that github-hosts.txt lists."
+        }
         require(path.startsWith("/")) { "Start the path of a GitHub call with a slash, so that it stays on $origin." }
         val content =
             body?.let { HttpRequest.BodyPublishers.ofByteArray(it) } ?: HttpRequest.BodyPublishers.noBody()

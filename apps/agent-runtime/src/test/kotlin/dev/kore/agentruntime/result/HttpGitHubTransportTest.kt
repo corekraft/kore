@@ -66,6 +66,11 @@ class HttpGitHubTransportTest {
 
     private fun originOf(of: HttpServer) = URI.create("http://${of.address.hostString}:${of.address.port}")
 
+    private fun reaching(
+        target: URI,
+        bearer: () -> String? = { null },
+    ) = HttpGitHubTransport(target, GitHubHosts(target, target), bearer)
+
     @AfterEach
     fun stop() {
         server.stop(0)
@@ -82,7 +87,7 @@ class HttpGitHubTransportTest {
 
     @Test
     fun `reads with no token and gives the status and the body of the answer`() {
-        val github = HttpGitHubTransport(origin)
+        val github = reaching(origin)
 
         val answer = github.send("GET", "/absent", null)
 
@@ -92,14 +97,14 @@ class HttpGitHubTransportTest {
 
     @Test
     fun `sends the token and the body that the caller gives`() {
-        HttpGitHubTransport(origin) { "made-up" }.send("POST", "/x", "{}".toByteArray())
+        reaching(origin) { "made-up" }.send("POST", "/x", "{}".toByteArray())
 
         assertEquals("POST|/x|application/vnd.github+json|Bearer made-up|{}", asked.single())
     }
 
     @Test
     fun `follows no redirect to another host`() {
-        val answer = HttpGitHubTransport(origin) { "made-up" }.send("GET", "/moved", null)
+        val answer = reaching(origin) { "made-up" }.send("GET", "/moved", null)
 
         assertEquals(302, answer.status)
         assertEquals(emptyList<String>(), askedElsewhere)
@@ -118,7 +123,7 @@ class HttpGitHubTransportTest {
     @Test
     fun `refuses a path that would change the host of the request`() {
         assertThrows(IllegalArgumentException::class.java) {
-            HttpGitHubTransport(origin) { "made-up" }.send("GET", "@elsewhere.invalid/x", null)
+            reaching(origin) { "made-up" }.send("GET", "@elsewhere.invalid/x", null)
         }
     }
 
@@ -126,7 +131,7 @@ class HttpGitHubTransportTest {
     fun `a failed connect names the host, its address and the four ranges`() {
         val port = server.address.port
         server.stop(0)
-        val github = HttpGitHubTransport(URI.create("http://localhost:$port"))
+        val github = reaching(URI.create("http://localhost:$port"))
 
         val failed = assertThrows(GitHubUnreachable::class.java) { github.send("GET", "/x", null) }
 
@@ -137,7 +142,7 @@ class HttpGitHubTransportTest {
 
     @Test
     fun `a name with no address says so, with the four ranges`() {
-        val github = HttpGitHubTransport(URI.create("https://github.invalid"))
+        val github = reaching(URI.create("https://github.invalid"))
 
         val failed = assertThrows(GitHubUnreachable::class.java) { github.send("GET", "/x", null) }
 
@@ -155,7 +160,7 @@ class HttpGitHubTransportTest {
                 CompletableFuture.supplyAsync {
                     runCatching { (listening.accept() as SSLSocket).use { it.startHandshake() } }.isSuccess
                 }
-            val github = HttpGitHubTransport(URI.create("https://localhost:${listening.localPort}")) { "made-up" }
+            val github = reaching(URI.create("https://localhost:${listening.localPort}")) { "made-up" }
 
             val failed = assertThrows(GitHubUnreachable::class.java) { github.send("GET", "/x", null) }
 
@@ -168,7 +173,7 @@ class HttpGitHubTransportTest {
     fun `answers with no status when the connection closes with no answer`() {
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { listening ->
             thread { runCatching { while (true) listening.accept().close() } }
-            val github = HttpGitHubTransport(URI.create("http://127.0.0.1:${listening.localPort}"))
+            val github = reaching(URI.create("http://127.0.0.1:${listening.localPort}"))
 
             assertEquals(0, github.send("POST", "/x", "{}".toByteArray()).status)
         }
