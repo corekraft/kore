@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   hasSentBack,
   approvedAfter,
+  readPr,
   sendBackBody,
   sentBackAt,
+  trustOf,
 } from "../judge/index.js";
 import { APPROVAL_REFUSAL, signedBody } from "../sender/index.js";
-import { JUDGE_ENV, REPO, ROOT } from "./judge-command-support.js";
+import { JUDGE_ENV, REPO, ROOT, prView } from "./judge-command-support.js";
 import {
   LOGGED_AT,
   refusalOf,
@@ -52,6 +54,27 @@ vi.mock("./text-option.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./text-option.js")>()),
   readTextOption: vi.fn(),
 }));
+
+describe("judge send-back checks the reason with the owner trust, so an outside comment does not count", () => {
+  it("passes the owner trust and the view with the outside comment to hasSentBack", async () => {
+    const { context } = sendBackOf();
+    const outside = {
+      body: "too slow",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    const view = prView({ comments: [outside] });
+    vi.mocked(readPr).mockResolvedValue(view);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await sendBackCommand.run(context);
+
+    expect(hasSentBack).toHaveBeenCalledWith(view, expect.any(String), {
+      owner: "junners",
+    });
+  });
+});
 
 describe("judge send-back posts the reason", () => {
   it("posts the signed reason on the PR and records a send-back event named by its head", async () => {

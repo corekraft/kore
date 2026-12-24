@@ -10,6 +10,7 @@ import {
   withLightReview,
   sendBackStanding,
   trailFromRecord,
+  trustOf,
 } from "../judge/index.js";
 import type { AppChecks, PrView } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
@@ -163,15 +164,18 @@ describe("readMergeQueue: a pull request with no review comment, by its light pa
     },
   );
 
-  it("hands the gathered checks, the view, the light verdict and the heads it counts to the light review", async () => {
+  it("hands the gathered checks, the view, the light verdict, the heads and the owner trust to the light review", async () => {
+    const outside = { author: "a", type: "User", body: "", createdAt: "" };
+    vi.mocked(readPr).mockResolvedValue({ ...viewWith(), comments: [outside] });
     vi.mocked(isLightPullRequest).mockResolvedValue(true);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
     await factsOf();
     expect(withLightReview).toHaveBeenCalledWith(
       checksWithNoReview(),
-      viewWith(),
+      expect.objectContaining({ comments: [outside] }),
       true,
       [HEAD],
-      undefined,
+      { owner: "junners" },
     );
   });
 
