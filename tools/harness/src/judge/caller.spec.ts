@@ -53,6 +53,7 @@ interface Setup {
   files?: Record<string, string>;
   env?: Record<string, string>;
   bundle?: string;
+  cwd?: string;
 }
 
 async function depsOf(setup: Setup = {}): Promise<CliDeps> {
@@ -79,6 +80,7 @@ async function depsOf(setup: Setup = {}): Promise<CliDeps> {
   }
   return {
     ...deps,
+    cwd: setup.cwd ?? deps.cwd,
     bundleUrl: setup.bundle ?? "file:///repo/skills/bin/harness.mjs",
     ...("processes" in setup
       ? { processes: setup.processes }
@@ -114,7 +116,17 @@ describe("where the role check applies", () => {
     await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
   });
 
-  it("checks nothing outside a checkout", async () => {
+  it("reads the checkout the command runs in when the bundle is in none", async () => {
+    const message = await refusal({
+      bundle: "file:///elsewhere/skills/bin/x.mjs",
+      cwd: "/repo/tools/harness",
+      processes: table(writer),
+    });
+
+    expect(message).toContain('the wrong role, "writer"');
+  });
+
+  it("checks nothing when neither the bundle nor the command is in a checkout", async () => {
     const deps = await depsOf({
       bundle: "file:///elsewhere/skills/bin/x.mjs",
       processes: table(writer),
@@ -238,13 +250,19 @@ describe("the claude processes the role check reads", () => {
     );
   });
 
-  it("ends the walk at a process it cannot read", async () => {
-    const deps = await depsOf({
-      processes: table(shell, judge, undefined, writer),
-    });
+  it.each(ACTS)(
+    "refuses to %s when a process above cannot be read",
+    async (act) => {
+      const message = await refusal(
+        { processes: table(shell, judge, undefined, writer) },
+        act,
+      );
 
-    await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
-  });
+      expect(message).toContain(
+        "the processes above this command cannot be read",
+      );
+    },
+  );
 });
 
 describe("the launch record the role check matches", () => {

@@ -17,7 +17,10 @@ const JUDGE_ROLES: readonly string[] = ["judge"];
 
 export type JudgeAct = "merge" | "approve" | "send back";
 
-type Deps = Pick<CliDeps, "fs" | "clock" | "ids" | "bundleUrl" | "processes">;
+type Deps = Pick<
+  CliDeps,
+  "fs" | "clock" | "ids" | "bundleUrl" | "processes" | "cwd"
+>;
 
 const CLAUDE = "claude";
 
@@ -36,12 +39,12 @@ async function claudeStartsAbove(
   const starts: (StartValues | undefined)[] = [];
   const seen = new Set<number>();
   let pid = own.parent;
-  while (pid > 0 && !seen.has(pid)) {
-    seen.add(pid);
-    const entry = await table.entry(pid);
+  while (pid !== 0) {
+    const entry = seen.has(pid) ? undefined : await table.entry(pid);
     if (entry === undefined) {
-      break;
+      return undefined;
     }
+    seen.add(pid);
     if (isClaude(entry)) {
       starts.push(await table.startValues(pid, [ROLE_VARIABLE, NAME_VARIABLE]));
     }
@@ -155,16 +158,32 @@ async function commonCheckout(
   return dirname(resolve(gitdir, common.trim()));
 }
 
+async function checkoutHolding(
+  fs: FileSystem,
+  folder: string,
+): Promise<string | undefined> {
+  let at = resolve(folder);
+  let main = await commonCheckout(fs, at);
+  while (main === undefined && dirname(at) !== at) {
+    at = dirname(at);
+    main = await commonCheckout(fs, at);
+  }
+  return main;
+}
+
 async function mainCheckoutOf(deps: Deps): Promise<string | undefined> {
   if (deps.bundleUrl === undefined) {
     return undefined;
   }
   const checkout = resolve(dirname(fileURLToPath(deps.bundleUrl)), "../..");
   try {
-    return await commonCheckout(deps.fs, checkout);
+    return (
+      (await commonCheckout(deps.fs, checkout)) ??
+      (await checkoutHolding(deps.fs, deps.cwd))
+    );
   } catch (error) {
     throw new JudgeError(
-      `The role of this session cannot be checked: the main checkout cannot be found from ${checkout} (${(error as Error).message}). Run the harness bundle of a whole git checkout, then rerun.`,
+      `The role of this session cannot be checked: the main checkout cannot be found from ${checkout} or ${deps.cwd} (${(error as Error).message}). Run the command and the harness bundle from a whole git checkout, then rerun.`,
     );
   }
 }
