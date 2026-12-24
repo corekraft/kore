@@ -17,6 +17,7 @@ import {
 
 const flag = "agent-runtime-service";
 const release = "kore-agent-runtime";
+const callerNamespace = /"kubernetes\.io\/metadata\.name":"agent-runtime(--[a-z]+)?"/g;
 
 async function repositoryFile(path: string): Promise<string> {
   return readFile(join(await findRoot(), path), "utf8");
@@ -41,29 +42,6 @@ interface Policy {
     images: { glob: string }[];
     authorities: { keyless: { identities: { subject: string }[] } }[];
   };
-}
-
-interface Peer {
-  namespaceSelector?: { matchLabels?: Record<string, string> };
-  podSelector?: { matchLabels?: Record<string, string> };
-}
-
-function namespacesOfTheService(manifests: { spec?: unknown }[]): string[] {
-  const peers = manifests.flatMap(({ spec }) =>
-    ((spec as { ingress?: { from?: Peer[] }[] }).ingress ?? []).flatMap(
-      (rule) => rule.from ?? [],
-    ),
-  );
-  return peers
-    .filter(
-      (peer) =>
-        peer.podSelector?.matchLabels?.["app.kubernetes.io/name"] ===
-        "agent-runtime",
-    )
-    .map(
-      (peer) =>
-        peer.namespaceSelector!.matchLabels!["kubernetes.io/metadata.name"]!,
-    );
 }
 
 async function environments(): Promise<string[]> {
@@ -192,12 +170,13 @@ test("agent substrate takes calls from the namespace that the service installs i
   const repository = await nonprodWithService(true);
   const { namespace } = component(repository, release);
 
-  const policies = (await rendered(repository, "kore-agent-substrate")).filter(
-    ({ kind }) => kind === "NetworkPolicy",
-  );
+  const callers = (await rendered(repository, "kore-agent-substrate"))
+    .filter(({ kind }) => kind === "NetworkPolicy")
+    .flatMap((policy) => JSON.stringify(policy.spec).match(callerNamespace))
+    .filter((match) => match !== null);
 
-  expect(new Set(namespacesOfTheService(policies))).toEqual(
-    new Set([namespace]),
+  expect(new Set(callers)).toEqual(
+    new Set([`"kubernetes.io/metadata.name":"${namespace}"`]),
   );
 });
 
