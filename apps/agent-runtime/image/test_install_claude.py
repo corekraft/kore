@@ -27,6 +27,7 @@ class Releases(BaseHTTPRequestHandler):
     body = RELEASE
     missing = 0
     failure = None
+    cookie = ""
 
     def log_message(self, format, *args):
         pass
@@ -35,6 +36,7 @@ class Releases(BaseHTTPRequestHandler):
         self.served.append(self.path)
         status = self.failure or (200 if self.path == "/1.2.3/linux-x64/claude" else 404)
         self.send_response(status)
+        self.send_header("Set-Cookie", self.cookie)
         self.send_header("Content-Length", str(len(self.body) + self.missing))
         self.end_headers()
         self.wfile.write(self.body)
@@ -51,7 +53,8 @@ class InstallClaudeTest(unittest.TestCase):
         Releases.body = RELEASE
         Releases.missing = 0
         Releases.failure = None
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Releases)
+        Releases.cookie = ""
+        self.server =ThreadingHTTPServer(("127.0.0.1", 0), Releases)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -191,6 +194,30 @@ class InstallClaudeTest(unittest.TestCase):
                     self.assertNotIn(made_up, said)
                     self.assertIn(outcome, said)
                     self.assertEqual(self.printed({}, releases), said)
+
+    def test_prints_no_header_token_or_environment_value_when_it_fails_or_succeeds(self):
+        made_up = uuid.uuid4().hex
+        names = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "MADE_UP_SETTING")
+        Releases.cookie = made_up
+        blocked = os.path.join(self.directory.name, "blocked")
+        with open(blocked, "w"):
+            pass
+        for status, body, missing, releases, outcome, more in (
+            (503, RELEASE, 0, self.base, "answered 503", {}),
+            (404, RELEASE, 0, self.base, "answered 404", {}),
+            (None, b"other", 0, self.base, "is not the pinned one", {}),
+            (None, RELEASE, 10, self.base, "stopped 10 bytes early", {}),
+            (None, RELEASE, 0, "https://127.0.0.1:1", "Connection refused", {}),
+            (None, RELEASE, 0, self.base, "Cannot write", {"HOME": blocked}),
+            (None, RELEASE, 0, self.base, "is at", {}),
+        ):
+            Releases.failure, Releases.body, Releases.missing = status, body, missing
+            with self.subTest(outcome):
+                said = self.printed({**dict.fromkeys(names, made_up), **more}, releases)
+
+                self.assertIn(outcome, said)
+                for hidden in (made_up, "Set-Cookie", "User-Agent", "Python-urllib", "Accept-Encoding"):
+                    self.assertNotIn(hidden, said)
 
     def test_git_holds_an_exact_version_and_checksum_and_the_download_host_is_permitted(self):
         with open(os.path.join(HERE, "claude-release.json")) as file:
