@@ -117,11 +117,19 @@ async function heldBy(
       ...paths,
     ]),
   );
-  if (changed === 0) {
+  if (changed > 0) {
+    return refusal(
+      `The head changes ${changed} ${files(changed)} in the definitions (${paths.join(", ")}) since its merge base ${short(base)}. The Reviewer reads its own definition from these paths, so hold this head. Report blocked to your lead.`,
+    );
+  }
+  const loose = changedCount(
+    await gitText(deps, root, ["status", "--porcelain", "--", ...paths]),
+  );
+  if (loose === 0) {
     return undefined;
   }
   return refusal(
-    `The head changes ${changed} ${files(changed)} in the definitions (${paths.join(", ")}) since its merge base ${short(base)}. The Reviewer reads its own definition from these paths, so hold this head. Report blocked to your lead.`,
+    `The head leaves ${loose} uncommitted or untracked ${files(loose)} in the definitions (${paths.join(", ")}). The Reviewer reads its own definition from these paths, so hold this head. Remove those files, then rerun session spawn. Committing them does not lift the hold. Report blocked to your lead.`,
   );
 }
 

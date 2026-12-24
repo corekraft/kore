@@ -154,6 +154,20 @@ describe("readOverlay", () => {
   });
 });
 
+describe("readOverlay refuses an overlay that the file system cannot read", () => {
+  it("refuses it as a flag error that names the file and the cause", async () => {
+    const fs = fakeFileSystem(
+      { [overlayPath("local")]: TWO_FLAGS },
+      { readFile: () => Promise.reject(errno("EACCES", "permission denied")) },
+    );
+    await expect(readOverlay(fs, ROOT, "local")).rejects.toThrow(
+      new FlagError(
+        `${PATH} cannot be read: permission denied. Make the file readable, then rerun.`,
+      ),
+    );
+  });
+});
+
 describe("readOverlay reads the kubeContext an overlay names", () => {
   it("reads the kubeContext an overlay names", async () => {
     const fs = fakeFileSystem({

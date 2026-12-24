@@ -265,3 +265,23 @@ describe("mergeBaseGate passes on an error that is not from git, instead of turn
     );
   });
 });
+
+describe("mergeBaseGate holds a Reviewer whose definitions carry an uncommitted or untracked file", () => {
+  it("holds a Reviewer whose definition has an untracked file, and says to remove it, not commit it", async () => {
+    gitAnswers({
+      [MERGE_BASE]: ok(`${BASE}\n`),
+      [LISTING]: ok(""),
+      [HOLD]: ok(""),
+      "status --porcelain -- .claude .mcp.json": ok(
+        "?? .claude/skills/new/SKILL.md\n",
+      ),
+    });
+
+    await expect(
+      mergeBaseGate(deps, ROOT, STAMP_OF, "principles-review"),
+    ).resolves.toEqual({
+      error: `The head leaves 1 uncommitted or untracked file in the definitions (.claude, .mcp.json). The Reviewer reads its own definition from these paths, so hold this head. Remove those files, then rerun session spawn. Committing them does not lift the hold. Report blocked to your lead.`,
+      code: FAILED,
+    });
+  });
+});

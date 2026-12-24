@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
-import { environments } from "../flag/index.js";
+import { environments, readOverlay } from "../flag/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
 import { FakeTerminals } from "../terminal/index.js";
 import { asRegistry, fakeRegistry } from "./deps-support.js";
 import { FAILED } from "./output.js";
@@ -13,6 +14,11 @@ vi.mock("./spawn-hc-admit.js", () => ({ admit: vi.fn() }));
 vi.mock("../flag/index.js", async (original) => ({
   ...(await original<typeof import("../flag/index.js")>()),
   environments: vi.fn(),
+  readOverlay: vi.fn(),
+}));
+vi.mock("../runtime/index.js", async (original) => ({
+  ...(await original<typeof import("../runtime/index.js")>()),
+  bundleMainRoot: vi.fn(),
 }));
 
 const deps = {
@@ -119,5 +125,48 @@ describe("admitAndRecord checks the bundle before admission, so a stale bundle l
       "#4",
       shareOf,
     );
+  });
+});
+
+const FLAG_ON = {
+  features: { "spawn-bundle-merge-base": true },
+} as unknown as Awaited<ReturnType<typeof readOverlay>>;
+
+function gitFor(command: string): string {
+  if (command === "merge-base HEAD origin/main") {
+    return "9f8e7d6c5b4a3210\n";
+  }
+  if (
+    command === "diff --name-only 9f8e7d6c5b4a3210 HEAD -- .claude .mcp.json"
+  ) {
+    return ".claude/skills/review/SKILL.md\n";
+  }
+  return "";
+}
+
+describe("admitAndRecord gives the Reviewer's role to the hold, which refuses before any admission", () => {
+  it("holds a principles-review whose head changes a definition, with the flag on, and admits nothing", async () => {
+    vi.mocked(environments).mockResolvedValue(["local"]);
+    vi.mocked(bundleMainRoot).mockResolvedValue("/main");
+    vi.mocked(readOverlay).mockResolvedValue(FLAG_ON);
+    deps.runner.run.mockImplementation(
+      (command: string, args: readonly string[]) =>
+        Promise.resolve({
+          code: 0,
+          stdout: command === "git" ? gitFor(args.join(" ")) : "0\n",
+          stderr: "",
+        }),
+    );
+    const reviewer = {
+      ...context,
+      options: { role: "principles-review" },
+    } as unknown as CommandContext;
+
+    expect(await admitAndRecord(reviewer, shareOf)).toEqual({
+      error: expect.stringContaining("so hold this head"),
+      code: FAILED,
+    });
+    expect(admit).not.toHaveBeenCalled();
+    expect(recordFactoryTicket).not.toHaveBeenCalled();
   });
 });
