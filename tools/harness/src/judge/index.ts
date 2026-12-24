@@ -136,7 +136,18 @@ export {
   type SampledMerge,
   type SampleReview,
 } from "./light-sample-run.js";
-export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
+export {
+  hasSentBack,
+  ignoredSendBackLine,
+  sendBackBody,
+  sentBackAt,
+} from "./send-back.js";
+export {
+  trustOf,
+  trustedPrComments,
+  type AuthoredBody,
+  type JudgeTrust,
+} from "./trusted-comments.js";
 export {
   recordSendBackEvent,
   sendBackLabel,
