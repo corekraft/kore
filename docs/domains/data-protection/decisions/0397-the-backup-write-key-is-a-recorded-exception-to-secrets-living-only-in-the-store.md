@@ -66,7 +66,7 @@ Before a person makes a key, each of these must be on main:
 - [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935);
 - [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950);
 - the change that opens `kore backup write-credential` on kore-nonprod and kore-prod. Until that change, the command does not open for these two clusters.
-- [An alarm speaks when a database backup is missing, within 1.5 days on kore-nonprod](https://github.com/corekraft/kore/issues/8983). Owner-main ruled that no backup key is made for any environment until this ticket is on main. Its alarm covers kore-nonprod and kore-prod.
+- [An alarm speaks when a database backup is missing, within 1.5 days on kore-nonprod](https://github.com/corekraft/kore/issues/8983). Owner-main ruled that no person makes a backup key for any environment until this ticket is on main. Its alarm covers kore-nonprod and kore-prod.
 
 Dated note, 2026-12-24: the owner answered that kore-nonprod gets its own bucket, `kore-backups-nonprod`, kept 3 days. Each key covers only its own bucket.
 
