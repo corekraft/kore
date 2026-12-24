@@ -195,22 +195,33 @@ recommendation.
 **Recommendation: the lead sends its part to the service, and the service posts
 the record.** The `record` verb takes the goal, the state now, the blockers, the
 asks and the pull requests of the lead, as a small JSON. The service adds the
-rows of the writers from the cluster, so a lead cannot invent a writer row. The
-service runs the checks of the spike job: a size limit, and a refusal of a path,
-an email address and a token. It posts through the helper outside, at most once
-in 4 minutes for each lane. The gap is 4 minutes, not 10, because the owner needs
-the screen to show data no older than 5 minutes, and a post every 10 minutes
-cannot keep that age. The service posts the same record to the same screen, so
-it keeps the same gap as the lane job. A refusal names the field and says what
-to remove.
+rows of the writers from the cluster, so a lead cannot invent a writer row.
 
-The lane job and the factory job are posted by one loop, `harness cockpit
-watch`. The loop runs on the agent host and posts each record every 4 minutes,
-so that the top line and the lane row stay within 5 minutes. It skips a post
-while a run of either post workflow is queued or in progress, and it stops at a
-hold file. A lane row whose last activity is 30 minutes old or older is not
-posted. The screen then marks the row silent, so an old time is never shown as
-new.
+The service runs the checks of the spike job: a size limit, and a refusal of a
+path, an email address and a token. A refusal names the field and says what to
+remove.
+
+The service posts through the helper outside, at most once in 4 minutes for each
+lane. The gap is 4 minutes, not 10. The owner needs the screen to show data no
+older than 5 minutes. A post every 10 minutes cannot keep that age. The service
+posts the same record to the same screen, so it keeps the same gap as the lane
+job.
+
+One loop, `harness cockpit watch`, posts the lane job and the factory job. The
+loop runs on the agent host and posts each record every 4 minutes. Thus the top
+line and the lane row stay within 5 minutes.
+
+The loop skips a post while a run of either post workflow waits or runs. It
+stops at a hold file. It does not post a lane row whose last activity is 30
+minutes old or older. The screen then marks the row silent, so it never shows an
+old time as new.
+
+owner-main decided on 2026-12-24 that the lane `undercurrent` can post on a
+schedule. The decision is for that lane only and for nonprod only. The loop
+posts it at most once in 4 minutes. The reason: the size of the answer depends
+on the number and the size of the rows. It does not depend on how often the loop
+posts them. On 2026-12-22, owner-relay, acting owner-main,
+[allowed 5 lane names instead of 3](https://github.com/corekraft/kore/issues/8199#issuecomment-7965365657).
 
 This follows the decision
 [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](../../../decisions/0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md).
@@ -246,6 +257,8 @@ publisher.
 
 ## What stays open
 
+- **The growth of the table record.** The table record keeps each changed
+  content. It has no retention limit.
 - **Where the service runs.** The spike runs a process on the host. The product
   could run it as a pod outside the sandbox namespace, in `apps/agent-runtime`.
   A host process is quicker to build. A pod keeps the credential in the cluster.

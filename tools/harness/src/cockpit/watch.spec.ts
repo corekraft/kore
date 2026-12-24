@@ -216,6 +216,7 @@ describe("the watch: what it posts", () => {
     await watch.watch();
     expect(POST_GAP_MS).toBe(240_000);
     expect(watch.seen[2]! - watch.seen[0]!).toBeGreaterThanOrEqual(POST_GAP_MS);
+    expect(watch.seen[3]! - watch.seen[1]!).toBeGreaterThanOrEqual(POST_GAP_MS);
   });
 
   it("waits until a dispatched run finishes before the other post", async () => {
