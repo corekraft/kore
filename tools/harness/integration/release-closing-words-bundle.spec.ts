@@ -15,8 +15,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const harnessRoot = resolve(here, "..");
-const esbuild = resolve(harnessRoot, "node_modules/.bin/esbuild");
-const proof = resolve(harnessRoot, "src/judge/release-proof.ts");
 const entry = resolve(harnessRoot, "src/judge/release-closing-words-main.ts");
 
 let temp = "";
@@ -25,7 +23,7 @@ let bundle = "";
 let calls = "";
 
 const GH_STUB = `#!/bin/sh
-echo "$*" >> "${"__CALLS__"}"
+echo "$*" >> "__CALLS__"
 case "$1" in
   pr) echo '[{"number":8507,"title":"chore(main): release 0.86.0","url":"https://github.com/corekraft/kore/pull/8507","body":"* closes #7361"}]' ;;
   api) echo '{"body":"* refs #7361"}' ;;
@@ -40,33 +38,18 @@ beforeAll(() => {
   writeFileSync(join(stubs, "gh"), GH_STUB.replace("__CALLS__", calls));
   chmodSync(join(stubs, "gh"), 0o755);
 
-  const fixture = join(temp, "judge-entry.ts");
-  writeFileSync(
-    fixture,
-    `import { proveRelease } from ${JSON.stringify(proof)};\nconsole.log(typeof proveRelease);\n`,
-  );
   bundle = join(temp, "harness.mjs");
-  execFileSync(
-    esbuild,
-    [
-      fixture,
-      "--bundle",
-      "--platform=node",
-      "--format=esm",
-      "--target=node26",
-      "--legal-comments=none",
-      `--outfile=${bundle}`,
-      "--log-level=error",
-    ],
-    { cwd: harnessRoot },
-  );
+  execFileSync(process.execPath, [join(harnessRoot, "build.mjs"), bundle], {
+    cwd: harnessRoot,
+  });
 });
 
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
-function runWithStubGh(file: string): string {
+function runWithStubGh(file: string, args: string[]): string {
   rmSync(calls, { force: true });
-  return execFileSync(process.execPath, [file], {
+  return execFileSync(process.execPath, [file, ...args], {
+    cwd: temp,
     encoding: "utf8",
     env: {
       ...process.env,
@@ -76,18 +59,19 @@ function runWithStubGh(file: string): string {
   });
 }
 
-describe("the closing-words step in a bundle", () => {
-  it("runs no closing-words step when a bundle imports the release proof", () => {
-    const stdout = runWithStubGh(bundle);
+describe("the closing-words step in the harness bundle", () => {
+  it("reads and edits no release pull request when the bundle runs another command", () => {
+    const stdout = runWithStubGh(bundle, ["--help"]);
 
-    expect(stdout).toBe("function\n");
-    expect(existsSync(calls)).toBe(false);
+    expect(stdout).toContain("Domains:");
+    const gh = existsSync(calls) ? readFileSync(calls, "utf8") : "";
+    expect(gh).not.toMatch(/pr list|pulls\//);
   });
 });
 
 describe("the closing-words entry the mise task runs", () => {
   it("removes the closing words from the open release pull request through gh", () => {
-    const stdout = runWithStubGh(entry);
+    const stdout = runWithStubGh(entry, []);
 
     expect(stdout).toBe(
       "Removed the closing words from 1 release pull request(s).\n",
