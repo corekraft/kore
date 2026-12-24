@@ -203,6 +203,27 @@ class CommandLineTest(unittest.TestCase):
         self.assertTrue(line.endswith(f"agent sandbox sbx-1: {FAILED}\n"), line)
         self.assertEqual([["list-it", "now"], ["tell", "someone", line.rstrip("\n")]], self.ran)
 
+    def test_a_state_file_that_cannot_be_written_stops_the_run_before_the_first_line(self):
+        self.assert_refuses_the_state_path(os.path.join(self.state, "in-no-directory.json"))
+
+    def test_a_state_path_that_cannot_be_read_stops_the_run_before_the_first_line(self):
+        self.assert_refuses_the_state_path(os.path.dirname(self.state))
+
+    def assert_refuses_the_state_path(self, state):
+        errors = io.StringIO()
+
+        with contextlib.redirect_stderr(errors):
+            status = notices.main(
+                ["--list", "list-it", "--inbox", self.inbox, "--state", state, "--send", "tell someone"],
+                run=self.run_command,
+            )
+
+        self.assertEqual(1, status)
+        self.assertIn("of --state", errors.getvalue())
+        self.assertIn("then run this again", errors.getvalue())
+        self.assertFalse(os.path.exists(self.inbox))
+        self.assertNotIn("tell", [command[0] for command in self.ran])
+
     def test_a_damaged_state_file_ends_with_an_error_that_names_it_and_the_fix(self):
         with open(self.state, "w", encoding="utf-8") as state:
             state.write("{")
