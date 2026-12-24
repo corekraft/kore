@@ -213,9 +213,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     A change of the sandbox image has these steps, in this order:
 
-    1. This step has a condition: end rules A are on `main`. Their record is
+    1. This step has a condition: end rules A are on `main`. With them, a delete
+       ends a marked sandbox and frees its place. Their record has this title.
        [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](https://github.com/corekraft/kore/blob/582e50f976af7a29d05773186a92e0b0009abaa1/docs/domains/agent-runtime/decisions/0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
-       With them, a delete ends a marked sandbox and frees its place.
 
        Make sure that `agent-runtime.sandbox-api` is off, and that the
        environment applied it, before the first delete. Otherwise a new sandbox
