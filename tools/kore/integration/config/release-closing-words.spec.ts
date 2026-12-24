@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "vitest";
+import { findRoot } from "../../src/config/index.js";
+
+async function readRepoFile(path: string): Promise<string> {
+  return readFile(join(await findRoot(), path), "utf8");
+}
+
+async function releasePleaseSteps(): Promise<string[]> {
+  const workflow = await readRepoFile(".github/workflows/release.yaml");
+  const job = workflow
+    .split("\n  release-please:\n")[1]
+    ?.split("\n  dispatch:\n")[0];
+  return (job ?? "").split(/\n {6}- /).slice(1);
+}
+
+test("the closing-words step runs after the release-please step, even after a failed one", async () => {
+  const steps = await releasePleaseSteps();
+  const release = steps.findIndex((s) => s.includes("release-please-action@"));
+  const closing = steps.findIndex((s) => s.includes("release-closing-words"));
+  assert.ok(closing > release, "after the release-please step");
+  assert.ok(
+    steps[closing]?.includes("\n        if: always()\n"),
+    "even after a failed run",
+  );
+});
+
+test("the closing-words step reads the job token and no other secret", async () => {
+  const steps = await releasePleaseSteps();
+  const step = steps.find((s) => s.includes("release-closing-words")) ?? "";
+  assert.ok(step.includes("GH_TOKEN: ${{ github.token }}"), "the job token");
+  assert.ok(!step.includes("secrets."), "no other secret");
+});
+
+test("mise installs node before the task runs, and the task runs the closing-words module", async () => {
+  const steps = await releasePleaseSteps();
+  const setup = steps.findIndex((s) => s.includes("jdx/mise-action@"));
+  const closing = steps.findIndex((s) => s.includes("release-closing-words"));
+  assert.ok(setup >= 0 && setup < closing, "mise is set up first");
+  assert.ok(
+    steps[setup]?.includes("install_args: node\n"),
+    "mise installs node",
+  );
+  const mise = await readRepoFile(".mise.toml");
+  assert.ok(
+    mise.includes(
+      'run = "node tools/kore/src/delivery/release-closing-words.ts"',
+    ),
+  );
+});
+
+test("the release-please job keeps its three permissions, so the step adds no right", async () => {
+  const workflow = await readRepoFile(".github/workflows/release.yaml");
+  assert.ok(
+    workflow.includes(
+      "    permissions:\n      contents: write\n      issues: write\n      pull-requests: write\n    outputs:\n",
+    ),
+  );
+});
