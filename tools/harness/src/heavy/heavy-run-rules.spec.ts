@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   heavyRunTail,
   joinWords,
-  lockFolderOf,
   openExpansionRefusal,
   wrapperRefusal,
 } from "./heavy-run-rules.js";
@@ -204,12 +203,6 @@ describe("wrapperRefusal", () => {
       wrapperRefusal(["mise", "run", "test-related", "x.spec.ts"]),
     ).toBeUndefined();
     expect(wrapperRefusal(["find", ".", "-name", "*.ts"])).toBeUndefined();
-  });
-});
-
-describe("lockFolderOf", () => {
-  it("puts the lanes folder under the home folder, where the heavy lock lives", () => {
-    expect(lockFolderOf("/home/agent")).toBe("/home/agent/lanes");
   });
 });
 

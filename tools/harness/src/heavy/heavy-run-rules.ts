@@ -1,12 +1,5 @@
 import { basename } from "node:path";
 
-export const HEAVY_LOCK_WAIT_SECONDS = 3600;
-export const HEAVY_LOCK_NAME = "heavy.lock";
-export const HELD_MARK = "KORE_HEAVY_LOCK_HELD";
-export const EXIT_USAGE = 64;
-export const EXIT_REFUSED = 77;
-export const EXIT_NOT_RUN = 75;
-
 const HARNESS_SCRIPT = /(^|\/)harness(\.mjs|\.sh)?$/;
 
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
@@ -182,8 +175,4 @@ export function joinWords(words: readonly string[]): string {
       PLAIN_WORD.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`,
     )
     .join(" ");
-}
-
-export function lockFolderOf(home: string): string {
-  return `${home}/lanes`;
 }
