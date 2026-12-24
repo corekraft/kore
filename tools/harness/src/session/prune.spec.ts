@@ -231,8 +231,11 @@ describe("session prune refuses when no worktree could be checked for a live hc 
   };
   const refusalWith = (rerun: string) =>
     `No worktree could be checked for a live hc terminal, so nothing was pruned. ${UNCHECKED_WORKTREE.reason} Then rerun \`${rerun}\`.`;
-  const REFUSAL = refusalWith("harness session prune");
-  const APPLY_REFUSAL = refusalWith("harness session prune --apply");
+  const REFUSAL = refusalWith("harness session prune --require-check");
+  const APPLY_REFUSAL = refusalWith(
+    "harness session prune --apply --require-check",
+  );
+  const REQUIRED = { "require-check": true };
 
   beforeEach(() => {
     vi.mocked(classifyWorktrees).mockResolvedValue([
@@ -241,16 +244,20 @@ describe("session prune refuses when no worktree could be checked for a live hc 
     ]);
   });
 
-  it("refuses with exit 1, names the hc failure and the rerun, and prints no verdict", async () => {
-    expect(await prune(context())).toBe(FAILED);
+  it("refuses with exit 1 when --require-check is given, names the hc failure and the rerun, and prints no verdict", async () => {
+    expect(await prune({ json: false, deps, options: REQUIRED })).toBe(FAILED);
     expect(fail).toHaveBeenCalledWith(deps, false, FAILED, REFUSAL);
     expect(out).toStrictEqual([]);
   });
 
   it("refuses the same way with --apply, removing no worktree and deleting no branch", async () => {
-    expect(await prune({ json: false, deps, options: { apply: true } })).toBe(
-      FAILED,
-    );
+    expect(
+      await prune({
+        json: false,
+        deps,
+        options: { apply: true, ...REQUIRED },
+      }),
+    ).toBe(FAILED);
     expect(fail).toHaveBeenCalledWith(deps, false, FAILED, APPLY_REFUSAL);
     const commands = run.mock.calls.map(([command, args]) =>
       [command, ...args].join(" "),
@@ -259,21 +266,31 @@ describe("session prune refuses when no worktree could be checked for a live hc 
   });
 
   it("refuses with --json as an error object on stderr, and prints no worktree list", async () => {
-    expect(await prune(context(true))).toBe(FAILED);
+    expect(await prune({ json: true, deps, options: REQUIRED })).toBe(FAILED);
     expect(fail).toHaveBeenCalledWith(deps, true, FAILED, REFUSAL);
     expect(out).toStrictEqual([]);
   });
 
   it("names the worktree in the rerun when one is given by name", async () => {
     vi.mocked(classifyWorktrees).mockResolvedValue([UNCHECKED_WORKTREE]);
-    expect(await prune({ json: false, deps, options: {}, operand: "x" })).toBe(
-      FAILED,
-    );
+    expect(
+      await prune({ json: false, deps, options: REQUIRED, operand: "x" }),
+    ).toBe(FAILED);
     expect(fail).toHaveBeenCalledWith(
       deps,
       false,
       FAILED,
-      `No worktree could be checked for a live hc terminal, so nothing was pruned. ${UNCHECKED_WORKTREE.reason} Then rerun \`harness session prune x\`.`,
+      refusalWith("harness session prune x --require-check"),
+    );
+  });
+
+  it("keeps the unchecked worktree with its reason and exits 0 without --require-check, as the prune did before the option", async () => {
+    expect(await prune(context())).toBe(0);
+    expect(fail).not.toHaveBeenCalled();
+    expect(out.join("")).toBe(
+      `kept: ${KEPT_MAIN.reason}\n` +
+        `kept: ${UNCHECKED_WORKTREE.reason}\n` +
+        "0 would remove, 2 kept. Nothing was changed.\n",
     );
   });
 });

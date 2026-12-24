@@ -5,14 +5,31 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
+import { parse } from "yaml";
 import { findRoot } from "../../src/config/index.js";
 
 const run = promisify(execFile);
-const playbookPath = "infra/hosts/vps/test/render-agents-housekeeping-prune.yaml";
+const playbookPath =
+  "infra/hosts/vps/test/render-agents-housekeeping-prune.yaml";
+const epycPlayPath = "infra/hosts/vps/epyc.yaml";
+const prodOverlayPath = "infra/environments/prod/environment.yaml";
+const flagName = "agent-runner-prune-finds-hc";
 const hcFolder = "/home/agent/.local/bin";
-const pathPrefix = "Environment=PATH=";
+const requireCheck = "--require-check";
+const flagOffUnit = [
+  "[Unit]",
+  "Description=Remove merged, clean agent worktrees from /home/agent/development/corekraft/kore",
+  "[Service]",
+  "Type=oneshot",
+  "User=agent",
+  "Environment=PATH=/home/agent/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin",
+  "WorkingDirectory=/home/agent/development/corekraft/kore",
+  "ExecStart=/home/agent/.local/share/mise/shims/node /home/agent/development/corekraft/kore/skills/bin/harness.mjs session prune --apply",
+  "Nice=19",
+  "IOSchedulingClass=idle",
+];
 
-async function renderService(): Promise<string> {
+async function renderService(flagOn: boolean): Promise<string[]> {
   const dir = await mkdtemp(join(tmpdir(), "agents-housekeeping-prune-"));
   const serviceOut = join(dir, "kore-worktree-prune.service");
   try {
@@ -24,37 +41,74 @@ async function renderService(): Promise<string> {
       join(await findRoot(), playbookPath),
       "-e",
       `service_out=${serviceOut}`,
+      "-e",
+      `agents_housekeeping_prune_flag=${flagOn}`,
     ]);
-    return await readFile(serviceOut, "utf8");
+    return (await readFile(serviceOut, "utf8"))
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 }
 
-async function servicePath(): Promise<string[]> {
-  const line = (await renderService())
-    .split("\n")
-    .map((text) => text.trim())
-    .find((text) => text.startsWith(pathPrefix));
+function pathOf(lines: string[]): string[] {
+  const line = lines.find((text) => text.startsWith("Environment=PATH="));
   assert.ok(line, "the rendered prune service must set Environment=PATH");
-  return line.slice(pathPrefix.length).split(":");
+  return line.slice("Environment=PATH=".length).split(":");
 }
 
-test("the prune service PATH includes the folder that holds hc, so the timer finds hc", async () => {
+test("the prune flag is declared for prod, and its value in the prod overlay is off", async () => {
+  const overlay = parse(
+    await readFile(join(await findRoot(), prodOverlayPath), "utf8"),
+  );
+  assert.equal(overlay.features[flagName], false);
+});
+
+test("the play reads the prune flag from the prod overlay, with a default of off", async () => {
+  const play = (
+    parse(await readFile(join(await findRoot(), epycPlayPath), "utf8")) as {
+      hosts: string;
+      vars?: Record<string, string>;
+    }[]
+  ).find((candidate) => candidate.hosts === "kore-agent-runner");
+  const source = play?.vars?.agents_housekeeping_prune_flag ?? "";
+  assert.match(
+    source,
+    new RegExp(`features\\['${flagName}'\\] \\| default\\(false\\)`),
+  );
+});
+
+test("with the flag off, the prune service renders the same lines as on main", async () => {
+  assert.deepEqual(await renderService(false), flagOffUnit);
+});
+
+test("with the flag on, the prune service PATH includes the folder that holds hc, so the timer finds hc", async () => {
   assert.ok(
-    (await servicePath()).includes(hcFolder),
+    pathOf(await renderService(true)).includes(hcFolder),
     `the prune service PATH must include ${hcFolder}, where the agents role links hc`,
   );
 });
 
-test("the prune service PATH keeps the mise shims and the system folders, so the node command still resolves", async () => {
-  const path = await servicePath();
+test("with the flag on, the prune service PATH keeps the mise shims and the system folders", async () => {
+  const path = pathOf(await renderService(true));
   for (const folder of [
     "/home/agent/.local/share/mise/shims",
     "/usr/local/bin",
     "/usr/bin",
     "/bin",
   ]) {
-    assert.ok(path.includes(folder), `the prune service PATH must keep ${folder}`);
+    assert.ok(
+      path.includes(folder),
+      `the prune service PATH must keep ${folder}`,
+    );
   }
+});
+
+test("with the flag on, the prune service passes --require-check to session prune", async () => {
+  const exec = (await renderService(true)).find((line) =>
+    line.startsWith("ExecStart="),
+  );
+  assert.ok(exec?.endsWith(`session prune --apply ${requireCheck}`), exec);
 });

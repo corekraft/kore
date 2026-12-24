@@ -9,6 +9,8 @@ export const pruneHelp: CommandHelp = {
   flags: {
     apply:
       "Removes each would-remove worktree: records worktree.pruned in the ledger with its path, branch and HEAD sha, removes the worktree without force, and force-deletes its branch, after rechecking that its pull request is merged and the worktree is clean. A candidate that fails the recheck is kept and its reason printed, and every other entry is kept with its reason. With --json, each candidate's outcome is a removals entry instead of a printed line.",
+    "require-check":
+      "Makes a blind pass fail: when hc cannot be listed, or a live terminal's cwd cannot be resolved, and at least one agent worktree needed that check, it exits 1 and removes nothing, instead of keeping each worktree with its reason and exiting 0.",
   },
   operand:
     "The folder name of one agent worktree under .claude/worktrees, such as issue-1234. The listing or the pass then covers only that worktree, and a refusal names the command to rerun it with that name. Omit it to cover every worktree.",
@@ -38,7 +40,7 @@ export const pruneHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the main checkout could not be found, git worktree list failed, or the hc check was blind (hc could not be listed, or a live terminal's cwd could not be resolved) while at least one agent worktree needed it, so nothing was pruned; stderr names the hc failure and its fix",
+        "the main checkout could not be found, git worktree list failed, or with --require-check the hc check was blind (hc could not be listed, or a live terminal's cwd could not be resolved) while at least one agent worktree needed it, so nothing was pruned; stderr names the hc failure and its fix",
     },
     {
       code: 2,

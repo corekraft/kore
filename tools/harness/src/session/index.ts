@@ -108,7 +108,7 @@ const pruneCommand: Command = {
   summary:
     "list each git worktree with the verdict a prune would give it, would remove or kept with its reason; an optional worktree name limits it to that one; --apply removes each merged clean agent worktree and deletes its branch, recording each first",
   operand: "name",
-  options: { apply: "boolean" },
+  options: { apply: "boolean", "require-check": "boolean" },
   help: pruneHelp,
   run: prune,
 };

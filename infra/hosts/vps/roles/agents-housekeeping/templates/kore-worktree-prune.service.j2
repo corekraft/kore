@@ -4,8 +4,8 @@ Description=Remove merged, clean agent worktrees from {{ agents_housekeeping_che
 [Service]
 Type=oneshot
 User={{ agents_housekeeping_user }}
-Environment=PATH=/home/{{ agents_housekeeping_user }}/.local/bin:/home/{{ agents_housekeeping_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+Environment=PATH={% if agents_housekeeping_prune_flag | bool %}/home/{{ agents_housekeeping_user }}/.local/bin:{% endif %}/home/{{ agents_housekeeping_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
 WorkingDirectory={{ agents_housekeeping_checkout }}
-ExecStart=/home/{{ agents_housekeeping_user }}/.local/share/mise/shims/node {{ agents_housekeeping_checkout }}/skills/bin/harness.mjs session prune --apply
+ExecStart=/home/{{ agents_housekeeping_user }}/.local/share/mise/shims/node {{ agents_housekeeping_checkout }}/skills/bin/harness.mjs session prune --apply{{ ' --require-check' if agents_housekeeping_prune_flag | bool else '' }}
 Nice=19
 IOSchedulingClass=idle

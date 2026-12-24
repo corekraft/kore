@@ -809,6 +809,11 @@
         "kind": "feature",
         "applies": ["prod"]
       },
+      {
+        "name": "agent-runner-prune-finds-hc",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
