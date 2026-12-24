@@ -128,7 +128,6 @@ test("two runs of platform up set each label of the service namespace from one p
   ).toEqual({
     "istio.io/dataplane-mode": ["kore-platform"],
     "pod-security.kubernetes.io/enforce": ["kore-platform"],
-    "platform.kore.dev/shared-gateway": ["kore-platform"],
     "policy.sigstore.dev/include": ["kore-enrollment"],
   });
 });

@@ -4,13 +4,7 @@ import type { Runner } from "../runtime/index.js";
 const serviceFlag = "agent-runtime-service";
 const service = "kore-agent-runtime";
 
-function manifests(repository: Repository, namespace: string): string {
-  const sharedGateway = featureEnabled(
-    repository.environment,
-    "platform-shared-gateway",
-  )
-    ? '    platform.kore.dev/shared-gateway: "true"\n'
-    : "";
+function manifests(namespace: string): string {
   return `apiVersion: v1
 kind: Namespace
 metadata:
@@ -18,7 +12,7 @@ metadata:
   labels:
     istio.io/dataplane-mode: ambient
     pod-security.kubernetes.io/enforce: restricted
-${sharedGateway}---
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -58,7 +52,7 @@ export async function ensureServiceNamespace(
     ],
     {
       capture: true,
-      input: manifests(repository, component.namespace),
+      input: manifests(component.namespace),
     },
   );
 }

@@ -62,16 +62,6 @@ test("creates the namespace of the service in the mesh, with restricted pod secu
   ]);
 });
 
-test("with the shared Gateway on, the namespace may attach to it, as an application namespace may", async () => {
-  flags("agent-runtime-service", "platform-shared-gateway");
-
-  const [namespace] = await applied();
-
-  expect(namespace).toMatchObject({
-    metadata: { labels: { "platform.kore.dev/shared-gateway": "true" } },
-  });
-});
-
 test("applies to the cluster of the environment, server side, so a second run changes nothing", async () => {
   const { runner, run } = fakeRunner();
 
