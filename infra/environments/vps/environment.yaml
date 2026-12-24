@@ -133,6 +133,7 @@
       "gateway-namespace-marks": true,
       "platform-hostname-ownership": false,
       "platform-portal": true,
+      "backstage-startup-probe": false,
       "undercurrent-delivery": false,
       "portal-staged-install": true,
       "golden-path-signin": false,

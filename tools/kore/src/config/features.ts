@@ -161,6 +161,8 @@ export const keychainSecretReadFlag = "keychain-secret-read";
 
 export const keycloakWaitFlag = "platform-keycloak-wait";
 
+export const backstageStartupProbeFlag = "backstage-startup-probe";
+
 export const keycloakRealmWaitFlag = "platform-keycloak-realm-wait";
 
 export const flagServiceFlag = "flag-service";

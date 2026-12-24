@@ -91,6 +91,7 @@
       "platform-hostname-ownership": false,
       "platform-organization-service-apis": true,
       "platform-portal": true,
+      "backstage-startup-probe": false,
       "portal-staged-install": true,
       "policy-inventory": false,
       "pvc-ownership-admission": false,

@@ -551,6 +551,11 @@
         "applies": ["local"]
       },
       {
+        "name": "backstage-startup-probe",
+        "kind": "feature",
+        "applies": ["local", "vps", "nonprod", "prod"]
+      },
+      {
         "name": "platform-keycloak-realm-wait",
         "kind": "feature",
         "applies": ["local"]

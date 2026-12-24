@@ -164,6 +164,7 @@ export {
   gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
+  backstageStartupProbeFlag,
   localImageReuseFlag,
   localUpSkipWithoutIdentityFlag,
   managedEmptyTargetCheckFlag,
