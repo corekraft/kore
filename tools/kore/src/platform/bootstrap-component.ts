@@ -6,7 +6,10 @@ import {
 } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 import { waitForApiserverReady } from "./apiserver-ready.js";
-import { enrollSharedGatewayRoute } from "./enrollment.js";
+import {
+  enrollSharedGatewayRoute,
+  ensureServiceNamespace,
+} from "./enrollment.js";
 import { waitForGatekeeperAdmission } from "./gatekeeper-admission.js";
 import {
   ensureKeycloakProviderCredentials,
@@ -42,6 +45,9 @@ export async function bootstrapComponent(
     await waitForApiserverReady(repository, runner, component);
   }
   await enrollSharedGatewayRoute(repository, runner, component);
+  if (component.name === "kore-agent-substrate") {
+    await ensureServiceNamespace(repository, runner);
+  }
   await reconcileIfNeeded(repository, runner, component, options);
   if (component.name === "argocd") {
     await applyChartCredential(repository, runner);

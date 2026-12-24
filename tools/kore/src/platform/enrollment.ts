@@ -7,6 +7,8 @@ import { managedNamespaces } from "./gated-release.js";
 import type { Runner } from "../runtime/index.js";
 import { enrollmentLabel } from "./image-inventory.js";
 
+export { ensureServiceNamespace } from "./service-namespace.js";
+
 export const enrollmentFieldManager = "kore-enrollment";
 
 export const meshFieldManager = "kore-mesh-enrollment";
