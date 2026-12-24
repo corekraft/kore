@@ -26,11 +26,11 @@ The cockpit judges main as the merge gate does, and it also reads the required c
 1. **One reading of red push runs.** The cockpit uses `readMainRed`, the reading of the merge gate. It adds no second rule for a push run.
 2. **The required checks.** The cockpit reads the check names from the rules of main on GitHub. It reads the check runs with those names on the head commit of main.
 3. **Red.** The merge gate holds a run, or a required check of the head commit failed. A rerun that still runs is a run that the gate holds.
-4. **Unknown.** No condition of item 3 applies. The cockpit cannot read the gate or a required check, or a required check is missing or still runs.
+4. **Unknown.** No condition of item 3 applies. The cockpit cannot read the gate, the rules of main or a required check. Or the rules name no required check. Or a required check is missing, has no verdict or still runs. Item 6 also applies.
 5. **Green.** The gate holds no run, and each required check of the head commit passed. An unknown state is never green.
-6. **A check that still runs.** A required check also counts as running while the push workflow of the same name runs on the head commit. The release workflow posts a check with the name `integration` too. So one passed check of that name does not show that the integration workflow ended.
+6. **The push workflow of the same name.** A required check stays unknown while that workflow runs on the head commit. It also stays unknown when that push run ended without success. Such a run may not have posted its checks. The release workflow posts a check with the name `integration` too. So one passed check of that name does not show that the integration workflow passed.
 7. **A skipped check run.** A skipped or neutral check run does not count against a passed run of the same name.
-8. **The cause.** When the state is unknown, `harness cockpit factory-publish` prints each cause on stderr, with its fix.
+8. **The cause.** When the state is unknown, `harness cockpit factory-publish` prints each cause on stderr, with a next step.
 
 ## Consequences
 

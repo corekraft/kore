@@ -30,6 +30,10 @@ describe("factoryPublishHelp says how main is judged", () => {
     "check runs",
     "prints its causes on stderr",
     "never green",
+    "name no required check",
+    "ended with no verdict",
+    "ended without success",
+    "may not have posted its checks",
   ])("names %s", (words) => {
     const { purpose, effects } = factoryPublishHelp;
 

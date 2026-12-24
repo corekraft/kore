@@ -32,7 +32,8 @@ beforeEach(() => {
 interface Fake {
   required?: string[];
   checks?: Record<string, object[]>;
-  pushRuns?: { name: string; status: string; conclusion?: string }[];
+  pushRuns?: object[];
+  rules?: unknown;
   failing?: string;
   garbled?: string;
   hidden?: number;
@@ -40,6 +41,9 @@ interface Fake {
 
 function answerOf(fake: Fake, path: string) {
   if (path.includes("/rules/")) {
+    if (fake.rules !== undefined) {
+      return fake.rules;
+    }
     const contexts = (fake.required ?? ["check", "integration"]).map(
       (context) => ({ context }),
     );
@@ -212,7 +216,12 @@ describe("the cause of a main that is not known", () => {
     [
       "a required check is missing",
       { checks: { integration: [] } },
-      `The required check \`integration\` of commit ${HEAD} has not passed: not every run of it has passed, or the workflow of that name still runs. Look with ${LOOK}, wait for a run that still goes or rerun one with no verdict, then run the command again.`,
+      `The required check \`integration\` of commit ${HEAD} has no check run. Look with ${LOOK}, wait for the workflow that posts it or rerun that workflow, then run the command again.`,
+    ],
+    [
+      "the rules answer is not a list",
+      { rules: { message: "Not Found" } },
+      "gh gave no list of rules for repos/corekraft/kore/rules/branches/main. Look with `gh api 'repos/corekraft/kore/rules/branches/main'`, then run the command again.",
     ],
   ])("says why when %s", async (_case, fake, cause) => {
     expect(await reading(fake).causes()).toContain(cause);
@@ -237,5 +246,41 @@ describe("the cause of a main that is not known", () => {
     ["red", { checks: { check: [done("failure")] }, failing: "/actions/" }],
   ])("is empty when main is %s", async (_state, fake) => {
     expect(await reading(fake).causes()).toEqual([]);
+  });
+});
+
+const NOT_PASSED = `The required check \`integration\` of commit ${HEAD} has not passed: not every run of it has passed, or the workflow of that name still runs. Look with ${LOOK}, wait for a run that still goes or rerun one with no verdict, then run the command again.`;
+
+describe("the cause that a push run or a check run of a required name gives", () => {
+  const pushRun = (status: string, conclusion: string | null) => ({
+    id: 77,
+    name: "integration",
+    status,
+    conclusion,
+    html_url: "https://github.com/corekraft/kore/actions/runs/77",
+  });
+  const ended = `The push workflow \`integration\` of commit ${HEAD} ended as \`cancelled\`, so a passed check of that name does not count. Look at the run with \`gh run view 77 --repo corekraft/kore\` (https://github.com/corekraft/kore/actions/runs/77), rerun it with \`gh run rerun 77 --repo corekraft/kore\`, then run the command again.`;
+
+  it.each([
+    ["a passed check", [PASSED]],
+    ["no check run", []],
+  ])(
+    "is only the ended push run when it ended without success beside %s",
+    async (_case, integration) => {
+      const pushRuns = [pushRun("completed", "cancelled")];
+      const reader = reading({ pushRuns, checks: { integration } });
+
+      expect(await reader.causes()).toEqual([ended]);
+    },
+  );
+
+  it.each([
+    ["a check run waits", [QUEUED], []],
+    ["no check run is posted yet", [], [pushRun("in_progress", null)]],
+    ["the push workflow still runs", [PASSED], [pushRun("queued", null)]],
+  ])("says not every run passed when %s", async (_case, check, pushRuns) => {
+    const reader = reading({ pushRuns, checks: { integration: check } });
+
+    expect(await reader.causes()).toEqual([NOT_PASSED]);
   });
 });

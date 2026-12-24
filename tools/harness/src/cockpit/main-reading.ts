@@ -86,7 +86,8 @@ async function requiredNamesOf(
 ): Promise<string[]> {
   const path = `repos/${repo}/rules/branches/main`;
   const answer = await answerOf(runner, path, note);
-  const names = (rowsOf(answer) ?? [])
+  const rules = rowsOf(answer);
+  const names = (rules ?? [])
     .filter((rule) => rule["type"] === "required_status_checks")
     .flatMap((rule) => {
       const { parameters } = rule;
@@ -94,7 +95,10 @@ async function requiredNamesOf(
       return rowsOf(checks) ?? [];
     })
     .map((check) => String(check["context"]));
-  if (answer !== undefined && names.length === 0) {
+  if (answer !== undefined && rules === undefined) {
+    note(`gh gave no list of rules for ${path}. ${look(path)}, ${AGAIN}`);
+  }
+  if (rules !== undefined && names.length === 0) {
     note(
       `The rules of main name no required check, so nothing can show main green. ${look(path)}, ${AGAIN}`,
     );
@@ -114,6 +118,41 @@ function stateOf(runs: readonly Row[], unsettled: boolean): MainState {
     counted.length > 0 &&
     counted.every((run) => run["conclusion"] === "success");
   return passed ? "green" : "unknown";
+}
+
+function noteNotPassed(
+  { repo, head, name, path }: Record<"repo" | "head" | "name" | "path", string>,
+  runs: readonly Row[] | undefined,
+  pushed: readonly Row[],
+  note: Note,
+): void {
+  const own = pushed.filter((run) => run["name"] === name);
+  const running = own.some((run) => run["status"] !== "completed");
+  const ended = own.filter(
+    (run) => run["status"] === "completed" && run["conclusion"] !== "success",
+  );
+  for (const run of ended) {
+    const id = String(run["id"]);
+    note(
+      `The push workflow \`${name}\` of commit ${head} ended as \`${String(run["conclusion"])}\`, so a passed check of that name does not count. Look at the run with \`gh run view ${id} --repo ${repo}\` (${String(run["html_url"])}), rerun it with \`gh run rerun ${id} --repo ${repo}\`, ${AGAIN}`,
+    );
+  }
+  if (ended.length > 0 || runs === undefined) {
+    return;
+  }
+  const [cause, step] =
+    runs.length === 0 && !running
+      ? [
+          "has no check run",
+          "wait for the workflow that posts it or rerun that workflow",
+        ]
+      : [
+          "has not passed: not every run of it has passed, or the workflow of that name still runs",
+          "wait for a run that still goes or rerun one with no verdict",
+        ];
+  note(
+    `The required check \`${name}\` of commit ${head} ${cause}. ${look(path)}, ${step}, ${AGAIN}`,
+  );
 }
 
 async function headChecksOf(
@@ -139,10 +178,9 @@ async function headChecksOf(
         (run) => run["name"] === name && run["conclusion"] !== "success",
       );
     const state = runs === undefined ? "unknown" : stateOf(runs, unsettled);
-    if (runs !== undefined && pushed !== undefined && state === "unknown") {
-      note(
-        `The required check \`${name}\` of commit ${head} has not passed: not every run of it has passed, or the workflow of that name still runs. ${look(`${path}&per_page=${PAGE}`)}, wait for a run that still goes or rerun one with no verdict, ${AGAIN}`,
-      );
+    if (pushed !== undefined && state === "unknown") {
+      const check = { repo, head, name, path: `${path}&per_page=${PAGE}` };
+      noteNotPassed(check, runs, pushed, note);
     }
     states.push(state);
   }
