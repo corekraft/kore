@@ -106,6 +106,16 @@ class HttpGitHubTransportTest {
     }
 
     @Test
+    fun `refuses an origin that is not on the list, and sends no request`() {
+        val github = HttpGitHubTransport(origin) { "made-up" }
+
+        val refused = assertThrows(IllegalArgumentException::class.java) { github.send("GET", "/x", null) }
+
+        assertEquals(emptyList<String>(), asked)
+        assertTrue("https://api.github.com" in refused.message.orEmpty(), refused.message)
+    }
+
+    @Test
     fun `refuses a path that would change the host of the request`() {
         assertThrows(IllegalArgumentException::class.java) {
             HttpGitHubTransport(origin) { "made-up" }.send("GET", "@elsewhere.invalid/x", null)
