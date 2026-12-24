@@ -214,6 +214,28 @@ describe("buildSnapshot and a ticket link of another github.com owner", () => {
     );
   });
 
+  it("leaves a link with a token in place, and the check names only its field", () => {
+    const token = ["gh", "p_", "0".repeat(16)].join("");
+    const plan = text.replace(
+      `${OTHER}1002`,
+      `https://github.com/invented/${token}/issues/1002`,
+    );
+    let refused: unknown;
+    let said: string[] = [];
+
+    try {
+      said = built(plan).said;
+    } catch (error) {
+      refused = error;
+    }
+
+    expect(refused).toMatchObject({
+      secretPaths: ["$.plans[0].steps[1].link"],
+    });
+    expect(String(refused)).not.toContain(token);
+    expect(said.join("")).not.toContain(token);
+  });
+
   it("keeps a link of corekraft and says nothing", () => {
     const { steps, said } = built(PLAN_TEXT);
 
