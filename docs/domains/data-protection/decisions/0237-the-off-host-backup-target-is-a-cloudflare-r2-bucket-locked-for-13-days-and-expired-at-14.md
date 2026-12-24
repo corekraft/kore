@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The off-host backup target is three Cloudflare R2 buckets, kore-backups for the database backups, kore-stage-ledger for the stage-ledger copy and kore-flagger-backups for the Flagger backups, made by a person-applied OpenTofu stack with no backend; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
+summary: The off-host backup target is two Cloudflare R2 buckets, kore-backups for the database backups, including the Flagger backups, and kore-stage-ledger for the stage-ledger copy, made by a person-applied OpenTofu stack with no backend; the OpenTofu code still declares kore-flagger-backups until a later change removes it; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
 date: 2026-12-08
 last-verified: 2026-12-08
 ---
@@ -148,5 +148,7 @@ No environment declares an entry yet, and `database-backups` is off.
 ## Refinement, 2026-12-24: Flagger has no own backup bucket
 
 On 2026-12-24 the owner answered that Flagger backups go into `kore-backups`, at the usual path. Flagger gets no own bucket, no own path and no own key. This replaces the Flagger part of the refinement of 2026-12-23. That part named the bucket `kore-flagger-backups`, its own key and the service path of the Flagger database.
+
+The reason is that an own key is one more key outside the secrets store, and an own path needs code. The usual path needs neither.
 
 A later change takes the bucket `kore-flagger-backups` out of the OpenTofu code. This refinement does not make that change.

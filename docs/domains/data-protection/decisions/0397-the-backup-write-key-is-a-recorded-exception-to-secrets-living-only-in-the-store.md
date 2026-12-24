@@ -26,8 +26,8 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 - One write key for kore-nonprod. One write key for kore-prod. No other write key serves these jobs.
 - Each key has the level Object Read and Write. Each key covers the bucket `kore-backups` only.
 - Each key lives in one Kubernetes Secret, named `backup-write`, in the namespace `kore-backup`, on its own cluster.
-- The same Secret also holds the address of the backup target. This record does not write that address.
-- A person applies each Secret from standard input. No key enters git. No file holds a key.
+- The same Secret also holds the address of the backup target. The command writes the key and the address in one step. The ticket [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950) sets this. Today the command does not do this. This record does not write that address.
+- A person writes each Secret with `kore backup write-credential`, which reads the key from standard input. No key enters git. No file holds a key.
 - A person makes a new key every 90 days. A person also makes a new key at once after a suspected exposure.
 - After the new key works, a person revokes the old key. After a suspected exposure, a person revokes the old key at once.
 
@@ -35,7 +35,8 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 
 - The database backup job uses its key.
 - The daily snapshot of the secrets store on prod uses its key, from its first run. The snapshot job reads this one Secret and makes no copy of it.
-- No database gets its own bucket, path or key. Backups of Flagger go into `kore-backups` at the usual path. This replaces the Flagger part of the refinement of 2026-12-23. That refinement is in [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-23-flagger-has-its-own-backup-bucket). Its refinement of 2026-12-24 states the change.
+- No database gets its own bucket, path or key. Backups of Flagger go into `kore-backups` at the usual path. The reason is that an own key is one more key outside the secrets store, and an own path needs code. The usual path needs neither.
+- This replaces the Flagger part of the refinement of 2026-12-23. That refinement is in [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-23-flagger-has-its-own-backup-bucket). Its refinement of 2026-12-24 states the change.
 - This record covers no read key. A restore reads its read key from standard input, as [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935) sets.
 
 ### Limits
@@ -52,7 +53,9 @@ Before a person makes a key, each of these must be on main:
 - step A of [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927);
 - [A restore proves that a dump is ours before it uses it](https://github.com/corekraft/kore/issues/8933);
 - [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934), which warns at 4 GB for all backups together;
-- [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935).
+- [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935);
+- [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950);
+- the change that opens `kore backup write-credential` on kore-nonprod and kore-prod. Until that change, the command does not open for these two clusters.
 
 Then kore-nonprod gets its key, the `database-backups` flag, and one full restore test. Prod comes after that.
 
