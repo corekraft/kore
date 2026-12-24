@@ -17,7 +17,6 @@ vi.mock("./backup-controller-credentials.js", () => ({
   errorText: vi.fn(),
 }));
 vi.mock("./backup-retention.js", () => ({
-  DAILY_RETENTION: 14,
   prunableBackups: vi.fn(),
 }));
 vi.mock("./export-manifest.js", () => ({ MANIFEST_SUFFIX: ".manifest.json" }));
@@ -187,7 +186,7 @@ test("the listing uses the controller's read credential and the deletes its dele
 test("only the backups retention selects are removed, each manifest before its object, and only after consent", async () => {
   const { deps, log, confirm } = world();
   const report = await pruneBackups(repository(), deps);
-  expect(prunableBackups).toHaveBeenCalledWith(LISTING);
+  expect(prunableBackups).toHaveBeenCalledWith(LISTING, 14);
   expect(confirm).toHaveBeenCalledWith(
     "Delete 1 backup object(s) from backups at https://s3.example.com, keeping the newest 14 per database? Type y to delete: ",
   );
@@ -204,6 +203,24 @@ test("only the backups retention selects are removed, each manifest before its o
     bucket: "backups",
     deleted: [OLDER],
   });
+});
+
+test("prune keeps the copies its overlay names, so a nonprod run keeps 3 and its consent question says 3", async () => {
+  const base = repository();
+  const nonprod = {
+    ...base,
+    environment: {
+      ...base.environment,
+      name: "nonprod",
+      backup: { ...base.environment.backup!, retention: { daily: 3 } },
+    },
+  } as unknown as Repository;
+  const { deps, confirm } = world();
+  await pruneBackups(nonprod, deps);
+  expect(prunableBackups).toHaveBeenCalledWith(LISTING, 3);
+  expect(confirm).toHaveBeenCalledWith(
+    "Delete 1 backup object(s) from backups at https://s3.example.com, keeping the newest 3 per database? Type y to delete: ",
+  );
 });
 
 test("a refused consent deletes nothing, and names the rerun that asks again", async () => {
