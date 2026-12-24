@@ -109,7 +109,7 @@ export class BundleBuild {
 
   private async buildInScratch(worktree: string, base: string): Promise<void> {
     const scratch = await this.makeScratch(worktree);
-    const fix = `Run \`git worktree prune\`, remove the scratch folder ${scratch}, then rerun \`harness bundle build --worktree ${worktree}\`.`;
+    const fix = `Remove the scratch folder ${scratch}, run \`git worktree prune\`, then rerun \`harness bundle build --worktree ${worktree}\`.`;
     try {
       await this.git(
         worktree,
