@@ -63,9 +63,10 @@ class CockpitTextCheckTest :
                 check.refusals("snapshot", record) shouldContainExactly listOf("/uptime/<key 1>")
             }
 
-            it("takes a commit in the commit field and refuses it in a text") {
+            it("takes a commit in each commit field of the layout and refuses it in a text") {
                 val commit = "0123456789abcdef0123456789abcdef01234567"
-                val record = post("""{"release":{"commit":"$commit"},"note":"$commit"}""")
+                val release = """{"nonprodCommit":"$commit","mainHead":"$commit"}"""
+                val record = post("""{"release":$release,"note":"$commit"}""")
 
                 check.refusals("snapshot", record) shouldContainExactly listOf("/note")
             }
