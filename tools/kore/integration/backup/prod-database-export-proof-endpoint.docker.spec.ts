@@ -173,7 +173,7 @@ test.runIf(enabled)(
 );
 
 test.runIf(enabled)(
-  "accepts the local unix socket and names the endpoint it uses",
+  "accepts the local unix socket and prints no part of its path",
   async () => {
     const runDir = await newRunDir(fixture);
     const copy = await scriptCopy(fixture, runDir);
@@ -184,10 +184,16 @@ test.runIf(enabled)(
       { DOCKER_HOST: localSocket },
       [fixture.identity, "check"],
     );
+    const output = outcome.stdout + outcome.stderr;
+    const path = localSocket.replace(/^unix:\/\//, "");
+    const parts = [path, ...path.split("/").filter((part) => part !== "")];
 
     expect(outcome.code).toBe(0);
-    expect(outcome.stdout).toContain(`docker endpoint: ${localSocket}`);
+    expect(outcome.stdout).toContain("docker endpoint: local unix socket\n");
     expect(outcome.stdout).toContain("check passed");
+    for (const part of parts) {
+      expect(output).not.toContain(part);
+    }
   },
   minute,
 );

@@ -54,7 +54,7 @@ case "$host" in
 esac
 export DOCKER_HOST=$host
 unset DOCKER_CONTEXT
-echo "docker endpoint: $host"
+echo "docker endpoint: local unix socket"
 docker info >/dev/null || { echo "STOP: no container runtime. Next: start Docker, then run check again."; exit 1; }
 names=$(docker ps -a --format '{{.Names}}') || { echo "STOP: docker ps failed. Next: check that docker ps answers on this host, then run again."; exit 1; }
 while read -r left; do
@@ -169,7 +169,7 @@ prove() {
   if [ "$restored" = 0 ]; then
     echo "restore: passed"
   else
-    kept=$(grep -oE 'psql:[^:]*:[0-9]+: ERROR: +[0-9A-Z]{5}' <<< "$restore_err" || true)
+    kept=$(printf '%s\n' "$restore_err" | grep -oE 'psql:[^:]*:[0-9]+: ERROR: +[0-9A-Z]{5}' || true)
     if [ -z "$kept" ]; then
       echo "STOP: restore failed before psql read any SQL error, so the decryption or the connection to the copy failed. Next: check the age error above, the identity file, and that docker exec reaches the copy container, then run again."; exit 1
     fi

@@ -231,6 +231,13 @@ test.runIf(enabled)(
   minute,
 );
 
+test("reads a restore error through a pipe, never through a here-string", async () => {
+  const script = await readFile(scriptPath, "utf8");
+
+  expect(script).not.toMatch(/<<<\s*"\$restore_err"/);
+  expect(script).toMatch(/printf '%s\\n' "\$restore_err" \| grep -oE /);
+});
+
 test("keeps the recipients of the script equal to the prod recipients in .sops.yaml", async () => {
   const sops = await readFile(
     join(dirname(scriptPath), "../../../../.sops.yaml"),
