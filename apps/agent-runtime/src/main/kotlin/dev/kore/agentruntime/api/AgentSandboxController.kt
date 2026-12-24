@@ -2,7 +2,6 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
-import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
@@ -130,19 +129,12 @@ class AgentSandboxController(
 
     @GetMapping("/owner-notices")
     fun ownerNotices(request: HttpServletRequest): OwnerNotices {
-        val caller = callers.resolve(request)
-        val suborg = caller.suborg
-        val wholeSuborg = flags.isOn(CALLER_TOKENS, caller.id)
-        val shows = { holder: String?, id: String ->
-            wholeSuborg || Visibility.canSee(caller, suborg, holder, id)
-        }
+        val suborg = callers.resolve(request).suborg
         return OwnerNotices(
             suborg,
-            service.list(suborg)
-                .filter { it.signIn && shows(it.holder, it.id) }
-                .map { MarkedSandbox(it.id, it.signIn, it.state) },
-            service.notices(suborg, shows),
-            service.ended(suborg).filter { shows(it.holder, it.id) }.map { EndedMark(it.id, it.signedOut, it.endedAt) },
+            service.list(suborg).filter { it.signIn }.map { MarkedSandbox(it.id, it.signIn, it.state) },
+            service.notices(suborg),
+            service.ended(suborg).map { EndedMark(it.id, it.signedOut, it.endedAt) },
         )
     }
 

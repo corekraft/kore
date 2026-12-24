@@ -97,11 +97,11 @@
         "operationId": "getOwnerNotices",
         "responses": {
           "200": {
-            "description": "Each marked agent sandbox, each owner notice and each ended marked one of the suborg of the caller token, also for a caller that holds none. It gives no right in an agent sandbox. With the caller check off, it gives only what the caller holds or steers. The answer holds ids, states, times and fixed texts.",
+            "description": "Each marked agent sandbox, each owner notice and each ended marked one of the suborg of the caller token, also for a caller that holds none. It gives no right in an agent sandbox. With the caller check off, the route gives no caller an answer. The answer holds ids, states, times and fixed texts.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnerNotices" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, for example while the caller check is off.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
