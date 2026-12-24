@@ -90,7 +90,7 @@ test('every path that images.json names exists in the repository', () => {
   }
 });
 
-test('flags.yaml names the undercurrent service and declares the cockpit screen, ingest, availability, heartbeat, records, snapshot, activation source, lanes, factory, uptime strip, glance stages, product card, lane publish and liveness route flags in the shape the platform manifest reads', () => {
+test('declares exactly the expected flags in manifest order, in the shape the platform manifest reads', () => {
   const manifest = JSON.parse(read(flagsPath));
   assert.equal(manifest.service, 'undercurrent');
   assert.deepEqual(
