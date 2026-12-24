@@ -12,6 +12,7 @@ const run = promisify(execFile);
 const playbookPath =
   "infra/hosts/vps/test/render-agents-housekeeping-prune.yaml";
 const epycPlayPath = "infra/hosts/vps/epyc.yaml";
+const flagCatalogPath = "infra/catalog/flags.yaml";
 const prodOverlayPath = "infra/environments/prod/environment.yaml";
 const flagName = "agent-runner-prune-finds-hc";
 const hcFolder = "/home/agent/.local/bin";
@@ -60,7 +61,43 @@ function pathOf(lines: string[]): string[] {
   return line.slice("Environment=PATH=".length).split(":");
 }
 
-test("the prune flag is declared for prod, and its value in the prod overlay is off", async () => {
+function findFlagEntry(node: unknown): Record<string, unknown> | undefined {
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = findFlagEntry(item);
+      if (found !== undefined) {
+        return found;
+      }
+    }
+    return undefined;
+  }
+  if (node !== null && typeof node === "object") {
+    const record = node as Record<string, unknown>;
+    if (record.name === flagName) {
+      return record;
+    }
+    for (const value of Object.values(record)) {
+      const found = findFlagEntry(value);
+      if (found !== undefined) {
+        return found;
+      }
+    }
+  }
+  return undefined;
+}
+
+test("the prune flag is declared in the catalog for prod alone", async () => {
+  const entry = findFlagEntry(
+    parse(await readFile(join(await findRoot(), flagCatalogPath), "utf8")),
+  );
+  assert.ok(
+    entry,
+    `add ${flagName} to ${flagCatalogPath} with kind feature and applies prod`,
+  );
+  assert.deepEqual(entry.applies, ["prod"]);
+});
+
+test("the prune flag is off in the prod overlay", async () => {
   const overlay = parse(
     await readFile(join(await findRoot(), prodOverlayPath), "utf8"),
   );
