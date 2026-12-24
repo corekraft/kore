@@ -1,12 +1,26 @@
 package dev.kore.lanes.view
 
+import dev.kore.lanes.line.FakeRequestSource
+import dev.kore.lanes.line.SourceRequest
+import dev.kore.lanes.line.Station
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
+import java.security.Principal
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 class LanesPagesControllerTest {
+    private val now = Instant.parse("2026-12-23T09:00:00Z")
     private val catalog = FakeProductCatalog()
-    private val controller = LanesPagesController(catalog, { true })
+    private val requests = FakeRequestSource()
+    private val signedIn = Principal { "fake-user" }
+    private val controller = LanesPagesController(
+        catalog,
+        { true },
+        LineDrawing(requests, Clock.fixed(now, ZoneOffset.UTC)),
+    )
 
     @Test
     fun `sends an index call with no signed-in principal to sign-in, even when the flag reads on`() {
@@ -22,5 +36,29 @@ class LanesPagesControllerTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FOUND)
         assertThat(response.headers.location).hasToString("/login")
+    }
+
+    @Test
+    fun `draws a request in grilling on the index as a dot in the grilling station, linked to its product`() {
+        catalog.hold("alpha")
+        requests.hold(
+            listOf(
+                SourceRequest(
+                    product = "alpha",
+                    key = "a-1",
+                    title = "Grill the spend limit",
+                    link = "https://example.test/a-1",
+                    station = Station.GRILLING,
+                    enteredAt = now.minusSeconds(300),
+                ),
+            ),
+        )
+
+        val body = controller.index(signedIn).body as String
+
+        assertThat(body)
+            .contains("<h2>grilling</h2><div class=\"dots\"><span class=\"dot-cell\">")
+            .contains("href=\"/lanes/alpha#a-1\"")
+            .contains("aria-label=\"Grill the spend limit\"")
     }
 }
