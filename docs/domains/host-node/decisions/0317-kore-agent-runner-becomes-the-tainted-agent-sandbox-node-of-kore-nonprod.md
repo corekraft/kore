@@ -61,5 +61,5 @@ Facts on 2026-12-19:
 - The join of kore-agent-runner to kore-nonprod has not happened. It needs the
   owner's own yes.
 - [The agent runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](../../agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
-  says that Agent Substrate runs each agent sandbox there. The place of its
+  says that Agent Substrate runs each agent sandbox. The place of its
   workers is open: the plan for nonprod decides it.

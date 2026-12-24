@@ -59,8 +59,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 - **Factory** spawns sessions through the API and moves its lanes into agent
   sandboxes one at a time.
-- **Host and node** runs kore-agent-runner as the agent sandbox node of
-  kore-nonprod.
+- **Host and node** has no agent sandbox node on main: the role that made
+  kore-agent-runner one is removed. The plan for kore-nonprod decides the node
+  that the workers run on.
 - **Identity** owns the grants. Until the Grants service is delivered, the
   grants of the `factory` suborg are one interim list. Identity approves that
   list, and this domain reads it.
