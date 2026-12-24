@@ -47,8 +47,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import java.io.File
 import java.nio.file.Path
-import java.time.Clock
-import java.util.UUID
 
 private const val CALLERS_OFF = "The service cannot tell who calls, because its caller check is off. Ask the " +
     "owner of agent-runtime to set agent-runtime.caller-tokens.issuer and jwk-set-uri, and to turn on the flag " +
