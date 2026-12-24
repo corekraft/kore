@@ -3,8 +3,7 @@ import type { Runner, RunResult } from "../runtime/index.js";
 import { BundleBuild, bundleBuildCommand } from "./bundle-build.js";
 import { fakeContext } from "./command-support.js";
 
-vi.mock("node:fs/promises", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("node:fs/promises")>()),
+vi.mock("node:fs/promises", () => ({
   mkdtemp: vi.fn(() => Promise.resolve(SCRATCH)),
   rm: vi.fn(() => Promise.resolve()),
 }));
@@ -268,29 +267,14 @@ describe("BundleBuild is safe to run again", () => {
   });
 });
 
-describe("harness bundle build prints the built bundle as JSON with --json", () => {
+describe("harness bundle build's command prints its result and each refusal the way --json asks", () => {
   const prose = `Built the harness bundle in ${WT}: worktree HEAD ${HEAD}, bundle commit ${BASE}.\n`;
-  function scripted() {
-    const replies = new Map([
-      ["rev-parse --show-toplevel", `${WT}\n`],
-      ["rev-parse HEAD", `${HEAD}\n`],
-      ["merge-base HEAD origin/main", `${BASE}\n`],
-    ]);
-    return vi.fn<Runner["run"]>((command, args) =>
-      Promise.resolve({
-        code: 0,
-        stdout: command === "git" ? (replies.get(args.join(" ")) ?? "") : "",
-        stderr: "",
-      }),
-    );
-  }
-
   it("prints the worktree HEAD and the bundle commit as one JSON object on stdout, and keeps the prose on stderr", async () => {
     const { context, deps, out, err } = fakeContext({
       json: true,
       options: { worktree: WT },
     });
-    deps.runner = { run: scripted() };
+    deps.runner = runner;
 
     expect(await bundleBuildCommand.run(context)).toBe(0);
     expect(out()).toBe(`${JSON.stringify({ head: HEAD, bundle: BASE })}\n`);
@@ -302,10 +286,45 @@ describe("harness bundle build prints the built bundle as JSON with --json", () 
       json: false,
       options: { worktree: WT },
     });
-    deps.runner = { run: scripted() };
+    deps.runner = runner;
 
     expect(await bundleBuildCommand.run(context)).toBe(0);
     expect(out()).toBe(prose);
+  });
+
+  it("refuses a missing --worktree with exit 1, names the flag, and runs no command", async () => {
+    const { context, deps, err, out } = fakeContext({ options: {} });
+    deps.runner = runner;
+
+    expect(await bundleBuildCommand.run(context)).toBe(1);
+    expect(err()).toBe(
+      "harness bundle build needs --worktree <path>, the worktree whose bundle to build. Run `harness bundle build --worktree <path>`.\n",
+    );
+    expect(out()).toBe("");
+    expect(runner.run).not.toHaveBeenCalled();
+  });
+
+  it("prints a refusal as a JSON error object on stderr with --json, then the message, and exits 1", async () => {
+    const { context, deps, err, out } = fakeContext({
+      json: true,
+      options: { worktree: WT },
+    });
+    answerGit(["status", "--porcelain"], " M src/a.ts\n");
+    deps.runner = runner;
+    const message = `The worktree at ${WT} has uncommitted changes, so no harness bundle is built for it. Commit or remove them, then rerun \`harness bundle build --worktree ${WT}\`.`;
+
+    expect(await bundleBuildCommand.run(context)).toBe(1);
+    expect(err()).toBe(`${JSON.stringify({ error: message })}\n${message}\n`);
+    expect(out()).toBe("");
+  });
+
+  it("rethrows an error that is not a refusal, so a fault is not printed as a refusal", async () => {
+    const { context, deps, err } = fakeContext({ options: { worktree: WT } });
+    deps.runner = runner;
+    runner.run.mockRejectedValueOnce(new Error("git ENOENT"));
+
+    await expect(bundleBuildCommand.run(context)).rejects.toThrow("git ENOENT");
+    expect(err()).toBe("");
   });
 });
 
