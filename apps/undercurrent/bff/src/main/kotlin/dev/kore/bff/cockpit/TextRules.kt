@@ -6,6 +6,7 @@ import tools.jackson.databind.json.JsonMapper
 private const val LIST_RESOURCE = "/text-rules.json"
 
 private val encodedSlash = Regex("%2f|%5c", RegexOption.IGNORE_CASE)
+private val ticketLink = Regex("""https://github\.com/([^/\s]+/[^/\s]+)/(?:issues|pull)/[0-9]+""")
 
 private class TextRule(
     val name: String,
@@ -26,6 +27,9 @@ internal object TextRules {
     private val slug = Regex(list.get("slugPattern").stringValue())
 
     fun isSlug(value: String): Boolean = slug.matches(value)
+
+    fun isTicketLink(value: String): Boolean =
+        ticketLink.matchEntire(value)?.groupValues?.get(1) in repositories
 
     fun slugPlaces(record: String): List<String> = textsOf(list.get("slugPlaces").get(record))
 

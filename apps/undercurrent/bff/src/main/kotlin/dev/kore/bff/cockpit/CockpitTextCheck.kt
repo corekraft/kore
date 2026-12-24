@@ -12,12 +12,7 @@ private const val STRICTER_CHECK_FIX =
         "characters. The rules are in apps/undercurrent/schema/text-rules.json. Then send the " +
         "record again."
 
-private val organisationAddress = Regex("""https://github\.com/corekraft/[\w./-]*""")
-private val pathStart = Regex("""(?<![\p{L}\p{Nd}])/[\w.-]""")
 private val LOGGER = LoggerFactory.getLogger(CockpitTextCheck::class.java)
-
-internal fun failsStricterCheck(text: String): Boolean =
-    pathStart.containsMatchIn(organisationAddress.replace(text, " "))
 
 class CockpitTextCheck(
     private val onNames: () -> Set<String>,
