@@ -5,6 +5,7 @@ import {
   type CliDeps,
 } from "../runtime/index.js";
 import { FAILED } from "./output.js";
+import { mergeBaseGate, mergeBaseOn } from "./spawn-bundle-merge-base.js";
 
 type BundleStampOf = () => string | undefined;
 
@@ -13,26 +14,13 @@ export interface BundleRefusal {
   code: number;
 }
 
-type Deps = Pick<CliDeps, "runner" | "root" | "stderr" | "env">;
+type Deps = Pick<CliDeps, "runner" | "root" | "stderr" | "env" | "fs">;
 
-interface Against {
-  readonly ref: string;
-  readonly at: string;
-}
+const FIX = "Update this worktree, then run `mise run harness-build`.";
 
-const REVIEWER = "principles-review";
+const NO_CHECKOUT = `Could not find this worktree's checkout, so the harness bundle cannot be compared with its sources. ${FIX}`;
 
-const HEAD: Against = { ref: "HEAD", at: "this worktree" };
-
-function leadLine(path: string): string {
-  return `The lead of the product runs \`harness bundle build --worktree ${path}\` from its own terminal, then reruns session spawn. A writer reports blocked to its lead with that line.`;
-}
-
-const NO_CHECKOUT = `Could not find this worktree's checkout, so the harness bundle cannot be compared with its sources. ${leadLine("<path>")}`;
-
-function noStamp(root: string): string {
-  return `The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. ${leadLine(root)}`;
-}
+const NO_STAMP = `The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. ${FIX}`;
 
 function warn(deps: Pick<CliDeps, "stderr">, message: string): void {
   deps.stderr(`warning: ${message}\n`);
@@ -42,116 +30,33 @@ function refusal(error: string): BundleRefusal {
   return { error, code: FAILED };
 }
 
-function changedCount(stdout: string): number {
-  return stdout.split("\n").filter((line) => line.trim() !== "").length;
-}
-
-function files(count: number): string {
-  return count === 1 ? "file" : "files";
-}
-
-function short(sha: string): string {
-  return sha.slice(0, 12);
-}
-
-async function gitIn(
-  deps: Pick<Deps, "runner" | "env">,
-  root: string,
-  args: readonly string[],
-) {
-  return deps.runner.run("git", args, {
-    cwd: root,
-    env: withoutGitEnv(deps.env),
-  });
-}
-
 async function sourcesFreshness(
   deps: Pick<Deps, "runner" | "env">,
   root: string,
   stamp: string,
-  against: Against,
 ): Promise<Freshness> {
-  const done = await gitIn(deps, root, [
-    "diff",
-    "--name-only",
-    stamp,
-    against.ref,
-    "--",
-    "tools/harness",
-  ]);
+  const done = await deps.runner.run(
+    "git",
+    ["diff", "--name-only", stamp, "HEAD", "--", "tools/harness"],
+    { cwd: root, env: withoutGitEnv(deps.env) },
+  );
   if (done.code !== 0) {
     return {
       state: "unknown",
-      message: `Could not compare the harness bundle (${stamp}) with the sources under tools/harness at ${against.at}: ${done.stderr.trim()}. ${leadLine(root)}`,
+      message: `Could not compare the harness bundle (${stamp}) with this worktree's sources: ${done.stderr.trim()}. ${FIX}`,
     };
   }
-  const changed = changedCount(done.stdout);
+  const changed = done.stdout
+    .split("\n")
+    .filter((line) => line.trim() !== "").length;
   if (changed === 0) {
     return { state: "current" };
   }
+  const files = changed === 1 ? "file" : "files";
   return {
     state: "behind",
-    message: `The harness bundle (built at ${stamp}) is older than the sources under tools/harness at ${against.at}: ${changed} ${files(changed)} changed since. ${leadLine(root)}`,
+    message: `The harness bundle (built at ${stamp}) is older than the sources under tools/harness in this worktree: ${changed} ${files} changed since. Update this worktree, run \`mise run harness-build\`, then rerun session spawn.`,
   };
-}
-
-async function mergeBaseOf(
-  deps: Pick<Deps, "runner" | "env">,
-  root: string,
-): Promise<string | BundleRefusal> {
-  const done = await gitIn(deps, root, ["merge-base", "HEAD", "origin/main"]);
-  if (done.code !== 0) {
-    return refusal(
-      `Could not find the merge base of this head and origin/main: ${done.stderr.trim()}. Fetch origin/main in this worktree, then rerun session spawn.`,
-    );
-  }
-  return done.stdout.trim();
-}
-
-async function claudeHeld(
-  deps: Pick<Deps, "runner" | "env">,
-  root: string,
-  base: string,
-): Promise<BundleRefusal | undefined> {
-  const done = await gitIn(deps, root, [
-    "diff",
-    "--name-only",
-    base,
-    "HEAD",
-    "--",
-    ".claude",
-  ]);
-  if (done.code !== 0) {
-    return refusal(
-      `Could not compare .claude with the merge base ${short(base)}: ${done.stderr.trim()}. Fetch origin/main in this worktree, then rerun session spawn.`,
-    );
-  }
-  const changed = changedCount(done.stdout);
-  if (changed === 0) {
-    return undefined;
-  }
-  return refusal(
-    `The head changes ${changed} ${files(changed)} under .claude since its merge base ${short(base)}. The Reviewer reads its own definition from .claude, so hold this head. Report blocked to your lead.`,
-  );
-}
-
-async function againstOf(
-  deps: Pick<Deps, "runner" | "env">,
-  root: string,
-  role: string,
-): Promise<Against | BundleRefusal> {
-  if (role !== REVIEWER) {
-    return HEAD;
-  }
-  const base = await mergeBaseOf(deps, root);
-  if (typeof base !== "string") {
-    return base;
-  }
-  const held = await claudeHeld(deps, root, base);
-  if (held !== undefined) {
-    return held;
-  }
-  return { ref: base, at: `the merge base ${short(base)}` };
 }
 
 async function originFreshness(
@@ -172,21 +77,20 @@ async function originFreshness(
 export async function bundleGate(
   deps: Deps,
   stampOf: BundleStampOf,
-  role: string,
+  role = "",
 ): Promise<BundleRefusal | undefined> {
   const root = await deps.root().catch(() => undefined);
+  if (root !== undefined && (await mergeBaseOn(deps.fs, root))) {
+    return mergeBaseGate(deps, root, stampOf, role);
+  }
   if (root === undefined) {
     return refusal(NO_CHECKOUT);
   }
   const stamp = stampOf();
   if (stamp === undefined) {
-    return refusal(noStamp(root));
+    return refusal(NO_STAMP);
   }
-  const against = await againstOf(deps, root, role);
-  if ("error" in against) {
-    return against;
-  }
-  const local = await sourcesFreshness(deps, root, stamp, against);
+  const local = await sourcesFreshness(deps, root, stamp);
   if (local.state !== "current") {
     return refusal(local.message);
   }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
+import { environments } from "../flag/index.js";
 import { FakeTerminals } from "../terminal/index.js";
 import { asRegistry, fakeRegistry } from "./deps-support.js";
 import { FAILED } from "./output.js";
@@ -9,6 +10,10 @@ import { admit, type Admitted } from "./spawn-hc-admit.js";
 
 vi.mock("./spawn-factory.js", () => ({ recordFactoryTicket: vi.fn() }));
 vi.mock("./spawn-hc-admit.js", () => ({ admit: vi.fn() }));
+vi.mock("../flag/index.js", async (original) => ({
+  ...(await original<typeof import("../flag/index.js")>()),
+  environments: vi.fn(),
+}));
 
 const deps = {
   stderr: vi.fn(),
@@ -20,11 +25,6 @@ const context = {
   deps,
   options: { role: "writer" },
 } as unknown as CommandContext;
-const reviewerContext = {
-  deps,
-  options: { role: "principles-review" },
-} as unknown as CommandContext;
-const MERGE_BASE = "9f8e7d6c5b4a3210";
 
 const ADMITTED: Admitted = {
   requested: {
@@ -48,13 +48,6 @@ const ADMITTED: Admitted = {
   },
 };
 
-function reviewerStdout(command: string, args: string[]): string {
-  if (command !== "git") {
-    return "0\n";
-  }
-  return args[0] === "merge-base" ? `${MERGE_BASE}\n` : "";
-}
-
 function answerBundle(git: string, gh = "0\n") {
   deps.runner.run.mockImplementation((command: string) =>
     Promise.resolve({
@@ -70,6 +63,7 @@ beforeEach(() => {
   vi.stubGlobal("__HARNESS_COMMIT__", "abc1234");
   deps.root.mockResolvedValue("/repo");
   answerBundle("");
+  vi.mocked(environments).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -107,29 +101,11 @@ describe("admitAndRecord checks the bundle before admission, so a stale bundle l
     vi.mocked(admit).mockResolvedValue(ADMITTED);
 
     expect(await admitAndRecord(context, shareOf)).toEqual({
-      error: expect.stringContaining("harness bundle build --worktree /repo"),
+      error: expect.stringContaining("run `mise run harness-build`"),
       code: FAILED,
     });
     expect(admit).not.toHaveBeenCalled();
     expect(recordFactoryTicket).not.toHaveBeenCalled();
-  });
-
-  it("checks a Reviewer's bundle against the merge base, so a head that changes the harness is admitted", async () => {
-    deps.runner.run.mockImplementation((command: string, args: string[]) =>
-      Promise.resolve({
-        code: 0,
-        stdout: reviewerStdout(command, args),
-        stderr: "",
-      }),
-    );
-    vi.mocked(admit).mockResolvedValue(ADMITTED);
-
-    expect(await admitAndRecord(reviewerContext, shareOf)).toBe(ADMITTED);
-    expect(deps.runner.run).toHaveBeenCalledWith(
-      "git",
-      ["diff", "--name-only", "abc1234", MERGE_BASE, "--", "tools/harness"],
-      { cwd: "/repo", env: {} },
-    );
   });
 
   it("admits a launch from a bundle that matches its sources, as before", async () => {
