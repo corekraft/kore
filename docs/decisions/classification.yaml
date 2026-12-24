@@ -1487,6 +1487,11 @@
       "home": "agent-runtime",
       "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
     },
+  "0369":
+    {
+      "home": "lanes",
+      "why": "Refuses a late put or delete by an attempt number, not by an expiry, so that Lanes holds no capacity for a released sandbox.",
+    },
   "0372":
     {
       "home": "host-node",
