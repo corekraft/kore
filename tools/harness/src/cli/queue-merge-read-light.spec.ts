@@ -39,7 +39,8 @@ vi.mock("../queue/index.js", () => ({
   itemsOf: vi.fn(),
   verdictCarryOn: vi.fn(),
 }));
-vi.mock("./queue-judge-reads.js", () => ({
+vi.mock("./queue-judge-reads.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./queue-judge-reads.js")>()),
   judgeRead: (read: () => Promise<unknown>) => read(),
   evidenceAt: vi.fn(),
   fullRunsOf: vi.fn(),
@@ -52,6 +53,9 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   withLightReview: vi.fn(),
   lightHeadsOf: vi.fn(),
   trustOf: vi.fn(() => Promise.resolve(undefined)),
+  ignoredVerdictLine: (
+    await importOriginal<typeof import("../judge/index.js")>()
+  ).ignoredVerdictLine,
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
@@ -140,6 +144,32 @@ beforeEach(() => {
   vi.mocked(listRows).mockImplementation((_c, _r, _root, args) =>
     Promise.resolve(args[0] === "run" ? [] : [unapproved]),
   );
+});
+
+describe("readMergeQueue prints the same verdict notice as the earlier review, for a verdict the trust leaves out", () => {
+  it("writes the verdict notice to stderr for a light pull request", async () => {
+    const outside = {
+      author: "someone",
+      type: "User",
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+    };
+    const stderr = vi.fn<(text: string) => void>();
+    const { context } = repoRead;
+    vi.mocked(readPr).mockResolvedValue({ ...viewWith(), comments: [outside] });
+    vi.mocked(isLightPullRequest).mockResolvedValue(true);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await readMergeQueue(
+      { ...context, deps: { ...context.deps, stderr } },
+      repoRead.root,
+      repoRead.repo,
+    );
+
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining("Left out 1 comment on PR #"),
+    );
+  });
 });
 
 describe("readMergeQueue: a pull request with no review comment, by its light path", () => {

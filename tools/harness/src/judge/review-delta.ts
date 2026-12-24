@@ -5,6 +5,8 @@ import { NAMED_HEAD, VERDICT_LINE } from "./review-verdict.js";
 import { ignoredSendBackLine, sendBackReason } from "./send-back.js";
 import { trustedPrComments } from "./trusted-comments.js";
 
+export { ignoredVerdictLine } from "./trusted-comments.js";
+
 export type DeltaTrust = AuthorTrust | undefined;
 
 export function ignoredSendBackOf(
