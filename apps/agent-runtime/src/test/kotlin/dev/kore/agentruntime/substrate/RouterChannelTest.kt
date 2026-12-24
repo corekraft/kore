@@ -354,6 +354,29 @@ class RouterChannelTest {
     }
 
     @Test
+    fun `a refused agent client is told the slots of agent clients and no count of open terminals`() {
+        val channel = RouterChannel(
+            { FakeRouter(ACCEPTED) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 3),
+        )
+        channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80, person = true)
+        channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
+        channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
+
+        val refused = assertThrows(TerminalsFull::class.java) {
+            channel.terminal("sandbox-10", "main", RFC_KEY, 24, 80)
+        }
+
+        assertEquals(
+            "blocked: no terminal slot is free for agent clients. The number of terminal slots for agent clients " +
+                "is 2. Send the call again after a terminal of the service closes, or ask the owner of agent-runtime " +
+                "to raise agent-runtime.substrate.terminal-sessions.",
+            refused.message,
+        )
+    }
+
+    @Test
     fun `closing a terminal twice frees one session, not two`() {
         val channel = RouterChannel(
             { FakeRouter(ACCEPTED) },

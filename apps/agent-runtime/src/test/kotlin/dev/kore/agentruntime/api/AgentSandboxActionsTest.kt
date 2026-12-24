@@ -225,6 +225,23 @@ class AgentSandboxActionsTest {
     }
 
     @Test
+    fun `an agent client with no terminal slot is told that a new call cannot succeed`() {
+        val channel = RouterChannel(
+            { SwitchedRouter() },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+        )
+
+        withApi(cluster = RoutedTerminals(channel)) {
+            terminal(held()).andExpect(status().isTooManyRequests)
+                .andExpect(jsonPath("$.retry").value(false))
+                .andExpect(jsonPath("$.message", not(containsString("0 terminals"))))
+                .andExpect(jsonPath("$.message", containsString("leaves agent clients no terminal slot")))
+                .andExpect(jsonPath("$.message", containsString("agent-runtime.substrate.terminal-sessions")))
+        }
+    }
+
+    @Test
     fun `a terminal size that is not a number names the parameter and opens no terminal`() =
         withApi(cluster = cluster) {
             terminal(held(), "?rows=abc").andExpect(status().isBadRequest)
