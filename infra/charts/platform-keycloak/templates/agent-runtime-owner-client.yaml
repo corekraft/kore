@@ -43,7 +43,7 @@ spec:
     clientIdRef:
       name: kore-terminal
     name: agent-runtime audience
-    includedClientAudience: agent-runtime
+    includedCustomAudience: agent-runtime
     addToAccessToken: true
     addToIdToken: false
 ---
