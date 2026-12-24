@@ -277,10 +277,10 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
     "mise run test-kore",
     ...installSteps,
     "npm --prefix tools/harness run test:budget",
-    ...installSteps,
-    "npm --prefix tools/harness run test:unit:merge",
+    "npx vitest run --testNamePattern 'no test has this name' --reporter=json --outputFile=test-results/one-run-report.json",
     "npm --prefix tools/harness run test:specs",
-    "npx vitest list --json > test-results/one-run.json",
+    "npm ci --prefix tools/harness",
+    "npm --prefix tools/harness run test:unit:merge",
     ...installSteps,
     "npm --prefix tools/kore run check",
     "mise run test-hooks",
@@ -364,7 +364,6 @@ test("each full.yml job that runs tests merges origin/main into the branch after
   for (const name of [
     "unit-kore",
     "unit-harness-shard",
-    "unit-harness",
     "static-checks",
   ]) {
     const job = fullJob(name);
@@ -388,7 +387,6 @@ test("the merge step is local: it never pushes, and it names the cause and the f
   for (const name of [
     "unit-kore",
     "unit-harness-shard",
-    "unit-harness",
     "static-checks",
   ]) {
     const body = mergeStepBody(fullJob(name));
@@ -1217,6 +1215,12 @@ test("in each cutting job, after the merge the clone shows one commit and misses
   ]) {
     cutFixture(({ remote, work, base }) => {
       const job = fullJob(name);
+      if (name === "unit-harness") {
+        mkdirSync(join(work, "tools", "harness", "test-results"), {
+          recursive: true,
+        });
+        writeFileSync(join(work, "tools", "harness", "test-results", "main-sha-1.txt"), `${gitIn(work, "rev-parse", "origin/main")}\n`);
+      }
       for (const script of [
         stepRun(job, "Merge origin/main into the branch"),
         stepRun(job, cutStep),
@@ -1270,10 +1274,33 @@ test("a detached run stops the cut with the dispatch command, and leaves its clo
 });
 
 const shardJob = () => fullJob("unit-harness-shard");
+const mergeJob = () => fullJob("unit-harness");
 const shardRunStep = "Harness unit tests, this shard";
+const countStep = "Count the spec files and tests of one run";
+const countWriteStep = "Write the counts of one run";
+const specStep = "Check the unit-spec files";
 const gateStep = "Check that both shards passed";
-const blobStep = "Check that each shard left its blob and report";
-const parityStep = "Check that the shards hold the spec files and tests of one run";
+const reportStep = "Check that each shard left its report, blob and main commit";
+const sameMainStep = "Check that both shards merged the same main commit";
+const countCheckStep = "Check that the shards hold the spec files and tests of one run";
+const mergeMainStep = "Merge origin/main into the branch";
+const oneRunReport = "one-run-report.json";
+const oneRunCounts = "one-run-counts.json";
+const reportFiles = [
+  "blob/unit-1-of-2.json",
+  "blob/unit-2-of-2.json",
+  "unit-1.json",
+  "unit-2.json",
+  "main-sha-1.txt",
+  "main-sha-2.txt",
+  oneRunCounts,
+];
+
+const stepText = (job, name) => {
+  const start = job.indexOf(`      - name: ${name}\n`);
+  assert.notEqual(start, -1, `the job has a step named ${name}`);
+  return job.slice(start).split(/^      - /m)[1];
+};
 
 const runBash = (script, options) =>
   spawnSync("bash", ["-eo", "pipefail", "-c", script], {
@@ -1290,6 +1317,14 @@ const scratch = (run) => {
   }
 };
 
+const resultsOf = (dir) => {
+  const results = join(dir, "tools", "harness", "test-results");
+  mkdirSync(results, { recursive: true });
+  return results;
+};
+
+const reportOf = (files) => JSON.stringify({ runMs: 1, files });
+
 test("full.yml runs the harness unit specs as two shards, each under a 150 s limit, and merges them in the unit-harness job", () => {
   const shard = shardJob();
   assert.match(shard, /^ {6}matrix:\n {8}index: \[1, 2\]\n/m);
@@ -1299,79 +1334,176 @@ test("full.yml runs the harness unit specs as two shards, each under a 150 s lim
     /timeout --kill-after=10s 150s npm --prefix tools\/harness run test:unit:shard/,
   );
   assert.doesNotMatch(shard, /\b(?:200|240)s\b/);
-  assert.match(fullJob("unit-harness"), /^ {4}needs: \[unit-harness-shard\]$/m);
+  assert.match(mergeJob(), /^ {4}needs: \[unit-harness-shard\]$/m);
 });
 
-test("a shard that runs over its limit fails and names the limit, and a shard under it passes", () =>
+test("shard 1 alone counts the spec files and tests of one run, and checks the spec files outside the 150 s step", () => {
+  const shard = shardJob();
+  assert.match(stepText(shard, countStep), /^ {8}if: matrix\.index == 1$/m);
+  assert.match(
+    stepText(shard, countStep),
+    /--testNamePattern 'no test has this name' --reporter=json --outputFile=test-results\/one-run-report\.json/,
+  );
+  assert.match(stepText(shard, specStep), /^ {8}if: matrix\.index == 1$/m);
+  assert.match(
+    stepText(shard, specStep),
+    /run: npm --prefix tools\/harness run test:specs/,
+  );
+  assert.doesNotMatch(
+    stepRun(shard, shardRunStep),
+    /testNamePattern|test:specs/,
+  );
+});
+
+test("the merge job builds nothing, installs only the harness dependencies, and runs no spec check or list", () => {
+  const merge = mergeJob();
+  assert.doesNotMatch(
+    merge,
+    /harness-build|npm ci --prefix tools\/kore|test:specs|vitest run|vitest list|testNamePattern/,
+  );
+  assert.match(merge, /run: npm ci --prefix tools\/harness/);
+  assert.match(merge, /run: npm --prefix tools\/harness run test:unit:merge/);
+});
+
+test("the merge job fails when a shard fails, and runs even then", () => {
+  const job = mergeJob();
+  assert.match(job, /^ {4}needs: \[unit-harness-shard\]\n {4}if: always\(\)$/m);
+  const refused = runBash(stepRun(job, gateStep), {
+    env: { PATH: process.env.PATH, SHARDS: "failure" },
+  });
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stdout, /::error::.*ended failure/);
+});
+
+test("the merge job fails when GitHub cancels a shard, and runs even then", () => {
+  const job = mergeJob();
+  assert.match(job, /^ {4}needs: \[unit-harness-shard\]\n {4}if: always\(\)$/m);
+  const refused = runBash(stepRun(job, gateStep), {
+    env: { PATH: process.env.PATH, SHARDS: "cancelled" },
+  });
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stdout, /::error::.*ended cancelled/);
+});
+
+test("the merge job fails when a shard leaves no report, and names the report it lacks", () =>
   scratch((dir) => {
-    const bin = join(dir, "bin");
-    mkdirSync(bin);
-    const script = stepRun(shardJob(), shardRunStep);
-    const env = (code) => {
-      writeFileSync(
-        join(bin, "timeout"),
-        `#!/bin/sh\necho "timeout $*"\nexit ${code}\n`,
-        { mode: 0o755 },
-      );
-      return { PATH: `${bin}:${process.env.PATH}`, KORE_UNIT_SHARD: "2/2" };
-    };
-    const over = runBash(script, { cwd: dir, env: env(124) });
-    assert.equal(over.status, 124);
-    assert.match(over.stdout, /timeout --kill-after=10s 150s npm/);
-    assert.match(over.stdout, /Shard 2\/2 .*ran over its 150 s limit/);
-    const under = runBash(script, { cwd: dir, env: env(0) });
-    assert.equal(under.status, 0, under.stderr);
+    const check = stepRun(mergeJob(), reportStep);
+    const env = { PATH: process.env.PATH };
+    for (const missing of reportFiles) {
+      const results = resultsOf(dir);
+      for (const file of reportFiles) {
+        mkdirSync(join(results, dirname(file)), { recursive: true });
+        writeFileSync(join(results, file), "{}");
+      }
+      rmSync(join(results, missing));
+      const refused = runBash(check, { cwd: dir, env });
+      assert.notEqual(refused.status, 0, `a missing ${missing} fails`);
+      assert.match(refused.stdout, new RegExp(`left no ${missing}`));
+      writeFileSync(join(results, missing), "{}");
+      assert.equal(runBash(check, { cwd: dir, env }).status, 0, missing);
+    }
   }));
 
-test("the unit-harness merge job runs after a shard that did not pass, and passes only when every shard passed, since GitHub counts a skipped job as success", () => {
-  const job = fullJob("unit-harness");
-  assert.match(job, /^ {4}if: always\(\)$/m);
-  assert.match(job, /SHARDS: \$\{\{ needs\.unit-harness-shard\.result \}\}/);
-  const gate = stepRun(job, gateStep);
-  for (const result of ["failure", "cancelled", "skipped"]) {
-    const refused = runBash(gate, {
-      env: { PATH: process.env.PATH, SHARDS: result },
+test("each shard records the main commit it merged in its own file, so the merge job can check that the shards agree", () =>
+  cutFixture(({ work }) => {
+    const result = runBash(stepRun(shardJob(), mergeMainStep), {
+      cwd: work,
+      env: { ...gitEnvironment, SHARD: "2" },
     });
-    assert.notEqual(refused.status, 0, `a shard that ended ${result}`);
-    assert.match(refused.stdout, /::error::/);
-  }
-  const passed = runBash(gate, {
-    env: { PATH: process.env.PATH, SHARDS: "success" },
-  });
-  assert.equal(passed.status, 0, passed.stdout);
-});
+    assert.equal(result.status, 0, result.stderr);
+    const recorded = readFileSync(
+      join(work, "tools", "harness", "test-results", "main-sha-2.txt"),
+      "utf8",
+    ).trim();
+    assert.equal(recorded, gitIn(work, "rev-parse", "origin/main"));
+  }));
 
-test("the unit-harness merge job fails when a shard left no blob or report, and names the file", () =>
+test("the merge job fails when the shards merged different main commits, and names both", () =>
   scratch((dir) => {
-    const check = stepRun(fullJob("unit-harness"), blobStep);
-    const results = join(dir, "tools", "harness", "test-results");
-    mkdirSync(join(results, "blob"), { recursive: true });
-    writeFileSync(join(results, "blob", "unit-1-of-2.json"), "{}");
-    writeFileSync(join(results, "unit-1.json"), "{}");
-    writeFileSync(join(results, "unit-2.json"), "{}");
+    const check = stepRun(mergeJob(), sameMainStep);
+    const results = resultsOf(dir);
+    const first = "a".repeat(40);
+    const second = "b".repeat(40);
+    writeFileSync(join(results, "main-sha-1.txt"), `${first}\n`);
+    writeFileSync(join(results, "main-sha-2.txt"), `${second}\n`);
     const env = { PATH: process.env.PATH };
-    const missing = runBash(check, { cwd: dir, env });
-    assert.notEqual(missing.status, 0);
-    assert.match(missing.stdout, /blob\/unit-2-of-2\.json/);
-    writeFileSync(join(results, "blob", "unit-2-of-2.json"), "{}");
+    const differ = runBash(check, { cwd: dir, env });
+    assert.notEqual(differ.status, 0);
+    assert.match(differ.stdout, new RegExp(first));
+    assert.match(differ.stdout, new RegExp(second));
+    writeFileSync(join(results, "main-sha-2.txt"), `${first}\n`);
     assert.equal(runBash(check, { cwd: dir, env }).status, 0);
   }));
 
-test("the unit-harness merge job checks that the two shards hold the spec files and tests of one run, and prints both counts", () =>
+test("the merge job merges the main commit that the shards recorded, not a newer origin/main", () =>
+  cutFixture(({ remote, work }) => {
+    const recorded = gitIn(work, "rev-parse", "origin/main");
+    writeFileSync(
+      join(resultsOf(work), "main-sha-1.txt"),
+      `${recorded}\n`,
+    );
+    commitFile(remote, "main-later.txt", "later\n", "main moves again");
+    gitIn(work, "fetch", "-q", "origin");
+    assert.notEqual(gitIn(work, "rev-parse", "origin/main"), recorded);
+    const result = runBash(stepRun(mergeJob(), mergeMainStep), {
+      cwd: work,
+      env: gitEnvironment,
+    });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.ok(existsSync(join(work, "main.txt")));
+    assert.ok(!existsSync(join(work, "main-later.txt")));
+  }));
+
+test("the merge job names the recorded main commit when this clone does not hold it", () =>
+  cutFixture(({ work }) => {
+    writeFileSync(
+      join(resultsOf(work), "main-sha-1.txt"),
+      `${"c".repeat(40)}\n`,
+    );
+    const result = runBash(stepRun(mergeJob(), mergeMainStep), {
+      cwd: work,
+      env: gitEnvironment,
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout, /is not in this clone/);
+  }));
+
+test("the count of one run counts every row of a parameterized test, as a real run does, and skips a file with no tests", () =>
   scratch((dir) => {
-    const check = stepRun(fullJob("unit-harness"), parityStep);
-    const results = join(dir, "tools", "harness", "test-results");
-    mkdirSync(results, { recursive: true });
-    const one = [
-      { name: "a", file: "/r/a.spec.ts" },
-      { name: "b", file: "/r/a.spec.ts" },
-      { name: "c", file: "/r/b.spec.ts" },
-    ];
-    writeFileSync(join(results, "one-run.json"), JSON.stringify(one));
-    const report = (files) => JSON.stringify({ runMs: 1, files });
+    const results = resultsOf(dir);
+    const report = {
+      testResults: [
+        {
+          name: "/r/a.spec.ts",
+          assertionResults: [{ status: "skipped" }, { status: "skipped" }],
+        },
+        { name: "/r/b.spec.ts", assertionResults: [] },
+        { name: "/r/c.spec.ts", assertionResults: [{ status: "skipped" }] },
+      ],
+    };
+    writeFileSync(join(results, oneRunReport), JSON.stringify(report));
+    const result = runBash(stepRun(shardJob(), countWriteStep), {
+      cwd: dir,
+      env: { PATH: process.env.PATH },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(results, oneRunCounts), "utf8")),
+      { specFiles: 2, tests: 3 },
+    );
+  }));
+
+test("the merge job fails when the shards do not hold the spec files and tests of one run, and prints both counts", () =>
+  scratch((dir) => {
+    const check = stepRun(mergeJob(), countCheckStep);
+    const results = resultsOf(dir);
+    writeFileSync(
+      join(results, oneRunCounts),
+      JSON.stringify({ specFiles: 2, tests: 3 }),
+    );
     writeFileSync(
       join(results, "unit-1.json"),
-      report([
+      reportOf([
         {
           name: "/r/a.spec.ts",
           ms: 1,
@@ -1384,7 +1516,7 @@ test("the unit-harness merge job checks that the two shards hold the spec files 
     );
     writeFileSync(
       join(results, "unit-2.json"),
-      report([{ name: "/r/b.spec.ts", ms: 1, tests: [{ name: "c", ms: 1 }] }]),
+      reportOf([{ name: "/r/b.spec.ts", ms: 1, tests: [{ name: "c", ms: 1 }] }]),
     );
     const env = { PATH: process.env.PATH };
     const whole = runBash(check, { cwd: dir, env });
@@ -1393,7 +1525,7 @@ test("the unit-harness merge job checks that the two shards hold the spec files 
     assert.match(whole.stdout, /3 tests in one run, 3 in the two shards/);
     writeFileSync(
       join(results, "unit-2.json"),
-      report([{ name: "/r/b.spec.ts", ms: 1, tests: [] }]),
+      reportOf([{ name: "/r/b.spec.ts", ms: 1, tests: [] }]),
     );
     const lost = runBash(check, { cwd: dir, env });
     assert.notEqual(lost.status, 0);

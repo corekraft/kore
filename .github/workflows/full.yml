@@ -90,9 +90,13 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Merge origin/main into the branch
+        env:
+          SHARD: ${{ matrix.index }}
         run: |
           git config user.name full-workflow
           git config user.email full-workflow@users.noreply.github.com
+          mkdir -p tools/harness/test-results
+          git rev-parse origin/main > "tools/harness/test-results/main-sha-$SHARD.txt"
           if git merge --no-edit --no-ff origin/main; then
             exit 0
           fi
@@ -146,7 +150,18 @@ jobs:
         env:
           KORE_UNIT_REPORT: test-results/unit-${{ matrix.index }}.json
         run: npm --prefix tools/harness run test:budget
-      - name: Upload the blob and report of this shard
+      - name: Count the spec files and tests of one run
+        if: matrix.index == 1
+        working-directory: tools/harness
+        run: npx vitest run --testNamePattern 'no test has this name' --reporter=json --outputFile=test-results/one-run-report.json
+      - name: Write the counts of one run
+        if: matrix.index == 1
+        run: |
+          jq '{specFiles: ([.testResults[] | select((.assertionResults | length) > 0)] | length), tests: ([.testResults[].assertionResults[]] | length)}' tools/harness/test-results/one-run-report.json > tools/harness/test-results/one-run-counts.json
+      - name: Check the unit-spec files
+        if: matrix.index == 1
+        run: npm --prefix tools/harness run test:specs
+      - name: Upload the blob, report and main commit of this shard
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: unit-harness-shard-${{ matrix.index }}
@@ -154,6 +169,14 @@ jobs:
           path: |
             tools/harness/test-results/blob/
             tools/harness/test-results/unit-${{ matrix.index }}.json
+            tools/harness/test-results/main-sha-${{ matrix.index }}.txt
+      - name: Upload the counts of one run
+        if: matrix.index == 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unit-harness-count
+          if-no-files-found: error
+          path: tools/harness/test-results/one-run-counts.json
 
   unit-harness:
     needs: [unit-harness-shard]
@@ -164,25 +187,73 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
-      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
     steps:
+      - name: Check that both shards passed
+        env:
+          SHARDS: ${{ needs.unit-harness-shard.result }}
+        run: |
+          if [ "$SHARDS" != "success" ]; then
+            echo "::error::The shards of the harness unit tests ended $SHARDS, so the merge cannot pass. Open each unit-harness-shard job for its failing step, fix it, and dispatch the full run again."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Download the reports, blobs, main commits and counts of the shards
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: unit-harness-*
+          merge-multiple: true
+          path: tools/harness/test-results
+      - name: Check that each shard left its report, blob and main commit
+        run: |
+          missing=0
+          for file in blob/unit-1-of-2.json blob/unit-2-of-2.json unit-1.json unit-2.json main-sha-1.txt main-sha-2.txt one-run-counts.json; do
+            if [ ! -f "tools/harness/test-results/$file" ]; then
+              echo "::error::The shards left no $file, so the merge would hide a shard that did not run. Open the unit-harness-shard job that writes it, or the unit-harness-count artifact of shard 1, and dispatch the full run again."
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Check that both shards merged the same main commit
+        run: |
+          first="$(cat tools/harness/test-results/main-sha-1.txt)"
+          second="$(cat tools/harness/test-results/main-sha-2.txt)"
+          if [ "$first" != "$second" ]; then
+            echo "::error::The shards merged different main commits: shard 1 merged $first and shard 2 merged $second. Dispatch the full run again, so both shards test one main commit."
+            exit 1
+          fi
+      - name: Check that the shards hold the spec files and tests of one run
+        run: |
+          results=tools/harness/test-results
+          specs_one="$(jq '.specFiles' "$results/one-run-counts.json")"
+          tests_one="$(jq '.tests' "$results/one-run-counts.json")"
+          specs_shards="$(jq -s '[.[].files[] | select((.tests | length) > 0)] | length' "$results/unit-1.json" "$results/unit-2.json")"
+          tests_shards="$(jq -s '[.[].files[].tests[]] | length' "$results/unit-1.json" "$results/unit-2.json")"
+          echo "$specs_one spec files in one run, $specs_shards in the two shards. $tests_one tests in one run, $tests_shards in the two shards."
+          if [ "$specs_one" != "$specs_shards" ] || [ "$tests_one" != "$tests_shards" ]; then
+            echo "::error::The two shards do not hold the spec files and tests of one run. Compare the counts in one-run-counts.json with unit-1.json and unit-2.json to find the spec that a shard lost or ran twice, then fix the split."
+            exit 1
+          fi
       - name: Merge origin/main into the branch
         run: |
           git config user.name full-workflow
           git config user.email full-workflow@users.noreply.github.com
-          if git merge --no-edit --no-ff origin/main; then
+          main_sha="$(cat tools/harness/test-results/main-sha-1.txt)"
+          if ! git cat-file -e "$main_sha^{commit}" 2>/dev/null; then
+            echo "::error::The main commit $main_sha that the shards merged is not in this clone, so the merge cannot test it. Dispatch the full run again."
+            exit 1
+          fi
+          if git merge --no-edit --no-ff "$main_sha"; then
             exit 0
           fi
           conflicts="$(git diff --name-only --diff-filter=U)"
           if [ -z "$conflicts" ]; then
-            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            echo "::error::The merge of the main commit $main_sha into the branch failed, and git lists no conflicted file. Run git merge $main_sha in a checkout of the branch to see its cause."
             exit 1
           fi
-          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          echo "::error::The branch conflicts with main. This run tests the branch merged with the main commit the shards merged, and the merge fails on these files:"
           printf '%s\n' "$conflicts" | sed 's/^/  /'
           echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
           git merge --abort
@@ -207,55 +278,10 @@ jobs:
           install: true
           install_args: node npm
           cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
       - name: Install harness dependencies
         run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Check that both shards passed
-        env:
-          SHARDS: ${{ needs.unit-harness-shard.result }}
-        run: |
-          if [ "$SHARDS" != "success" ]; then
-            echo "::error::The shards of the harness unit tests ended $SHARDS, so the merge cannot pass. Open each unit-harness-shard job for its failing step, fix it, and dispatch the full run again."
-            exit 1
-          fi
-      - name: Download the blobs and reports of the shards
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          pattern: unit-harness-shard-*
-          merge-multiple: true
-          path: tools/harness/test-results
-      - name: Check that each shard left its blob and report
-        run: |
-          missing=0
-          for file in blob/unit-1-of-2.json blob/unit-2-of-2.json unit-1.json unit-2.json; do
-            if [ ! -f "tools/harness/test-results/$file" ]; then
-              echo "::error::The shards left no $file, so the merge would hide a shard that did not run. Open the unit-harness-shard job that writes it, and dispatch the full run again."
-              missing=1
-            fi
-          done
-          exit "$missing"
       - name: Merge the shards' coverage and check the thresholds on the whole
         run: npm --prefix tools/harness run test:unit:merge
-      - name: Check the unit-spec files
-        run: npm --prefix tools/harness run test:specs
-      - name: List the spec files and tests of one run
-        working-directory: tools/harness
-        run: npx vitest list --json > test-results/one-run.json
-      - name: Check that the shards hold the spec files and tests of one run
-        run: |
-          results=tools/harness/test-results
-          specs_one="$(jq '[.[].file] | unique | length' "$results/one-run.json")"
-          tests_one="$(jq 'length' "$results/one-run.json")"
-          specs_shards="$(jq -s '[.[].files[] | select((.tests | length) > 0)] | length' "$results/unit-1.json" "$results/unit-2.json")"
-          tests_shards="$(jq -s '[.[].files[].tests[]] | length' "$results/unit-1.json" "$results/unit-2.json")"
-          echo "$specs_one spec files in one run, $specs_shards in the two shards. $tests_one tests in one run, $tests_shards in the two shards."
-          if [ "$specs_one" != "$specs_shards" ] || [ "$tests_one" != "$tests_shards" ]; then
-            echo "::error::The two shards do not hold the spec files and tests of one run. Compare tools/harness/test-results/one-run.json with unit-1.json and unit-2.json to find the spec that a shard lost or ran twice, then fix the split."
-            exit 1
-          fi
 
   static-checks:
     runs-on: ubuntu-latest
