@@ -862,6 +862,7 @@
             "deployment/ate-api-server",
             "deployment/ate-controller",
             "deployment/atenet-router",
+            "deployment/atenet-egress",
             "daemonset/atelet",
             "statefulset/ate-golden-store",
             "statefulset/postgres"

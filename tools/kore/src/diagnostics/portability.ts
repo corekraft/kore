@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseAllDocuments, visit } from "yaml";
+import { isPair, isScalar, parseAllDocuments, visit } from "yaml";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
@@ -84,15 +84,44 @@ function withoutDeclaredGroups(contents: string, groups: string[]): string {
   return groups.reduce((text, group) => text.split(group).join(""), contents);
 }
 
+const yamlName = /\.ya?ml$/;
+
 function isUpstreamYaml(chart: PlatformChart, path: string): boolean {
   return (
     chart.group === "charts" &&
     path.startsWith(`${join(chart.directory, "upstream")}/`) &&
-    (path.endsWith(".yaml") || path.endsWith(".yml"))
+    yamlName.test(path)
   );
 }
 
-function withoutYamlComments(contents: string): string {
+function takeYamlText(node: unknown): string | undefined {
+  if (!isPair(node) || !isScalar(node.key) || !isScalar(node.value)) {
+    return undefined;
+  }
+  const { key, value } = node;
+  if (!yamlName.test(String(key.value)) || typeof value.value !== "string") {
+    return undefined;
+  }
+  const text = value.value;
+  value.value = "";
+  return text;
+}
+
+function withoutCommentsOneLevelDeep(contents: string): string {
+  const texts: string[] = [];
+  const file = withoutYamlComments(contents, (node) => {
+    const text = takeYamlText(node);
+    if (text !== undefined) {
+      texts.push(text);
+    }
+  });
+  return [file, ...texts.map((text) => withoutYamlComments(text))].join("\n");
+}
+
+function withoutYamlComments(
+  contents: string,
+  onNode: (node: unknown) => void = () => undefined,
+): string {
   try {
     const documents = parseAllDocuments(contents);
     const clean = documents.every(
@@ -114,6 +143,7 @@ function withoutYamlComments(contents: string): string {
           commented.comment = null;
           commented.commentBefore = null;
         }
+        onNode(node);
       });
     }
     return documents
@@ -137,7 +167,7 @@ async function scanPlatformChart(
   for (const path of await filesIn(chart.directory)) {
     const raw = await readFile(path, "utf8");
     const contents = withoutDeclaredGroups(
-      isUpstreamYaml(chart, path) ? withoutYamlComments(raw) : raw,
+      isUpstreamYaml(chart, path) ? withoutCommentsOneLevelDeep(raw) : raw,
       declaredGroups,
     );
     const match = contents.match(providerSpecific);
