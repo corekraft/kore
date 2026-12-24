@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import {
   clusterRunner,
+  failure,
   fenceOff,
   fenceOn,
   localOn,
@@ -118,6 +119,23 @@ test("refuses a write when this run did not read the record at its start, and ma
   );
   expect(run).not.toHaveBeenCalled();
   expect(cluster.record?.data.generation).toBe("4");
+});
+
+test("refuses the write on an overlay without a fence when the cluster does not answer the read, and changes nothing", async () => {
+  const { runner, run, cluster } = clusterRunner({
+    record: storedRecord("4"),
+  });
+  run.mockImplementationOnce(
+    async (_command: string, args: readonly string[]) => {
+      throw failure(args, "The connection to the server was refused");
+    },
+  );
+  const error = await writeVersionRecord(localOn, runner, runInput).catch(
+    (caught) => caught,
+  );
+  expect(error.message).toContain("cannot write the version record");
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(cluster.record).toEqual(storedRecord("4"));
 });
 
 test("acts as on main on an overlay the check does not fence: it reads the record at the write and writes the next generation", async () => {
