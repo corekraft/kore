@@ -137,6 +137,34 @@ class ImageProgramTest {
     }
 
     @Test
+    fun `a Go licence that differs from the pinned one stops the build, and none is kept`(@TempDir project: Path) {
+        val other = project.resolve("other")
+        Files.writeString(other, "not the licence")
+        val actual = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(other))
+            .joinToString("") { "%02x".format(it) }
+
+        val (exit, output) = gradle(
+            project, "kubectl-ate-licences.gradle.kts",
+            "fetchKubectlAteGoLicence", "-PgoLicenceSource=${other.toUri()}",
+        )
+
+        assertEquals(1, exit, output)
+        assertTrue("has SHA-256 $actual, expected " in output, output)
+        assertTrue("set goLicenceSha256 to the digest of that file." in output, output)
+        assertFalse(Files.exists(project.resolve("build/kubectl-ate-go-licence/LICENSE")))
+    }
+
+    @Test
+    fun `a program that names no linked module stops the build`(@TempDir project: Path) {
+        write(project.resolve("build/kubectl-ate/kubectl-ate"), "path\tx\n" + built("goVersion"))
+
+        val (exit, output) = gradle(project, "kubectl-ate-licences.gradle.kts", "checkKubectlAteLicences")
+
+        assertEquals(1, exit, output)
+        assertTrue("names no linked module. Run fetchKubectlAte" in output, output)
+    }
+
+    @Test
     fun `a program that links a module with no licence file stops the build and names that module`(
         @TempDir project: Path,
     ) {
