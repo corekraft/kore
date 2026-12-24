@@ -133,6 +133,7 @@
       "epyc-ingress-proxy": true,
       "epyc-ingress-sni-routes": true,
       "epyc-ingress-play-vars": true,
+      "agent-runner-fstrim-four-hours": false,
       "postgresql-image-mirror": true,
       "overlay-mirror-values": true,
       "overlay-real-domain": false,
