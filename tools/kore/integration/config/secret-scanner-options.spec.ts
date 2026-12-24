@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import {
   createServer as createHttpServer,
   type Server as HttpServer,
@@ -9,23 +9,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import {
+  PUBLISH,
+  historyArgs,
+  repository,
+  treeArgs,
+} from "./secret-scanner-options-support.js";
 
-const RESULTS = "--results=verified,unknown,unverified";
 const FINDINGS_EXIT = 183;
 const SECRET = ["ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].join("_");
 const TAGGED = `token ${SECRET} # trufflehog:ignore\n`;
 const CONTROL_VALUE = ["kctl", "abcdefghijklmnopqrstuvwx"].join("_");
 const CONTROL_TEXT = `token ${CONTROL_VALUE}\n`;
-const PUBLISH = [
-  "stdin",
-  RESULTS,
-  "--no-update",
-  "--no-verification",
-  "--no-ignore-tag",
-  "--fail",
-  "--no-color",
-  "--json",
-];
 
 interface Listener {
   port: number;
@@ -48,9 +43,15 @@ async function checkPinnedScanner(): Promise<void> {
     found = execFileSync("trufflehog", ["--version"], {
       encoding: "utf8",
     }).trim();
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new Error(
+        `No trufflehog on PATH. Run \`mise install\` in the repository so the pinned trufflehog ${pin} is installed, then rerun this spec with KORE_CHECK_SCANNER_OPTIONS=1.`,
+      );
+    }
+    const failure = error as { status?: number | null; stderr?: unknown };
     throw new Error(
-      `No trufflehog on PATH. Run \`mise install\` in the repository so the pinned trufflehog ${pin} is installed, then rerun this spec with KORE_CHECK_SCANNER_OPTIONS=1.`,
+      `trufflehog --version exited with code ${failure.status ?? "none"}: ${String(failure.stderr ?? error)}`,
     );
   }
   if (found !== `trufflehog ${pin}`) {
@@ -92,69 +93,6 @@ function scan(args: string[], input = ""): Promise<Scan> {
     });
     child.stdin.end(input);
   });
-}
-
-function git(cwd: string, args: string[]): string {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
-  );
-  return execFileSync(
-    "git",
-    [
-      "-c",
-      "user.name=scan",
-      "-c",
-      "user.email=scan@example.com",
-      "-c",
-      "commit.gpgsign=false",
-      ...args,
-    ],
-    { cwd, encoding: "utf8", env },
-  ).trim();
-}
-
-async function repository(file: string, text: string): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "scanner-options-repo-"));
-  git(dir, ["init", "-q", "-b", "main"]);
-  await writeFile(join(dir, file), text);
-  git(dir, ["add", file]);
-  git(dir, ["commit", "-q", "-m", `add ${file}`]);
-  return dir;
-}
-
-function historyArgs(dir: string): string[] {
-  const sha = git(dir, ["rev-parse", "HEAD"]);
-  return [
-    "git",
-    `file://${dir}`,
-    "--branch",
-    sha,
-    "--no-update",
-    "--no-verification",
-    RESULTS,
-    "--fail",
-    "--no-color",
-    "--json",
-  ];
-}
-
-async function treeArgs(text: string): Promise<string[]> {
-  const base = await mkdtemp(join(tmpdir(), "scanner-options-tree-"));
-  const tree = join(base, "tree");
-  await mkdir(tree);
-  await writeFile(join(tree, "notes.txt"), text);
-  const exclude = join(base, "exclude.txt");
-  await writeFile(exclude, "^\\.kore/\n");
-  return [
-    "filesystem",
-    tree,
-    RESULTS,
-    `--exclude-paths=${exclude}`,
-    "--no-update",
-    "--no-verification",
-    "--fail",
-    "--no-color",
-  ];
 }
 
 async function listen(): Promise<Listener> {
