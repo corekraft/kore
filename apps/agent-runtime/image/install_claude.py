@@ -1,8 +1,10 @@
+import contextlib
 import hashlib
 import http.client
 import json
 import os
 import re
+import signal
 import sys
 import tempfile
 import urllib.parse
@@ -12,6 +14,7 @@ RELEASES = "https://downloads.claude.ai/claude-code-releases"
 CHUNK = 1 << 20
 ANSWER_SECONDS = 60
 MORE_REQUESTS = 5
+TOTAL_SECONDS = 240
 TRY_AGAIN = 1
 WILL_NOT_CHANGE = 3
 
@@ -77,12 +80,34 @@ def release_size(url, answer, start):
     return int(part[2]) if part and int(part[1]) == start else None
 
 
-def body(answer):
+class Late(Exception):
+    pass
+
+
+def late(signum, frame):
+    raise Late
+
+
+@contextlib.contextmanager
+def overall_limit(seconds):
+    previous = signal.signal(signal.SIGALRM, late)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
     try:
-        while chunk := answer.read1(CHUNK):
-            yield chunk
-    except (OSError, http.client.HTTPException):
-        return
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def receive(answer, file):
+    while True:
+        try:
+            chunk = answer.read1(CHUNK)
+        except (OSError, http.client.HTTPException) as failure:
+            return failure
+        if not chunk:
+            return None
+        file.write(chunk)
 
 
 def download(url, file):
@@ -91,40 +116,48 @@ def download(url, file):
     connect = http.client.HTTPSConnection if secured else http.client.HTTPConnection
     size = None
     fault = None
-    for _ in range(1 + MORE_REQUESTS):
-        start = file.tell()
-        connection = connect(address.netloc, timeout=ANSWER_SECONDS)
-        try:
-            try:
-                answer = ask(connection, address.path, start)
-            except (OSError, http.client.HTTPException) as failure:
-                fault = failure
-                break
-            total = release_size(url, answer, start)
-            if answer.status == 200 or total is None:
-                file.seek(0)
-                file.truncate()
-            if total is None:
-                continue
-            size = total
-            before = file.tell()
-            for chunk in body(answer):
-                file.write(chunk)
-        finally:
-            connection.close()
-        if file.tell() >= size:
-            return
-        if file.tell() == before:
-            break
-    if size is None:
+    try:
+        with overall_limit(TOTAL_SECONDS):
+            for _ in range(1 + MORE_REQUESTS):
+                start = file.tell()
+                fault = None
+                connection = connect(address.netloc, timeout=ANSWER_SECONDS)
+                try:
+                    try:
+                        answer = ask(connection, address.path, start)
+                    except (OSError, http.client.HTTPException) as failure:
+                        fault = failure
+                        break
+                    total = release_size(url, answer, start)
+                    if answer.status == 200 or total is None:
+                        file.seek(0)
+                        file.truncate()
+                    if total is None:
+                        continue
+                    size = total
+                    before = file.tell()
+                    fault = receive(answer, file)
+                finally:
+                    connection.close()
+                if file.tell() >= size or file.tell() == before:
+                    break
+    except Late:
+        fault = "no end after %g seconds" % TOTAL_SECONDS
+    if size is not None and file.tell() >= size:
+        return
+    if size is not None:
+        raise Refused(
+            "The download from %s stopped %d bytes early%s. Nothing is installed. Start a new agent sandbox."
+            % (url, size - file.tell(), ", and the last request failed: %s" % fault if fault else "")
+        )
+    if fault:
         raise Refused(
             "The download from %s failed: %s. Nothing is installed. "
-            "Check that the egress list permits its host, then start a new agent sandbox."
-            % (url, fault or "no answer held the release from byte 0")
+            "Check that the egress list permits its host, then start a new agent sandbox." % (url, fault)
         )
     raise Refused(
-        "The download from %s stopped %d bytes early. Nothing is installed. "
-        "Start a new agent sandbox." % (url, size - file.tell())
+        "The download host sent no usable answer for %s: no answer held the release from byte 0. "
+        "Nothing is installed. Ask the owner of agent-runtime." % url
     )
 
 

@@ -20,6 +20,7 @@ import install_claude
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOSTS = os.path.join(HERE, "..", "src", "main", "resources", "sandbox-egress-hosts.txt")
+SETTINGS = os.path.join(HERE, "..", "src", "main", "kotlin", "dev", "kore", "agentruntime", "settings", "AgentRuntimeSettings.kt")
 RELEASE = b"#!/bin/sh\necho ran >> \"$MARKER\"\n"
 
 
@@ -55,6 +56,8 @@ class Releases(BaseHTTPRequestHandler):
         self.wfile.write(self.body)
 
     def part(self, status, start, sent, body, stall, sized):
+        if status == 0:
+            return
         rest = body[start:]
         self.send_response(status)
         if status == 206:
@@ -279,6 +282,42 @@ class InstallClaudeTest(unittest.TestCase):
 
         self.assertIn("is not the pinned one", str(refused))
         self.assertEqual(3, refused.exit_code)
+
+    def test_stops_at_its_overall_limit_and_says_how_much_is_missing(self):
+        Releases.script = [answer(200, sent=10, stall=True)]
+
+        with unittest.mock.patch.object(install_claude, "TOTAL_SECONDS", 0.5):
+            refused = self.refusal()
+
+        self.assertIn("stopped %d bytes early" % (len(RELEASE) - 10), str(refused))
+        self.assertIn("no end after 0.5 seconds", str(refused))
+        self.assertEqual(1, refused.exit_code)
+        self.assertEqual(1, len(Releases.served))
+
+    def test_its_overall_limit_ends_before_the_install_limit_of_the_service(self):
+        with open(SETTINGS) as file:
+            limit = int(re.search(r"installTimeoutSeconds: Long = (\d+)", file.read())[1])
+
+        self.assertLessEqual(install_claude.TOTAL_SECONDS, limit - 30)
+
+    def test_names_the_fault_when_the_request_for_the_rest_fails(self):
+        Releases.script = [answer(200, sent=10), answer(0)]
+
+        refused = self.refusal()
+
+        self.assertIn("stopped %d bytes early" % (len(RELEASE) - 10), str(refused))
+        self.assertIn("Remote end closed connection", str(refused))
+        self.assertEqual(1, refused.exit_code)
+
+    def test_does_not_blame_the_egress_list_when_the_host_answers_with_no_usable_part(self):
+        Releases.script = [answer(206, 5) for _ in range(6)]
+
+        refused = self.refusal()
+
+        self.assertIn("sent no usable answer", str(refused))
+        self.assertIn("owner of agent-runtime", str(refused))
+        self.assertNotIn("egress", str(refused))
+        self.assertEqual(6, len(Releases.served))
 
     def test_names_the_file_it_cannot_write_and_does_not_blame_the_egress_list(self):
         with open(os.path.dirname(self.target), "w"):
