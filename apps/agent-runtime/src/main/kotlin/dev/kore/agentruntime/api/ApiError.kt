@@ -16,6 +16,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.RequestKeyRefused
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -23,6 +24,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 data class ApiError(val code: String, val message: String?, val retry: Boolean, val detail: Map<String, Any?>)
 
@@ -118,6 +120,10 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
 
     @ExceptionHandler
+    fun terminalsFull(error: TerminalsFull): ResponseEntity<ApiError> =
+        refuse(HttpStatus.TOO_MANY_REQUESTS, "TERMINALS_FULL", error, mapOf("limit" to error.limit), retry = true)
+
+    @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, "ACTION_NOT_AVAILABLE", error, emptyMap())
 
@@ -132,6 +138,11 @@ class ApiErrors {
     @ExceptionHandler
     fun sandboxExpired(error: SandboxExpired): ResponseEntity<ApiError> =
         refuse(HttpStatus.GONE, "SANDBOX_EXPIRED", error, emptyMap())
+
+    @ExceptionHandler
+    fun notANumber(error: MethodArgumentTypeMismatchException): ResponseEntity<ApiError> = fieldInvalid(
+        FieldInvalid(error.name, "The query parameter ${error.name} is not a whole number. Send a whole number."),
+    )
 
     @ExceptionHandler
     fun fieldInvalid(error: FieldInvalid): ResponseEntity<ApiError> =

@@ -265,6 +265,57 @@
           }
         }
       }
+    },
+    "/api/v1/agent-sandboxes/{id}/terminal": {
+      "get": {
+        "operationId": "openAgentSandboxTerminal",
+        "summary": "Open a terminal of a held agent sandbox over a websocket. Only the holder may.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "name", "in": "query", "schema": { "type": "string", "default": "main" } },
+          { "name": "rows", "in": "query", "schema": { "type": "integer", "default": 24 } },
+          { "name": "cols", "in": "query", "schema": { "type": "integer", "default": 80 } }
+        ],
+        "responses": {
+          "101": { "description": "The websocket is open. A binary frame holds bytes of the terminal, in each direction. A text frame `resize <rows> <cols>` from the caller sets the size. Answer each ping with a pong: the relay in the agent sandbox ends the terminal of a caller that sends nothing for 90 seconds. The opening counts as work of the agent sandbox. Input and output of the open terminal do not, so the idle end can delete the sandbox while the terminal is open." },
+          "400": {
+            "description": "FIELD_INVALID: the name or a size is not valid, or the request is not a websocket.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client opens its terminal.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "422": {
+            "description": "ACTION_NOT_AVAILABLE: this cluster opens no terminal now.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "429": {
+            "description": "TERMINALS_FULL: the service holds as many open terminals as it allows, for all callers. Send the call again after one of them closes.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: the sandbox cluster did not open the terminal. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
     }
   },
   "components": {
