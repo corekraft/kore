@@ -181,7 +181,9 @@
       "judge-host": false,
       "host-update-shadow": true,
       "local-up-skip-without-identity": false,
-      "undercurrent-images": false
+      "undercurrent-images": false,
+      "lanes-images": false,
+      "lanes-delivery": false
     },
   "backup":
     {

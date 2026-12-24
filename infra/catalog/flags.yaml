@@ -1223,6 +1223,16 @@
         "name": "local-up-skip-without-identity",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "lanes-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "lanes-delivery",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }
     ]
 }

@@ -361,6 +361,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/enviro
 description = "Run the integration spec of the kore-cockpit-mandates feature flag alone: its catalog entry, and its on value in the nonprod overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kore-cockpit-mandates-flag.spec.ts"
 
+[tasks.test-integration-flag-lists]
+description = "Run the integration specs that compare whole flag lists: the flags that apply to vps, the feature set of each overlay, the nonprod and prod flags on, and the vps overlay's own list. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/flag-manifest.spec.ts integration/config/environment-overlays.spec.ts integration/config/environment-overlays-flag-lists.spec.ts integration/config/vps-environment.spec.ts"
+
+[tasks.test-integration-lanes-flags]
+description = "Run the integration spec of the lanes-images and lanes-delivery feature flags alone: their catalog entries, and their false value in every overlay. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-flags.spec.ts"
+
 [tasks.test-integration-agent-runtime-images-flag]
 description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry, and its false value in every overlay, so the agent-runtime image publish stays dark. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-images-flag.spec.ts"

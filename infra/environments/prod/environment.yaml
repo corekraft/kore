@@ -121,6 +121,8 @@
       "undercurrent-delivery": true,
       "local-up-skip-without-identity": false,
       "undercurrent-images": false,
+      "lanes-images": false,
+      "lanes-delivery": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,
       "platform-shared-gateway": true,
