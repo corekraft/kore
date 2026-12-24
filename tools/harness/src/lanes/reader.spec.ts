@@ -78,13 +78,15 @@ describe("reading GitHub and bd into the planner's input", () => {
   it("maps issues, PRs, blocked-by edges, bd items and blocks edges into the planner's shape", async () => {
     answerRowsFrom(FULL_ROWS);
     const { runner } = runnerAnswering(FULL);
-    expect(await readLanesInput(runner, "/repo", DB)).toEqual(MAPPED);
+    expect(await readLanesInput(runner, "/repo", DB, undefined)).toEqual(
+      MAPPED,
+    );
   });
 
   it("reads every state of issues and PRs, so a close can see a merged or closed one", async () => {
     answerRowsFrom(FULL_ROWS);
     const { runner, run } = runnerAnswering(FULL);
-    await readLanesInput(runner, "/repo", DB);
+    await readLanesInput(runner, "/repo", DB, undefined);
     const calls = run.mock.calls.map(([, args]) => args.join(" "));
     expect(calls).toContain(
       "issue list --state all --limit 5000 --json number,title,state,labels,body,subIssuesSummary",
@@ -97,7 +99,7 @@ describe("reading GitHub and bd into the planner's input", () => {
   it("asks GitHub for blockers of open issues only, since a closed issue never adds an edge", async () => {
     answerRowsFrom(FULL_ROWS);
     const { runner, run } = runnerAnswering(FULL);
-    await readLanesInput(runner, "/repo", DB);
+    await readLanesInput(runner, "/repo", DB, undefined);
     const endpoints = run.mock.calls
       .map(([, args]) => args.join(" "))
       .filter((line) => line.includes("blocked_by"));
@@ -136,7 +138,7 @@ describe("reading many open issues", () => {
     }
     answerRowsFrom(byRead);
     const { runner } = runnerAnswering(answers);
-    const input = await readLanesInput(runner, "/repo", DB);
+    const input = await readLanesInput(runner, "/repo", DB, undefined);
     expect(input.issues.map((issue) => issue.blockedBy)).toEqual(
       numbers.map(() => [{ number: 99, state: "OPEN" }]),
     );
@@ -147,7 +149,7 @@ describe("reading in the checkout, and failing closed", () => {
   it("runs every call in the checkout's root, so gh and bd resolve the repository and database there", async () => {
     answerRowsFrom(FULL_ROWS);
     const { runner, run } = runnerAnswering(FULL);
-    await readLanesInput(runner, "/repo", DB);
+    await readLanesInput(runner, "/repo", DB, undefined);
     for (const [, , options] of run.mock.calls) {
       expect(options).toEqual({ cwd: "/repo" });
     }
@@ -156,7 +158,7 @@ describe("reading in the checkout, and failing closed", () => {
   it("reads no dependency edges when bd holds no items", async () => {
     answerRowsFrom({ ...FULL_ROWS, "bd list": [] });
     const { runner, run } = runnerAnswering(FULL);
-    const input = await readLanesInput(runner, "/repo", DB);
+    const input = await readLanesInput(runner, "/repo", DB, undefined);
     expect(input.bd).toEqual([]);
     expect(run.mock.calls.some(([, args]) => args.includes("dep"))).toBe(false);
   });
@@ -167,7 +169,7 @@ describe("reading in the checkout, and failing closed", () => {
       ...FULL,
       "gh issue list": { code: 1, stderr: "HTTP 401" },
     });
-    const attempt = readLanesInput(runner, "/repo", DB);
+    const attempt = readLanesInput(runner, "/repo", DB, undefined);
     await expect(attempt).rejects.toBeInstanceOf(LanesError);
     await expect(attempt).rejects.toThrow(
       /gh issue list failed: HTTP 401.*gh auth status/,
@@ -190,7 +192,9 @@ describe("reading in the checkout, and failing closed", () => {
       throw stub;
     });
     const { runner } = runnerAnswering(FULL);
-    await expect(readLanesInput(runner, "/repo", DB)).rejects.toBe(stub);
+    await expect(readLanesInput(runner, "/repo", DB, undefined)).rejects.toBe(
+      stub,
+    );
     expect(enumOf).toHaveBeenCalledWith(
       "MERGED",
       ["OPEN", "CLOSED"],
@@ -208,7 +212,9 @@ describe("reading in the checkout, and failing closed", () => {
       throw stub;
     });
     const { runner } = runnerAnswering(FULL);
-    await expect(readLanesInput(runner, "/repo", DB)).rejects.toBe(stub);
+    await expect(readLanesInput(runner, "/repo", DB, undefined)).rejects.toBe(
+      stub,
+    );
   });
 });
 
@@ -227,7 +233,9 @@ describe("reading the fields the selection reads", () => {
       throw stub;
     });
     const { runner } = runnerAnswering(FULL);
-    await expect(readLanesInput(runner, "/repo", DB)).rejects.toBe(stub);
+    await expect(readLanesInput(runner, "/repo", DB, undefined)).rejects.toBe(
+      stub,
+    );
     expect(subIssueTotalOf).toHaveBeenCalledWith(row, 4);
   });
 
@@ -240,6 +248,8 @@ describe("reading the fields the selection reads", () => {
       return [];
     });
     const { runner } = runnerAnswering(FULL);
-    await expect(readLanesInput(runner, "/repo", DB)).rejects.toBe(stub);
+    await expect(readLanesInput(runner, "/repo", DB, undefined)).rejects.toBe(
+      stub,
+    );
   });
 });

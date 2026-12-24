@@ -113,3 +113,5 @@ No ticket below is filed yet. Harness has no command that files an issue with it
 ## Note, 2026-12-24
 
 Dated note: `decision-default-on-silence` is off in local from the merge of [fix(flags): stop the default on silence in local until marker-known-authors is on](https://github.com/corekraft/kore/pull/8971). Verdict comments of any account count until `marker-known-authors` is on. The flag goes on again after that, by its own request.
+
+Dated audit line, 2026-12-24: the `Filed by` grilling marker, read by `queue/exclusion.ts` (`grilling-source`) and `lanes/plan.ts` (`isSelected`), is not in the table above. It counts only from a known account, by the same rule as the idea marker, once `marker-known-authors` is on. It is traced under [idea marker is read from an issue body only when its author is a known account](https://github.com/corekraft/kore/issues/8965).

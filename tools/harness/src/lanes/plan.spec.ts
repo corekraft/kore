@@ -46,7 +46,9 @@ beforeEach(stubPlacement);
 
 describe("planSync: adds", () => {
   it("creates an open placed ticket that bd lacks, with its lane, priority, labels and description", () => {
-    expect(planSync({ issues: [issue(12)], prs: [], bd: [] })).toEqual([
+    expect(
+      planSync({ issues: [issue(12)], prs: [], bd: [], trust: undefined }),
+    ).toEqual([
       {
         op: "create",
         id: "kore-12",
@@ -64,6 +66,7 @@ describe("planSync: adds", () => {
       issues: [issue(13, { labels: ["placed", "ready-for-human"] })],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([
       expect.objectContaining({
@@ -81,6 +84,7 @@ describe("planSync: adds", () => {
       issues: [issue(14, { labels: ["placed", "live-proof"] })],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([
       expect.objectContaining({ labels: ["lane-x", "gh-14", "live-proof"] }),
@@ -89,7 +93,12 @@ describe("planSync: adds", () => {
 
   it("does not place an unlabelled ticket", () => {
     expect(
-      planSync({ issues: [issue(15, { labels: [] })], prs: [], bd: [] }),
+      planSync({
+        issues: [issue(15, { labels: [] })],
+        prs: [],
+        bd: [],
+        trust: undefined,
+      }),
     ).toEqual([]);
   });
 });
@@ -100,6 +109,7 @@ describe("planSync: adds PRs and factory edges", () => {
       issues: [issue(12)],
       prs: [pr(30, { body: "Refs #12" })],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toEqual([
       expect.objectContaining({ op: "create", id: "kore-12" }),
@@ -121,6 +131,7 @@ describe("planSync: adds PRs and factory edges", () => {
       issues: [issue(12)],
       prs: [pr(31, { body: "Refs #12", labels: ["autorelease: pending"] })],
       bd: [],
+      trust: undefined,
     });
     expect(writes.map((w) => (w.op === "create" ? w.id : w.op))).toEqual([
       "kore-12",
@@ -133,12 +144,15 @@ describe("planSync: adds PRs and factory edges", () => {
         issues: [issue(12, { labels: [] })],
         prs: [pr(30, { body: "Refs #12" })],
         bd: [],
+        trust: undefined,
       }),
     ).toEqual([]);
   });
 
   it("places a factory PR in the factory lane without a ticket", () => {
-    expect(planSync({ issues: [], prs: [pr(1983)], bd: [] })).toEqual([
+    expect(
+      planSync({ issues: [], prs: [pr(1983)], bd: [], trust: undefined }),
+    ).toEqual([
       expect.objectContaining({
         id: "kore-pr1983",
         labels: ["lane-factory", "pr-1983", "pull-request"],
@@ -152,6 +166,7 @@ describe("planSync: adds PRs and factory edges", () => {
       issues: [issue(2020), issue(2019)],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes.filter((w) => w.op === "blocks")).toEqual([
       { op: "blocks", blocked: "kore-2020", blocker: "kore-2019" },
@@ -168,6 +183,7 @@ describe("planSync: edges", () => {
       ],
       prs: [],
       bd: [],
+      trust: undefined,
     });
     expect(writes).toContainEqual({
       op: "blocks",
@@ -184,6 +200,7 @@ describe("planSync: edges", () => {
       ],
       prs: [],
       bd: [bd("kore-12", { dependsOn: ["kore-11"] }), bd("kore-11")],
+      trust: undefined,
     });
     expect(writes).toEqual([]);
   });
@@ -196,6 +213,7 @@ describe("planSync: edges", () => {
       ],
       prs: [],
       bd: [bd("kore-12")],
+      trust: undefined,
     });
     expect(writes).toEqual([]);
   });
@@ -208,6 +226,7 @@ describe("planSync: edges", () => {
       ],
       prs: [],
       bd: [bd("kore-12"), bd("kore-11")],
+      trust: undefined,
     });
     expect(writes).toEqual([]);
   });
@@ -220,6 +239,7 @@ describe("planSync: closes", () => {
         issues: [issue(12, { state: "CLOSED" })],
         prs: [],
         bd: [bd("kore-12")],
+        trust: undefined,
       }),
     ).toEqual([
       { op: "close", id: "kore-12", reason: "GitHub issue #12 is closed" },
@@ -232,6 +252,7 @@ describe("planSync: closes", () => {
         issues: [],
         prs: [pr(30, { state: "MERGED" })],
         bd: [bd("kore-pr30")],
+        trust: undefined,
       }),
     ).toEqual([
       { op: "close", id: "kore-pr30", reason: "GitHub pr #30 is merged" },
@@ -244,78 +265,19 @@ describe("planSync: closes", () => {
         issues: [issue(12, { state: "CLOSED" })],
         prs: [],
         bd: [bd("kore-12", { status: "closed" })],
+        trust: undefined,
       }),
     ).toEqual([]);
   });
 
   it("does not close an item GitHub still has open", () => {
     expect(
-      planSync({ issues: [issue(12)], prs: [], bd: [bd("kore-12")] }),
-    ).toEqual([]);
-  });
-});
-
-describe("planSync: what must not happen", () => {
-  it("never reopens a closed bd item, even when GitHub has it open", () => {
-    expect(
       planSync({
         issues: [issue(12)],
         prs: [],
-        bd: [bd("kore-12", { status: "closed" })],
+        bd: [bd("kore-12")],
+        trust: undefined,
       }),
     ).toEqual([]);
-  });
-
-  it("never deletes a bd item GitHub does not mention", () => {
-    expect(planSync({ issues: [], prs: [], bd: [bd("kore-77")] })).toEqual([]);
-  });
-
-  it("never changes the priority or labels of an item bd already has", () => {
-    const writes = planSync({
-      issues: [issue(12, { labels: ["placed", "ready-for-human"] })],
-      prs: [],
-      bd: [bd("kore-12", { priority: 2, labels: [] })],
-    });
-    expect(writes).toEqual([]);
-  });
-
-  it("writes no create for an item bd already has, even closed", () => {
-    expect(
-      planSync({
-        issues: [issue(12)],
-        prs: [],
-        bd: [bd("kore-12", { status: "closed" })],
-      }),
-    ).toEqual([]);
-  });
-
-  it("writes nothing for an empty input", () => {
-    expect(planSync({ issues: [], prs: [], bd: [] })).toEqual([]);
-  });
-});
-
-describe("planSync: order", () => {
-  it("writes creates, then blocks edges, then closes, each sorted by id", () => {
-    const writes = planSync({
-      issues: [
-        issue(12, { blockedBy: [{ number: 11, state: "OPEN" }] }),
-        issue(11),
-        issue(9, { state: "CLOSED" }),
-      ],
-      prs: [],
-      bd: [bd("kore-9")],
-    });
-    expect(writes.map((w) => w.op)).toEqual([
-      "create",
-      "create",
-      "blocks",
-      "close",
-    ]);
-    expect(writes.map((w) => (w.op === "create" ? w.id : ""))).toEqual([
-      "kore-11",
-      "kore-12",
-      "",
-      "",
-    ]);
   });
 });

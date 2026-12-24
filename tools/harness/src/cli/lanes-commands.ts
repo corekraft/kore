@@ -7,6 +7,8 @@ import {
   resolveBdDatabase,
   type BdWrite,
 } from "../lanes/index.js";
+import { FlagError } from "../flag/index.js";
+import { markerAuthorsOn } from "../marker-author/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import {
   leadReportOf,
@@ -20,6 +22,7 @@ import {
   type OpenGraph,
 } from "./lanes-graph.js";
 import { syncHelp } from "./lanes-help.js";
+import { markerTrustOf } from "./poll-helpers.js";
 
 const FAILED = 1;
 
@@ -79,12 +82,37 @@ async function printLead(
   deps.stdout(renderLead(report));
 }
 
+async function markerAuthorsFlag(
+  context: CommandContext,
+  root: string,
+): Promise<boolean> {
+  try {
+    return (await markerAuthorsOn(context.deps.fs, root)) === true;
+  } catch (error) {
+    if (!(error instanceof FlagError)) {
+      throw error;
+    }
+    throw new LanesError(
+      `The local flag overlay could not be read, so the marker-known-authors flag cannot be checked, with the flag on or off. ${error.message}`,
+    );
+  }
+}
+
 async function runSync(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const root = await deps.root();
+  const trust = await markerTrustOf(
+    context,
+    await markerAuthorsFlag(context, root),
+  );
+  if ("error" in trust) {
+    throw new LanesError(trust.error);
+  }
   const database = await resolveBdDatabase(deps.runner, root);
   printDatabase(context, database);
-  const writes = planSync(await readLanesInput(deps.runner, root, database));
+  const writes = planSync(
+    await readLanesInput(deps.runner, root, database, trust.value),
+  );
   if (context.options["dry-run"] === true) {
     printWrites(context, writes);
   } else {

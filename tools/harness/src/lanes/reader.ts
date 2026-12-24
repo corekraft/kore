@@ -1,6 +1,18 @@
+import {
+  issueAuthorsOf,
+  type AuthorTrust,
+  type MarkerAuthor,
+} from "../marker-author/index.js";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { LanesError } from "./lanes-error.js";
-import type { BdItem, LanesSyncInput, PlanIssue, PlanPr } from "./plan.js";
+import {
+  FILED_BY,
+  IDEA_MARKER,
+  type BdItem,
+  type LanesSyncInput,
+  type PlanIssue,
+  type PlanPr,
+} from "./plan.js";
 import {
   enumOf,
   fieldOf,
@@ -112,10 +124,31 @@ async function blockersOfOpen(
   return found;
 }
 
+async function authorsOf(
+  runner: Runner,
+  root: string,
+  repo: string,
+): Promise<ReadonlyMap<number, MarkerAuthor | null>> {
+  const found = issueAuthorsOf(
+    await read(runner, root, [
+      "api",
+      `repos/${repo}/issues?state=open&per_page=100`,
+      "--paginate",
+      "--slurp",
+    ]),
+    repo,
+  );
+  if ("error" in found) {
+    throw new LanesError(found.error);
+  }
+  return found.value;
+}
+
 async function readIssues(
   runner: Runner,
   root: string,
   repo: string,
+  trust: AuthorTrust | undefined,
 ): Promise<PlanIssue[]> {
   const rows = rowsOf(
     await read(runner, root, [
@@ -145,10 +178,31 @@ async function readIssues(
     .filter((issue) => issue.state === "OPEN")
     .map((issue) => issue.number);
   const blockers = await blockersOfOpen(runner, root, repo, open);
+  const authors =
+    trust === undefined ? undefined : await authorsOf(runner, root, repo);
   return listed.map((issue) => ({
     ...issue,
     blockedBy: blockers.get(issue.number) ?? [],
+    ...(authors === undefined ? {} : { author: authorOf(issue, authors) }),
   }));
+}
+
+function authorOf(
+  issue: { number: number; state: string; body: string },
+  authors: ReadonlyMap<number, MarkerAuthor | null>,
+): MarkerAuthor | null {
+  const found = authors.get(issue.number);
+  if (found !== undefined) {
+    return found;
+  }
+  const marked =
+    issue.body.startsWith(IDEA_MARKER) || issue.body.startsWith(FILED_BY);
+  if (issue.state === "OPEN" && marked) {
+    throw new LanesError(
+      `Issue #${issue.number} changed during the read, so its author cannot be checked. Rerun the sync.`,
+    );
+  }
+  return null;
 }
 
 async function readPrs(runner: Runner, root: string): Promise<PlanPr[]> {
@@ -250,10 +304,11 @@ export async function readLanesInput(
   runner: Runner,
   root: string,
   database: string,
+  trust: AuthorTrust | undefined,
 ): Promise<LanesSyncInput> {
   const bd = await readBd(runner, root, database);
   const repo = await repoOf(runner, root);
-  const issues = await readIssues(runner, root, repo);
+  const issues = await readIssues(runner, root, repo, trust);
   const prs = await readPrs(runner, root);
-  return { issues, prs, bd };
+  return { issues, prs, bd, trust };
 }

@@ -158,4 +158,34 @@ describe("exclusionOf with the owner trust", () => {
       ),
     ).toBe("idea-missing");
   });
+
+  it("does not count a grilling source from an account outside the trusted set, so the item is queued as a ticket", () => {
+    expect(
+      exclusionOf(
+        ticket({ body: "Filed by the grilling session.", author: stranger }),
+        undefined,
+        trust,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("counts a grilling source from the trusted owner, so the item is excluded", () => {
+    expect(
+      exclusionOf(
+        ticket({ body: "Filed by the grilling session.", author: owner }),
+        undefined,
+        trust,
+      ),
+    ).toBe("grilling-source");
+  });
+
+  it("counts a grilling source from any account when no trust is set, as before the flag", () => {
+    expect(
+      exclusionOf(
+        ticket({ body: "Filed by the grilling session.", author: stranger }),
+        undefined,
+        undefined,
+      ),
+    ).toBe("grilling-source");
+  });
 });

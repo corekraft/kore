@@ -4,7 +4,7 @@ import {
   type MarkerAuthor,
 } from "../marker-author/index.js";
 import type { FrontierIssue } from "./exclusion.js";
-import { IDEA_MARKER } from "./labels.js";
+import { GRILL_PREFIX, IDEA_MARKER } from "./labels.js";
 
 export class FrontierError extends Error {}
 
@@ -124,7 +124,8 @@ function authorOf(
   if (found !== undefined) {
     return found;
   }
-  if (issue.body.trimStart().startsWith(IDEA_MARKER)) {
+  const body = issue.body.trimStart();
+  if (body.startsWith(IDEA_MARKER) || body.startsWith(GRILL_PREFIX)) {
     throw new FrontierError(
       `Issue #${issue.number} changed during the read, so its author cannot be checked. Rerun the command.`,
     );

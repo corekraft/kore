@@ -59,7 +59,7 @@ export function exclusionOf(
     return "sub-issue";
   }
   const body = issue.body.trimStart();
-  if (body.startsWith(GRILL_PREFIX)) {
+  if (body.startsWith(GRILL_PREFIX) && isTrusted(issue, trust)) {
     return "grilling-source";
   }
   if (body.startsWith(IDEA_MARKER) && isTrusted(issue, trust)) {

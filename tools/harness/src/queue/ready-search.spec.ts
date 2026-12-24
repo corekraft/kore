@@ -195,6 +195,20 @@ describe("readReadyIssues authors of idea issues", () => {
     );
   });
 
+  it("refuses with the cause and the fix when a 'Filed by' grilling issue has no row, since it changed during the read", async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce(
+        page([node(3, { body: "Filed by the grilling session." })], false),
+      )
+      .mockResolvedValueOnce(listing([]));
+    await expect(
+      readReadyIssues(run, "corekraft/kore", { owner: "junners" }),
+    ).rejects.toThrow(
+      /Issue #3 changed during the read, so its author cannot be checked. Rerun the command./,
+    );
+  });
+
   it("reads an issue with no row as having no author when its body has no idea marker", async () => {
     const run = vi
       .fn()
