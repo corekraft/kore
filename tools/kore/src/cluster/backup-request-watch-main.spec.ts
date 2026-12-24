@@ -182,6 +182,27 @@ test("answers 500 on /metrics and names the cause when the metrics cannot be rea
   expect(response.body).toContain("failed with HTTP 403");
 });
 
+test("answers 500 on /metrics and names the 5-second limit when the read does not finish in time", async () => {
+  vi.useFakeTimers();
+  try {
+    const pending = answerProbe(
+      beatAged(0),
+      "/metrics",
+      () => new Promise<string>(() => {}),
+    );
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    const response = await pending;
+
+    expect(response.status).toBe(500);
+    expect(response.body).toMatch(
+      /cannot serve \/metrics: the read of the freshness numbers did not finish within 5 seconds/,
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("reports a failed /metrics read to the log with the fix to make", async () => {
   const reports: string[] = [];
 
