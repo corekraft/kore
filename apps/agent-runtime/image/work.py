@@ -37,7 +37,7 @@ KINDS = {
 KEPT = tuple(KINDS)
 RECORD = "state.json"
 RECORD_LIMIT = 2 * ANSWER_LIMIT
-UNREADABLE = "The relay cannot read the record of the ticket: %s. Remove that cause, or move ~/ticket away to drop the ticket, then call again."
+UNREADABLE = "The relay cannot read the record of the ticket: %s. Remove that cause, or move ~/ticket and any ~/ticket.last away to drop the ticket, then call again."
 
 
 class Busy(Exception):

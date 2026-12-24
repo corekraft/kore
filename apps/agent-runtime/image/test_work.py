@@ -557,7 +557,7 @@ class UnreadableRecordTest(WorkCase):
             with self.assertRaises(work.Damaged) as refused:
                 call()
             self.assertIn(cause, str(refused.exception))
-            self.assertIn("move ~/ticket away", str(refused.exception))
+            self.assertIn("move ~/ticket and any ~/ticket.last away", str(refused.exception))
         self.assertEqual(TICKET, self.read("ticket.md"))
         self.assertEqual(1, len(self.claude.said))
 
