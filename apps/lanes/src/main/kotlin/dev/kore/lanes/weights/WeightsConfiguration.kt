@@ -12,5 +12,9 @@ class WeightsConfiguration {
     fun openClaimCounter(): OpenClaimCounter = ZeroOpenClaimCounter()
 
     @Bean
-    fun weightBoard(store: WeightStore, claims: OpenClaimCounter): WeightBoard = WeightBoard(store, claims)
+    fun completedKeyStore(): CompletedKeyStore = InMemoryCompletedKeyStore()
+
+    @Bean
+    fun weightBoard(store: WeightStore, claims: OpenClaimCounter, keys: CompletedKeyStore): WeightBoard =
+        WeightBoard(store, claims, keys)
 }
