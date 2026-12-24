@@ -33,7 +33,7 @@ private class AttachingCluster(private val pods: FakeSandboxCluster = FakeSandbo
         usedAt = record.lastActiveAt
     }
 
-    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean): SandboxTerminal {
         attached += id
         return object : SandboxTerminal {
             override val accept = "accepted"
