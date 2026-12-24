@@ -33,7 +33,7 @@ interface Entry {
 }
 
 function refusal(what: string): string {
-  return `gh listed ${LIMIT} ${what}, the most one read takes, so the owner-items list could be short and nothing was written. Split the read or page it in tools/harness/src/cli/flow-scorecard-owner-items.ts, then rerun.`;
+  return `gh listed ${LIMIT} ${what}, the most one read takes, so the owner-items list could be short and nothing was written. Page this read in tools/harness/src/cli/flow-scorecard-owner-items.ts, then rerun.`;
 }
 
 function listOf<T>(value: unknown, what: string): T[] | string {
@@ -102,11 +102,12 @@ export function ownerLabelOf(item: Listed): string {
   );
 }
 
-export async function readOwnerLabelled(
+async function openIssuesWithLabel(
   runner: Runner,
   repo: string,
-): Promise<OwnerLabelledItem[] | { readonly error: string }> {
-  const issues = listOf<Listed>(
+  label: string,
+): Promise<Listed[] | string> {
+  return listOf<Listed>(
     await ghJson(runner, "open owner items", [
       "issue",
       "list",
@@ -114,17 +115,32 @@ export async function readOwnerLabelled(
       repo,
       "--state",
       "open",
+      "--label",
+      label,
       "--limit",
       String(LIMIT),
       "--json",
       "number,title,url,labels",
     ]),
-    "open issues",
+    `open issues with the label ${label}`,
   );
-  if (typeof issues === "string") {
-    return { error: issues };
+}
+
+export async function readOwnerLabelled(
+  runner: Runner,
+  repo: string,
+): Promise<OwnerLabelledItem[] | { readonly error: string }> {
+  const byNumber = new Map<number, Listed>();
+  for (const label of OWNER_LABELS) {
+    const issues = await openIssuesWithLabel(runner, repo, label);
+    if (typeof issues === "string") {
+      return { error: issues };
+    }
+    for (const issue of issues) {
+      byNumber.set(issue.number, issue);
+    }
   }
-  return issues
+  return [...byNumber.values()]
     .filter((issue) => issue.number !== OWNER_ITEMS_ISSUE && ownsLabel(issue))
     .map((issue) => ({
       number: issue.number,
