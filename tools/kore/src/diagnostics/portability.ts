@@ -1,7 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseAllDocuments, visit } from "yaml";
-import type { Repository } from "../config/index.js";
+import { loadYaml, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
 export interface PortabilityReport {
@@ -92,7 +91,10 @@ function isUpstreamYaml(chart: PlatformChart, path: string): boolean {
   );
 }
 
-function withoutYamlComments(contents: string): string {
+async function withoutYamlComments(contents: string): Promise<string> {
+  const { parseAllDocuments, visit } = await loadYaml(
+    "Cannot check portability of an upstream chart file: the package yaml is not installed. Run npm ci in tools/kore, then run the command again.",
+  );
   try {
     const documents = parseAllDocuments(contents);
     const clean = documents.every(
@@ -136,10 +138,10 @@ async function scanPlatformChart(
 ): Promise<void> {
   for (const path of await filesIn(chart.directory)) {
     const raw = await readFile(path, "utf8");
-    const contents = withoutDeclaredGroups(
-      isUpstreamYaml(chart, path) ? withoutYamlComments(raw) : raw,
-      declaredGroups,
-    );
+    const uncommented = isUpstreamYaml(chart, path)
+      ? await withoutYamlComments(raw)
+      : raw;
+    const contents = withoutDeclaredGroups(uncommented, declaredGroups);
     const match = contents.match(providerSpecific);
     if (match) {
       throw new Error(
