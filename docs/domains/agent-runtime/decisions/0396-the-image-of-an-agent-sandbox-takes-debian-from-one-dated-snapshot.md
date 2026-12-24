@@ -24,11 +24,11 @@ The build of the image of an agent sandbox installs Debian packages. Before, the
 5. The CA roots for HTTPS come from the `ca-certificates` package of the same time stamp. The builder gets the package and checks its sha256.
 6. The build stops when one index does not load.
 7. The snapshot sources exist only in the build step. The finished image keeps the sources of its base.
-8. A person raises the time stamp at least each 30 days. [Raise the snapshot date of the sandbox image at least each 30 days, first on 2027-01-22](https://github.com/corekraft/kore/issues/8879) holds that work.
+8. Kore raises the time stamp at least each 30 days. Kore also raises the time stamp at once for a serious fault in a package of the image. An agent or a person can raise it. [Raise the snapshot date of the sandbox image at least each 30 days, first on 2027-01-22](https://github.com/corekraft/kore/issues/8879) holds that work.
 
 ## Consequences
 
 - Each build of one commit gets the same packages.
-- The image gets no security fix of Debian until a person raises the time stamp.
+- The image gets no security fix of Debian until an agent or a person raises the time stamp.
 - apt can accept an older index that Debian signed. HTTPS to one fixed host limits this risk.
 - A build fails while `snapshot.debian.org` does not answer. Then a person runs the build again.
