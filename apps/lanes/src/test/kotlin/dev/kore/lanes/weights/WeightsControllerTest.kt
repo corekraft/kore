@@ -124,7 +124,7 @@ class WeightsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("version-stale")
-        assertThat(error.next).contains("GET /weights")
+        assertThat(error.next).contains("GET /weights").contains("version 0")
     }
 
     @Test

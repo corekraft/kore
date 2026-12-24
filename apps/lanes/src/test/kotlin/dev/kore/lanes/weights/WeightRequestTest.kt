@@ -32,7 +32,7 @@ class WeightRequestTest {
         val refusal = assertThrows<WeightRefused> { parseSetWeight("""{"weight":3,"reason":"r","version":1.5}""") }
 
         assertThat(refusal.error.code).isEqualTo("bad-request")
-        assertThat(refusal.error.next).contains("GET /weights")
+        assertThat(refusal.error.next).contains("GET /weights").contains("version 0")
     }
 
     @Test
