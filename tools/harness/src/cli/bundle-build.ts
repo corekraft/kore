@@ -261,13 +261,16 @@ async function run(context: CommandContext): Promise<number> {
     );
   }
   try {
-    await new BundleBuild({
+    const built = await new BundleBuild({
       runner: deps.runner,
       env: deps.env,
       scratch: () => mkdtemp(join(tmpdir(), "harness-bundle-")),
       discard: (path) => rm(path, { recursive: true, force: true }),
-      stdout: (text) => deps.stdout(text),
+      stdout: (text) => (context.json ? deps.stderr(text) : deps.stdout(text)),
     }).run(resolve(deps.cwd, worktree));
+    if (context.json) {
+      deps.stdout(`${JSON.stringify(built)}\n`);
+    }
     return 0;
   } catch (error) {
     return failed(context, error);

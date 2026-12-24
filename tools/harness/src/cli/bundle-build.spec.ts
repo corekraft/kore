@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { BundleBuild, bundleBuildCommand } from "./bundle-build.js";
+import { fakeContext } from "./command-support.js";
+
+vi.mock("node:fs/promises", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:fs/promises")>()),
+  mkdtemp: vi.fn(() => Promise.resolve(SCRATCH)),
+  rm: vi.fn(() => Promise.resolve()),
+}));
 
 const WT = "/work/review-bundle-line";
 const SCRATCH = "/tmp/harness-bundle-1";
@@ -258,6 +265,47 @@ describe("BundleBuild is safe to run again", () => {
       head: HEAD,
       bundle: BASE,
     });
+  });
+});
+
+describe("harness bundle build prints the built bundle as JSON with --json", () => {
+  const prose = `Built the harness bundle in ${WT}: worktree HEAD ${HEAD}, bundle commit ${BASE}.\n`;
+  function scripted() {
+    const replies = new Map([
+      ["rev-parse --show-toplevel", `${WT}\n`],
+      ["rev-parse HEAD", `${HEAD}\n`],
+      ["merge-base HEAD origin/main", `${BASE}\n`],
+    ]);
+    return vi.fn<Runner["run"]>((command, args) =>
+      Promise.resolve({
+        code: 0,
+        stdout: command === "git" ? (replies.get(args.join(" ")) ?? "") : "",
+        stderr: "",
+      }),
+    );
+  }
+
+  it("prints the worktree HEAD and the bundle commit as one JSON object on stdout, and keeps the prose on stderr", async () => {
+    const { context, deps, out, err } = fakeContext({
+      json: true,
+      options: { worktree: WT },
+    });
+    deps.runner = { run: scripted() };
+
+    expect(await bundleBuildCommand.run(context)).toBe(0);
+    expect(out()).toBe(`${JSON.stringify({ head: HEAD, bundle: BASE })}\n`);
+    expect(err()).toBe(prose);
+  });
+
+  it("prints only the prose on stdout without --json", async () => {
+    const { context, deps, out } = fakeContext({
+      json: false,
+      options: { worktree: WT },
+    });
+    deps.runner = { run: scripted() };
+
+    expect(await bundleBuildCommand.run(context)).toBe(0);
+    expect(out()).toBe(prose);
   });
 });
 
