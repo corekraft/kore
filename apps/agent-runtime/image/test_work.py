@@ -442,6 +442,54 @@ class ReadWorkTest(WorkCase):
             self.work.start(8520, "next", b"not a tar")
         self.assertEqual({"README.md": self.written(b"new\n")}, self.changes())
 
+    def assert_refused(self, error, source, *parts):
+        self.end()
+        with self.assertRaises(error) as refused:
+            self.work.start(8520, "next", source)
+        for part in parts:
+            self.assertIn(part, str(refused.exception))
+        self.assertEqual(1, len(self.claude.said))
+
+    def test_names_a_member_that_it_refuses_and_says_to_change_the_repository(self):
+        def members(*given):
+            stored = io.BytesIO()
+            with tarfile.open(fileobj=stored, mode="w:gz") as tar:
+                for name, kind, link in given:
+                    member = tarfile.TarInfo("top/" + name)
+                    member.type, member.linkname = kind, link
+                    member.pax_headers = {"path": member.name} if "\0" in name else {}
+                    tar.addfile(member)
+            return stored.getvalue()
+
+        file, folder, link, hard = tarfile.REGTYPE, tarfile.DIRTYPE, tarfile.SYMTYPE, tarfile.LNKTYPE
+        cases = (
+            ("'l' is a link to an absolute path", members(("l", link, "/etc/passwd"))),
+            ("'l' would link to", members(("l", link, "../../x"))),
+            ("'p' is a special file", members(("p", tarfile.FIFOTYPE, ""))),
+            ("'top/none' not found", members(("h", hard, "top/none"))),
+            ("null", members(("a\0b", file, ""))),
+            ("File name too long", members(("n" * 300, file, ""))),
+            ("'a': Not a directory", members(("a", file, ""), ("a/b", file, ""))),
+            ("'a': Is a directory", members(("a", folder, ""), ("a", file, ""))),
+            ("Too many levels", members(("s", link, "s"), ("s/f", file, ""))),
+        )
+        for cause, source in cases:
+            with self.subTest(cause=cause):
+                self.assert_refused(work.BadSource, source, cause, "change it in the repository", "same source fails again")
+
+    def test_asks_for_the_archive_again_only_when_it_is_broken(self):
+        for broken in (b"not a tar", SOURCE[:40]):
+            with self.subTest(broken=broken[:20]):
+                self.assert_refused(work.BadSource, broken, "Send the archive again")
+        self.assert_refused(work.BadSource, archive({}), "same source fails again")
+
+    def test_says_why_git_cannot_commit_the_source_and_when_a_retry_helps(self):
+        unreadable = archive({".gitattributes": "*.t working-tree-encoding=NOPE\n", "a.t": "x"})
+        parts = ("change it in the repository", "same source fails again", "then call again")
+        self.assert_refused(work.BaseFailed, unreadable, "failed to encode", *parts)
+        with mock.patch.object(work, "git", side_effect=subprocess.TimeoutExpired("git add", 120)):
+            self.assert_refused(work.BaseFailed, SOURCE, "timed out", *parts)
+
     def test_counts_no_wait_when_the_state_of_claude_code_cannot_be_read(self):
         def hung():
             raise claude_input.HcFailed("hc did not answer")
@@ -497,8 +545,12 @@ class ReadWorkTest(WorkCase):
             for index in range(6):
                 self.write("file%d" % index, bytes([index]) * (1000 * 1000))
 
-        limits = ((many, "201 files, over the limit of 200"), (one_large, "'large' is over the limit of 1 MiB"), (large_in_total, "over the limit of 5 MiB"))
-        for number, (fill, why) in enumerate(limits, 8520):
+        limits = (
+            (many, "201 files, over the limit of 200", "Split the ticket"),
+            (one_large, "'large' is over the limit of 1 MiB", "Give a new ticket that makes no file over the limit"),
+            (large_in_total, "over the limit of 5 MiB", "Split the ticket"),
+        )
+        for number, (fill, why, then) in enumerate(limits, 8520):
             with self.subTest(fill=fill.__name__):
                 fill()
                 self.end()
@@ -506,7 +558,7 @@ class ReadWorkTest(WorkCase):
                 self.assertEqual(["state", "error"], list(said))
                 self.assertEqual("tooLarge", said["state"])
                 self.assertIn(why, said["error"])
-                self.assertIn("Split the ticket", said["error"])
+                self.assertIn(then, said["error"])
                 self.work.start(number, TICKET, SOURCE)
 
     def test_names_the_limit_of_an_answer_that_is_too_large(self):
@@ -524,7 +576,8 @@ class ReadWorkTest(WorkCase):
         said = self.work.read(8519)
         self.assertEqual("unreadable", said["state"])
         self.assertIn("caf\\xe9", said["error"])
-        self.assertIn("Rename", said["error"])
+        self.assertIn("Rename the file in the repository", said["error"])
+        self.assertIn("give a new ticket", said["error"])
 
     def test_gives_the_same_result_and_wait_number_after_a_restart(self):
         self.claude.works = False
@@ -704,6 +757,7 @@ class PutWorkTest(unittest.TestCase):
             (409, work.Busy("The work of ticket 1 is open.")),
             (409, claude_input.NotWaiting("No Claude Code waits.")),
             (400, work.BadSource("The source holds no file.")),
+            (500, work.BaseFailed("git cannot make the base commit.")),
         )
         for status, cause in causes:
             with self.subTest(cause=cause):
@@ -804,6 +858,7 @@ class PutWorkTest(unittest.TestCase):
             status, answer = self.put()
         self.assertEqual(413, status)
         self.assertIn("100 bytes", answer["error"])
+        self.assertIn("A larger source fails again", answer["error"])
 
 
 if __name__ == "__main__":
