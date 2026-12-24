@@ -812,7 +812,7 @@ class SandboxService(
                 "marked one. Ask the owner of the service to repair it; the service log names the file."
         const val NO_MARK =
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
-                "not keep records through a restart; ask the owner of agent-runtime"
+                "not keep records through a restart; ask the owner of agent-runtime to run it on Agent Substrate"
         const val NO_ARCHIVE_NOTE =
             "No archive adapter is set, so no transcript is kept, and an agent sandbox with no mark does not start."
         const val NO_UNMARKED =
