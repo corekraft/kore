@@ -76,8 +76,8 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   failure domain: the Cloudflare R2 buckets `kore-backups` for the vps and prod
   database backups, `kore-backups-nonprod` for the nonprod database backups,
   `kore-stage-ledger` for the stage-ledger copy and `kore-flagger-backups` for
-  the Flagger backups, made by `infra/tofu/stacks/backup-bucket`. Each of the
-  first three locks its objects for 13 days and expires them at 14, except
+  the Flagger backups, made by `infra/tofu/stacks/backup-bucket`. Each bucket
+  locks its objects for 13 days and expires them at 14, except
   `kore-backups-nonprod`, which locks for 2 days and expires at 3
   ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
