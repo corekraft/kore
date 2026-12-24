@@ -17,24 +17,26 @@ Refines: [Image scanning uses Syft and Grype, audit first](0258-image-scanning-u
 
 [Report vulnerabilities in the locked images on a schedule, in audit mode](https://github.com/corekraft/kore/issues/1154) adds a scheduled report of those findings. The ticket is open. No workflow runs that report yet, and the report blocks nothing.
 
-The release job runs no vulnerability scan yet, and it records no database. This record states what the job must do. [Scan each Kore-built image in the release job and report the findings in audit mode](https://github.com/corekraft/kore/issues/9048) adds the scan, its report and the database record.
+The release job runs no vulnerability scan yet, and it records no database. This record states what the job must do. [Scan each Kore-built image in the release job, in audit mode](https://github.com/corekraft/kore/issues/9048) adds the scan and the database record.
 
 ## Decision
 
 The points below describe the block. The block starts only at the switch from audit to enforce. Before the switch, the release job refuses no release.
 
+The public job log and its artifacts hold no finding. The report of the findings is private.
+
 1. **Severity.** A Critical or High finding blocks an image only when a fix exists for it. A release cannot clear a finding with no fix, so point 5 covers that case.
 2. **Scope.** The block covers each image that the tag-gated release job builds, template images included. The scope follows the job and not a fixed number of images. Mirrored images, seeds and images that other workflows build stay in audit.
 3. **Where it runs.** The release job runs the block for each digest that the release builds. It scans each image before its push and its signature. After the switch, a release of an image with a blocking finding stops. After the switch, an image with a blocking finding gets no release signature and no release image lock. No merge check and no pull request check runs the block.
 4. **Unchanged, pinned image.** A new finding never breaks an unrelated merge.
-   - For a digest that a release does not rebuild, the report lists the finding. A ticket with a due date tracks it. The release gate does not block it.
+   - For a digest that a release does not rebuild, the private report lists the finding. An entry with a due date in the private report tracks it. The release gate does not block it.
    - An image that the release job builds again is a new image, even with an unchanged source. Points 1 to 3 apply to it. Such a finding can stop a release. Fix it, or accept it under point 5.
-5. **No fix, and accepted findings.** A finding with no fix and no accepted entry does not block the release, because a release cannot clear it. The release job lists it as a missing entry, and a ticket with a due date tracks it. Each accepted entry has a reason and an expiry date, as [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md) requires. After the switch, the release gate fails an expired entry that is still present, for each image that the release job builds. Before the switch, the release job reports the expired entry and does not refuse the release. This is the release job's form of the expiry check of [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md). It follows the audit-first rule. The expiry check never runs as a merge check, so a date cannot break an unrelated merge. An expired entry fails the gate only when its vulnerability ID matches a finding in an image that the release job builds.
-6. **Clean window.** The block can start only after 30 consecutive nightly runs. The runs come from [Report vulnerabilities in the locked images on a schedule, in audit mode](https://github.com/corekraft/kore/issues/1154). The count starts at the first green scheduled run, so the report must run clean before the block starts. The closing comment of that ticket records this trigger.
+5. **No fix, and accepted findings.** A finding with no fix and no accepted entry does not block the release, because a release cannot clear it. The private report lists it as a missing entry. The product lead of images reads it, and an entry with a due date in the private report tracks it. Each accepted entry has a reason and an expiry date, as [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md) requires. After the switch, the release gate fails an expired entry that is still present, for each image that the release job builds. Before the switch, the private report lists the expired entry, and the release job does not refuse the release. This is the release job's form of the expiry check of [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md). It follows the audit-first rule. The expiry check never runs as a merge check, so a date cannot break an unrelated merge. An expired entry fails the gate only when its vulnerability ID matches a finding in an image that the release job builds.
+6. **Clean window.** The block can start only after 30 consecutive nightly runs, counted in the private report. The runs come from [Report vulnerabilities in the locked images on a schedule, in audit mode](https://github.com/corekraft/kore/issues/1154). The count starts at the first green scheduled run, so the report must run clean before the block starts. The closing comment of that ticket records this trigger.
    - In each run, no image of point 2 has an unaccepted Critical or High finding, with or without a fix.
    - A run counts only if it completes, scans every image of point 2 and uses a current vulnerability database.
    - A failed, incomplete, stale or absent run breaks the sequence, and the count restarts. A rerun that completes on the same day counts for that day.
-7. **Failed or stale scan.** After the switch, a failed or incomplete scan stops the release of that image before its push and its signature. So does a vulnerability database that is missing, unreadable or out of date, and the job names the cause. A database is out of date when its build date is more than five days before the scan. That is the default age limit of Grype, and the age check stays on. Before the switch, the release job reports these cases and does not refuse.
+7. **Failed or stale scan.** After the switch, a failed or incomplete scan stops the release of that image before its push and its signature. So does a vulnerability database that is missing, unreadable or out of date, and the job names the cause. A database is out of date when its build date is more than five days before the scan. That is the default age limit of Grype, and the age check stays on. Before the switch, the release job reports these cases as a failed scan with its cause, and does not refuse.
 
 The delivery loop makes the switch of a vulnerability scan from audit to enforce. Three conditions must hold first.
 
@@ -59,6 +61,10 @@ We examine this exception again in the change that switches the release gate to 
 ## Consequences
 
 - The release job scans each image that it builds before the push and the signature. After the switch, an image with a blocking finding gets no release signature.
-- A pinned image that a release does not rebuild cannot stop a release or a merge. A ticket with a due date tracks its finding.
+- A pinned image that a release does not rebuild cannot stop a release or a merge. An entry with a due date in the private report tracks its finding.
 - After the switch, an expired entry fails the release gate, as point 5 says. No merge fails on a date.
-- Until the switch, no vulnerability scan blocks an image. The release job reports a failed scan, a stale database or an expired entry, and does not refuse the release.
+- Until the switch, no vulnerability scan blocks an image. The release job reports a failed scan or a stale database, and the private report lists an expired entry.
+
+## Open
+
+Before any switch to enforce: a stopped release and a public list of accepted entries each show something. The place of the list of accepted entries is open too. A change of this record decides both before the switch.
