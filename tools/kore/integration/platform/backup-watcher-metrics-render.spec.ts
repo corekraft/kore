@@ -123,6 +123,26 @@ test("with database-backups on and backup-request-hook off, the watcher pod rend
   expect(variable?.value).toBe("off");
 });
 
+test("with database-backups on and no backupJob handed in, the watcher Deployment refuses, naming the field and the fix", async () => {
+  const base = await vpsRepository(true);
+  expect(() => renderChart(base)).toThrow(
+    /backupJob must be handed in by kore while database-backups is on/,
+  );
+});
+
+test("two backed-up databases with the same name are refused by the render, and the message names the cause", async () => {
+  const shared = await vpsRepository(true, {
+    targetKind: "interim",
+    services: {
+      leads: { hasData: true, backedUpDatabases: ["leads-db"] },
+      shop: { hasData: true, backedUpDatabases: ["leads-db"] },
+    },
+  });
+  expect(() => renderChart(shared)).toThrow(
+    /two backed-up databases are named "leads-db".*so rename one/,
+  );
+});
+
 test("with database-backups off, no watcher pod renders", async () => {
   const base = await vpsRepository(false, copyFacts);
   const docs = documentsOf(renderChart(base));
