@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The relay must type into Claude Code only when hc and the screen both show an empty input line, the screen check can only refuse, and a new pin of Claude Code or hc needs its screens probed again.
+summary: The relay must type into Claude Code only when hc and the screen both show an empty input line, the screen check can only refuse, and a new pin of Claude Code or hc needs its screens probed again. The relay also holds the work of a ticket and builds its list of changed files.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -23,6 +23,9 @@ The reason is that `hc` alone does not show this, as the Context says.
 
 The check must run in the relay, because the relay is next to `hc`. So little
 time passes between the check and the sentence.
+
+This record also gives the relay the work of a ticket. That changes the same rule
+of that record: the relay does more than forward.
 
 ## Context
 
@@ -65,6 +68,30 @@ The pull request
 holds the check and its test. The relay calls the check before it types, and the
 agent sandbox image holds the check. A test fails a changed pin until a new probe.
 
+The relay also holds the work of a ticket. It does these things itself:
+
+- It takes the ticket text and the source on `PUT /work/<number>`, unpacks the
+  source and makes one base commit with `git`.
+- It holds one open ticket at a time and keeps its state in a file. So a restart
+  of the relay loses no ticket, and a replaced ticket does not start again.
+- It gives the state on `GET /work/<number>`. When the work ends, it uses `git`
+  to find the files that differ from the base commit, and it gives out those.
+- It gives out no file of a result over 200 changes, 1 MiB in one file or 5 MiB
+  in total.
+
+The relay does this work for these reasons:
+
+- An agent sandbox reaches no host of GitHub. So agent-runtime must bring the
+  ticket and the source to it.
+- The command route of the relay takes 64 KiB and gives back 512 KiB. A source
+  or a result does not fit in these limits.
+- The base commit, the files of the agent and `git` are all in the agent sandbox.
+  So the relay finds the changed files there and sends only those.
+
+The relay runs as the user of the agent. So the agent can change the files that
+the relay holds. The limits of the relay make no result safe. The service must
+check each file of a result before it uses it.
+
 The work of a ticket ends only when Claude Code creates the empty file
 `~/ticket/done`, as the sentence asks. The turn state of `hc` does not end the
 work. A turn also ends when Claude Code waits for an answer of the owner. The
@@ -82,3 +109,6 @@ relay takes the result of a ticket only one time.
   small, but it is not zero.
 - If Claude Code does not create the file, the relay gives no result. After the
   turn ends, it says that the work waits for the owner.
+- The relay now keeps state and runs `git`. Its tests must cover a stop in the
+  middle of a change.
+- An agent sandbox that ends before agent-runtime takes the result loses it.
