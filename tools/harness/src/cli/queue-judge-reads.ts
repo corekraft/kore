@@ -2,6 +2,16 @@ import type { CommandContext } from "../runtime/index.js";
 import {
   fullRunListArgs,
   fullWorkflowPresent,
+  gatherAppChecks,
+  gatherChecks,
+  ignoredVerdictLine,
+  isLightPullRequest,
+  lightHeadsOf,
+  trustOf,
+  withLightReview,
+  type AppChecks,
+  type GatherTarget,
+  type PrView,
   JudgeError,
   type FullRunRow,
   verdictHeads,
@@ -149,4 +159,51 @@ export async function fullRunsOf(
   }
   const args = fullRunListArgs(repo);
   return runRowsOf(await gh(context, args, root), args);
+}
+
+interface ChecksScope {
+  readonly context: CommandContext;
+  readonly root: string;
+  readonly mode: { readonly app: boolean };
+}
+
+type Checks = AppChecks["checks"];
+
+export async function checksOf(
+  { context, root, mode }: ChecksScope,
+  target: GatherTarget,
+  view: PrView,
+  reviewers: string[],
+): Promise<Checks> {
+  const { runner } = context.deps;
+  const trust = await trustOf(context.deps.fs, root);
+  const scoped = trust === undefined ? target : { ...target, trust };
+  if (mode.app) {
+    const app = await gatherAppChecks(runner, root, scoped, view, reviewers);
+    return app.checks;
+  }
+  const gathered = await gatherChecks(runner, root, scoped, view, reviewers);
+  const light = await isLightPullRequest(
+    context,
+    root,
+    target.repo,
+    target.pr,
+    view,
+  );
+  const heads = light
+    ? await lightHeadsOf(
+        { runner, root, repo: target.repo },
+        view,
+        reviewers,
+        target.carry,
+        trust,
+      )
+    : [view.headSha];
+  const left = light
+    ? ignoredVerdictLine(view.comments, trust, target.pr)
+    : undefined;
+  if (left !== undefined) {
+    context.deps.stderr(`${left}\n`);
+  }
+  return withLightReview(gathered, view, light, heads, trust);
 }

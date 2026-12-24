@@ -6,15 +6,11 @@ import {
 } from "../queue/index.js";
 import {
   CI_JOB,
-  gatherAppChecks,
-  gatherChecks,
   approvedHead,
   authoredOf,
   carriedTrailOf,
   INTEGRATION_JOB,
-  isLightPullRequest,
   job,
-  lightHeadsOf,
   localFlagOn,
   sendBackStanding,
   readPr,
@@ -22,12 +18,7 @@ import {
   releaseProofOn,
   SCAN_JOB,
   trailFromRecord,
-  trustOf,
-  withLightReview,
-  type AppChecks,
   type FullRunRow,
-  type GatherTarget,
-  type PrView,
 } from "../judge/index.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import type { CommandContext } from "../runtime/index.js";
@@ -36,6 +27,7 @@ import { listRows } from "./queue-gh.js";
 import {
   evidenceAt,
   fullRunsOf,
+  checksOf,
   judgeRead,
   type Pull,
 } from "./queue-judge-reads.js";
@@ -105,34 +97,6 @@ const NO_FULL_FACTS: FullFacts = {
   readyExceptCoverage: false,
   fullRunInFlight: false,
 };
-
-async function checksOf(
-  { context, root, mode }: ReadScope,
-  target: GatherTarget,
-  view: PrView,
-  reviewers: string[],
-): Promise<AppChecks["checks"]> {
-  const { runner } = context.deps;
-  if (mode.app) {
-    return (await gatherAppChecks(runner, root, target, view, reviewers))
-      .checks;
-  }
-  const trust = await trustOf(context.deps.fs, root);
-  const scoped = trust === undefined ? target : { ...target, trust };
-  const gathered = await gatherChecks(runner, root, scoped, view, reviewers);
-  const { repo, pr } = target;
-  const light = await isLightPullRequest(context, root, repo, pr, view);
-  const heads = light
-    ? await lightHeadsOf(
-        { runner, root, repo: target.repo },
-        view,
-        reviewers,
-        target.carry,
-        trust,
-      )
-    : [view.headSha];
-  return withLightReview(gathered, view, light, heads, trust);
-}
 
 async function fullFactsOf(
   scope: ReadScope,

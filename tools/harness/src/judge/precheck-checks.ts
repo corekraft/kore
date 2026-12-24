@@ -9,7 +9,7 @@ import {
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { integrationGateOn } from "./integration-check.js";
 import { lightHeadsOf, withLightReview } from "./light-review.js";
-import { trustOf } from "./trusted-comments.js";
+import { ignoredVerdictLine, trustOf } from "./trusted-comments.js";
 import { lightFields, type LightFields } from "./precheck-light.js";
 import { withManifestSides, type Pattern } from "./precheck-pattern.js";
 import { apiFor, readDiff } from "./pr-read.js";
@@ -74,6 +74,13 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
           trust,
         )
       : [view.headSha];
+  const left =
+    light.light === true
+      ? ignoredVerdictLine(view.comments, trust, pr)
+      : undefined;
+  if (left !== undefined) {
+    context.deps.stderr(`${left}\n`);
+  }
   const base = withLightReview(
     gathered,
     view,

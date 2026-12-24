@@ -4,6 +4,7 @@ import { JudgeError } from "./errors.js";
 import {
   earlierReview,
   ignoredSendBackOf,
+  ignoredVerdictLine,
   type DeltaTrust,
   type EarlierReview,
 } from "./review-delta.js";
@@ -17,8 +18,8 @@ export const MAX_REVIEW_RUNS = 3;
 export interface ReviewPorts {
   view(pr: number): Promise<PrView>;
   deltaOn(): Promise<boolean>;
-  trust?(): Promise<DeltaTrust>;
-  notice?(line: string): void;
+  trust(): Promise<DeltaTrust>;
+  notice(line: string): void;
   reviewers(): Promise<readonly string[] | undefined>;
   comment(pr: number, body: string): Promise<string>;
   spawn(name: string, brief: string): Promise<void>;
@@ -104,16 +105,21 @@ export class ReviewRun {
   ) {}
 
   private notice(seen: PrView, pr: number, trust: DeltaTrust): void {
-    const left = ignoredSendBackOf(seen, trust, pr);
-    if (left !== undefined) {
-      this.ports.notice?.(left);
+    const lines = [
+      ignoredSendBackOf(seen, trust, pr),
+      ignoredVerdictLine(seen.comments, trust, pr),
+    ];
+    for (const left of lines) {
+      if (left !== undefined) {
+        this.ports.notice(left);
+      }
     }
   }
 
   async run(pr: number, sender: Sender): Promise<ReviewRunResult> {
     const delta = await this.ports.deltaOn();
     const reviewers = await this.ports.reviewers();
-    const trust = delta ? await this.ports.trust?.() : undefined;
+    const trust = delta ? await this.ports.trust() : undefined;
     for (let runs = 1; runs <= this.maxRuns; runs++) {
       const seen = await this.ports.view(pr);
       const reviewed = seen.headSha;

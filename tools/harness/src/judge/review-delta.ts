@@ -5,6 +5,8 @@ import { NAMED_HEAD, VERDICT_LINE } from "./review-verdict.js";
 import { ignoredSendBackLine, sendBackReason } from "./send-back.js";
 import { trustedPrComments } from "./trusted-comments.js";
 
+export { ignoredVerdictLine } from "./trusted-comments.js";
+
 export type DeltaTrust = AuthorTrust | undefined;
 
 export function ignoredSendBackOf(
@@ -31,7 +33,7 @@ function findingsAfter(text: string, line: RegExpExecArray): string[] {
 
 export function earlierReview(
   view: PrView,
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): EarlierReview | undefined {
   const bodies = trustedPrComments(view.comments, trust)
     .map((c) => withoutSender(c.body))

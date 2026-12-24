@@ -19,7 +19,7 @@ vi.mock("./precheck-light.js");
 vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
 vi.mock("./service-flag-bump.js");
-vi.mock("./trusted-comments.js", () => ({ trustOf: vi.fn() }));
+vi.mock("./trusted-comments.js");
 vi.mock("./integration-check.js", () => ({ integrationGateOn: vi.fn() }));
 const runner = { run: vi.fn() };
 const API = vi.fn<Api>();

@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrView } from "./checks.js";
 import { reviewerBrief, ReviewRun, type ReviewPorts } from "./review-run.js";
-import { earlierReview, type EarlierReview } from "./review-delta.js";
+import {
+  earlierReview,
+  ignoredVerdictLine,
+  type EarlierReview,
+} from "./review-delta.js";
 import { postReview, type ReviewPosted } from "./review-post.js";
 import { readVerdict } from "./review-verdict-read.js";
 import { ruleLabels } from "./review-rules.js";
@@ -20,6 +24,7 @@ vi.mock("./review-post.js", () => ({
 vi.mock("./review-delta.js", () => ({
   earlierReview: vi.fn<(view: PrView) => EarlierReview | undefined>(),
   ignoredSendBackOf: vi.fn(() => undefined),
+  ignoredVerdictLine: vi.fn(() => undefined),
 }));
 vi.mock("./review-verdict-read.js", () => ({
   readVerdict: vi.fn<(text: string) => string[] | undefined>(),
@@ -44,6 +49,8 @@ function ports() {
   return {
     view: vi.fn<ReviewPorts["view"]>(),
     deltaOn: vi.fn<ReviewPorts["deltaOn"]>(),
+    trust: vi.fn<NonNullable<ReviewPorts["trust"]>>(),
+    notice: vi.fn<NonNullable<ReviewPorts["notice"]>>(),
     reviewers: vi.fn<ReviewPorts["reviewers"]>(),
     comment: vi.fn<ReviewPorts["comment"]>(),
     spawn: vi.fn<ReviewPorts["spawn"]>(),
@@ -79,6 +86,50 @@ const EARLIER: EarlierReview = {
   findings: ["a.ts:1 | rule | wrong | fix", "b.ts:2 | rule | bad | fix"],
   sendBack: "the body has no declaration",
 };
+
+describe("ReviewRun prints the same verdict notice as the light review, for a verdict the trust leaves out", () => {
+  it("passes the verdict notice of the earlier review to the notice port", async () => {
+    const outside = {
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    const seen = { ...view(HEAD_A), comments: [outside] };
+    io.deltaOn.mockResolvedValue(true);
+    io.view.mockResolvedValue(seen);
+    io.trust.mockResolvedValue({ owner: "junners" });
+    vi.mocked(ignoredVerdictLine).mockReturnValue("Left out 1 comment");
+
+    await new ReviewRun(io).run(42, WHO);
+
+    expect(ignoredVerdictLine).toHaveBeenCalledWith(
+      [outside],
+      { owner: "junners" },
+      42,
+    );
+    expect(io.notice).toHaveBeenCalledWith("Left out 1 comment");
+  });
+});
+
+describe("ReviewRun hands the earlier review the owner trust, so an outside verdict is not read", () => {
+  it("passes the owner trust and the view with the outside comment to earlierReview", async () => {
+    const outside = {
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    const seen = { ...view(HEAD_A), comments: [outside] };
+    io.deltaOn.mockResolvedValue(true);
+    io.view.mockResolvedValue(seen);
+    io.trust.mockResolvedValue({ owner: "junners" });
+
+    await new ReviewRun(io).run(42, WHO);
+
+    expect(earlierReview).toHaveBeenCalledWith(seen, { owner: "junners" });
+  });
+});
 
 describe("ReviewRun with review-delta on gives a re-review the last verdict and only the change since it", () => {
   beforeEach(() => {

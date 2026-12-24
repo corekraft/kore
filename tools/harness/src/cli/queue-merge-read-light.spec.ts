@@ -10,6 +10,7 @@ import {
   withLightReview,
   sendBackStanding,
   trailFromRecord,
+  trustOf,
 } from "../judge/index.js";
 import type { AppChecks, PrView } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
@@ -38,7 +39,8 @@ vi.mock("../queue/index.js", () => ({
   itemsOf: vi.fn(),
   verdictCarryOn: vi.fn(),
 }));
-vi.mock("./queue-judge-reads.js", () => ({
+vi.mock("./queue-judge-reads.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./queue-judge-reads.js")>()),
   judgeRead: (read: () => Promise<unknown>) => read(),
   evidenceAt: vi.fn(),
   fullRunsOf: vi.fn(),
@@ -51,6 +53,9 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   withLightReview: vi.fn(),
   lightHeadsOf: vi.fn(),
   trustOf: vi.fn(() => Promise.resolve(undefined)),
+  ignoredVerdictLine: (
+    await importOriginal<typeof import("../judge/index.js")>()
+  ).ignoredVerdictLine,
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
@@ -141,6 +146,32 @@ beforeEach(() => {
   );
 });
 
+describe("readMergeQueue prints the same verdict notice as the earlier review, for a verdict the trust leaves out", () => {
+  it("writes the verdict notice to stderr for a light pull request", async () => {
+    const outside = {
+      author: "someone",
+      type: "User",
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+    };
+    const stderr = vi.fn<(text: string) => void>();
+    const { context } = repoRead;
+    vi.mocked(readPr).mockResolvedValue({ ...viewWith(), comments: [outside] });
+    vi.mocked(isLightPullRequest).mockResolvedValue(true);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await readMergeQueue(
+      { ...context, deps: { ...context.deps, stderr } },
+      repoRead.root,
+      repoRead.repo,
+    );
+
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining("Left out 1 comment on PR #"),
+    );
+  });
+});
+
 describe("readMergeQueue: a pull request with no review comment, by its light path", () => {
   async function factsOf() {
     const [pr] = (
@@ -163,15 +194,18 @@ describe("readMergeQueue: a pull request with no review comment, by its light pa
     },
   );
 
-  it("hands the gathered checks, the view, the light verdict and the heads it counts to the light review", async () => {
+  it("hands the gathered checks, the view, the light verdict, the heads and the owner trust to the light review", async () => {
+    const outside = { author: "a", type: "User", body: "", createdAt: "" };
+    vi.mocked(readPr).mockResolvedValue({ ...viewWith(), comments: [outside] });
     vi.mocked(isLightPullRequest).mockResolvedValue(true);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
     await factsOf();
     expect(withLightReview).toHaveBeenCalledWith(
       checksWithNoReview(),
-      viewWith(),
+      expect.objectContaining({ comments: [outside] }),
       true,
       [HEAD],
-      undefined,
+      { owner: "junners" },
     );
   });
 
