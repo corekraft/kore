@@ -102,10 +102,10 @@ The risk: the expiry sweep reads the same records. So an agent sandbox without a
 record never ends by itself, and its sign-in stays alive.
 
 Nobody deletes or overwrites the claim while an actor lives. After a loss, a
-person ends each actor without a record on the same day. For an actor with a
-sign-in, the person asks its owner first. Where the cluster has an egress
-gateway, it stays at 0 until the owner answers. No new agent sandbox starts
-before a person completes these steps.
+person ends each actor without a record on the same day. No actor ends before a
+ticket records each yes that the steps below name. Where the cluster has an
+egress gateway, it stays at 0 until that ticket holds the answer of the owner.
+No new agent sandbox starts before a person completes these steps.
 
 To see a loss, the operator compares the actor list of `kubectl-ate` with the
 record files, as steps 2 to 4 below do. The operator does this after each start
@@ -126,6 +126,14 @@ The operator does these steps. Each run needs a yes of owner-main. For a sandbox
 with a sign-in, it also needs the yes of its owner. An actor without a record
 shows no holder and no sign-in, so treat each one as an actor with a sign-in.
 These steps are not proven on a cluster yet.
+
+Before a suspend or a delete, the operator writes a request on the open ticket
+of the backup exception. That ticket is
+[feat(agent-runtime): a backup with a restore drill covers the records of the agent sandboxes](https://github.com/corekraft/kore/issues/8917).
+The request gives the number of actors without a record, never an actor name, an
+id or a person. There owner-main records the yes of owner-main and, for a sandbox
+with a sign-in, the yes of its owner. Do not suspend or delete before the ticket
+holds each yes. A message alone is not a yes.
 
 In these commands, `<token-pipe>` stands for this text, with its pipe sign:
 
@@ -155,9 +163,10 @@ to a file.
    `<id>.json` is there.
 5. Where the cluster has an egress gateway, set it to 0. No chart installs one
    today, so this step has no command yet.
-6. For each actor without a record, ask for a yes. Without a record the holder
-   is not known. On kore-nonprod one named person signs in: ask that person.
-   Wait for the yes. Without that yes, do not suspend it and do not delete it.
+6. For each actor without a record, ask for a yes with the request on the
+   ticket. Without a record the holder is not known. On kore-nonprod one named
+   person signs in: ask that person. Wait until the ticket records the yes.
+   Without that record, do not suspend the actor and do not delete it.
 7. Suspend each actor without a record:
    `<token-pipe> kubectl ate suspend actor <name> -a agent-runtime --context kore-nonprod --token-file -`.
 8. Delete it. Do this also when the suspend fails:
