@@ -13,6 +13,7 @@ class ExpirySweeper(
     private val rules = EndRules(settings.expiry)
 
     fun sweep(): List<ArchiveNotConfirmed> {
+        service.closePersonTerminals()
         val suborgs = settings.quotas.keys + service.startedSuborgs()
         val defects = mutableListOf<RuntimeException>()
         step("tell of unreadable records", defects) { service.tellUnreadable(suborgs) }

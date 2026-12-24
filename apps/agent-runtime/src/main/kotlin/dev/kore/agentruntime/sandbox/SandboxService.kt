@@ -14,6 +14,7 @@ import dev.kore.agentruntime.settings.SandboxSize
 import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
+import jakarta.annotation.PreDestroy
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -52,6 +53,7 @@ class SandboxService(
     private val signIns: SignInPort = NoSignIn,
     private val history: ServiceHistory = ServiceHistory(),
     private val results: ResultsPort = ResultsPort { false },
+    private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
@@ -346,10 +348,42 @@ class SandboxService(
             refuseFaulted(id)
             acting(id) { SandboxActionUnavailable(NO_TERMINALS) }
         }
-        val terminal = actions.terminal(id, name, key, rows, cols)
+        return countedAsWork(id, actions.terminal(id, name, key, rows, cols))
+    }
+
+    private fun countedAsWork(id: String, terminal: SandboxTerminal): SandboxTerminal {
         runCatching { touch(id) }.onFailure { terminal.close() }.getOrThrow()
         return terminal
     }
+
+    fun openPersonTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+        locked(sandboxLocks, id) {
+            refuseFaulted(id)
+            val record = find(id)
+            if (!view(record).signIn) throw NotMarkedForAPerson(id)
+            val actions = held(record) { SandboxActionUnavailable(NO_TERMINALS) }
+            countedAsWork(id, persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) })
+        }
+
+    fun closePersonTerminals() = persons.closeStale(::admitsThePerson)
+
+    private fun admitsThePerson(id: String): Boolean = try {
+        val record = find(id)
+        record.state == SandboxState.HELD && view(record).signIn
+    } catch (gone: SandboxNotFound) {
+        false
+    } catch (unreadable: RuntimeException) {
+        log.warn(
+            "Closed the terminal of the person: the service could not read the agent sandbox {}. " +
+                "Correct the cause below, then attach again.",
+            id,
+            unreadable,
+        )
+        false
+    }
+
+    @PreDestroy
+    fun stopPersonTerminals() = persons.closeAll()
 
     private fun acting(id: String, unavailable: () -> SandboxActionUnavailable): SandboxActions {
         val record = find(id)
@@ -521,6 +555,7 @@ class SandboxService(
     private fun endAtOnce(record: SandboxRecord, reason: EndReason) {
         val spec = record.spec
         val id = spec.id
+        persons.close(id)
         signOut(record)
         revokeOrKeep(record)
         val signed = history.wasSignedOut(id)
@@ -576,7 +611,14 @@ class SandboxService(
     ): SandboxRecord {
         val after = locked(sandboxLocks, id) {
             val record = find(id)
-            if (record.state != SandboxState.GONE && stillDue(record)) archiveAndDelete(record, cause) else record
+            when {
+                record.state == SandboxState.GONE -> record.also { persons.close(id) }
+                stillDue(record) -> {
+                    persons.close(id)
+                    archiveAndDelete(record, cause)
+                }
+                else -> record
+            }
         }
         if (after.state == SandboxState.GONE) freePlace(after.spec)
         return after
