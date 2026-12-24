@@ -1305,6 +1305,7 @@ const stepText = (job, name) => {
 const runBash = (script, options) =>
   spawnSync("bash", ["-eo", "pipefail", "-c", script], {
     encoding: "utf8",
+    env: gitEnvironment,
     ...options,
   });
 
