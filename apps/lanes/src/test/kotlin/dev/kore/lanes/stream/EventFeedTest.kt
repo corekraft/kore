@@ -6,7 +6,21 @@ import org.junit.jupiter.api.Test
 class EventFeedTest {
     private val store = ListEventStore()
 
-    private fun event(product: String = "alpha") = NewEvent("claim-made", product, "2026-12-23T09:00:00Z", emptyMap())
+    private fun event(product: String = "alpha", kind: String = "slot-free") = NewEvent(kind, product, "2026-12-23T09:00:00Z", emptyMap())
+
+    @Test
+    fun `sends only the kinds that the queues contract names, and passes over claim-made`() {
+        store.add(event(kind = "claim-made"))
+        store.add(event(kind = "slot-free"))
+        store.add(event(kind = "wake"))
+        store.add(event(kind = "state-too-old"))
+        val sent = mutableListOf<String>()
+        val feed = EventFeed(store, "alpha", afterId = 0L) { sent += it.kind }
+
+        feed.start()
+
+        assertThat(sent).containsExactly("slot-free", "wake", "state-too-old")
+    }
 
     @Test
     fun `sends the events of the product after the id given, in id order, then each later event once`() {

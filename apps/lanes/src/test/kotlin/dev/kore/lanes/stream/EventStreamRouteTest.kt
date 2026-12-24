@@ -31,11 +31,13 @@ class EventStreamRouteTest {
     private lateinit var store: EventStore
 
     private val readToken = listOf("stream", "read").joinToString("-")
+    private val tokenWithoutRead = listOf("stream", "no", "read").joinToString("-")
 
     @BeforeEach
-    fun grantTheReadToken() {
+    fun grantTheTokens() {
         authorizer.clear()
         authorizer.grant(readToken, setOf("read"))
+        authorizer.grant(tokenWithoutRead, setOf("set-weight"))
     }
 
     @Test
@@ -44,6 +46,33 @@ class EventStreamRouteTest {
 
         assertThat(response.statusCode()).isEqualTo(401)
         assertThat(response.body()).contains("\"code\":\"unauthorized\"")
+    }
+
+    @Test
+    fun `answers 401 as JSON to a client that accepts only an event stream`() {
+        val response = get("/events/stream?product=route-accept", token = null, lastEventId = null, accept = "text/event-stream")
+
+        assertThat(response.statusCode()).isEqualTo(401)
+        assertThat(response.headers().firstValue("Content-Type").orElse("")).contains("application/json")
+        assertThat(response.body()).contains("\"code\":\"unauthorized\"")
+    }
+
+    @Test
+    fun `answers 403 as JSON to a client that accepts only an event stream when the token lacks read`() {
+        val response = get("/events/stream?product=route-forbidden", token = tokenWithoutRead, lastEventId = null, accept = "text/event-stream")
+
+        assertThat(response.statusCode()).isEqualTo(403)
+        assertThat(response.headers().firstValue("Content-Type").orElse("")).contains("application/json")
+        assertThat(response.body()).contains("\"code\":\"forbidden\"")
+    }
+
+    @Test
+    fun `answers 400 as JSON to a client that accepts only an event stream when the product is missing`() {
+        val response = get("/events/stream", token = readToken, lastEventId = null, accept = "text/event-stream")
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.headers().firstValue("Content-Type").orElse("")).contains("application/json")
+        assertThat(response.body()).contains("\"code\":\"bad-request\"", "product")
     }
 
     @Test
@@ -71,44 +100,66 @@ class EventStreamRouteTest {
     }
 
     @Test
-    fun `streams the events of the product only, each as a server-sent event with its id`() {
-        store.append(NewEvent("claim-made", "route-alpha", "2026-12-23T09:00:00Z", mapOf("claim" to "a-1")))
-        store.append(NewEvent("claim-made", "route-beta", "2026-12-23T09:00:01Z", mapOf("claim" to "b-1")))
-        val alphaSecond = store.append(NewEvent("slot-free", "route-alpha", "2026-12-23T09:00:02Z", mapOf("product" to "route-alpha")))
+    fun `streams the events of the product only, each as a server-sent event with its id and its kind`() {
+        store.append(NewEvent("slot-free", "route-beta", "2026-12-23T09:00:00Z", mapOf("product" to "route-beta")))
+        val alphaFirst = store.append(NewEvent("slot-free", "route-alpha", "2026-12-23T09:00:01Z", mapOf("product" to "route-alpha")))
+        val alphaSecond = store.append(NewEvent("wake", "route-alpha", "2026-12-23T09:00:02Z", mapOf("product" to "route-alpha")))
 
-        val lines = streamDataLines("route-alpha", lastEventId = null, count = 2)
+        val lines = streamLines("route-alpha", lastEventId = null, count = 2)
 
-        assertThat(lines).hasSize(2)
-        assertThat(lines[1]).contains("\"id\":\"${alphaSecond?.id}\"", "\"product\":\"route-alpha\"")
+        assertThat(lines).containsSubsequence(
+            "id:${alphaFirst?.id}",
+            "event:slot-free",
+            "id:${alphaSecond?.id}",
+            "event:wake",
+        )
         assertThat(lines.joinToString("\n")).doesNotContain("route-beta")
     }
 
     @Test
-    fun `after a reconnect with Last-Event-ID, delivers only the events after that id`() {
-        val first = store.append(NewEvent("claim-made", "route-resume", "2026-12-23T09:00:00Z", mapOf("claim" to "r-1")))
-        val later = store.append(NewEvent("claim-made", "route-resume", "2026-12-23T09:00:01Z", mapOf("claim" to "r-2")))
+    fun `does not send a claim-made event, which the queues contract does not name`() {
+        store.append(NewEvent("claim-made", "route-kinds", "2026-12-23T09:00:00Z", mapOf("claim" to "k-1")))
+        val slotFree = store.append(NewEvent("slot-free", "route-kinds", "2026-12-23T09:00:01Z", mapOf("product" to "route-kinds")))
 
-        val lines = streamDataLines("route-resume", lastEventId = first?.id.toString(), count = 1)
+        val lines = streamLines("route-kinds", lastEventId = null, count = 1)
 
-        assertThat(lines.single()).contains("\"id\":\"${later?.id}\"").doesNotContain("\"id\":\"${first?.id}\"")
+        assertThat(lines.joinToString("\n")).doesNotContain("claim-made").contains("id:${slotFree?.id}", "event:slot-free")
     }
 
-    private fun get(path: String, token: String?, lastEventId: String?): HttpResponse<String> {
+    @Test
+    fun `after a reconnect with Last-Event-ID, delivers only the events after that id`() {
+        val first = store.append(NewEvent("slot-free", "route-resume", "2026-12-23T09:00:00Z", mapOf("product" to "route-resume")))
+        val later = store.append(NewEvent("wake", "route-resume", "2026-12-23T09:00:01Z", mapOf("product" to "route-resume")))
+
+        val lines = streamLines("route-resume", lastEventId = first?.id.toString(), count = 1)
+
+        assertThat(lines.first()).isEqualTo("id:${later?.id}")
+    }
+
+    private fun get(path: String, token: String?, lastEventId: String?, accept: String? = null): HttpResponse<String> {
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).GET()
         if (token != null) request.header("Authorization", "Bearer $token")
         if (lastEventId != null) request.header("Last-Event-ID", lastEventId)
+        if (accept != null) request.header("Accept", accept)
         return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString())
     }
 
-    private fun streamDataLines(product: String, lastEventId: String?, count: Int): List<String> {
+    private fun streamLines(product: String, lastEventId: String?, count: Int): List<String> {
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/events/stream?product=$product")).GET()
             .header("Authorization", "Bearer $readToken")
         if (lastEventId != null) request.header("Last-Event-ID", lastEventId)
         return CompletableFuture.supplyAsync {
             val response = HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofInputStream())
             response.body().bufferedReader().use { reader ->
-                generateSequence { reader.readLine() }.filter { it.startsWith("data:") }.take(count).toList()
+                generateSequence { reader.readLine() }
+                    .filter { it.startsWith("id:") || it.startsWith("event:") || it.startsWith("data:") }
+                    .take(count * LINES_PER_MESSAGE)
+                    .toList()
             }
         }.get(5, TimeUnit.SECONDS)
+    }
+
+    private companion object {
+        const val LINES_PER_MESSAGE = 3
     }
 }

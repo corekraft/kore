@@ -1,5 +1,8 @@
 package dev.kore.lanes.stream
 
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -9,24 +12,25 @@ class InMemoryEventStoreTest {
     private fun event(product: String, kind: String = "claim-made") =
         NewEvent(kind = kind, product = product, at = "2026-12-23T09:00:00Z", detail = mapOf("claim" to "c-1"))
 
+    private fun clockAt(instant: String): Clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC)
+
     @Test
-    fun `gives each appended event the next id, starting at 1`() {
+    fun `gives each appended event the next id after the one before it`() {
         val first = store.append(event("alpha"))
         val second = store.append(event("beta"))
 
-        assertThat(first?.id).isEqualTo(1L)
-        assertThat(second?.id).isEqualTo(2L)
+        assertThat(second.id).isEqualTo(first.id + 1)
     }
 
     @Test
     fun `returns only the events of the product, after the id given`() {
-        store.append(event("alpha"))
+        val alphaFirst = store.append(event("alpha"))
         store.append(event("beta"))
-        store.append(event("alpha", kind = "slot-free"))
+        val alphaSecond = store.append(event("alpha", kind = "slot-free"))
 
-        val later = store.after("alpha", afterId = 1L)
+        val later = store.after("alpha", afterId = alphaFirst.id)
 
-        assertThat(later.map { it.id }).containsExactly(3L)
+        assertThat(later.map { it.id }).containsExactly(alphaSecond.id)
         assertThat(later.single().kind).isEqualTo("slot-free")
     }
 
@@ -35,10 +39,24 @@ class InMemoryEventStoreTest {
         val seen = mutableListOf<Long>()
         val subscription = store.subscribe { seen += it.id }
 
-        store.append(event("alpha"))
+        val first = store.append(event("alpha"))
         subscription.close()
         store.append(event("alpha"))
 
-        assertThat(seen).containsExactly(1L)
+        assertThat(seen).containsExactly(first.id)
+    }
+
+    @Test
+    fun `does not repeat an id after a restart, so a resume with an id from before the restart gets the new events`() {
+        val beforeRestart = InMemoryEventStore(clockAt("2026-12-23T09:00:00Z"))
+        beforeRestart.append(event("alpha"))
+        val lastBeforeRestart = beforeRestart.append(event("alpha"))
+
+        val afterRestart = InMemoryEventStore(clockAt("2026-12-23T09:00:01Z"))
+        val firstAfterRestart = afterRestart.append(event("alpha"))
+
+        assertThat(firstAfterRestart.id).isGreaterThan(lastBeforeRestart.id)
+        assertThat(afterRestart.after("alpha", afterId = lastBeforeRestart.id).map { it.id })
+            .containsExactly(firstAfterRestart.id)
     }
 }
