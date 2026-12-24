@@ -18,8 +18,8 @@ File findings as harness ideas only. Never edit hooks, settings, skills, `AGENTS
    - `skills.unused` entry: archive the skill, or rewrite its description so it fires.
    - a `corrections` entry: a hook or deny rule if a script can check it, a skill if it is a workflow, `AGENTS.md` if it is judgment, memory if it is a personal fact.
    - a block or repeated failure that hit legitimate work: a false positive in the guard.
-   - a `secrets` entry: do not open or quote its line. Give the calling session only the file, the line and the detector, and tell it to remove the value from the file, and to rotate it if it is live. That session tells the owner of the file, or goes the owner-relay way. It never writes the finding in a public issue or comment.
-3. **Quote evidence only for those findings.** Open a transcript just at the `session` and `line` the scan names. Never open a line that `secrets` names, and never open a transcript that `secretFaults` names, for any finding. Never read the rest, and never paste transcript content back.
+   - a `secrets` or `secretFaults` entry: do not open that transcript and do not quote it. For a `secrets` entry, give the calling session only the file, the line and the detector, and tell it to remove the value from the file, and to rotate it if it is live. That session tells the owner of the file, or goes the owner-relay way. It never writes the finding in a public issue or comment.
+3. **Quote evidence only for those findings.** Open a transcript just at the `session` and `line` the scan names. Never open a transcript that `secrets` or `secretFaults` names, for any finding. Never read the rest, and never paste transcript content back.
 4. **Rank** by how often it occurred and keep the list short.
 5. **End by filing each finding through the idea tool**, one idea per finding, and list the idea numbers it printed:
    `node skills/bin/harness.mjs idea new`, with a title, hypothesis, expected outcome, measurement, safety pattern, primary metric, direction and window (`harness idea new --help` names each option; each finding is a `kind: harness` idea).

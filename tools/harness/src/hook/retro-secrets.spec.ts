@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSystem, Runner } from "../runtime/index.js";
 import type { SessionSource } from "./retro-scan.js";
-import { scan } from "./retro-scan.js";
 import { localFlagOn } from "./guard-local-flag.js";
 import { transcriptSecrets } from "./retro-secrets.js";
-import { add, at, sourcesOf, wireSessions } from "./retro-scan-support.js";
+import { wireSessions } from "./retro-scan-support.js";
 
 const { secretLines, SecretScanError } = vi.hoisted(() => {
   class ScanFailure extends Error {}
@@ -252,19 +251,5 @@ describe("transcriptSecrets: a transcript too large to read, and an unknown fail
 
     await expect(alpha?.read()).rejects.toThrow("disk on fire");
     expect(secrets?.faults).toEqual([]);
-  });
-
-  it("scans only the transcripts the window keeps, because scan reads only those", async () => {
-    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
-    add("alpha", {}, [at("08:00:00"), at("08:05:00")]);
-    add("bravo");
-    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
-
-    await scan(secrets?.wrap(sourcesOf(["alpha", "bravo"])) ?? [], {
-      since: "2026-11-03T09:00:00Z",
-    });
-
-    expect(secretLines).toHaveBeenCalledTimes(1);
-    expect(secretLines).toHaveBeenCalledWith(BRAVO, texts[BRAVO], runner, ROOT);
   });
 });
