@@ -108,7 +108,8 @@ async function promoteMode(context: CommandContext): Promise<number> {
 const promoteHelp: CommandHelp = {
   purpose:
     "Moves a guardrail from audit to enforce with no owner step when its audit window is clean: at least five warnings in the retro-scan report, every one heeded, and no false positive (ADR 0215). It can move nothing else: never enforce to audit, never a removal. It rewrites the rule in .claude/guardrails.yaml, regenerates the settings deny list for a deny rule, records a guardrail.activated event and comments the figures on the idea's issue. It works only while the loop-self-change flag is on in the main checkout's local overlay and, while loop-owner-stop is on there, the owner's hold all does not stand. " +
-    MARKER_AUTHORS_HELP,
+    MARKER_AUTHORS_HELP +
+    " A local overlay that cannot be read, or a repo root that cannot be found, refuses with the flag on or off.",
   when: "When a retro-scan shows an audit guardrail with a clean window and the loop is to enforce it; land the changed inventory in a pull request.",
   whenNot:
     "To loosen or remove a guardrail, or to enforce one whose window is not clean: use guardrail request, then guardrail activate on the owner's approval.",

@@ -84,7 +84,11 @@ describe.each(AFFECTED)(
 
 const READS_OVERLAY_OR_ROOT: ReadonlyArray<
   readonly [string, { readonly purpose: string }]
-> = [["flag app", flagAppHelp]];
+> = [
+  ["flag app", flagAppHelp],
+  ["guardrail activate", activate.help],
+  ["guardrail promote", promote.help],
+];
 
 describe.each(READS_OVERLAY_OR_ROOT)(
   "the %s help says its overlay and repo root refusals hold with the flag on or off",

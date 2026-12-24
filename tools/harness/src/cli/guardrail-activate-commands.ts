@@ -21,7 +21,6 @@ import { openLedger, type Opened } from "./ledger-commands.js";
 import { markerTrustFor, ownerLogin } from "./poll-helpers.js";
 
 type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
-type Trust = Parameters<typeof trustedIssueComments>[3];
 
 const FAILED = 1;
 const USAGE = 2;
@@ -67,7 +66,7 @@ interface View {
 function trustedCommentsOf(
   context: CommandContext,
   repo: string,
-  trust: Trust,
+  trust: Parameters<typeof trustedIssueComments>[3],
 ) {
   return async (issue: string): Promise<IssueComment[]> => {
     const read = await trustedIssueComments(
@@ -241,7 +240,8 @@ function report({ deps, json }: CommandContext, done: ActivateResult): number {
 const activateHelp: CommandHelp = {
   purpose:
     "Changes a guardrail's mode, or removes it, only when a person has approved that change on the idea's issue. The approval is a comment from the owner login, made after the request, with the line approve <rule>:<from>><to>. The owner login is ownerLogin in .claude/harness.json, else the repository's owner. On approval it rewrites the rule in .claude/guardrails.yaml, regenerates the settings deny list for a deny rule, and records a guardrail.activated event. An approving comment that carries a sender line still approves, but the change warns on stderr and in the JSON warning field, and also records a guardrail.approval-warned event. " +
-    MARKER_AUTHORS_HELP,
+    MARKER_AUTHORS_HELP +
+    " A local overlay that cannot be read, or a repo root that cannot be found, refuses with the flag on or off.",
   when: "After guardrail request has posted the request and the owner has commented the approval line on the idea's issue, to apply exactly that change.",
   whenNot:
     "Before the approval is on the issue: the command refuses and posts a refusal comment instead, and an agent-applied label never counts as approval. To ask for the change, run guardrail request first.",
