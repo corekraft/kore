@@ -260,6 +260,7 @@ const TICKETS = [
   "corekraft/kore#7361",
   "https://github.com/corekraft/kore/issues/7361",
   "[#7361](https://github.com/corekraft/kore/issues/7361)",
+  "GH-7361",
 ];
 
 const CLOSING_LINES = CLOSING_WORDS.flatMap((word) =>

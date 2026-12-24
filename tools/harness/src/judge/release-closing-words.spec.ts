@@ -28,6 +28,7 @@ const TICKET_FORMS = [
   `${LINK}/pull/7361`,
   `[#7361](${LINK}/issues/7361)`,
   `[7361](${LINK}/issues/7361)`,
+  "GH-7361",
 ];
 
 const NEXT_STEP = "Next step: re-run the release-please job";

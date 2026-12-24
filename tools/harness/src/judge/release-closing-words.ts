@@ -13,7 +13,7 @@ export interface ReleasePullRequestsHost {
 export class ReleaseClosingWordsError extends Error {}
 
 const CLOSING_REFERENCE =
-  /\b(close[sd]?|fix(?:e[sd]|es)?|resolve[sd]?)\b(:?[ \t]*)(?=(\[(?:[\w.-]+\/[\w.-]+)?#\d+\]\([^)\s]*\)|\[[^\]]*\]\(https?:\/\/[^)\s]*\/(?:issues|pull)\/\d+[^)\s]*\)|https?:\/\/[^\s)]*\/(?:issues|pull)\/\d+|[\w.-]+\/[\w.-]+#\d+|#\d+))/gi;
+  /\b(close[sd]?|fix(?:e[sd]|es)?|resolve[sd]?)\b(:?[ \t]*)(?=(\[(?:[\w.-]+\/[\w.-]+)?#\d+\]\([^)\s]*\)|\[[^\]]*\]\(https?:\/\/[^)\s]*\/(?:issues|pull)\/\d+[^)\s]*\)|https?:\/\/[^\s)]*\/(?:issues|pull)\/\d+|[\w.-]+\/[\w.-]+#\d+|#\d+|GH-\d+))/gi;
 
 const NEXT_STEP =
   "Next step: re-run the release-please job of this workflow run, and do not merge the release pull request until that job is green.";
