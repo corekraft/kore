@@ -1,14 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  closingReferencesIn,
   gatherReleaseFacts,
   proveRelease,
   type ReleaseFacts,
-} from "../../src/judge/index.js";
-import {
-  closingReferencesIn,
   withoutClosingWords,
-} from "../../src/judge/release-closing-words.js";
+} from "../../src/judge/index.js";
 
 const REPO = "corekraft/kore";
 const H = "5cf802fed46638859bab424c7a0b014f2e38fa0a";
