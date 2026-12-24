@@ -78,6 +78,30 @@ class WorkCase(unittest.TestCase):
     def restart(self):
         self.work = work.Work(self.folder, self.claude)
 
+    def fail_at(self, step, failure):
+        made = []
+
+        def counted(real):
+            def call(*arguments):
+                made.append(arguments)
+                if len(made) == step:
+                    raise failure
+                return real(*arguments)
+
+            return call
+
+        return mock.patch.multiple(os, rename=counted(os.rename), replace=counted(os.replace))
+
+    def assert_ticket_and_source_belong_together(self):
+        if self.read("ticket.md") == "next":
+            self.assertEqual("notStarted", self.work.read(8520)["state"])
+        else:
+            self.assertEqual("ended", self.work.read(8519)["state"])
+
+
+class Killed(BaseException):
+    pass
+
 
 class WorkTest(WorkCase):
     def test_puts_the_source_below_its_top_folder_and_the_ticket_text_in_a_file(self):
@@ -239,6 +263,84 @@ class WorkTest(WorkCase):
                 self.assertIn("replaced ticket 8519" if ended else "8520", str(refused.exception))
         self.assertEqual("next", self.read("ticket.md"))
         self.assertEqual(2, len(self.claude.said))
+
+    def test_takes_the_next_ticket_after_a_stop_at_each_step_of_the_change(self):
+        for step in (1, 2, 3, 4):
+            with self.subTest(step=step):
+                self.setUp()
+                self.work.start(8519, TICKET, SOURCE)
+                self.end()
+                with self.assertRaises(Killed), self.fail_at(step, Killed()):
+                    self.work.start(8520, "next", archive({"new": "x"}))
+                self.restart()
+                self.assert_ticket_and_source_belong_together()
+                self.assertEqual({"state": "working"}, self.work.start(8520, "next", archive({"new": "x"})))
+                self.assertEqual("next", self.read("ticket.md"))
+
+    def test_keeps_the_last_ticket_when_the_disk_fails_before_the_next_one_is_in_place(self):
+        for step in (1, 2, 3):
+            with self.subTest(step=step):
+                self.setUp()
+                self.work.start(8519, TICKET, SOURCE)
+                self.end()
+                with self.assertRaises(OSError), self.fail_at(step, OSError(errno.ENOSPC, "no space")):
+                    self.work.start(8520, "next", archive({"new": "x"}))
+                self.assertEqual({"state": "ended"}, self.work.start(8519, TICKET, SOURCE))
+                self.assertEqual({"state": "working"}, self.work.start(8520, "next", archive({"new": "x"})))
+
+    def test_keeps_ticket_and_source_together_after_a_stop_while_it_takes_a_ticket_back(self):
+        for step in (1, 2):
+            with self.subTest(step=step):
+                self.setUp()
+                self.work.start(8519, TICKET, SOURCE)
+                self.end()
+                stop = self.fail_at(step, Killed())
+
+                def opens(sentence):
+                    stop.start()
+                    raise claude_input.NotWaiting("A dialog opened.")
+
+                self.claude.say = opens
+                with self.assertRaises(Killed):
+                    self.work.start(8520, "next", archive({"new": "x"}))
+                stop.stop()
+                del self.claude.say
+                self.restart()
+                self.assert_ticket_and_source_belong_together()
+
+    def test_takes_no_replaced_ticket_after_a_stop_while_it_types_the_next_one(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+
+        def killed(sentence):
+            raise Killed()
+
+        self.claude.say = killed
+        with self.assertRaises(Killed):
+            self.work.start(8520, "next", archive({"new": "x"}))
+        del self.claude.say
+        self.claude.starts = True
+        self.restart()
+
+        with self.assertRaises(work.Busy):
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertEqual("next", self.read("ticket.md"))
+
+    def test_takes_a_ticket_again_when_the_next_one_was_not_typed(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+
+        def opens(sentence):
+            raise claude_input.NotWaiting("A dialog opened.")
+
+        self.claude.say = opens
+        with self.assertRaises(claude_input.NotWaiting):
+            self.work.start(8520, "next", archive({"new": "x"}))
+        del self.claude.say
+        self.claude.starts = True
+        self.restart()
+
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
 
     def test_refuses_an_archive_that_it_cannot_unpack_and_types_nothing(self):
         outside = io.BytesIO()
@@ -533,7 +635,16 @@ class PutWorkTest(unittest.TestCase):
         status, answer = self.get()
         self.assertEqual(500, status)
         self.assertIn("git add exited 128", answer["error"])
-        self.assertIn("Repair the git repository in ~/ticket/source, then call again", answer["error"])
+        self.assertIn("Remove the cause that it names, under ~/ticket, then call again", answer["error"])
+
+    def test_says_to_free_the_disk_when_the_disk_cannot_take_the_result(self):
+        for code in (errno.ENOSPC, errno.EDQUOT, errno.EROFS):
+            with self.subTest(code=errno.errorcode[code]):
+                self.work.answer = OSError(code, os.strerror(code))
+                status, answer = self.get()
+                self.assertEqual(500, status)
+                self.assertIn(os.strerror(code), answer["error"])
+                self.assertIn("Free the disk of the sandbox, then call again", answer["error"])
 
     def test_names_the_hc_failure_and_how_to_fix_it(self):
         self.work.answer = claude_input.HcFailed("hc get main --json failed with exit code 1: no server")
