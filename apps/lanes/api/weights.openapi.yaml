@@ -21,7 +21,7 @@ paths:
         - name: Idempotency-Key
           in: header
           required: true
-          description: A new key for each new change, and the same key on each retry of that change. Lanes keeps the key of each change that it answered with 204. Keys and versions last only until a restart.
+          description: A new key for each new change, and the same key on each retry of that change. Lanes keeps the key of each change that it answered with 204, and keys and versions last only until a restart.
           schema:
             type: string
             minLength: 1
