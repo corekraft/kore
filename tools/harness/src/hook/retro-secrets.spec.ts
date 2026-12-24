@@ -195,6 +195,34 @@ describe("transcriptSecrets: a transcript that cannot be read", () => {
       ),
     ]);
   });
+  it.each(["EACCES", "ENOENT"])(
+    "returns an empty transcript for a %s read failure, and never reads the session again",
+    async (code) => {
+      vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+      fs.readFile.mockRejectedValueOnce(
+        Object.assign(new Error(code), { code }),
+      );
+      const reader = vi.fn(async () => {
+        throw Object.assign(new Error(code), { code });
+      });
+      const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+      const [alpha] = secrets?.wrap([sourceOf("alpha", reader)]) ?? [];
+
+      await expect(alpha?.read()).resolves.toEqual({
+        id: "alpha",
+        events: [],
+        skipped: 0,
+        unavailable: true,
+      });
+      expect(reader).not.toHaveBeenCalled();
+      expect(secrets?.faults).toEqual([
+        expect.stringContaining(
+          "The findings and the figures of session alpha are missing, and the session is left out of the counts",
+        ),
+      ]);
+      expect(secrets?.faults.join("")).not.toContain("still counted");
+    },
+  );
 });
 
 describe("transcriptSecrets: a transcript too large to read, and an unknown failure", () => {

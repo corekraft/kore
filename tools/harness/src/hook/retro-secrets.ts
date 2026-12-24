@@ -17,6 +17,10 @@ export interface TranscriptSecrets {
 
 class TranscriptFault extends Error {}
 
+class UnavailableFault extends Error {}
+
+const UNAVAILABLE_CODES = new Set(["EACCES", "ENOENT"]);
+
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -46,6 +50,21 @@ const READ_FAULTS = new Map<string, (path: string, error: unknown) => string>([
   ],
 ]);
 
+function readFailure(
+  path: string,
+  error: unknown,
+): TranscriptFault | UnavailableFault | undefined {
+  const code = codeOf(error) ?? "";
+  const fault = READ_FAULTS.get(code);
+  if (fault === undefined) {
+    return undefined;
+  }
+  const Fault = UNAVAILABLE_CODES.has(code)
+    ? UnavailableFault
+    : TranscriptFault;
+  return new Fault(fault(path, error));
+}
+
 export async function transcriptSecrets(
   fs: FileSystem,
   runner: Runner,
@@ -65,11 +84,7 @@ export async function transcriptSecrets(
       );
     }
     const text = await fs.readFile(path).catch((error: unknown) => {
-      const fault = READ_FAULTS.get(codeOf(error) ?? "");
-      if (fault === undefined) {
-        throw error;
-      }
-      throw new TranscriptFault(fault(path, error));
+      throw readFailure(path, error) ?? error;
     });
     const { secretLines, SecretScanError } =
       await import("../evidence/index.js");
@@ -92,6 +107,17 @@ export async function transcriptSecrets(
           try {
             await scanOf(source.id);
           } catch (error) {
+            if (error instanceof UnavailableFault) {
+              faults.push(
+                `The findings and the figures of session ${source.id} are missing, and the session is left out of the counts, because its transcript could not be read. ${error.message}`,
+              );
+              return {
+                id: source.id,
+                events: [],
+                skipped: 0,
+                unavailable: true as const,
+              };
+            }
             if (!(error instanceof TranscriptFault)) {
               throw error;
             }
