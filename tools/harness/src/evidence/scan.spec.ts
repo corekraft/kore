@@ -11,7 +11,7 @@ const HIT = JSON.stringify({
 });
 
 describe("the secret scan runs TruffleHog on its input text", () => {
-  it("scans stdin with the scan task's flags, failing on a finding", () => {
+  it("scans stdin offline, and fails on a finding", () => {
     expect(SCAN_ARGS).toEqual([
       "stdin",
       "--results=verified,unknown,unverified",
