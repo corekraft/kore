@@ -102,10 +102,8 @@ function ownerFlags(manifests: Manifest[]) {
     .map((arg) => arg.slice(arg.indexOf("=") + 1));
 }
 
-test("starts ate-api-server with each bootstrap owner of the values, and with no other", async () => {
-  expect(ownerFlags(await rendered())).toEqual([
-    "system:serviceaccount:agent-runtime-substrate-setup:substrate-setup",
-  ]);
+test("starts ate-api-server with each bootstrap owner of the values and no other, by default no ServiceAccount", async () => {
+  expect(ownerFlags(await rendered())).toEqual(["kore-no-bootstrap-owner"]);
   expect(
     ownerFlags(await rendered(["--set", "apiServer.bootstrapOwners={a,b}"])),
   ).toEqual(["a", "b"]);
@@ -124,9 +122,9 @@ test("counts the component ready only when each server that it renders is availa
     ({ name }) => name === "kore-agent-substrate",
   )!;
   const servers = (await rendered())
-    .filter((m) => m.kind === "Deployment")
-    .map((m) => `deployment/${m.metadata.name}`);
-  expect(servers).toHaveLength(2);
+    .filter((m) => ["Deployment", "DaemonSet"].includes(m.kind))
+    .map((m) => `${m.kind.toLowerCase()}/${m.metadata.name}`);
+  expect(servers).toHaveLength(3);
   expect(component.readiness).toEqual(expect.arrayContaining(servers));
   expect(component.dependencies).toContain("kore-agent-substrate-signer");
 });
@@ -234,7 +232,7 @@ test.each([
   },
 );
 
-test("renders each service account, service and disruption budget of the two servers as upstream wrote them", async () => {
+test("renders each service account, service and disruption budget of the servers and atelet as upstream wrote them", async () => {
   const workloadless = (manifests: Manifest[]) =>
     manifests
       .filter((m) =>
@@ -248,9 +246,12 @@ test("renders each service account, service and disruption budget of the two ser
   const expected = workloadless([
     ...(await upstream("ate-api-server.yaml")),
     ...(await upstream("ate-controller.yaml")),
+    ...(await upstream("atelet.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
-  const installed = (await rendered()).filter((m) => m.metadata.name !== store);
+  const installed = (await rendered()).filter(
+    (m) => ![store, "postgres"].includes(m.metadata.name),
+  );
   expect(workloadless(installed)).toEqual(expected);
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { readAppFlags, REFUSAL } from "./app-flag-declarations.js";
 import type { BaseOverlay } from "./hints.js";
 import type { Api } from "./manifest-source.js";
-import { add, file } from "./tooling.fixtures.js";
+import { add, del, file } from "./tooling.fixtures.js";
 
 const REPO = "corekraft/kore";
 const HEAD = "head-sha";
@@ -88,6 +88,16 @@ describe("readAppFlags names each app flag that the app declares and prod leaves
     expect(await read([turnOn("nonprod")])).toEqual([
       { flag: FLAG, environment: "nonprod" },
     ]);
+  });
+
+  it("names no flag that turns off in nonprod, even where the app declares it and prod leaves it off", async () => {
+    const turnOff = file("infra/environments/nonprod/flags/undercurrent.json", [
+      [
+        del(JSON.stringify({ flags: { [FLAG]: true } })),
+        add(JSON.stringify({ flags: { [FLAG]: false } })),
+      ],
+    ]);
+    expect(await read([turnOff])).toEqual([]);
   });
 
   it("names no flag that the app does not declare", async () => {
