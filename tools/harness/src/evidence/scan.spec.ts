@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCAN_ARGS, findingMessage, findingsOf } from "./scan.js";
+import { SCAN_ARGS, findingMessage, findingsOf, scanArgs } from "./scan.js";
 
 const RAW = ["ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"].join("_");
 const LOG =
@@ -30,6 +30,21 @@ describe("the secret scan runs TruffleHog on its input text", () => {
 
   it("reports a finding even on a line tagged trufflehog:ignore", () => {
     expect(SCAN_ARGS).toContain("--no-ignore-tag");
+  });
+});
+
+describe("each secret scan uses the same rules: scanArgs hands the scanner the rule file of the repository", () => {
+  it("passes the rule file with --config after the scan options", () => {
+    expect(scanArgs("/repo", () => true)).toEqual([
+      ...SCAN_ARGS,
+      "--config=/repo/tools/image-secret-scan/rules.yaml",
+    ]);
+  });
+
+  it("refuses to scan when the rule file is missing, naming its path and the fix", () => {
+    expect(() => scanArgs("/repo", () => false)).toThrow(
+      "The secret scan has no rule file at /repo/tools/image-secret-scan/rules.yaml, so nothing is scanned. Restore it with git checkout -- tools/image-secret-scan/rules.yaml, then rerun the scan.",
+    );
   });
 });
 

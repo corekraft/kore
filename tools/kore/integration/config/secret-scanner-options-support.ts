@@ -6,16 +6,21 @@ import { join } from "node:path";
 
 export const RESULTS = "--results=verified,unknown,unverified";
 
-export const PUBLISH = [
-  "stdin",
-  RESULTS,
-  "--no-update",
-  "--no-verification",
-  "--no-ignore-tag",
-  "--fail",
-  "--no-color",
-  "--json",
-];
+export const RULE_FILE = "tools/image-secret-scan/rules.yaml";
+
+export function publishArgs(rules: string): string[] {
+  return [
+    "stdin",
+    RESULTS,
+    "--no-update",
+    "--no-verification",
+    "--no-ignore-tag",
+    "--fail",
+    "--no-color",
+    "--json",
+    `--config=${rules}`,
+  ];
+}
 
 function git(cwd: string, args: string[]): string {
   const env = Object.fromEntries(
@@ -46,7 +51,7 @@ export async function repository(file: string, text: string): Promise<string> {
   return dir;
 }
 
-export function historyArgs(dir: string): string[] {
+export function historyArgs(dir: string, rules: string): string[] {
   const sha = git(dir, ["rev-parse", "HEAD"]);
   return [
     "git",
@@ -55,6 +60,7 @@ export function historyArgs(dir: string): string[] {
     sha,
     "--no-update",
     "--no-verification",
+    `--config=${rules}`,
     `--exclude-paths=${join(dir, "exclude.txt")}`,
     RESULTS,
     "--fail",
@@ -63,7 +69,7 @@ export function historyArgs(dir: string): string[] {
   ];
 }
 
-export async function treeArgs(text: string): Promise<string[]> {
+export async function treeArgs(text: string, rules: string): Promise<string[]> {
   const base = await mkdtemp(join(tmpdir(), "scanner-options-tree-"));
   const tree = join(base, "tree");
   await mkdir(tree);
@@ -77,6 +83,7 @@ export async function treeArgs(text: string): Promise<string[]> {
     `--exclude-paths=${exclude}`,
     "--no-update",
     "--no-verification",
+    `--config=${rules}`,
     "--fail",
     "--no-color",
   ];
@@ -90,7 +97,11 @@ export function optionsOf(tokens: string[]): string[] {
     .filter((token) => token.startsWith("--") && token !== "--")
     .filter((token) => !IGNORED_OPTIONS.includes(token.split("=")[0] ?? ""))
     .map((token) =>
-      token.startsWith("--exclude-paths=") ? "--exclude-paths" : token,
+      token.startsWith("--exclude-paths=")
+        ? "--exclude-paths"
+        : token.startsWith("--config=")
+          ? "--config"
+          : token,
     );
   return [...new Set(options)].sort();
 }

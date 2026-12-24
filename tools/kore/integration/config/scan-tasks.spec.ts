@@ -215,6 +215,24 @@ test("the only lines that skip the secret scan in the workload chart and the con
   ]);
 });
 
+test("each secret scan uses the same rules: the task checks the rule file before any pass, and the tree pass reads it with --config", async () => {
+  const block = taskBlock(await read(".mise.toml"), "scan-secrets");
+  const commands = block
+    .split("\n")
+    .filter((line) => line.trim().startsWith('"'))
+    .map((line) => line.trim());
+  assert.equal(
+    commands[0],
+    '"tools/kore/scripts/secret-rules.sh >/dev/null",',
+    "the first command of scan-secrets checks the rule file",
+  );
+  const treePass = block.match(/"(git ls-files [^"]*)"/)?.[1] ?? "";
+  assert.match(
+    treePass,
+    /trufflehog filesystem [^"]*--config=tools\/image-secret-scan\/rules\.yaml /,
+  );
+});
+
 test("scanner tasks are offline-capable and send no telemetry", async () => {
   const mise = await read(".mise.toml");
   assert.match(taskBlock(mise, "scan-sast"), /--metrics=off/);

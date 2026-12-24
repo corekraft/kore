@@ -4,7 +4,7 @@ import {
   type OwnerItem,
   type PagePorts,
 } from "../decision/index.js";
-import { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "../evidence/index.js";
+import { FINDINGS_EXIT, findingsOf, scanArgs } from "../evidence/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import {
   DEFAULT_REPOSITORY,
@@ -156,7 +156,7 @@ function readIssueOf(runner: Runner, root: string): PagePorts["readIssue"] {
 
 function scanOf(runner: Runner, root: string): PagePorts["scan"] {
   return async (file, text) => {
-    const done = await runner.run("trufflehog", [...SCAN_ARGS], {
+    const done = await runner.run("trufflehog", scanArgs(root), {
       cwd: root,
       input: text,
     });

@@ -21,12 +21,7 @@ import {
   type Run,
 } from "./section.js";
 import { postEvidenceStatus, stateOf } from "./status.js";
-import {
-  SCAN_ARGS,
-  FINDINGS_EXIT,
-  findingMessage,
-  findingsOf,
-} from "./scan.js";
+import { scanArgs, FINDINGS_EXIT, findingMessage, findingsOf } from "./scan.js";
 import { runsOf } from "./write-runs.js";
 
 export const BODY_LIMIT = 65_536;
@@ -133,7 +128,7 @@ async function scanBody(
   root: string,
   body: string,
 ): Promise<void> {
-  const done = await runner.run("trufflehog", [...SCAN_ARGS], {
+  const done = await runner.run("trufflehog", scanArgs(root), {
     input: body,
     cwd: root,
   });

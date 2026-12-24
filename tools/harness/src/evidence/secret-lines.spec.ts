@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { secretLineMessage, secretLines } from "./secret-lines.js";
-import { FINDINGS_EXIT } from "./scan.js";
+import { FINDINGS_EXIT, scanArgs } from "./scan.js";
+
+vi.mock("./scan.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./scan.js")>()),
+  scanArgs: vi.fn(() => ["stdin"]),
+}));
 
 const scannerReplying = (code: number, stdout = "", stderr = "") =>
   ({
@@ -12,6 +17,31 @@ const finding = (detector: string, raw: string) =>
   `${JSON.stringify({ DetectorName: detector, Raw: raw })}\n`;
 
 describe("secretLines", () => {
+  it("each secret scan uses the same rules: the scanner is handed the scan args of the repository root", async () => {
+    const runner = scannerReplying(0);
+    await secretLines("ledger.jsonl", "clean", runner, "/repo");
+    expect(scanArgs).toHaveBeenCalledWith("/repo");
+    expect(runner.run).toHaveBeenCalledWith("trufflehog", ["stdin"], {
+      input: "clean",
+      cwd: "/repo",
+    });
+  });
+
+  it("each secret scan uses the same rules: a missing rule file stops the scan before the scanner starts", async () => {
+    vi.mocked(scanArgs).mockImplementationOnce(() => {
+      throw new Error(
+        "The secret scan has no rule file at /repo/tools/image-secret-scan/rules.yaml, so nothing is scanned.",
+      );
+    });
+    const runner = scannerReplying(0);
+    await expect(
+      secretLines("ledger.jsonl", "clean", runner, "/repo"),
+    ).rejects.toThrow(
+      "has no rule file at /repo/tools/image-secret-scan/rules.yaml",
+    );
+    expect(runner.run).not.toHaveBeenCalled();
+  });
+
   it("names the file and the line of each secret value the scan flags", async () => {
     const text = 'first line\n{"key":"AKIA-VALUE"}\n';
     const runner = scannerReplying(FINDINGS_EXIT, finding("AWS", "AKIA-VALUE"));

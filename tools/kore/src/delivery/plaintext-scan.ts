@@ -1,6 +1,8 @@
 import { join } from "node:path";
+import { findRoot } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { detectDocument, type Finding } from "./plaintext-document.js";
+import { secretRuleFile } from "./secret-rules.js";
 
 export interface PlaintextSource {
   trackedPaths(): Promise<string[]>;
@@ -40,11 +42,13 @@ async function tokenFindings(
   if (paths.length === 0) {
     return [];
   }
+  const rules = secretRuleFile(await findRoot());
   const files = new Map(paths.map((path) => [join(dir, path), path]));
   let stdout: string;
   try {
     ({ stdout } = await runner.run("trufflehog", [
       ...TRUFFLEHOG_ARGS,
+      `--config=${rules}`,
       ...files.keys(),
     ]));
   } catch (error) {
@@ -72,17 +76,22 @@ function toFinding(line: string, files: Map<string, string>): Finding {
   const file = field(filesystem, "file");
   const lineNumber = field(filesystem, "line");
   const detector = field(parsed, "DetectorName");
+  const custom =
+    detector === "CustomRegex"
+      ? field(field(parsed, "ExtraData"), "name")
+      : undefined;
+  const rule = typeof custom === "string" ? custom : detector;
   const path = typeof file === "string" ? files.get(file) : undefined;
   if (
     path === undefined ||
     typeof lineNumber !== "number" ||
-    typeof detector !== "string"
+    typeof rule !== "string"
   ) {
     throw new Error(
       "plaintext scan: trufflehog reported a finding with no tracked file, line or detector name, so the scan cannot be trusted",
     );
   }
-  return { path, line: lineNumber, rule: `plaintext-secret:${detector}` };
+  return { path, line: lineNumber, rule: `plaintext-secret:${rule}` };
 }
 
 function field(value: unknown, name: string): unknown {

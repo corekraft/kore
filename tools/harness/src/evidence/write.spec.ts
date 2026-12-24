@@ -35,6 +35,7 @@ vi.mock("./scan.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./scan.js")>()),
   findingsOf: vi.fn(),
   findingMessage: vi.fn(),
+  scanArgs: vi.fn(() => ["stdin"]),
 }));
 vi.mock("./status.js", () => ({
   postEvidenceStatus: vi.fn(),

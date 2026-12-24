@@ -1,5 +1,5 @@
 import type { Runner } from "../runtime/index.js";
-import { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "./scan.js";
+import { FINDINGS_EXIT, findingsOf, scanArgs } from "./scan.js";
 
 export interface SecretLine {
   file: string;
@@ -18,7 +18,7 @@ export async function secretLines(
   runner: Runner,
   root: string,
 ): Promise<SecretLine[]> {
-  const done = await runner.run("trufflehog", [...SCAN_ARGS], {
+  const done = await runner.run("trufflehog", scanArgs(root), {
     input: text,
     cwd: root,
   });

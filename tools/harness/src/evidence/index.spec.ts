@@ -23,6 +23,7 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
       "profileOf",
       "reachesCluster",
       "runCommands",
+      "scanArgs",
       "secretLineMessage",
       "secretLines",
       "splitSummary",

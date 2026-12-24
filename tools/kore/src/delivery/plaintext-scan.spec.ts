@@ -2,9 +2,17 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { detectDocument, type Finding } from "./plaintext-document.js";
 import { plaintextFailures, type PlaintextSource } from "./plaintext-scan.js";
+import { secretRuleFile } from "./secret-rules.js";
 
 vi.mock("./plaintext-document.js");
+vi.mock("../config/index.js", () => ({
+  findRoot: vi.fn(async () => "/repo"),
+}));
+vi.mock("./secret-rules.js", () => ({
+  secretRuleFile: vi.fn(() => "/repo/tools/image-secret-scan/rules.yaml"),
+}));
 
+const RULE_FILE = "/repo/tools/image-secret-scan/rules.yaml";
 const dir = "/work/leads";
 const TOKEN = "sk_live_fixture-never-printed";
 
@@ -110,9 +118,27 @@ test("the scanner runs once over the tracked files' paths in the app directory, 
     "--no-update",
     "--no-verification",
     "--no-color",
+    `--config=${RULE_FILE}`,
     `${dir}/config.yaml`,
     `${dir}/deploy/app.yaml`,
   ]);
+});
+
+test("each secret scan uses the same rules: a missing rule file fails the token scan before trufflehog starts", async () => {
+  const runner = trufflehog({ stdout: "" });
+  vi.mocked(secretRuleFile).mockImplementationOnce(() => {
+    throw new Error(
+      "The secret scan has no rule file at /repo/tools/image-secret-scan/rules.yaml, so nothing is scanned.",
+    );
+  });
+  expect(
+    await errorOf(
+      plaintextFailures(tree({ "config.yaml": LITERAL }), { runner, dir }),
+    ),
+  ).toBe(
+    "The secret scan has no rule file at /repo/tools/image-secret-scan/rules.yaml, so nothing is scanned.",
+  );
+  expect(runner.run).not.toHaveBeenCalled();
 });
 
 test("an app with a literal token, a private key and a SOPS document fails, naming each file and line, and no value", async () => {

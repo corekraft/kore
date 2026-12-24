@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PageError } from "../decision/index.js";
-import { findingsOf } from "../evidence/index.js";
+import { findingsOf, scanArgs } from "../evidence/index.js";
 import { IdeaError, numberedIssue } from "../idea/index.js";
 import { contextWith } from "./command-support.js";
 import { pagePorts } from "./decision-page-ports.js";
@@ -13,8 +13,8 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
 
 vi.mock("../evidence/index.js", () => ({
   FINDINGS_EXIT: 183,
-  SCAN_ARGS: ["stdin", "--json"],
   findingsOf: vi.fn(),
+  scanArgs: vi.fn(() => ["stdin", "--json"]),
 }));
 
 const ROOT = "/repo";
@@ -233,6 +233,29 @@ describe("the scan port runs the pinned secret scanner over one file's text", ()
       cwd: ROOT,
       input: "<html></html>",
     });
+  });
+
+  it("each secret scan uses the same rules: the page scan is handed the scan args of the repository root", async () => {
+    const { run, done } = scanned(ok());
+    await expect(done).resolves.toBeUndefined();
+    expect(scanArgs).toHaveBeenCalledWith(ROOT);
+    expect(run).toHaveBeenCalledWith("trufflehog", ["stdin", "--json"], {
+      cwd: ROOT,
+      input: "<html></html>",
+    });
+  });
+
+  it("each secret scan uses the same rules: a missing rule file refuses the page before the scanner starts", async () => {
+    vi.mocked(scanArgs).mockImplementationOnce(() => {
+      throw new Error(
+        "The secret scan has no rule file at /repo/tools/image-secret-scan/rules.yaml, so nothing is scanned.",
+      );
+    });
+    const { run, done } = scanned(ok());
+    await expect(done).rejects.toThrow(
+      "has no rule file at /repo/tools/image-secret-scan/rules.yaml",
+    );
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("refuses a finding, naming the file and the rule and never the secret", async () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmod, mkdtemp, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "vitest";
@@ -89,6 +89,11 @@ async function fixture(): Promise<Fixture> {
   return { dir, stubDir, main, mergeBase, feature, stale, unrelated };
 }
 
+async function rulesFile(): Promise<string> {
+  const { root } = await loadRepository("local");
+  return join(root, "tools/image-secret-scan/rules.yaml");
+}
+
 async function scan(
   fx: Fixture,
   commitIds: Record<string, string>,
@@ -123,6 +128,7 @@ test("a pull request scans only the commits between its merge base and its head"
       "--since-commit",
       fx.mergeBase,
       "--no-verification",
+      `--config=${await rulesFile()}`,
       "--fail",
       "",
     ].join("\n"),
@@ -142,6 +148,7 @@ test("a push to main scans the full history of main and no other branch", async 
       "--branch",
       fx.main,
       "--no-verification",
+      `--config=${await rulesFile()}`,
       "--fail",
       "",
     ].join("\n"),
@@ -164,6 +171,36 @@ test("a pull request that gives only one of its two commit ids fails closed befo
   assert.notEqual(onlyBase.status, 0);
   assert.match(onlyBase.stderr, /SCAN_PR_HEAD_SHA/);
   assert.equal(onlyBase.stdout, "", "trufflehog is never started");
+});
+
+test("each secret scan uses the same rules: the history scan refuses to start when the rule file is missing, naming its path and the fix", async () => {
+  const fx = await fixture();
+  const { root } = await loadRepository("local");
+  const tree = await mkdtemp(join(tmpdir(), "secret-history-tree-"));
+  await mkdir(join(tree, "tools/kore/scripts"), { recursive: true });
+  for (const name of ["secret-history.sh", "secret-rules.sh"]) {
+    await copyFile(
+      join(root, "tools/kore/scripts", name),
+      join(tree, "tools/kore/scripts", name),
+    );
+  }
+  const env = cleanGitEnv();
+  env.PATH = `${fx.stubDir}${delimiter}${process.env.PATH ?? ""}`;
+  Object.assign(env, {
+    SCAN_PR_BASE_SHA: fx.main,
+    SCAN_PR_HEAD_SHA: fx.feature,
+  });
+  const result = spawnSync(
+    "bash",
+    [join(tree, "tools/kore/scripts/secret-history.sh"), "--fail"],
+    { cwd: fx.dir, encoding: "utf8", env },
+  );
+  assert.equal(result.status, 2);
+  assert.equal(result.stdout, "", "trufflehog is never started");
+  assert.equal(
+    result.stderr,
+    `The secret scan has no rule file at ${join(tree, "tools/image-secret-scan/rules.yaml")}, so nothing is scanned. Restore it with git checkout -- tools/image-secret-scan/rules.yaml, then rerun the scan.\n`,
+  );
 });
 
 test("a pull request with no history in common with its base fails closed and names the fix", async () => {

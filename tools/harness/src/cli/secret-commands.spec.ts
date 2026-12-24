@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CommandContext, CliDeps } from "../runtime/index.js";
-import { FINDINGS_EXIT, SCAN_ARGS } from "../evidence/index.js";
+import { FINDINGS_EXIT, SCAN_ARGS, scanArgs } from "../evidence/index.js";
 import { secretCommands } from "./secret-commands.js";
+
+vi.mock("../evidence/scan.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../evidence/scan.js")>();
+  return {
+    ...real,
+    scanArgs: vi.fn(() => [...real.SCAN_ARGS]),
+  };
+});
 
 const finding = `${JSON.stringify({ DetectorName: "AWS", Raw: "AKIA-VALUE" })}\n`;
 
@@ -49,6 +57,7 @@ describe("harness secret scan", () => {
     expect(deps.stderr).not.toHaveBeenCalledWith(
       expect.stringContaining("AKIA-VALUE"),
     );
+    expect(scanArgs).toHaveBeenCalledWith("/repo");
     expect(deps.runner.run).toHaveBeenCalledWith(
       "trufflehog",
       [...SCAN_ARGS],
