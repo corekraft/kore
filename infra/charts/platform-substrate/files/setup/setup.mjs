@@ -51,7 +51,7 @@ async function refuseGlobalMembers(ate) {
   const named = members(await read(ate, ["get", "access-policy", "--global"]));
   if (named.length === 0) return;
   throw new Error(
-    `The global access policy names ${named.join(", ")}. Git gives the global policy no member. Remove it as the setup account, as step 5 of decision 11 of the record "Kore installs Agent Substrate from unchanged copies of its upstream files" says. Then run \`kore platform up --environment <environment>\` again, with agent-runtime.sandbox-api off.`,
+    `The global access policy names ${named.join(", ")}. Git gives the global policy no member. Stop and ask agent-runtime for the command that removes it, which the issue "A person reads every agent sandbox of an environment, read only" tracks. Then run \`kore platform up --environment <environment>\` again, with agent-runtime.sandbox-api off.`,
   );
 }
 

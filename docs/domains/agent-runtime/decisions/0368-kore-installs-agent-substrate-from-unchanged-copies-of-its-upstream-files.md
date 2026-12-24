@@ -105,10 +105,22 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     environment applied it. Keep it off until step 9 shows a closed store and no
     setup account.
 
+    These steps make only the atespace `agent-runtime` again. Git declares no
+    other one. If the cluster holds another atespace, these steps do not cover
+    it: stop before step 1.
+
     Then make the list of the agent sandboxes as step 1 of the image change in
-    decision 13 says, with its stop rules. The list of a holder needs the
-    database, so do not use it here. Tell the holder of each signed-in agent
-    sandbox first, because the rebuild ends the sign-in.
+    decision 13 says, with its stop rules. When the database still answers, read
+    all three sources.
+
+    After the loss of the database, read only two sources: the directories of
+    each node and the records. The third source is the list of each holder. It
+    comes from the database, so the loss of the database also removes it. Use two
+    sources for this case only.
+
+    Tell the holder of each signed-in agent sandbox first, because the rebuild
+    ends the sign-in. Read the sources again directly before step 1. If they
+    differ from the recorded list, stop.
 
     On a cluster that holds a signed-in agent sandbox or stored data, the
     rebuild starts only after a recorded decision on this exact list. The
@@ -119,9 +131,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     An agent or a person then runs the rebuild, with the access that the
     environment gives. A second one looks for actor state and must find none. If
-    a command fails, or a check is not true, stop at that step. If you stop after
-    step 4, do step 9 before you leave, because the store writes and the setup
-    account are open.
+    a command fails, or a check is not true, stop at that step. If you stop at
+    step 4 or later, do step 9 before you leave, because the store writes and the
+    setup account can be open.
 
     In the commands, `<environment>` is the environment of the cluster, and
     `<context>` is its `kubeContext` in
@@ -184,30 +196,32 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`
 
        Write no token to a file, to a command argument or to the screen. Each
-       `kubectl ate` command of steps 6 to 8 reads a new token from a pipe, with
+       `kubectl ate` command of step 8 reads a new token from a pipe, with
        `--token-file -`. In these commands, `<token-pipe>` stands for this text,
        with its pipe sign:
 
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 10m |`
 
-    6. Make each atespace and its access policy again:
-       `<token-pipe> kubectl ate create atespace <atespace> --context <context> --token-file -`
-       and
-       `<token-pipe> kubectl ate create access-policy -a <atespace> -f <manifest> --context <context> --token-file -`.
-       For `agent-runtime`, git declares the worker pool, the atespace, the access
-       policy and the actor template. Step 4 applies the pool, and the setup Job
-       makes the others. Skip each one that is there. Git declares no other
-       atespace.
+       There is no way back from here. Before step 6, read the recorded list and
+       the decision on it again. On a cluster that needs a decision, go on only
+       if the decision names this exact list. If not, do step 9 and stop.
+
+    6. Step 4 also ran the setup Job. The Job makes the atespace `agent-runtime`,
+       its access policy and its actor template from git. Go on only if the
+       command of step 4 ended with no error. Git declares no other atespace. For
+       another atespace, this step does not cover it: stop.
     7. Step 4 made the pool `agent-runtime` from git. Take that pool out of
        `<pools-file>`, so that `kubectl` does not write it too. Then make each
        other worker pool again with
        `kubectl --context <context> apply -f <pools-file>`. If the file holds no
        other pool, skip this command. Wait until each pod of
        `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
-       is ready. Then make each actor template again, which starts its golden
-       build:
-       `<token-pipe> kubectl ate create actor-template -f <manifest> --context <context> --token-file -`.
-    8. Check that an agent sandbox starts. Run
+       is ready.
+    8. Check that an agent sandbox starts. `<atespace>` is `agent-runtime`, and
+       `<name>` is a name that no actor has. `<template>` is `metadata.name` in
+       the output of this command:
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup get configmap substrate-setup -o jsonpath='{.data.actor-template\.json}'`.
+       Then run
        `<token-pipe> kubectl ate create actor <name> --template <atespace>/<template> -a <atespace> --context <context> --token-file -`
        and then
        `<token-pipe> kubectl ate resume actor <name> -a <atespace> --context <context> --token-file -`.
@@ -224,9 +238,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        Show this as steps 4 and 5 of the image change in decision 13 say. Only
        after that, turn `agent-runtime.sandbox-api` on again.
 
-    A run that stopped can go on. In steps 6 to 8, skip each atespace, access
-    policy, actor template and actor that is there already. Do not do step 3
-    again after step 6 started, because it deletes what the rebuild made.
+    A run that stopped can go on. If step 9 ran, do steps 2 and 4 again. In step
+    8, skip an actor that is there already. Do not do step 3 again after step 4
+    ran, because it deletes what the rebuild made.
 
     Until a live spec has run these steps, do not run them on a shared cluster
     without the yes of owner-main, and ask owner-main before you continue a run
