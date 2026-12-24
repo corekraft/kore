@@ -114,6 +114,9 @@ upstream files", in
 docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
 It says what work is, what the holder confirms, when the owner's yes is necessary and when the
 service ends a sandbox by itself. Without that step, delete nothing and scale no worker pool to 0.
+Make no pull request of that step for a delete or a scale, because they change no image and open
+no writes. The rebuild in the record, and the steps below to free the space and to remove the
+component, say which parts of the step they use. The owner's yes is necessary in each of them.
 
 To free the space of /var/lib/ate by hand. That folder gets a second disk of its own on each
 node, and the kubelet does not count that disk for disk pressure. With that disk, do these steps

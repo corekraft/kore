@@ -232,7 +232,7 @@ test("the removal leaves no name in a directory for a person to delete", async (
 
 test("the chart NOTICE points to the list-and-delete step before any delete or worker pool change", async () => {
   expect(await warning()).toContain(
-    `Before you delete an agent sandbox or its state, scale a worker pool to 0 or remove one, do the list-and-delete step of the record "${recordTitle}", in ${record}. It says what work is, what the holder confirms, when the owner's yes is necessary and when the service ends a sandbox by itself. Without that step, delete nothing and scale no worker pool to 0.`,
+    `Before you delete an agent sandbox or its state, scale a worker pool to 0 or remove one, do the list-and-delete step of the record "${recordTitle}", in ${record}. It says what work is, what the holder confirms, when the owner's yes is necessary and when the service ends a sandbox by itself. Without that step, delete nothing and scale no worker pool to 0. Make no pull request of that step for a delete or a scale, because they change no image and open no writes. The rebuild in the record, and the steps below to free the space and to remove the component, say which parts of the step they use. The owner's yes is necessary in each of them.`,
   );
 });
 
