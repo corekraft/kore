@@ -54,8 +54,8 @@ class LivenessRouteTest :
                 response.body() shouldBe "up"
             }
 
-            it("keeps the whoami route behind sign-in, so an anonymous request goes to sign-in") {
-                val response = context.get("/api/whoami")
+            it("keeps the whoami route behind sign-in while the liveness flag is on, so an anonymous request goes to sign-in") {
+                val response = flagOnContext.get("/api/whoami")
                 response.statusCode() shouldBe 302
                 URI.create(response.headers().firstValue("Location").orElse("")).path shouldBe
                     "/oauth2/authorization/golden-path"
