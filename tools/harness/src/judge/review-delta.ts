@@ -31,7 +31,7 @@ function findingsAfter(text: string, line: RegExpExecArray): string[] {
 
 export function earlierReview(
   view: PrView,
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): EarlierReview | undefined {
   const bodies = trustedPrComments(view.comments, trust)
     .map((c) => withoutSender(c.body))

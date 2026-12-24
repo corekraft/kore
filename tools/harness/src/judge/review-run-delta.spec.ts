@@ -44,6 +44,8 @@ function ports() {
   return {
     view: vi.fn<ReviewPorts["view"]>(),
     deltaOn: vi.fn<ReviewPorts["deltaOn"]>(),
+    trust: vi.fn<NonNullable<ReviewPorts["trust"]>>(),
+    notice: vi.fn<NonNullable<ReviewPorts["notice"]>>(),
     reviewers: vi.fn<ReviewPorts["reviewers"]>(),
     comment: vi.fn<ReviewPorts["comment"]>(),
     spawn: vi.fn<ReviewPorts["spawn"]>(),
@@ -79,6 +81,25 @@ const EARLIER: EarlierReview = {
   findings: ["a.ts:1 | rule | wrong | fix", "b.ts:2 | rule | bad | fix"],
   sendBack: "the body has no declaration",
 };
+
+describe("ReviewRun hands the earlier review the owner trust, so an outside verdict is not read", () => {
+  it("passes the owner trust and the view with the outside comment to earlierReview", async () => {
+    const outside = {
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    const seen = { ...view(HEAD_A), comments: [outside] };
+    io.deltaOn.mockResolvedValue(true);
+    io.view.mockResolvedValue(seen);
+    io.trust.mockResolvedValue({ owner: "junners" });
+
+    await new ReviewRun(io).run(42, WHO);
+
+    expect(earlierReview).toHaveBeenCalledWith(seen, { owner: "junners" });
+  });
+});
 
 describe("ReviewRun with review-delta on gives a re-review the last verdict and only the change since it", () => {
   beforeEach(() => {
