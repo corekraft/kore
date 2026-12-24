@@ -213,7 +213,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     A change of the sandbox image has these steps, in this order:
 
-    1. Make sure that `agent-runtime.sandbox-api` is off, and that the
+    1. This step has a condition: end rules A are on `main`. Their record is
+       [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](https://github.com/corekraft/kore/blob/582e50f976af7a29d05773186a92e0b0009abaa1/docs/domains/agent-runtime/decisions/0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
+       With them, a delete ends a marked sandbox and frees its place.
+
+       Make sure that `agent-runtime.sandbox-api` is off, and that the
        environment applied it, before the first delete. Otherwise a new sandbox
        can start between two steps.
 
@@ -305,8 +309,7 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        request.
 
     No live run has tried these steps. The golden digest Jobs are not on `main`
-    yet, so no change of the image runs before them. `agent-runtime` has no
-    archive adapter yet, so a delete ends no agent sandbox.
+    yet, so no change of the image runs before them.
 
 14. Some parts of Substrate have rights without a stored access policy.
     `ate-api-server` gives a system role to a client by the identity in its
