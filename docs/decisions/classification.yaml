@@ -1497,4 +1497,9 @@
       "home": "agent-runtime",
       "why": "Sets the form of one command of Agent runtime, which only the agent runtime decides.",
     },
+  "0379":
+    {
+      "home": "agent-runtime",
+      "why": "Sets when the relay of an agent sandbox types into Claude Code, which only the agent runtime owns.",
+    },
 }
