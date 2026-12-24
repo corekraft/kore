@@ -15,7 +15,7 @@ import { block, type Finding, weigh } from "./guard-verdict.js";
 const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
 
 const FORM_MESSAGE =
-  "A heavy run reads its folder only in one form: `cd <plain path> && harness harness heavy-run -- <command>`, as the first command of the line, with no other cd, pushd, popd, source, `.` or env -C in the line. " +
+  "A heavy run reads its folder only in one form: `cd <plain path> && <the heavy run command in full> -- <command>`, as the first command of the line, with no other cd, pushd, popd, source, `.` or env -C in the line. " +
   "Instead, use that form, or run the heavy run in its own command, after one cd to the folder it needs.";
 
 type Place = { root: string; cwd: string };
