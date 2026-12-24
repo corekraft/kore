@@ -133,7 +133,7 @@ function commit(
     );
     script(
       join(bin, "npm"),
-      `echo "$*" >> "${log}"\necho "$(basename "$PWD") $*" >> "${log}.npm"\ncase " $* " in *" test:unit "*) echo "$KORE_TEST_WORKERS" >> "${log}.workers";; esac\ncase " ${failing.join(" ")} " in *" $2 "*|*" $(basename "$PWD"):$2 "*) exit 1;; esac`,
+      `echo "$*" >> "${log}"\necho "$(basename "$PWD") $*" >> "${log}.npm"\ncase " $* " in *" test:unit "*) echo "\${KORE_TEST_WORKERS-unset}" >> "${log}.workers";; esac\ncase " ${failing.join(" ")} " in *" $2 "*|*" $(basename "$PWD"):$2 "*) exit 1;; esac`,
     );
     if (gitCrash) {
       const realGit = spawnSync("which", ["git"], {
@@ -285,10 +285,10 @@ test("the full kore unit suite keeps the KORE_TEST_WORKERS value that is already
   assert.equal(result.unitWorkers, "6\n");
 });
 
-test("the harness unit suite gets an empty KORE_TEST_WORKERS when it is unset", () => {
+test("the harness unit suite gets no KORE_TEST_WORKERS when it is unset", () => {
   const result = commit(["tools/harness/package.json"]);
   assert.equal(result.status, 0);
-  assert.equal(result.unitWorkers, "\n");
+  assert.equal(result.unitWorkers, "unset\n");
 });
 
 test("staging an infra file runs the specs that name its directory and the tree-wide specs", () => {
