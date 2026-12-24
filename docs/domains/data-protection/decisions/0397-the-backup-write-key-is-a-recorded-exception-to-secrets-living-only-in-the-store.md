@@ -15,7 +15,7 @@ Request: [A database with its own backup target has no allowed key source: refus
 
 Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) allows a secret outside the store only when a recorded exception names it. This record is that exception.
 
-Refines: [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md). That record says: "That key replaces the write-only credential." It also says: "Declaring it as kind `off-host` with these buckets, and the box key's sops document, are separate changes."
+Refines: [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md). That record says: "That key replaces the write-only credential." It also says: "Declaring it as kind `off-host` with these buckets, and the box key's sops document, are separate changes." On 2026-12-24 owner-main ordered that a person withdraws the vps key and makes no new one. The reason is that no key of the vps may reach the bucket that holds the kore-prod backups.
 
 Refines: [The captured certificate Secret is a recorded exception to secrets living only in the store](0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md). This record adds conditions because a key holder can add an object that looks like a certificate copy of its own cluster.
 
