@@ -160,7 +160,7 @@ test("only the service container mounts them, read-only", async () => {
   });
 });
 
-test("the setup chart names the atespace agent-runtime in the file, and makes this pod's account the editor of its access policy", async () => {
+test("in Substrate the service has rights only in its own atespace: the access policy of that atespace makes its account the editor, and no other file of the setup names it", async () => {
   const root = await findRoot();
   const { stdout } = await run("helm", [
     "template",
@@ -185,6 +185,10 @@ test("the setup chart names the atespace agent-runtime in the file, and makes th
     role: "editor",
     members: [`user:system:serviceaccount:${namespace}:${account}`],
   });
+  const naming = Object.keys(setup).filter((file) =>
+    setup[file]!.includes(`system:serviceaccount:${namespace}:${account}`),
+  );
+  expect(naming).toEqual(["access-policy.json"]);
 });
 
 test("the kubeconfig names the API of the cluster and the files of the pod, and holds no credential", async () => {
@@ -216,7 +220,7 @@ test("the kubeconfig names the API of the cluster and the files of the pod, and 
   });
 });
 
-test("the only right of the pod in the cluster is to get and list the trust bundles", async () => {
+test("in the cluster the service reads only the public trust bundles: its one right is to list them", async () => {
   const found = await manifests(true);
   const grants = ofKind(found, ...grantKinds);
 
@@ -228,7 +232,7 @@ test("the only right of the pod in the cluster is to get and list the trust bund
     {
       apiGroups: ["certificates.k8s.io"],
       resources: ["clustertrustbundles"],
-      verbs: ["get", "list"],
+      verbs: ["list"],
     },
   ]);
   expect(grants[1]!.roleRef).toEqual({
