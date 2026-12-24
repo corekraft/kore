@@ -2,42 +2,38 @@ package dev.kore.lanes.github
 
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
-import java.io.IOException
-import java.net.URI
 import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
 
 class GitHubAdapter(
-    private val baseUrl: String,
+    baseUrl: String,
     private val repository: String,
-    private val credential: String,
+    credential: String,
     private val flagSource: FlagSource,
-    private val client: HttpClient = HttpClient.newHttpClient(),
+    client: HttpClient = HttpClient.newHttpClient(),
 ) : GitHubPort {
+    private val rest = GitHubRestClient(baseUrl, repository, credential, client)
+
     override fun issue(number: Int): GitHubResult<IssueView> {
         if (!isOn(CLAIMS_FLAG, flagSource)) return claimsOff()
         return try {
-            val issue = read("issues/$number") ?: return notHeld(number)
-            val blockers = required("issues/$number/dependencies/blocked_by?per_page=$PAGE_SIZE")
+            val issue = rest.get("issues/$number") ?: return notHeld(number)
+            val blockers = rest.required("issues/$number/dependencies/blocked_by?per_page=$PAGE_SIZE")
             if (blockers.size() >= PAGE_SIZE) return tooManyBlockers(number)
             GitHubResult.Done(issueView(number, issue, blockers))
-        } catch (unavailable: GitHubUnavailable) {
-            unavailable.refusal
+        } catch (failure: GitHubRequestFailed) {
+            unavailable(failure)
         }
     }
 
     override fun parent(number: Int): GitHubResult<Int?> {
         if (!isOn(CLAIMS_FLAG, flagSource)) return claimsOff()
         return try {
-            read("issues/$number") ?: return notHeld(number)
-            val parent = read("issues/$number/parent")
+            rest.get("issues/$number") ?: return notHeld(number)
+            val parent = rest.get("issues/$number/parent")
             GitHubResult.Done(parent?.path("number")?.asInt())
-        } catch (unavailable: GitHubUnavailable) {
-            unavailable.refusal
+        } catch (failure: GitHubRequestFailed) {
+            unavailable(failure)
         }
     }
 
@@ -48,44 +44,6 @@ class GitHubAdapter(
     override fun comment(number: Int, text: String): GitHubResult<Unit> = notEnabled("comment")
 
     override fun closePullRequest(number: Int): GitHubResult<Unit> = notEnabled("closePullRequest")
-
-    private fun read(path: String): JsonNode? {
-        val response = send(path)
-        return when (response.statusCode()) {
-            404 -> null
-            in 200..299 -> parse(path, response.body())
-            else -> throw GitHubUnavailable(fullPath(path), response.statusCode())
-        }
-    }
-
-    private fun send(path: String): HttpResponse<String> {
-        val request =
-            HttpRequest.newBuilder(URI.create(baseUrl + fullPath(path)))
-                .header("Accept", "application/vnd.github+json")
-                .header("Authorization", "Bearer $credential")
-                .header("X-GitHub-Api-Version", "2022-11-28")
-                .GET()
-                .build()
-        return try {
-            client.send(request, HttpResponse.BodyHandlers.ofString())
-        } catch (failure: IOException) {
-            throw GitHubUnavailable(fullPath(path), null)
-        } catch (failure: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw GitHubUnavailable(fullPath(path), null)
-        }
-    }
-
-    private fun parse(path: String, body: String): JsonNode =
-        try {
-            MAPPER.readTree(body)
-        } catch (failure: JacksonException) {
-            throw GitHubUnavailable(fullPath(path), null)
-        }
-
-    private fun fullPath(path: String): String = "/repos/$repository/$path"
-
-    private fun required(path: String): JsonNode = read(path) ?: throw GitHubUnavailable(fullPath(path), 404)
 
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =
         GitHubResult.Refused(
@@ -124,26 +82,14 @@ class GitHubAdapter(
             message = "The GitHub adapter reads nothing while the flag $CLAIMS_FLAG is off. Turn $CLAIMS_FLAG on, then read again.",
         )
 
-    private fun notEnabled(write: String): Nothing = throw NotEnabledException(write)
+    private fun unavailable(failure: GitHubRequestFailed): GitHubResult.Refused =
+        GitHubResult.Refused(code = "github-unavailable", message = failure.message.orEmpty())
 
-    private class GitHubUnavailable(private val path: String, private val status: Int?) : RuntimeException() {
-        val refusal: GitHubResult.Refused
-            get() =
-                GitHubResult.Refused(
-                    code = "github-unavailable",
-                    message =
-                        if (status == null) {
-                            "GitHub did not answer GET $path. Check that the base address is reachable, then read again."
-                        } else {
-                            "GitHub answered status $status to GET $path. Read again later. A 401 or 403 means the credential lacks read access."
-                        },
-                )
-    }
+    private fun notEnabled(write: String): Nothing = throw NotEnabledException(write)
 
     private companion object {
         const val CLAIMS_FLAG = "lanes-claims"
         const val PAGE_SIZE = 100
-        val MAPPER: JsonMapper = JsonMapper.builder().build()
     }
 }
 

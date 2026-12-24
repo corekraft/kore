@@ -1,0 +1,52 @@
+{{- $script := .Files.Get "upstream/pkg/postgressetup/setup.sql" }}
+{{- $roles := dict
+  "substrate_schema" "substrate"
+  "substrate_owner_role" "substrate_owner"
+  "substrate_owner_user" "substrate_owner_user"
+  "substrate_owner_password" ""
+  "substrate_readwrite_role" "substrate_readwrite"
+  "substrate_readwrite_user" "substrate_readwrite_user"
+  "substrate_readwrite_password" ""
+}}
+{{- $wait := "until nc -z 127.0.0.1 5432; do sleep 1; done\n" }}
+{{- $setup := list "psql -U \"${POSTGRES_USER}\" -d atepg --single-transaction --set=ON_ERROR_STOP=1" }}
+{{- range $key, $value := $roles }}
+{{- $setup = append $setup (printf "--set=%s=%s" $key $value) }}
+{{- end }}
+{{- $setup = append $setup "--file=/etc/substrate-setup/setup.sql" }}
+{{- range $source := splitList "\n---\n" (.Files.Get "upstream/manifests/ate-install/postgres/postgres.yaml") }}
+{{- $object := fromYaml (printf "%s\n" $source) }}
+{{- if eq $object.kind "StatefulSet" }}
+{{- $pod := $object.spec.template.spec }}
+{{- $image := $.Values.images.postgres }}
+{{- range $container := concat $pod.initContainers $pod.containers }}
+{{- $_ := set $container "image" (printf "%s:%s@%s" $image.repository $image.tag $image.digest) }}
+{{- $memory := index $.Values.memory $container.name }}
+{{- $_ := set $container "resources" (dict "requests" (dict "cpu" (index $.Values.cpu $container.name) "memory" $memory) "limits" (dict "memory" $memory)) }}
+{{- $capabilities := dict "drop" (list "ALL") }}
+{{- if eq $container.name "postgres" }}
+{{- $_ := set $capabilities "add" (list "CHOWN" "DAC_OVERRIDE" "FOWNER" "SETGID" "SETUID") }}
+{{- $start := $container.lifecycle.postStart.exec.command }}
+{{- $_ := set $container.lifecycle.postStart.exec "command" (list (index $start 0) (index $start 1) (printf "%s%s%s\n" $wait (index $start 2) (join " " $setup))) }}
+{{- $_ := set $container "volumeMounts" (append $container.volumeMounts (dict "name" "setup" "mountPath" "/etc/substrate-setup" "readOnly" true)) }}
+{{- end }}
+{{- $_ := set $container "securityContext" (merge (dict "allowPrivilegeEscalation" false "seccompProfile" (dict "type" "RuntimeDefault") "capabilities" $capabilities) (default dict $container.securityContext)) }}
+{{- end }}
+{{- $_ := set $pod "volumes" (append $pod.volumes (dict "name" "setup" "configMap" (dict "name" "postgres-setup"))) }}
+{{- $_ := set $object.spec.template.metadata "annotations" (dict "checksum/setup" (sha256sum $script)) }}
+{{- $claim := index $object.spec.volumeClaimTemplates 0 }}
+{{- $_ := set $claim.metadata "labels" (dict "app" "postgres" "platform.kore.dev/retention" "Delete") }}
+{{- $_ := set $claim.spec "storageClassName" "kore-standard" }}
+{{- $_ := set $claim.spec.resources.requests "storage" $.Values.database.size }}
+{{- end }}
+---
+{{ toYaml $object }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-setup
+  namespace: ate-system
+data:
+  setup.sql: {{ toYaml $script | indent 2 | trim }}
