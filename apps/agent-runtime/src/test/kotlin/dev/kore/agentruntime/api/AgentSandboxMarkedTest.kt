@@ -113,7 +113,7 @@ class AgentSandboxMarkedTest {
                 val (verb, path) = route.split(" ")
                 val call = request(HttpMethod.valueOf(verb.uppercase()), path.replace("{id}", id))
 
-                call.header("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+                call.upgrading()
 
                 mvc.perform(call.contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isForbidden)

@@ -21,6 +21,7 @@ function host(files = new Map<string, string>()) {
   vi.mocked(checkedLaneRecordOf).mockResolvedValue({
     ok: true,
     record: {} as never,
+    notices: [],
   });
   files.set(FLAGS, ON);
   const dispatched = vi.fn(async () => done());

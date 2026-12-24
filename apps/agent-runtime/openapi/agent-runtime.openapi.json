@@ -297,7 +297,7 @@
           { "name": "cols", "in": "query", "schema": { "type": "integer", "default": 80 } }
         ],
         "responses": {
-          "101": { "description": "The websocket is open. A binary frame holds bytes of the terminal, in each direction. A text frame `resize <rows> <cols>` from the caller sets the size. Answer each ping with a pong: the relay in the agent sandbox ends the terminal of a caller that sends nothing for 90 seconds." },
+          "101": { "description": "The websocket is open. A binary frame holds bytes of the terminal, in each direction. A text frame `resize <rows> <cols>` from the caller sets the size. Answer each ping with a pong: the relay in the agent sandbox ends the terminal of a caller that sends nothing for 90 seconds. The opening counts as work of the agent sandbox. Input and output of the open terminal do not, so the idle end can delete the sandbox while the terminal is open." },
           "400": {
             "description": "FIELD_INVALID: the name or a size is not valid, or the request is not a websocket.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }

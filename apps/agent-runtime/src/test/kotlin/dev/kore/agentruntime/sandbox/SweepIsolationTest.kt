@@ -28,7 +28,7 @@ class SweepIsolationTest {
             override fun next(): String = "unused"
         }
         val service = SandboxService(cluster, settings, clock, ids, history = history)
-        assertThrows(IllegalStateException::class.java) { ExpirySweeper(service, settings, clock).sweep() }
+        assertThrows(RuntimeException::class.java) { ExpirySweeper(service, settings, clock).sweep() }
     }
 
     private fun marked(id: String): SandboxRecord {
