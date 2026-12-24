@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { heavyRunFindings } from "./guard-heavy-form.js";
-import type { GuardContext, Verdict } from "./guard-verdict.js";
+import {
+  heavyRunFindings,
+  type GuardContext,
+  type Verdict,
+} from "../../src/hook/index.js";
 
 const ctx = {} as GuardContext;
 const allow: Verdict = { action: "allow" };
@@ -17,6 +20,12 @@ const PREFIXES = [
   "xargs",
   "exec",
   "node skills/bin/harness.mjs",
+  "then",
+  "!",
+  "npx",
+  "bunx",
+  "pnpm",
+  "yarn",
 ];
 
 describe("heavyRunFindings reads a launch behind each program prefix", () => {
@@ -48,6 +57,20 @@ describe("heavyRunFindings reads a launch behind each program prefix", () => {
       expect(judge).toHaveBeenCalledWith("cp a b", ctx);
     },
   );
+
+  it("refuses a heavy run started through the harness shell script with no separator", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    const found = await heavyRunFindings(
+      ".claude/hooks/harness.sh harness heavy-run make",
+      ctx,
+      judge,
+    );
+
+    expect(found).toEqual([
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    ]);
+  });
 
   it("allows the help request of a heavy run behind a prefix", async () => {
     const judge = vi.fn().mockResolvedValue(allow);

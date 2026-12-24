@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { openExpansionRefusal } from "../heavy/index.js";
-import { splitOpenSegments } from "./guard-shell.js";
+import { openExpansionRefusal } from "../../src/heavy/index.js";
+import { splitOpenSegments } from "../../src/hook/index.js";
 
 function refusalOf(command: string): string | undefined {
   const [segment] = splitOpenSegments(command);

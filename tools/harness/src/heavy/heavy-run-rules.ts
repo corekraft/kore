@@ -7,9 +7,20 @@ export const EXIT_USAGE = 64;
 export const EXIT_REFUSED = 77;
 export const EXIT_NOT_RUN = 75;
 
-const HARNESS_SCRIPT = /(^|\/)harness(\.mjs)?$/;
+const HARNESS_SCRIPT = /(^|\/)harness(\.mjs|\.sh)?$/;
 
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
+const SHELL_KEYWORDS = new Set([
+  "then",
+  "do",
+  "else",
+  "elif",
+  "if",
+  "while",
+  "until",
+  "!",
+  "{",
+]);
 
 function launchesHere(segment: readonly string[], at: number): boolean {
   return (
@@ -20,11 +31,19 @@ function launchesHere(segment: readonly string[], at: number): boolean {
 }
 
 function runsAProgram(word: string): boolean {
-  return word === "mise" || word === "node" || RUNS_OTHER_PROGRAMS.has(word);
+  return (
+    word === "mise" ||
+    word === "node" ||
+    RUNS_OTHER_PROGRAMS.has(word) ||
+    PACKAGE_RUNNERS.has(word) ||
+    PACKAGE_RUNNER_ALONE.has(word)
+  );
 }
 
 export function launchAt(segment: readonly string[]): number | undefined {
-  const headAt = segment.findIndex((word) => !ASSIGNMENT.test(word));
+  const headAt = segment.findIndex(
+    (word) => !ASSIGNMENT.test(word) && !SHELL_KEYWORDS.has(word),
+  );
   const head = segment[headAt] ?? "";
   if (headAt < 0 || !(runsAProgram(head) || launchesHere(segment, headAt))) {
     return undefined;
@@ -79,17 +98,15 @@ const MISE_RUNS_PROGRAM = new Set(["exec", "x"]);
 const PACKAGE_RUNNERS = new Set(["npm", "pnpm", "yarn", "bun"]);
 const PACKAGE_RUNS_PROGRAM = new Set(["exec", "x", "dlx"]);
 const PACKAGE_RUNNER_ALONE = new Set(["npx", "bunx"]);
-const FIND_RUNS_OR_WRITES = new Set([
+const FIND_RUNS_OR_DELETES = new Set([
   "-delete",
   "-exec",
   "-execdir",
   "-ok",
   "-okdir",
-  "-fls",
-  "-fprint",
-  "-fprint0",
-  "-fprintf",
 ]);
+const FIND_WRITES = new Set(["-fls", "-fprint", "-fprint0", "-fprintf"]);
+const FIND_RUNS_OR_WRITES = new Set([...FIND_RUNS_OR_DELETES, ...FIND_WRITES]);
 
 const instead = (program: string): string =>
   `${program} runs another program, so the check cannot see what that program does. ` +
@@ -126,13 +143,19 @@ export function wrapperRefusal(words: readonly string[]): string | undefined {
   if (packaged !== undefined) {
     return packaged;
   }
-  if (name === "find" && argv.some((word) => FIND_RUNS_OR_WRITES.has(word))) {
-    return (
-      "find with -delete, -exec or -ok can change files that the check does not see. " +
-      "Instead, list the files with find, and run the change on that list in its own command."
-    );
+  const flag = argv.find((word) => FIND_RUNS_OR_WRITES.has(word));
+  if (name === "find" && flag !== undefined) {
+    return findMessage(flag);
   }
   return undefined;
+}
+
+function findMessage(flag: string): string {
+  return FIND_WRITES.has(flag)
+    ? `find with ${flag} writes a file that the check does not see. ` +
+        `Instead, run find without ${flag} and redirect find's output to a file in the worktree, in its own command.`
+    : `find with ${flag} can change files that the check does not see. ` +
+        "Instead, list the files with find, and run the change on that list in its own command.";
 }
 
 export function openExpansionRefusal(

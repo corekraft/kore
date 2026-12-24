@@ -41,6 +41,37 @@ describe("heavyRunTail", () => {
   });
 });
 
+describe("heavyRunTail reads a launch through each way the harness is started", () => {
+  const launch = ["harness", "harness", "heavy-run", "--", "rm", "x"];
+
+  it("reads a launch through the harness shell script", () => {
+    expect(
+      heavyRunTail([
+        ".claude/hooks/harness.sh",
+        "harness",
+        "heavy-run",
+        "--",
+        "rm",
+        "x",
+      ]),
+    ).toEqual(["rm", "x"]);
+  });
+
+  it.each(["then", "do", "else", "!"])(
+    "reads a launch behind the shell keyword %s",
+    (keyword) => {
+      expect(heavyRunTail([keyword, ...launch])).toEqual(["rm", "x"]);
+    },
+  );
+
+  it.each(["npx", "bunx", "bun", "npm", "pnpm", "yarn"])(
+    "reads a launch behind the package runner %s",
+    (runner) => {
+      expect(heavyRunTail([runner, ...launch])).toEqual(["rm", "x"]);
+    },
+  );
+});
+
 describe("heavyRunTail reads a launch only in command position", () => {
   it("reads no tail from a heavy run written as text after another command", () => {
     expect(
@@ -131,6 +162,17 @@ describe("wrapperRefusal", () => {
     );
     expect(wrapperRefusal(["find", ".", "-fls", "out"])).toMatch(/Instead/);
     expect(wrapperRefusal(["find", ".", "-fprint0", "out"])).toMatch(/Instead/);
+  });
+
+  it("names the matched find flag, so the writer knows what was refused", () => {
+    expect(wrapperRefusal(["find", ".", "-delete"])).toMatch(/-delete/);
+    expect(wrapperRefusal(["find", ".", "-fprint", "out"])).toMatch(/-fprint/);
+  });
+
+  it("tells the writer to redirect the output of a find that writes a file", () => {
+    expect(wrapperRefusal(["find", ".", "-fls", "out"])).toMatch(
+      /redirect find's output to a file in the worktree/,
+    );
   });
 
   it("allows a program that runs no other program", () => {
