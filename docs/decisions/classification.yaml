@@ -1457,6 +1457,11 @@
       "home": "agent-runtime",
       "why": "Records the signing keys that Agent Substrate holds in the cluster, which only the agent runtime uses.",
     },
+  "0360":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how a marked agent sandbox gets its work and how a result leaves it, which only the agent runtime owns.",
+    },
   "0361":
     {
       "home": "agent-runtime",
