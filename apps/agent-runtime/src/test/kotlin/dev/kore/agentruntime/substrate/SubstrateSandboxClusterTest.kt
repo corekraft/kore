@@ -492,7 +492,7 @@ class SubstrateSandboxClusterTest {
                 "create egress-policy",
                 "get egress-policy",
             ),
-            ate.calls.map { call -> call.split(" ").take(2).joinToString(" ") }.toSet(),
+            ate.calls.filterNot { it.startsWith("in ") }.map { it.split(" ").take(2).joinToString(" ") }.toSet(),
         )
     }
 

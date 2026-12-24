@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.admission.LocalAdmission
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
@@ -41,7 +42,7 @@ class AgentSandboxMarkedRestartTest {
         ate,
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    )
+    ) { _, _ -> CommandResult("", "", 0) }
 
     private fun startMarkedThenRestart(check: Api.() -> Unit) {
         withApi(cluster = cluster()) {
