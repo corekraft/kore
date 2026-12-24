@@ -379,6 +379,22 @@ class ReadWorkTest(WorkCase):
     def test_holds_no_work_of_another_number(self):
         self.assertIsNone(self.work.read(8520))
 
+    def test_gives_the_result_after_a_stopped_git_left_its_lock(self):
+        self.write("README.md", b"new\n")
+        open(self.path("changes.index.lock"), "w").close()
+
+        self.assertEqual(["README.md"], list(self.changes()))
+
+    def test_says_that_a_later_ticket_replaced_the_one_that_it_is_asked_for(self):
+        self.end()
+        self.work.start(8520, "next", archive({"new": "x"}))
+
+        with self.assertRaises(work.Replaced) as gone:
+            self.work.read(8519)
+
+        self.assertIn("A later ticket replaced ticket 8519", str(gone.exception))
+        self.assertNotIn("PUT", str(gone.exception))
+
     def test_keeps_the_result_of_the_last_ticket_when_a_dialog_opens_before_the_sentence(self):
         self.end()
 
@@ -629,6 +645,11 @@ class PutWorkTest(unittest.TestCase):
         status, answer = self.get("/work/7")
         self.assertEqual(404, status)
         self.assertIn("PUT /work/7", answer["error"])
+
+    def test_says_why_a_replaced_ticket_has_no_result(self):
+        self.work.answer = work.Replaced("A later ticket replaced ticket 8519. Drop this request.")
+
+        self.assertEqual((404, {"error": "A later ticket replaced ticket 8519. Drop this request."}), self.get())
 
     def test_says_to_call_again_when_it_cannot_read_the_result(self):
         self.work.answer = OSError("git add exited 128")
