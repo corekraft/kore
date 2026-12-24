@@ -19,6 +19,7 @@ const BUNDLE_FILES = [
 ];
 
 const DEFINITIONS = [".claude", ".mcp.json"];
+const RULES = ["AGENTS.md", "CLAUDE.md"];
 
 export interface BundleBuildPorts {
   runner: Pick<Runner, "run">;
@@ -50,22 +51,14 @@ export class BundleBuild {
       "origin/main",
     ]);
     for (const path of DEFINITIONS) {
-      const changed = await this.diff(worktree, base, path);
+      const changed = await this.changed(worktree, base, [path]);
       if (changed !== "") {
         throw new JudgeError(
           `This head changes ${path} against main (${changed.split("\n").join(", ")}), so the Reviewer would read its own definition from it. Hold this head for owner-main: report blocked to your lead, and build no bundle.`,
         );
       }
     }
-    const rules = await this.git(worktree, [
-      "diff",
-      "--name-only",
-      base,
-      "HEAD",
-      "--",
-      "AGENTS.md",
-      "CLAUDE.md",
-    ]);
+    const rules = await this.changed(worktree, base, RULES);
     if (rules !== "") {
       this.ports.stdout(
         `This head changes ${rules.split("\n").join(", ")} against main, so the Reviewer reads the rules of the head.\n`,
@@ -83,28 +76,20 @@ export class BundleBuild {
     } finally {
       await this.git(worktree, ["worktree", "remove", "--force", scratch]);
     }
-    return this.built(worktree, head, base);
-  }
-
-  private built(worktree: string, head: string, bundle: string): BundleBuilt {
     this.ports.stdout(
-      `Built the harness bundle in ${worktree}: worktree HEAD ${head}, bundle commit ${bundle}.\n`,
+      `Built the harness bundle in ${worktree}: worktree HEAD ${head}, bundle commit ${base}.\n`,
     );
-    return { head, bundle };
+    return { head, bundle: base };
   }
 
-  private async diff(
-    worktree: string,
-    base: string,
-    path: string,
-  ): Promise<string> {
+  private changed(worktree: string, base: string, paths: string[]) {
     return this.git(worktree, [
       "diff",
       "--name-only",
       base,
       "HEAD",
       "--",
-      path,
+      ...paths,
     ]);
   }
 

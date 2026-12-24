@@ -6,11 +6,9 @@ const WT = "/work/review-bundle-line";
 const SCRATCH = "/tmp/harness-bundle-1";
 const HEAD = "aaaa111122223333444455556666777788889999";
 const BASE = "bbbb111122223333444455556666777788889999";
-const OUTS = [
-  `${WT}/skills/bin/harness.mjs`,
-  `${WT}/skills/bin/hook-client.mjs`,
-  `${WT}/skills/bin/host-update.mjs`,
-].join(" ");
+const OUTS = ["harness", "hook-client", "host-update"]
+  .map((name) => `${WT}/skills/bin/${name}.mjs`)
+  .join(" ");
 
 let runner: { run: ReturnType<typeof vi.fn<Runner["run"]>> };
 let answers: Map<string, string>;
@@ -56,14 +54,8 @@ beforeEach(() => {
     if (failed !== undefined) {
       return Promise.resolve(failed);
     }
-    if (command === "git") {
-      return Promise.resolve({
-        code: 0,
-        stdout: answers.get(args.join(" ")) ?? "",
-        stderr: "",
-      });
-    }
-    return Promise.resolve({ code: 0, stdout: "", stderr: "" });
+    const out = command === "git" ? (answers.get(args.join(" ")) ?? "") : "";
+    return Promise.resolve({ code: 0, stdout: out, stderr: "" });
   });
 });
 
@@ -77,29 +69,23 @@ describe("BundleBuild refuses a head it cannot build a bundle for", () => {
     expect(nonGit()).toEqual([]);
   });
 
-  it("refuses a head that changes .claude against main, names the files, and says to hold the head", async () => {
-    answerGit(
-      ["diff", "--name-only", BASE, "HEAD", "--", ".claude"],
-      ".claude/agents/principles-review.md\n",
-    );
+  it.each([
+    [".claude", ".claude/agents/principles-review.md"],
+    [".mcp.json", ".mcp.json"],
+  ])(
+    "refuses a head that changes %s against main, names the file, and says to hold the head",
+    async (path, changed) => {
+      answerGit(
+        ["diff", "--name-only", BASE, "HEAD", "--", path],
+        `${changed}\n`,
+      );
 
-    await expect(build().run(WT)).rejects.toThrow(
-      "This head changes .claude against main (.claude/agents/principles-review.md), so the Reviewer would read its own definition from it. Hold this head for owner-main: report blocked to your lead, and build no bundle.",
-    );
-    expect(nonGit()).toEqual([]);
-  });
-
-  it("refuses a head that changes .mcp.json against main, names the file, and says to hold the head", async () => {
-    answerGit(
-      ["diff", "--name-only", BASE, "HEAD", "--", ".mcp.json"],
-      ".mcp.json\n",
-    );
-
-    await expect(build().run(WT)).rejects.toThrow(
-      "This head changes .mcp.json against main (.mcp.json), so the Reviewer would read its own definition from it. Hold this head for owner-main: report blocked to your lead, and build no bundle.",
-    );
-    expect(nonGit()).toEqual([]);
-  });
+      await expect(build().run(WT)).rejects.toThrow(
+        `This head changes ${path} against main (${changed}), so the Reviewer would read its own definition from it. Hold this head for owner-main: report blocked to your lead, and build no bundle.`,
+      );
+      expect(nonGit()).toEqual([]);
+    },
+  );
 });
 
 describe("BundleBuild always builds the merge base's harness in a scratch checkout", () => {
