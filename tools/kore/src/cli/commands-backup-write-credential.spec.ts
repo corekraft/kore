@@ -32,11 +32,22 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-async function write(flags: Map<string, string | boolean>): Promise<void> {
+const repositoryWithBackups = {
+  ...repository,
+  environment: {
+    ...repository.environment,
+    features: { "database-backups": true },
+  },
+};
+
+async function write(
+  flags: Map<string, string | boolean>,
+  fixture: typeof repository = repository,
+): Promise<void> {
   const context = fakeContext({
     command: "backup",
     action: "write-credential",
-    repository,
+    repository: fixture,
     parsed: { positional: [], flags },
   });
   await backupCommand(context);
@@ -52,9 +63,18 @@ test("write-credential hands on the database that --database names, and none wit
   ).toEqual(["flag-service-db", undefined]);
 });
 
-test("--database with no name is refused, so the key does not replace the shared one", async () => {
+test("with database-backups on, --database with no name is refused, so the key does not replace the shared one", async () => {
+  await expect(
+    write(new Map([["database", true]]), repositoryWithBackups),
+  ).rejects.toThrow("Every --database is refused");
+  expect(writeBackupWriteCredential).not.toHaveBeenCalled();
+});
+
+test("with database-backups off, --database with no name keeps the message of main", async () => {
   await expect(write(new Map([["database", true]]))).rejects.toThrow(
-    "Every --database is refused",
+    new Error(
+      "--database needs a database name: pass --database <claim name>, or drop --database to write the credential of the shared target",
+    ),
   );
   expect(writeBackupWriteCredential).not.toHaveBeenCalled();
 });

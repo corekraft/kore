@@ -151,7 +151,7 @@ While `database-backups` is on, `kore validate` refuses each `backup.databaseTar
 
 ## Refinement, 2026-12-24: the own-target paths refuse for good
 
-[A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927) makes two paths refuse. `kore backup write-credential --database <claim name>` refuses for every database, and a restore of a backup under a service path refuses before it reads any identity. Both refusals are final. No database gets its own backup target, bucket, path or key, and Flagger gets none.
+[A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927) makes two paths refuse. `kore backup write-credential --database <claim name>` refuses for every database, and a restore of a backup under a service path refuses before it reads any identity. Both refusals are final. No database gets its own backup target, bucket, path or key. This reverses the refinement "Flagger has its own backup bucket" of 2026-12-23 above: the Flagger database's backups go into the main backup bucket, `kore-backups`, under its service path, and `kore-flagger-backups` stays unused. A bucket of its own would be an own target for one database, and that path refuses for good.
 
 The main target's write command works only in the `vps` environment in this change. A later change opens nonprod and prod. Every other environment refuses it for now. The main target's restore is unchanged.
 

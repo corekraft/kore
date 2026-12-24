@@ -23,12 +23,21 @@ test("the document named in a refusal exists in the repository, so the reader fi
   expect(existsSync(resolve(REPOSITORY_ROOT, OWN_TARGET_DOCUMENT))).toBe(true);
 });
 
-test("the document named in a refusal says that both own-target paths refuse", () => {
-  const text = readFileSync(
+test("the document named in a refusal states that the write refusal is final, in one sentence", () => {
+  expect(documentText()).toContain(
+    "The refusal is final: no database gets its own backup target, bucket, path or key.",
+  );
+});
+
+test("the document named in a refusal states that nobody restores a backup under a service path", () => {
+  expect(documentText()).toContain(
+    "Nobody restores a backup under a service path.",
+  );
+});
+
+function documentText(): string {
+  return readFileSync(
     resolve(REPOSITORY_ROOT, OWN_TARGET_DOCUMENT),
     "utf8",
-  );
-  expect(text).toContain("write-credential");
-  expect(text).toContain("restore");
-  expect(text).toContain("refuse");
-});
+  ).replace(/\s+/g, " ");
+}

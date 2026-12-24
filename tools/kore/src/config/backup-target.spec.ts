@@ -276,18 +276,27 @@ const OWN_ENTRY = {
   },
 };
 
+const SECOND_OWN_ENTRY = {
+  ...OWN_ENTRY,
+  database: "other-service-db",
+  credentials: { secret: "other-service-db-backup-write" },
+};
+
 test("with database-backups on, validate refuses each backup.databaseTargets entry, naming the database and the ticket that refuses it", () => {
   const errors = backupTargetErrors(
     vpsRepository(
       malformed<BackupDeclaration>({
         ...declaration,
-        databaseTargets: [OWN_ENTRY],
+        databaseTargets: [OWN_ENTRY, SECOND_OWN_ENTRY],
       }),
       { "database-backups": true },
     ),
   ).join("\n");
   expect(errors).toContain(
     "backup.databaseTargets[0] names flag-service-db, which database-backups refuses",
+  );
+  expect(errors).toContain(
+    "backup.databaseTargets[1] names other-service-db, which database-backups refuses",
   );
   expect(errors).toContain(
     "A database with its own backup target has no allowed key source",
@@ -299,12 +308,12 @@ test("with database-backups off, validate accepts a backup.databaseTargets entry
     vpsRepository(
       malformed<BackupDeclaration>({
         ...declaration,
-        databaseTargets: [OWN_ENTRY],
+        databaseTargets: [OWN_ENTRY, SECOND_OWN_ENTRY],
       }),
       { "database-backups": false },
     ),
   ).join("\n");
-  expect(errors).not.toContain("no allowed key source");
+  expect(errors).not.toContain("databaseTargets");
 });
 
 test("with database-backups off, one recipient and no approved kore-backup image are not refused by the job's rule", () => {

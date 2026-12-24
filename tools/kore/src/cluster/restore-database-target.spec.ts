@@ -48,11 +48,16 @@ test("a backup under a service path is refused, naming the ticket that refuses a
   ).toThrow("ticket 8927");
 });
 
-test("the restore refusal of a service path tells the reader to restore from the shared target", () => {
+test("the restore refusal of a service path says nobody restores under it, and names the shared key form", () => {
   expect(() =>
     targetOf(`corekraft/platform/svc/flagger/${PARTITIONS}`, [FLAGGER]),
   ).toThrow(
-    "To restore from the shared target, remove the own target of the database",
+    "nobody restores a backup under a service path, since flag-service-db has its own backup target",
+  );
+  expect(() =>
+    targetOf(`corekraft/platform/svc/flagger/${PARTITIONS}`, [FLAGGER]),
+  ).toThrow(
+    "pass --from a key of that target, if one exists, in the form <environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age",
   );
 });
 

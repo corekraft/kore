@@ -71,7 +71,7 @@ function databaseRefusal(environment: string, database: string): string {
 }
 
 function environmentRefusal(environment: string): string {
-  return `kore backup write-credential refuses ${environment}, so nothing was read or applied: only the vps environment may write its backup-write credential in this change, and no command applies this key for ${environment}. ${OWN_TARGET_TICKET} names the ticket that refuses the own-target path; ${OWN_TARGET_DOCUMENT} says why`;
+  return `kore backup write-credential refuses ${environment}, so nothing was read or applied: only the vps environment may write its backup-write credential in this change, and no command applies this key for ${environment}. Do not pipe this key: ${environment} waits for a later change that opens it. ${OWN_TARGET_TICKET} names the ticket that refuses the own-target path; ${OWN_TARGET_DOCUMENT} says why`;
 }
 
 function ownTargetRefusal(

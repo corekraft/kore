@@ -58,7 +58,7 @@ export function checkTargetRestore(
   const object = parseBackupObject(options.from, environment.name);
   if (hasServicePath(object)) {
     throw new Error(
-      `${RESTORE} from ${object.object} refuses: ${object.database} has its own backup target, which is refused for good, so nothing was read, decrypted or written. To restore from the shared target, remove the own target of the database, and see ${OWN_TARGET_DOCUMENT}; ${OWN_TARGET_TICKET} names the ticket that refuses it`,
+      `${RESTORE} from ${object.object} refuses: nobody restores a backup under a service path, since ${object.database} has its own backup target, which is refused for good, so nothing was read, decrypted or written. To restore from the shared target, pass --from a key of that target, if one exists, in the form <environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age; see ${OWN_TARGET_DOCUMENT}; ${OWN_TARGET_TICKET} names the ticket that refuses it`,
     );
   }
   if (options.into !== undefined && !SEGMENT.test(options.into)) {
