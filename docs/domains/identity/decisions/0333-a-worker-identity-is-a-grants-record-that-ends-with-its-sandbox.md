@@ -2,7 +2,7 @@
 status: accepted
 summary: Each spawned worker gets one Grants record of its identity, with only the grant names that the provider approver approved for its suborg, and the record ends with the sandbox.
 date: 2026-12-22
-last-verified: 2026-12-22
+last-verified: 2026-12-23
 ---
 
 # ADR 0333: A worker identity is a Grants record that ends with its sandbox
@@ -17,7 +17,7 @@ The record [Agents have their own identity for each role and act for a person on
 
 This record refines [Agents have their own identity for each role and act for a person only by token exchange](./0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md) for workers. That record gives a grant to a role, not to one worker. This record also refines [Grant decisions live in the Grants service and the record holds only the request and the policy](./0308-grant-decisions-live-in-the-grants-service-and-the-record-holds-only-the-request-and-the-policy.md) for workers. That record keeps each grant decision in the Grants service. This record decides no new grant. The provider approver approves each worker grant name for the suborg.
 
-This record makes three changes to the records above for workers, and each has a reason. The worker sends its grant names at each start, because each sandbox is short-lived and needs only the names that it uses. A Grants setting holds the approved names, because the provider approver approves each name once for the suborg, not in each request. A worker identity is not a login client, because the sandbox holds no token and the token proxy holds each token. For workers, this record departs from [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](./0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
+This record makes three changes to the records above for workers, and each has a reason. The worker sends its grant names at each start, because each sandbox is short-lived and needs only the names that it uses. A Grants setting holds the approved names, because the provider approver approves each name once for the suborg, not in each request. A worker identity is not a login client, because the sandbox holds no token. The egress gateway of Agent Substrate asks the Kore credential provider for each credential, outside the sandbox. For workers, this record departs from [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](./0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md).
 
 ## Decision
 
@@ -26,7 +26,7 @@ This record makes three changes to the records above for workers, and each has a
 3. The grant names are the exact names that the worker asks for. The provider approver approves each name for the suborg under the approval policy of the Grants service. A Grants setting holds the approved names. The requester does not edit that setting. The Grants service refuses the whole request when it finds any name that the setting does not hold. A grant name in the secrets list is the name of the secret, such as model-key.
 4. The identity and its grants end when the sandbox ends for any reason. They also end at the end time, which is at most 24 hours after the request.
 5. Each use of a grant names one worker identity.
-6. The sandbox holds no token. The token proxy tells workers apart by the method in [the record of how the token proxy identifies one worker](https://github.com/corekraft/kore/issues/8319).
+6. The sandbox holds no token. The egress gateway of Agent Substrate asks the Kore credential provider for each credential, as [The credential provider lives in its own small Kotlin app that Identity owns](./0336-the-credential-provider-lives-in-its-own-small-kotlin-app-that-identity-owns.md) sets. The provider tells two workers apart by the sandbox ID in the actor SPIFFE ID of each request, which has the form `spiffe://substrate-actor.local/actor/<atespace>/sandbox-<sandboxId>`. It reads the one worker identity that holds that sandbox ID.
 
 ## Consequences
 
@@ -34,4 +34,6 @@ This record makes three changes to the records above for workers, and each has a
 - A refusal of a grant name carries the code `GRANT_NOT_APPROVED` and names the grant. The Problem schema gets the optional field `code`.
 - The Grants service refuses an end time more than 24 hours after the request with 400. A lost revoke ends the identity at its end time.
 - No code reads the new operations yet. No flag turns them on.
-- Until the token proxy record lands, the proxy cannot tell two workers of one suborg apart.
+- Not proven: that the egress gateway sets the actor SPIFFE ID from its own attestation of each sandbox. No code in `apps/credential-provider` checks it. The provider takes the sandbox ID from the request as the gateway sends it. The adoption record, [Agent runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](../../agent-runtime/decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md), states that no test showed the reach between actors with an egress policy.
+- Not proven: that a sandbox ID is unique across suborgs. The provider looks up the worker identity by sandbox ID, then refuses it when its suborg is not the suborg of the URI.
+- Not built: the Grants contract and the production routes have no read of a worker identity by sandbox ID. The Grants service has `readBySandbox`, which no production route calls. Only the test-only Grants launcher serves `GET /api/v1/worker-identities?sandboxId=`. So the provider cannot get a worker identity by sandbox ID from production Grants yet.
