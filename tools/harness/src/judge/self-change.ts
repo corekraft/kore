@@ -9,6 +9,11 @@ import { ACTIVATION, type Pattern } from "./declaration.js";
 import { LIGHT_PATH_FLAG } from "./light-path.js";
 import { isListedReviewer } from "./reviewers.js";
 import { localFlagOn } from "./self-change-flag.js";
+import {
+  trustedPrComments,
+  trustOf,
+  type JudgeTrust,
+} from "./trusted-comments.js";
 
 const JUDGE_PATH = "tools/harness/src/judge/";
 
@@ -56,9 +61,13 @@ export async function challengeOf(
   }
   const writerOf = read.readWriter ?? (() => undefined);
   const commits = await read.readCommits();
-  const heads = await challengedHeads(root, view, reviewers, carry);
+  const trust = await trustOf(fs, root);
+  const heads = await challengedHeads(root, view, reviewers, trust, carry);
   return {
-    lightChallenge: selfChangeCheck(view, reviewers, writerOf, commits, heads),
+    lightChallenge: selfChangeCheck(view, reviewers, writerOf, commits, {
+      trust,
+      heads,
+    }),
   };
 }
 
@@ -66,6 +75,7 @@ export async function challengedHeads(
   root: string,
   view: SelfChangeView,
   reviewers: readonly string[],
+  trust: JudgeTrust,
   carry?: CarryRead,
 ): Promise<string[]> {
   if (carry === undefined) {
@@ -74,7 +84,7 @@ export async function challengedHeads(
   return carriedHeads(
     { runner: carry.runner, root, repo: carry.repo },
     view.headSha,
-    earlierMarkerHeads(view, reviewers),
+    earlierMarkerHeads(view, reviewers, trust),
     carry,
   );
 }
@@ -122,15 +132,21 @@ export function readAuthors(body: string): Author[] {
 
 export interface SelfChangeView {
   body: string;
-  comments: { author?: string | undefined; body: string; createdAt: string }[];
+  comments: {
+    author?: string | undefined;
+    type?: string | undefined;
+    body: string;
+    createdAt: string;
+  }[];
   headSha: string;
 }
 
 function earlierMarkerHeads(
   view: SelfChangeView,
   reviewers: readonly string[],
+  trust: JudgeTrust,
 ): string[] {
-  const named = view.comments
+  const named = trustedPrComments(view.comments, trust)
     .filter((comment) => isListedReviewer(comment, reviewers))
     .flatMap((comment) =>
       [...comment.body.matchAll(MARKER)].map((marker) => marker[2] ?? ""),
@@ -145,8 +161,9 @@ function verdictsOn(
   reviewers: readonly string[],
   writerOf: ReadWriter,
   heads: readonly string[],
+  trust: JudgeTrust,
 ) {
-  return view.comments
+  return trustedPrComments(view.comments, trust)
     .filter((comment) => isListedReviewer(comment, reviewers))
     .flatMap((comment) => {
       const markers = [...comment.body.matchAll(MARKER)];
@@ -167,7 +184,10 @@ export function selfChangeCheck(
   reviewers: readonly string[],
   writerOf: ReadWriter,
   commits: readonly ChangeCommit[],
-  heads: readonly string[] = [view.headSha],
+  {
+    trust,
+    heads = [view.headSha],
+  }: { trust: JudgeTrust; heads?: readonly string[] },
 ): SelfCheck {
   const authors = readAuthors(view.body);
   if (authors.length === 0) {
@@ -193,6 +213,7 @@ export function selfChangeCheck(
     reviewers,
     writerOf,
     heads,
+    trust,
   )) {
     if (sessions.has(writer.session)) {
       return {

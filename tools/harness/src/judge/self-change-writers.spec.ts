@@ -52,6 +52,7 @@ function check(
     ["owner"],
     (text) => writers.get(text),
     commits,
+    { trust: undefined },
   );
 }
 

@@ -15,6 +15,10 @@ import { changeWriters, type ChangeCommit } from "./change-authors.js";
 
 vi.mock("./self-change-flag.js");
 vi.mock("./change-authors.js");
+vi.mock("./trusted-comments.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./trusted-comments.js")>()),
+  trustOf: vi.fn(),
+}));
 vi.mock("./checks-review.js", () => ({ carriedHeads: vi.fn() }));
 
 const HEAD = "a".repeat(40);
@@ -69,6 +73,7 @@ function check(
     ["owner"],
     (text) => writers.get(text),
     commits,
+    { trust: undefined },
   );
 }
 
@@ -262,6 +267,7 @@ describe("a self-change counts an app/<slug> reviewer only through its bot accou
       APP,
       (text) => writers.get(text),
       [HAIKU_COMMIT],
+      { trust: undefined },
     );
 
   it("passes when the App's bot account agrees with the current head", () => {

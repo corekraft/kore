@@ -14,6 +14,10 @@ import {
 
 vi.mock("./self-change-flag.js");
 vi.mock("./change-authors.js");
+vi.mock("./trusted-comments.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./trusted-comments.js")>()),
+  trustOf: vi.fn(),
+}));
 vi.mock("./checks-review.js", () => ({ carriedHeads: vi.fn() }));
 
 const HEAD = "a".repeat(40);
@@ -63,7 +67,7 @@ describe("a challenger verdict on a carried head counts, and a later one on any 
       ["owner"],
       (text) => writers.get(text),
       [HAIKU_COMMIT],
-      heads,
+      { trust: undefined, heads },
     );
 
   it("passes an agreement on a carried head when no disagreement is on a carried head", () => {

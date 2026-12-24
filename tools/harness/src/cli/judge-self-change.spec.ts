@@ -4,6 +4,7 @@ import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
   carryOf,
   challengedHeads,
+  trustOf,
   JudgeError,
   loopSelfChangeOn,
   readChangeCommits,
@@ -29,6 +30,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   carryOf: vi.fn(),
   challengedHeads: vi.fn(),
+  trustOf: vi.fn(),
   loopSelfChangeOn: vi.fn(),
   readChangeCommits: vi.fn(),
   readPr: vi.fn(),
@@ -189,7 +191,7 @@ describe("the self-change gate checks the verdicts against the PR's commits", ()
       ["owner"],
       expect.anything(),
       commits,
-      [HEAD],
+      { trust: undefined, heads: [HEAD] },
     );
   });
 });
@@ -203,6 +205,7 @@ describe("the self-change gate gives the challenger check the heads its carry na
       "/wt",
       expect.anything(),
       ["owner"],
+      undefined,
       expect.objectContaining({ base: "main", carryOn: true, repo: "o/r" }),
     );
     expect(selfChangeCheck).toHaveBeenCalledWith(
@@ -210,7 +213,29 @@ describe("the self-change gate gives the challenger check the heads its carry na
       ["owner"],
       expect.anything(),
       [],
-      [HEAD, "c".repeat(40)],
+      { trust: undefined, heads: [HEAD, "c".repeat(40)] },
+    );
+  });
+});
+
+describe("the self-change gate gives the challenger check the trust the flag names", () => {
+  it("passes the trust to the check and to the heads read for it when marker-known-authors is on", async () => {
+    const trust = { owner: "owner" };
+    vi.mocked(trustOf).mockResolvedValue(trust);
+    await guard(report());
+    expect(challengedHeads).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      ["owner"],
+      trust,
+      expect.anything(),
+    );
+    expect(selfChangeCheck).toHaveBeenCalledWith(
+      expect.anything(),
+      ["owner"],
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ trust }),
     );
   });
 });

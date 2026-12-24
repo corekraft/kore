@@ -14,6 +14,7 @@ import {
   readChangeCommits,
   readPr,
   selfChangeCheck,
+  trustOf,
   type Check,
   type Report,
 } from "../judge/index.js";
@@ -118,14 +119,18 @@ export async function guardSelfChange(
     pr,
   });
   const carry = await carryOf(context.deps, root, view);
-  const heads = await challengedHeads(root, view, reviewers, {
+  const trust = await trustOf(context.deps.fs, root);
+  const heads = await challengedHeads(root, view, reviewers, trust, {
     ...carry,
     runner: context.deps.runner,
     repo,
   });
   return withItem(
     report,
-    selfChangeCheck(view, reviewers, parseWriterMarker, commits, heads),
+    selfChangeCheck(view, reviewers, parseWriterMarker, commits, {
+      trust,
+      heads,
+    }),
     await challengeMode(context, main),
   );
 }
