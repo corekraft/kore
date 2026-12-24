@@ -58,6 +58,17 @@ describe("findingsOf reads each finding from the scanner's output", () => {
   it("returns nothing when the scanner reports no finding", () => {
     expect(findingsOf(`${LOG}\n`)).toEqual([]);
   });
+
+  it("names a finding of a rule in the rule file by the rule's name, not by CustomRegex", () => {
+    const custom = JSON.stringify({
+      DetectorName: "CustomRegex",
+      ExtraData: { name: "claude-token" },
+      Raw: RAW,
+    });
+    expect(findingsOf(`${LOG}\n${custom}\n`)).toEqual([
+      { detector: "claude-token", raw: RAW },
+    ]);
+  });
 });
 
 describe("findingMessage names where a hit is and never repeats the secret", () => {

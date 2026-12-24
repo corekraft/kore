@@ -50,7 +50,14 @@ export function findingsOf(stdout: string): Finding[] {
       typeof record["DetectorName"] === "string" &&
       typeof record["Raw"] === "string"
     ) {
-      found.push({ detector: record["DetectorName"], raw: record["Raw"] });
+      const extra = record["ExtraData"] as
+        Record<string, unknown> | null | undefined;
+      const custom =
+        record["DetectorName"] === "CustomRegex" ? extra?.["name"] : undefined;
+      found.push({
+        detector: typeof custom === "string" ? custom : record["DetectorName"],
+        raw: record["Raw"],
+      });
     }
   }
   return found;
