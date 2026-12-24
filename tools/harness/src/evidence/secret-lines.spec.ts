@@ -45,17 +45,25 @@ describe("secretLines", () => {
     ).rejects.toThrow(/could not scan ledger\.jsonl \(exit 2\).*mise install/);
   });
 
-  it("refuses with a SecretScanError that names the file, the cause and mise install when the scanner cannot start", async () => {
-    const runner = {
-      run: vi.fn(async () => {
-        throw new Error("spawn trufflehog ENOENT");
-      }),
-    } as unknown as Runner;
+  it("refuses with a SecretScanError that names exit 127 and mise install when the scanner cannot start", async () => {
+    const runner = scannerReplying(127, "", "trufflehog: not found");
     const failure = secretLines("ledger.jsonl", "text", runner, "/repo");
     await expect(failure).rejects.toThrow(SecretScanError);
     await expect(failure).rejects.toThrow(
-      /could not start trufflehog for ledger\.jsonl: spawn trufflehog ENOENT.*mise install/,
+      /could not scan ledger\.jsonl \(exit 127\).*mise install/,
     );
+  });
+
+  it("lets an unexpected rejection of the runner pass through unchanged", async () => {
+    const boom = new Error("boom");
+    const runner = {
+      run: vi.fn(async () => {
+        throw boom;
+      }),
+    } as unknown as Runner;
+    await expect(
+      secretLines("ledger.jsonl", "text", runner, "/repo"),
+    ).rejects.toBe(boom);
   });
 });
 

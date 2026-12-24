@@ -20,17 +20,10 @@ export async function secretLines(
   runner: Runner,
   root: string,
 ): Promise<SecretLine[]> {
-  let done;
-  try {
-    done = await runner.run("trufflehog", [...SCAN_ARGS], {
-      input: text,
-      cwd: root,
-    });
-  } catch (error) {
-    throw new SecretScanError(
-      `The secret scan could not start trufflehog for ${file}: ${error instanceof Error ? error.message : String(error)}. Install the pinned scanner with mise (mise install), then rerun.`,
-    );
-  }
+  const done = await runner.run("trufflehog", [...SCAN_ARGS], {
+    input: text,
+    cwd: root,
+  });
   if (done.code !== 0 && done.code !== FINDINGS_EXIT) {
     throw new SecretScanError(
       `The secret scan could not scan ${file} (exit ${done.code}): ${done.stderr.trim() || "no output"}. Install the pinned scanner with mise (mise install), then rerun.`,

@@ -139,9 +139,10 @@ describe("retro-scan command: a failed secret scan", () => {
     vi.mocked(transcriptSecrets).mockResolvedValue({
       findings: [],
       faults: [fault],
-      wrap: (sources) => sources,
+      wrap: (sources) => [...sources],
     });
     const result = await run({ dir: "/t" });
-    expect(JSON.parse(result.stdout).secretFaults).toEqual([fault]);
+    expect(JSON.parse(result.stdout ?? "").secretFaults).toEqual([fault]);
+    expect(vi.mocked(scan)).toHaveBeenCalledWith([SOURCE], expect.anything());
   });
 });
