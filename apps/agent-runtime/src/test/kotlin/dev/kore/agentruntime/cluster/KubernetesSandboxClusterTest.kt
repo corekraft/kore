@@ -99,6 +99,16 @@ class KubernetesSandboxClusterTest {
     }
 
     @Test
+    fun `the mark for sign-in is kept on the pod`() {
+        val api = RecordingKubernetesApi()
+        val cluster = KubernetesSandboxCluster(api, settings)
+        cluster.create(spec.copy(signIn = true), "session-1", startedAt)
+        api.answers["GET $podPath"] = api.calls.single().body!!
+
+        assertEquals(true, cluster.find("abc123")?.spec?.signIn)
+    }
+
+    @Test
     fun `find of a created pod gives the same record, with the annotations holder and size`() {
         val api = RecordingKubernetesApi()
         val cluster = KubernetesSandboxCluster(api, settings)
