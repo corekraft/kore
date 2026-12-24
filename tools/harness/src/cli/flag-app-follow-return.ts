@@ -5,6 +5,8 @@ import { returnCallOf } from "./flag-app-stage.js";
 import { recordStageEvent } from "./flag-app-stage-event.js";
 import { rolloutGhFor } from "./rollout-gh-reads.js";
 
+export { CommentAuthorError } from "./rollout-gh-reads.js";
+
 export function returnGhFor(context: CommandContext, repo: string) {
   return rolloutGhFor(context, repo);
 }

@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeContext } from "./command-support.js";
 import { flagApp, SUBCOMMANDS } from "./flag-app-command.js";
 
+vi.mock("./poll-helpers.js", () => ({
+  markerTrustFor: vi.fn(async () => ({ value: undefined })),
+}));
+
 const SERVICE = "https://flags.example.test";
 const TOKEN = "service-token-secret";
 const FLAG_URL = `${SERVICE}/api/v1/apps/checkout/flags/new-cart`;
@@ -25,10 +29,7 @@ const FLAG = {
   clock_starts_at: "2026-12-16T09:00:00Z",
 };
 
-interface Reply {
-  status: number;
-  body: unknown;
-}
+type Reply = { status: number; body: unknown };
 
 function stubFlagService(replies: Record<string, Reply>) {
   return vi.fn(async (input: string, init?: RequestInit) => {

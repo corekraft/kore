@@ -45,8 +45,14 @@ export async function markerTrustFor(
   context: CommandContext,
 ): Promise<TrustRead> {
   const { deps } = context;
-  const on = await markerAuthorsOn(deps.fs, await deps.root());
-  return markerTrustOf(context, on);
+  try {
+    return await markerTrustOf(
+      context,
+      await markerAuthorsOn(deps.fs, await deps.root()),
+    );
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 export async function ownerLogin(

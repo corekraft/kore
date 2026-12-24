@@ -5,6 +5,8 @@ import { markerTrustFor } from "./poll-helpers.js";
 
 type RolloutGh = ReturnType<typeof rolloutGhOf>;
 
+export class CommentAuthorError extends Error {}
+
 export async function rolloutGhFor(
   context: CommandContext,
   repo: string,
@@ -24,7 +26,7 @@ export async function rolloutGhFor(
       async listComments(ticket) {
         const read = await trustedIssueComments(context, repo, ticket, authors);
         if ("error" in read) {
-          throw new Error(read.error);
+          throw new CommentAuthorError(read.error);
         }
         return read.value.map((comment) => ({
           url: comment.url,

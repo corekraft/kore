@@ -13,6 +13,7 @@ import {
 } from "./flag-app-follow-options.js";
 import {
   actionLineOf,
+  CommentAuthorError,
   returnGhFor,
   returnRunnerOf,
   type FollowAction,
@@ -119,7 +120,7 @@ async function followAll(
     );
     const actions = await actionsOf(state, notice, item, followDeps);
     if (typeof actions === "string") {
-      return fail(context, `gh failed for flag ${state.flag}: ${actions}`);
+      return fail(context, actions);
     }
     for (const action of actions) {
       deps.stdout(actionLineOf(action));
@@ -140,8 +141,11 @@ async function actionsOf(
   try {
     return await followFlag(state, notice, item, deps);
   } catch (error) {
+    if (error instanceof CommentAuthorError) {
+      return `Flag ${state.flag} is not checked against the rollout ticket: ${error.message}`;
+    }
     if (error instanceof GhFailure) {
-      return error.message;
+      return `gh failed for flag ${state.flag}: ${error.message}`;
     }
     throw error;
   }
@@ -151,6 +155,9 @@ async function viaGh<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
+    if (error instanceof CommentAuthorError) {
+      throw error;
+    }
     throw new GhFailure(error instanceof Error ? error.message : String(error));
   }
 }
