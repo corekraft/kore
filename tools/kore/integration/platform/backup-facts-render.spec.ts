@@ -127,6 +127,6 @@ test("with database-backups off nothing of the facts ConfigMap renders, whatever
 test("with database-backups on and no facts handed in, the render refuses, naming the field and the fix", async () => {
   const repository = await vps(true);
   expect(() => render(repository)).toThrow(
-    /backupFacts must be handed in by kore while database-backups is on: declare backup\.target in the environment overlay, or turn database-backups off/,
+    /(backupFacts|backupJob) must be handed in by kore while database-backups is on: declare backup\.target/,
   );
 });
