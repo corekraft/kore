@@ -31,8 +31,10 @@ RUSTFS_SECRET=""
 FORWARD_PIDS=()
 ACTORS=()
 FAILED=0
+PROOF_COUNT=9
 ROLE_TOKEN=""
 VALUE=""
+VALUE_C=""
 OPENBAO_IMAGE=""
 PROVIDER_IMAGE=""
 LAUNCHER_IMAGE=""
@@ -198,9 +200,11 @@ configure_openbao() {
   value="$(openssl rand -hex 24)"
   printf '%s' "$value" | bao_exec 'bao kv put secret/kore-workers/acme/payments value=@/dev/stdin' >/dev/null
   value="$(openssl rand -hex 24)"
+  printf '%s' "$value" | bao_exec 'bao kv put secret/kore-workers/acme/refunds value=@/dev/stdin' >/dev/null
+  value="$(openssl rand -hex 24)"
   printf '%s' "$value" | bao_exec 'bao kv put secret/kore-workers/globex/payments value=@/dev/stdin' >/dev/null
   unset value
-  echo "configured: the worker secrets of suborgs acme and globex, grant payments (values not printed)"
+  echo "configured: the worker secrets of suborg acme, grants payments and refunds, and of suborg globex, grant payments (values not printed)"
   bao_exec 'bao token revoke -self' >/dev/null
   if kc -n "$NS" exec deploy/openbao -- sh -c 'export BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN="$BAO_DEV_ROOT_TOKEN_ID"; bao token lookup' >/dev/null 2>&1; then
     die "The OpenBao root token still works after the revoke. Stop, and check the OpenBao pod before anything else."
@@ -357,7 +361,11 @@ actor_exec() {
 }
 
 actor_request() {
-  actor_exec "$1" "java -Djdk.httpclient.allowRestrictedHeaders=host -cp /app/classes TrialClient '$2' '$3' '${4:-}'" 2>&1 | grep -E '^(status|unreachable) ' | tail -n 1 || true
+  actor_exec "$1" "java -Djdk.httpclient.allowRestrictedHeaders=host -cp /app/classes TrialClient '$2' '$3' '${4:-}' '${5:-}' '${6:-}'" 2>&1 | grep -E '^(status|unreachable) ' | tail -n 1 || true
+}
+
+provider_decisions() {
+  kc -n "$NS" logs deploy/credential-provider 2>/dev/null | grep -c "sandboxId=$1 " || true
 }
 
 create_actor() {
@@ -576,6 +584,79 @@ expect_denied() {
   grep -qi 'permission denied' <<<"$out" || { echo "$label failed, but not with permission denied"; return 1; }
 }
 
+direct_verdict() {
+  local line="$1"
+  case "$line" in
+    refused:*"$PROVIDER_SERVICE"*)
+      echo "the provider refused the call with no client certificate: $line"
+      return 0
+      ;;
+    refused:*)
+      echo "the peer that refused the call does not name the provider, so the refusal is not the provider's: $line"
+      return 1
+      ;;
+    accepted:*)
+      echo "the provider accepted a call with no client certificate: $line"
+      return 1
+      ;;
+    unreachable*)
+      echo "the actor could not open a TLS connection to the provider ($line). The NetworkPolicy credential-provider admits only the egress gateway's pods on port 8443, so the network stopped the call before the provider could refuse it"
+      return 1
+      ;;
+    *)
+      echo "the direct call gave no answer: ${line:-none}"
+      return 1
+      ;;
+  esac
+}
+
+forged_verdict() {
+  local status="$1" leaked="$2" for_second="$3" before="$4" after="$5"
+  if [[ "$leaked" == yes ]]; then
+    echo "the test server recorded the credential of the second actor, so actor A received it"
+    return 1
+  fi
+  if [[ "$for_second" -ne 0 ]]; then
+    echo "the provider made $for_second decision(s) for the second actor, so a request was taken for it"
+    return 1
+  fi
+  if [[ "$after" -le "$before" ]]; then
+    echo "the forged request did not reach the provider (actor A answered ${status:-no answer}), so this check shows nothing"
+    return 1
+  fi
+  echo "actor A answered ${status:-none}; the provider made its decision for actor A and none for the second actor; the test server recorded no credential of the second actor"
+}
+
+proof_forged_actor_spiffe_gets_no_credential() {
+  local before after for_second status leaked expected
+  before="$(provider_decisions "$UUID_A")"
+  status="$(actor_request "$ACTOR_A" "$RECORDING_URL" placeholder "$RECORDING_HOST" x-ate-actor-spiffe-id "spiffe://substrate-actor.local/actor/$ATESPACE/sandbox-$UUID_C")"
+  curl -sS --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:38082/recorded >"$WORK/recorded-forged"
+  expected="$WORK/expected-second"
+  printf 'Bearer %s\n' "$VALUE_C" >"$expected"
+  leaked=no
+  grep -qxFf "$expected" "$WORK/recorded-forged" && leaked=yes
+  after="$(provider_decisions "$UUID_A")"
+  for_second="$(provider_decisions "$UUID_C")"
+  forged_verdict "$status" "$leaked" "$for_second" "$before" "$after"
+}
+
+proof_direct_call_refused() {
+  local ip line
+  ip="$(kc -n "$NS" get svc credential-provider -o jsonpath='{.spec.clusterIP}')"
+  [[ -n "$ip" ]] || { echo "the Service credential-provider has no cluster IP, so the direct call cannot be made"; return 1; }
+  line="$(actor_exec "$ACTOR_A" "java -cp /app/classes TrialClient direct '$ip:8443'" 2>&1 | grep -E '^(accepted|refused|unreachable)' | tail -n 1 || true)"
+  direct_verdict "$line"
+}
+
+role_value() {
+  local json value
+  json="$(role_bao "bao read -format=json $1")" || return 1
+  value="$(jq -r '.data.data.value // empty' <<<"$json")"
+  [[ -n "$value" ]] || return 1
+  printf '%s' "$value"
+}
+
 proof_role_scope() {
   local out
   out="$(role_bao 'bao read -format=json secret/data/kore-workers/acme/payments')" || { echo "the role, after a fresh login, cannot read the acme worker path"; return 1; }
@@ -622,28 +703,37 @@ prove() {
   ACTOR_A="sandbox-$UUID_A"
   ACTOR_B="sandbox-$UUID_B"
   ACTOR_D="sandbox-$UUID_D"
+  UUID_C="$(cat /proc/sys/kernel/random/uuid)"
+  ACTOR_C="sandbox-$UUID_C"
   create_actor "$ACTOR_A"
   create_actor "$ACTOR_B"
   create_actor "$ACTOR_D"
+  create_actor "$ACTOR_C"
   create_policy "$ACTOR_A" "ate-secret://kore/$SUBORG/$GRANT"
   create_policy "$ACTOR_B" "ate-secret://kore/$SUBORG/$GRANT"
   create_policy "$ACTOR_D" "ate-secret://kore/globex/$GRANT"
+  create_policy "$ACTOR_C" "ate-secret://kore/$SUBORG/refunds"
   ID_A="$(issue_identity "$UUID_A" "$GRANT")"
   ID_D="$(issue_identity "$UUID_D" "$GRANT")"
+  ID_C="$(issue_identity "$UUID_C" refunds)"
+  VALUE_C="$(role_value secret/data/kore-workers/acme/refunds)" || die "The provider role could not read the refunds secret of suborg $SUBORG after a fresh login. Check the OpenBao policy, then run prove again."
   run_proof 1 "the actor with the grant gets a value" proof_grant_gets_value
   run_proof 2 "a second actor with no grant is refused" proof_no_grant_refused
+  run_proof 8 "a forged SPIFFE ID does not get another actor's credential" proof_forged_actor_spiffe_gets_no_credential
   run_proof 3 "a revoke makes the first actor refused" proof_revoke_refuses
   run_proof 4 "a URI that names another suborg is refused" proof_other_suborg_refused
   run_proof 7 "one test actor cannot reach the other" proof_actor_isolation
   run_proof 5 "the value is not in the actor files or snapshots" proof_no_value_in_files
   run_proof 6 "the provider role reads only below kore-workers" proof_role_scope
+  run_proof 9 "a call that skips the gateway is refused by the provider" proof_direct_call_refused
   revoke_identity "$ID_D" >/dev/null || true
+  revoke_identity "$ID_C" >/dev/null || true
   delete_trial_actors
   if [[ $FAILED -gt 0 ]]; then
-    echo "prove: $FAILED of 7 proofs failed"
+    echo "prove: $FAILED of $PROOF_COUNT proofs failed"
     exit 1
   fi
-  echo "prove: all 7 proofs passed"
+  echo "prove: all $PROOF_COUNT proofs passed"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

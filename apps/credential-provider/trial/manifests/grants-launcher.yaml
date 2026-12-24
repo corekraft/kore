@@ -20,7 +20,7 @@ spec:
       - name: credential-grants
         image: __LAUNCHER_IMAGE__
         imagePullPolicy: IfNotPresent
-        command: ["sh", "-c", "java -cp '/app/classes:/app/lib/*' TcpRelay 8080 127.0.0.1 8081 & exec java -cp '/app/classes:/app/lib/*' dev.kore.grants.worker.WorkerIdentityLauncherKt acme api-example payments 8081"]
+        command: ["sh", "-c", "java -cp '/app/classes:/app/lib/*' TcpRelay 8080 127.0.0.1 8081 & exec java -cp '/app/classes:/app/lib/*' dev.kore.grants.worker.WorkerIdentityLauncherKt acme api-example payments,refunds 8081"]
         ports:
         - name: http
           containerPort: 8080
