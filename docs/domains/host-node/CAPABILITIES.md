@@ -40,7 +40,7 @@ capabilities:
     },
     {
       id: agents-vm,
-      title: "The incus role runs the kore-agents VM on the host, capped at 40 GiB, and the playbook converges the tools agent panes run",
+      title: "The kore-agents VM on the host is capped at 40 GiB, and the playbook converges the tools agent panes run",
       status: decided,
       flag: none,
       flag-reason: "Host tooling for agent panes, outside the cluster: “The VPS host is converged by an Ansible playbook in the repository” decided the host layer, Incus among it, with no flag",
@@ -94,7 +94,7 @@ capabilities:
     },
     {
       id: k3s-upgrade-window,
-      title: "A k3s upgrade runs only inside the maintenance window, one minor version at a time, after a datastore snapshot, restarting k3s in place and never draining, unless the run names the override it prints; no inventory has held the window since the kore-vps entry was removed on 2026-12-22",
+      title: "A k3s upgrade runs only inside the maintenance window, one minor version at a time, after a datastore snapshot, restarting k3s in place and never draining, unless the run names the override it prints; the window is held in the VM play of epyc.yaml for kore-prod and kore-nonprod, marked confirmed as the owner answered, since the kore-vps entry was removed on 2026-12-22",
       status: decided,
       flag: k3s-upgrade-window,
       products: [host-node, host-maintenance],
@@ -258,7 +258,7 @@ controller's kubeconfig to `~/.kube/kore-vps.yaml` with the context
 
 ## agents-vm
 
-The `incus` role initialises Incus from a preseed and runs `kore-agents`, a VM
+The removed `incus` role initialised Incus from a preseed and ran `kore-agents`, a VM
 on the private bridge `incusbr0`, capped at 40 GiB of memory and started on
 boot. The playbook's second play reached it through the host and converged
 it, until the playbook was removed: the `agents` role installed herdr-core, bd, Claude Code, gh, mise and tmux
@@ -355,8 +355,9 @@ A k3s upgrade runs only inside the maintenance window, one minor version at a
 time, after a datastore snapshot, restarting k3s in place and never draining,
 unless the run names the override it prints. The window was every Sunday at
 03:00 UTC, confirmed on [#2594](https://github.com/corekraft/kore/issues/2594). It
-was held in the kore-vps inventory entry, which was removed on 2026-12-22, so no
-inventory holds it now.
+was held in the kore-vps inventory entry, which was removed on 2026-12-22. It is
+held now in the VM play of `epyc.yaml` for kore-prod and kore-nonprod, marked
+`confirmed: true`.
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)

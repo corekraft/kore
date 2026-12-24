@@ -46,6 +46,10 @@
     k3s_bind_address: "{{ ansible_host }}"
     k3s_registry_trust: false
     k3s_upgrade_window: false
+    k3s_maintenance_window:
+      weekday: sunday
+      hour_utc: 3
+      confirmed: true
     k3s_kubelet_reserves: false
   roles:
     - base
@@ -57,6 +61,13 @@
 
 - name: Converge the agent runner VM
   hosts: kore-agent-runner
+  vars:
+    agents_housekeeping_fstrim_four_hours_flag: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
+      | from_yaml).features['agent-runner-fstrim-four-hours'] | default(false) }}
+    agents_housekeeping_prune_flag: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
+      | from_yaml).features['agent-runner-prune-finds-hc'] | default(false) }}
   vars_files:
     - roles/k3s/defaults/main.yaml
   roles:
@@ -65,9 +76,6 @@
     - hc
     - agents
     - agents-housekeeping
-    - role: agent-sandbox-node
-      vars:
-        agent_sandbox_node_join: false
     - role: epyc-guest-keys
       vars:
         epyc_guest_keys_users: [debian, agent]

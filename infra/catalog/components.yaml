@@ -794,6 +794,11 @@
         "chart": "infra/charts/platform-substrate-pools",
         "version": "local",
         "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
         "ownsCRDs": [],
         "dependencies": [],
         "timeout": "5m",
@@ -807,6 +812,11 @@
         "chart": "infra/charts/platform-substrate-signer",
         "version": "local",
         "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
         "ownsCRDs": [],
         "dependencies": ["kore-agent-substrate-pools"],
         "timeout": "5m",
@@ -833,6 +843,11 @@
         "chart": "infra/charts/platform-substrate",
         "version": "local",
         "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
         "ownsCRDs": [],
         "dependencies":
           [
@@ -846,7 +861,10 @@
             "sandboxconfig/gvisor-default",
             "deployment/ate-api-server",
             "deployment/ate-controller",
-            "statefulset/ate-golden-store"
+            "deployment/atenet-router",
+            "daemonset/atelet",
+            "statefulset/ate-golden-store",
+            "statefulset/postgres"
           ]
       },
       {
@@ -1353,8 +1371,10 @@
         "values": ["infra/environments/common/values/openbao.yaml"],
         "valuesFlags":
           {
-            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao"
+            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao",
+            "infra/environments/nonprod/values/openbao-server-config.yaml": "openbao"
           },
+        "layersFilteredByValuesFlags": true,
         "readiness": ["statefulset/openbao"]
       },
       {

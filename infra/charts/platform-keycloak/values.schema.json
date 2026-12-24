@@ -32,7 +32,7 @@
       }
     },
     "features": {
-      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal and keycloak-public-route are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders.",
+      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route and agent-runtime-owner-client are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes.",
       "type": "object"
     },
     "publicGateway": {
@@ -125,7 +125,7 @@
           "type": "boolean"
         },
         "clients": {
-          "description": "The agent clients, each with its name, clientId, credential mode and displayName. A client has no roles key.",
+          "description": "The agent clients, each with its name, clientId, credential mode and displayName. A client that names the audience agent-runtime also names its suborg, and the chart renders its token mappers and its five-minute token lifespan. A client has no roles key.",
           "type": "array",
           "items": {
             "type": "object",
@@ -147,6 +147,16 @@
               "displayName": {
                 "type": "string",
                 "minLength": 1
+              },
+              "audience": {
+                "description": "The audience the token of the client holds. The chart maps only agent-runtime, the one audience an agent client takes.",
+                "type": "string",
+                "minLength": 1
+              },
+              "suborg": {
+                "description": "The home suborg of the client. The token carries it in the fixed claim kore_suborg, which a caller cannot set.",
+                "type": "string",
+                "minLength": 1
               }
             }
           }
@@ -165,6 +175,18 @@
           "description": "The client id and the object name of the Keycloak client. The chart refuses a value that is not a DNS label, because Kubernetes refuses it as an object name.",
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "agentRuntimeOwnerClient": {
+      "description": "The public Keycloak client kore-terminal in the platform realm, which gives a person a token for agent-runtime. The client renders while the flag `agent-runtime-owner-client` is on, and the four objects stay rendered while disabled is true. The audience mapper adds agent-runtime as a custom audience, because the platform declares no Keycloak client agent-runtime. The Client renders enabled false while disabled is true, so a disabled client gets no new token. Turning the flag off alone does not end a client that was on; disabled true does. The default is false.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disabled"],
+      "properties": {
+        "disabled": {
+          "description": "True renders the kore-terminal Client with enabled false. The four objects keep their names, deletionPolicy Orphan and the Prune=false annotation.",
+          "type": "boolean"
         }
       }
     }
