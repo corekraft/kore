@@ -200,6 +200,43 @@ test("a factory case runs the role's factory definition in a seeded worktree, th
   assert.equal(result.costUsd, 0.09, "role and grader costs, every sample");
 });
 
+test("the retro case reads its skill file, runs on the named model with default permissions, and never bypasses them", async () => {
+  const cases = JSON.parse(
+    readFileSync(new URL("./factory.json", import.meta.url), "utf8"),
+  );
+  const retro = cases.filter((c) => c.role === "retro");
+  const calls = [];
+  const read = [];
+  await runEvals({
+    claude: async (args) => {
+      calls.push(args);
+      return args.includes("--agent")
+        ? { status: 0, stdout: roleStream("Files the idea.") }
+        : { status: 0, stdout: verdict('{"pass": true, "reason": "ok"}') };
+    },
+    worktree: async () => ({ path: "/tmp/kore-eval-wt", remove: async () => {} }),
+    readFactory: () => assert.fail("the retro case reads its source, not a role"),
+    readSource: (path) => {
+      read.push(path);
+      return "---\nname: retro\ndescription: Reviews sessions.\n---\n\n# Retro\n";
+    },
+    skillCases: [],
+    reviewCases: [],
+    factoryCases: retro,
+    readDiff: () => "",
+    repoSkills: [],
+  });
+  assert.deepEqual(read, ["skills/retro/SKILL.md"]);
+  const roleRuns = calls.filter((args) => args.includes("--agent"));
+  assert.equal(roleRuns.length, SKILL_SAMPLES);
+  const at = (flag) => roleRuns[0][roleRuns[0].indexOf(flag) + 1];
+  assert.equal(at("--agent"), "retro");
+  assert.equal(at("--model"), "claude-opus-5-5");
+  assert.equal(at("--effort"), "medium");
+  assert.equal(at("--permission-mode"), "default");
+  assert.ok(!roleRuns[0].includes("bypassPermissions"));
+});
+
 test("a factory case whose role run errors is a miss without a grader call", async () => {
   const calls = [];
   const [result] = await runEvals({
@@ -251,7 +288,13 @@ test("the committed factory cases port every lab case, each for a factory role w
     );
   }
   for (const testCase of cases) {
-    assert.ok(roles.includes(testCase.role), testCase.name);
+    if (testCase.source === undefined)
+      assert.ok(roles.includes(testCase.role), testCase.name);
+    else
+      assert.ok(
+        existsSync(new URL(`../../${testCase.source}`, import.meta.url)),
+        testCase.name,
+      );
     assert.ok(testCase.expect, testCase.name);
   }
   assert.equal(new Set(cases.map((c) => c.name)).size, cases.length);

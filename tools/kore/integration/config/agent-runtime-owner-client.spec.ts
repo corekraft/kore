@@ -188,20 +188,23 @@ test("the kore-terminal Client sets no session limit and no redirect, so the ses
   }
 });
 
-test("the audience mapper adds agent-runtime to the access token of kore-terminal and to no ID token, and the render holds no other audience mapper", async () => {
+test("the audience mapper adds the custom audience agent-runtime to the access token of kore-terminal and to no ID token, and names no client audience", async () => {
   const mapper = await onlyOf("AudienceProtocolMapper");
   assert.deepEqual(
     {
       realmId: mapper.spec.forProvider.realmId,
       clientIdRef: mapper.spec.forProvider.clientIdRef,
-      includedClientAudience: mapper.spec.forProvider.includedClientAudience,
+      includedCustomAudience: mapper.spec.forProvider.includedCustomAudience,
+      hasIncludedClientAudience:
+        "includedClientAudience" in mapper.spec.forProvider,
       addToAccessToken: mapper.spec.forProvider.addToAccessToken,
       addToIdToken: mapper.spec.forProvider.addToIdToken,
     },
     {
       realmId: "platform",
       clientIdRef: { name: "kore-terminal" },
-      includedClientAudience: "agent-runtime",
+      includedCustomAudience: "agent-runtime",
+      hasIncludedClientAudience: false,
       addToAccessToken: true,
       addToIdToken: false,
     },

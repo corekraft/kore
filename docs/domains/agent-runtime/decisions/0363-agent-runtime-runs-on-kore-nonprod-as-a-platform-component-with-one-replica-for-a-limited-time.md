@@ -166,8 +166,12 @@ to a file.
    Then show that no pod of the gateway runs:
    `kubectl --context kore-nonprod --namespace ate-system get pods -l app=atenet-egress`.
    It shows `No resources found in ate-system namespace.` A pod can take one
-   minute to stop. Until it shows this, run the command again. An install of
-   `kore-agent-substrate` sets the count to 1 again.
+   minute to stop. Until it shows this, run the command again.
+
+   While the count is 0, no sandbox that stays has a way out. After step 9, run
+   the `scale` command of this step with `--replicas=1`. If the service stays
+   off, say so on the ticket instead. An install of `kore-agent-substrate` also
+   sets the count to 1 again.
 6. For each actor without a record, ask for a yes with the request on the
    ticket. Without a record the holder is not known. On kore-nonprod one named
    person signs in: ask that person. Wait until the ticket records the yes.

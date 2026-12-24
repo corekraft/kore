@@ -14,11 +14,14 @@ paths:
           type: string
     put:
       operationId: admitSandbox
-      summary: Ask to start a sandbox of one shape. A repeat of the call is safe. The caller repeats it to learn that a wait became a start.
+      summary: Ask to start a sandbox of one shape and attempt. A repeat of the call is safe. The caller repeats it to learn that a wait became a start.
       description: >-
-        The shape is the whole body. For a held id, the same shape returns the present answer and adds nothing.
-        A put for a released id starts a new admission, so a caller can retry with the same id.
-        Open point: a delayed duplicate put after a delete can hold capacity that nobody releases.
+        The body is the shape and the attempt. The attempt counts the tries of one sandbox id, from 1 up.
+        For a held id, the same shape and the same attempt return the present answer and add nothing.
+        A put for a released id starts a new admission only with a higher attempt. A retry of a failed create sends the next attempt.
+        A put with an older attempt, or with the attempt of a released id, is refused with attempt-stale, so a delayed duplicate holds no capacity.
+        Restart limit: Lanes keeps the attempts in memory, so a restart forgets them until
+        [feat(lanes): the admissions survive a restart of Lanes](https://github.com/corekraft/kore/issues/8368) persists them.
         See [feat(lanes): a late put after delete cannot hold node capacity without end](https://github.com/corekraft/kore/issues/8349).
       security:
         - oauth2:
@@ -55,7 +58,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Lanes holds this id with another shape. The code is shape-conflict. Release the id, then send the call again.
+          description: Lanes holds this id with another shape, with the code shape-conflict. Release the id with the held attempt, then send the call with an attempt above the one named in next. Or Lanes already saw this attempt or a higher one for the id, with the code attempt-stale. Send the call again with an attempt above the one named in next.
           content:
             application/json:
               schema:
@@ -94,13 +97,29 @@ paths:
     delete:
       operationId: releaseSandbox
       summary: Release a sandbox at its end, failure, timeout or crash.
-      description: A later put of the released id starts a new admission.
+      description: >-
+        The query names the attempt that the caller holds. A later put of the released id starts a new admission only with a higher attempt.
+        A delete with an older attempt than the one Lanes holds changes nothing, so a delayed delete cannot release a newer admission.
+      parameters:
+        - name: attempt
+          in: query
+          required: true
+          description: The attempt of the sandbox that the caller releases, a whole number from 1 up.
+          schema:
+            type: integer
+            minimum: 1
       security:
         - oauth2:
             - admit
       responses:
         '204':
-          description: Lanes holds no admission for this id, also when the id was unknown. It returns no body.
+          description: Lanes holds no admission for this id at the attempt of the call or an older one, also when the id was unknown. It returns no body. A call with an older attempt than the one Lanes holds changes nothing.
+        '400':
+          description: The query attempt is missing or is not a whole number from 1 up. The code is bad-request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: The caller sent no valid token. The code is unauthorized.
           content:
@@ -133,6 +152,7 @@ components:
         - cpuMillis
         - memoryMiB
         - services
+        - attempt
       properties:
         suborg:
           type: string
@@ -156,6 +176,10 @@ components:
           items:
             type: string
           description: The names of the services that run beside the agent.
+        attempt:
+          type: integer
+          minimum: 1
+          description: The try of this sandbox id, from 1 up. A retry of a failed create sends the next attempt.
     Admission:
       type: object
       required:
@@ -188,6 +212,7 @@ components:
             - suborg-unsupported
             - admission-not-found
             - shape-conflict
+            - attempt-stale
         message:
           type: string
           description: What went wrong.

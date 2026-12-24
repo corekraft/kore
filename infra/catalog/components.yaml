@@ -1372,8 +1372,10 @@
         "values": ["infra/environments/common/values/openbao.yaml"],
         "valuesFlags":
           {
-            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao"
+            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao",
+            "infra/environments/nonprod/values/openbao-server-config.yaml": "openbao"
           },
+        "layersFilteredByValuesFlags": true,
         "readiness": ["statefulset/openbao"]
       },
       {
