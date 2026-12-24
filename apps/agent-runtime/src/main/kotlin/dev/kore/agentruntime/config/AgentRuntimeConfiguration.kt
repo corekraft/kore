@@ -133,6 +133,8 @@ class AgentRuntimeConfiguration {
         signIns: ObjectProvider<SignInPort>,
         results: ObjectProvider<ResultsPort>,
         notices: ServiceHistory,
+        flags: FlagSource,
+        person: PersonValues,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -145,6 +147,8 @@ class AgentRuntimeConfiguration {
         signIns = signIns.getIfAvailable { signInFor(cluster) },
         history = notices,
         results = results.getIfAvailable { ResultsPort { false } },
+        flags = flags,
+        personClientId = person.clientId,
     )
 
     @Bean

@@ -70,7 +70,8 @@ class PersonTerminals(
         val closing = Thread.ofVirtual().start {
             runCatching(terminal::close).onFailure {
                 log.warn(
-                    "The terminal of the person in the agent sandbox {} did not close: {}",
+                    "The terminal of the person in the agent sandbox {} did not close: {}. " +
+                        "If this repeats, read the log of atenet-router.",
                     sandboxId,
                     it.javaClass.simpleName,
                 )

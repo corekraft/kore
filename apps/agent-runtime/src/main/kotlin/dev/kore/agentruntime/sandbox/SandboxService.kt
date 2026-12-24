@@ -3,6 +3,7 @@ package dev.kore.agentruntime.sandbox
 import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.SHAPE_CONFLICT
+import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
@@ -372,7 +373,31 @@ class SandboxService(
 
     fun closePersonTerminals() = persons.closeStale(::admitsThePerson)
 
-    private fun admitsThePerson(id: String): Boolean = try {
+    private fun admitsThePerson(id: String): Boolean = personFlagHolds(id) && holdsAMarkedSandbox(id)
+
+    private fun personFlagHolds(id: String): Boolean = try {
+        flags.isOn(CALLER_TOKENS, personClientId).also { on ->
+            if (!on) {
+                log.warn(
+                    "Closed the terminal of the person in the agent sandbox {}: the flag {} is off for the client " +
+                        "of the person. Turn the flag on for that client, then attach again.",
+                    id,
+                    CALLER_TOKENS,
+                )
+            }
+        }
+    } catch (unreadable: RuntimeException) {
+        log.warn(
+            "Closed the terminal of the person in the agent sandbox {}: the service could not read the flag {}: {}. " +
+                "Correct that cause, then attach again.",
+            id,
+            CALLER_TOKENS,
+            withoutOutput(unreadable),
+        )
+        false
+    }
+
+    private fun holdsAMarkedSandbox(id: String): Boolean = try {
         val record = find(id)
         record.state == SandboxState.HELD && view(record).signIn
     } catch (gone: SandboxNotFound) {
