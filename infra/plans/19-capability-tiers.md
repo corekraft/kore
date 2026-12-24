@@ -48,13 +48,14 @@ of that terminal. The lead ends when the program of that terminal ends.
 node skills/bin/harness.mjs session spawn --role product-lead --name plan19-lead --model claude-sonnet-5-5 --effort high --brief 'Work plan 19 (infra/plans/19-capability-tiers.md) across all products.'
 ```
 
-The plan wants an auto-compact window of 150000 tokens for the lead.
+The plan wants an auto-compact window of 150000 tokens for the lead. The value
+is an absolute token count. This value overrides `/autocompact`, `--autocompact`
+and `autoCompactWindow`.
+
 `session spawn` does not pass `CLAUDE_CODE_AUTO_COMPACT_WINDOW` to the new
 terminal. Thus this command does not give the lead that window. The ticket
 [Set the auto compact window in harness session exec only for leads, grillers, answerers and judges](https://github.com/corekraft/kore/issues/6901)
-is open, and it sets 250000 tokens for a lead, not 150000 tokens. The value is
-an absolute token count. This value overrides `/autocompact`, `--autocompact`
-and `autoCompactWindow`.
+is open. It sets 250000 tokens for a lead, not 150000 tokens.
 
 ### Overrides of the `product-lead` definition
 
