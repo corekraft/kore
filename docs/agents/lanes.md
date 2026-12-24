@@ -114,9 +114,7 @@ comment first; later advisor or owner comments override the body. Follow
      With the `review-at-open` flag on, `pr open` has already started the review
      in the background, so `review run` on a head that already has a verdict
      posts nothing. With the `review-delta` flag on, a re-review after a send-back
-     is briefed with the last verdict and only the change since it, when that verdict
-     has a review-run line that names its head and a bundle equal to `tools/harness`
-     at the merge base; otherwise the re-review reads the whole difference against main.
+     is briefed with the last verdict and only the change since it, when that verdict has a review-run line naming its head and a bundle equal to `tools/harness` at the merge base; otherwise it reads the whole difference against main.
    - **Precheck fails:** `H judge send-back <pr> --reason ... --category ...`,
      close the old writer, and relaunch a fresh writer with `--pr <pr>` and the
      same `--idea`.

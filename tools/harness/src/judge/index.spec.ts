@@ -180,6 +180,7 @@ const EXPORTED: readonly string[] = [
   "renderPrBody",
   "reviewBody",
   "reviewCheck",
+  "reviewRunLine",
   "reviewerBrief",
   "reviewersFor",
   "ruleLabels",
