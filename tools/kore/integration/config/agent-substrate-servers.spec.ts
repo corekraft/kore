@@ -124,15 +124,17 @@ test("counts the component ready only when each server that it renders is availa
   const servers = (await rendered())
     .filter((m) => ["Deployment", "DaemonSet"].includes(m.kind))
     .map((m) => `${m.kind.toLowerCase()}/${m.metadata.name}`);
-  expect(servers).toHaveLength(3);
+  expect(servers).toHaveLength(4);
   expect(component.readiness).toEqual(expect.arrayContaining(servers));
   expect(component.dependencies).toContain("kore-agent-substrate-signer");
 });
 
-test("refuses an empty list of bootstrap owners, and names the value to set", async () => {
+test("refuses an empty list of bootstrap owners, and names the value to set and when to name the setup account", async () => {
   await expect(
     rendered(["--set-json", "apiServer.bootstrapOwners=[]"]),
-  ).rejects.toThrow("apiServer.bootstrapOwners is empty");
+  ).rejects.toThrow(
+    "apiServer.bootstrapOwners is empty. ate-api-server does not start without an owner. Set it to [kore-no-bootstrap-owner], which names nobody. For a first setup, a rebuild or a new sandbox image only, name the setup ServiceAccount, as system:serviceaccount:<namespace>:<name>, with agent-runtime.sandbox-api off.",
+  );
 });
 
 test("gives the writer keys of the store only to the object-store plugin, by reference", async () => {
@@ -250,7 +252,7 @@ test("renders each service account, service and disruption budget of the servers
   ]);
   expect(expected.length).toBeGreaterThan(0);
   const installed = (await rendered()).filter(
-    (m) => ![store, "postgres"].includes(m.metadata.name),
+    (m) => ![store, "atenet-router", "postgres"].includes(m.metadata.name),
   );
   expect(workloadless(installed)).toEqual(expected);
 });

@@ -75,6 +75,7 @@ _Avoid_: Backup bucket, backup destination
 An entry of the overlay that sends one **Backed-up database** to a bucket of its
 own, with its own credential and service path. It shares the endpoint and the
 kind of the **Backup target** ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
+Validation refuses each entry while `database-backups` is on, because [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927).
 _Avoid_: Second backup target, override bucket
 
 **Interim target**:

@@ -2,6 +2,7 @@ package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -308,11 +309,11 @@ class RouterChannelTest {
                 FakeRouter(ACCEPTED)
             },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
         )
         val first = channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
 
-        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
         assertEquals(1, opened)
 
         first.close()
@@ -325,7 +326,7 @@ class RouterChannelTest {
         val channel = RouterChannel(
             { FakeRouter(answers.removeFirst()) },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
         )
         assertThrows(SubstrateFailed::class.java) { channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80) }
 
@@ -333,18 +334,61 @@ class RouterChannelTest {
     }
 
     @Test
+    fun `one terminal session stays free for the person when agent clients use all others`() {
+        val channel = RouterChannel(
+            { FakeRouter(ACCEPTED) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
+        )
+        channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
+
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
+        val person = channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80, person = true)
+        assertThrows(TerminalsFull::class.java) {
+            channel.terminal("sandbox-10", "main", RFC_KEY, 24, 80, person = true)
+        }
+
+        person.close()
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80) }
+        channel.terminal("sandbox-10", "main", RFC_KEY, 24, 80, person = true)
+    }
+
+    @Test
+    fun `a refused agent client is told the slots of agent clients and no count of open terminals`() {
+        val channel = RouterChannel(
+            { FakeRouter(ACCEPTED) },
+            "router.invalid",
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 3),
+        )
+        channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80, person = true)
+        channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
+        channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
+
+        val refused = assertThrows(TerminalsFull::class.java) {
+            channel.terminal("sandbox-10", "main", RFC_KEY, 24, 80)
+        }
+
+        assertEquals(
+            "blocked: no terminal slot is free for agent clients. The number of terminal slots for agent clients " +
+                "is 2. Send the call again after a terminal of the service closes, or ask the owner of agent-runtime " +
+                "to raise agent-runtime.substrate.terminal-sessions.",
+            refused.message,
+        )
+    }
+
+    @Test
     fun `closing a terminal twice frees one session, not two`() {
         val channel = RouterChannel(
             { FakeRouter(ACCEPTED) },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
         )
         val first = channel.terminal("sandbox-7", "main", RFC_KEY, 24, 80)
         first.close()
         first.close()
 
         channel.terminal("sandbox-8", "main", RFC_KEY, 24, 80)
-        assertThrows(SandboxActionUnavailable::class.java) { channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80) }
+        assertThrows(TerminalsFull::class.java) { channel.terminal("sandbox-9", "main", RFC_KEY, 24, 80) }
     }
 
     @Test

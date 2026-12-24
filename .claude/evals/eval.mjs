@@ -644,7 +644,7 @@ export async function runEvals(deps) {
             ? []
             : ["--settings", agent.settings]),
           "--permission-mode",
-          "bypassPermissions",
+          testCase.permissionMode ?? "bypassPermissions",
           "--output-format",
           "stream-json",
           "--verbose",
@@ -698,13 +698,25 @@ export async function runEvals(deps) {
     }
   };
   const factoryAgents = new Map();
-  const agentOf = (role) => {
+  const agentOf = ({ role, source }) => {
     if (!factoryAgents.has(role))
-      factoryAgents.set(role, factoryAgent(role, deps.readFactory(role)));
+      factoryAgents.set(
+        role,
+        factoryAgent(
+          role,
+          source === undefined ? deps.readFactory(role) : deps.readSource(source),
+          source,
+        ),
+      );
     return factoryAgents.get(role);
   };
   const factoryTasks = (deps.factoryCases ?? []).map((testCase) => async () => {
-    const agent = agentOf(testCase.role);
+    const agent = {
+      ...agentOf(testCase),
+      ...(testCase.model === undefined
+        ? {}
+        : { model: testCase.model, effort: testCase.effort }),
+    };
     const grades = await Promise.all(
       Array.from({ length: SKILL_SAMPLES }, () => factoryRun(testCase, agent)),
     );
@@ -912,7 +924,7 @@ function saveLightRecord(root, name, text) {
   return path;
 }
 
-function realDeps() {
+export function realDeps() {
   const root = join(EVALS_DIR, "../..");
   return {
     claude: realClaude(root),
@@ -925,6 +937,7 @@ function realDeps() {
     readTier: (role) => readTier(root, role),
     readFactory: (role) =>
       readFileSync(join(root, ".claude/factory", role, "agent.md"), "utf8"),
+    readSource: (path) => readFileSync(join(root, path), "utf8"),
     readAgent: (name) =>
       readFileSync(join(root, ".claude/agents", `${name}.md`), "utf8"),
     head: () =>
@@ -999,6 +1012,7 @@ export async function main(argv, deps) {
     lightCases,
     readTier: deps.readTier,
     readFactory: deps.readFactory,
+    readSource: deps.readSource,
     readAgent: deps.readAgent,
     dirty: deps.dirty,
     readDiff: deps.readDiff,
