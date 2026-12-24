@@ -94,6 +94,14 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   no database may have its own backup target, so remove the entry. An own target
   has no allowed source for its keys. With the flag off, validation accepts an
   entry and no backup job runs. No overlay may declare an entry.
+- **Own-target write (refused).** `kore backup write-credential --environment
+<env> --database <claim name>` refuses for every database, after the
+  `database-backups` check, so nothing is read or applied. Each refusal names
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927).
+  The refusal is final: no database gets its own backup target, bucket, path or
+  key. A second S3 write identity for one database, in a Secret on the box, is
+  not allowed: it sits outside the secrets store, and no recorded exception names
+  it. Nobody makes a `<Secret>-read` file.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and
@@ -148,6 +156,14 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   database before it reports the failure, so the same command reruns; if the drop fails,
   the error names the database and the command that drops it.
   It runs only while `database-backups` is on.
+  Nobody restores a backup under a service path. `kore data restore --from`
+  refuses such a key, naming
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927),
+  before it reads any identity or credential. To restore from the shared target,
+  pass `--from` a key of that target, if one exists, in the form
+  `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`. The
+  refusal is final, as for the write command above. The restore of the shared
+  target is unchanged.
 - **Status.** The `backups` row for vps (**planned**) is audit-only: it warns but
   does not close admission or change the exit status.
 - **Manual copy.** `kore data export --environment <name>` stays a manual extra

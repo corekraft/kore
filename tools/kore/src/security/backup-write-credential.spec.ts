@@ -180,70 +180,97 @@ test("redacts a value that kubectl echoes in its error", async () => {
   expect(message).not.toContain(SECRET);
 });
 
-const flagger = {
-  database: "flag-service-db",
-  bucket: "kore-flagger-backups",
-  credentials: { secret: "flagger-backup-write" },
-  servicePath: {
-    organization: "corekraft",
-    suborganization: "platform",
-    service: "flagger",
+test.each(["vps", "nonprod"])(
+  "refuses --database in %s, naming the ticket that refuses an own backup target, before stdin is read or kubectl runs, so no database key replaces a shared one",
+  async (name) => {
+    const { runner, run } = kubectl();
+    const stdin = vi.fn(async () => document);
+    const message = await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, name }),
+        runner,
+        stdin,
+        "flag-service-db",
+      ),
+    );
+    expect(message).toContain("ticket 8927");
+    expect(message).toContain("flag-service-db");
+    expect(stdin).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
   },
-};
+);
 
-test("with a database, the Secret is the one that its own target names, not the shared one", async () => {
-  const { runner, run } = kubectl();
-  const result = await writeBackupWriteCredential(
-    fakeRepository({
-      ...environment,
-      backup: { ...backup, databaseTargets: [flagger] },
-    }),
-    runner,
-    async () => document,
-    "flag-service-db",
+test("the --database refusal in vps says to drop --database for the shared key, when the overlay has no entry for it", async () => {
+  const { runner } = kubectl();
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(
+      fakeRepository(environment),
+      runner,
+      async () => document,
+      "flag-service-db",
+    ),
   );
-  expect(result.secret).toBe("flagger-backup-write");
-  expect(JSON.parse(applyCall(run)[2]!.input!).metadata.name).toBe(
-    "flagger-backup-write",
+  expect(message).toContain("Do not pipe this key again");
+  expect(message).toContain("Drop --database to write the shared target's key");
+  expect(message).not.toContain("Remove the entry");
+});
+
+test("the --database refusal says to remove the entry only when the overlay declares that entry", async () => {
+  const { runner } = kubectl();
+  const declared = fakeRepository({
+    ...environment,
+    backup: {
+      ...backup,
+      databaseTargets: [{ database: "flag-service-db" }],
+    },
+  });
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(
+      declared,
+      runner,
+      async () => document,
+      "flag-service-db",
+    ),
+  );
+  expect(message).toContain(
+    "Remove the entry for flag-service-db from backup.databaseTargets in the vps overlay",
   );
 });
 
-test("a database with no target of its own is refused before stdin is read, so its key never replaces the shared one", async () => {
-  const { runner, run } = kubectl();
-  const stdin = vi.fn(async () => document);
-  expect(
-    await refusalOf(() =>
-      writeBackupWriteCredential(
-        fakeRepository(environment),
-        runner,
-        stdin,
-        "flag-service-db",
-      ),
+test("the --database refusal in nonprod keeps the text that the environment waits, when the overlay has no entry", async () => {
+  const { runner } = kubectl();
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(
+      fakeRepository({ ...environment, name: "nonprod" }),
+      runner,
+      async () => document,
+      "flag-service-db",
     ),
-  ).toContain(
-    "backup.databaseTargets in the vps overlay names no flag-service-db",
   );
-  expect(stdin).not.toHaveBeenCalled();
-  expect(run).not.toHaveBeenCalled();
+  expect(message).toContain("nonprod waits for a later change that opens it");
+  expect(message).not.toContain("Drop --database");
 });
 
-test("a target whose Secret has the name of another database's password copy is refused before stdin is read, so a key never replaces a password", async () => {
-  const { runner, run } = kubectl();
-  const stdin = vi.fn(async () => document);
-  const wrong = { ...flagger, credentials: { secret: "leads-db-backup" } };
+test("with database-backups off, a database and a non-vps environment get the flag refusal, as on main, so the output stays the same", async () => {
+  const { runner } = kubectl();
+  const off = { "database-backups": false };
   expect(
     await refusalOf(() =>
       writeBackupWriteCredential(
-        fakeRepository({
-          ...environment,
-          backup: { ...backup, databaseTargets: [wrong] },
-        }),
+        fakeRepository({ ...environment, features: off }),
         runner,
-        stdin,
+        async () => document,
         "flag-service-db",
       ),
     ),
-  ).toContain("ends in -backup");
-  expect(stdin).not.toHaveBeenCalled();
-  expect(run).not.toHaveBeenCalled();
+  ).toContain("database-backups is off in vps");
+  expect(
+    await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, name: "nonprod", features: off }),
+        runner,
+        async () => document,
+      ),
+    ),
+  ).toContain("database-backups is off in nonprod");
 });
