@@ -99,14 +99,20 @@ describe("the reads that serve the pull request counts", () => {
     ).toHaveLength(1);
   });
 
-  it("answers unknown for open pull requests when they span more than one page", async () => {
-    const { source } = sourceWith({
+  it("answers unknown past five pages of open pull requests, and says that the limit is five pages", async () => {
+    const { source, requested, warnings } = sourceWith({
       [OPEN_PULLS]: { ...searchReply([pullNode("Refs #7165")], true) },
       [MERGED_PULLS]: searchReply([]),
       [ISSUE_LABELS]: issuesReply({ 7165: ["tier:now-3"] }),
     });
 
     expect(await source.openPulls("tier:now-3")).toBeNull();
+    expect(
+      requested.filter((call) => call.body.includes(OPEN_PULLS)),
+    ).toHaveLength(5);
+    expect(warnings).toEqual([
+      expect.stringMatching(/open pull requests .* five pages of 100/u),
+    ]);
   });
 
   it("answers no oldest pull request when no pull request names an issue of that label", async () => {

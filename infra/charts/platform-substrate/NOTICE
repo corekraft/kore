@@ -153,10 +153,21 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    private IPv4 addresses with /32. The removal of the release removes the record, so a later
    install does these steps again.
 
-While a marked agent sandbox runs, change no worker pool, worker image or actor template. A
-change ends the sandbox, and its owner must sign in again. The steps below, to free the disk and
-to rebuild, make such changes. So first tell the owner of each such sandbox, and get the recorded
-yes for destruction of data that the decision "The owner keeps only money" asks for.
+While an agent sandbox with a sign-in or work runs, change no worker pool, worker image or actor
+template. A change ends the sandbox. Its holder must sign in again, and the work can be lost. The
+steps below, to free the disk, to rebuild and to remove the component, make such changes. So first
+tell the holder of each such sandbox.
+
+Before you delete an agent sandbox or its state, scale a worker pool to 0 or remove one, do the
+list-and-delete step of the record "Kore installs Agent Substrate from unchanged copies of its
+upstream files", in
+docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
+It says what work is, what the holder confirms, when the owner's yes is necessary and when the
+service ends a sandbox by itself. Without that step, delete nothing and scale no worker pool to 0.
+Make no pull request of that step for a delete or a scale, because they change no image and open
+no writes. The rebuild in the record, and the steps below to free the space and to remove the
+component, say which parts of the step they use. In each of them, a sandbox with a sign-in or
+work, or in doubt, needs the owner's yes.
 
 To free the space of /var/lib/ate by hand. That folder gets a second disk of its own on each
 node, and the kubelet does not count that disk for disk pressure. With that disk, do these steps
@@ -165,13 +176,25 @@ when the kubelet refuses atelet under disk pressure. With it, these steps do not
 pressure. No run tested these steps yet. <context> is the kubeContext of the environment. <host>
 is the SSH name of its node.
 
+Before step 2, use the list-and-delete step of the record "Kore installs Agent Substrate from
+unchanged copies of its upstream files" to turn the sandbox API off, to make the list, to write the
+request and to get each yes. Before the step turns the sandbox API off, write in a ticket whether
+it was on. That ticket gets the request. A second run does not write it again. Use the sources, the
+stop rules and the rules for a delete of the list-and-delete step. Do not use the two count rules.
+If the directories have more names than there are records, a name without a record counts as in
+doubt. Then the owner's yes gives each name of the request, too. Do not use the delete, the wait or
+the pull request of that step, because step 4 here deletes the actor state. The request
+gives each record and each name that you found in the directories. Each yes stands before step 2.
+Read the sources again directly before step 2. If they show a sandbox or a name that the request
+does not give, stop.
+
 1. Save the replica counts. This keeps the file of a run that stopped, whose pools are at 0 now:
     test -s pools-<context>.txt || kubectl --context <context> -n agent-sandbox-workers get workerpool > pools-<context>.txt
 2. Stop each sandbox, also when ate-controller does not run:
     kubectl --context <context> -n agent-sandbox-workers scale workerpool --all --replicas=0
     kubectl --context <context> -n agent-sandbox-workers scale deployment --all --replicas=0
 3. ssh <host> "findmnt -rno TARGET | grep ^/var/lib/ate/". If it prints a line, stop here.
-4. Delete the actor state and the image cache. Each actor loses its state, so its owner signs in
+4. Delete the actor state and the image cache. Each actor loses its state, so its holder signs in
    again:
     ssh <host> sudo find /var/lib/ate/actors /var/lib/ate/image-cache -xdev -mindepth 1 -delete
 5. Wait until the condition DiskPressure of the node is False, about 5 minutes after the space is
@@ -180,6 +203,8 @@ is the SSH name of its node.
     kubectl --context <context> -n ate-system rollout status daemonset/atelet
 7. Set each pool back to its count in that file, then delete the file:
     kubectl --context <context> -n agent-sandbox-workers scale workerpool <pool> --replicas=<count>
+
+Then turn the sandbox API on again, only if that ticket says that it was on.
 
 To rebuild after the loss of the database, do the rebuild steps of the record
 "Kore installs Agent Substrate from unchanged copies of its upstream files". Rebuild the store and
@@ -195,14 +220,16 @@ environment, in infra/environments/<environment>/environment.yaml.
 Before the first command, make sure that no agent sandbox runs. Do the step of the image change that
 lists and deletes each agent sandbox. Make no pull request of that step, because the removal
 changes no image and opens no writes. Its check of the pull request and its conditions for open
-writes do not apply. That step turns the sandbox API off, makes the list of the sandboxes, ends
-each one and looks again.
+writes do not apply. That step turns the sandbox API off, makes the list of the sandboxes, writes
+the request with the list, gets each yes, ends each one and looks again.
 
-Delete a sandbox with a sign-in or work only after a recorded decision on this exact list. The
-decision goes by the way of the record "The owner keeps only money": the advisor, or a brief with a
-challenger. Its file is docs/decisions/0222-the-owner-keeps-only-money.md. Go on only when no source of
-the list shows a sandbox. The image change is in the record "Kore installs Agent Substrate from
-unchanged copies of its upstream files", in
+The rules of the list-and-delete step of the record apply here. Delete a sandbox with a sign-in
+or work, or in doubt, only after the owner's yes that names that sandbox, through owner-main.
+
+Go on only when no source of the list shows a sandbox, and both directories of that step are empty
+on each node. Nobody removes a name in those directories by hand. If a name stays, stop and ask
+agent-runtime. The image change is in the record "Kore installs Agent Substrate from unchanged
+copies of its upstream files", in
 docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
 
 If a command fails or a check is not true, stop at that step. The deletion of the pools does not go
@@ -219,8 +246,8 @@ command:
     kubectl --context <context> --namespace ate-system get deployment ate-api-server --ignore-not-found
 
 If it prints nothing, an earlier run removed the release. Then do not make the list again. Keep the
-recorded list and the recorded decision of that run. If there are none, stop and ask
-agent-runtime.
+recorded list and each recorded yes of that run. If there is no recorded list, or if a yes that the
+list needs is missing, stop and ask agent-runtime.
 
 First delete each WorkerPool while ate-controller still runs. This command returns when they are
 gone:

@@ -109,8 +109,8 @@ export async function readDueDecisions(
     readonly chains?: Pick<Ledger, "listOfKind"> | undefined;
     readonly charterOn?: boolean;
     readonly unreadableOn?: boolean;
-    readonly trust?: { readonly owner: string } | undefined;
-  } = {},
+    readonly trust: { readonly owner: string } | undefined;
+  },
 ): Promise<Result<DueRead>> {
   const carriedOf =
     chains && carriedOfPort(context, repo, chains, unreadableOn, trust);

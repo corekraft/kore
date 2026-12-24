@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import * as config from "./index.js";
 
 const entryPoints = [
+  "OWN_TARGET_DOCUMENT",
+  "OWN_TARGET_TICKET",
   "PLACEHOLDER_RECIPIENT",
   "RunTimeFileError",
   "absolute",
@@ -20,10 +22,12 @@ const entryPoints = [
   "applicationImageArgs",
   "appliedFlags",
   "approvedImageList",
+  "argocdRegistryTrustFlag",
   "auditEvidence",
   "autoscalingFlag",
   "backedUpDatabases",
   "backstageHostname",
+  "backstageStartupProbeFlag",
   "backupCopyNamespace",
   "backupRequestHookFlag",
   "canaryClaim",
