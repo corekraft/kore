@@ -1,0 +1,93 @@
+---
+status: accepted
+summary: One write key for kore-nonprod and one for kore-prod may sit in one Kubernetes Secret each, for the bucket kore-backups only, until the secrets store serves the key or 2027-03-31.
+date: 2026-12-24
+last-verified: 2026-12-24
+---
+
+# ADR 0397: The backup write key is a recorded exception to secrets living only in the store
+
+The owner said yes to this exception on 2026-12-24. Owner-main passed the answer on.
+
+Source: [`docs/domains/data-protection/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
+
+Request: [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927). This record is the last way that step B of that ticket names. The owner decided it.
+
+Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). The principle allows a secret outside the store only when a recorded exception names it. This record is that exception.
+
+## Context
+
+The database backup job writes its backups to the bucket `kore-backups`. The daily snapshot of the secrets store on prod, from [Snapshot OpenBao daily, encrypted, to the backup target](https://github.com/corekraft/kore/issues/1659), writes to the same bucket. Both need a write key. The secrets store cannot serve that key to these jobs yet. So the key sits outside the store, and this record names it.
+
+## Decision
+
+### Keys
+
+- One write key for kore-nonprod. One write key for kore-prod. No other write key serves these jobs.
+- Each key has the level Object Read and Write. Each key covers the bucket `kore-backups` only.
+- Each key lives in one Kubernetes Secret, named `backup-write`, in the namespace `kore-backup`, on its own cluster.
+- A person applies each Secret from standard input. No key enters git. No file holds a key.
+- A person makes a new key every 90 days. A person also makes a new key at once after a suspected exposure.
+
+### Uses
+
+- The database backup job uses its key.
+- The daily snapshot of the secrets store on prod uses its key, from its first run. The snapshot job reads this one Secret and makes no copy of it.
+- No database gets its own bucket, path or key. Backups of Flagger go into `kore-backups` at the usual path.
+- This record covers no read key. A restore reads its read key from standard input, as [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935) sets.
+
+### Limits
+
+- The cost limit is 1 US dollar each month.
+- A warning comes at 4 GB for all backups together. The warning is [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934).
+- When the measured size goes above 5 GB, a person asks the owner again.
+
+### Order of entry
+
+Before a person makes a key, each of these must be on main:
+
+- this record;
+- step A of [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927);
+- [A restore proves that a dump is ours before it uses it](https://github.com/corekraft/kore/issues/8933);
+- [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934), which warns at 4 GB for all backups together;
+- [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935).
+
+Then kore-nonprod gets its key, the `database-backups` flag, and one full restore test. Prod comes after that.
+
+### Who can read the key
+
+Nobody checked a live cluster. Each line below comes from the source named with it, or from a chart at the version that [the chart cache lock](../../../../infra/catalog/chart-cache.lock.json) pins.
+
+- The pods of the database backup job and of the snapshot job. Each mounts the Secret.
+- A cluster administrator, and root on a node of the cluster.
+- A cluster-wide binding of a role that [the admission policy](../../../../infra/policies/gatekeeper/constraints/korerbac.yaml) allows to read all Secrets. Each role below has such a binding at the pinned chart defaults:
+  - `external-secrets-controller`, bound to the service account `external-secrets` in `external-secrets`;
+  - `external-secrets-cert-controller`, bound to the service account `external-secrets-cert-controller` in `external-secrets`;
+  - `cert-manager-cainjector`, bound to the service account `cert-manager-cainjector` in `cert-manager`;
+  - `cert-manager-controller-issuers`, `cert-manager-controller-clusterissuers`, `cert-manager-controller-certificates`, `cert-manager-controller-orders` and `cert-manager-controller-challenges`, each bound to the service account `cert-manager` in `cert-manager`;
+  - `cloudnative-pg`, bound to the service account `cloudnative-pg` in `cnpg-system`;
+  - `crossplane:system:aggregate-to-crossplane`, which the ClusterRole `crossplane` aggregates. That ClusterRole is bound to the service account `crossplane` in `crossplane-system`;
+  - `gatekeeper-manager-role`, bound to the service account `gatekeeper-admin` in `gatekeeper-system`;
+  - `istiod-clusterrole-istio-system`, bound to the service account `istiod` in `istio-system`;
+  - `istio-reader-clusterrole-istio-system`, bound to the service account `istio-reader-service-account` in `istio-system`;
+  - `policy-controller-webhook`, bound to the service account `policy-controller-webhook` in `cosign-system`.
+- Sealed Secrets. Its chart binds the ClusterRole `secrets-unsealer` cluster-wide. The role gets, lists and watches all Secrets. The binding names the service account `sealed-secrets` in `sealed-secrets`. The values file sets no RBAC value that changes this.
+- Argo CD. Its chart binds two ClusterRoles cluster-wide. The ClusterRole `argocd-server` gets every resource. The ClusterRole `argocd-application-controller` has every verb on every resource. The bindings name the service accounts `argocd-server` and `argocd-application-controller` in `argocd`. The [values file](../../../../infra/environments/common/values/argocd.yaml) sets no RBAC value, so the chart defaults apply.
+- An identity that can get, list or watch Secrets in `kore-backup`. This includes each subject of a binding above. It also includes each subject bound to the built-in roles `admin`, `edit` or `cluster-admin` in `kore-backup`.
+- An identity that can create a pod in `kore-backup`, run a command in one, or add a debug container. The service account `kore-backup-watcher` can create Jobs in `kore-backup`, and a Job creates a pod. The service account `argocd-application-controller` can create pods and run commands in pods in any namespace.
+
+The admission constraint `KoreRBAC` does not list the Argo CD roles or the role `secrets-unsealer`. The constraint runs in `dryrun`. So it reports those roles and refuses none of them.
+
+### When it ends
+
+The exception ends at the first of these events:
+
+- the secrets store delivers the key;
+- 2027-03-31.
+
+## Consequences
+
+- The principle and [AGENTS.md](../../../../AGENTS.md) name this record as an exception.
+- This record turns on no flag, makes no key and changes no cluster.
+- A person who reads a write key can write to `kore-backups` until a person replaces that key.
+- Git does not show every subject that holds a binding in a cluster. The list above shows only what the sources show.
