@@ -305,6 +305,22 @@
         "rpoMinutes": null,
         "rtoMinutes": 30,
         "reason": "The flag agent-runtime-service does not apply to this environment, so no claim exists here."
+      },
+      {
+        "name": "managed-agent-runtime-records",
+        "components": ["kore-agent-runtime"],
+        "data": "The records of the agent sandboxes in the claim agent-runtime-records on kore-nonprod",
+        "environment": "managed",
+        "status": "planned",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "after a loss: list the actors with kubectl-ate. Nobody deletes or overwrites the claim while an actor lives. End each actor without a record on the same day. For one with a sign-in, ask its owner first, and keep the egress gateway at 0 until the answer. No new sandbox starts before this is done"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 30,
+        "reason": "No backup covers the claim. Without a record the service cannot get or stop an actor, so a person ends it and its owner signs in again. A removal of the component keeps the claim, a new install with the same release name and namespace takes it over, and only a person deletes it. rtoMinutes 30 is an estimate, not measured."
       }
     ]
 }

@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: "Four temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, it runs one replica, with Recreate and no disruption budget, the claim of its records is in the workload release, and a person compares the GitHub ranges by hand."
+summary: "Five temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, it runs one replica, with Recreate and no disruption budget, the claim of its records is in the workload release, a person compares the GitHub ranges by hand, and no backup covers the claim."
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -22,7 +22,8 @@ moved them there from memory.
 
 ## Decision
 
-owner-main decided four exceptions on 2026-12-23. Each one applies to
+owner-main decided five exceptions, four on 2026-12-23 and one on 2026-12-24.
+Each one applies to
 agent-runtime on kore-nonprod only.
 
 ### A platform component installs the chart
@@ -90,6 +91,37 @@ chart. The data stays: the claim has `helm.sh/resource-policy: keep`, the class
 keeps the volume, and only a person deletes the claim. The exception ends when
 the golden path can deploy a service component, and in each case before prod.
 
+### No backup covers the records
+
+agent-runtime does not follow one part of
+[Restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md):
+its claim `agent-runtime-records` keeps its data and has no backup. So no drill
+runs. A record only names an actor that Substrate holds, with its holder and its
+times. The ticket for the backup is
+[feat(agent-runtime): a backup with a restore drill covers the records of the agent sandboxes](https://github.com/corekraft/kore/issues/8917).
+
+The risk: the expiry sweep reads the same records. So an agent sandbox without a
+record never ends by itself, and its sign-in stays alive.
+
+Nobody deletes or overwrites the claim while an actor lives. After a loss, a
+person ends each actor without a record on the same day. For an actor with a
+sign-in, the person asks its owner first. Until the owner answers, the egress
+gateway stays at 0, so the actor reaches nothing outside. No new agent
+sandbox starts before a person completes these steps.
+
+To see a loss, the operator compares the actor list of `kubectl-ate` with the
+list of the service. The operator does this after each start of the service on
+kore-nonprod, and after each restore or change of the volume. This is a manual
+step and an exception to
+[It just works](../../../principles/platform/it-just-works.md), because no check
+does it yet. This exception ends when
+[feat(agent-runtime): a check finds an agent sandbox that has no record](https://github.com/corekraft/kore/issues/8918)
+runs, at the latest on 2027-01-31.
+
+The exception for the backup ends when a backup with a passed restore drill
+covers the claim. In each case it ends before prod, before the second lane moves
+to an agent sandbox, and at the latest on 2027-01-31. The first of these counts.
+
 ## The service reaches GitHub by address
 
 owner-main approved this design on 2026-12-23, for kore-nonprod and one agent
@@ -133,4 +165,4 @@ sandbox.
   runs.
 - An update of agent-runtime on kore-nonprod is a short outage of its API, and
   it loses the count against the limits of the node.
-- A later record supersedes this one when all four exceptions end.
+- A later record supersedes this one when all five exceptions end.
