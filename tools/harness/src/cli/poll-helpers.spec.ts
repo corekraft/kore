@@ -40,6 +40,7 @@ function fakes(config: { exists: boolean; text?: string } = { exists: false }) {
     fs: {
       exists: vi.fn(() => Promise.resolve(config.exists)),
       readFile: vi.fn(() => Promise.resolve(config.text ?? "")),
+      readdir: vi.fn(() => Promise.resolve([])),
     },
     runner: { run: vi.fn() },
     clock: { now: vi.fn(), sleep: vi.fn() },
@@ -110,6 +111,7 @@ describe("pollOutcomeSignals", () => {
       fs: f.fs,
       repo: "acme/app",
       owner: "junners",
+      keep: expect.any(Function),
     });
   });
 
