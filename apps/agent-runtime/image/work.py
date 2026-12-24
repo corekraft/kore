@@ -82,8 +82,8 @@ class Work:
             if os.path.lexists(self.folder):
                 self.__dict__.update(read_record(self.path(RECORD)))
             self.damage = None
-        except (OSError, ValueError, TypeError, RecursionError) as broken:
-            self.damage = UNREADABLE % broken
+        except (OSError, ValueError, TypeError, RecursionError, MemoryError) as broken:
+            self.damage = UNREADABLE % (str(broken) or type(broken).__name__)
 
     def require_a_record(self):
         if self.damage:
