@@ -68,6 +68,14 @@ class WeightsContractTest {
     }
 
     @Test
+    fun `says in the Idempotency-Key text that keys and versions last only until a restart`() {
+        val header = operation("put", "/weights/{product}")["parameters"].asList()
+            .map { it.asMap() }
+            .single { it["name"] == "Idempotency-Key" }
+        assertThat(header["description"].toString()).contains("keys and versions last only until a restart")
+    }
+
+    @Test
     fun `says in the 204 answer that a repeat of a completed key writes nothing`() {
         val response = operation("put", "/weights/{product}")["responses"].asMap()["204"].asMap()
         assertThat(response["description"].toString()).contains("Idempotency-Key").contains("writes nothing")
