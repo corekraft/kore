@@ -215,4 +215,16 @@ describe("mergeBaseOn reads the spawn-bundle-merge-base flag from the main check
       code: FAILED,
     });
   });
+
+  it("refuses with the fix, instead of throwing, when the main checkout's environments cannot be listed", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
+    vi.mocked(environments).mockRejectedValue(
+      new FlagError("bad environments"),
+    );
+
+    await expect(mergeBaseOn(deps)).resolves.toEqual({
+      error: `The local overlay of the main checkout cannot be read, so the bundle check cannot tell whether spawn-bundle-merge-base is on: bad environments. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
+      code: FAILED,
+    });
+  });
 });

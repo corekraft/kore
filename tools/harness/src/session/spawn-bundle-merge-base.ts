@@ -29,10 +29,10 @@ export async function mergeBaseOn(
   if (main === undefined) {
     return false;
   }
-  if (!(await environments(deps.fs, main)).includes("local")) {
-    return false;
-  }
   try {
+    if (!(await environments(deps.fs, main)).includes("local")) {
+      return false;
+    }
     const overlay = await readOverlay(deps.fs, main, "local");
     return overlay.features[MERGE_BASE_FLAG] === true;
   } catch (error) {
