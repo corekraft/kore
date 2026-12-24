@@ -16,7 +16,7 @@ const deps = {
   runner: { run: vi.fn() },
   env: {},
 };
-const context = { deps } as unknown as CommandContext;
+const context = { deps, options: {} } as unknown as CommandContext;
 
 const ADMITTED: Admitted = {
   requested: {
@@ -63,6 +63,32 @@ afterEach(() => {
 
 const shareOf = vi.fn();
 
+describe("admitAndRecord checks a Reviewer's bundle against the merge base of its head and main", () => {
+  it("runs git merge-base for a principles-review spawn, and HEAD for any other role", async () => {
+    vi.mocked(admit).mockResolvedValue(ADMITTED);
+    answerBundle("");
+    const reviewer = {
+      deps,
+      options: { role: "principles-review" },
+    } as unknown as CommandContext;
+
+    await admitAndRecord(reviewer, shareOf);
+    expect(deps.runner.run).toHaveBeenCalledWith(
+      "git",
+      ["merge-base", "HEAD", "origin/main"],
+      expect.anything(),
+    );
+
+    vi.mocked(deps.runner.run).mockClear();
+    await admitAndRecord(context, shareOf);
+    expect(deps.runner.run).not.toHaveBeenCalledWith(
+      "git",
+      ["merge-base", "HEAD", "origin/main"],
+      expect.anything(),
+    );
+  });
+});
+
 describe("admitAndRecord records the launched ticket only after every admission check passed", () => {
   it("records the writer's ticket for an admitted launch, and hands back the admission", async () => {
     vi.mocked(admit).mockResolvedValue(ADMITTED);
@@ -92,7 +118,9 @@ describe("admitAndRecord checks the bundle before admission, so a stale bundle l
     vi.mocked(admit).mockResolvedValue(ADMITTED);
 
     expect(await admitAndRecord(context, shareOf)).toEqual({
-      error: expect.stringContaining("run `mise run harness-build`"),
+      error: expect.stringContaining(
+        "Report blocked to your lead with `harness bundle build --worktree /repo`",
+      ),
       code: FAILED,
     });
     expect(admit).not.toHaveBeenCalled();
