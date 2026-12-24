@@ -165,6 +165,19 @@ describe("ignoredSendBackLine names a send-back that the filter left out, by cou
     expect(line).not.toContain("diff is empty");
   });
 
+  it("counts a send-back with no account, and still reads a list that is sound", () => {
+    const accountless = { ...comment(body), author: "", type: undefined };
+    expect(
+      ignoredSendBackLine(
+        [accountless, fromUser("hello", "junners")],
+        TRUST,
+        42,
+      ),
+    ).toBe(
+      "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).",
+    );
+  });
+
   it("prints nothing while the filter is off", () => {
     expect(
       ignoredSendBackLine([fromUser(body, "someone")], undefined, 42),
