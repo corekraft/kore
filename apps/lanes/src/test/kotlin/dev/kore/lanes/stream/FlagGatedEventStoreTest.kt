@@ -22,7 +22,8 @@ class FlagGatedEventStoreTest {
     fun `stores and answers as the inner store while the flag lanes-weights is on`() {
         val gate = FlagGatedEventStore(flagOn, InMemoryEventStore())
 
-        assertThat(gate.append(event)?.id).isEqualTo(1L)
-        assertThat(gate.after("alpha", afterId = 0L).map { it.id }).containsExactly(1L)
+        val stored = requireNotNull(gate.append(event))
+
+        assertThat(gate.after("alpha", afterId = 0L).map { it.id }).containsExactly(stored.id)
     }
 }
