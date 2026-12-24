@@ -1,5 +1,6 @@
 import { isAbsolute } from "node:path";
-import { checkDelivery, heavyFolders } from "./guard-role-delivery.js";
+import { checkDelivery } from "./guard-role-delivery.js";
+import { heavyFolders } from "./guard-role-folders.js";
 import { heavyRunTail, joinWords } from "../heavy/index.js";
 import { heavyScanSegments } from "./guard-heavy-form.js";
 import {

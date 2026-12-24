@@ -93,6 +93,46 @@ const FORMS: { command: string; allowed: boolean }[] = [
     command: "source ./x.sh && harness harness heavy-run -- ls",
     allowed: false,
   },
+  { command: "git add . && harness harness heavy-run -- ls", allowed: true },
+  { command: "harness harness heavy-run -- ls ; grep -r x .", allowed: true },
+  { command: "X=1 . tools && harness harness heavy-run -- ls", allowed: false },
+  {
+    command: "if . tools; then harness harness heavy-run -- ls; fi",
+    allowed: false,
+  },
+  {
+    command: "while . tools; do harness harness heavy-run -- ls; done",
+    allowed: false,
+  },
+  {
+    command: "{ . tools; } && harness harness heavy-run -- ls",
+    allowed: false,
+  },
+  { command: "! . tools && harness harness heavy-run -- ls", allowed: false },
+  {
+    command: "builtin . tools && harness harness heavy-run -- ls",
+    allowed: false,
+  },
+  {
+    command: "command . tools && harness harness heavy-run -- ls",
+    allowed: false,
+  },
+  {
+    command: ">/dev/null . tools && harness harness heavy-run -- ls",
+    allowed: false,
+  },
+  {
+    command: "> /dev/null . tools && harness harness heavy-run -- ls",
+    allowed: false,
+  },
+  {
+    command: "bash -c '. tools' && harness harness heavy-run -- ls",
+    allowed: false,
+  },
+  {
+    command: "eval '. tools' && harness harness heavy-run -- ls",
+    allowed: false,
+  },
 ];
 
 beforeEach(() => {
