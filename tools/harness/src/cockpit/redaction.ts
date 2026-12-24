@@ -3,6 +3,11 @@ const REJECTED_PATTERNS = [...TOKEN_FRAGMENTS, "/home/", "/Users/", "~/"];
 const ALLOWED_ADDRESS = /https:\/\/github\.com\/corekraft\/[\w./-]*/g;
 const PATH_START = /(?<![\p{L}\p{Nd}])\/[\w.-]/u;
 
+export function isOtherOwnerLink(url: string): boolean {
+  const github = "https://github.com/";
+  return url.startsWith(github) && !url.startsWith(`${github}corekraft/`);
+}
+
 export function outsideAllowedAddresses(text: string): string {
   return text.replace(ALLOWED_ADDRESS, " ");
 }

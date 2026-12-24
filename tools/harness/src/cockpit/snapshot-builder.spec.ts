@@ -175,3 +175,51 @@ describe("isCockpitSnapshot checks a value against the snapshot contract", () =>
     expect(isCockpitSnapshot(null)).toBe(false);
   });
 });
+
+describe("buildSnapshot and a ticket link of another github.com owner", () => {
+  const OTHER = "https://github.com/invented/tool/issues/";
+  const text = PLAN_TEXT.replaceAll(
+    "https://github.com/corekraft/kore/issues/",
+    OTHER,
+  );
+  const built = (plan: string) => {
+    const said: string[] = [];
+    const snapshot = buildSnapshot(
+      input({
+        plans: [{ service: "demo", planFile: "demo.md", text: plan }],
+        onLeftOut: (line) => said.push(line),
+      }),
+    );
+    return { steps: snapshot.plans[0]!.steps, said };
+  };
+
+  it("keeps the row and its text without the link, and says so", () => {
+    const own = built(PLAN_TEXT).steps;
+
+    const { steps, said } = built(text);
+
+    expect(own[0]!.proofLink).not.toBeNull();
+
+    expect(steps).toEqual(
+      own.map((step) => ({ ...step, link: null, proofLink: null })),
+    );
+    expect(said).toEqual(
+      [
+        ["proofLink", "1001", own[0]!.title],
+        ["link", "1002", own[1]!.title],
+      ].map(
+        ([field, number, title]) =>
+          `The snapshot leaves out ${OTHER}${number}, the ${field} of the step "${title}" in infra/plans/demo.md, because it belongs to another github.com owner. The row shows its text without it. Link a ticket of corekraft to show a link.\n`,
+      ),
+    );
+  });
+
+  it("keeps a link of corekraft and says nothing", () => {
+    const { steps, said } = built(PLAN_TEXT);
+
+    expect(steps[1]!.link).toBe(
+      "https://github.com/corekraft/kore/issues/1002",
+    );
+    expect(said).toEqual([]);
+  });
+});

@@ -4,7 +4,7 @@ import {
   type PlanBlockInput,
   type PlanBlockStep,
 } from "./plan-block.js";
-import { findSecrets } from "./redaction.js";
+import { findSecrets, isOtherOwnerLink } from "./redaction.js";
 import { checkSnapshot } from "./snapshot-check.js";
 import type { MandateRow } from "./mandates.js";
 import { UNDERCURRENT_SERVICE, type UptimeField } from "./uptime-publish.js";
@@ -14,6 +14,7 @@ export interface SnapshotInput {
   plans: PlanBlockInput[];
   uptime?: { environment: string; field: UptimeField } | undefined;
   mandates?: MandateRow[] | undefined;
+  onLeftOut?: ((notice: string) => void) | undefined;
 }
 
 export interface ServiceSnapshot {
@@ -47,7 +48,9 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
     schemaVersion: 1,
     observedAt: input.observedAt,
     generatedAt: input.observedAt,
-    plans: input.plans.map((plan) => withStepAliases(planBlockOf(plan))),
+    plans: input.plans.map((plan) =>
+      withOwnLinks(withStepAliases(planBlockOf(plan)), input.onLeftOut),
+    ),
     services: services.map((name) => ({
       name,
       ideas: [],
@@ -85,6 +88,27 @@ export class SnapshotRefusal extends Error {
 }
 
 const TICKET_NUMBER = /\/(\d+)$/u;
+const LINK_FIELDS = ["link", "proofLink"] as const;
+
+function withOwnLinks(
+  plan: PlanBlock,
+  onLeftOut: SnapshotInput["onLeftOut"],
+): PlanBlock {
+  const steps = plan.steps.map((step) => {
+    const kept = { ...step };
+    for (const field of LINK_FIELDS) {
+      const url = step[field];
+      if (url !== null && isOtherOwnerLink(url)) {
+        kept[field] = null;
+        onLeftOut?.(
+          `The snapshot leaves out ${url}, the ${field} of the step "${step.title}" in ${plan.source.file}, because it belongs to another github.com owner. The row shows its text without it. Link a ticket of corekraft to show a link.\n`,
+        );
+      }
+    }
+    return kept;
+  });
+  return { ...plan, steps };
+}
 
 function withStepAliases(plan: PlanBlock): PlanBlock {
   return {
