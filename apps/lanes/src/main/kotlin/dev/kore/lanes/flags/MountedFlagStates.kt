@@ -70,7 +70,7 @@ class MountedFlagStates(
     private companion object {
         const val SETTING = "lanes.flags.state-file"
         const val PLATFORM_FIX =
-            "Only the activation path of the platform writes the state file of the app. Do not write it by hand on a platform. When Lanes cannot read it, check the `/etc/kore/flags` mount."
+            "The state file of the app is `infra/environments/<env>/flags/lanes.json`. The activation path of the platform writes it, and so does the decider, through a pull request that the judge merges. Do not write it by hand on a platform. Ask the decider to set or correct the flag there. When Lanes cannot read the file, check the `/etc/kore/flags` mount."
         val REREAD_EVERY: Duration = Duration.ofSeconds(30)
         val MAPPER: JsonMapper = JsonMapper.builder().build()
     }

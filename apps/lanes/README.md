@@ -44,7 +44,7 @@ The platform mounts the state of the service's flags at `/etc/kore/flags`, as th
 
 A missing or unreadable file, or a file that is not a JSON object, reads every flag off. A value that is not a JSON boolean reads only its own flag off. Each cause writes one log line that names the file and the fix.
 
-Only the activation path of the platform writes the state file of the app. Do not write it by hand on a platform. When Lanes cannot read it, check the `/etc/kore/flags` mount. On a local run only, write the file at its path yourself ([An app declares its flags and the platform holds their state](../../docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)).
+The state file of the app is `infra/environments/<env>/flags/lanes.json`. The activation path of the platform writes it, and so does the decider, through a pull request that the judge merges. Do not write it by hand on a platform. To set or correct a flag, ask the decider. When Lanes cannot read the file, check the `/etc/kore/flags` mount, which the platform renders from that file. On a local run only, write the file at its path yourself ([An app declares its flags and the platform holds their state](../../docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)).
 
 ## Layout
 
