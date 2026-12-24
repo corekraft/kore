@@ -90,3 +90,29 @@ describe("parsePrComments refuses output it cannot read", () => {
     expect(parsePrComments(JSON.stringify([APP_COMMENT]))).toBeUndefined();
   });
 });
+
+describe("trustedPrComments refuses a list in which any one row fails the shape check", () => {
+  it("refuses a list where one row has no user key, beside a row with an account", () => {
+    const parsed = parsePrComments(
+      JSON.stringify([[USER_COMMENT, { body: "x", created_at: "t" }]]),
+    );
+    expect(parsed).toHaveLength(2);
+    expect(() => trustedPrComments(parsed ?? [], TRUST)).toThrow(
+      /no author field/,
+    );
+  });
+
+  it("refuses a list where one row has an account but no type, beside a sound row", () => {
+    const typeless = {
+      body: "y",
+      created_at: "t",
+      user: { login: "junners" },
+      performed_via_github_app: null,
+    };
+    const parsed = parsePrComments(JSON.stringify([[USER_COMMENT, typeless]]));
+    expect(parsed).toHaveLength(2);
+    expect(() => trustedPrComments(parsed ?? [], TRUST)).toThrow(
+      /no type field/,
+    );
+  });
+});

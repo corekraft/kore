@@ -174,7 +174,7 @@ describe("ignoredSendBackLine names a send-back that the filter left out, by cou
   });
 
   it("gives the filter the whole list, so one comment with no account cannot fail a list that is sound", () => {
-    const accountless = { ...comment(body), author: undefined };
+    const accountless = { ...comment(body), author: "" };
     const kept = fromUser("hello", "junners");
     const comments = [accountless, kept];
     vi.mocked(trustedPrComments).mockReturnValue([kept]);
