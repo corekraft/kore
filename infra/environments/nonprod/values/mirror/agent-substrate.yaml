@@ -23,6 +23,12 @@
     },
     "postgres": {
       "repository": "ghcr.io/corekraft/kore/mirror/substrate-database"
+    },
+    "ateworker-gvisor": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-ateworker-gvisor"
+    },
+    "substrate-setup": {
+      "repository": "ghcr.io/corekraft/kore/mirror/substrate-pools-node"
     }
   }
 }

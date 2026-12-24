@@ -136,7 +136,7 @@ export const unmirroredImages: Record<string, string> = {
   "substrate-envoy-dataplane":
     "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
   "substrate-ateworker-gvisor":
-    "no chart reads a worker image yet, so no overlay can rewrite it; the change that adds the worker pool rewrites it and removes this entry",
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
 };
 
 function manifestText(
@@ -182,8 +182,7 @@ function exemptImages(environment: Environment): Record<string, string> {
   }
   return Object.fromEntries(
     Object.entries(unmirroredImages).filter(
-      ([name]) =>
-        !name.startsWith("substrate-") || name === "substrate-ateworker-gvisor",
+      ([name]) => !name.startsWith("substrate-"),
     ),
   );
 }
