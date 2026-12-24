@@ -1,4 +1,6 @@
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -6,6 +8,7 @@ import stat
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -87,6 +90,15 @@ class InstallClaudeTest(unittest.TestCase):
             self.install()
 
         self.assertEqual([], self.left_behind())
+
+    def test_the_command_exits_with_a_code_that_says_if_a_new_start_can_help(self):
+        for status, code in ((503, 1), (404, 3), (200, 3)):
+            Releases.failure = status
+            home = unittest.mock.patch.dict(os.environ, {"HOME": self.directory.name})
+            with home, contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ended:
+                install_claude.main(self.base)
+
+            self.assertEqual(code, ended.exception.code, status)
 
     def test_a_second_install_downloads_nothing(self):
         self.install()
