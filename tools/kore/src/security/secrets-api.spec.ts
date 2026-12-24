@@ -51,7 +51,12 @@ function dependencies(
   return {
     deps: {
       verifier,
-      store: { write, list: listed },
+      store: {
+        write,
+        list: listed,
+        currentVersion: vi.fn(async () => 3),
+        delete: vi.fn(async () => {}),
+      },
       log,
       flagOn: () => options.flagOn ?? true,
       firstValue,

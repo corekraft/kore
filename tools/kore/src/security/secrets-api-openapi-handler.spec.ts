@@ -173,7 +173,12 @@ function dependencies(storeRejects = false): SecretsDependencies {
   const verifier = { verify: async (token: string) => callers.get(token) };
   return {
     verifier,
-    store: { write, list },
+    store: {
+      write,
+      list,
+      currentVersion: vi.fn(async () => 1),
+      delete: vi.fn(async () => {}),
+    },
     log: vi.fn(),
     flagOn: () => true,
     firstValue: {

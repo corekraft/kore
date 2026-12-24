@@ -31,6 +31,7 @@ export {
   assertNoValueInLogLine,
   handleSecretsRequest,
   type Caller,
+  type SecretDeleteStore,
   type SecretStore,
   type SecretSummary,
   type SecretsDependencies,
