@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
+import org.hamcrest.Matchers.startsWith
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -238,6 +239,7 @@ class AgentSandboxActionsTest {
         val id = held()
 
         terminal(id, "?name=_build").andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.message", startsWith("The query parameter name is not valid. Send a name")))
             .andExpect(jsonPath("$.message", containsString("starts with a letter or a digit")))
         mvc.perform(get(URI.create("/api/v1/agent-sandboxes/$id/terminal"))).andExpect(status().isBadRequest)
 
