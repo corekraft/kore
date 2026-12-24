@@ -235,7 +235,7 @@ class CredentialCheckTest :
                 recorder.posts.isEmpty() shouldBe true
             }
 
-            it("answers only how to fix a post that the stricter text check refuses") {
+            it("answers the place and how to fix a post that the stricter text check refuses") {
                 val token = signed(publisherKey, Claims().toJwt())
                 val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
                 val body = snapshotText {
@@ -247,7 +247,8 @@ class CredentialCheckTest :
                         .postSnapshot("Bearer $token", body)
 
                 result.response.status shouldBe 422
-                result.response.contentAsString shouldBe """{"fix":"$REWORD_ANSWER"}"""
+                result.response.contentAsString shouldBe
+                    """{"pointers":["/services/0/name"],"fix":"$REWORD_ANSWER"}"""
             }
 
             it(
