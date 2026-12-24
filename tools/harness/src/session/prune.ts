@@ -9,6 +9,7 @@ import {
   classifyWorktrees,
   removeMergedWorktree,
   type Removal,
+  type UncheckedVerdict,
   type WorktreeVerdict,
 } from "./close-worktree.js";
 import { describeFailure } from "./describe-failure.js";
@@ -16,10 +17,18 @@ import { FAILED, fail, USAGE_ERROR } from "./output.js";
 import { recordPrunedWorktree } from "./prune-record.js";
 import { parseWorktreeList, type WorktreeEntry } from "./worktree-list.js";
 
-function rerunFor(name: string | undefined): string {
+function pruneCommandFor(name: string | undefined): string {
   return name === undefined
-    ? "harness session prune --apply"
-    : `harness session prune ${name} --apply`;
+    ? "harness session prune"
+    : `harness session prune ${name}`;
+}
+
+function rerunFor(name: string | undefined): string {
+  return `${pruneCommandFor(name)} --apply`;
+}
+
+function isUnchecked(verdict: WorktreeVerdict): verdict is UncheckedVerdict {
+  return verdict.verdict === "unchecked";
 }
 
 function lineFor(entry: WorktreeEntry, verdict: WorktreeVerdict): string {
@@ -52,7 +61,7 @@ async function applyTo(
   main: string,
   rerun: string,
 ): Promise<Removal> {
-  if (verdict.verdict === "kept") {
+  if (verdict.verdict !== "would remove") {
     return { removed: false, reason: verdict.reason };
   }
   if (entry.branch === undefined) {
@@ -156,6 +165,52 @@ async function applyAndPrint(
   return 0;
 }
 
+interface Listing {
+  json: boolean;
+  apply: boolean;
+  operand: string | undefined;
+  main: string;
+  entries: readonly WorktreeEntry[];
+}
+
+async function classifyAndPrint(
+  deps: CliDeps,
+  { json, apply, operand, main, entries }: Listing,
+): Promise<number> {
+  const verdicts = await classifyWorktrees(
+    deps.runner,
+    entries,
+    main,
+    terminalsFor(deps),
+    nodeLinks,
+  );
+  const blocked = verdicts.find(isUnchecked);
+  if (blocked !== undefined) {
+    return fail(
+      deps,
+      json,
+      FAILED,
+      `No worktree could be checked for a live hc terminal, so nothing was pruned. ${blocked.reason} Then rerun \`${pruneCommandFor(operand)}\`.`,
+    );
+  }
+  const where = { main, rerun: rerunFor(operand) };
+  if (json) {
+    const rows = apply ? await applyEach(deps, entries, verdicts, where) : [];
+    const worktrees = entries.flatMap((entry, index) => {
+      const verdict = verdicts[index];
+      return verdict === undefined ? [] : [jsonWorktree(entry, verdict)];
+    });
+    const removals = rows
+      .filter((row) => row.verdict.verdict === "would remove")
+      .map(jsonRemoval);
+    deps.stdout(`${JSON.stringify({ apply, worktrees, removals })}\n`);
+    return 0;
+  }
+  return apply
+    ? applyAndPrint(deps, entries, verdicts, where)
+    : listAndPrint(deps, entries, verdicts);
+}
+
 export async function prune({
   json,
   options,
@@ -200,27 +255,5 @@ export async function prune({
       `No worktree named ${operand} under ${main}/.claude/worktrees, so nothing was pruned. Name a worktree folder that harness session prune lists, or run it with no name.`,
     );
   }
-  const verdicts = await classifyWorktrees(
-    deps.runner,
-    entries,
-    main,
-    terminalsFor(deps),
-    nodeLinks,
-  );
-  const where = { main, rerun: rerunFor(operand) };
-  if (json) {
-    const rows = apply ? await applyEach(deps, entries, verdicts, where) : [];
-    const worktrees = entries.flatMap((entry, index) => {
-      const verdict = verdicts[index];
-      return verdict === undefined ? [] : [jsonWorktree(entry, verdict)];
-    });
-    const removals = rows
-      .filter((row) => row.verdict.verdict === "would remove")
-      .map(jsonRemoval);
-    deps.stdout(`${JSON.stringify({ apply, worktrees, removals })}\n`);
-    return 0;
-  }
-  return apply
-    ? applyAndPrint(deps, entries, verdicts, where)
-    : listAndPrint(deps, entries, verdicts);
+  return classifyAndPrint(deps, { json, apply, operand, main, entries });
 }
