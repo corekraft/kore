@@ -95,7 +95,8 @@ check each file of a result before it uses it.
 The work of a ticket ends only when Claude Code creates the empty file
 `~/ticket/done`, as the sentence asks. The turn state of `hc` does not end the
 work. A turn also ends when Claude Code waits for an answer of the owner. The
-relay takes the result of a ticket only one time.
+relay builds the result of a ticket one time. Each later `GET` gives the same
+result.
 
 ## Consequences
 
