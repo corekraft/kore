@@ -37,10 +37,12 @@ fun digestOfTree(root: File): String =
             .toByteArray(),
     )
 
-fun hasLicenceFile(root: File, module: String): Boolean {
+fun hasLicenceFile(root: File, module: String, linked: Set<String>): Boolean {
     val own = root.resolve(module)
+    val below = own.walkTopDown()
+        .onEnter { it == own || it.relativeTo(root).invariantSeparatorsPath !in linked }
     val above = generateSequence(own) { it.parentFile }.takeWhile { it != root }
-    return (own.walkTopDown() + above.flatMap { it.listFiles().orEmpty().asSequence() })
+    return (below + above.flatMap { it.listFiles().orEmpty().asSequence() })
         .any { it.isFile && Regex("(?i)licen[cs]e|copying").containsMatchIn(it.name) }
 }
 
@@ -89,10 +91,14 @@ tasks.register("checkKubectlAteLicences") {
             "$linkedProgram names no linked module. Run fetchKubectlAte, or change checkKubectlAteLicences " +
                 "in kubectl-ate-licences.gradle.kts to read the module list of this program."
         }
-        val missing = linked.filterNot { hasLicenceFile(licenceDirectory.resolve("_LICENSES"), it) }
+        val modules = linked.toSet()
+        val missing = linked.filterNot { hasLicenceFile(licenceDirectory.resolve("_LICENSES"), it, modules) }
         check(missing.isEmpty()) {
             "kubectl-ate links modules with no licence file in the image: ${missing.joinToString(", ")}. " +
-                "Set kubectlAteCommit in kubectl-ate-licences.gradle.kts to the commit of the pinned release."
+                "Set kubectlAteCommit in kubectl-ate-licences.gradle.kts to the commit of the pinned release. " +
+                "If it already matches infra/charts/platform-substrate/upstream.json, add a pinned licence " +
+                "file for the named module to the licence directory at _LICENSES/<module path>/LICENSE, " +
+                "with source and SHA-256, as for Go."
         }
         check(kubectlAteGoVersion in program) {
             "kubectl-ate is not built with $kubectlAteGoVersion, so the image would hold the wrong Go licence. " +
