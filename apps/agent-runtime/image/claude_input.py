@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 
@@ -27,6 +28,10 @@ class NotStarted(Exception):
 
 class HcFailed(Exception):
     pass
+
+
+def work_folder():
+    return os.path.realpath(os.path.expanduser("~/work"))
 
 
 def ensure_waiting(run=subprocess.run):
@@ -76,8 +81,8 @@ def terminal(run):
         found = None
     if not isinstance(found, dict):
         raise HcFailed("hc get %s --json answered no JSON object" % TERMINAL)
-    if not isinstance(found.get("status") or {}, dict) or type(found.get("turn") or 0) is not int:
-        raise HcFailed("hc get %s --json answered a status or a turn of an unknown kind" % TERMINAL)
+    if not all(isinstance(found.get(part) or {}, dict) for part in ("status", "foreground")) or type(found.get("turn") or 0) is not int:
+        raise HcFailed("hc get %s --json answered a status, a foreground program or a turn of an unknown kind" % TERMINAL)
     return found
 
 
@@ -89,6 +94,11 @@ def refuse_unless_waiting(found, run):
         raise NotWaiting(
             "No Claude Code waits for input in terminal main. The owner signs in to Claude Code there, answers "
             "each dialog and leaves it open. Then call again."
+        )
+    if (found.get("foreground") or {}).get("cwd") != work_folder():
+        raise NotWaiting(
+            "Claude Code in terminal main did not start in the folder ~/work. The owner ends it, types cd ~/work and "
+            "claude, and leaves it open. Then call again."
         )
     if not shows_an_empty_input_line(hc(run, HC_SECONDS, "read", TERMINAL, "--lines", "0")):
         raise NotWaiting(

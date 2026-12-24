@@ -168,13 +168,19 @@ class Relay(BaseHTTPRequestHandler):
 
     def ensure(self, name):
         quiet = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": HC_SECONDS}
-        start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, "--", "bash"]
         try:
             if subprocess.run([self.hc, "get", name], **quiet).returncode == 0:
                 return None
+            folder = []
+            if name == claude_input.TERMINAL:
+                folder = ["--cwd", claude_input.work_folder()]
+                os.makedirs(folder[1], exist_ok=True)
+            start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, *folder, "--", "bash"]
             ran = subprocess.run(start, **quiet)
         except subprocess.TimeoutExpired:
             return "no answer in %s seconds" % HC_SECONDS
+        except OSError as failed:
+            return str(failed)
         return None if ran.returncode == 0 else ran.stderr.decode(errors="replace").strip()[-300:]
 
     def attach(self, name, rows, cols):
