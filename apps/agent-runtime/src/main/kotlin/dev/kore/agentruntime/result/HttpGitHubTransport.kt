@@ -1,0 +1,121 @@
+package dev.kore.agentruntime.result
+
+import java.io.IOException
+import java.net.ConnectException
+import java.net.InetAddress
+import java.net.URI
+import java.net.UnknownHostException
+import java.net.http.HttpClient
+import java.net.http.HttpConnectTimeoutException
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import javax.net.ssl.SSLHandshakeException
+
+class GitHubUnreachable(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
+
+class GitHubResponse(
+    val status: Int,
+    val body: ByteArray,
+    val failure: IOException? = null,
+)
+
+fun interface GitHubTransport {
+    fun send(
+        method: String,
+        path: String,
+        body: ByteArray?,
+    ): GitHubResponse
+}
+
+class HttpGitHubTransport(
+    private val origin: URI,
+    private val hosts: GitHubHosts = GitHubHosts.PUBLIC,
+    private val bearer: () -> String? = { null },
+) : GitHubTransport {
+    private val client =
+        HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(CONNECT_TIMEOUT).build()
+
+    override fun send(
+        method: String,
+        path: String,
+        body: ByteArray?,
+    ): GitHubResponse {
+        require(origin == hosts.api || origin == hosts.source) {
+            "The service does not call $origin, so it sent nothing. " +
+                "Call ${hosts.api} or ${hosts.source}, the GitHub hosts that github-hosts.txt lists."
+        }
+        require(path.startsWith("/")) { "Start the path of a GitHub call with a slash, so that it stays on $origin." }
+        val content =
+            body?.let { HttpRequest.BodyPublishers.ofByteArray(it) } ?: HttpRequest.BodyPublishers.noBody()
+        val request =
+            HttpRequest
+                .newBuilder(URI.create("$origin$path"))
+                .timeout(TIMEOUT)
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28")
+                .method(method, content)
+        bearer()?.let { request.header("Authorization", "Bearer $it") }
+        return try {
+            val answer = client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray())
+            GitHubResponse(answer.statusCode(), answer.body())
+        } catch (failure: ConnectException) {
+            throw unreachable(failure)
+        } catch (failure: HttpConnectTimeoutException) {
+            throw unreachable(failure)
+        } catch (failure: SSLHandshakeException) {
+            throw handshakeFailed(failure)
+        } catch (failure: IOException) {
+            GitHubResponse(NO_ANSWER, ByteArray(0), failure)
+        }
+    }
+
+    private fun unreachable(failure: IOException): GitHubUnreachable {
+        if (address() == null) {
+            return GitHubUnreachable(
+                "The service finds no address for ${origin.host}, so it sent nothing. Ask the owner of " +
+                    "agent-runtime to check the DNS of the pod and the DNS rule of its network policy. " +
+                    "Then send the call again.",
+                failure,
+            )
+        }
+        return GitHubUnreachable(
+            "The service cannot connect to ${target()}. A possible cause is the network policy: egressAllow in " +
+                "apps/agent-runtime/charts/workload/values.yaml must allow this port for the GitHub IPv4 ranges " +
+                "$RANGES and no other range. Report that address to the owner of agent-runtime, " +
+                "then send the call again.",
+            failure,
+        )
+    }
+
+    private fun handshakeFailed(failure: IOException) =
+        GitHubUnreachable(
+            "The TLS handshake with ${target()} failed, so the service sent nothing. Ask the owner of " +
+                "agent-runtime to read the cause of this error, then to check the certificate at that address " +
+                "and the trust store of the image. Then send the call again.",
+            failure,
+        )
+
+    private fun target(): String {
+        val port = if (origin.port < 0) TLS_PORT else origin.port
+        return "${origin.host} port $port at ${address() ?: "an unknown address"}"
+    }
+
+    private fun address(): String? =
+        try {
+            InetAddress.getAllByName(origin.host).joinToString(" and ") { it.hostAddress }
+        } catch (_: UnknownHostException) {
+            null
+        }
+
+    private companion object {
+        const val NO_ANSWER = 0
+        const val TLS_PORT = 443
+        const val RANGES = "140.82.112.0/20, 192.30.252.0/22, 185.199.108.0/22 and 143.55.64.0/20"
+        val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(10)
+        val TIMEOUT: Duration = Duration.ofSeconds(60)
+    }
+}

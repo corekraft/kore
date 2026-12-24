@@ -64,9 +64,8 @@ An update has these effects:
 - The count against the limits of the node is in memory. The new pod does not
   count the actors that started before the update.
 
-The service has no terminal route at this time. When it has one, an update
-closes each open terminal. Then do not update the service while a person is in a
-sign-in terminal.
+An update closes each open terminal. Do not update the service while a person is
+in a sign-in terminal.
 
 The exception ends when two instances can share the records. In each case it
 ends before the second lane moves to an agent sandbox, and before prod.

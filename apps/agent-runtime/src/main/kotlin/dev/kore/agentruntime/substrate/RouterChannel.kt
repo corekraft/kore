@@ -3,6 +3,7 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.BufferedInputStream
 import java.io.IOException
@@ -32,6 +33,11 @@ private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private const val WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
+private const val STARTED_ACTOR = "of this start"
+private const val READ_THE_ROUTER_LOG = "Read the log of atenet-router."
+
+private class Limit(val seconds: Long, val setting: String, val starts: Boolean = false)
+
 private fun acceptOf(key: String): String =
     Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + WEBSOCKET_GUID).toByteArray()))
 
@@ -47,8 +53,8 @@ private class RoutedTerminal(
     private val closed = AtomicBoolean()
 
     override fun close() {
-        socket.close()
         if (closed.compareAndSet(false, true)) release()
+        socket.close()
     }
 }
 
@@ -60,7 +66,15 @@ class RouterChannel(
     private val json = JsonMapper.builder().build()
     private val sessions = AtomicInteger()
 
-    override fun run(actor: String, command: String): CommandResult {
+    private val usual = Limit(settings.timeoutSeconds, "agent-runtime.substrate.timeout-seconds")
+    private val installing =
+        Limit(settings.installTimeoutSeconds, "agent-runtime.substrate.install-timeout-seconds", starts = true)
+
+    override fun run(actor: String, command: String): CommandResult = send(actor, command, usual)
+
+    override fun install(actor: String, command: String): CommandResult = send(actor, command, installing)
+
+    private fun send(actor: String, command: String, limit: Limit): CommandResult {
         val body = json.writeValueAsBytes(mapOf("command" to command))
         if (body.size > BODY_LIMIT) {
             throw SandboxActionUnavailable("blocked: the command is over $BODY_LIMIT bytes; send a shorter command")
@@ -70,17 +84,20 @@ class RouterChannel(
             "Content-Length: ${body.size}",
             "Connection: close",
         )
-        return reach(actor, command = true) { socket ->
+        val shown = if (limit.starts) STARTED_ACTOR else actor
+        val runs = !limit.starts
+        return reach(shown, command = runs, limit) { socket ->
             socket.use {
-                val answer = ask(it, "POST /commands", actor, headers, body)
-                if ("transfer-encoding" in answer.headers) throw refused(actor, answer.status, "a chunked answer.")
+                val answer = ask(it, "POST /commands", actor, headers, body, limit)
+                val chunked = "transfer-encoding" in answer.headers
+                if (chunked) throw refused(shown, answer.status, "a chunked answer.", runs)
                 val length = answer.headers["content-length"]?.toIntOrNull() ?: (ANSWER_LIMIT + 1)
                 val bytes = answer.rest.readNBytes(minOf(length, ANSWER_LIMIT + 1))
-                if (bytes.size > ANSWER_LIMIT) throw tooLong(actor)
-                val text = bytes.decodeToString()
-                if (answer.status != 200) throw refused(actor, answer.status, text)
+                if (bytes.size > ANSWER_LIMIT) throw tooLong(shown)
+                val text = bytes.decodeToString().replace(actor, shown)
+                if (answer.status != 200) throw refused(shown, answer.status, text, runs)
                 val result = json.readTree(text)
-                if (!result.path("exitCode").isInt) throw refused(actor, answer.status, "no exit code: $text")
+                if (!result.path("exitCode").isInt) throw refused(shown, answer.status, "no exit code: $text", runs)
                 CommandResult(
                     result.path("stdout").asString(""),
                     result.path("stderr").asString(""),
@@ -110,9 +127,7 @@ class RouterChannel(
         )
         if (sessions.incrementAndGet() > settings.terminalSessions) {
             sessions.decrementAndGet()
-            throw SandboxActionUnavailable(
-                "blocked: this service has ${settings.terminalSessions} terminals open. Close one, then send again.",
-            )
+            throw TerminalsFull(settings.terminalSessions)
         }
         return try {
             openTerminal(actor, name, key, rows, cols, headers)
@@ -154,7 +169,7 @@ class RouterChannel(
         }
     }
 
-    private fun <T> reach(actor: String, command: Boolean, call: (Socket) -> T): T {
+    private fun <T> reach(actor: String, command: Boolean, limit: Limit = usual, call: (Socket) -> T): T {
         val held = AtomicReference<Socket>()
         val exchange = FutureTask {
             val socket = open()
@@ -166,13 +181,12 @@ class RouterChannel(
         }
         Thread.ofVirtual().start(exchange)
         return try {
-            exchange.get(settings.timeoutSeconds, TimeUnit.SECONDS)
+            exchange.get(limit.seconds, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
             val socket = giveUp(held)
             throw SubstrateFailed(
                 "The exchange with atenet-router for the actor $actor did not end in " +
-                    "${settings.timeoutSeconds} seconds. Read the log of atenet-router, or raise " +
-                    "agent-runtime.substrate.timeout-seconds.",
+                    "${limit.seconds} seconds. Read the log of atenet-router, or raise ${limit.setting}.",
                 mayHaveRun = command && socket != null,
             )
         } catch (failure: ExecutionException) {
@@ -221,8 +235,9 @@ class RouterChannel(
         actor: String,
         headers: List<String>,
         body: ByteArray = ByteArray(0),
+        limit: Limit = usual,
     ): Answer {
-        socket.soTimeout = (settings.timeoutSeconds * 1000).toInt()
+        socket.soTimeout = (limit.seconds * 1000).toInt()
         val head = listOf("$line HTTP/1.1", "Host: $host", "ate-target-actor: ${settings.atespace}/$actor") + headers
         val out = socket.getOutputStream()
         out.write(head.joinToString("\r\n", postfix = "\r\n\r\n").toByteArray() + body)
@@ -246,8 +261,10 @@ class RouterChannel(
     }
 
     private fun tooLong(actor: String) = SubstrateFailed(
-        "The answer of the actor $actor is over $ANSWER_LIMIT bytes. Reduce the output of the command.",
-        mayHaveRun = true,
+        "The answer of the actor $actor is over $ANSWER_LIMIT bytes. " +
+            if (actor == STARTED_ACTOR) READ_THE_ROUTER_LOG else "Reduce the output of the command.",
+        retry = actor != STARTED_ACTOR,
+        mayHaveRun = actor != STARTED_ACTOR,
     )
 
     private fun reason(answer: Answer): String {
@@ -255,10 +272,18 @@ class RouterChannel(
         return answer.rest.readNBytes(minOf(length.coerceAtLeast(0), DETAIL_LIMIT)).decodeToString()
     }
 
-    private fun refused(actor: String, status: Int, detail: String, command: Boolean = true) = SubstrateFailed(
-        "atenet-router answered $status for the actor $actor: ${detail.take(DETAIL_LIMIT)} " +
-            "Run kubectl-ate get actor $actor -a ${settings.atespace} and read the log of atenet-router.",
-        retry = command || status >= 500 || status == 408 || status == 429,
-        mayHaveRun = command,
-    )
+    private fun refused(actor: String, status: Int, detail: String, command: Boolean = true): SubstrateFailed {
+        val answered = "atenet-router answered $status for the actor $actor"
+        val next = if (actor == STARTED_ACTOR) {
+            READ_THE_ROUTER_LOG
+        } else {
+            "Run kubectl-ate get actor $actor -a ${settings.atespace} and read the log of atenet-router."
+        }
+        return SubstrateFailed(
+            "$answered: ${detail.take(DETAIL_LIMIT)} $next",
+            retry = command || status >= 500 || status == 408 || status == 429,
+            mayHaveRun = command,
+            withoutOutput = "$answered. $next",
+        )
+    }
 }
