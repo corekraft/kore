@@ -9,6 +9,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 private class AttachingCluster(private val pods: FakeSandboxCluster = FakeSandboxCluster()) :
@@ -17,6 +18,9 @@ private class AttachingCluster(private val pods: FakeSandboxCluster = FakeSandbo
     var closed = false
     var usedAt: Instant? = null
     var forgets = false
+    var broken: ActorFault? = null
+
+    override fun fault(id: String) = broken
 
     override fun suspend(id: String) = Unit
 
@@ -93,6 +97,17 @@ class SandboxTerminalTest {
 
         assertThrows(SandboxMarked::class.java) { open(id) }
 
+        assertEquals(emptyList<String>(), cluster.attached)
+    }
+
+    @Test
+    fun `a marked agent sandbox that does not run opens no terminal, and says what to do`() {
+        val id = started(signIn = true)
+        cluster.broken = ActorFault.SUSPENDED
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { open(id) }
+
+        assertTrue(refused.message.orEmpty().endsWith("then start a new one with a new key."), refused.message)
         assertEquals(emptyList<String>(), cluster.attached)
     }
 
