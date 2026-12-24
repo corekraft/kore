@@ -78,6 +78,32 @@ export function commentFilterOf(trust: AuthorTrust | undefined): CommentFilter {
   };
 }
 
+export async function markerCommentFilter(
+  context: CommandContext,
+): Promise<CommentFilter | string> {
+  const root = await context.deps.root().catch((error: unknown) => error);
+  if (typeof root !== "string") {
+    const reason = root instanceof Error ? root.message : String(root);
+    return `The repo root cannot be found (${reason}), so the marker-known-authors flag cannot be read. Run the harness from inside the repository, or set CLAUDE_PROJECT_DIR to its root, then rerun.`;
+  }
+  const on = await markerAuthorsOn(context.deps.fs, root).catch(
+    (error: unknown) => {
+      if (error instanceof FlagError) {
+        return error;
+      }
+      throw error;
+    },
+  );
+  if (on instanceof FlagError) {
+    return `The local overlay cannot be read, so the marker-known-authors flag cannot be read. ${on.message}`;
+  }
+  const trust = await markerTrustOf(context, on === true);
+  if ("error" in trust) {
+    return trust.error;
+  }
+  return commentFilterOf(trust.value);
+}
+
 export async function pollOutcomeSignals(
   context: CommandContext,
   ledger: Ledger,
@@ -88,33 +114,11 @@ export async function pollOutcomeSignals(
   if (typeof owner !== "string") {
     return { ok: false as const, message: owner.error, field: "config" };
   }
+  const keep = await markerCommentFilter(context);
+  if (typeof keep === "string") {
+    return { ok: false as const, message: keep, field: "config" };
+  }
   const { runner, clock, fs } = context.deps;
-  const root = await context.deps.root().catch((error: unknown) => error);
-  if (typeof root !== "string") {
-    const reason = root instanceof Error ? root.message : String(root);
-    return {
-      ok: false as const,
-      message: `The repo root cannot be found (${reason}), so the marker-known-authors flag cannot be read. Run the harness from inside the repository, or set CLAUDE_PROJECT_DIR to its root, then rerun.`,
-      field: "config",
-    };
-  }
-  const on = await markerAuthorsOn(fs, root).catch((error: unknown) => {
-    if (error instanceof FlagError) {
-      return error;
-    }
-    throw error;
-  });
-  if (on instanceof FlagError) {
-    return {
-      ok: false as const,
-      message: `The local overlay cannot be read, so the marker-known-authors flag cannot be read. ${on.message}`,
-      field: "config",
-    };
-  }
-  const trust = await markerTrustOf(context, on === true);
-  if ("error" in trust) {
-    return { ok: false as const, message: trust.error, field: "config" };
-  }
   const since = context.options["since"];
   const polled = await pollSignals({
     ledger,
@@ -123,7 +127,7 @@ export async function pollOutcomeSignals(
     fs,
     repo,
     owner,
-    keep: commentFilterOf(trust.value),
+    keep,
     ...(typeof since === "string" ? { since } : {}),
     ...(budget === undefined ? {} : { budget }),
   });

@@ -31,7 +31,10 @@ vi.mock("../ledger/index.js", () => ({
 }));
 vi.mock("../decision/index.js", () => ({ decisionSupersedesOn: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({
+  ownerLogin: vi.fn(),
+  markerCommentFilter: vi.fn(async () => (rows: unknown[]) => rows),
+}));
 vi.mock("./decision-default-reads.js", () => ({ repoOf: vi.fn() }));
 
 const RUNNER = { run: vi.fn() };
