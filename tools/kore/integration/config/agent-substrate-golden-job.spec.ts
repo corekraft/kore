@@ -218,7 +218,7 @@ async function run(mode: string, fail?: (url: URL) => boolean) {
         `https://10.43.0.1/api/v1/namespaces/${setup}/configmaps/${ledger}`,
       );
       if (init.method === "PUT") {
-        written.push(JSON.parse(String(init.body)));
+        written.push(JSON.parse(init.body as string));
       }
       return new Response(JSON.stringify({ metadata: { name: ledger } }));
     },
