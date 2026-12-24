@@ -17,13 +17,13 @@ function shapeError(comments: readonly AuthoredBody[]): string | undefined {
   if (comments.length === 0) {
     return undefined;
   }
-  if (comments.every((c) => c.author === undefined)) {
+  if (comments.some((c) => c.author === undefined)) {
     return "the comments carry no author field";
   }
   const withAccount = comments.filter((c) => c.author);
   if (
     withAccount.length > 0 &&
-    withAccount.every((c) => c.type === undefined)
+    withAccount.some((c) => c.type === undefined)
   ) {
     return "the comments carry no type field";
   }
