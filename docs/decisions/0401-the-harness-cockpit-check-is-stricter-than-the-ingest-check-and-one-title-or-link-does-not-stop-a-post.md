@@ -29,8 +29,10 @@ data for every lane and every plan.
   itself still stops the post.
 - **The harness leaves a step link of another github.com owner out.** The step
   keeps its text. The command names the step and the field, and never prints the
-  link. A link that holds a token stops the snapshot, and the command names only
-  its field.
+  link. One link stops the snapshot: a link that holds a token of a form that
+  the check knows (`holdsTokenFragment` in `redaction.ts`). The command then
+  names only its field. The harness leaves each other link of another
+  github.com owner out.
 - **The harness check is stricter than the ingest check.**
 
 ## Reason

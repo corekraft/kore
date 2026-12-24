@@ -231,7 +231,7 @@ describe("buildSnapshot and a ticket link of another github.com owner", () => {
     }
   });
 
-  it("leaves a link with a token in place, and the check names only its field", () => {
+  it("leaves a link with a token of a known form in place, and names only its field", () => {
     const token = ["gh", "p_", "0".repeat(16)].join("");
     const plan = text.replace(
       `${OTHER}1002`,
