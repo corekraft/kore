@@ -515,7 +515,7 @@ description = "Run the integration tier of tools/kore alone: the integration mer
 run = "npm --prefix tools/kore run test:integration"
 
 [tasks.test-integration-scanner-options]
-description = "Run the scanner spec alone: the pinned TruffleHog runs each secret scan's options on a scratch folder, a scratch repository and the publish text, and a local listener records that no scan connects out. The npm script sets KORE_CHECK_SCANNER_OPTIONS=1, so a missing scanner fails. Runs in the scan job of check.yml after npm ci"
+description = "Run the scanner spec alone: the pinned TruffleHog runs each secret scan's options on a scratch folder, a scratch repository and the publish text, and a local listener records that no scan sends a verification request to the control detector's endpoint. The npm script sets KORE_CHECK_SCANNER_OPTIONS=1, so a missing scanner fails. Runs in the scan job of check.yml after npm ci"
 run = "npm --prefix tools/kore run test:scanner-options"
 
 [tasks.test-integration-harness]
