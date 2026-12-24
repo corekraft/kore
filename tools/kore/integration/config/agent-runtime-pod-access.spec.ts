@@ -14,7 +14,10 @@ import {
   withService,
   type Manifest,
 } from "./agent-runtime-component-support.js";
-import { substrateRouterPort } from "./agent-substrate-upstream-render-support.js";
+import {
+  substrateApiDialPort,
+  substrateRouterServicePort,
+} from "./agent-substrate-upstream-render-support.js";
 
 interface Pod {
   serviceAccountName: string;
@@ -98,9 +101,9 @@ test("with agent substrate on, the service gets each setting of the Substrate ad
     AGENTRUNTIME_SUBSTRATE_RECORDS: "/var/lib/agent-runtime/records",
     AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS: "270",
     AGENTRUNTIME_SUBSTRATE_KUBECONFIG: `${directory}/kubeconfig`,
-    AGENTRUNTIME_SUBSTRATE_ENDPOINT: "api.ate-system.svc:443",
+    AGENTRUNTIME_SUBSTRATE_ENDPOINT: `api.ate-system.svc:${await substrateApiDialPort()}`,
     AGENTRUNTIME_SUBSTRATE_TOKENFILE: `${directory}/token`,
-    AGENTRUNTIME_SUBSTRATE_ROUTER: `atenet-router.ate-system.svc:${await substrateRouterPort()}`,
+    AGENTRUNTIME_SUBSTRATE_ROUTER: `atenet-router.ate-system.svc:${await substrateRouterServicePort()}`,
     AGENTRUNTIME_SUBSTRATE_ROUTERCREDENTIALS: `${directory}/router-credentials.pem`,
     AGENTRUNTIME_SUBSTRATE_ROUTERCA: `${directory}/router-ca.pem`,
     AGENTRUNTIME_SUBSTRATE_TEMPLATEFILE: `${directory}/actor-template.json`,

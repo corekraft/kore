@@ -54,7 +54,7 @@ spec:
             - name: AGENTRUNTIME_SUBSTRATE_TOKENFILE
               value: /var/run/secrets/agent-runtime-substrate/token
             - name: AGENTRUNTIME_SUBSTRATE_ROUTER
-              value: atenet-router.ate-system.svc:8443
+              value: atenet-router.ate-system.svc:443
             - name: AGENTRUNTIME_SUBSTRATE_ROUTERCREDENTIALS
               value: /var/run/secrets/agent-runtime-substrate/router-credentials.pem
             - name: AGENTRUNTIME_SUBSTRATE_ROUTERCA
