@@ -31,10 +31,13 @@ class WeightBoard(
                 stored.version == version
             return if (sameCall) SetWeightOutcome.Repeated else SetWeightOutcome.KeyReused
         }
-        val current = entries.count { it.product == product }.toLong()
+        val current = entries.count { it.product == product && it.changed }.toLong()
         if (version != current) return SetWeightOutcome.StaleVersion(current)
-        val last = entries.lastOrNull { it.product == product }
-        if (last != null && last.weight == weight && last.reason == reason) return SetWeightOutcome.Unchanged
+        val last = entries.lastOrNull { it.product == product && it.changed }
+        if (last != null && last.weight == weight && last.reason == reason) {
+            store.append(WeightEntry(product, weight, reason, key, version, changed = false))
+            return SetWeightOutcome.Unchanged
+        }
         store.append(WeightEntry(product, weight, reason, key, version))
         return SetWeightOutcome.Written
     }
