@@ -70,7 +70,7 @@ class ImageTest(unittest.TestCase):
         )
         self.assertRegex(self.text, r"(?m)^ARG DEBIAN_SNAPSHOT=\d{8}T\d{6}Z$")
 
-    def test_turns_no_check_of_apt_off_and_names_no_version_of_a_package(self):
+    def test_turns_no_signature_or_transport_check_of_apt_off_and_names_no_version_of_a_package(self):
         for off in ("trusted=", "allow-unauthenticated", "Allow-Insecure", "Check-Valid-Until", "Verify-Peer", "Verify-Host", "http://"):
             self.assertNotIn(off, self.text)
         [install] = [command for command in self.apt_calls() if " install " in command]
