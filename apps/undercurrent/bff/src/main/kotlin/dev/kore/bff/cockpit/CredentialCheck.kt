@@ -140,14 +140,15 @@ class CockpitIngestController(
     }
 
     private fun answerOf(result: IngestResult): ResponseEntity<String> {
-        val fix = (result as? IngestResult.Redacted)?.fix
+        val refused = result as? IngestResult.Redacted
         val answer = ResponseEntity.status(result.httpStatus)
-        return if (fix == null) {
+        return if (refused?.fix == null) {
             answer.body((result as? IngestResult.Unavailable)?.reason)
         } else {
+            val body = mapOf("pointers" to refused.pointers, "fix" to refused.fix)
             answer
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(MAPPER.writeValueAsString(mapOf("fix" to fix)))
+                .body(MAPPER.writeValueAsString(body))
         }
     }
 }
