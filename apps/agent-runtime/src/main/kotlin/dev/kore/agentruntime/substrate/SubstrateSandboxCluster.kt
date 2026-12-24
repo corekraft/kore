@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.Refusal
+import dev.kore.agentruntime.grpcCodeOf
 import dev.kore.agentruntime.sandbox.ActorFault
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
@@ -58,8 +60,6 @@ private const val DETAIL_LIMIT = 300
 private const val INSTALL = "/usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
 private const val INSTALL_DETAIL_LIMIT = 600
 private const val ACTOR_PREFIX = "sandbox-"
-private const val FAILED_ERROR = 4101
-private const val INSTALLER_ERROR = 4102
 private const val INSTALLER_REFUSES_FOR_NOW = 1
 private const val NO_INSTALLER_FILE = 2
 private const val INSTALLER_REFUSES_FOR_GOOD = 3
@@ -79,7 +79,7 @@ private const val SUSPENDING = "ACTOR_STATE_SUSPENDING"
 private const val SUSPENDED = "ACTOR_STATE_SUSPENDED"
 private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgument", "FailedPrecondition", "NotFound")
 
-open class SubstrateSandboxCluster(
+class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
     private val records: SandboxRecordFiles,
@@ -202,16 +202,18 @@ open class SubstrateSandboxCluster(
     }
 
     private fun hiddenInstallerReason(exit: Int): String {
-        val hidden = "Its output is not shown for a marked agent sandbox (error $INSTALLER_ERROR)."
+        val hidden = "Its output is not shown for a marked agent sandbox."
         return when (exit) {
             in IMAGE_EXITS ->
-                "The installer could not run (exit code $exit). Check that the image of the actor template " +
-                    "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3. $hidden"
+                "The name is ${Refusal.INSTALLER_CANNOT_RUN.word}. The installer could not run (exit code $exit). " +
+                    "Check that the image of the actor template ${settings.template} holds " +
+                    "/usr/local/lib/kore/install_claude.py and python3. $hidden"
             INSTALLER_REFUSES_FOR_GOOD ->
-                "The installer refused (exit code $exit). $hidden Ask the owner of agent-runtime."
+                "The name is ${Refusal.INSTALLER_REFUSED.word}. The installer refused (exit code $exit). " +
+                    "$hidden Ask the owner of agent-runtime."
             else ->
-                "The installer ended with exit code $exit. $hidden Try again. If the same exit code comes back, " +
-                    "ask the owner of agent-runtime."
+                "The name is ${Refusal.INSTALLER_FAILED.word}. The installer ended with exit code $exit. $hidden " +
+                    "Try again. If the same exit code comes back, ask the owner of agent-runtime."
         }
     }
 
@@ -394,8 +396,8 @@ open class SubstrateSandboxCluster(
         val retry = LASTING.none { "code = $it" in answer.stderr }
         if (hidesOutputOfActor(name)) {
             return SubstrateFailed(
-                "Substrate did not $action. Its output is not shown for a marked agent sandbox " +
-                    "(error $FAILED_ERROR). $next",
+                "Substrate did not $action. The name is ${Refusal.SUBSTRATE_CALL_FAILED.word}, and the gRPC code is " +
+                    "${grpcCodeOf(answer.stderr)}. Its output is not shown for a marked agent sandbox. $next",
                 retry,
             )
         }
@@ -408,13 +410,11 @@ open class SubstrateSandboxCluster(
 
     private fun hidesOutputOf(id: String): Boolean =
         try {
-            readRecord(id)?.spec?.signIn != false
+            records.get(id)?.spec?.signIn != false
         } catch (unreadable: SubstrateFailed) {
-            log.warn("{}", unreadable.withoutOutput)
+            log.warn("The name is {}: {}", Refusal.RECORD_UNREADABLE.word, unreadable.withoutOutput)
             true
         }
-
-    internal open fun readRecord(id: String): SandboxRecord? = records.get(id)
 
     private fun lookAt(name: String): String {
         val target = if (name.startsWith("sandbox-")) " $name" else ""

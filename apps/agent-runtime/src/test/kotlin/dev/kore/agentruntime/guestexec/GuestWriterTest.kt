@@ -270,16 +270,21 @@ class GuestWriterTest {
     @Test
     fun `a failed write to a marked agent sandbox names the checks in the guest and no guest output`() {
         val guest = object : GuestExec {
-            override fun run(command: List<String>, stdin: ByteArray) = GuestExecResult(1, "made-up-guest-output\n")
+            override fun run(command: List<String>, stdin: ByteArray) =
+                GuestExecResult(1, "made-up-marker rpc error: code = NoSuchCode\n")
         }
 
         val failure =
             assertThrows(GuestWriteFailed::class.java) { GuestWriter(guest, settings()).write("/tmp/target", payload(1)) }
 
         val left = failure.suppressed.single() as GuestWriteLeftTemporaryFile
+        assertTrue("guest-write-failed" in failure.message.orEmpty(), failure.message)
+        assertTrue("guest-temp-file-left" in left.message.orEmpty(), left.message)
         assertTrue("`sh`, `cp`, `cat`, `wc`, `sha256sum` and `mv`" in failure.message.orEmpty(), failure.message)
         assertTrue("is writable" in left.message.orEmpty(), left.message)
-        assertFalse("made-up-guest-output" in left.message.orEmpty(), left.message)
+        for (text in listOf(failure.message.orEmpty(), left.message.orEmpty())) {
+            assertFalse("made-up-marker" in text || "NoSuchCode" in text, text)
+        }
     }
 
     @Test

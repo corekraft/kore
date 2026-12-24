@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.guestexec
 
+import dev.kore.agentruntime.Refusal
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.security.MessageDigest
 import java.util.HexFormat
@@ -26,15 +27,13 @@ private fun mismatchCause(expectedBytes: Long, receivedBytes: Long): String =
     }
 
 private const val GUEST_OUTPUT_LIMIT = 300
-private const val GUEST_FAILED = 4201
-private const val GUEST_UNVERIFIED = 4202
-private const val GUEST_REMOVAL = 4203
-private const val HIDDEN_OUTPUT = "Its output is not shown for a marked agent sandbox"
+private const val HIDDEN_OUTPUT = "Its output is not shown for a marked agent sandbox."
 
 class GuestWriteFailed(val target: String, val exitCode: Int, val output: String, marked: Boolean) :
     RuntimeException(
         if (marked) {
-            "Write to $target in the guest failed with exit code $exitCode. $HIDDEN_OUTPUT (error $GUEST_FAILED). " +
+            "Write to $target in the guest failed with exit code $exitCode. The name is " +
+                "${Refusal.GUEST_WRITE_FAILED.word}. $HIDDEN_OUTPUT " +
                 "The target is not changed. Make sure that the guest runs and has `sh`, `cp`, `cat`, `wc`, " +
                 "`sha256sum` and `mv`, and that the target directory is writable, then write again."
         } else {
@@ -55,7 +54,8 @@ class GuestWriteCheckUnreadable(val target: String, val output: String, marked: 
     RuntimeException(
         if (marked) {
             "Write to $target in the guest is not verified: the size and sha256 check gave output that cannot be " +
-                "read. $HIDDEN_OUTPUT (error $GUEST_UNVERIFIED). The target is not changed. Check that `wc -c` and " +
+                "read. The name is ${Refusal.GUEST_CHECK_UNREADABLE.word}. $HIDDEN_OUTPUT The target is not changed. " +
+                "Check that `wc -c` and " +
                 "`sha256sum` run in the guest, then write again."
         } else {
             "Write to $target in the guest is not verified: the size and sha256 check gave output that cannot be " +
@@ -68,7 +68,8 @@ class GuestWriteLeftTemporaryFile(val temporaryFile: String, val exitCode: Int, 
     RuntimeException(
         if (marked) {
             "The temporary file $temporaryFile can still be in the guest: `rm` failed with exit code $exitCode. " +
-                "$HIDDEN_OUTPUT (error $GUEST_REMOVAL). Make sure that the guest runs and that the directory of the " +
+                "The name is ${Refusal.GUEST_TEMP_FILE_LEFT.word}. $HIDDEN_OUTPUT Make sure that the guest runs and " +
+                "that the directory of the " +
                 "file is writable, then run `rm -f` on that file in the guest."
         } else {
             "The temporary file $temporaryFile can still be in the guest: `rm` failed with exit code $exitCode. " +

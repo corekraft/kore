@@ -188,7 +188,7 @@ class SubstrateSignInTest {
     }
 
     @Test
-    fun `a delete that fails is an error line with its error number and no cause, and the next sweep deletes it`(
+    fun `a delete that fails is an error line with its name and code and no cause, and the next sweep deletes it`(
         output: CapturedOutput,
     ) {
         val service = service()
@@ -200,7 +200,7 @@ class SubstrateSignInTest {
 
         val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
         assertTrue("Substrate did not delete the actor. " in line, line)
-        assertTrue("(error 4101)" in line, line)
+        assertTrue("substrate-call-failed" in line && "gRPC code is Unavailable" in line, line)
         assertFalse("code = Unavailable" in line, line)
         assertTrue("Run kubectl-ate get actor sandbox-7 -a trial-space" in line, line)
 

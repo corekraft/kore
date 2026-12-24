@@ -6,7 +6,6 @@ import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotFound
-import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
@@ -720,6 +719,22 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `a refused call for a marked agent sandbox names the gRPC code and none of the rest of the error`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        val failing = SubstrateSandboxCluster(
+            AteCommand { AteResult(1, "", "Error: made-up-text rpc error: code = Unavailable desc = made-up-detail\n") },
+            settings,
+            records,
+        )
+
+        val failed = assertThrows(SubstrateFailed::class.java) { failing.find("7") }
+
+        val message = failed.message.orEmpty()
+        assertTrue("gRPC code is Unavailable" in message, message)
+        assertFalse("made-up" in message, message)
+    }
+
+    @Test
     fun `a call that Substrate refuses for an unmarked agent sandbox names the cause in its error`() {
         cluster.create(spec("7"), "session-1", started)
         ate.unanswered += "sandbox-7"
@@ -731,15 +746,67 @@ class SubstrateSandboxClusterTest {
 
     @Test
     fun `the installer output of a marked agent sandbox is in no error and no log line`(output: CapturedOutput) {
-        installed = CommandResult("", "made-up-installer-output\n", 1)
+        installed = CommandResult("made-up-marker\n", "made-up-marker rpc error: code = NoSuchCode\n", 1)
 
         val failed = assertThrows(SubstrateFailed::class.java) {
             cluster.create(spec("7").copy(signIn = true), "session-1", started)
         }
 
-        assertFalse("made-up-installer-output" in failed.message.orEmpty(), failed.message)
-        assertFalse("made-up-installer-output" in failed.withoutOutput, failed.withoutOutput)
-        assertFalse("made-up-installer-output" in output.out, output.out)
+        for (text in listOf(failed.message.orEmpty(), failed.withoutOutput, output.out)) {
+            assertFalse("made-up-marker" in text || "NoSuchCode" in text, text)
+        }
+        assertTrue("installer-failed" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
+    fun `a refused call for a marked agent sandbox with a false code word names the code as unknown`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        val failing = SubstrateSandboxCluster(
+            AteCommand { AteResult(1, "made-up-marker", "Error: made-up-marker rpc error: code = NoSuchCode desc = made-up-marker\n") },
+            settings,
+            records,
+        )
+
+        val failed = assertThrows(SubstrateFailed::class.java) { failing.find("7") }
+
+        for (text in listOf(failed.message.orEmpty(), failed.withoutOutput)) {
+            assertTrue("substrate-call-failed" in text && "gRPC code is unknown" in text, text)
+            assertFalse("made-up-marker" in text || "NoSuchCode" in text, text)
+        }
+    }
+
+    @Test
+    fun `a marked actor that cannot be asked for is logged with its name and no output`(output: CapturedOutput) {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        val failing = SubstrateSandboxCluster(
+            AteCommand { arguments ->
+                if (arguments.getOrNull(2) == "-a") AteResult(0, "{\"actors\":[]}", "")
+                else AteResult(1, "made-up-marker", "Error: made-up-marker rpc error: code = NoSuchCode desc = made-up-marker\n")
+            },
+            settings,
+            records,
+        )
+
+        failing.lost("factory")
+
+        assertTrue("substrate-call-failed" in output.out && "gRPC code is unknown" in output.out, output.out)
+        assertFalse("made-up-marker" in output.out || "NoSuchCode" in output.out, output.out)
+    }
+
+    @Test
+    fun `the answer of the API to a refused call for a marked agent sandbox holds no made-up output and no code word`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        val failing = SubstrateSandboxCluster(
+            AteCommand { AteResult(1, "made-up-marker", "Error: made-up-marker rpc error: code = NoSuchCode desc = made-up-marker\n") },
+            settings,
+            records,
+        )
+        val failed = assertThrows(SubstrateFailed::class.java) { failing.find("7") }
+
+        val answer = dev.kore.agentruntime.api.ApiErrors().actionFailed(failed).body?.message.orEmpty()
+
+        assertTrue("did not do the call" in answer, answer)
+        assertFalse("made-up-marker" in answer || "NoSuchCode" in answer, answer)
     }
 
     @Test
@@ -782,17 +849,6 @@ class SubstrateSandboxClusterTest {
 
         assertFalse("code = Unavailable" in failed.message.orEmpty(), failed.message)
         assertTrue("is not a record of an agent sandbox" in output.out, output.out)
-    }
-
-    @Test
-    fun `a read of a record that fails for another reason propagates from a failed call`() {
-        val defective = object : SubstrateSandboxCluster(ate, settings, records) {
-            override fun readRecord(id: String): SandboxRecord? = throw IllegalStateException("made-up defect")
-        }
-        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
-        ate.broken += "delete"
-
-        assertThrows(IllegalStateException::class.java) { defective.delete("7") }
     }
 
     @Test
