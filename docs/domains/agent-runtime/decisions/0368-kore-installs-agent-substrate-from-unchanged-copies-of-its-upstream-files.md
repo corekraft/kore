@@ -345,7 +345,10 @@ permits: an agent can make the limit stricter.
        - The list of each holder. The `agent-runtime` service of `<environment>`
          shows each caller only the sandboxes that the caller holds or steers, on
          purpose. Each holder calls `GET /api/v1/agent-sandboxes?suborg=<name>`
-         with its own token.
+         with its own token. The one exception is
+         `GET /api/v1/agent-sandboxes/owner-notices`: it shows each caller of a
+         suborg the marked agent sandboxes of that suborg, with no grant. It does
+         not replace this list, because it shows no unmarked one.
        - The directories of each node. As root on each node of
          `kubectl --context <context> get nodes`, run
          `ls -A /var/lib/ate/actors /var/lib/ate/snapshots`.

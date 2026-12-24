@@ -155,8 +155,9 @@ to a file.
 2. List the actors:
    `<token-pipe> kubectl ate get actors -a agent-runtime --context kore-nonprod --token-file -`.
 3. Read the ids of the records. The API of the service shows each caller only
-   its own sandboxes, so the record files are the full list. The operator runs
-   this one command, which reads file names only:
+   its own sandboxes, so the record files are the full list. The route of the
+   owner notices is the one exception, and it shows marked agent sandboxes only.
+   The operator runs this one command, which reads file names only:
    `kubectl --context kore-nonprod --namespace agent-runtime--nonprod exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
    Do not put the content of a record file in a message.
 4. Compare the two lists. The actor `sandbox-<id>` has a record when the file
