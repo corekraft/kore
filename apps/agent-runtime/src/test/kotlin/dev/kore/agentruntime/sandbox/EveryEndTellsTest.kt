@@ -57,12 +57,12 @@ class EveryEndTellsTest {
 
     private fun signIns(signIn: SignIn) = object : SignInPort {
         override fun hasSignedIn(id: String): Boolean {
-            check(signIn != SignIn.UNKNOWN) { "no answer" }
+            if (signIn == SignIn.UNKNOWN) throw SandboxSignInFailed("no answer")
             return signIn == SignIn.YES
         }
 
         override fun signOut(id: String): Boolean {
-            check(signIn != SignIn.UNKNOWN) { "no answer" }
+            if (signIn == SignIn.UNKNOWN) throw SandboxSignInFailed("no answer")
             return signIn == SignIn.YES
         }
     }

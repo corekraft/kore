@@ -138,7 +138,8 @@ class SignInEndRulesTest {
     private val done = mutableListOf<String>()
     private var signedIn = true
     private var signOutFails = false
-    private var signOutRefused = false
+    private var signOutDefect = false
+    private var signInDefect = false
     private var stopsInSignOut = false
     private var archives = true
     private var deleteFails = false
@@ -147,7 +148,8 @@ class SignInEndRulesTest {
 
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String): Boolean {
-            check(!signInUnknown) { "no answer" }
+            check(!signInDefect) { "no answer" }
+            if (signInUnknown) throw SandboxSignInFailed("no answer")
             return signedIn
         }
 
@@ -157,8 +159,8 @@ class SignInEndRulesTest {
                 signedIn = false
                 throw Error("the service stops here")
             }
-            if (signOutRefused) throw SandboxSignInFailed("the sign-out ended with exit code 1")
-            check(!signOutFails) { "no answer" }
+            check(!signOutDefect) { "no answer" }
+            if (signOutFails) throw SandboxSignInFailed("no answer")
             return signedIn
         }
     }
@@ -601,7 +603,7 @@ class SignInEndRulesTest {
     fun `a defect in the sign-out is an error line with its stack and no message, and the delete still happens`(
         output: CapturedOutput,
     ) {
-        signOutFails = true
+        signOutDefect = true
         val service = service()
         val id = service.started()
 
@@ -616,7 +618,7 @@ class SignInEndRulesTest {
 
     @Test
     fun `a defect in the check for a sign-in is an error line, and counts as signed in`(output: CapturedOutput) {
-        signInUnknown = true
+        signInDefect = true
         val service = service()
         val id = service.started()
 
@@ -628,8 +630,19 @@ class SignInEndRulesTest {
     }
 
     @Test
+    fun `the next sweep throws a defect of the sign-out one time, after the delete`() {
+        signOutDefect = true
+        val service = service()
+        service.stop(service.started())
+
+        assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
+
+        assertEquals(SandboxState.GONE, service.stateAt(2))
+    }
+
+    @Test
     fun `a sign-out that the port refuses is no defect in the log`(output: CapturedOutput) {
-        signOutRefused = true
+        signOutFails = true
         val service = service()
         val id = service.started()
 
@@ -922,7 +935,7 @@ class SignInEndRulesTest {
     fun `each owner notice writes one log line with no text of an adapter, so a restart leaves a record`(
         output: CapturedOutput,
     ) {
-        signOutFails = true
+        signOutDefect = true
         val service = service()
 
         service.stop(service.started())

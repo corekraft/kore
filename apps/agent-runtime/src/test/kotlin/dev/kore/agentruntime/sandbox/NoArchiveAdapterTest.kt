@@ -169,6 +169,21 @@ class NoArchiveAdapterTest {
     }
 
     @Test
+    fun `the refusal of a command in a marked agent sandbox does not send the caller to a start that is refused`() {
+        val service = service()
+        val marked = service.get(service.started())
+
+        val refused = assertThrows(SandboxMarked::class.java) { service.requireUnmarked(marked) }
+
+        assertEquals(
+            "blocked: the agent sandbox ${marked.id} is marked for sign-in, so no agent client runs a command or " +
+                "opens a terminal in it. The service starts no agent sandbox without signIn until the owner of " +
+                "agent-runtime sets an archive adapter; get, list or stop this one",
+            refused.message,
+        )
+    }
+
+    @Test
     fun `a failed last read still deletes, and the notice says so`() {
         readFails = true
         val service = service()
