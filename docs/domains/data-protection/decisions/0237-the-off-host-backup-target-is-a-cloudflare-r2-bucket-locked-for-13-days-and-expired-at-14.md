@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The off-host backup target is four Cloudflare R2 buckets: kore-backups for the prod database backups, including the prod Flagger backups, kore-backups-nonprod for the nonprod database backups, kore-stage-ledger for the stage-ledger copy, and kore-flagger-backups, which the OpenTofu code still declares until a later change removes it; a person applies the OpenTofu stack, which has no backend and does not declare kore-backups-nonprod yet; prod objects are locked for 13 days and expired at 14, and nonprod objects for 2 days and 3; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
+summary: The off-host backup target is Cloudflare R2 buckets from a person-applied OpenTofu stack with no backend: kore-backups for the prod database backups, including the prod Flagger backups, kore-stage-ledger for the stage-ledger copy, and kore-flagger-backups, which the OpenTofu code still declares until a later change removes it; a required later change adds kore-backups-nonprod for the nonprod database backups, locked for 2 days and expired at 3, and the stack does not declare it yet; prod objects are locked for 13 days and expired at 14; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
 date: 2026-12-08
 last-verified: 2026-12-08
 ---
@@ -155,10 +155,10 @@ A later change takes the bucket `kore-flagger-backups` out of the OpenTofu code.
 
 ## Refinement, 2026-12-24: kore-nonprod has its own bucket
 
-On 2026-12-24 the owner answered that kore-nonprod gets its own bucket, `kore-backups-nonprod`. The reason is that an own bucket stops a nonprod key from reaching a prod copy. The owner chose 3 days on 2026-12-24. The bucket keeps the newest 3 daily copies. Its lock is 2 days and its expiry is 3 days. Prod stays on `kore-backups`, with 14 daily copies, a 13-day lock and a 14-day expiry.
+On 2026-12-24 the owner answered that kore-nonprod gets its own bucket, `kore-backups-nonprod`. The reason is that an own bucket stops a nonprod key from reaching a prod copy. The owner chose 3 days on 2026-12-24. Once it is on main, the bucket will keep the newest 3 daily copies, with a 2-day lock and a 3-day expiry. Prod stays on `kore-backups`, with 14 daily copies, a 13-day lock and a 14-day expiry.
 
-Record [`Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller`](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) keeps the newest 14 daily backups. That count is per database and per snapshot. For nonprod, this record keeps the newest 3, in a bucket of its own. Nonprod Flagger backups go into `kore-backups-nonprod` at the usual path.
+Record [`Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller`](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) keeps the newest 14 daily backups. That count is per database and per snapshot. For nonprod, this record keeps the newest 3, in a bucket of its own. Nonprod Flagger backups will go into `kore-backups-nonprod` at the usual path, once that bucket is on main.
 
-Each key covers only its own bucket. The key of kore-nonprod covers `kore-backups-nonprod`. The key of kore-prod covers `kore-backups`. A nonprod key can delete or overwrite a nonprod object after 2 days.
+Each key covers only its own bucket. The key of kore-prod covers `kore-backups`. The key of kore-nonprod will cover `kore-backups-nonprod` once a required later change is on main. Once that bucket is on main, a nonprod key can delete or overwrite a nonprod object after 2 days.
 
-The decision now names four buckets. The OpenTofu code does not declare `kore-backups-nonprod` yet. A later change adds it, with a 2-day lock and a 3-day expiry.
+The decision names four buckets. A required later change adds `kore-backups-nonprod`, with a 2-day lock and a 3-day expiry. Until that change is on main, the OpenTofu code does not declare it, and the nonprod environment file names `kore-backups`.

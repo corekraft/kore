@@ -26,7 +26,8 @@ The principle [Secrets live only in the secrets store](../../../principles/platf
 ## Decision
 
 - **One exception, named.** The captured certificate Secret holds the key and the chain. It is a recorded exception to the rule that a secret value lives only in the secrets store. No other secret gains this exception.
-- **Where the copy lives.** The copy is an object under a prefix for each environment. It sits in the off-box backup bucket of its environment: `kore-backups` for prod and `kore-backups-nonprod` for nonprod. The capture code names that prefix with the constant `CERTIFICATE_CAPTURE_PREFIX`. The bucket is the one that [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md) names. The copy is age ciphertext to the backup recipients of the owner only.
+- **Where the copy lives.** The copy is an object under a prefix for each environment. It sits in the off-box backup bucket of its environment: `kore-backups` for prod. For nonprod, a required later change adds `kore-backups-nonprod`. Until then, the nonprod environment file names `kore-backups`.
+- The capture code names that prefix with the constant `CERTIFICATE_CAPTURE_PREFIX`. The bucket is the one that [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md) names. The copy is age ciphertext to the backup recipients of the owner only.
 - **Who can read it.** The reader is the recovery identity of the owner, at restore only. No agent and no cluster identity can decrypt the copy. No file of it goes into git, not even sealed.
 - **How it rotates.** Each certificate issue or renewal writes a new copy. The old copy expires by the retention of the bucket.
 - **The restore proof.** The canary drill on nonprod proves the restore. It never uses the prod key.
@@ -41,7 +42,7 @@ The principle [Secrets live only in the secrets store](../../../principles/platf
 
 ## Refinement, 2026-12-24: the capture flag waits for two conditions
 
-The owner answered the bucket question on 2026-12-24. Nonprod gets its own bucket, `kore-backups-nonprod`. A nonprod certificate copy ends at 3 days. A prod copy stays in `kore-backups` and ends at 14 days.
+The owner answered the bucket question on 2026-12-24. Nonprod gets its own bucket, `kore-backups-nonprod`, through a required later change. A nonprod certificate copy will end at 3 days once that bucket is on main. A prod copy stays in `kore-backups` and ends at 14 days.
 
 The capture flag stays off on kore-nonprod and kore-prod. It stays off until a restore proves that a copy is ours.
 

@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: One write key for kore-nonprod and one for kore-prod may sit in one Kubernetes Secret each, each for its own bucket only (kore-backups-nonprod for kore-nonprod, kore-backups for kore-prod), until the secrets store serves the key or 2027-03-31.
+summary: One write key for kore-nonprod and one for kore-prod may sit in one Kubernetes Secret each, each for its own bucket only (kore-backups for kore-prod, and kore-backups-nonprod for kore-nonprod once a required later change is on main), until the secrets store serves the key or 2027-03-31.
 date: 2026-12-24
 last-verified: 2026-12-24
 ---
@@ -30,7 +30,7 @@ The database backup job of prod writes its backups to `kore-backups`. The nonpro
 ### Keys
 
 - One write key for kore-nonprod. One write key for kore-prod. No other write key serves these jobs.
-- Each key has the level Object Read and Write. Each key covers only its own bucket. The key of kore-prod covers `kore-backups`. The key of kore-nonprod covers `kore-backups-nonprod`, a required later change listed under Order of entry. Until that change is on main, the nonprod environment file still names `kore-backups` with 14 copies.
+- Each key has the level Object Read and Write. Each key covers only its own bucket. The key of kore-prod covers `kore-backups`. The key of kore-nonprod will cover `kore-backups-nonprod`, once the required later change listed under Order of entry is on main. Until that change is on main, the nonprod environment file still names `kore-backups` with 14 copies.
 - Each key lives in one Kubernetes Secret, named `backup-write`, in the namespace `kore-backup`, on its own cluster.
 - The same Secret also holds the address of the backup target. The command must write the key and the address in one step. Today it writes only the key. The ticket [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950) sets this requirement. This record does not write that address.
 - A person writes each Secret with `kore backup write-credential`, which reads the key from standard input. No key enters git. No file holds a key.

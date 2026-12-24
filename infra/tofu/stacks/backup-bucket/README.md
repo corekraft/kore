@@ -15,9 +15,9 @@ The decision names four buckets. The stack declares three of them today:
   that bucket. A person makes no key for this bucket. This stack declares the
   bucket until a later change removes it.
 
-The fourth bucket, `kore-backups-nonprod`, holds the nonprod database backups and
-the nonprod Flagger backups. The stack does not declare it yet. A later change
-adds it, with a 2-day lock and a 3-day expiry.
+The fourth bucket, `kore-backups-nonprod`, will hold the nonprod database backups
+and the nonprod Flagger backups. A required later change adds it, with a 2-day
+lock and a 3-day expiry. The stack does not declare it yet.
 
 OpenTofu owns each bucket, its lock rule and its lifecycle rule. OpenTofu owns
 no key. A person makes each key by hand, after the bucket exists.
@@ -29,8 +29,8 @@ no key. A person makes each key by hand, after the bucket exists.
 - **Lifecycle.** R2 deletes a prod object 14 days after its upload. That is one day
   after its lock ends. R2 also aborts a multipart upload that is older than one
   day. So `kore-backups` keeps the newest 14 daily copies, and needs no prune key.
-  Nonprod objects expire at 3 days, and `kore-backups-nonprod` keeps the newest 3
-  daily copies, once the bucket is declared. If the backup job stops, the
+  Once a later change declares `kore-backups-nonprod`, its objects expire at 3
+  days, and it keeps the newest 3 daily copies. If the backup job stops, the
   lifecycle still empties each bucket later, so the missed-job alert catches the
   stop first.
 - **Location.** No bucket sets a jurisdiction. R2 chooses the location of each
@@ -76,7 +76,7 @@ dashboard shows the Secret Access Key once. A token scope is per bucket, so each
 bucket needs its own key.
 
 The write keys of kore-nonprod and kore-prod take the 12-month TTL. A person
-still replaces and revokes each of them every 90 days. Source: [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+still replaces and revokes each of them every 90 days. A person makes neither write key until its Order of entry is complete. The entries are in [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md). Source: [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
 | Key                 | Bucket                                                  | Permission          | Where it is kept                                |
 | ------------------- | ------------------------------------------------------- | ------------------- | ----------------------------------------------- |
@@ -84,7 +84,7 @@ still replaces and revokes each of them every 90 days. Source: [The backup write
 | Controller read     | kore-backups                                            | Object Read only    | the controller's keychain, and the recovery kit |
 | Stage-ledger copy   | kore-stage-ledger                                       | Object Read & Write | the stage-ledger copy's own change sets it      |
 | Write, kore-prod    | kore-backups                                            | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
-| Write, kore-nonprod | kore-backups-nonprod                                    | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
+| Write, kore-nonprod | kore-backups-nonprod (later change)                     | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
 | Flagger backup      | kore-backups for prod, kore-backups-nonprod for nonprod | none                | none; each environment's backup key writes them |
 
 R2 has no write-only permission. So the box key can also read and list. The
