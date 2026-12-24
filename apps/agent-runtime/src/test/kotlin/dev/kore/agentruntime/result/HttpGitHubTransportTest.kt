@@ -164,6 +164,8 @@ class HttpGitHubTransportTest {
         assertTrue("localhost port $port at 127.0.0.1" in message, message)
         assertTrue(RANGES in message, message)
         assertTrue("egressAllow in apps/agent-runtime/charts/workload/values.yaml" in message, message)
+        assertTrue("A possible cause is the network policy" in message, message)
+        assertTrue("Report that address" in message, message)
         assertNotNull(failed.cause)
     }
 
