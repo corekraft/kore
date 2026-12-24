@@ -1,4 +1,7 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test } from "vitest";
+import { findRoot } from "../../src/config/index.js";
 import {
   alertConfigMap,
   backupRules,
@@ -17,13 +20,42 @@ import {
   render,
 } from "./platform-alert-rules-support.js";
 
-test("with database-backups off the observability config renders no backup data source and no backup rule", async () => {
-  const off = await renderBackupChart(false);
-  expect(documentNamed(off, dataSourceConfigMap)).toBeUndefined();
-  expect(documentNamed(off, alertConfigMap)).toBeUndefined();
+const sharedDataSourceFile =
+  "infra/environments/common/values/grafana-query-data.yaml";
+
+interface SharedDataSource {
+  isDefault?: boolean;
+  type: string;
+  uid: string;
+}
+
+async function sharedDataSources(): Promise<SharedDataSource[]> {
+  const file = JSON.parse(
+    await readFile(join(await findRoot(), sharedDataSourceFile), "utf8"),
+  ) as {
+    datasources: { "datasources.yaml": { datasources: SharedDataSource[] } };
+  };
+  return file.datasources["datasources.yaml"].datasources;
+}
+
+test("with database-backups off the render is the same bytes whatever observability-query-data says, and holds no backup document", async () => {
+  const chart = await chartDir();
+  const plain = await render(
+    chart,
+    JSON.stringify({ features: { "database-backups": false } }),
+  );
+  const withQueryData = await render(
+    chart,
+    JSON.stringify({
+      features: { "database-backups": false, "observability-query-data": true },
+    }),
+  );
+  expect(withQueryData).toBe(plain);
+  expect(documentNamed(plain, dataSourceConfigMap)).toBeUndefined();
+  expect(documentNamed(plain, alertConfigMap)).toBeUndefined();
 });
 
-test("with database-backups on the backup rules query their own Prometheus data source, not the shared prometheus uid", async () => {
+test("with database-backups on and observability-query-data off, the backup rules query their own Prometheus data source, not the shared prometheus uid", async () => {
   const on = await renderBackupChart(true);
   expect(dataSourceOf(on).datasources).toEqual([
     expect.objectContaining({ uid: dataSourceUid, type: "prometheus" }),
@@ -31,6 +63,25 @@ test("with database-backups on the backup rules query their own Prometheus data 
   for (const rule of backupRules(on)) {
     expect(rule.data[0]?.datasourceUid).toBe(dataSourceUid);
     expect(rule.data[0]?.datasourceUid).not.toBe("prometheus");
+  }
+});
+
+test("with database-backups and observability-query-data both on, the backup rules read the uid of the shared Prometheus data source, which is the only default, and no backup data source renders", async () => {
+  const both = await render(
+    await chartDir(),
+    JSON.stringify({
+      features: { "database-backups": true, "observability-query-data": true },
+    }),
+  );
+  const shared = await sharedDataSources();
+  const prometheus = shared.filter((source) => source.type === "prometheus");
+  expect(prometheus).toHaveLength(1);
+  expect(shared.filter((source) => source.isDefault === true)).toEqual(
+    prometheus,
+  );
+  expect(documentNamed(both, dataSourceConfigMap)).toBeUndefined();
+  for (const rule of backupRules(both)) {
+    expect(rule.data[0]?.datasourceUid).toBe(prometheus[0]?.uid);
   }
 });
 

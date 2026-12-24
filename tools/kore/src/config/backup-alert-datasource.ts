@@ -7,7 +7,8 @@ export function backupAlertDataSourceHelmArgs(
 ): string[] {
   if (
     component !== "grafana" ||
-    !featureEnabled(environment, "database-backups")
+    !featureEnabled(environment, "database-backups") ||
+    featureEnabled(environment, "observability-query-data")
   ) {
     return [];
   }
