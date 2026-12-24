@@ -128,7 +128,7 @@ class NoArchiveAdapterTest {
 
         service.sweepAfter(24)
 
-        assertEnded(service, "${deleted("no command ran in it before its idle end")} $endSession")
+        assertEnded(service, "${deleted("no work in it before its idle end")} $endSession")
     }
 
     @Test

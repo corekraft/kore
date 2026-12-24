@@ -13,7 +13,7 @@ private enum class SignIn { YES, NO, UNKNOWN }
 
 private enum class End(val why: String) {
     STOPPED("stopped"),
-    IDLE("no command ran"),
+    IDLE("no work in it"),
     NO_SIGN_IN("no sign-in"),
     LAST_END("last end"),
     CRASHED("crashed"),
