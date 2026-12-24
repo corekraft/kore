@@ -29,6 +29,7 @@ spec:
     spec:
       serviceAccountName: agent-runtime
       automountServiceAccountToken: true
+      securityContext: {fsGroup: 1000}
       containers:
         - name: app
           image: "{{- if .Values.image.digest }}{{ .Values.image.repository }}@{{ .Values.image.digest }}{{ else }}{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ end }}"
@@ -37,6 +38,10 @@ spec:
           env:
             - name: AGENT_RUNTIME_API_ENABLED
               value: "false"
+            - name: AGENTRUNTIME_SUBSTRATE_RECORDS
+              value: /var/lib/agent-runtime/records
+            - name: AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS
+              value: {{ .Values.substrate.installTimeoutSeconds | quote }}
             {{- if kindIs "map" .Values.flags }}
             - name: AGENTRUNTIME_FLAGSFILE
               value: /etc/agent-runtime/flags/flags.json
@@ -60,6 +65,7 @@ spec:
           resources: {{ toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
+            - {name: records, mountPath: /var/lib/agent-runtime/records}
             {{- if kindIs "map" .Values.flags }}
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
             {{- end }}
@@ -72,11 +78,29 @@ spec:
             capabilities: {drop: [ALL]}
       volumes:
         - {name: tmp, emptyDir: {}}
+        - name: records
+          persistentVolumeClaim: {claimName: agent-runtime-records}
         {{- if kindIs "map" .Values.flags }}
         - name: flags
           configMap:
             name: agent-runtime-flags
         {{- end }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: agent-runtime-records
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    app.kubernetes.io/name: agent-runtime
+    app.kubernetes.io/part-of: agent-runtime
+    platform.kore.dev/retention: Retain
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: kore-retained
+  resources:
+    requests: {storage: 1Gi}
 {{- if kindIs "map" .Values.flags }}
 ---
 apiVersion: v1

@@ -3,6 +3,8 @@ image:
   tag: 0.1.0
   digest: ""
   pullPolicy: IfNotPresent
+substrate:
+  installTimeoutSeconds: 270
 resources:
   requests: { cpu: 25m, memory: 256Mi }
   limits: { cpu: 500m, memory: 512Mi }
