@@ -65,6 +65,12 @@ Before the entry, the namespace `agent-runtime` exists in kore-nonprod. The
 platform component that installs the service makes it. So the entry comes after
 that install.
 
+The installed image also holds the list of GitHub host names and the refusal of
+redirects
+([feat(agent-runtime): the service calls only the listed GitHub hosts and follows no redirect](https://github.com/corekraft/kore/issues/8924)).
+Without both, the owner enters no key. The agent runtime lane gives the owner
+the proof from the installed image before step 1.
+
 1. The owner makes the key on GitHub and downloads its file.
 2. The owner makes the Secret from that file with this command:
    `kubectl --context kore-nonprod create secret generic agent-runtime-github-app --namespace agent-runtime --from-file=private-key.pem=<file>`.
