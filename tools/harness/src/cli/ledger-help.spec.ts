@@ -123,6 +123,12 @@ describe("the poll-github --every help (#2481)", () => {
     );
   });
 
+  it("says the poll refuses its outcome signals with the flag on or off when the repo root or the local overlay cannot be read", () => {
+    expect(help.pollGithubHelp.purpose).toContain(
+      "With the flag on or off, the poll refuses its outcome signals in two cases. It cannot find the repo root, or it cannot read the local overlay.",
+    );
+  });
+
   it("says the --every example prints a warning line after a partial read", () => {
     const example = help.pollGithubHelp.examples.find((e) =>
       e.command.includes("--every"),
