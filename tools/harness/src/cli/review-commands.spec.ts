@@ -272,7 +272,9 @@ describe("harness review run's help says what a posted verdict carries and when 
 
     expect(help).toContain("review-run line");
     expect(help).toContain("the earlier verdict has no review-run line");
-    expect(help).toContain("names another head");
+    expect(help).toContain(
+      "its review-run line names another head than that verdict",
+    );
     expect(help).toContain("bundle is not the harness of the merge base");
     expect(help).not.toContain("the verdict format is unchanged");
   });
