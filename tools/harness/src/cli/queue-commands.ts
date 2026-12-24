@@ -112,7 +112,7 @@ async function nextFrontier(
   const { deps, json } = context;
   const ledger = await openedLedger(context);
   const repo = await repoName(context, root);
-  const trust = await frontierTrust(context, root);
+  const trust = await frontierTrust(context);
   const frontier = buildFrontier({
     issues: await readReadyIssues(
       (args) => gh(context, args, root),

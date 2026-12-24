@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { contextWith } from "./command-support.js";
 import { ledgerCommands } from "./ledger-commands.js";
 import { FakeRunner, MemoryFileSystem } from "../testing/index.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const LEDGER = "/repo/.kore/state/ledger.jsonl";

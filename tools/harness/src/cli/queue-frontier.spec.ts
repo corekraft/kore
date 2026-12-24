@@ -8,20 +8,14 @@ import {
   ticketQueueOn,
   type Frontier,
 } from "../queue/index.js";
-import { FlagError } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { markerAuthorsOn } from "../marker-author/index.js";
 import { fakeLedger } from "./command-support.js";
 import { openLedger } from "./ledger-commands.js";
 import { queueCommands } from "./queue-commands.js";
-import { markerTrustOf } from "./poll-helpers.js";
+import { markerTrustFor } from "./poll-helpers.js";
 
 vi.mock("../idea/index.js");
-vi.mock("./poll-helpers.js", () => ({ markerTrustOf: vi.fn() }));
-vi.mock("../marker-author/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../marker-author/index.js")>()),
-  markerAuthorsOn: vi.fn(),
-}));
+vi.mock("./poll-helpers.js", () => ({ markerTrustFor: vi.fn() }));
 vi.mock("./ledger-commands.js");
 vi.mock("../queue/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../queue/index.js")>()),
@@ -117,8 +111,7 @@ beforeEach(() => {
   } as unknown as typeof IdeaRepository);
   vi.mocked(readReadyIssues).mockResolvedValue([]);
   vi.mocked(buildFrontier).mockReturnValue(FRONTIER);
-  vi.mocked(markerAuthorsOn).mockResolvedValue(false);
-  vi.mocked(markerTrustOf).mockResolvedValue({ value: undefined });
+  vi.mocked(markerTrustFor).mockResolvedValue({ value: undefined });
 });
 
 describe("harness queue next with the tick-ticket-queue flag on", () => {
@@ -246,10 +239,11 @@ describe("harness queue next --explain with the flag off", () => {
 
 describe("harness queue next with the marker-known-authors flag on", () => {
   it("reads the ready search with the owner trust, and hands the same trust to the frontier, when marker-known-authors is on", async () => {
-    vi.mocked(markerAuthorsOn).mockResolvedValue(true);
-    vi.mocked(markerTrustOf).mockResolvedValue({ value: { owner: "junners" } });
+    vi.mocked(markerTrustFor).mockResolvedValue({
+      value: { owner: "junners" },
+    });
     await next(setup().context);
-    expect(markerTrustOf).toHaveBeenCalledWith(expect.anything(), true);
+    expect(markerTrustFor).toHaveBeenCalledWith(expect.anything());
     expect(readReadyIssues).toHaveBeenCalledWith(
       expect.any(Function),
       "corekraft/kore",
@@ -261,8 +255,7 @@ describe("harness queue next with the marker-known-authors flag on", () => {
   });
 
   it("refuses before any issue read, with the reason, when the owner login cannot be trusted", async () => {
-    vi.mocked(markerAuthorsOn).mockResolvedValue(true);
-    vi.mocked(markerTrustOf).mockResolvedValue({
+    vi.mocked(markerTrustFor).mockResolvedValue({
       error:
         "The marker-known-authors flag is on, but .claude/harness.json names no ownerLogin, so no owner login can be trusted. Set ownerLogin there, then rerun.",
     });
@@ -272,16 +265,15 @@ describe("harness queue next with the marker-known-authors flag on", () => {
     expect(readReadyIssues).not.toHaveBeenCalled();
   });
 
-  it("refuses with the cause and the fix when the overlay cannot be read, with the flag off too, and reads no issue", async () => {
-    vi.mocked(markerAuthorsOn).mockRejectedValue(
-      new FlagError(
-        "Cannot read environments (permission denied); fix its permissions, then rerun.",
-      ),
-    );
+  it("refuses with the shared read's cause and fix when the overlay cannot be read, and reads no issue", async () => {
+    vi.mocked(markerTrustFor).mockResolvedValue({
+      error:
+        "The local overlay cannot be read, so the marker-known-authors flag cannot be read. Cannot read environments (permission denied); fix its permissions, then rerun.",
+    });
     const c = setup();
     expect(await next(c.context)).toBe(1);
     expect(c.err()).toMatch(
-      /flag cannot be checked, with the flag on or off.*fix its permissions, then rerun/,
+      /overlay cannot be read.*fix its permissions, then rerun/,
     );
     expect(readReadyIssues).not.toHaveBeenCalled();
   });

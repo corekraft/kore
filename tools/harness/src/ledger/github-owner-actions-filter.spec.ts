@@ -4,6 +4,8 @@ import { APPROVED_MARKER, fromActions } from "./github-owner-actions.js";
 import type { CommentFilter } from "./github-owner-actions.js";
 import { KEEP } from "./github-owner-actions-support.js";
 import { FakeRunner } from "../testing/index.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 const REPO = "corekraft/kore";
 const OWNER = "junners";
 const COMMENTS = `repos/${REPO}/issues/comments?sort=created&direction=desc&per_page=${PAGE}&page=1`;
