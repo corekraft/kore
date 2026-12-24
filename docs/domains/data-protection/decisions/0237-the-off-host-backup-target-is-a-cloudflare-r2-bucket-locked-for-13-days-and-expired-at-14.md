@@ -155,7 +155,9 @@ A later change takes the bucket `kore-flagger-backups` out of the OpenTofu code.
 
 ## Refinement, 2026-12-24: kore-nonprod has its own bucket
 
-On 2026-12-24 the owner answered that kore-nonprod gets its own bucket, `kore-backups-nonprod`. The reason is that an own bucket stops a nonprod key from reaching a prod copy. The owner chose 3 days on 2026-12-24. Once it is on main, the bucket will keep the newest 3 daily copies, with a 2-day lock and a 3-day expiry. Prod stays on `kore-backups`, with 14 daily copies, a 13-day lock and a 14-day expiry.
+On 2026-12-24 the owner answered that kore-nonprod gets its own bucket, `kore-backups-nonprod`. The reason is that an own bucket stops a nonprod key from reaching a prod copy. The owner chose 3 days on 2026-12-24. The owner gave no reason for the number. Once it is on main, the bucket will keep the newest 3 daily copies, with a 2-day lock and a 3-day expiry. Prod stays on `kore-backups`, with 14 daily copies, a 13-day lock and a 14-day expiry.
+
+The cost is this. After 3 days without a backup, no copy of a kore-nonprod database stays. The alarm is in [An alarm speaks when a database backup is missing, within 1.5 days on kore-nonprod](https://github.com/corekraft/kore/issues/8983).
 
 Record [`Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller`](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) keeps the newest 14 daily backups. That count is per database and per snapshot. For nonprod, this record keeps the newest 3, in a bucket of its own. Nonprod Flagger backups will go into `kore-backups-nonprod` at the usual path, once that bucket is on main.
 
