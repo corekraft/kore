@@ -2,6 +2,7 @@ import { loadRepository, validateRepository } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
 export const vpsAppliedFlags = [
+  "agent-runtime-images",
   "agentgateway-mesh-enrollment",
   "autoscaling-defaults",
   "gateway-class-change-release",
@@ -117,6 +118,7 @@ export const vpsAppliedFlags = [
   "image-scan-report",
   "mirror-legacy-signature",
   "release-tag-guard",
+  "observability-query-data",
   "config-delivery-composer",
   "undercurrent-images",
   "local-up-skip-without-identity",
