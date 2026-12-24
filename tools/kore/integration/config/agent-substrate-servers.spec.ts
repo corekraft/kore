@@ -242,7 +242,6 @@ test("renders each service account, service and disruption budget of the servers
       .filter((m) =>
         ["ServiceAccount", "Service", "PodDisruptionBudget"].includes(m.kind),
       )
-      .filter((m) => m.metadata.name !== "agent-runtime-template-reader")
       .sort((a, b) =>
         `${a.kind}/${a.metadata.name}`.localeCompare(
           `${b.kind}/${b.metadata.name}`,

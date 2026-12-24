@@ -95,6 +95,7 @@ export const testedElsewhere = [
   "atenet-egress",
   "postgres",
   "golden-digest",
+  "agent-runtime-template-reader",
 ];
 
 export const roleKinds = ["Role", "ClusterRole"];
