@@ -172,7 +172,9 @@ test("adds nothing and writes nothing when the record holds each snapshot", asyn
 test("adds a new snapshot and leaves each older entry as it is", async () => {
   const world = await recorded(golden(first));
   const before = world.state.record!.snapshots[0];
-  for (const [key, data] of golden(second)) world.objects.set(key, data);
+  for (const [key, data] of golden(second)) {
+    world.objects.set(key, data);
+  }
   await run("record", world);
   expect(world.state.record!.snapshots).toHaveLength(2);
   expect(world.state.record!.snapshots).toContainEqual(before);

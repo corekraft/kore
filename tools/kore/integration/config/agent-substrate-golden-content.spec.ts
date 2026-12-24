@@ -34,7 +34,9 @@ async function measure(name: string, data: Buffer) {
 
 function stream(...values: (number | Buffer)[]) {
   const parts = values.map((value) => {
-    if (typeof value !== "number") return value;
+    if (typeof value !== "number") {
+      return value;
+    }
     const integer = Buffer.alloc(8);
     integer.writeBigInt64LE(BigInt(value));
     return integer;
