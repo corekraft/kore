@@ -1,9 +1,5 @@
 import { isAbsolute } from "node:path";
-import {
-  checkDelivery,
-  directFolders,
-  reachableFolders,
-} from "./guard-role-delivery.js";
+import { checkDelivery, reachableFolders } from "./guard-role-delivery.js";
 import { heavyRunTail, joinWords } from "../heavy/index.js";
 import { heavyScanSegments } from "./guard-heavy-form.js";
 import {
@@ -13,7 +9,7 @@ import {
   REPORTING_ROLES,
 } from "./guard-roles.js";
 import { checkProtected } from "./guard-role-protected.js";
-import { block, type Finding, warn, weigh } from "./guard-verdict.js";
+import { block, type Finding, weigh } from "./guard-verdict.js";
 
 const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
 
@@ -103,15 +99,6 @@ function ownFinding(
     : boundFinding(role, tool, input, place, helpExempt);
 }
 
-function extraFolderOnly(finding: Finding): Finding {
-  return finding?.action === "block"
-    ? warn(
-        "heavy-run",
-        `${finding.message} Only a folder that a cd joined with ; or | reaches refuses it, so it is a warning in audit.`,
-      )
-    : finding;
-}
-
 function heavyFinding(
   role: string,
   tool: string,
@@ -131,20 +118,18 @@ function heavyFinding(
   if (folders === undefined) {
     return block("heavy-run-form", TOO_MANY_FOLDERS);
   }
-  const direct = directFolders(start, segments);
   const found = tails.flatMap((tail, at) =>
     tail === undefined
       ? []
-      : (folders[at] ?? []).map((cwd) => {
-          const finding = roleFinding(
+      : (folders[at] ?? []).map((cwd) =>
+          roleFinding(
             role,
             "Bash",
             { command: joinWords(tail) },
             { root: place.root, cwd },
             false,
-          );
-          return cwd === direct[at] ? finding : extraFolderOnly(finding);
-        }),
+          ),
+        ),
   );
   const verdict = weigh(found);
   return verdict.action === "allow" ? null : verdict;
