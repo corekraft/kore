@@ -54,6 +54,7 @@ class FlagFileTest {
 
         assertFalse(flags.isOn(SANDBOX_API, "session-1"))
         assertFalse(flags.isOn(SUBSTRATE, "session-1"))
+        assertFalse(flags.isOn(CALLER_TOKENS, "session-1"))
     }
 
     @Test
