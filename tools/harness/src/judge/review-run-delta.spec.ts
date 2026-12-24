@@ -18,7 +18,10 @@ vi.mock("./review-post.js", () => ({
     >(),
 }));
 vi.mock("./review-delta.js", () => ({
-  earlierReview: vi.fn<(view: PrView) => EarlierReview | undefined>(),
+  earlierReview:
+    vi.fn<
+      (view: PrView, reviewers?: readonly string[]) => EarlierReview | undefined
+    >(),
 }));
 vi.mock("./review-verdict-read.js", () => ({
   readVerdict: vi.fn<(text: string) => string[] | undefined>(),
@@ -167,7 +170,7 @@ describe("ReviewRun labels a delta review and reads its earlier verdict from the
 
   it("reads the earlier verdict from the same view the head came from", async () => {
     await new ReviewRun(io).run(42, WHO);
-    expect(earlierReview).toHaveBeenCalledWith(view(HEAD_A));
+    expect(earlierReview).toHaveBeenCalledWith(view(HEAD_A), undefined);
   });
 
   it("gives today's brief and label when there is no earlier verdict, or only one on the current head", async () => {
@@ -215,6 +218,15 @@ describe("ReviewRun reads the whole difference against main when the earlier ver
     vi.mocked(earlierReview).mockReturnValue(EARLIER);
     await new ReviewRun(io).run(42, WHO);
     expect(io.spawn.mock.calls[0]?.[1]).toMatch(/This is a re-review/);
+  });
+
+  it("asks for the earlier verdict only among the comments of the listed reviewers", async () => {
+    io.reviewers.mockResolvedValue(["reviewer-bot"]);
+    vi.mocked(earlierReview).mockReturnValue(EARLIER);
+    await new ReviewRun(io).run(42, WHO);
+    expect(earlierReview).toHaveBeenCalledWith(expect.anything(), [
+      "reviewer-bot",
+    ]);
   });
 
   it("posts the verdict with the review-run line of this worktree", async () => {

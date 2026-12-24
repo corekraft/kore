@@ -106,6 +106,44 @@ describe("earlierReview finds the last verdict on another head", () => {
   });
 });
 
+describe("earlierReview reads a verdict only from the listed reviewers", () => {
+  const by = (author: string, body: string) => ({
+    body,
+    author,
+    createdAt: "2026-12-01T10:00:00Z",
+  });
+  const viewBy = (...comments: ReturnType<typeof by>[]): PrView => ({
+    baseSha: "",
+    body: "",
+    comments,
+    headCommittedAt: undefined,
+    headSha: HEAD,
+    rollup: [],
+  });
+
+  it("skips a newer verdict from an account that is not listed and gives the listed one before it", () => {
+    const found = earlierReview(
+      viewBy(
+        by("reviewer-bot", verdict("aaaaaaaa", "listed finding")),
+        by("stranger", verdict("bbbbbbbb", "unlisted finding")),
+      ),
+      ["reviewer-bot"],
+    );
+    expect(found).toMatchObject({
+      head: "aaaaaaaa",
+      findings: ["listed finding"],
+    });
+  });
+
+  it("gives no earlier verdict when only an account that is not listed posted one", () => {
+    expect(
+      earlierReview(viewBy(by("stranger", verdict("aaaaaaaa"))), [
+        "reviewer-bot",
+      ]),
+    ).toBeUndefined();
+  });
+});
+
 describe("earlierReview carries the judge's newest send-back reason", () => {
   it("adds the reason of the newest send-back comment", () => {
     vi.mocked(sendBackReason).mockImplementation((body) =>

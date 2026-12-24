@@ -107,7 +107,7 @@ export class ReviewRun {
       const findings = await this.review(
         pr,
         reviewed,
-        delta ? await this.trustedEarlier(seen) : undefined,
+        delta ? await this.trustedEarlier(seen, reviewers) : undefined,
       );
       const now = await this.ports.view(pr);
       if (now.headSha !== reviewed) {
@@ -142,8 +142,9 @@ export class ReviewRun {
 
   private async trustedEarlier(
     view: PrView,
+    reviewers: readonly string[] | undefined,
   ): Promise<EarlierReview | undefined> {
-    const earlier = earlierReview(view);
+    const earlier = earlierReview(view, reviewers);
     const line = earlier?.line;
     if (
       earlier === undefined ||
