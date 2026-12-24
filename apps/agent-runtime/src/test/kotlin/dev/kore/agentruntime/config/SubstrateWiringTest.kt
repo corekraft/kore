@@ -168,6 +168,62 @@ class SubstrateWiringTest {
         }
     }
 
+    private fun completeSettings(): List<String> = listOf(
+        "--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig",
+        "--agent-runtime.substrate.command=/nonexistent/kubectl-ate",
+        "--agent-runtime.substrate.router=router.invalid:443",
+        "--agent-runtime.substrate.endpoint=api.invalid:443",
+        "--agent-runtime.substrate.token-file=build.gradle.kts",
+        "--agent-runtime.substrate.atespace=trial-space",
+        "--agent-runtime.substrate.template=shell-template",
+        "--agent-runtime.substrate.router-credentials=build.gradle.kts",
+        "--agent-runtime.substrate.router-ca=build.gradle.kts",
+        "--agent-runtime.substrate.records=$directory",
+    )
+
+    @Test
+    fun `with the flag on, an end setting of a marked agent sandbox outside its limit stops the start`() {
+        listOf(
+            Triple("sign-in-idle-hours", "25", "1 to 24"),
+            Triple("sign-in-idle-hours", "0", "1 to 24"),
+            Triple("sign-in-alive-hours", "169", "1 to 168"),
+            Triple("sign-in-alive-hours", "0", "1 to 168"),
+            Triple("sweep-seconds", "61", "1 to 60"),
+            Triple("sweep-seconds", "0", "1 to 60"),
+        ).forEach { (name, value, range) ->
+            val settings = completeSettings() + "--agent-runtime.expiry.$name=$value"
+
+            val refused = assertThrows(Exception::class.java) {
+                started(SubstrateOn::class.java, settings = settings).close()
+            }
+
+            val cause = generateSequence(refused as Throwable) { it.cause }.last()
+            val named = "The flag agent-runtime.substrate is on and agent-runtime.expiry.$name is $value. " +
+                "Set it from $range."
+            assertTrue(named in cause.message.orEmpty(), cause.message)
+        }
+    }
+
+    @Test
+    fun `with the flag on, each end setting at its limit starts the service`() {
+        val atTheLimits = listOf(
+            "--agent-runtime.expiry.sign-in-idle-hours=24",
+            "--agent-runtime.expiry.sign-in-alive-hours=168",
+            "--agent-runtime.expiry.sweep-seconds=60",
+        )
+
+        started(SubstrateOn::class.java, settings = completeSettings() + atTheLimits).use {
+            assertInstanceOf(SubstrateSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
+        }
+    }
+
+    @Test
+    fun `with the flag off, an end setting over its limit does not stop the start`() {
+        started(settings = listOf("--agent-runtime.expiry.sign-in-idle-hours=25")).use {
+            assertInstanceOf(KubernetesSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
+        }
+    }
+
     @Test
     fun `with the flag on and no kubeconfig of its own, the service does not start`() {
         val refused = assertThrows(Exception::class.java) { started(SubstrateOn::class.java).close() }

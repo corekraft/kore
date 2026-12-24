@@ -40,6 +40,7 @@ import java.io.File
 import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -55,12 +56,20 @@ class AgentRuntimeConfiguration {
     fun clock(): Clock = Clock.systemUTC()
 
     @Bean
-    fun flagSource(settings: AgentRuntimeSettings): FlagSource =
-        if (settings.flagger.baseUrl.isBlank()) {
-            FlagManifest.bundled()
-        } else {
-            FlaggerSource(settings.flagger.baseUrl, settings.flagger.keyFile)
+    fun flagSource(settings: AgentRuntimeSettings): FlagSource {
+        if (settings.flagger.baseUrl.isNotBlank()) {
+            check(settings.flagsFile.isBlank()) {
+                "Set agent-runtime.flags-file or agent-runtime.flagger.base-url, not both: the service reads its " +
+                    "flags from one source. Remove one of the two."
+            }
+            return FlaggerSource(settings.flagger.baseUrl, settings.flagger.keyFile)
         }
+        val bundled = FlagManifest.bundled()
+        val flags = if (settings.flagsFile.isBlank()) bundled else bundled.overriddenBy(Path.of(settings.flagsFile))
+        LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java).info("flags at start: {}", flags.states())
+        flags.requireCallerCheck()
+        return flags
+    }
 
     @Bean
     fun sandboxIds(): SandboxIds = object : SandboxIds {
@@ -115,6 +124,10 @@ class AgentRuntimeConfiguration {
         check(substrate.records.isNotBlank() && File(substrate.records).let { it.isDirectory && it.canWrite() }) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.records names no writable directory. " +
                 "Set it to a directory on a volume that stays when the service stops."
+        }
+        val outside = settings.expiry.outsideItsLimit()
+        check(outside == null) {
+            "The flag $SUBSTRATE is on and $outside. A sign-in must not live longer than the decision records allow."
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
