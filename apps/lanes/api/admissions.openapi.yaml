@@ -58,7 +58,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Lanes holds this id with another shape, with the code shape-conflict. Release the id with the held attempt, then send the call with a higher attempt. Or Lanes already saw this attempt or a higher one for the id, with the code attempt-stale. Send the call again with an attempt above the one named in next.
+          description: Lanes holds this id with another shape, with the code shape-conflict. Release the id with the held attempt, then send the call with an attempt above the one named in next. Or Lanes already saw this attempt or a higher one for the id, with the code attempt-stale. Send the call again with an attempt above the one named in next.
           content:
             application/json:
               schema:

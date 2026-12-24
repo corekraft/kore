@@ -13,7 +13,9 @@ sealed interface Admission {
     data class Wait(val reason: FullLimit) : Admission
 }
 
-class ShapeConflict(message: String, val heldAttempt: Int) : RuntimeException(message)
+class ShapeConflict(message: String, val heldAttempt: Int, val highestRefusedAttempt: Int) : RuntimeException(message) {
+    val latestAttempt: Int get() = maxOf(heldAttempt, highestRefusedAttempt)
+}
 
 class ShapeTooLarge(message: String) : RuntimeException(message)
 
@@ -65,13 +67,16 @@ class AdmissionLedger(
             waiting[sandboxId] = shape
         } else if (held != shape) {
             val heldAttempt = checkNotNull(latest)
-            refusedAttempts[sandboxId] = maxOf(attempt, refusedAttempts[sandboxId] ?: attempt)
+            val highestRefusedAttempt = maxOf(attempt, refusedAttempts[sandboxId] ?: attempt)
+            refusedAttempts[sandboxId] = highestRefusedAttempt
+            val latestAttempt = maxOf(heldAttempt, highestRefusedAttempt)
             throw ShapeConflict(
                 "Sandbox `$sandboxId` is held with product `${held.product}`, lane `${held.lane}`, " +
                     "${held.cpuMillis} millicpu, ${held.memoryMiB} MiB and services ${held.services}. " +
-                    "Call release(\"$sandboxId\", $heldAttempt) first, then send the call with a higher attempt, " +
-                    "or use another sandbox id.",
+                    "Call release(\"$sandboxId\", $heldAttempt) first, then send the call with an attempt above " +
+                    "$latestAttempt, or use another sandbox id.",
                 heldAttempt,
+                highestRefusedAttempt,
             )
         }
         latestAttempts[sandboxId] = attempt
