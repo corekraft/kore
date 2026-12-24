@@ -5,6 +5,7 @@ import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.CallerResolver
 import dev.kore.agentruntime.api.CallerUnknown
+import dev.kore.agentruntime.api.PersonRefusalAudit
 import dev.kore.agentruntime.api.PlatformTokenCallers
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
@@ -184,6 +185,9 @@ class AgentRuntimeConfiguration {
         @Value("\${agent-runtime.person.client-id:}") clientId: String,
         @Value("\${agent-runtime.person.directory:/etc/agent-runtime/person}") directory: String,
     ): PersonValues = PersonValues.read(clientId, Path.of(directory))
+
+    @Bean
+    fun personRefusalAudit(callers: CallerResolver): PersonRefusalAudit = PersonRefusalAudit(callers)
 
     @Bean
     fun callerResolver(

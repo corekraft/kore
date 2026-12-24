@@ -2,9 +2,20 @@ package dev.kore.agentruntime.api
 
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.LoggerContext
+import ch.qos.logback.classic.turbo.TurboFilter
+import ch.qos.logback.core.spi.FilterReply
 import com.nimbusds.jwt.JWTClaimsSet
 import dev.kore.agentruntime.access.PersonValues
+import dev.kore.agentruntime.sandbox.SandboxActionFailed
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxActions
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxEnd
+import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.SandboxTerminal
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -14,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.slf4j.LoggerFactory
+import org.slf4j.Marker
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
@@ -269,4 +281,172 @@ class AgentSandboxPersonTest {
 
         assertEquals(emptyList<String>(), cluster.done)
     }
+
+    @ParameterizedTest(name = "a refused call of the person writes one audit line: {0}")
+    @ValueSource(
+        strings = [
+            "SANDBOX_NOT_MARKED on a read",
+            "SANDBOX_NOT_MARKED on a terminal",
+            "SANDBOX_NOT_FOUND on a read",
+            "SANDBOX_NOT_FOUND on a terminal",
+            "SANDBOX_EXPIRED on a read",
+            "SANDBOX_NOT_HELD on a terminal",
+            "PERSON_TERMINAL_OPEN on a terminal",
+            "TERMINALS_FULL on a terminal",
+            "ACTION_FAILED on a read",
+            "ACTION_FAILED on a terminal",
+            "ACTION_NOT_AVAILABLE on a terminal",
+            "FIELD_INVALID on a request that is no websocket upgrade",
+            "FIELD_INVALID on a name that is not valid",
+            "FIELD_INVALID on a row count that is not a number",
+        ],
+    )
+    fun refusalIsAudited(case: String, output: CapturedOutput) {
+        val failing = Failing(cluster)
+        withRealm(person = person, cluster = failing) {
+            cluster.opens = true
+            val id = sandbox(signIn = !case.startsWith("SANDBOX_NOT_MARKED"))
+            val one = "$SANDBOXES/$id"
+            val missing = "$SANDBOXES/sbx-99"
+            val (path, request) = when (case) {
+                "SANDBOX_NOT_FOUND on a read" -> missing to get(missing)
+                "SANDBOX_NOT_FOUND on a terminal" -> "$missing/terminal" to terminal("sbx-99")
+                "FIELD_INVALID on a request that is no websocket upgrade" -> "$one/terminal" to get("$one/terminal")
+                "FIELD_INVALID on a name that is not valid" -> "$one/terminal" to terminal(id).param("name", "-x")
+                "FIELD_INVALID on a row count that is not a number" ->
+                    "$one/terminal" to terminal(id).param("rows", "many")
+                else -> if (case.endsWith("on a read")) one to get(one) else "$one/terminal" to terminal(id)
+            }
+            when (case) {
+                "SANDBOX_EXPIRED on a read" -> failing.remember(
+                    checkNotNull(failing.find(id)).copy(state = SandboxState.ARCHIVING, endedBy = SandboxEnd.EXPIRY),
+                )
+                "SANDBOX_NOT_HELD on a terminal" ->
+                    failing.remember(checkNotNull(failing.find(id)).copy(state = SandboxState.ARCHIVING))
+                "PERSON_TERMINAL_OPEN on a terminal" -> service.openPersonTerminal(id, "main", "made-up-key", 24, 80)
+                "TERMINALS_FULL on a terminal" -> cluster.full = true
+                "ACTION_FAILED on a read" -> failing.onFind = SandboxActionFailed("made-up read failure")
+                "ACTION_FAILED on a terminal" -> cluster.opens = false
+                "ACTION_NOT_AVAILABLE on a terminal" ->
+                    failing.onAttach = SandboxActionUnavailable("made-up: no terminal here")
+            }
+            val code = case.substringBefore(' ')
+
+            with(personToken(), request).andExpect(jsonPath("$.code").value(code))
+
+            assertEquals(listOf("caller=person refused call=GET $path cause=$code"), refusals(output))
+        }
+    }
+
+    @Test
+    fun `a call of the person that fails with no answer code writes an audit line`(output: CapturedOutput) {
+        val failing = Failing(cluster)
+        withRealm(person = person, cluster = failing) {
+            val id = sandbox()
+            failing.onFind = IllegalStateException("made-up cluster failure")
+
+            assertThrows(Exception::class.java) { with(personToken(), get("$SANDBOXES/$id")) }
+
+            assertEquals(listOf("caller=person refused call=GET $SANDBOXES/$id cause=HTTP_500"), refusals(output))
+        }
+    }
+
+    @Test
+    fun `the audit line of a refusal holds no message text and no name`(output: CapturedOutput) =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox(signIn = false)
+
+            with(personToken(), terminal(id)).andExpect(status().isForbidden)
+
+            val line = refusals(output).single()
+            assertFalse("is not marked for sign-in" in line, line)
+            assertFalse(PERSON in line, line)
+        }
+
+    @Test
+    fun `with the audit log off, a refusal of the person stays the same refusal`(output: CapturedOutput) =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox(signIn = false)
+            val audit = LoggerFactory.getLogger("dev.kore.agentruntime.audit") as Logger
+            val level = audit.level
+            audit.level = Level.WARN
+
+            try {
+                with(personToken(), get("$SANDBOXES/$id")).refuses(
+                    403,
+                    "SANDBOX_NOT_MARKED",
+                    "The agent sandbox $id is not marked for sign-in, so a person has no right in it. " +
+                        "Send the id of a marked agent sandbox.",
+                )
+                with(personToken(), terminal(id))
+                    .andExpect(status().isForbidden)
+                    .andExpect(jsonPath("$.code").value("SANDBOX_NOT_MARKED"))
+            } finally {
+                audit.level = level
+            }
+
+            assertEquals(emptyList<String>(), refusals(output))
+        }
+
+    @Test
+    fun `an audit line that fails does not change the answer of a refusal`() =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox(signIn = false)
+            val context = LoggerFactory.getILoggerFactory() as LoggerContext
+            val failing = object : TurboFilter() {
+                override fun decide(
+                    marker: Marker?,
+                    logger: Logger?,
+                    level: Level?,
+                    format: String?,
+                    params: Array<out Any>?,
+                    t: Throwable?,
+                ): FilterReply {
+                    if (format?.startsWith("caller=person refused") == true) error("made-up appender failure")
+                    return FilterReply.NEUTRAL
+                }
+            }
+            context.addTurboFilter(failing)
+
+            try {
+                with(personToken(), get("$SANDBOXES/$id"))
+                    .andExpect(status().isForbidden)
+                    .andExpect(jsonPath("$.code").value("SANDBOX_NOT_MARKED"))
+            } finally {
+                context.turboFilterList.remove(failing)
+            }
+        }
+
+    @Test
+    fun `a refused call of an agent client writes no audit line of the person`(output: CapturedOutput) =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox()
+            val agent = token {
+                claim("azp", "judge")
+                claim("kore_suborg", "elsewhere")
+            }
+
+            with(agent, get("$SANDBOXES/$id")).andExpect(status().isNotFound)
+
+            assertEquals(emptyList<String>(), refusals(output))
+        }
+}
+
+private fun refusals(output: CapturedOutput) =
+    output.all.lines().filter { "caller=person refused" in it }.map { it.substring(it.indexOf("caller=person")) }
+
+private class Failing(private val cluster: ActingCluster) : SandboxCluster by cluster, SandboxActions by cluster {
+    var onFind: RuntimeException? = null
+    var onAttach: RuntimeException? = null
+
+    override fun find(id: String): SandboxRecord? = onFind?.let { throw it } ?: cluster.find(id)
+
+    override fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean,
+    ): SandboxTerminal = onAttach?.let { throw it } ?: cluster.terminal(id, name, key, rows, cols, person)
 }

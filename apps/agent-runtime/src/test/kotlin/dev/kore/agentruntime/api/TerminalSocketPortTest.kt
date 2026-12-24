@@ -23,11 +23,13 @@ import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -79,6 +81,8 @@ class RoutedSandboxes {
         override fun resolve(request: HttpServletRequest) = Caller("session-1", "factory", emptySet())
 
         override fun isPerson(request: HttpServletRequest) = request.getHeader(PERSON_HEADER) != null
+
+        override fun isFromPersonClient(request: HttpServletRequest) = isPerson(request)
     }
 
     @Bean
@@ -159,6 +163,18 @@ class TerminalSocketPortTest {
             attempt.first.close()
             next.get(5, TimeUnit.SECONDS).close()
         }
+    }
+
+    @Test
+    fun `a refused attach of the person writes an audit line`(output: CapturedOutput) {
+        val id = service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "lane-writer", false)).id
+
+        val (client, answer) = attachAsThePerson(id)
+        client.close()
+
+        assertTrue(answer.startsWith("HTTP/1.1 403"), answer)
+        val line = "caller=person refused call=GET /api/v1/agent-sandboxes/$id/terminal cause=SANDBOX_NOT_MARKED"
+        assertTimeoutPreemptively(Duration.ofSeconds(5)) { while (line !in output.all) Thread.sleep(20) }
     }
 
     @Test
