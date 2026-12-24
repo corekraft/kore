@@ -62,4 +62,19 @@ class RegistrationSettingsTest {
     fun `treats a blank base address as no base address`() {
         assertThat(RegistrationTarget.baseAddressOf(mapOf(RegistrationTarget.VARIABLE to "  "))).isNull()
     }
+
+    @Test
+    fun `tells the operator which variable to set and which test to run when no base address is given`() {
+        assertThat(RegistrationTarget.skipMessage())
+            .contains(RegistrationTarget.VARIABLE)
+            .contains("UndercurrentRegistrationContractTest")
+    }
+
+    @Test
+    fun `refuses a base address with no scheme, naming the variable, the value and the form to give`() {
+        assertThatThrownBy { RegistrationTarget.baseAddressOf(mapOf(RegistrationTarget.VARIABLE to "undercurrent.example")) }
+            .hasMessageContaining(RegistrationTarget.VARIABLE)
+            .hasMessageContaining("undercurrent.example")
+            .hasMessageContaining("https://")
+    }
 }
