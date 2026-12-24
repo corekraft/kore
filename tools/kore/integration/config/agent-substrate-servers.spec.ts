@@ -102,10 +102,8 @@ function ownerFlags(manifests: Manifest[]) {
     .map((arg) => arg.slice(arg.indexOf("=") + 1));
 }
 
-test("starts ate-api-server with each bootstrap owner of the values, and with no other", async () => {
-  expect(ownerFlags(await rendered())).toEqual([
-    "system:serviceaccount:agent-runtime-substrate-setup:substrate-setup",
-  ]);
+test("starts ate-api-server with each bootstrap owner of the values and no other, by default no ServiceAccount", async () => {
+  expect(ownerFlags(await rendered())).toEqual(["kore-no-bootstrap-owner"]);
   expect(
     ownerFlags(await rendered(["--set", "apiServer.bootstrapOwners={a,b}"])),
   ).toEqual(["a", "b"]);
@@ -124,17 +122,19 @@ test("counts the component ready only when each server that it renders is availa
     ({ name }) => name === "kore-agent-substrate",
   )!;
   const servers = (await rendered())
-    .filter((m) => m.kind === "Deployment")
-    .map((m) => `deployment/${m.metadata.name}`);
-  expect(servers).toHaveLength(4);
+    .filter((m) => ["Deployment", "DaemonSet"].includes(m.kind))
+    .map((m) => `${m.kind.toLowerCase()}/${m.metadata.name}`);
+  expect(servers).toHaveLength(5);
   expect(component.readiness).toEqual(expect.arrayContaining(servers));
   expect(component.dependencies).toContain("kore-agent-substrate-signer");
 });
 
-test("refuses an empty list of bootstrap owners, and names the value to set", async () => {
+test("refuses an empty list of bootstrap owners, and names the value to set and when to name the setup account", async () => {
   await expect(
     rendered(["--set-json", "apiServer.bootstrapOwners=[]"]),
-  ).rejects.toThrow("apiServer.bootstrapOwners is empty");
+  ).rejects.toThrow(
+    "apiServer.bootstrapOwners is empty. ate-api-server does not start without an owner. Set it to [kore-no-bootstrap-owner], which names nobody. For a first setup, a rebuild or a new sandbox image only, name the setup ServiceAccount, as system:serviceaccount:<namespace>:<name>, with agent-runtime.sandbox-api off.",
+  );
 });
 
 test("gives the writer keys of the store only to the object-store plugin, by reference", async () => {
@@ -235,7 +235,7 @@ test.each([
   },
 );
 
-test("renders each service account, service and disruption budget of the two servers as upstream wrote them", async () => {
+test("renders each service account, service and disruption budget of the servers and atelet as upstream wrote them", async () => {
   const workloadless = (manifests: Manifest[]) =>
     manifests
       .filter((m) =>
@@ -249,10 +249,14 @@ test("renders each service account, service and disruption budget of the two ser
   const expected = workloadless([
     ...(await upstream("ate-api-server.yaml")),
     ...(await upstream("ate-controller.yaml")),
+    ...(await upstream("atelet.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
   const installed = (await rendered()).filter(
-    (m) => !/^(ate-golden-store|atenet-)/.test(m.metadata.name),
+    (m) =>
+      ![store, "atenet-router", "atenet-egress", "postgres"].includes(
+        m.metadata.name,
+      ),
   );
   expect(workloadless(installed)).toEqual(expected);
 });
