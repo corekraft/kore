@@ -13,7 +13,7 @@
       "containerRuntime": "containerd",
       "serviceCidr": "10.43.0.0/16",
       "cpus": 12,
-      "memoryMB": 24576,
+      "memoryMB": 32768,
       "diskSize": "60g"
     },
   "registry": { "address": "10.43.0.50:5000" },
@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "agent-runtime-images": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
@@ -69,6 +70,8 @@
       "autoscaling-defaults": false,
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,
+      "agent-substrate": false,
+      "agent-runtime-owner-client": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
@@ -98,6 +101,7 @@
       "app-route-external-parent": true,
       "app-env-record-filter": true,
       "observability-record-filter": true,
+      "observability-query-data": false,
       "app-delivery-bump-checklist": true,
       "app-delivery-revert": true,
       "app-delivery-queue": true,

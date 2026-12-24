@@ -1,8 +1,8 @@
 ---
 status: active
-summary: The agent runtime runs each agent session in its own throwaway microVM, an agent sandbox, on Kubernetes. The sandbox gets only what its grants allow, holds no token, and shows in the owner's Herdr. It is a first-class product for tenants, and the factory's lanes use it as the factory suborg.
+summary: The agent runtime runs each agent session in its own throwaway microVM, an agent sandbox, on Kubernetes. The sandbox gets only what its grants allow, holds no token except under one recorded exception for the Claude sign-in of the owner, and shows in the owner's Herdr. It is a first-class product for tenants, and the factory's lanes use it as the factory suborg.
 last-verified: 2026-12-19
-owns: ["docs/domains/agent-runtime/**", "apps/agent-runtime/**"]
+owns: ["docs/domains/agent-runtime/**", "apps/agent-runtime/**", "tools/agent-terminal/**"]
 ---
 
 # Agent runtime
@@ -11,7 +11,9 @@ Kore is the safe place to run ideas and agents and have them deliver. The
 agent runtime is the domain that runs the agents. Each agent session runs in
 its own agent sandbox: a throwaway microVM with full permissions inside and
 only its grants outside. The agent needs no guards, because no token is in the
-agent sandbox and nothing on its disk outlives it.
+agent sandbox and nothing on its disk outlives it. There is one recorded
+exception, with its own conditions and limits. See
+[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 
 The decision is
 [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
@@ -43,9 +45,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **A view.** Undercurrent gives the overall view, and the Lanes product gives
   the lanes view. Both read the list.
 - **A token in the agent sandbox.** Tokens come from the secrets store and are added
-  outside the microVM.
-- **An agent sandbox that lives on.** An agent sandbox is never used twice. A held agent sandbox
-  ends after 2 hours idle or 24 hours alive.
+  outside the microVM. The one exception is the sign-in that the record above
+  permits.
+- **An agent sandbox that lives on.** An agent sandbox without the mark for sign-in is never used twice. A held
+  agent sandbox ends after 2 hours idle or 24 hours alive. A marked agent sandbox takes
+  many tickets of one lane. It has its own end rules, which the record above
+  gives.
 - **Its own access model.** An agent sandbox is a caller, and its access is the set of
   grants it holds, as the [App model](../app-model.md) defines.
 
@@ -66,9 +71,23 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 ## Invariants
 
-- **One session, one agent sandbox.** No agent sandbox runs two sessions or runs again.
-- **No token enters an agent sandbox.**
+- **One session, one agent sandbox.** No agent sandbox runs two sessions or runs
+  again. The one exception is a marked agent sandbox.
+- **No token enters an agent sandbox.** The one exception has its own record. See
+  [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 - **Archive first.** An agent sandbox ends only after its archive is confirmed.
+  An agent sandbox with no mark has no exception. None starts while the service
+  has no archive adapter. A marked agent sandbox has these exceptions:
+  - The service has no archive adapter. Each end reads the last results, signs
+    out, deletes and tells the owner. See
+    [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](decisions/0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
+  - At its 7 day limit, as the record above gives.
+  - Substrate suspends it or has suspended it. The service deletes it at its next
+    sweep, at most 60 seconds later, with no archive, because the copy of its
+    memory must go.
+
+  A marked agent sandbox that crashed, or that lost its actor, has no files left
+  to archive. The service ends it at the next sweep.
 - **No agent sandbox sees another** unless a grant names it.
 - **No downtime.** A change to the agent runtime or its node stops no running
   lane.

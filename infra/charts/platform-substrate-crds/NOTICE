@@ -1,0 +1,6 @@
+The folder upstream/ holds files of https://github.com/agent-substrate/substrate
+at v1.1.0, commit 16a64bfcacc70d0c151d3a4be810fe87632f34a5, copied with no change. upstream.json gives the
+checksum of each file. upstream/LICENSE is the licence of these files.
+Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
+
+Changes: none. The chart renders each definition as upstream wrote it.

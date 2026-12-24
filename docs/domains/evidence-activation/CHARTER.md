@@ -139,6 +139,7 @@ exception.
   - This rule applies while `flag-retire-local` is on in the local overlay.
     When it is off, the soak rule applies. Decided by
     [A feature flag retires after it soaks on in every environment it applies to](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md).
+- **Flags from the flag file of agent-runtime.** These flags have no stages. Each change that turns one on names the recorded run of the environment before. Decided by [agent-runtime can take flag states from an optional file](../agent-runtime/decisions/0404-agent-runtime-can-take-flag-states-from-an-optional-file.md).
 
 ## Activation, by environment
 

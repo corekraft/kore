@@ -25,7 +25,7 @@ The owner named a function beside a service and a feature. A function has no rec
 - A fresh bad state wins over missing data. A stale source never hides a fresh outage.
 - Activation state comes from one interface. Its first source reads the flag manifest, the environment overlays and the idea records. The later flag system replaces that source, and the screen does not change.
 - Each slice ships behind a flag in the existing flag manifest, with no new flag code. The flag stays off until a live run proves the slice.
-- A field in the snapshot holds at most 80 characters. No field holds a list of sentences.
+- A field in the snapshot holds at most 80 characters, except the title of a lane subject request, which holds at most 120. No field holds a list of sentences.
 - Nothing is overwritten. A change is a new record, and the old record stays. The screen shows a change mark for seven days.
 - A record is the only proof of something only after a fresh backup and a tested restore. Until then the proof shows unbacked.
 - The first data is the own plan of Undercurrent. Every step before the live ingest renders it from a snapshot file.
