@@ -120,7 +120,7 @@ test("refuses a global access policy that names a member, before it writes", asy
   };
 
   await expect(server.run()).rejects.toThrow(
-    'The global access policy names user:someone. Git gives the global policy no member. Remove it as the setup account, as step 5 of decision 11 of the record "Kore installs Agent Substrate from unchanged copies of its upstream files" says. Then run `kore platform up --environment <environment>` again, with agent-runtime.sandbox-api off.',
+    'The global access policy names user:someone. Git gives the global policy no member. Stop and ask agent-runtime for the command that removes it, which the issue "A person reads every agent sandbox of an environment, read only" tracks. Then run `kore platform up --environment <environment>` again, with agent-runtime.sandbox-api off.',
   );
   expect(writes(server.commands)).toEqual([]);
 });
