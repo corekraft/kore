@@ -1,12 +1,15 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.CallerResolver
 import dev.kore.agentruntime.api.CallerUnknown
+import dev.kore.agentruntime.api.PlatformTokenCallers
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
+import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
@@ -16,23 +19,35 @@ import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
-import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.ServiceHistory
+import dev.kore.agentruntime.sandbox.signInFor
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
+import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.io.File
+import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
 import org.springframework.beans.factory.ObjectProvider
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+
+private const val CALLERS_OFF = "The service cannot tell who calls, because its caller check is off. Ask the " +
+    "owner of agent-runtime to set agent-runtime.caller-tokens.issuer and jwk-set-uri, and to turn on the flag " +
+    "$CALLER_TOKENS."
 
 @Configuration(proxyBeanMethods = false)
 class AgentRuntimeConfiguration {
@@ -75,9 +90,14 @@ class AgentRuntimeConfiguration {
                     "Set it to the PEM file of the mounted volume."
             }
         }
+        check(substrate.records.isNotBlank() && File(substrate.records).let { it.isDirectory && it.canWrite() }) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.records names no writable directory. " +
+                "Set it to a directory on a volume that stays when the service stops."
+        }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, channel)
+        val records = SandboxRecordFiles(Path.of(substrate.records))
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
 
     @Bean
@@ -94,6 +114,12 @@ class AgentRuntimeConfiguration {
     ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
 
     @Bean
+    fun serviceHistory(cluster: SandboxCluster, settings: AgentRuntimeSettings): ServiceHistory {
+        if (cluster !is SubstrateSandboxCluster) return ServiceHistory()
+        return ServiceHistory(HistoryFile(Path.of(settings.substrate.records, "history", "history.json")))
+    }
+
+    @Bean
     fun sandboxService(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
@@ -103,15 +129,21 @@ class AgentRuntimeConfiguration {
         pool: WarmPool,
         admission: AdmissionPort,
         identity: ObjectProvider<WorkerIdentityPort>,
+        signIns: ObjectProvider<SignInPort>,
+        results: ObjectProvider<ResultsPort>,
+        notices: ServiceHistory,
     ): SandboxService = SandboxService(
         cluster,
         settings,
         clock,
         ids,
-        archive.getIfAvailable { ArchivePort { ArchiveResult.Failed("no archive adapter is set") } },
+        archive.getIfAvailable { NoArchiveAdapter },
         pool,
         admission,
         identity = identity.getIfAvailable(),
+        signIns = signIns.getIfAvailable { signInFor(cluster) },
+        history = notices,
+        results = results.getIfAvailable { ResultsPort { false } },
     )
 
     @Bean
@@ -119,5 +151,24 @@ class AgentRuntimeConfiguration {
         ExpirySweeper(service, settings, clock)
 
     @Bean
-    fun callerResolver(): CallerResolver = CallerResolver { throw CallerUnknown() }
+    fun personValues(
+        @Value("\${agent-runtime.person.client-id:}") clientId: String,
+        @Value("\${agent-runtime.person.directory:/etc/agent-runtime/person}") directory: String,
+    ): PersonValues = PersonValues.read(clientId, Path.of(directory))
+
+    @Bean
+    fun callerResolver(
+        flags: FlagSource,
+        @Value("\${agent-runtime.caller-tokens.issuer:}") issuer: String,
+        @Value("\${agent-runtime.caller-tokens.jwk-set-uri:}") jwkSetUri: String,
+    ): CallerResolver {
+        if (issuer.isBlank() && jwkSetUri.isBlank()) return CallerResolver { throw CallerUnknown(CALLERS_OFF) }
+        check(issuer.isNotBlank() && jwkSetUri.isNotBlank()) {
+            "Set both agent-runtime.caller-tokens.issuer, the URL of the realm platform, and jwk-set-uri, or neither."
+        }
+        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri)
+        return CallerResolver { request ->
+            tokens.resolve(request).also { if (!flags.isOn(CALLER_TOKENS, it.id)) throw CallerUnknown(CALLERS_OFF) }
+        }
+    }
 }
