@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 printf 'docker %s\n' "$*" >>"$STUB_LOG_DIR/docker.log"
-if [[ "${1:-}" == push ]]; then
-  printf 'latest: digest: sha256:%064d size: 1\n' 0
-fi
+case "${1:-}" in
+  build)
+    exit "${STUB_BUILD_RC:-0}"
+    ;;
+  push)
+    printf 'latest: digest: sha256:%064d size: 1\n' 0
+    ;;
+  exec)
+    cat >/dev/null
+    exit "${STUB_NODE_RC:-0}"
+    ;;
+esac
 exit 0

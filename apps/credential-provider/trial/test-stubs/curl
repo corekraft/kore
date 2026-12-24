@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 printf 'curl %s\n' "$*" >>"$STUB_LOG_DIR/curl.log"
-if [[ "${STUB_REGISTRY_DOWN:-}" == 1 ]]; then
+if [[ "${STUB_REGISTRY_DOWN:-}" == 1 || "${STUB_CURL_FAIL:-}" == 1 ]]; then
   exit 7
+fi
+if [[ -n "${STUB_RECORDED:-}" ]]; then
+  printf '%s\n' "$STUB_RECORDED"
 fi
 exit 0

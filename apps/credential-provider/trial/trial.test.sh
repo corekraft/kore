@@ -156,7 +156,7 @@ test_refuses_kubectl_ate_under_other_context() {
 test_refuses_node_search_under_other_context() {
   new_case node-search-other-context
   CURRENT=other-cluster
-  sourced "printf 'marker' >'$CASE/pattern'; search_nodes '$CASE/pattern'"
+  sourced 'search_nodes marker'
   if [[ $RC -ne 0 ]] && grep -qF other-cluster <<<"$OUT" && no_call docker; then
     pass "refuses a search of the worker nodes under another context"
   else
@@ -193,7 +193,8 @@ test_prints_no_token_for_openbao_root() {
   sourced 'new_work; write_openbao_root'
   local token
   token="$(sed -n 's/^  token: //p' "$CASE/logs/kubectl.log" 2>/dev/null)"
-  if [[ $RC -eq 0 && -n "$token" ]] && ! grep -qF "$token" <<<"$OUT" && grep -qF 'value not printed' <<<"$OUT"; then
+  if [[ $RC -eq 0 && -n "$token" ]] && ! grep -qF "$token" <<<"$OUT" && grep -qF 'value not printed' <<<"$OUT" \
+    && grep -qE 'apply -f -$' "$CASE/logs/kubectl.log"; then
     pass "prints no token when it writes the OpenBao root secret"
   else
     fail "prints no token when it writes the OpenBao root secret" "exit $RC"
@@ -216,7 +217,7 @@ test_takes_kubectl_ate_from_path() {
   new_case kubectl-ate-from-path
   cp "$CASE/bin/kubectl-ate" "$CASE/bin/evil-kubectl-ate"
   EXTRA_ENV=(KORE_TRIAL_KUBECTL_ATE="$CASE/bin/evil-kubectl-ate")
-  sourced 'ate get actor sandbox-probe -a ate-demo-sandbox'
+  sourced 'require_ate() { :; }; ate get actor sandbox-probe -a ate-demo-sandbox'
   if no_call evil-kubectl-ate && ! no_call kubectl-ate; then
     pass "takes kubectl-ate from PATH, not from a variable"
   else
@@ -257,6 +258,112 @@ test_verdicts_of_the_forged_request() {
     "forged_verdict 'status 403' no 0 3 3" fail "did not reach the provider"
 }
 
+test_node_search_reports_no_match() {
+  new_case node-search-no-match
+  EXTRA_ENV=(STUB_NODE_RC=1)
+  sourced 'search_nodes marker'
+  if [[ $RC -eq 1 ]]; then
+    pass "reports no match when grep finds nothing on the nodes"
+  else
+    fail "reports no match when grep finds nothing on the nodes" "exit $RC"
+  fi
+}
+
+test_node_search_reports_a_match() {
+  new_case node-search-match
+  EXTRA_ENV=(STUB_NODE_RC=0)
+  sourced 'search_nodes marker'
+  if [[ $RC -eq 0 ]]; then
+    pass "reports a match when grep finds the pattern on a node"
+  else
+    fail "reports a match when grep finds the pattern on a node" "exit $RC"
+  fi
+}
+
+test_node_search_fails_closed_on_a_grep_error() {
+  new_case node-search-error
+  EXTRA_ENV=(STUB_NODE_RC=2)
+  sourced 'search_nodes marker'
+  if [[ $RC -eq 2 ]]; then
+    pass "fails closed when grep reports an error on a node"
+  else
+    fail "fails closed when grep reports an error on a node" "exit $RC"
+  fi
+}
+
+test_provider_decisions_fail_when_logs_cannot_be_read() {
+  new_case decisions-logs-fail
+  EXTRA_ENV=(STUB_LOGS_FAIL=1)
+  sourced 'provider_decisions abc'
+  if [[ $RC -ne 0 ]]; then
+    pass "fails when the provider log cannot be read, instead of counting zero decisions"
+  else
+    fail "fails when the provider log cannot be read, instead of counting zero decisions" "exit $RC"
+  fi
+}
+
+test_recorded_bearer_fails_closed_when_record_unreadable() {
+  new_case record-unreadable
+  EXTRA_ENV=(STUB_CURL_FAIL=1)
+  sourced 'recorded_bearer_present secret'
+  if [[ $RC -eq 2 ]]; then
+    pass "reports an unreadable test server record as an error"
+  else
+    fail "reports an unreadable test server record as an error" "exit $RC"
+  fi
+}
+
+test_recorded_bearer_found() {
+  new_case record-found
+  EXTRA_ENV=(STUB_RECORDED="Bearer secret")
+  sourced 'recorded_bearer_present secret'
+  if [[ $RC -eq 0 ]]; then
+    pass "finds the value in the test server record"
+  else
+    fail "finds the value in the test server record" "exit $RC"
+  fi
+}
+
+test_recorded_bearer_absent() {
+  new_case record-absent
+  EXTRA_ENV=(STUB_RECORDED="Bearer other")
+  sourced 'recorded_bearer_present secret'
+  if [[ $RC -eq 1 ]]; then
+    pass "reports a value that the test server did not record"
+  else
+    fail "reports a value that the test server did not record" "exit $RC"
+  fi
+}
+
+test_require_ate_refuses_a_kubectl_ate_that_is_not_the_trial_build() {
+  new_case kubectl-ate-digest
+  sourced 'require_ate'
+  if [[ $RC -ne 0 ]] && grep -qF sha256 <<<"$OUT"; then
+    pass "refuses a kubectl-ate whose sha256 is not the trial build's"
+  else
+    fail "refuses a kubectl-ate whose sha256 is not the trial build's" "exit $RC"
+  fi
+}
+
+test_build_failure_tells_how_to_fix() {
+  new_case build-failure
+  EXTRA_ENV=(STUB_BUILD_RC=1)
+  sourced "new_work; stage='$CASE/stage'; mkdir -p \"\$stage\"; push_image kore-test \"\$stage\""
+  if [[ $RC -ne 0 ]] && grep -qF 'Fix the cause in the log' <<<"$OUT"; then
+    pass "tells the reader how to fix an image that did not build"
+  else
+    fail "tells the reader how to fix an image that did not build" "exit $RC"
+  fi
+}
+
+test_base_image_is_pinned_by_digest() {
+  if grep -Eq '^FROM [^ ]+@sha256:[0-9a-f]{64}$' "$TRIAL/Dockerfile"; then
+    pass "pins the base image of the trial images by digest"
+  else
+    fail "pins the base image of the trial images by digest" "the FROM line has no digest"
+  fi
+}
+
 test_refuses_without_kubeconfig
 test_refuses_unreadable_kubeconfig
 test_refuses_install_under_other_context
@@ -273,6 +380,16 @@ test_takes_kubectl_from_path
 test_takes_kubectl_ate_from_path
 test_verdicts_of_the_direct_call
 test_verdicts_of_the_forged_request
+test_node_search_reports_no_match
+test_node_search_reports_a_match
+test_node_search_fails_closed_on_a_grep_error
+test_provider_decisions_fail_when_logs_cannot_be_read
+test_recorded_bearer_fails_closed_when_record_unreadable
+test_recorded_bearer_found
+test_recorded_bearer_absent
+test_require_ate_refuses_a_kubectl_ate_that_is_not_the_trial_build
+test_build_failure_tells_how_to_fix
+test_base_image_is_pinned_by_digest
 
 echo "refusals: $PASSED passed, $FAILED failed"
 [[ $FAILED -eq 0 ]]
