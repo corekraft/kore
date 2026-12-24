@@ -207,35 +207,30 @@ const textsOf = (record: Awaited<ReturnType<typeof recordWith>>) => [
 const LINK = "https://github.com/corekraft/kore/pull/11";
 
 describe("the lane record", () => {
-  it("is the record of the lane undercurrent, with each text cut to 80 characters and each list capped", async () => {
-    const record = await recordWith("x".repeat(90));
+  it("is the record of the lane undercurrent, with each long text cut to whole words and each list capped", async () => {
+    const record = await recordWith("word ".repeat(20));
+    const sent = "word ".repeat(16).trim();
 
-    expect(textsOf(record)).toEqual(Array<string>(5).fill("x".repeat(80)));
+    expect(textsOf(record)).toEqual(Array<string>(5).fill(sent));
     expect([record.name, record.pulls.length, record.writers.length]).toEqual([
       "undercurrent",
       10,
       10,
     ]);
   });
-
-  it("leaves out of each text a link that the cut at 80 characters breaks", async () => {
-    const words = "word ".repeat(12);
-
-    const record = await recordWith(`${words}${LINK}`);
-
-    expect(textsOf(record)).toEqual(Array<string>(5).fill(words.trim()));
-  });
 });
+
+const FIFTEEN = "word ".repeat(15);
 
 describe("the text that is sent in place of a long one", () => {
   it.each([
-    [`${"word ".repeat(9)}${LINK}`, `${"word ".repeat(9)}${LINK.slice(0, 35)}`],
-    [`${"word ".repeat(10)}see (${LINK})`, `${"word ".repeat(10)}see`],
-    [`${"a.".repeat(30)},${LINK}`, "text not shown"],
-  ])("sends %j as %j, which the path rule takes", (text, sent) => {
-    expect(lane.holdsPathOrAddress(text)).toBe(false);
-
+    ["x".repeat(80), "x".repeat(80)],
+    [`${FIFTEEN}abcdefghij`, FIFTEEN.trim()],
+    [`${FIFTEEN}words more`, `${FIFTEEN}words`],
+    [`${FIFTEEN}word and more`, `${FIFTEEN}word`],
+    [`${"word ".repeat(9)}${LINK}`, "word ".repeat(9).trim()],
+    ["x".repeat(81), "text not shown"],
+  ])("sends %j as %j, which ends at a whole word", (text, sent) => {
     expect(lane.sentTextOf(text)).toBe(sent);
-    expect(lane.holdsPathOrAddress(sent)).toBe(false);
   });
 });
