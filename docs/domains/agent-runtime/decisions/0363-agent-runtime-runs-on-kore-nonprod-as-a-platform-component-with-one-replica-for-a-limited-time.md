@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: "Two temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, and it runs one replica, with Recreate and no disruption budget."
+summary: "Three temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, it runs one replica, with Recreate and no disruption budget, and the claim of its records is in the workload release."
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -15,13 +15,14 @@ Refines: [Workloads run two replicas, roll out one surge pod at a time and keep 
 
 A Service record accepts only the components `frontend` and `bff`, so the golden
 path cannot deploy agent-runtime. The Substrate adapter of agent-runtime keeps
-its records in memory, so only one instance can hold them. The ticket
+its records in one directory, and only one instance can use that directory. The
+ticket
 [fix(agent-runtime): the Substrate adapter keeps its records through a restart](https://github.com/corekraft/kore/issues/8400)
-moves them to one directory. That directory also takes one instance only.
+moved them there from memory.
 
 ## Decision
 
-owner-main decided both exceptions on 2026-12-23. Each one applies to
+owner-main decided three exceptions on 2026-12-23. Each one applies to
 agent-runtime on kore-nonprod only.
 
 ### A platform component installs the chart
@@ -50,19 +51,18 @@ The service does not follow three parts of
   pod starts.
 - It has no disruption budget.
 
-The reason is that only one instance can hold the records.
+The reason is that only one instance can use the records.
 
 An update has these effects:
 
 - The API stops until the new pod is ready.
-- With Substrate, the new pod does not know the records of the old pod, because
-  they are in memory. The actors continue to run.
-- For these actors, get and stop answer not found, and the quota does not count
-  them.
-- These actors never expire and are not archived, because the expiry sweep reads
-  the same records. Nothing in the service ends them.
-- A record directory on a volume that stays prevents this loss. The chart has no
-  such volume at this time.
+- With Substrate, the records of the agent sandboxes stay on a retained volume of
+  the chart. The new pod reads them, so get, stop, the quota and the expiry sweep
+  still see the actors. No signed-in agent sandbox starts before this volume is
+  there. The platform component installs only that chart, a removal of the
+  release keeps the claim, and only a person deletes it.
+- The count against the limits of the node is in memory. The new pod does not
+  count the actors that started before the update.
 
 The service has no terminal route at this time. When it has one, an update
 closes each open terminal. Then do not update the service while a person is in a
@@ -78,11 +78,23 @@ label on a namespace. So the policy does not refuse the one replica or the
 missing budget, and it needs no exemption. A change that puts the label on
 this namespace adds an exemption first.
 
+### The volume of the records is in the workload release
+
+agent-runtime does not follow one part of
+[Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md).
+Its claim `agent-runtime-records` is in the workload chart, not in a resources
+release that is ready first. The reason: the platform component installs one
+chart. The data stays: the claim has `helm.sh/resource-policy: keep`, the class
+keeps the volume, and only a person deletes the claim. The exception ends when
+the golden path can deploy a service component, and in each case before prod.
+
 ## Consequences
 
 - [It just works](../../../principles/platform/it-just-works.md) and
   [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)
   name this exception.
+- [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md)
+  names it too.
 - An update of agent-runtime on kore-nonprod is a short outage of its API, and
-  it loses the records that are in memory.
-- A later record supersedes this one when both exceptions end.
+  it loses the count against the limits of the node.
+- A later record supersedes this one when all three exceptions end.
