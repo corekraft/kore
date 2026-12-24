@@ -56,7 +56,7 @@ describe("BundleBuild compares the real paths of the given folder and of the che
   it("accepts a path that is a symlink to the checkout root, and builds from it", async () => {
     await expect(
       builder(runnerAnswering(root)).run(join(dir, "to-root")),
-    ).resolves.toEqual({ head: HEAD, bundle: BASE });
+    ).resolves.toEqual({ head: HEAD, bundle: BASE, rules: [] });
   });
 
   it("refuses a path that is a symlink to a folder inside the checkout, names that path as typed, and names the root", async () => {

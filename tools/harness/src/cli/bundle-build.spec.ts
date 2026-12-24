@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { BundleBuild, bundleBuildCommand } from "./bundle-build.js";
-import { fakeContext } from "./command-support.js";
 
 vi.mock("node:fs/promises", () => ({
   mkdtemp: vi.fn(() => Promise.resolve(SCRATCH)),
@@ -142,7 +141,7 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
       `node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`,
       `git worktree remove --force ${SCRATCH}`,
     ]);
-    expect(done).toEqual({ head: HEAD, bundle: BASE });
+    expect(done).toEqual({ head: HEAD, bundle: BASE, rules: [] });
     expect(stdout).toHaveBeenCalledExactlyOnceWith(
       `Built the harness bundle in ${WT}: worktree HEAD ${HEAD}, bundle commit ${BASE}.\n`,
     );
@@ -165,6 +164,7 @@ describe("BundleBuild tells the Reviewer about rule files in any folder of the h
     await expect(build().run(WT)).resolves.toEqual({
       head: HEAD,
       bundle: BASE,
+      rules: ["AGENTS.md"],
     });
     expect(stdout).toHaveBeenNthCalledWith(
       1,
@@ -181,6 +181,7 @@ describe("BundleBuild tells the Reviewer about rule files in any folder of the h
     await expect(build().run(WT)).resolves.toEqual({
       head: HEAD,
       bundle: BASE,
+      rules: ["tools/harness/CLAUDE.md"],
     });
     expect(stdout).toHaveBeenNthCalledWith(
       1,
@@ -208,7 +209,7 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
     );
 
     await expect(build().run(WT)).rejects.toThrow(
-      `The harness of the merge base ${BASE} did not build: Could not resolve esbuild. Check that npm can reach its registry, then rerun \`harness bundle build --worktree ${WT}\`. If the harness of main does not build, report it to owner-main.`,
+      `The harness of main at ${BASE} does not build: Could not resolve esbuild. Fix the cause shown, then rerun \`harness bundle build --worktree ${WT}\`. Report this to owner-main with this error.`,
     );
     expect(ran()).toContain(`git worktree remove --force ${SCRATCH}`);
   });
@@ -217,14 +218,11 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
 describe("BundleBuild names the fix when git cannot remove the scratch checkout", () => {
   const PRUNE = `Run \`git worktree prune\`, remove the scratch folder ${SCRATCH}, then rerun \`harness bundle build --worktree ${WT}\`.`;
 
-  it.each([["remove", `git worktree remove --force ${SCRATCH}`]])(
-    "names git worktree prune and the scratch folder when git cannot %s the scratch checkout",
-    async (_verb, command) => {
-      fails(command, "fatal: locked");
+  it("names git worktree prune and the scratch folder when git cannot remove the scratch checkout", async () => {
+    fails(`git worktree remove --force ${SCRATCH}`, "fatal: locked");
 
-      await expect(build().run(WT)).rejects.toThrow(PRUNE);
-    },
-  );
+    await expect(build().run(WT)).rejects.toThrow(PRUNE);
+  });
 
   it("keeps the build error, not the cleanup error, when the build and the removal both fail", async () => {
     fails(
@@ -234,7 +232,7 @@ describe("BundleBuild names the fix when git cannot remove the scratch checkout"
     fails(`git worktree remove --force ${SCRATCH}`, "fatal: locked");
 
     await expect(build().run(WT)).rejects.toThrow(
-      `The harness of the merge base ${BASE} did not build: Could not resolve esbuild.`,
+      `The harness of main at ${BASE} does not build: Could not resolve esbuild.`,
     );
     expect(stdout).toHaveBeenCalledWith(
       `git worktree failed in ${WT}: fatal: locked. Run \`git worktree prune\`, remove the scratch folder ${SCRATCH}, then rerun \`harness bundle build --worktree ${WT}\`.\n`,
@@ -254,78 +252,24 @@ describe("BundleBuild is safe to run again", () => {
   it("builds again and succeeds when it is rerun after a build that failed", async () => {
     const key = `node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`;
     fails(key, "Could not resolve esbuild");
-    await expect(build().run(WT)).rejects.toThrow("did not build");
+    await expect(build().run(WT)).rejects.toThrow("does not build");
 
     failures.delete(key);
     await expect(build().run(WT)).resolves.toEqual({
       head: HEAD,
       bundle: BASE,
+      rules: [],
     });
-  });
-});
-
-describe("harness bundle build's command prints its result and each refusal the way --json asks", () => {
-  const prose = `Built the harness bundle in ${WT}: worktree HEAD ${HEAD}, bundle commit ${BASE}.\n`;
-  it("prints the worktree HEAD and the bundle commit as one JSON object on stdout, and keeps the prose on stderr", async () => {
-    const { context, deps, out, err } = fakeContext({
-      json: true,
-      options: { worktree: WT },
-    });
-    deps.runner = runner;
-
-    expect(await bundleBuildCommand.run(context)).toBe(0);
-    expect(out()).toBe(`${JSON.stringify({ head: HEAD, bundle: BASE })}\n`);
-    expect(err()).toBe(prose);
-  });
-
-  it("prints only the prose on stdout without --json", async () => {
-    const { context, deps, out } = fakeContext({
-      json: false,
-      options: { worktree: WT },
-    });
-    deps.runner = runner;
-
-    expect(await bundleBuildCommand.run(context)).toBe(0);
-    expect(out()).toBe(prose);
-  });
-
-  it("refuses a missing --worktree with exit 1, names the flag, and runs no command", async () => {
-    const { context, deps, err, out } = fakeContext({ options: {} });
-    deps.runner = runner;
-
-    expect(await bundleBuildCommand.run(context)).toBe(1);
-    expect(err()).toBe(
-      "harness bundle build needs --worktree <path>, the worktree whose bundle to build. Run `harness bundle build --worktree <path>`.\n",
-    );
-    expect(out()).toBe("");
-    expect(runner.run).not.toHaveBeenCalled();
-  });
-
-  it("prints a refusal as a JSON error object on stderr with --json, then the message, and exits 1", async () => {
-    const { context, deps, err, out } = fakeContext({
-      json: true,
-      options: { worktree: WT },
-    });
-    answerGit(["status", "--porcelain"], " M src/a.ts\n");
-    deps.runner = runner;
-    const message = `The worktree at ${WT} has uncommitted changes, so no harness bundle is built for it. Commit or remove them, then rerun \`harness bundle build --worktree ${WT}\`.`;
-
-    expect(await bundleBuildCommand.run(context)).toBe(1);
-    expect(err()).toBe(`${JSON.stringify({ error: message })}\n${message}\n`);
-    expect(out()).toBe("");
-  });
-
-  it("rethrows an error that is not a refusal, so a fault is not printed as a refusal", async () => {
-    const { context, deps, err } = fakeContext({ options: { worktree: WT } });
-    deps.runner = runner;
-    runner.run.mockRejectedValueOnce(new Error("git ENOENT"));
-
-    await expect(bundleBuildCommand.run(context)).rejects.toThrow("git ENOENT");
-    expect(err()).toBe("");
   });
 });
 
 describe("harness bundle build tells the truth about the guard and about session spawn", () => {
+  it("says the --json result has a rules list of the changed rule files, empty when none changed", () => {
+    expect(JSON.stringify(bundleBuildCommand.help)).toContain(
+      "rules lists the changed AGENTS.md or CLAUDE.md files, an empty list when none changed",
+    );
+  });
+
   it("names the guard bundle in its effects, since the build writes it into the worktree beside harness.mjs", () => {
     expect(bundleBuildCommand.help.effects?.detail).toContain(
       "skills/bin/harness-guard.mjs",

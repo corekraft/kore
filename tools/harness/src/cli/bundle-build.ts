@@ -26,27 +26,15 @@ function physical(path: string): string {
   try {
     return realpathSync(path);
   } catch (error) {
-    if (isMissing(error)) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return path;
     }
     throw error;
   }
 }
 
-function isMissing(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
-}
-
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function rerunFix(worktree: string): string {
-  return `Check the worktree path and that origin/main is fetched, then rerun \`harness bundle build --worktree ${worktree}\`.`;
-}
-
-function pruneFix(worktree: string, scratch: string): string {
-  return `Run \`git worktree prune\`, remove the scratch folder ${scratch}, then rerun \`harness bundle build --worktree ${worktree}\`.`;
 }
 
 export interface BundleBuildPorts {
@@ -60,6 +48,7 @@ export interface BundleBuildPorts {
 export interface BundleBuilt {
   head: string;
   bundle: string;
+  rules: string[];
 }
 
 export class BundleBuild {
@@ -86,16 +75,17 @@ export class BundleBuild {
       await this.refuseChanged(worktree, base, folder);
     }
     const rules = await this.changed(worktree, base, RULES);
-    if (rules !== "") {
+    const ruleFiles = rules === "" ? [] : rules.split("\n");
+    if (ruleFiles.length > 0) {
       this.ports.stdout(
-        `This head changes ${rules.split("\n").join(", ")} against main, so the Reviewer reads the rules of the head.\n`,
+        `This head changes ${ruleFiles.join(", ")} against main, so the Reviewer reads the rules of the head.\n`,
       );
     }
     await this.buildInScratch(worktree, base);
     this.ports.stdout(
       `Built the harness bundle in ${worktree}: worktree HEAD ${head}, bundle commit ${base}.\n`,
     );
-    return { head, bundle: base };
+    return { head, bundle: base, rules: ruleFiles };
   }
 
   private async refuseSubfolder(worktree: string): Promise<void> {
@@ -119,7 +109,7 @@ export class BundleBuild {
 
   private async buildInScratch(worktree: string, base: string): Promise<void> {
     const scratch = await this.makeScratch(worktree);
-    const fix = pruneFix(worktree, scratch);
+    const fix = `Run \`git worktree prune\`, remove the scratch folder ${scratch}, then rerun \`harness bundle build --worktree ${worktree}\`.`;
     try {
       await this.git(
         worktree,
@@ -130,7 +120,9 @@ export class BundleBuild {
       await this.ports
         .discard(scratch)
         .catch((cleanup: unknown) =>
-          this.ports.stdout(`${messageOf(cleanup)}\n`),
+          this.ports.stdout(
+            `The scratch folder ${scratch} was left behind, since it could not be removed: ${messageOf(cleanup)}. Remove it, then rerun \`harness bundle build --worktree ${worktree}\`.\n`,
+          ),
         );
       throw error;
     }
@@ -228,8 +220,11 @@ export class BundleBuild {
       env: withoutGitEnv(this.ports.env),
     });
     if (done.code !== 0) {
+      const detail = done.stderr.trim() || `exit code ${done.code}`;
       throw new JudgeError(
-        `The harness of the merge base ${base} did not build: ${done.stderr.trim() || `exit code ${done.code}`}. Check that npm can reach its registry, then rerun \`harness bundle build --worktree ${worktree}\`. If the harness of main does not build, report it to owner-main.`,
+        command === "npm"
+          ? `The harness of the merge base ${base} did not build: ${detail}. Check that npm can reach its registry, then rerun \`harness bundle build --worktree ${worktree}\`.`
+          : `The harness of main at ${base} does not build: ${detail}. Fix the cause shown, then rerun \`harness bundle build --worktree ${worktree}\`. Report this to owner-main with this error.`,
       );
     }
   }
@@ -237,7 +232,7 @@ export class BundleBuild {
   private async git(
     worktree: string,
     args: string[],
-    fix = rerunFix(worktree),
+    fix = `Check the worktree path and that origin/main is fetched, then rerun \`harness bundle build --worktree ${worktree}\`.`,
   ): Promise<string> {
     const done = await this.ports.runner.run("git", args, {
       cwd: worktree,
@@ -254,7 +249,7 @@ export class BundleBuild {
 
 const buildHelp: CommandHelp = {
   purpose:
-    "Builds the harness bundle skills/bin/harness.mjs for one worktree from the merge base's harness, in a scratch checkout that is removed after the build. The bundle commit it prints is the merge base. session spawn does not yet take this bundle for a head that changes tools/harness, because its Reviewer check still compares the bundle with HEAD; that check is a later change.",
+    "Builds the harness bundle skills/bin/harness.mjs for one worktree from the merge base's harness, in a scratch checkout that is removed after the build. The bundle commit it prints is the merge base. session spawn does not yet take this bundle for a head that changes tools/harness, because its Reviewer check still compares the bundle with HEAD; that check is a later change. With --json, the result is one object with head, bundle and rules, where rules lists the changed AGENTS.md or CLAUDE.md files, an empty list when none changed.",
   when: "The lead of the product runs it from its own terminal when session spawn refuses a Reviewer or writer with a bundle that is older than the worktree's sources.",
   whenNot:
     "A writer never runs it, since the bundle holds the guard of that writer. A worktree with uncommitted changes, or a head that changes .claude, .mcp.json, or a folder that a .claude symlink points to, against main, is refused: that head is held for owner-main.",

@@ -39,6 +39,13 @@ function addFails(
   return undefined;
 }
 
+function failureOf(run: Promise<unknown>): Promise<string> {
+  return run.then(
+    () => "built",
+    (error: Error) => error.message,
+  );
+}
+
 function builder(
   runner: { run: Runner["run"] },
   overrides: Partial<BundleBuildPorts> = {},
@@ -60,8 +67,20 @@ describe("BundleBuild's failures name what exists and what to do", () => {
         ? { code: 1, stdout: "", stderr: "ERR! network" }
         : undefined;
 
-    await expect(builder(runnerFailing(npm)).run(WT)).rejects.toThrow(
-      `The harness of the merge base ${BASE} did not build: ERR! network. Check that npm can reach its registry, then rerun \`harness bundle build --worktree ${WT}\`. If the harness of main does not build, report it to owner-main.`,
+    const failure = await failureOf(builder(runnerFailing(npm)).run(WT));
+    expect(failure).toBe(
+      `The harness of the merge base ${BASE} did not build: ERR! network. Check that npm can reach its registry, then rerun \`harness bundle build --worktree ${WT}\`.`,
+    );
+  });
+
+  it("says the harness of main does not build, with the error, and says to report it to owner-main, when the node build step fails", async () => {
+    const node = (command: string): RunResult | undefined =>
+      command === "node"
+        ? { code: 1, stdout: "", stderr: "Could not resolve esbuild" }
+        : undefined;
+    const failure = await failureOf(builder(runnerFailing(node)).run(WT));
+    expect(failure).toBe(
+      `The harness of main at ${BASE} does not build: Could not resolve esbuild. Fix the cause shown, then rerun \`harness bundle build --worktree ${WT}\`. Report this to owner-main with this error.`,
     );
   });
 
@@ -92,7 +111,9 @@ describe("BundleBuild's failures name what exists and what to do", () => {
     await expect(
       builder(runnerFailing(addFails), { discard, stdout }).run(WT),
     ).rejects.toThrow(ADD_MESSAGE);
-    expect(stdout).toHaveBeenCalledWith("EPERM: permission denied\n");
+    expect(stdout).toHaveBeenCalledWith(
+      `The scratch folder ${SCRATCH} was left behind, since it could not be removed: EPERM: permission denied. Remove it, then rerun \`harness bundle build --worktree ${WT}\`.\n`,
+    );
   });
 
   it("names the scratch folder that could not be made, and what to check, and does not pass the system error on raw", async () => {
