@@ -127,6 +127,9 @@ class Work:
                     raise Busy("The work of ticket %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
             if number in self.started:
                 raise Busy("A later ticket replaced ticket %d in the relay. It takes no ticket twice: drop this request." % number)
+            highest = max(self.started | {self.number or 0})
+            if number < highest:
+                raise Busy("The relay takes ticket %d no more. Send this ticket with a number higher than %d." % (number, highest))
             self.claude.ensure_waiting()
             return self.begin(number, ticket, archive)
 
@@ -255,9 +258,17 @@ def read_record(path):
 
 
 def unpack(archive, target):
+    sizes = []
+
     def below_the_top_folder(member, destination):
         name = member.name.partition("/")[2]
-        return tarfile.data_filter(member.replace(name=name, deep=False), destination) if name else None
+        if not name:
+            return None
+        require_a_plain_member(member, name)
+        if member.isfile():
+            sizes.append(member.size)
+            require_within_the_limits(name, sizes)
+        return tarfile.data_filter(member.replace(name=name, deep=False), destination)
 
     try:
         with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
@@ -271,6 +282,22 @@ def unpack(archive, target):
             raise
         member = os.path.relpath(failed.filename, target)
         raise BadSource(REFUSED % ("%r: %s" % (member, failed.strerror))) from None
+
+
+def require_a_plain_member(member, name):
+    if not (member.isfile() or member.isdir()):
+        raise tarfile.FilterError("%r is no plain file and no folder" % name)
+    if any(part in ("", ".", "..") or part.lower() == ".git" or not all(" " <= letter <= "~" for letter in part) for part in name.split("/")):
+        raise tarfile.FilterError("%r is not a plain name: use printable ASCII, and no part that is empty, ., .. or .git" % name)
+
+
+def require_within_the_limits(name, sizes):
+    if len(sizes) > CHANGE_LIMIT:
+        raise tarfile.FilterError("it holds more than %d files" % CHANGE_LIMIT)
+    if sizes[-1] > FILE_LIMIT:
+        raise tarfile.FilterError("%r is over the limit of %d MiB" % (name, FILE_LIMIT >> 20))
+    if sum(sizes) > TOTAL_LIMIT:
+        raise tarfile.FilterError("its files are over the limit of %d MiB in total" % (TOTAL_LIMIT >> 20))
 
 
 def after_the_effect(step, *arguments):
