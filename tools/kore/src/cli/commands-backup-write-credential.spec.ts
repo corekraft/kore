@@ -66,7 +66,7 @@ test("write-credential hands on the database that --database names, and none wit
 test("with database-backups on, --database with no name is refused, so the key does not replace the shared one", async () => {
   await expect(
     write(new Map([["database", true]]), repositoryWithBackups),
-  ).rejects.toThrow("Every --database is refused");
+  ).rejects.toThrow("The command refuses each --database and applied nothing");
   expect(writeBackupWriteCredential).not.toHaveBeenCalled();
 });
 

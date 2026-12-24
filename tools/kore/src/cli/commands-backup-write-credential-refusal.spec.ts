@@ -62,7 +62,9 @@ test.each(["vps", "nonprod"])(
         repositoryNamed(name),
         new Map([["database", "flag-service-db"]]),
       ),
-    ).rejects.toThrow("ticket 8927");
+    ).rejects.toThrow(
+      '"A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927)',
+    );
     expect(run).not.toHaveBeenCalled();
   },
 );

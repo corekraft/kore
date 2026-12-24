@@ -37,7 +37,7 @@ function databaseFlag(
   if (typeof database === "boolean" || database === "") {
     throw new Error(
       databaseBackups
-        ? `--database needs a database name, so nothing was applied. Every --database is refused, so drop the flag to write the shared target's key; no database may have its own backup target, since that path is refused for good (ticket 8927, "A database with its own backup target has no allowed key source", https://github.com/corekraft/kore/issues/8927)`
+        ? `--database needs a name. The command refuses each --database and applied nothing. Do not pipe a key that somebody made for one database. Drop --database only when you pipe the write key of the shared target.`
         : `--database needs a database name: pass --database <claim name>, or drop --database to write the credential of the shared target`,
     );
   }

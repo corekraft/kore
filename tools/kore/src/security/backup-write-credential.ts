@@ -9,7 +9,6 @@ import {
 } from "../cluster/index.js";
 import {
   featureEnabled,
-  OWN_TARGET_DOCUMENT,
   OWN_TARGET_TICKET,
   type Repository,
 } from "../config/index.js";
@@ -66,27 +65,15 @@ export function parseBackupWriteDocument(input: string): S3Credentials {
   };
 }
 
-function nextStepForDatabase(
-  environment: Repository["environment"],
-  database: string,
-): string {
-  if (
-    (environment.backup?.databaseTargets ?? []).some(
-      (entry) => entry.database === database,
-    )
-  ) {
-    return `Do not pipe this key again. Remove the entry for ${database} from backup.databaseTargets in the ${environment.name} overlay`;
-  }
-  if (environment.name === "vps") {
-    return "Do not pipe this key again. Drop --database to write the shared target's key";
-  }
-  return `Do not pipe this key: ${environment.name} waits for a later change that opens it`;
-}
-
 function databaseRefusal(repository: Repository, database: string): string {
   const { environment } = repository;
-  const nextStep = nextStepForDatabase(environment, database);
-  return `kore backup write-credential refuses --database ${database} in ${environment.name}, so nothing was read or applied: a database with its own backup target is refused for good. ${nextStep}. ${OWN_TARGET_TICKET} names the ticket that refuses it; ${OWN_TARGET_DOCUMENT} says why`;
+  const declares = (environment.backup?.databaseTargets ?? []).some(
+    (entry) => entry.database === database,
+  );
+  const remove = declares
+    ? `Remove the entry for ${database} from backup.databaseTargets in the ${environment.name} overlay. `
+    : "";
+  return `kore backup write-credential refuses --database ${database} in ${environment.name}. It read and applied nothing. No database gets its own backup target. Do not pipe this key. ${remove}Drop --database only when you pipe the write key of the shared target. See ${OWN_TARGET_TICKET}.`;
 }
 
 export async function writeBackupWriteCredential(

@@ -193,14 +193,17 @@ test.each(["vps", "nonprod"])(
         "flag-service-db",
       ),
     );
-    expect(message).toContain("ticket 8927");
+    expect(message).toContain(
+      "A database with its own backup target has no allowed key source",
+    );
+    expect(message).toContain("https://github.com/corekraft/kore/issues/8927");
     expect(message).toContain("flag-service-db");
     expect(stdin).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   },
 );
 
-test("the --database refusal in vps says to drop --database for the shared key, when the overlay has no entry for it", async () => {
+test("the --database refusal in vps has the exact text, with no entry to remove", async () => {
   const { runner } = kubectl();
   const message = await refusalOf(() =>
     writeBackupWriteCredential(
@@ -210,9 +213,9 @@ test("the --database refusal in vps says to drop --database for the shared key, 
       "flag-service-db",
     ),
   );
-  expect(message).toContain("Do not pipe this key again");
-  expect(message).toContain("Drop --database to write the shared target's key");
-  expect(message).not.toContain("Remove the entry");
+  expect(message).toBe(
+    'kore backup write-credential refuses --database flag-service-db in vps. It read and applied nothing. No database gets its own backup target. Do not pipe this key. Drop --database only when you pipe the write key of the shared target. See "A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927).',
+  );
 });
 
 test("the --database refusal says to remove the entry only when the overlay declares that entry", async () => {
@@ -232,12 +235,12 @@ test("the --database refusal says to remove the entry only when the overlay decl
       "flag-service-db",
     ),
   );
-  expect(message).toContain(
-    "Remove the entry for flag-service-db from backup.databaseTargets in the vps overlay",
+  expect(message).toBe(
+    'kore backup write-credential refuses --database flag-service-db in vps. It read and applied nothing. No database gets its own backup target. Do not pipe this key. Remove the entry for flag-service-db from backup.databaseTargets in the vps overlay. Drop --database only when you pipe the write key of the shared target. See "A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927).',
   );
 });
 
-test("the --database refusal in nonprod keeps the text that the environment waits, when the overlay has no entry", async () => {
+test("the --database refusal in nonprod has the same next step, with no branch per environment", async () => {
   const { runner } = kubectl();
   const message = await refusalOf(() =>
     writeBackupWriteCredential(
@@ -247,8 +250,9 @@ test("the --database refusal in nonprod keeps the text that the environment wait
       "flag-service-db",
     ),
   );
-  expect(message).toContain("nonprod waits for a later change that opens it");
-  expect(message).not.toContain("Drop --database");
+  expect(message).toBe(
+    'kore backup write-credential refuses --database flag-service-db in nonprod. It read and applied nothing. No database gets its own backup target. Do not pipe this key. Drop --database only when you pipe the write key of the shared target. See "A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927).',
+  );
 });
 
 test("with database-backups off, a database and a non-vps environment get the flag refusal, as on main, so the output stays the same", async () => {
