@@ -3,6 +3,11 @@
   "flags":
     [
       {
+        "name": "agent-runtime-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-mesh-enrollment",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -772,6 +777,13 @@
         "reason": "only the agent sandbox node of kore-nonprod gets the handler of these RuntimeClass objects; each other environment keeps the key false."
       },
       {
+        "name": "agent-substrate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "reason": "this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the record that permits their signing keys as a secrets-store exception, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542), covers only kore-nonprod and one local proof cluster"
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
         "applies": ["nonprod"],
@@ -792,6 +804,11 @@
         "applies": ["prod"]
       },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
+      {
+        "name": "agent-runner-fstrim-four-hours",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -1161,6 +1178,11 @@
         "kind": "feature",
         "applies": ["nonprod", "prod"],
         "requires": ["app-env-record-filter"]
+      },
+      {
+        "name": "observability-query-data",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"]
       },
       {
         "name": "applied-revision-header",

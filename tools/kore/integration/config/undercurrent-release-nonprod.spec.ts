@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -147,19 +147,30 @@ function hasCommit(root: string, commit: string): boolean {
   }
 }
 
-function fetchCommitIfMissing(root: string, commit: string): void {
-  if (hasCommit(root, commit)) {
+function isShallowRepository(root: string): boolean {
+  return gitIn(root, ["rev-parse", "--is-shallow-repository"]) === "true";
+}
+
+function fetchCommitHistory(root: string, commit: string): void {
+  const shallow = isShallowRepository(root);
+  if (!shallow && hasCommit(root, commit)) {
     return;
   }
-  try {
-    execFileSync(
-      "git",
-      ["fetch", "--no-tags", "--depth=200", "origin", commit],
-      { cwd: root, stdio: "pipe", env: cleanGitEnv() },
-    );
-  } catch {
+  const fetchArgs = [
+    "fetch",
+    ...(shallow ? ["--unshallow"] : []),
+    "--no-tags",
+    "--filter=blob:none",
+    "origin",
+    commit,
+  ];
+  const fetched = spawnSync("git", fetchArgs, {
+    cwd: root,
+    env: cleanGitEnv(),
+  });
+  if (fetched.status !== 0 || !hasCommit(root, commit)) {
     throw new Error(
-      `Commit ${commit} is missing from this clone, and fetching it from origin failed. Run \`git fetch --unshallow origin\` in ${root}, then rerun this spec.`,
+      `Fetching the history of commit ${commit} from origin did not complete: ${String(fetched.stderr).trim()}. Run \`git ${fetchArgs.join(" ")}\` in ${root}, then rerun this spec.`,
     );
   }
 }
@@ -276,8 +287,8 @@ for (const { environment, releasePath, beforeReleasePath } of releaseSets) {
     const root = await findRoot();
     const before = await releaseFrom(join(root, beforeReleasePath));
     const after = await releaseFrom(join(root, releasePath));
-    fetchCommitIfMissing(root, before.commit);
-    fetchCommitIfMissing(root, after.commit);
+    fetchCommitHistory(root, before.commit);
+    fetchCommitHistory(root, after.commit);
     expect(isSameOrAncestor(root, before.commit, after.commit)).toBe(true);
   });
 
