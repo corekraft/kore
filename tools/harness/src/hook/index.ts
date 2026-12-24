@@ -2,13 +2,17 @@ import type { Command, CommandHelp } from "../runtime/index.js";
 export { checkProtected } from "./guard-role-protected.js";
 export type { DeltaDeps, Snapshot } from "./delta.js";
 export { checkDeliveryBash } from "./guard-role-delivery.js";
-export { evaluate } from "./guard.js";
+export { evaluate, guardContext } from "./guard.js";
+export { launchRoot } from "./guard-launch-root.js";
+export type { GuardCall } from "./guard-evaluate.js";
+export { heavyRunFindings } from "./guard-heavy-form.js";
 export type { GuardContext, Verdict } from "./guard-verdict.js";
 export { hostFacts, terminalRoleFacts } from "./guard-host-shell.js";
 export {
   commandOf,
   firstPositional,
   scriptOf,
+  splitOpenSegments,
   splitSegments,
 } from "./guard-shell.js";
 export { SECRET_PATH } from "./guard-secrets.js";

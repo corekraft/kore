@@ -8,13 +8,18 @@ import {
   type TargetRestoreOptions,
 } from "./restore-target-checks.js";
 
-vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  featureEnabled: vi.fn(),
+}));
 vi.mock("./backup-layout.js", async (importOriginal) => ({
   ...(await importOriginal()),
   parseBackupObject: vi.fn(),
 }));
 
 const OBJECT = "vps/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql.age";
+const LINK =
+  '"A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927)';
 const PARSED = {
   environment: "vps",
   namespace: "golden-path",
@@ -219,7 +224,7 @@ test("a manifest of another database beside a service path is refused", () => {
   );
 });
 
-test("a service path names a cluster, not the live PostgreSQL database, so --into may use that name", () => {
+test("a service path is refused, naming the ticket that refuses an own backup target, even when --into names its cluster, before any identity is read", () => {
   enabled();
   vi.mocked(parseBackupObject).mockReturnValue(SERVICE_OBJECT);
   const declaring = {
@@ -242,7 +247,10 @@ test("a service path names a cluster, not the live PostgreSQL database, so --int
       },
     },
   } as unknown as Repository;
-  expect(
-    checkTargetRestore(declaring, options({ into: "flag-service-db" })).object,
-  ).toEqual(SERVICE_OBJECT);
+  expect(() =>
+    checkTargetRestore(
+      declaring,
+      options({ into: "flag-service-db", identity: undefined, env: {} }),
+    ),
+  ).toThrow(LINK);
 });

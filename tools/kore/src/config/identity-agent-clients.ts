@@ -3,6 +3,8 @@ import type { NamedClientRequest } from "./identity-named-clients.js";
 
 export interface AgentClientRequest extends NamedClientRequest {
   clientId: string;
+  audience?: string;
+  suborg?: string;
 }
 
 export interface AgentClientRequests {
@@ -35,14 +37,24 @@ export function agentClientRequests({
   trustDomain,
   environment,
   roles,
+  audience,
+  suborg,
 }: {
   trustDomain: string;
   environment: string;
   roles: string[];
+  audience?: string;
+  suborg?: string;
 }): AgentClientRequests {
   const environmentProblem = labelProblem("environment", environment);
   if (environmentProblem !== undefined) {
     return { requests: [], errors: [environmentProblem] };
+  }
+  if (suborg !== undefined) {
+    const suborgProblem = labelProblem("suborg", suborg);
+    if (suborgProblem !== undefined) {
+      return { requests: [], errors: [suborgProblem] };
+    }
   }
 
   const requests: AgentClientRequest[] = [];
@@ -65,6 +77,8 @@ export function agentClientRequests({
       clientId: idOf(trustDomain, environment, role),
       credential: "client-secret",
       roles: [],
+      ...(audience === undefined ? {} : { audience }),
+      ...(suborg === undefined ? {} : { suborg }),
     });
   }
   return { requests, errors };
