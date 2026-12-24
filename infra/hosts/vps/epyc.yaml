@@ -51,11 +51,16 @@
     - base
     - sshd
     - hc
+    - ate-state
     - k3s
     - epyc-guest-keys
 
 - name: Converge the agent runner VM
   hosts: kore-agent-runner
+  vars:
+    agents_housekeeping_fstrim_four_hours_flag: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
+      | from_yaml).features['agent-runner-fstrim-four-hours'] | default(false) }}
   vars_files:
     - roles/k3s/defaults/main.yaml
   roles:
