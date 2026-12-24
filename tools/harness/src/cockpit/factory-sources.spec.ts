@@ -48,7 +48,7 @@ describe("the wait on the owner", () => {
     );
   });
 
-  it("keeps the 10 oldest items, cuts each title to 80 characters and keeps the whole title for the checks", () => {
+  it("keeps the 10 oldest items, cuts each title to whole words and keeps the whole title for the checks", () => {
     const title = `${"long ".repeat(20)}end`;
     const items = Array.from({ length: 12 }, (_, i) =>
       waiting(12 - i, { title }),
@@ -60,18 +60,8 @@ describe("the wait on the owner", () => {
     expect(taken.owner.map((each) => each.url)).toEqual(
       Array.from({ length: 10 }, (_, i) => `${REPO}/issues/${i + 1}`),
     );
-    expect(taken.owner[0]?.text).toBe(title.slice(0, 80));
+    expect(taken.owner[0]?.text).toBe("long ".repeat(16).trim());
     expect(taken.titles).toEqual(Array.from({ length: 10 }, () => title));
-  });
-
-  it("leaves a link that the cut breaks out of the sent title, and keeps the whole title for the checks", () => {
-    const words = "word ".repeat(12);
-    const title = `${words}${REPO}/issues/5`;
-
-    expect(waitingOf([waiting(7, { title })])).toMatchObject({
-      owner: [{ text: words.trim() }],
-      titles: [title],
-    });
   });
 });
 

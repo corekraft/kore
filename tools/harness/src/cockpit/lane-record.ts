@@ -235,11 +235,13 @@ export interface LaneParts {
 }
 
 export function sentTextOf(text: string): string {
-  let kept = Array.from(text).slice(0, TEXT_LIMIT).join("");
-  while (holdsPathOrAddress(kept)) {
-    kept = kept.replace(/\s*\S*$/u, "");
+  const chars = Array.from(text);
+  if (chars.length <= TEXT_LIMIT) {
+    return text;
   }
-  return kept === "" && text !== "" ? "text not shown" : kept;
+  const oneMore = chars.slice(0, TEXT_LIMIT + 1).join("");
+  const kept = oneMore.replace(/\S*$/u, "").trimEnd();
+  return kept === "" ? "text not shown" : kept;
 }
 
 export function laneRecordOf(parts: LaneParts) {
