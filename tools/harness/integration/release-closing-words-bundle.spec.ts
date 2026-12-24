@@ -74,7 +74,7 @@ describe("the closing-words entry the mise task runs", () => {
     const stdout = runWithStubGh(entry, []);
 
     expect(stdout).toBe(
-      "Removed the closing words from 1 release pull request(s).\n",
+      "Removed the closing words from 1 release pull request(s).\n[chore(main): release 0.86.0](https://github.com/corekraft/kore/pull/8507)\n",
     );
     expect(readFileSync(calls, "utf8")).toContain(
       "api --method PATCH repos/corekraft/kore/pulls/8507 -f body=* refs #7361",

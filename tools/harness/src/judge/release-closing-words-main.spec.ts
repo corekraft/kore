@@ -67,6 +67,7 @@ test("the entry removes the closing words of the repository named by GITHUB_REPO
   );
   expect(logged).toEqual([
     "Removed the closing words from 1 release pull request(s).",
+    "[chore(main): release 0.86.0](https://github.com/corekraft/kore/pull/8507)",
   ]);
   expect(process.exitCode).toBeUndefined();
 });

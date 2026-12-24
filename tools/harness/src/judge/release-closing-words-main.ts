@@ -35,6 +35,9 @@ async function main(): Promise<void> {
   console.log(
     `Removed the closing words from ${edited.length} release pull request(s).`,
   );
+  for (const pull of edited) {
+    console.log(`[${pull.title}](${pull.url})`);
+  }
 }
 
 main().catch((error: unknown) => {
