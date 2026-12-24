@@ -23,7 +23,7 @@ The release job runs no vulnerability scan yet, and it records no database. This
 
 The points below describe the block. The block starts only at the switch from audit to enforce. Before the switch, the release job refuses no release.
 
-The public job log and its artifacts hold no finding. The report of the findings is private.
+The public job log and its artifacts hold no finding. The report of the findings is private. The repository is public, so the report stays private. The private report comes from a local scan of the published digests. The product lead of images makes it on the day of each release, with the same tool versions and the same database rule. It holds the missing entries, the expired entries and the due dates. The nightly report of [Report vulnerabilities in the locked images on a schedule, in audit mode](https://github.com/corekraft/kore/issues/1154) is private too, and its runs count for point 6.
 
 1. **Severity.** A Critical or High finding blocks an image only when a fix exists for it. A release cannot clear a finding with no fix, so point 5 covers that case.
 2. **Scope.** The block covers each image that the tag-gated release job builds, template images included. The scope follows the job and not a fixed number of images. Mirrored images, seeds and images that other workflows build stay in audit.
@@ -38,11 +38,12 @@ The public job log and its artifacts hold no finding. The report of the findings
    - A failed, incomplete, stale or absent run breaks the sequence, and the count restarts. A rerun that completes on the same day counts for that day.
 7. **Failed or stale scan.** After the switch, a failed or incomplete scan stops the release of that image before its push and its signature. So does a vulnerability database that is missing, unreadable or out of date, and the job names the cause. A database is out of date when its build date is more than five days before the scan. That is the default age limit of Grype, and the age check stays on. Before the switch, the release job reports these cases as a failed scan with its cause, and does not refuse.
 
-The delivery loop makes the switch of a vulnerability scan from audit to enforce. Three conditions must hold first.
+The delivery loop makes the switch of a vulnerability scan from audit to enforce. Four conditions must hold first.
 
 - The clean window of point 6 is complete.
 - The window shows no false positive.
 - A live run of the block has a recorded, confirmed outcome.
+- A change of this record has answered the questions under Open.
 
 The switch is its own change. It passes the judge and every gate of the tools that it uses. The stop of the owner still applies. The grounds are rule 5 of [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md). It lets the loop move a guardrail to enforce. [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md) gives the factory the move back to audit.
 
@@ -67,4 +68,4 @@ We examine this exception again in the change that switches the release gate to 
 
 ## Open
 
-Before any switch to enforce: a stopped release and a public list of accepted entries each show something. The place of the list of accepted entries is open too. A change of this record decides both before the switch.
+Before any switch to enforce, two questions are open. A stopped release shows something about an image. How does the release stop then? A public list of accepted entries shows something too. Where is that list then? A change of this record answers both questions before the switch.
