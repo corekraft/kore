@@ -157,7 +157,8 @@ class AgentSandboxController(
         if (!TERMINAL_NAME.matches(name)) {
             throw FieldInvalid(
                 "name",
-                "Send a name of 1 to 63 letters, digits, - and _ that starts with a letter or a digit.",
+                "The query parameter name is not valid. Send a name of 1 to 63 letters, digits, - and _ " +
+                    "that starts with a letter or a digit.",
             )
         }
         val terminal = service.openTerminal(id, name, socketKey, rows, cols)
