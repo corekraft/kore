@@ -53,7 +53,23 @@ async function fixture(): Promise<Fixture> {
   const dir = await mkdtemp(join(tmpdir(), "secret-history-"));
   const stubDir = await mkdtemp(join(tmpdir(), "trufflehog-stub-"));
   const stub = join(stubDir, "trufflehog");
-  await writeFile(stub, "#!/usr/bin/env bash\nprintf '%s\\n' \"$@\"\n");
+  await writeFile(
+    stub,
+    [
+      "#!/usr/bin/env bash",
+      "seen=' '",
+      'for arg in "$@"; do',
+      '  flag="${arg%%=*}"',
+      '  case "$flag" in',
+      "    --*)",
+      '      case "$seen" in *" $flag "*) echo "$flag provided more than once" >&2; exit 1;; esac',
+      '      seen="$seen$flag ";;',
+      "  esac",
+      "done",
+      "printf '%s\\n' \"$@\"",
+      "",
+    ].join("\n"),
+  );
   await chmod(stub, 0o755);
 
   git(dir, ["init", "-q", "-b", "main"]);

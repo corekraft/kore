@@ -132,7 +132,6 @@ test("only the working-tree pass skips release-please's CHANGELOG.md, so the his
 
 test("every pass of the secret scan runs offline with --no-verification, and the task never adds --no-ignore-tag", async () => {
   const block = taskBlock(await read(".mise.toml"), "scan-secrets");
-  assert.match(block, /secret-history\.sh [^"]*--no-verification/);
   assert.match(block, /git ls-files [^"]*--no-verification/);
   assert.doesNotMatch(block, /no-ignore-tag/);
   const script = await read("tools/kore/scripts/secret-history.sh");
