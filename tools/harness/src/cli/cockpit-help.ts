@@ -35,7 +35,7 @@ export const publishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "--dry-run is missing, a plan holds a token, a key or a private path, a plan has no Purpose section, or the snapshot fails the contract; the reason is printed to stderr and nothing is printed to stdout",
+        "--dry-run is missing, a plan holds a token, a key or a private path, a plan has no Purpose section, COCKPIT_TARGET is not nonprod or prod, or neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set for a post, or the snapshot fails the contract; the reason is printed to stderr and nothing is printed to stdout",
     },
   ],
   effects: {
@@ -48,7 +48,7 @@ export const publishHelp: CommandHelp = {
 
 export const uptimeHelp: CommandHelp = {
   purpose:
-    "Reads the canary log day files in the folder named by COCKPIT_LOG_DIR and classifies the newest record as up, down, unknown or not-measured. The environment is the folder's name. It prints the uptime field, or with no --dry-run it posts the field of the service undercurrent to the ingest address of COCKPIT_TARGET, or when COCKPIT_TARGET is unset to COCKPIT_INGEST_URL, and with neither variable set the post is refused, with COCKPIT_INGEST_TOKEN as the bearer credential, and only when COCKPIT_PUBLISH is 1. The strip, the worst day and the deploys are empty until the 14-day strip is built.",
+    "Reads the canary log day files in the folder named by COCKPIT_LOG_DIR and classifies the newest record as up, down, unknown or not-measured. The environment is the folder's name. It prints the uptime field. With no --dry-run, and only when COCKPIT_PUBLISH is 1, it posts the field of the service undercurrent with COCKPIT_INGEST_TOKEN as the bearer credential. The address comes from COCKPIT_TARGET, or from COCKPIT_INGEST_URL when COCKPIT_TARGET is unset. With neither set, the post is refused. The strip, the worst day and the deploys are empty until the 14-day strip is built.",
   when: "To see the uptime field of one environment's canary log before it is posted, or to post it from the uptime CronJob.",
   whenNot:
     "To read the canary report by day. The canary report reads the canary log through kubectl.",
