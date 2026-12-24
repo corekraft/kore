@@ -1,21 +1,31 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { describe, test } from "vitest";
 import {
   assertOldStopsAfterWorkloadSwitch,
   assertOverlapKeepsBothCredentials,
+  assertRotationLeavesOtherAttachment,
   assertTwoRotationsKeepInUse,
   assertWithdrawRevokesAndRetries,
-  attachmentCredentialStore,
   breaksOldStopStore,
   breaksOverlapStore,
   breaksRetryStore,
   breaksSecondWithdrawStore,
+  breaksSharedRotationStore,
   breaksTwoRotationsStore,
+  breaksWithoutStoreStore,
+  keepsRuleStore,
   type AttachmentCredentialStoreFactory,
 } from "./attachment-credential-rotation-support.js";
 
 const providerRotationModule =
   "../../../src/security/attachment-credential-rotation.js";
+const providerRotationSource =
+  "../../../src/security/attachment-credential-rotation.ts";
+const providerRotationPresent = existsSync(
+  new URL(providerRotationSource, import.meta.url),
+);
+const providerRotationTest = providerRotationPresent ? test : test.skip;
 
 function exportsAttachmentCredentialStore(candidate: unknown): candidate is {
   attachmentCredentialStore: AttachmentCredentialStoreFactory;
@@ -28,23 +38,32 @@ function exportsAttachmentCredentialStore(candidate: unknown): candidate is {
   );
 }
 
-describe("attachment credential rotation: Secrets wrote this test for the absent requester, the attachment lead", () => {
-  test("a rotated attachment credential keeps the old and the new credential working during the overlap", () => {
-    assertOverlapKeepsBothCredentials(attachmentCredentialStore);
+const absentRequester =
+  "attachment credential rotation: Secrets wrote this test for the absent requester, the attachment lead";
+
+describe(absentRequester, () => {
+  test("the rule model keeps the old and the new credential of an attachment working during the overlap", () => {
+    assertOverlapKeepsBothCredentials(keepsRuleStore);
   });
 
-  test("the old attachment credential stops working after the workload uses the new one", () => {
-    assertOldStopsAfterWorkloadSwitch(attachmentCredentialStore);
+  test("the rule model stops the old credential of an attachment after its workload uses the new one", () => {
+    assertOldStopsAfterWorkloadSwitch(keepsRuleStore);
   });
 
-  test("after two rotations with no switch, the credential the workload uses still works, and it stops only after the workload uses the newest one", () => {
-    assertTwoRotationsKeepInUse(attachmentCredentialStore);
+  test("the rule model keeps the credential in use across two rotations with no switch, and stops it only after the workload uses the newest one", () => {
+    assertTwoRotationsKeepInUse(keepsRuleStore);
   });
 
-  test("withdrawing an attachment revokes its credential, and a second withdrawal does no harm", () => {
-    assertWithdrawRevokesAndRetries(attachmentCredentialStore);
+  test("the rule model revokes the credential of a withdrawn attachment, and a second withdrawal does no harm", () => {
+    assertWithdrawRevokesAndRetries(keepsRuleStore);
   });
 
+  test("the rule model rotates one attachment and leaves the credential of another attachment as it was", () => {
+    assertRotationLeavesOtherAttachment(keepsRuleStore);
+  });
+});
+
+describe(absentRequester, () => {
   test("the rule model fails against a store that revokes the old credential at the rotation", () => {
     assert.throws(
       () => assertOverlapKeepsBothCredentials(breaksOverlapStore),
@@ -80,15 +99,53 @@ describe("attachment credential rotation: Secrets wrote this test for the absent
     );
   });
 
-  test.skip("the provider's attachment credential store keeps the overlap, switch, two-rotation and withdrawal rules, loaded from its named module, skipped until the secrets build of [Capability request: rotate each attachment credential on the secrets store schedule and keep the old one until the workload uses the new one](https://github.com/corekraft/kore/issues/6977) lands behind its flag", async () => {
-    const loaded: unknown = await import(providerRotationModule);
-    assert.ok(
-      exportsAttachmentCredentialStore(loaded),
-      "the provider module exports attachmentCredentialStore, a function that makes a store",
+  test("the rule model fails against a store that rotates the credential of every attachment at once", () => {
+    assert.throws(
+      () => assertRotationLeavesOtherAttachment(breaksSharedRotationStore),
+      /another attachment/,
     );
-    assertOverlapKeepsBothCredentials(loaded.attachmentCredentialStore);
-    assertOldStopsAfterWorkloadSwitch(loaded.attachmentCredentialStore);
-    assertTwoRotationsKeepInUse(loaded.attachmentCredentialStore);
-    assertWithdrawRevokesAndRetries(loaded.attachmentCredentialStore);
   });
+
+  test("the rule model fails against a store that answers every credential, with no store behind the answer", () => {
+    assert.throws(
+      () => assertOldStopsAfterWorkloadSwitch(breaksWithoutStoreStore),
+      /after the workload/,
+    );
+  });
+});
+
+describe(absentRequester, () => {
+  test("the rule model's failure messages hold no credential value", () => {
+    const failingChecks = [
+      () => assertOverlapKeepsBothCredentials(breaksOverlapStore),
+      () => assertOldStopsAfterWorkloadSwitch(breaksOldStopStore),
+      () => assertTwoRotationsKeepInUse(breaksTwoRotationsStore),
+      () => assertWithdrawRevokesAndRetries(breaksRetryStore),
+      () => assertWithdrawRevokesAndRetries(breaksSecondWithdrawStore),
+      () => assertRotationLeavesOtherAttachment(breaksSharedRotationStore),
+      () => assertOldStopsAfterWorkloadSwitch(breaksWithoutStoreStore),
+    ];
+    for (const check of failingChecks) {
+      assert.throws(
+        check,
+        (error: Error) => !/-credential-\d/.test(error.message),
+      );
+    }
+  });
+
+  providerRotationTest(
+    "the provider's attachment credential store keeps the overlap, switch, two-rotation, withdrawal and other-attachment rules, loaded from its named module, which is skipped while that module is absent, until [Capability request: rotate each attachment credential on the secrets store schedule and keep the old one until the workload uses the new one](https://github.com/corekraft/kore/issues/6977) lands behind its flag",
+    async () => {
+      const loaded: unknown = await import(providerRotationModule);
+      assert.ok(
+        exportsAttachmentCredentialStore(loaded),
+        "the provider module exports attachmentCredentialStore, a function that makes a store",
+      );
+      assertOverlapKeepsBothCredentials(loaded.attachmentCredentialStore);
+      assertOldStopsAfterWorkloadSwitch(loaded.attachmentCredentialStore);
+      assertTwoRotationsKeepInUse(loaded.attachmentCredentialStore);
+      assertWithdrawRevokesAndRetries(loaded.attachmentCredentialStore);
+      assertRotationLeavesOtherAttachment(loaded.attachmentCredentialStore);
+    },
+  );
 });
