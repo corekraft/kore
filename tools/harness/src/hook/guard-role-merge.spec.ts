@@ -89,28 +89,6 @@ describe("expand: the command lines a segment may run", () => {
   });
 });
 
-describe("substituted with unquotedOnly: a substitution that single quotes hold is text", () => {
-  it("skips a substitution inside single quotes", () => {
-    expect(substituted("echo '$(gh pr merge 1)'", true)).toEqual([]);
-  });
-
-  it("keeps a substitution inside double quotes", () => {
-    expect(substituted('echo "$(gh pr merge 1)"', true)).toEqual([
-      "gh pr merge 1",
-    ]);
-  });
-
-  it("keeps the text of a substitution as written, quotes included", () => {
-    expect(substituted("echo $(bash -c 'gh pr merge 1')", true)).toEqual([
-      "bash -c 'gh pr merge 1'",
-    ]);
-  });
-
-  it("finds the same substitutions without the flag as before", () => {
-    expect(substituted("echo '$(gh pr merge 1)'")).toEqual(["gh pr merge 1"]);
-  });
-});
-
 describe("substituted: the commands inside substitutions", () => {
   it("finds the text of a $( ) substitution", () => {
     expect(substituted("echo $(gh pr merge 1)")).toEqual(["gh pr merge 1"]);

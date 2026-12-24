@@ -1,7 +1,6 @@
 import { basename } from "node:path";
 import { harnessHelp } from "./guard-role-allow.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
-import { singleQuotedAt } from "./guard-shell-words.js";
 
 const WRAPPERS = new Set(["sudo", "env", "time", "command", "nohup", "exec"]);
 const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"]);
@@ -65,19 +64,15 @@ export function expand(segment: readonly string[], depth = 0): string[][] {
   return name === "xargs" ? [rest, ...inner(xargsCommand(args))] : [rest];
 }
 
-export function substituted(command: string, unquotedOnly = false): string[] {
+export function substituted(command: string): string[] {
   const found: string[] = [];
-  const quoted = unquotedOnly ? singleQuotedAt(command) : [];
   for (let i = 0; i < command.length; i++) {
     const char = command[i];
-    if (quoted[i] === true) {
-      continue;
-    }
     if (char === "`") {
       const close = command.indexOf("`", i + 1);
       const end = close < 0 ? command.length : close;
       const inner = command.slice(i + 1, end);
-      found.push(inner, ...substituted(inner, unquotedOnly));
+      found.push(inner, ...substituted(inner));
       i = end;
     } else if ("$<>".includes(char ?? "") && command[i + 1] === "(") {
       let depth = 1;
@@ -91,7 +86,7 @@ export function substituted(command: string, unquotedOnly = false): string[] {
         j++;
       }
       const inner = command.slice(i + 2, depth === 0 ? j - 1 : j);
-      found.push(inner, ...substituted(inner, unquotedOnly));
+      found.push(inner, ...substituted(inner));
       i = j - 1;
     }
   }

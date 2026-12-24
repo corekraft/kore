@@ -179,7 +179,6 @@ describe("heavyRunFindings: a heavy run that a substitution holds", () => {
 
     expect(substituted).toHaveBeenCalledWith(
       "echo $(harness harness heavy-run -- cp a b)",
-      true,
     );
     expect(judge).toHaveBeenCalledWith("cp a b", ctx);
   });

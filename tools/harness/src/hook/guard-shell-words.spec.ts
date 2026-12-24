@@ -3,30 +3,7 @@ import {
   execGlobQualifier,
   rawSegments,
   rawWords,
-  singleQuotedAt,
 } from "./guard-shell-words.js";
-
-const quotedText = (command: string): string => {
-  const flags = singleQuotedAt(command);
-  return command
-    .split("")
-    .filter((_, at) => flags[at] === true)
-    .join("");
-};
-
-describe("singleQuotedAt: the characters that single quotes hold", () => {
-  it.each([
-    ["echo 'a $(b)' c", "a $(b)"],
-    ["echo 'a' 'b $(c)'", "ab $(c)"],
-    ["echo $'a $(b)'", "a $(b)"],
-    ['echo "it\'s $(b)"', ""],
-    ["echo \\'$(b)", ""],
-    ["# it's\necho $(b)", ""],
-    ["echo 'a' $(b)", "a"],
-  ])("holds %j as the text %j", (command, held) => {
-    expect(quotedText(command)).toBe(held);
-  });
-});
 
 describe("rawWords", () => {
   it("notes an unquoted glob and an unquoted leading =, but not a quoted glob", () => {
