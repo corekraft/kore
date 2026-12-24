@@ -14,7 +14,6 @@ export function namespaceOf(service: string, environment: string): string {
 }
 
 export const ownNamespace = namespaceOf(serviceName, environmentName);
-export const otherNamespace = namespaceOf(secondServiceName, environmentName);
 
 export interface SecretReferenceRequest {
   readonly service: string;
@@ -121,6 +120,30 @@ export const breaksAcceptsAnythingKind: SecretReferenceKind = (request) =>
     ...(request.value === undefined ? {} : { value: request.value }),
   });
 
+export const breaksRefusesEverythingKind: SecretReferenceKind = () =>
+  refuse(valueMessage);
+
+export const breaksValueInProdKind: SecretReferenceKind = (request) =>
+  request.environment === otherEnvironmentName
+    ? breaksValueRuleKind(request)
+    : keepsRuleKind(request);
+
+export const breaksOtherNamespaceInProdKind: SecretReferenceKind = (request) =>
+  request.environment === otherEnvironmentName
+    ? accept({ namespace: request.namespace, secretNames: request.secretNames })
+    : keepsRuleKind(request);
+
+export const breaksHoldsMoreOutsideNonprodKind: SecretReferenceKind = (
+  request,
+) => {
+  const decision = keepsRuleKind(request);
+  if (!decision.accepted || request.environment === environmentName) {
+    return decision;
+  }
+  const held = { ...decision.reference, environment: request.environment };
+  return accept(held);
+};
+
 function requestOf(
   overrides: Partial<SecretReferenceRequest> = {},
 ): SecretReferenceRequest {
@@ -133,29 +156,36 @@ function requestOf(
   };
 }
 
+const contractCases: readonly {
+  readonly service: string;
+  readonly environment: string;
+}[] = [
+  { service: serviceName, environment: environmentName },
+  { service: secondServiceName, environment: environmentName },
+  { service: serviceName, environment: otherEnvironmentName },
+];
+
 export function assertReferenceHoldsNamesOnly(kind: SecretReferenceKind): void {
-  const decision = kind(requestOf());
-  if (!decision.accepted) {
-    assert.fail(
-      `a secret reference in its own namespace was refused: ${decision.message}`,
+  for (const { service, environment } of contractCases) {
+    const namespace = namespaceOf(service, environment);
+    const decision = kind(requestOf({ service, environment, namespace }));
+    if (!decision.accepted) {
+      assert.fail(
+        `a secret reference of ${service} in ${environment} was refused in its own namespace: ${decision.message}`,
+      );
+    }
+    assert.deepStrictEqual(
+      decision.reference,
+      { namespace, secretNames: [secretName] },
+      `the secret reference of ${service} in ${environment} holds more than the namespace of its service and the secret name`,
     );
   }
-  assert.deepStrictEqual(
-    decision.reference,
-    { namespace: ownNamespace, secretNames: [secretName] },
-    "the secret reference holds more than the namespace of its service and the secret name",
-  );
 }
 
 export function assertEveryServiceReferenceStaysInItsNamespace(
   kind: SecretReferenceKind,
 ): void {
-  const cases = [
-    { service: serviceName, environment: environmentName },
-    { service: secondServiceName, environment: environmentName },
-    { service: serviceName, environment: otherEnvironmentName },
-  ];
-  for (const { service, environment } of cases) {
+  for (const { service, environment } of contractCases) {
     const namespace = namespaceOf(service, environment);
     const decision = kind(requestOf({ service, environment, namespace }));
     if (!decision.accepted) {
@@ -172,27 +202,54 @@ export function assertEveryServiceReferenceStaysInItsNamespace(
 }
 
 export function assertRefusesValue(kind: SecretReferenceKind): void {
-  const decision = kind(requestOf({ value: secretValue }));
-  if (decision.accepted) {
-    assert.fail("a secret reference that carries a secret value was accepted");
+  for (const { service, environment } of contractCases) {
+    const namespace = namespaceOf(service, environment);
+    const own = kind(requestOf({ service, environment, namespace }));
+    if (!own.accepted) {
+      assert.fail(
+        `a secret reference of ${service} in ${environment} was refused without a secret value: ${own.message}`,
+      );
+    }
+    const decision = kind(
+      requestOf({ service, environment, namespace, value: secretValue }),
+    );
+    if (decision.accepted) {
+      assert.fail(
+        `a secret reference of ${service} in ${environment} that carries a secret value was accepted`,
+      );
+    }
+    assert.match(decision.message, /holds the secret name only/);
+    assert.equal(
+      decision.message.includes(secretValue),
+      false,
+      "the refusal repeats the secret value",
+    );
   }
-  assert.match(decision.message, /holds the secret name only/);
-  assert.equal(
-    decision.message.includes(secretValue),
-    false,
-    "the refusal repeats the secret value",
-  );
 }
 
 export function assertRefusesOtherNamespace(kind: SecretReferenceKind): void {
-  const decision = kind(requestOf({ namespace: otherNamespace }));
-  if (decision.accepted) {
-    assert.fail(
-      `a secret reference was accepted in the namespace ${otherNamespace} of another service`,
+  for (const { service, environment } of contractCases) {
+    const namespace = namespaceOf(service, environment);
+    const own = kind(requestOf({ service, environment, namespace }));
+    if (!own.accepted) {
+      assert.fail(
+        `a secret reference of ${service} in ${environment} was refused in its own namespace ${namespace}: ${own.message}`,
+      );
+    }
+    const otherService =
+      service === serviceName ? secondServiceName : serviceName;
+    const otherServiceNamespace = namespaceOf(otherService, environment);
+    const decision = kind(
+      requestOf({ service, environment, namespace: otherServiceNamespace }),
+    );
+    if (decision.accepted) {
+      assert.fail(
+        `a secret reference of ${service} in ${environment} was accepted in the namespace ${otherServiceNamespace} of another service`,
+      );
+    }
+    assert.ok(
+      decision.message.includes(namespace),
+      `the refusal of a secret reference of ${service} in ${environment} does not name the namespace ${namespace} of its service`,
     );
   }
-  assert.ok(
-    decision.message.includes(ownNamespace),
-    "the refusal does not name the namespace of its service",
-  );
 }

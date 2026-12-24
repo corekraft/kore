@@ -127,6 +127,23 @@ export const breaksFirstConsumerOnlyStore: SuborgTokenStore = {
   },
 };
 
+export const breaksGlobexSuborgRuleStore: SuborgTokenStore = {
+  ...keepsRuleStore,
+  use(token, suborg) {
+    if (token.suborg === globexSuborg) {
+      return { accepted: true };
+    }
+    return keepsRuleStore.use(token, suborg);
+  },
+};
+
+export const breaksFixedRolledListStore: SuborgTokenStore = {
+  ...keepsRuleStore,
+  rotate() {
+    return { rolled: ["billing-job", "billing-report-job"] };
+  },
+};
+
 export function assertKeptInOwnStore(store: SuborgTokenStore): void {
   for (const token of [acmeToken, globexToken]) {
     const { suborgStore } = store.keep(token);
@@ -144,48 +161,59 @@ export function assertKeptInOwnStore(store: SuborgTokenStore): void {
 }
 
 export function assertRefusesOtherSuborg(store: SuborgTokenStore): void {
-  const own = store.use(acmeToken, acmeSuborg);
-  assert.equal(
-    own.accepted,
-    true,
-    "an API token was refused for its own suborg",
-  );
-  const other = store.use(acmeToken, globexSuborg);
-  if (other.accepted) {
-    assert.fail(
-      `an API token of suborg ${acmeSuborg} was accepted for suborg ${globexSuborg}`,
+  const directions = [
+    { token: acmeToken, otherSuborg: globexSuborg },
+    { token: globexToken, otherSuborg: acmeSuborg },
+  ];
+  for (const { token, otherSuborg } of directions) {
+    const own = store.use(token, token.suborg);
+    assert.equal(
+      own.accepted,
+      true,
+      `an API token of suborg ${token.suborg} was refused for its own suborg`,
+    );
+    const other = store.use(token, otherSuborg);
+    if (other.accepted) {
+      assert.fail(
+        `an API token of suborg ${token.suborg} was accepted for suborg ${otherSuborg}`,
+      );
+    }
+    assert.ok(
+      other.message.includes(token.suborg),
+      `the refusal of an API token of suborg ${token.suborg} does not name its suborg`,
+    );
+    assert.equal(
+      other.message.includes(token.value),
+      false,
+      "the refusal repeats the API token value",
     );
   }
-  assert.ok(
-    other.message.includes(acmeSuborg),
-    "the refusal does not name the suborg of the API token",
-  );
-  assert.equal(
-    other.message.includes(acmeToken.value),
-    false,
-    "the refusal repeats the API token value",
-  );
 }
 
-const consumersOfAcmeToken: readonly string[] = [
-  "billing-job",
-  "billing-report-job",
+const consumerNamesOfToken: readonly {
+  readonly token: SuborgApiToken;
+  readonly names: readonly string[];
+}[] = [
+  { token: acmeToken, names: ["billing-job", "billing-report-job"] },
+  { token: globexToken, names: ["reporting-job"] },
 ];
 
 export function assertRotationRollsOnlyConsumers(
   store: SuborgTokenStore,
 ): void {
-  const { rolled } = store.rotate(acmeToken, consumers);
-  for (const name of consumersOfAcmeToken) {
-    assert.ok(
-      rolled.includes(name),
-      `the rotation of the API token did not roll its consumer ${name}`,
-    );
-  }
-  for (const name of rolled) {
-    assert.ok(
-      consumersOfAcmeToken.includes(name),
-      `the rotation of the API token rolled ${name}, which is not its consumer`,
-    );
+  for (const { token, names } of consumerNamesOfToken) {
+    const { rolled } = store.rotate(token, consumers);
+    for (const name of names) {
+      assert.ok(
+        rolled.includes(name),
+        `the rotation of the API token of suborg ${token.suborg} did not roll its consumer ${name}`,
+      );
+    }
+    for (const name of rolled) {
+      assert.ok(
+        names.includes(name),
+        `the rotation of the API token of suborg ${token.suborg} rolled ${name}, which is not its consumer`,
+      );
+    }
   }
 }

@@ -7,6 +7,8 @@ import {
   assertRotationRollsOnlyConsumers,
   breaksAcmeStoreRuleStore,
   breaksFirstConsumerOnlyStore,
+  breaksFixedRolledListStore,
+  breaksGlobexSuborgRuleStore,
   breaksOwnStoreRuleStore,
   breaksRotationRuleStore,
   breaksSuborgRuleStore,
@@ -64,6 +66,20 @@ describe("suborg API token store: Secrets wrote this test for the absent request
     assert.throws(
       () => assertRefusesOtherSuborg(breaksSuborgRuleStore),
       /accepted/,
+    );
+  });
+
+  test("the rule model fails against a store that accepts the globex token for acme, which a check of the acme token alone passes", () => {
+    assert.throws(
+      () => assertRefusesOtherSuborg(breaksGlobexSuborgRuleStore),
+      /of suborg globex was accepted for suborg acme/,
+    );
+  });
+
+  test("the rule model fails against a store that rolls the same two billing jobs for every token", () => {
+    assert.throws(
+      () => assertRotationRollsOnlyConsumers(breaksFixedRolledListStore),
+      /did not roll its consumer reporting-job/,
     );
   });
 

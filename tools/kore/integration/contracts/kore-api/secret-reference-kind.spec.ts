@@ -8,8 +8,12 @@ import {
   assertReferenceHoldsNamesOnly,
   breaksAcceptsAnythingKind,
   breaksFixedNamespaceKind,
+  breaksHoldsMoreOutsideNonprodKind,
   breaksNamespaceRuleKind,
   breaksOneServiceKind,
+  breaksOtherNamespaceInProdKind,
+  breaksRefusesEverythingKind,
+  breaksValueInProdKind,
   breaksValueRuleKind,
   keepsRuleKind,
   secretValue,
@@ -67,6 +71,35 @@ describe(absentRequester, () => {
     );
   });
 
+  test("the rule model fails against a kind that holds more than the names outside nonprod", () => {
+    assert.throws(
+      () => assertReferenceHoldsNamesOnly(breaksHoldsMoreOutsideNonprodKind),
+      /holds more than/,
+    );
+  });
+
+  test("the rule model fails against a kind that stores the value only outside nonprod", () => {
+    assert.throws(() => assertRefusesValue(breaksValueInProdKind), /accepted/);
+  });
+
+  test("the rule model fails against a kind that accepts a reference in another namespace only outside nonprod", () => {
+    assert.throws(
+      () => assertRefusesOtherNamespace(breaksOtherNamespaceInProdKind),
+      /accepted/,
+    );
+  });
+
+  test("the rule model fails against a kind that refuses every request, with no rule behind the refusal", () => {
+    assert.throws(
+      () => assertRefusesValue(breaksRefusesEverythingKind),
+      /was refused/,
+    );
+    assert.throws(
+      () => assertRefusesOtherNamespace(breaksRefusesEverythingKind),
+      /was refused/,
+    );
+  });
+
   test("the rule model fails against a kind that targets one fixed namespace for every service", () => {
     assert.throws(
       () =>
@@ -91,10 +124,13 @@ describe(absentRequester, () => {
       /accepted/,
     );
   });
+});
 
+describe(absentRequester, () => {
   test("the rule model's failure messages hold no secret value", () => {
     const failingChecks = [
       () => assertRefusesValue(breaksValueRuleKind),
+      () => assertRefusesValue(breaksValueInProdKind),
       () => assertRefusesOtherNamespace(breaksNamespaceRuleKind),
       () =>
         assertEveryServiceReferenceStaysInItsNamespace(
