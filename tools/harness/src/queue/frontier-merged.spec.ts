@@ -20,6 +20,7 @@ const input = (over: Partial<FrontierInput> = {}): FrontierInput => ({
   ideas: [],
   openPrs: [],
   sendBacks: [],
+  trust: undefined,
   ...over,
 });
 

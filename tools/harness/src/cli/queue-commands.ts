@@ -18,6 +18,7 @@ import { openLedger } from "./ledger-commands.js";
 import { QueueError } from "./queue-error.js";
 import {
   approvedIssues,
+  frontierTrust,
   gh,
   mergedPullRequests,
   openPullRequests,
@@ -111,12 +112,18 @@ async function nextFrontier(
   const { deps, json } = context;
   const ledger = await openedLedger(context);
   const repo = await repoName(context, root);
+  const trust = await frontierTrust(context, root);
   const frontier = buildFrontier({
-    issues: await readReadyIssues((args) => gh(context, args, root), repo),
+    issues: await readReadyIssues(
+      (args) => gh(context, args, root),
+      repo,
+      trust,
+    ),
     ideas: await new IdeaRepository(deps.fs, deps.clock, root).list(),
     openPrs: await openPullRequests(context, repo, root),
     mergedPrs: await mergedPullRequests(context, repo, root),
     sendBacks: (await ledger.list({ kind: "send-back" })).events,
+    trust,
   });
   if (explain === undefined) {
     deps.stdout(renderFrontier(frontier, json));

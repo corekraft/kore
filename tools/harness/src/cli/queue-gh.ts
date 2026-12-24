@@ -1,8 +1,24 @@
+import { markerAuthorsOn, type AuthorTrust } from "../marker-author/index.js";
 import type { OpenPr } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { markerTrustOf } from "./poll-helpers.js";
 import { QueueError } from "./queue-error.js";
 
 const APPROVED_LABEL = "ready-for-agent";
+
+export async function frontierTrust(
+  context: CommandContext,
+  root: string,
+): Promise<AuthorTrust | undefined> {
+  const trust = await markerTrustOf(
+    context,
+    (await markerAuthorsOn(context.deps.fs, root)) === true,
+  );
+  if ("error" in trust) {
+    throw new QueueError(trust.error);
+  }
+  return trust.value;
+}
 
 export async function gh(
   context: CommandContext,

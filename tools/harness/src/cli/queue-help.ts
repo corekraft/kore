@@ -7,7 +7,7 @@ import { releaseChecksCommand } from "./queue-release-checks.js";
 
 export const nextHelp: CommandHelp = {
   purpose:
-    "Lists what the orchestrator should work on next, oldest first: approved ideas without an outcome and the judge's pending send-backs. With the local tick-ticket-queue flag on, it lists the whole frontier, numbered in queue order, instead.",
+    "Lists what the orchestrator should work on next, oldest first: approved ideas without an outcome and the judge's pending send-backs. With the local tick-ticket-queue flag on, it lists the whole frontier, numbered in queue order, instead. With the local overlay's marker-known-authors flag on (off by default), an idea marker in an issue body counts only when the issue's author is the ownerLogin in .claude/harness.json as a User, or a kore app account as a Bot; any other issue is listed as a plain ticket, not as its idea. The command refuses, and lists nothing, when no ownerLogin is set, or when gh cannot give the issues' authors: set ownerLogin in .claude/harness.json, or check gh auth status, then rerun. With the flag off, the list is built as before.",
   when: "When you need to know what the tick takes next, or why one issue is not queued (with --explain).",
   whenNot:
     "When you need one PR's send-back count and the writer model to launch: use queue escalate --check. To act on the queue, run orchestrate tick.",

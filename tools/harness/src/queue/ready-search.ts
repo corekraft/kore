@@ -1,3 +1,4 @@
+import { issueAuthorsOf, type AuthorTrust } from "../marker-author/index.js";
 import type { FrontierIssue } from "./exclusion.js";
 
 export class FrontierError extends Error {}
@@ -87,9 +88,33 @@ function issueOf(node: unknown): FrontierIssue | undefined {
   };
 }
 
+async function withAuthors(
+  run: GhRun,
+  repo: string,
+  issues: FrontierIssue[],
+): Promise<FrontierIssue[]> {
+  const read = issueAuthorsOf(
+    await run([
+      "api",
+      `repos/${repo}/issues?state=open&labels=ready-for-agent&per_page=100`,
+      "--paginate",
+      "--slurp",
+    ]),
+    repo,
+  );
+  if ("error" in read) {
+    throw new FrontierError(read.error);
+  }
+  return issues.map((issue) => ({
+    ...issue,
+    author: read.value.get(issue.number) ?? null,
+  }));
+}
+
 export async function readReadyIssues(
   run: GhRun,
   repo: string,
+  trust: AuthorTrust | undefined,
 ): Promise<FrontierIssue[]> {
   const issues: FrontierIssue[] = [];
   let cursor: string | undefined;
@@ -106,7 +131,7 @@ export async function readReadyIssues(
       }
     }
     if (!page.hasNextPage) {
-      return issues;
+      return trust === undefined ? issues : withAuthors(run, repo, issues);
     }
     if (page.endCursor === undefined) {
       throw new FrontierError(

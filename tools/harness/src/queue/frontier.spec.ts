@@ -53,6 +53,7 @@ const input = (overrides: Partial<FrontierInput> = {}): FrontierInput => ({
   ideas: [],
   openPrs: [],
   sendBacks: [] as LedgerEvent[],
+  trust: undefined,
   ...overrides,
 });
 
@@ -128,6 +129,7 @@ describe("buildFrontier ideas", () => {
     expect(exclusionOf).toHaveBeenCalledWith(
       expect.objectContaining({ number: 40 }),
       record,
+      undefined,
     );
     expect(frontier.queue).toEqual([
       {
@@ -158,7 +160,9 @@ describe("buildFrontier ideas", () => {
     expect(queuedIssues(frontier.queue)).toEqual([41]);
     expect(frontier.queue[0]).toMatchObject({ kind: "idea", idea: "0008" });
   });
+});
 
+describe("buildFrontier idea exclusions", () => {
   it("excludes an idea issue with no matching idea record as idea-missing, never as a plain ticket", () => {
     vi.mocked(exclusionOf).mockReturnValue("idea-missing");
     const frontier = buildFrontier(
@@ -175,6 +179,7 @@ describe("buildFrontier ideas", () => {
     );
     expect(exclusionOf).toHaveBeenCalledWith(
       expect.objectContaining({ number: 42 }),
+      undefined,
       undefined,
     );
     expect(frontier.queue).toEqual([]);

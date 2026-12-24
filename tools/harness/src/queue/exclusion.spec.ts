@@ -34,37 +34,51 @@ const idea = (outcome?: string): IdeaRecord => ({
 
 describe("exclusionOf", () => {
   it("keeps an open ready-for-agent ticket that has no blocker, parent, assignee or paused or spec label", () => {
-    expect(exclusionOf(ticket(), undefined)).toBeUndefined();
+    expect(exclusionOf(ticket(), undefined, undefined)).toBeUndefined();
   });
 
   it("excludes an issue without the ready-for-agent label, so nothing unapproved is queued", () => {
-    expect(exclusionOf(ticket({ labels: ["horizon:next"] }), undefined)).toBe(
-      "not-ready",
-    );
+    expect(
+      exclusionOf(ticket({ labels: ["horizon:next"] }), undefined, undefined),
+    ).toBe("not-ready");
   });
 
   it("excludes an assigned issue", () => {
-    expect(exclusionOf(ticket({ assignees: 1 }), undefined)).toBe("assigned");
+    expect(exclusionOf(ticket({ assignees: 1 }), undefined, undefined)).toBe(
+      "assigned",
+    );
   });
 
   it("excludes a paused issue even when it is labelled ready-for-agent", () => {
     expect(
-      exclusionOf(ticket({ labels: ["ready-for-agent", "paused"] }), undefined),
+      exclusionOf(
+        ticket({ labels: ["ready-for-agent", "paused"] }),
+        undefined,
+        undefined,
+      ),
     ).toBe("paused");
   });
 
   it("excludes a spec issue", () => {
     expect(
-      exclusionOf(ticket({ labels: ["ready-for-agent", "spec"] }), undefined),
+      exclusionOf(
+        ticket({ labels: ["ready-for-agent", "spec"] }),
+        undefined,
+        undefined,
+      ),
     ).toBe("spec");
   });
 
   it("excludes an issue with an open blocker", () => {
-    expect(exclusionOf(ticket({ openBlockers: 1 }), undefined)).toBe("blocked");
+    expect(exclusionOf(ticket({ openBlockers: 1 }), undefined, undefined)).toBe(
+      "blocked",
+    );
   });
 
   it("excludes a parent issue with sub-issues, which is not a ticket", () => {
-    expect(exclusionOf(ticket({ subIssues: 3 }), undefined)).toBe("sub-issue");
+    expect(exclusionOf(ticket({ subIssues: 3 }), undefined, undefined)).toBe(
+      "sub-issue",
+    );
   });
 
   it("excludes a grilling source, whose body starts with Filed by", () => {
@@ -72,22 +86,27 @@ describe("exclusionOf", () => {
       exclusionOf(
         ticket({ body: "Filed by the grilling session on 2026-11-20." }),
         undefined,
+        undefined,
       ),
     ).toBe("grilling-source");
   });
+});
 
+describe("exclusionOf idea markers", () => {
   it("keeps an idea issue while its idea record has no outcome", () => {
-    expect(exclusionOf(ticket({ body: IDEA_BODY }), idea())).toBeUndefined();
+    expect(
+      exclusionOf(ticket({ body: IDEA_BODY }), idea(), undefined),
+    ).toBeUndefined();
   });
 
   it("excludes an idea issue whose idea record already has an outcome", () => {
-    expect(exclusionOf(ticket({ body: IDEA_BODY }), idea("success"))).toBe(
-      "idea-outcome",
-    );
+    expect(
+      exclusionOf(ticket({ body: IDEA_BODY }), idea("success"), undefined),
+    ).toBe("idea-outcome");
   });
 
   it("excludes an idea issue that has no idea record, rather than queuing it as a plain ticket", () => {
-    expect(exclusionOf(ticket({ body: IDEA_BODY }), undefined)).toBe(
+    expect(exclusionOf(ticket({ body: IDEA_BODY }), undefined, undefined)).toBe(
       "idea-missing",
     );
   });
@@ -97,7 +116,46 @@ describe("exclusionOf", () => {
       exclusionOf(
         ticket({ assignees: 1, openBlockers: 2, subIssues: 1 }),
         undefined,
+        undefined,
       ),
     ).toBe("assigned");
+  });
+});
+
+describe("exclusionOf with the owner trust", () => {
+  const trust = { owner: "junners" };
+  const owner = { login: "junners", type: "User" };
+  const stranger = { login: "someone", type: "User" };
+
+  it("does not count an idea marker in a body from an account outside the trusted set, so the item is queued as a ticket", () => {
+    expect(
+      exclusionOf(
+        ticket({ body: IDEA_BODY, author: stranger }),
+        undefined,
+        trust,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("does not count an idea marker in a body with no author, so the item is not excluded as idea-missing", () => {
+    expect(
+      exclusionOf(ticket({ body: IDEA_BODY, author: null }), undefined, trust),
+    ).toBeUndefined();
+  });
+
+  it("counts an idea marker in a body from the trusted owner, so a missing idea record excludes the item", () => {
+    expect(
+      exclusionOf(ticket({ body: IDEA_BODY, author: owner }), undefined, trust),
+    ).toBe("idea-missing");
+  });
+
+  it("counts an idea marker from any account when no trust is set, as before the flag", () => {
+    expect(
+      exclusionOf(
+        ticket({ body: IDEA_BODY, author: stranger }),
+        undefined,
+        undefined,
+      ),
+    ).toBe("idea-missing");
   });
 });

@@ -1,4 +1,5 @@
 import type { IdeaRecord } from "../idea/index.js";
+import { isTrusted, type AuthorTrust } from "../marker-author/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import {
   exclusionOf,
@@ -51,6 +52,7 @@ export interface FrontierInput {
   openPrs: readonly OpenPr[];
   sendBacks: readonly LedgerEvent[];
   mergedPrs?: ReadonlyMap<number, number>;
+  trust: AuthorTrust | undefined;
 }
 
 const issueNumber = (ref: string | undefined): number | undefined => {
@@ -93,10 +95,12 @@ export function buildFrontier(input: FrontierInput): Frontier {
   const issued: Issued[] = [];
   const excluded: Excluded[] = [];
   for (const issue of input.issues) {
-    const idea = issue.body.trimStart().startsWith(IDEA_MARKER)
-      ? ideas.get(issue.number)
-      : undefined;
-    const reason = exclusionOf(issue, idea);
+    const idea =
+      issue.body.trimStart().startsWith(IDEA_MARKER) &&
+      isTrusted(issue, input.trust)
+        ? ideas.get(issue.number)
+        : undefined;
+    const reason = exclusionOf(issue, idea, input.trust);
     if (reason !== undefined) {
       excluded.push({ issue: issue.number, reason });
       continue;

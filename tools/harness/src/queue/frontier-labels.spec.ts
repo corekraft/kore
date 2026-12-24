@@ -33,6 +33,7 @@ describe("buildFrontier ticket labels", () => {
       ideas: [],
       openPrs: [],
       sendBacks: [],
+      trust: undefined,
     });
     expect(frontier.queue).toEqual([
       {

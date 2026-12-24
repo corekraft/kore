@@ -9,11 +9,18 @@ import {
   type Frontier,
 } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { markerAuthorsOn } from "../marker-author/index.js";
 import { fakeLedger } from "./command-support.js";
 import { openLedger } from "./ledger-commands.js";
 import { queueCommands } from "./queue-commands.js";
+import { markerTrustOf } from "./poll-helpers.js";
 
 vi.mock("../idea/index.js");
+vi.mock("./poll-helpers.js", () => ({ markerTrustOf: vi.fn() }));
+vi.mock("../marker-author/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../marker-author/index.js")>()),
+  markerAuthorsOn: vi.fn(),
+}));
 vi.mock("./ledger-commands.js");
 vi.mock("../queue/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../queue/index.js")>()),
@@ -109,6 +116,8 @@ beforeEach(() => {
   } as unknown as typeof IdeaRepository);
   vi.mocked(readReadyIssues).mockResolvedValue([]);
   vi.mocked(buildFrontier).mockReturnValue(FRONTIER);
+  vi.mocked(markerAuthorsOn).mockResolvedValue(false);
+  vi.mocked(markerTrustOf).mockResolvedValue({ value: undefined });
 });
 
 describe("harness queue next with the tick-ticket-queue flag on", () => {
@@ -119,6 +128,7 @@ describe("harness queue next with the tick-ticket-queue flag on", () => {
     expect(readReadyIssues).toHaveBeenCalledWith(
       expect.any(Function),
       "corekraft/kore",
+      undefined,
     );
     expect(buildFrontier).toHaveBeenCalledWith({
       issues,
@@ -126,6 +136,7 @@ describe("harness queue next with the tick-ticket-queue flag on", () => {
       openPrs: [{ number: 50, head: "aaaaaaa999" }],
       sendBacks: [],
       mergedPrs: new Map(),
+      trust: undefined,
     });
     expect(buildQueue).not.toHaveBeenCalled();
   });
@@ -229,5 +240,34 @@ describe("harness queue next --explain with the flag off", () => {
       "--explain needs the local tick-ticket-queue flag, which is off; run `harness queue next` without --explain, or ask the owner to turn the flag on.\n",
     );
     expect(c.runs).toEqual([]);
+  });
+});
+
+describe("harness queue next with the marker-known-authors flag on", () => {
+  it("reads the ready search with the owner trust, and hands the same trust to the frontier, when marker-known-authors is on", async () => {
+    vi.mocked(markerAuthorsOn).mockResolvedValue(true);
+    vi.mocked(markerTrustOf).mockResolvedValue({ value: { owner: "junners" } });
+    await next(setup().context);
+    expect(markerTrustOf).toHaveBeenCalledWith(expect.anything(), true);
+    expect(readReadyIssues).toHaveBeenCalledWith(
+      expect.any(Function),
+      "corekraft/kore",
+      { owner: "junners" },
+    );
+    expect(buildFrontier).toHaveBeenCalledWith(
+      expect.objectContaining({ trust: { owner: "junners" } }),
+    );
+  });
+
+  it("refuses before any issue read, with the reason, when the owner login cannot be trusted", async () => {
+    vi.mocked(markerAuthorsOn).mockResolvedValue(true);
+    vi.mocked(markerTrustOf).mockResolvedValue({
+      error:
+        "The marker-known-authors flag is on, but .claude/harness.json names no ownerLogin, so no owner login can be trusted. Set ownerLogin there, then rerun.",
+    });
+    const c = setup();
+    expect(await next(c.context)).toBe(1);
+    expect(c.err()).toMatch(/names no ownerLogin/);
+    expect(readReadyIssues).not.toHaveBeenCalled();
   });
 });

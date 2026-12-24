@@ -28,7 +28,7 @@ const page = (
 describe("readReadyIssues query", () => {
   it("runs the owner's search as one GraphQL query, with no cursor on the first page", async () => {
     const run = vi.fn().mockResolvedValue(page([], false));
-    await readReadyIssues(run, "corekraft/kore");
+    await readReadyIssues(run, "corekraft/kore", undefined);
     expect(run).toHaveBeenCalledWith([
       "api",
       "graphql",
@@ -42,7 +42,7 @@ describe("readReadyIssues query", () => {
       .fn()
       .mockResolvedValueOnce(page([node(1)], true, "CUR1"))
       .mockResolvedValueOnce(page([node(2)], false));
-    const issues = await readReadyIssues(run, "corekraft/kore");
+    const issues = await readReadyIssues(run, "corekraft/kore", undefined);
     expect(run).toHaveBeenCalledTimes(2);
     expect(run).toHaveBeenLastCalledWith([
       "api",
@@ -59,7 +59,7 @@ describe("readReadyIssues query", () => {
 describe("readReadyIssues mapping", () => {
   it("maps each issue node to the facts the frontier rule reads", async () => {
     const run = vi.fn().mockResolvedValue(page([node(1404)], false));
-    expect(await readReadyIssues(run, "corekraft/kore")).toEqual([
+    expect(await readReadyIssues(run, "corekraft/kore", undefined)).toEqual([
       {
         number: 1404,
         title: "Ticket 1404",
@@ -75,7 +75,7 @@ describe("readReadyIssues mapping", () => {
 
   it("skips a search node that is not an issue", async () => {
     const run = vi.fn().mockResolvedValue(page([{}, node(5)], false));
-    const issues = await readReadyIssues(run, "corekraft/kore");
+    const issues = await readReadyIssues(run, "corekraft/kore", undefined);
     expect(issues.map((i) => i.number)).toEqual([5]);
   });
 });
@@ -87,14 +87,18 @@ describe("readReadyIssues failures", () => {
       .mockResolvedValue(
         JSON.stringify({ errors: [{ message: "bad query" }] }),
       );
-    await expect(readReadyIssues(run, "corekraft/kore")).rejects.toThrow(
+    await expect(
+      readReadyIssues(run, "corekraft/kore", undefined),
+    ).rejects.toThrow(
       "The issue search returned an error: bad query. Check the query and `gh auth status`, then rerun.",
     );
   });
 
   it("fails rather than loop when a page says more follow but gives no cursor", async () => {
     const run = vi.fn().mockResolvedValue(page([node(1)], true, null));
-    await expect(readReadyIssues(run, "corekraft/kore")).rejects.toThrow(
+    await expect(
+      readReadyIssues(run, "corekraft/kore", undefined),
+    ).rejects.toThrow(
       "The issue search said more pages follow but gave no cursor; rerun the command.",
     );
     expect(run).toHaveBeenCalledTimes(1);
@@ -102,8 +106,67 @@ describe("readReadyIssues failures", () => {
 
   it("fails when gh returns something that is not the search", async () => {
     const run = vi.fn().mockResolvedValue("not json");
-    await expect(readReadyIssues(run, "corekraft/kore")).rejects.toThrow(
+    await expect(
+      readReadyIssues(run, "corekraft/kore", undefined),
+    ).rejects.toThrow(
       "gh returned an unreadable issue search; rerun the command.",
     );
+  });
+});
+
+describe("readReadyIssues with the owner trust", () => {
+  const RULES =
+    "repos/corekraft/kore/issues?state=open&labels=ready-for-agent&per_page=100";
+  const listing = (rows: unknown[]) => JSON.stringify([rows]);
+
+  it("reads the authors through one REST issue list, with the search's label, only after the search", async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce(page([node(1)], false))
+      .mockResolvedValueOnce(listing([]));
+    await readReadyIssues(run, "corekraft/kore", { owner: "junners" });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run).toHaveBeenLastCalledWith([
+      "api",
+      RULES,
+      "--paginate",
+      "--slurp",
+    ]);
+  });
+
+  it("gives each issue the REST author the list names, and no author to one the list does not name", async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce(page([node(1), node(2)], false))
+      .mockResolvedValueOnce(
+        listing([{ number: 1, user: { login: "junners", type: "User" } }]),
+      );
+    const issues = await readReadyIssues(run, "corekraft/kore", {
+      owner: "junners",
+    });
+    expect(issues.map((i) => i.author)).toEqual([
+      { login: "junners", type: "User" },
+      null,
+    ]);
+  });
+
+  it("refuses with the reason when the issue list carries no author field, so no issue is read as known", async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce(page([node(1)], false))
+      .mockResolvedValueOnce(listing([{ number: 1 }]));
+    await expect(
+      readReadyIssues(run, "corekraft/kore", { owner: "junners" }),
+    ).rejects.toThrow(/no author field.*gh auth status/);
+  });
+
+  it("refuses when the issue list is not JSON, naming the repository", async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce(page([node(1)], false))
+      .mockResolvedValueOnce("<html>");
+    await expect(
+      readReadyIssues(run, "corekraft/kore", { owner: "junners" }),
+    ).rejects.toThrow(/issues in corekraft\/kore that is not JSON/);
   });
 });

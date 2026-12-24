@@ -1,5 +1,10 @@
 import type { IdeaRecord } from "../idea/index.js";
 import {
+  isTrusted,
+  type AuthorTrust,
+  type MarkerAuthor,
+} from "../marker-author/index.js";
+import {
   GRILL_PREFIX,
   IDEA_MARKER,
   PAUSED_LABEL,
@@ -22,6 +27,7 @@ export interface FrontierIssue {
   number: number;
   title: string;
   body: string;
+  author?: MarkerAuthor | null;
   labels: readonly string[];
   assignees: number;
   openBlockers: number;
@@ -32,6 +38,7 @@ export interface FrontierIssue {
 export function exclusionOf(
   issue: FrontierIssue,
   idea: IdeaRecord | undefined,
+  trust: AuthorTrust | undefined,
 ): ExclusionReason | undefined {
   if (!issue.labels.includes(READY_LABEL)) {
     return "not-ready";
@@ -55,7 +62,7 @@ export function exclusionOf(
   if (body.startsWith(GRILL_PREFIX)) {
     return "grilling-source";
   }
-  if (body.startsWith(IDEA_MARKER)) {
+  if (body.startsWith(IDEA_MARKER) && isTrusted(issue, trust)) {
     if (idea === undefined) {
       return "idea-missing";
     }
