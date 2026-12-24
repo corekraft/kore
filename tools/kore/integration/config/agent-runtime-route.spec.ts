@@ -21,7 +21,6 @@ const release = "kore-agent-runtime";
 const host = "agent-runtime.platform.nonprod.corekraft.ca";
 const apiPrefix = "/api/v1/agent-sandboxes";
 const terminalMinutes = 75;
-const tunnelIdleSeconds = 3600;
 const longestPingSeconds = 30;
 
 interface Parent {
@@ -182,7 +181,7 @@ test("the route adds no filter to a call, so the token of the caller reaches the
   ]);
 });
 
-test("the route gives a terminal connection at least 75 minutes for the whole call", async () => {
+test("the route gives a whole call at least 75 minutes", async () => {
   const limits = (await route()).rules.flatMap(({ timeouts }) => [
     minutes(timeouts.request),
     minutes(timeouts.backendRequest),
@@ -206,12 +205,11 @@ test("nonprod sets no idle limit on the internal gateway, which Istio runs", asy
   expect(settings.filter((text) => /idle/i.test(text))).toEqual([]);
 });
 
-test("the relay pings an open terminal at least each 30 seconds, so the 1 hour silence limit of the tunnel does not end it", async () => {
+test("the ping interval of the sandbox relay is 30 seconds or less", async () => {
   const relay = await repositoryFile("apps/agent-runtime/image/relay.py");
   const seconds = Number(/^PING_SECONDS = (\d+)$/m.exec(relay)?.[1]);
 
   expect(seconds).toBeLessThanOrEqual(longestPingSeconds);
-  expect(seconds).toBeLessThan(tunnelIdleSeconds);
 });
 
 async function environments(): Promise<string[]> {

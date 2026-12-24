@@ -16,7 +16,7 @@ The value `serviceLimits` of the chart changes the limits of the service: `sizes
 
 The flag `agent-runtime-service` installs the service on kore-nonprod with one HTTP route on the internal gateway. The flag is off. The host name of the route is `agent-runtime.platform.<platform domain>`, and the route opens only the paths under `/api/v1/agent-sandboxes`. 
 
-Two time limits apply to a call through the route. The route gives a whole call 90 minutes. The tunnel from the gateway to the service closes a connection after 1 hour with no byte. The mesh sets this second limit by default, and this repository does not. We read it in source and did not run it. An open terminal is not silent, because the relay sends a ping each 30 seconds.
+Two time limits apply to a call through the route. The route gives a whole call 90 minutes. The tunnel from the gateway to the service closes a connection after 1 hour with no byte. The mesh sets this second limit by default, and this repository does not. We read it in source and did not run it. The service serves no terminal call yet. The relay of an agent sandbox sends a ping each 30 seconds.
 
 One command ends within `agent-runtime.substrate.timeout-seconds`, which is 120 seconds by default. After that time, the service answers 502 with `retry` false, and the command can continue to run. Then list the agent sandboxes and examine what the command did. Do not send the command again.
 
