@@ -1,6 +1,12 @@
-import type { Component, Repository } from "../config/index.js";
+import {
+  argocdRegistryTrustFlag,
+  featureEnabled,
+  type Component,
+  type Repository,
+} from "../config/index.js";
 import {
   applyChartCredential,
+  ensureArgocdRegistryTrust,
   ensureRegistryAuth,
   ensureRegistryTrust,
 } from "../images/index.js";
@@ -51,6 +57,9 @@ export async function bootstrapComponent(
   await reconcileIfNeeded(repository, runner, component, options);
   if (component.name === "argocd") {
     await applyChartCredential(repository, runner);
+    if (featureEnabled(repository.environment, argocdRegistryTrustFlag)) {
+      await ensureArgocdRegistryTrust(repository, runner);
+    }
   }
   if (component.name === "keycloak-operator") {
     await ensurePortalSecrets(repository, runner);

@@ -17,7 +17,6 @@ metadata:
   name: ${namespace}
   labels:
     istio.io/dataplane-mode: ambient
-    policy.sigstore.dev/include: "true"
     pod-security.kubernetes.io/enforce: restricted
 ${sharedGateway}---
 apiVersion: networking.k8s.io/v1

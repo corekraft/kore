@@ -40,7 +40,7 @@ beforeEach(() => {
   flags("agent-runtime-service");
 });
 
-test("creates the namespace of the service with the labels of an application namespace, restricted pod security and a default deny", async () => {
+test("creates the namespace of the service in the mesh, with restricted pod security and a default deny", async () => {
   expect(await applied()).toEqual([
     {
       apiVersion: "v1",
@@ -49,7 +49,6 @@ test("creates the namespace of the service with the labels of an application nam
         name: "agent-runtime--nonprod",
         labels: {
           "istio.io/dataplane-mode": "ambient",
-          "policy.sigstore.dev/include": "true",
           "pod-security.kubernetes.io/enforce": "restricted",
         },
       },

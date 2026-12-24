@@ -3,6 +3,7 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
+import dev.kore.agentruntime.sandbox.AuditNotWritten
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
@@ -15,6 +16,8 @@ import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
+import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
+import dev.kore.agentruntime.sandbox.PersonTerminalOpen
 import dev.kore.agentruntime.sandbox.RequestKeyRefused
 import dev.kore.agentruntime.sandbox.TerminalsFull
 import jakarta.servlet.http.HttpServletRequest
@@ -24,6 +27,8 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 data class ApiError(val code: String, val message: String?, val retry: Boolean, val detail: Map<String, Any?>)
@@ -52,9 +57,17 @@ class RequestKeyHidden : RuntimeException(
 private const val NOT_DONE = "The sandbox cluster did not do the call"
 private const val ASK_OWNER = "ask the owner of agent-runtime; the service log names the cause."
 private const val SEND_AGAIN = "$NOT_DONE. Send the call again. If it fails again, $ASK_OWNER"
-private const val DO_NOT_SEND_AGAIN = "$NOT_DONE, and the same call gets the same answer. " +
-    "Ask the owner of agent-runtime; the service log names the cause. " +
-    "If the list of agent sandboxes shows one that you do not want, stop it."
+private const val SAME_ANSWER = "$NOT_DONE, and the same call gets the same answer. " +
+    "Ask the owner of agent-runtime; the service log names the cause."
+private const val DO_NOT_SEND_AGAIN = "$SAME_ANSWER If the list of agent sandboxes shows one that you do not want, " +
+    "stop it."
+
+private const val OF_THE_PERSON = "dev.kore.agentruntime.api.ofThePerson"
+
+internal fun HttpServletRequest.nameThePerson() = setAttribute(OF_THE_PERSON, true)
+
+private fun request(): HttpServletRequest? =
+    (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request
 
 private const val MAY_HAVE_RUN = "The sandbox cluster did not confirm the command, and it may have run. " +
     "Look at its effect before you send it again; the service log names the cause."
@@ -97,6 +110,7 @@ class ApiErrors {
             left != null -> "$NOT_DONE, and it did not confirm that it removed the agent sandbox $left. " +
                 "Stop the agent sandbox $left, then $ASK_OWNER"
             error.retry -> SEND_AGAIN
+            request()?.getAttribute(OF_THE_PERSON) != null -> SAME_ANSWER
             else -> DO_NOT_SEND_AGAIN
         }
         val detail = if (left == null) emptyMap() else mapOf("id" to left)
@@ -120,8 +134,28 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
 
     @ExceptionHandler
+    fun personNotAllowed(error: PersonNotAllowed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "PERSON_NOT_ALLOWED", error, emptyMap())
+
+    @ExceptionHandler
+    fun personRefused(error: PersonRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "PERSON_REFUSED", error, emptyMap())
+
+    @ExceptionHandler
+    fun notMarkedForAPerson(error: NotMarkedForAPerson): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "SANDBOX_NOT_MARKED", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun personTerminalOpen(error: PersonTerminalOpen): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "PERSON_TERMINAL_OPEN", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun auditNotWritten(error: AuditNotWritten): ResponseEntity<ApiError> =
+        refuse(HttpStatus.SERVICE_UNAVAILABLE, "AUDIT_NOT_WRITTEN", error, emptyMap())
+
+    @ExceptionHandler
     fun terminalsFull(error: TerminalsFull): ResponseEntity<ApiError> =
-        refuse(HttpStatus.TOO_MANY_REQUESTS, "TERMINALS_FULL", error, mapOf("limit" to error.limit), retry = true)
+        refuse(HttpStatus.TOO_MANY_REQUESTS, "TERMINALS_FULL", error, mapOf("limit" to error.limit), error.limit > 0)
 
     @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =
@@ -191,5 +225,8 @@ class ApiErrors {
         error: RuntimeException,
         detail: Map<String, Any?>,
         retry: Boolean = false,
-    ): ResponseEntity<ApiError> = ResponseEntity.status(status).body(ApiError(code, error.message, retry, detail))
+    ): ResponseEntity<ApiError> {
+        request()?.nameRefusal(code)
+        return ResponseEntity.status(status).body(ApiError(code, error.message, retry, detail))
+    }
 }

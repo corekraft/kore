@@ -5,6 +5,7 @@ import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.CallerResolver
 import dev.kore.agentruntime.api.CallerUnknown
+import dev.kore.agentruntime.api.PersonRefusalAudit
 import dev.kore.agentruntime.api.PlatformTokenCallers
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
@@ -37,6 +38,7 @@ import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import dev.kore.agentruntime.substrate.withTemplateFile
+import jakarta.servlet.http.HttpServletRequest
 import java.io.File
 import java.nio.file.Path
 import java.time.Clock
@@ -170,6 +172,8 @@ class AgentRuntimeConfiguration {
         signIns: ObjectProvider<SignInPort>,
         results: ObjectProvider<ResultsPort>,
         notices: ServiceHistory,
+        flags: FlagSource,
+        person: PersonValues,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -182,6 +186,8 @@ class AgentRuntimeConfiguration {
         signIns = signIns.getIfAvailable { signInFor(cluster) },
         history = notices,
         results = results.getIfAvailable { ResultsPort { false } },
+        flags = flags,
+        personClientId = person.clientId,
     )
 
     @Bean
@@ -195,18 +201,27 @@ class AgentRuntimeConfiguration {
     ): PersonValues = PersonValues.read(clientId, Path.of(directory))
 
     @Bean
+    fun personRefusalAudit(callers: CallerResolver): PersonRefusalAudit = PersonRefusalAudit(callers)
+
+    @Bean
     fun callerResolver(
         flags: FlagSource,
         @Value("\${agent-runtime.caller-tokens.issuer:}") issuer: String,
         @Value("\${agent-runtime.caller-tokens.jwk-set-uri:}") jwkSetUri: String,
+        person: PersonValues,
     ): CallerResolver {
         if (issuer.isBlank() && jwkSetUri.isBlank()) return CallerResolver { throw CallerUnknown(CALLERS_OFF) }
         check(issuer.isNotBlank() && jwkSetUri.isNotBlank()) {
             "Set both agent-runtime.caller-tokens.issuer, the URL of the realm platform, and jwk-set-uri, or neither."
         }
-        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri)
-        return CallerResolver { request ->
-            tokens.resolve(request).also { if (!flags.isOn(CALLER_TOKENS, it.id)) throw CallerUnknown(CALLERS_OFF) }
+        val admit = { id: String -> if (!flags.isOn(CALLER_TOKENS, id)) throw CallerUnknown(CALLERS_OFF) }
+        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri, person) { admit(person.clientId) }
+        return object : CallerResolver {
+            override fun resolve(request: HttpServletRequest) = tokens.resolve(request).also { admit(it.id) }
+
+            override fun isPerson(request: HttpServletRequest) = tokens.isPerson(request)
+
+            override fun isFromPersonClient(request: HttpServletRequest) = tokens.isFromPersonClient(request)
         }
     }
 }

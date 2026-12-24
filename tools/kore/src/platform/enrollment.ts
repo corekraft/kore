@@ -1,4 +1,5 @@
 import {
+  componentGatedOff,
   enabledComponents,
   type Component,
   type Repository,
@@ -178,6 +179,24 @@ export async function enrollSharedGatewayRoute(
       true,
       sharedGatewayOwner,
     );
+  }
+}
+
+const enrolledBeforeItsRelease = new Set(["kore-agent-runtime"]);
+
+export async function enrollBeforeRelease(
+  repository: Repository,
+  runner: Runner,
+  component: Component,
+): Promise<void> {
+  const { environment } = repository;
+  if (
+    enrolledBeforeItsRelease.has(component.name) &&
+    environment.imageInventory === "enforce" &&
+    !(component.namespace in (environment.enrollmentExemptions ?? {})) &&
+    !componentGatedOff(environment, component)
+  ) {
+    await apply(repository, runner, component.namespace, true);
   }
 }
 

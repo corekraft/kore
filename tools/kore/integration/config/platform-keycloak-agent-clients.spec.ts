@@ -106,7 +106,7 @@ test("each Client orphans on delete and is never pruned by a sync", async () => 
   }
 });
 
-test("each Client sets standard token exchange on through the typed field, and takes the client credentials grant only", async () => {
+test("each Client without an audience sets standard token exchange on through the typed field, and takes the client credentials grant only", async () => {
   for (const document of await twoClientDocuments()) {
     assert.deepEqual(
       {
@@ -171,4 +171,117 @@ test("a credential mode other than client-secret fails the render and names the 
     }),
     /The agent client "agent-nonprod-billing" asks for the credential mode "federated-jwt"/,
   );
+});
+
+const documentsOf = (rendered: string, kind: string): string[] =>
+  rendered
+    .split(/^---$/m)
+    .filter((part) => new RegExp(`^kind: ${kind}$`, "m").test(part));
+
+const withAudience = {
+  enabled: true,
+  clients: [
+    {
+      ...twoRoles.clients[0],
+      audience: "agent-runtime",
+      suborg: "factory",
+    },
+  ],
+};
+
+test("gives an agent client with the audience an audience mapper and the suborg claim", async () => {
+  const rendered = await renderWith(withAudience);
+
+  const audience = documentsOf(rendered, "AudienceProtocolMapper");
+  assert.equal(audience.length, 1);
+  assert.match(
+    audience[0]!,
+    /apiVersion: openidgroup\.keycloak\.m\.crossplane\.io\/v1alpha1/,
+  );
+  assert.match(audience[0]!, /includedCustomAudience: "agent-runtime"/);
+  assert.match(audience[0]!, /clientIdRef:\n\s+name: agent-nonprod-billing/);
+  assert.match(audience[0]!, /addToAccessToken: true/);
+  assert.match(audience[0]!, /addToIdToken: false/);
+
+  const suborg = documentsOf(rendered, "HardcodedClaimProtocolMapper");
+  assert.equal(suborg.length, 1);
+  assert.match(suborg[0]!, /claimName: kore_suborg/);
+  assert.match(suborg[0]!, /claimValue: "factory"/);
+  assert.match(suborg[0]!, /clientIdRef:\n\s+name: agent-nonprod-billing/);
+  assert.match(suborg[0]!, /addToAccessToken: true/);
+  assert.match(suborg[0]!, /addToIdToken: false/);
+  assert.match(suborg[0]!, /addToUserinfo: false/);
+
+  const [client] = clientDocuments(rendered);
+  assert.equal(fieldOf(client!, "fullScopeAllowed"), "false");
+  assert.equal(fieldOf(client!, "accessTokenLifespan"), '"300"');
+});
+
+test("gives a client without the audience no mapper", async () => {
+  const rendered = await renderWith(twoRoles);
+  assert.deepEqual(documentsOf(rendered, "AudienceProtocolMapper"), []);
+  assert.deepEqual(documentsOf(rendered, "HardcodedClaimProtocolMapper"), []);
+});
+
+test("each mapper of an agent client with the audience orphans on delete and is never pruned by a sync", async () => {
+  const rendered = await renderWith(withAudience);
+  for (const kind of ["AudienceProtocolMapper", "HardcodedClaimProtocolMapper"]) {
+    const [mapper] = documentsOf(rendered, kind);
+    assert.equal(
+      fieldOf(mapper!, "deletionPolicy"),
+      "Orphan",
+      `the ${kind} must orphan on delete`,
+    );
+    assert.match(mapper!, /argocd\.argoproj\.io\/sync-options: Prune=false/);
+  }
+});
+
+test("fails the render for a client with the audience and no suborg, and names the client", async () => {
+  await assert.rejects(
+    renderWith({
+      enabled: true,
+      clients: [{ ...withAudience.clients[0], suborg: undefined }],
+    }),
+    /The agent client "agent-nonprod-billing" names the audience "agent-runtime" but no suborg/,
+  );
+});
+
+test("fails the render for a suborg on a client with no audience, and names the suborg", async () => {
+  await assert.rejects(
+    renderWith({
+      enabled: true,
+      clients: [{ ...twoRoles.clients[0], suborg: "factory" }],
+    }),
+    /The agent client "agent-nonprod-billing" names the suborg "factory" but no audience/,
+  );
+});
+
+test("fails the render for an audience other than agent-runtime, and names the audience", async () => {
+  await assert.rejects(
+    renderWith({
+      enabled: true,
+      clients: [{ ...withAudience.clients[0], audience: "account" }],
+    }),
+    /The agent client "agent-nonprod-billing" names the audience "account", which the chart does not map/,
+  );
+});
+
+test("an agent client with the audience has token exchange off", async () => {
+  const [client] = clientDocuments(await renderWith(withAudience));
+  assert.equal(fieldOf(client!, "standardTokenExchangeEnabled"), "false");
+});
+
+test("a disabled agent client renders enabled false", async () => {
+  const [client] = clientDocuments(
+    await renderWith({
+      enabled: true,
+      clients: [{ ...twoRoles.clients[0], disabled: true }],
+    }),
+  );
+  assert.equal(fieldOf(client!, "enabled"), "false");
+});
+
+test("a client without disabled renders enabled true", async () => {
+  const [client] = await twoClientDocuments();
+  assert.equal(fieldOf(client!, "enabled"), "true");
 });

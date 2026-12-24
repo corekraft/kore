@@ -8,6 +8,7 @@ import {
   loadRepository,
   validateRepository,
 } from "../../src/config/index.js";
+import { loadRecovery } from "../../src/ops/index.js";
 import {
   component,
   digest,
@@ -113,7 +114,7 @@ test.each(["", "latest", "sha256:abc"])(
   },
 );
 
-test("admission refuses an image digest with no signature of the app image workflow in that namespace", async () => {
+test("the policy names our image and the signer that must sign it", async () => {
   const repository = withService(await loadRepository("nonprod"));
   const trust = repository.imageTrustValues!.trust as { appSubjects: string[] };
 
@@ -185,6 +186,33 @@ test("agent substrate takes calls from the namespace that the service installs i
 
   expect(new Set(callers)).toEqual(
     new Set([`"kubernetes.io/metadata.name":"${namespace}"`]),
+  );
+});
+
+test("the recovery of the records on kore-nonprod says that no backup covers the claim and who takes it over", async () => {
+  const objective = (await loadRecovery(await findRoot())).find(
+    ({ components, environment }) =>
+      environment === "managed" && components.includes(release),
+  );
+
+  expect(objective).toMatchObject({ protection: "rebuild", rpoMinutes: null });
+  expect(objective?.reason).toMatch(
+    /No backup covers the claim\..*new install with the same release name and namespace takes it over.*only a person deletes it/,
+  );
+});
+
+test("the recovery of the records on kore-nonprod points to the section that has the steps after a loss", async () => {
+  const objective = (await loadRecovery(await findRoot())).find(
+    ({ components, environment }) =>
+      environment === "managed" && components.includes(release),
+  );
+  const trigger = JSON.stringify(objective?.schedule);
+
+  expect(trigger).toContain("the section No backup covers the records");
+  expect(trigger).not.toContain("kubectl");
+  const record = /docs\/[^)"]+\.md/.exec(trigger)?.[0] ?? "no record named";
+  expect(await repositoryFile(record)).toContain(
+    "### No backup covers the records",
   );
 });
 

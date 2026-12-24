@@ -59,6 +59,12 @@ The owner then decided on 2026-12-22: "Yes, we should adopt agent substrate".
 
 - Adopt Agent Substrate in place of the Kata setup that Kore builds. Substrate
   gives the agent sandbox, its workers, its warm state, and suspend and resume.
+- Suspend is off, because it writes the memory of an agent sandbox to a
+  snapshot. agent-runtime refuses each suspend while the setting
+  `agent-runtime.suspend-enabled` is false. No environment sets it. A second
+  record keeps suspend off for a marked agent sandbox:
+
+  - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 - agent-runtime stays the one API. It keeps the callers, the shape, the quota,
   the expiry, the archive and the links to telemetry and transcript. One adapter
   behind the cluster port calls Substrate.
@@ -120,9 +126,11 @@ commands and for the terminal.
   close to root on the node.
 - The router has one list of allowed SPIFFE IDs for all actors. It holds only the
   ID of agent-runtime. So agent-runtime checks the caller: only the holder of an
-  agent sandbox runs a command in it or opens its terminal. Add no second caller
-  to that list, and make no second atespace, until the router limits a caller to
-  its atespace.
+  agent sandbox without the mark runs a command in it or opens its terminal. For
+  the terminal of a marked agent sandbox, see
+  [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md).
+  Add no second caller to that list, and make no second atespace, until the
+  router limits a caller to its atespace.
 
 A trial of 2026-12-22 showed this route. The router admitted the ID of
 agent-runtime and refused another ServiceAccount and `kubectl ate proxy actor`.
@@ -190,7 +198,9 @@ No agent client runs a command in a marked agent sandbox or opens its terminal.
 The sessions on one host share one agent client. So without this rule, each
 session can read the sign-in. The rule refines
 [The route for commands and the terminal](#the-route-for-commands-and-the-terminal):
-the holder of a marked agent sandbox gets a refusal too.
+the holder of a marked agent sandbox gets a refusal too. The record
+[One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md)
+gives the one right to that terminal.
 
 A marked agent sandbox needs the adapter for Substrate, because only that
 adapter keeps records through a restart. So without it the service refuses the
@@ -248,10 +258,11 @@ The rules are in
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
 
-Until a person can open the terminal of a marked agent sandbox through the
-service, nothing in it counts as work. So it ends 24 hours after its start. This
-refines the first end rule of that record, which counts a command and a model
-call of its lane as work.
+The service does not see a model call yet. So it counts a command and an opening of
+a terminal as work. An opening counts from its start, also when the terminal then
+does not open. Typing in a terminal does not count. No agent client runs a command
+in a marked agent sandbox, so there only an opening of its terminal is work.
+This refines the first end rule of that record, which also counts a model call.
 
 A worker identity ends at most 24 hours after the service asks for it. The record
 [A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)

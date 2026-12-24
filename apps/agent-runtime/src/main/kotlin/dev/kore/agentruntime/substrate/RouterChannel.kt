@@ -18,7 +18,6 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
@@ -64,7 +63,8 @@ class RouterChannel(
     private val settings: AgentRuntimeSettings.Substrate,
 ) : ActorChannel {
     private val json = JsonMapper.builder().build()
-    private val sessions = AtomicInteger()
+    private var sessions = 0
+    private var agentSessions = 0
 
     private val usual = Limit(settings.timeoutSeconds, "agent-runtime.substrate.timeout-seconds")
     private val installing =
@@ -107,7 +107,14 @@ class RouterChannel(
         }
     }
 
-    override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+    override fun terminal(
+        actor: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean,
+    ): SandboxTerminal {
         if (!TERMINAL_NAME.matches(name)) {
             throw SandboxActionUnavailable(
                 "blocked: the terminal name is not valid. Send 1 to 63 letters, digits, - and _, " +
@@ -125,16 +132,28 @@ class RouterChannel(
             "Sec-WebSocket-Version: 13",
             "Sec-WebSocket-Key: $key",
         )
-        if (sessions.incrementAndGet() > settings.terminalSessions) {
-            sessions.decrementAndGet()
-            throw TerminalsFull(settings.terminalSessions)
-        }
+        take(person)
         return try {
-            openTerminal(actor, name, key, rows, cols, headers)
+            openTerminal(actor, name, key, rows, cols, headers) { free(person) }
         } catch (failure: Throwable) {
-            sessions.decrementAndGet()
+            free(person)
             throw failure
         }
+    }
+
+    @Synchronized
+    private fun take(person: Boolean) {
+        val ofAgents = settings.terminalSessions - 1
+        val full = sessions >= settings.terminalSessions || (!person && agentSessions >= ofAgents)
+        if (full) throw TerminalsFull(if (person) settings.terminalSessions else ofAgents, person)
+        sessions++
+        if (!person) agentSessions++
+    }
+
+    @Synchronized
+    private fun free(person: Boolean) {
+        sessions--
+        if (!person) agentSessions--
     }
 
     private fun openTerminal(
@@ -144,6 +163,7 @@ class RouterChannel(
         rows: Int,
         cols: Int,
         headers: List<String>,
+        free: () -> Unit,
     ): SandboxTerminal {
         return reach(actor, command = false) { socket ->
             try {
@@ -161,7 +181,7 @@ class RouterChannel(
                 }
                 socket.soTimeout = (settings.terminalIdleSeconds * 1000).toInt()
                 socket.keepAlive = true
-                RoutedTerminal(accept, answer.rest, socket) { sessions.decrementAndGet() }
+                RoutedTerminal(accept, answer.rest, socket, free)
             } catch (failure: Exception) {
                 socket.close()
                 throw failure
