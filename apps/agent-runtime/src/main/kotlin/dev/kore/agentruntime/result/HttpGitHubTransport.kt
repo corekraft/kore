@@ -83,9 +83,9 @@ class HttpGitHubTransport(
             )
         }
         return GitHubUnreachable(
-            "The service cannot connect to ${target()}. Ask the owner of agent-runtime to check that egressAllow in " +
-                "apps/agent-runtime/charts/workload/values.yaml allows this host and port, for the GitHub IPv4 " +
-                "ranges $RANGES and no other range. Then send the call again.",
+            "The service cannot connect to ${target()}. Ask the owner of agent-runtime to check two things: that " +
+                "egressAllow in apps/agent-runtime/charts/workload/values.yaml allows the port for the GitHub IPv4 " +
+                "ranges $RANGES and no other range, and that the address is in one of them. Then send the call again.",
             failure,
         )
     }
@@ -100,7 +100,7 @@ class HttpGitHubTransport(
 
     private fun target(): String {
         val port = if (origin.port < 0) TLS_PORT else origin.port
-        return "${origin.host} port $port at ${address()}"
+        return "${origin.host} port $port at ${address() ?: "an unknown address"}"
     }
 
     private fun address(): String? =

@@ -19,7 +19,7 @@ class GitHubHosts(
             return of(list.readText().lines().filter(String::isNotBlank))
         }
 
-        fun of(names: List<String>): GitHubHosts {
+        internal fun of(names: List<String>): GitHubHosts {
             fun origin(first: String) =
                 URI.create(
                     "https://" +
