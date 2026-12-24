@@ -78,9 +78,19 @@ class SandboxMarked(val id: String, noArchive: Boolean = false) : RuntimeExcepti
     },
 )
 
-class TerminalsFull(val limit: Int) : RuntimeException(
-    "blocked: this service has $limit terminals open, for all callers. Send the call again after a terminal " +
-        "of the service closes, or ask the owner of agent-runtime to raise agent-runtime.substrate.terminal-sessions.",
+private const val TERMINAL_SESSIONS = "agent-runtime.substrate.terminal-sessions"
+
+private const val AFTER_A_CLOSE = "Send the call again after a terminal of the service closes, or ask the owner of " +
+    "agent-runtime to raise $TERMINAL_SESSIONS."
+
+class TerminalsFull(val limit: Int, person: Boolean = false) : RuntimeException(
+    when {
+        person -> "blocked: this service has $limit terminals open, for all callers. $AFTER_A_CLOSE"
+        limit > 0 -> "blocked: no terminal slot is free for agent clients. The number of terminal slots for agent " +
+            "clients is $limit. $AFTER_A_CLOSE"
+        else -> "blocked: $TERMINAL_SESSIONS leaves agent clients no terminal slot, so a new call cannot succeed. " +
+            "Ask the owner of agent-runtime to raise it."
+    },
 )
 
 class SandboxNotHeld(val id: String, state: SandboxState) : RuntimeException(

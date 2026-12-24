@@ -146,7 +146,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun terminalsFull(error: TerminalsFull): ResponseEntity<ApiError> =
-        refuse(HttpStatus.TOO_MANY_REQUESTS, "TERMINALS_FULL", error, mapOf("limit" to error.limit), retry = true)
+        refuse(HttpStatus.TOO_MANY_REQUESTS, "TERMINALS_FULL", error, mapOf("limit" to error.limit), error.limit > 0)
 
     @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =

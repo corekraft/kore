@@ -145,7 +145,7 @@ class RouterChannel(
     private fun take(person: Boolean) {
         val ofAgents = settings.terminalSessions - 1
         val full = sessions >= settings.terminalSessions || (!person && agentSessions >= ofAgents)
-        if (full) throw TerminalsFull(if (person) settings.terminalSessions else ofAgents)
+        if (full) throw TerminalsFull(if (person) settings.terminalSessions else ofAgents, person)
         sessions++
         if (!person) agentSessions++
     }

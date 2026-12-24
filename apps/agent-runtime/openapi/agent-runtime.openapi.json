@@ -327,7 +327,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
-            "description": "TERMINALS_FULL: the service holds as many open terminals as it allows, for all callers. Send the call again after one of them closes.",
+            "description": "TERMINALS_FULL: no terminal slot is free for the caller. The number of terminal slots for agent clients is the terminal limit of the service minus one. Send the call again after a terminal of the service closes. The field retry is false when the limit leaves agent clients no slot: then a new call cannot succeed.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
