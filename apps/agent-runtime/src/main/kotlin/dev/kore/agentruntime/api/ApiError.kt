@@ -27,10 +27,7 @@ data class ApiError(val code: String, val message: String?, val retry: Boolean, 
 
 data class WaitingSandbox(val waitReason: String, val step: String = "waiting")
 
-class CallerUnknown : RuntimeException(
-    "The service cannot tell who calls, because no caller check is set. " +
-        "Ask the owner of agent-runtime to add the caller check before you call this API.",
-)
+class CallerUnknown(message: String, val retry: Boolean = false) : RuntimeException(message)
 
 class FieldInvalid(val field: String, message: String) : RuntimeException(message)
 
@@ -156,7 +153,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun callerUnknown(error: CallerUnknown): ResponseEntity<ApiError> =
-        refuse(HttpStatus.UNAUTHORIZED, "CALLER_UNKNOWN", error, emptyMap())
+        refuse(HttpStatus.UNAUTHORIZED, "CALLER_UNKNOWN", error, emptyMap(), retry = error.retry)
 
     @ExceptionHandler
     fun identityRefused(error: IdentityRefused): ResponseEntity<ApiError> =

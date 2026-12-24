@@ -1447,6 +1447,11 @@
       "home": "secrets",
       "why": "Records the age key of kore-agent-runner as an exception to secrets living only in the store, which only the secrets domain decides.",
     },
+  "0356":
+    {
+      "home": "agent-runtime",
+      "why": "Sets who the caller of the agent-runtime API is, which only the agent runtime decides.",
+    },
   "0358":
     {
       "home": "agent-runtime",
@@ -1476,6 +1481,11 @@
     {
       "home": "host-node",
       "why": "Sets the memory and vCPU sizes of the kore-epyc VMs, which the host owns.",
+    },
+  "0373":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the hosts that an agent sandbox may reach, a policy that only the agent runtime service writes.",
     },
   "0375":
     {
