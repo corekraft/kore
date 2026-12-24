@@ -181,6 +181,18 @@ describe("postReview puts the review-run line after the verdict, so a later run 
     expect(post).not.toHaveBeenCalled();
     expect(done.posted).toBe(false);
   });
+
+  it("posts nothing when a post with no run line finds the same verdict on the head with its line, so a review post cannot repeat a review run", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    const done = await postReview(
+      request(),
+      view([comment(`${BODY}\n${LINE}`)]),
+      post,
+    );
+    expect(post).not.toHaveBeenCalled();
+    expect(done.posted).toBe(false);
+  });
 });
 
 describe("postReview does not post the same verdict twice on a head", () => {

@@ -1,6 +1,7 @@
 import type { PrComment, PrView } from "./checks.js";
 import { formatSender, withoutSender, type Sender } from "../sender/index.js";
 import { isListedReviewer } from "./reviewers.js";
+import { withoutReviewRunLine } from "./review-run-line.js";
 import {
   reviewBody,
   VERDICT_HEAD_LENGTH,
@@ -46,8 +47,10 @@ export async function postReview(
   const counts = (account: PrComment): boolean =>
     request.reviewers === undefined ||
     isListedReviewer(account, request.reviewers);
+  const comparable = (text: string): string =>
+    request.runLine === undefined ? withoutReviewRunLine(text) : text.trim();
   const already = view.comments.some(
-    (c) => counts(c) && withoutSender(c.body).trim() === verdict,
+    (c) => counts(c) && comparable(withoutSender(c.body)) === verdict,
   );
   if (request.dryRun || already) {
     return { ...summary, posted: false };

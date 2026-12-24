@@ -21,3 +21,7 @@ export function reviewRunLineOf(text: string): ReviewRunLine | undefined {
     ? undefined
     : { branch: found[1] ?? "", head: found[2] ?? "", bundle: found[3] ?? "" };
 }
+
+export function withoutReviewRunLine(text: string): string {
+  return text.replace(/^review-run: .*\n?/gm, "").trim();
+}

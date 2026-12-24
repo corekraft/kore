@@ -265,3 +265,21 @@ describe("harness review post wires the GitHub port into the command", () => {
     expect(ghReviewIo).toHaveBeenCalledWith(f.context);
   });
 });
+
+describe("harness review run's help says what a posted verdict carries and when a re-review reads the whole difference", () => {
+  it("names the review-run line, and the three cases that give a full review", () => {
+    const help = JSON.stringify(reviewCommands["run"]?.help);
+
+    expect(help).toContain("review-run line");
+    expect(help).toContain("the earlier verdict has no review-run line");
+    expect(help).toContain("names another head");
+    expect(help).toContain("bundle is not the harness of the merge base");
+    expect(help).not.toContain("the verdict format is unchanged");
+  });
+
+  it("says in its effects that the same verdict posts again when the review-run line differs", () => {
+    const effects = JSON.stringify(reviewCommands["run"]?.help.effects);
+
+    expect(effects).toContain("posts again when the review-run line differs");
+  });
+});
