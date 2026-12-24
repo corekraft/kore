@@ -48,9 +48,8 @@ class Watcher:
             cause = f"The list cannot be read: {failure}. Check the command of --list."
             return [cause, *failed]
         for notice in listed["notices"]:
-            told = [notice["sandboxId"], notice["message"]]
-            if told not in state["written"]:
-                written = lambda: state["written"].append(told)
+            if notice["id"] not in state["written"]:
+                written = lambda: state["written"].append(notice["id"])
                 failed += self._write(state, now, notice["sandboxId"], notice["message"], written)
         state["list"] = listed
         self._save(state)
@@ -103,7 +102,8 @@ class Watcher:
             listed = json.loads(text)
             return {
                 "notices": [
-                    {"sandboxId": str(one["sandboxId"]), "message": str(one["message"])} for one in listed["notices"]
+                    {"id": str(one["id"]), "sandboxId": str(one["sandboxId"]), "message": str(one["message"])}
+                    for one in listed["notices"]
                 ],
             }
         except (ValueError, KeyError, TypeError, AttributeError) as failure:
