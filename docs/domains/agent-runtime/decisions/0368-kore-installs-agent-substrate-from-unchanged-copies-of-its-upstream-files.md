@@ -234,8 +234,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
        Then write a request that names each agent sandbox and what is in it. A
        delete ends the sign-in, and it can lose work that nobody pushed. Delete a
-       sandbox with a sign-in or with work only after the yes of the owner.
-       owner-main gets that yes. The person signs in again after the change.
+       sandbox with a sign-in or with work only after the yes of the owner. The
+       one whom
+       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+       names for destruction of data gets that yes. The person signs in again
+       after the change.
 
        Delete each agent sandbox of `<environment>`. The `agent-runtime` service
        of `<environment>` shows each caller only the sandboxes that the caller
@@ -273,12 +276,18 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        that account and with open writes.
 
        You see: a new start of a sandbox answers 404 with the code `STARTS_OFF`.
-       Each list is empty, and the yes of owner-main is on the pull request with
-       its full head. If a list is not empty, do not merge, and ask owner-main.
+       Each list is empty. The yes of the one whom
+       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+       names for destruction of data is on the pull request with its full head.
+       If a list is not empty, do not merge. Stop and ask the one whom
+       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+       names for destruction of data.
 
     2. Read the two lists of step 1 again, directly before this command. This
        command opens the writes, and the merge does not. If a list is not empty,
-       stop and ask owner-main. Run
+       stop. Ask the one whom
+       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+       names for destruction of data. If each list is empty, run
        `kore platform up --environment <environment>`. The setup Job makes the
        template. It looks for actors immediately before, and it stops while an
        actor is in the atespace.

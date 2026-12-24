@@ -69,8 +69,10 @@ who writes the template or who can use the atespace.
   [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
   gives the steps. Its conditions are:
   - No actor is in the atespace, checked immediately before.
-  - One pull request names the account and the image together, with the yes of
-    owner-main on its exact head.
+  - One pull request names the account and the image together. It has, on its
+    exact head, the yes of the one whom
+    [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+    names for destruction of data.
   - The golden digest of the new template is in the record and verified.
   - The next pull request takes the account out on the same day, also when the
     Job failed.
