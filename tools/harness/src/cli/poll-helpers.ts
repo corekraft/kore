@@ -8,7 +8,7 @@ import {
   type Ledger,
   type PollBudget,
 } from "../ledger/index.js";
-import type { AuthorTrust } from "../marker-author/index.js";
+import { markerAuthorsOn, type AuthorTrust } from "../marker-author/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
 type TrustRead =
@@ -39,6 +39,14 @@ export async function markerTrustOf(
     };
   }
   return { value: { owner: config.ownerLogin } };
+}
+
+export async function markerTrustFor(
+  context: CommandContext,
+): Promise<TrustRead> {
+  const { deps } = context;
+  const on = await markerAuthorsOn(deps.fs, await deps.root());
+  return markerTrustOf(context, on);
 }
 
 export async function ownerLogin(

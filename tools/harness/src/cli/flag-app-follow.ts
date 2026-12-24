@@ -1,5 +1,4 @@
 import {
-  rolloutGhOf,
   stageClockGhOf,
   type ReturnNotice,
   type SeriesInput,
@@ -14,6 +13,7 @@ import {
 } from "./flag-app-follow-options.js";
 import {
   actionLineOf,
+  returnGhFor,
   returnRunnerOf,
   type FollowAction,
 } from "./flag-app-follow-return.js";
@@ -97,12 +97,16 @@ async function followAll(
   states: FlagState[],
 ): Promise<number> {
   const { deps } = context;
+  const returnGh = await returnGhFor(context, REPO);
+  if ("error" in returnGh) {
+    return fail(context, returnGh.error);
+  }
   const followDeps: FollowDeps = {
     app: options.app,
     rolloutTicket: options.rolloutTicket,
     now: deps.clock.now().toISOString(),
     runReturn: returnRunnerOf(context),
-    returnGh: guardedReturnGh(rolloutGhOf(deps.runner, REPO)),
+    returnGh: guardedReturnGh(returnGh.value),
     ticketGh: guardedTicketGh(stageClockGhOf(deps.runner, REPO)),
   };
   let code = 0;

@@ -4,6 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { fakeContext } from "./command-support.js";
 import { runNotices } from "./flag-app-notices.js";
+import { markerTrustFor } from "./poll-helpers.js";
+
+vi.mock("./poll-helpers.js", () => ({
+  markerTrustFor: vi.fn(async () => ({ value: undefined })),
+}));
 
 type Stored = { url: string; body: string };
 type Notice = {
@@ -89,8 +94,46 @@ function lineOf(notice: Notice, mirror: string, url?: string) {
   return `${JSON.stringify(url === undefined ? fields : { ...fields, url })}\n`;
 }
 
+function trustedGh(stored: Stored[], pages: unknown[]) {
+  return vi.fn<Runner["run"]>(async (_command, args, options) => {
+    if (args[0] === "api") {
+      return ok(JSON.stringify(pages));
+    }
+    const url = `${ISSUE}#issuecomment-${stored.length + 1}`;
+    stored.push({ url, body: options?.input ?? "" });
+    return ok(`${url}\n`);
+  });
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("harness flag app notices with marker-known-authors on", () => {
+  it("comments a notice whose marker only an account outside the trusted set wrote", async () => {
+    vi.mocked(markerTrustFor).mockResolvedValueOnce({
+      value: { owner: "owner" },
+    });
+    answer(FIRST);
+    const { found, exit } = drive(OPTIONS, ENV, []);
+    found.deps.runner = {
+      run: trustedGh(
+        [],
+        [
+          [
+            {
+              body: "return-notice: cart 2 12",
+              created_at: "t",
+              html_url: ISSUE,
+              user: { login: "stranger", type: "User" },
+            },
+          ],
+        ],
+      ),
+    };
+    expect(await exit()).toBe(0);
+    expect(found.out()).toContain('"mirror":"commented"');
+  });
 });
 
 describe("harness flag app notices mirrors each open notice", () => {

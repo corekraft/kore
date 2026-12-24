@@ -5,6 +5,7 @@ import {
   type ReturnNotice,
 } from "../flag/index.js";
 import { flagAppClient } from "./flag-app-client.js";
+import { rolloutGhFor } from "./rollout-gh-reads.js";
 import {
   connectionOf,
   FAILED,
@@ -61,7 +62,11 @@ async function mirrorAll(
   ticket: number,
   notices: ReturnNotice[],
 ): Promise<number> {
-  const gh = markedGh(rolloutGhOf(context.deps.runner, REPO));
+  const found = await rolloutGhFor(context, REPO);
+  if ("error" in found) {
+    return fail(context, found.error);
+  }
+  const gh = markedGh(found.value);
   for (const notice of notices) {
     const head = {
       flag: notice.flag,

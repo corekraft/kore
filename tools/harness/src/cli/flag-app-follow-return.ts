@@ -3,6 +3,11 @@ import type { CommandContext } from "../runtime/index.js";
 import { FAILED, sendCall } from "./flag-app-support.js";
 import { returnCallOf } from "./flag-app-stage.js";
 import { recordStageEvent } from "./flag-app-stage-event.js";
+import { rolloutGhFor } from "./rollout-gh-reads.js";
+
+export function returnGhFor(context: CommandContext, repo: string) {
+  return rolloutGhFor(context, repo);
+}
 
 export type FollowAction =
   | { kind: "return"; flag: string; stage: number; outcome: ReturnCallOutcome }

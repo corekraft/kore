@@ -3,9 +3,13 @@ import type { Runner } from "../runtime/index.js";
 import { fakeContext, NOW } from "./command-support.js";
 import { runFollow } from "./flag-app-follow.js";
 import { recordStageEvent } from "./flag-app-stage-event.js";
+import { markerTrustFor } from "./poll-helpers.js";
 
 vi.mock("./flag-app-stage-event.js", () => ({
   recordStageEvent: vi.fn(async () => 0),
+}));
+vi.mock("./poll-helpers.js", () => ({
+  markerTrustFor: vi.fn(async () => ({ value: undefined })),
 }));
 
 type Answers = Record<string, [number, unknown]>;
@@ -153,6 +157,42 @@ describe("harness flag app follow returns a flag on its open notice", () => {
         overdue: false,
       }) + returnedOf("search", 3),
     );
+  });
+});
+
+describe("harness flag app follow with marker-known-authors on", () => {
+  it("posts the would return line when its marker only an account outside the trusted set wrote", async () => {
+    vi.mocked(markerTrustFor).mockResolvedValueOnce({
+      value: { owner: "owner" },
+    });
+    service({
+      [NOTICES]: [200, { app: "checkout", notices: [CART] }],
+      "GET /apps/checkout/flags/cart": [200, flagBody(2)],
+      [CART_RETURN]: [200, { app: "checkout", flag: "cart", stage: 1 }],
+    });
+    const { gh, exit } = drive([{ flag: "cart", stage: 2, result: "failed" }]);
+    gh.mockImplementation(async (_command, args) =>
+      args[0] === "api"
+        ? {
+            code: 0,
+            stdout: JSON.stringify([
+              [
+                {
+                  body: "would-return: checkout cart 2",
+                  created_at: "t",
+                  html_url: ISSUE,
+                  user: { login: "stranger", type: "User" },
+                },
+              ],
+            ]),
+            stderr: "",
+          }
+        : { code: 0, stdout: `${ISSUE}#issuecomment-1\n`, stderr: "" },
+    );
+    expect(await exit()).toBe(0);
+    expect(
+      gh.mock.calls.filter(([, args]) => args[1] === "comment"),
+    ).toHaveLength(1);
   });
 });
 

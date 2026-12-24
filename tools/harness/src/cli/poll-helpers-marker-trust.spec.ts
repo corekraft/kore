@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseHarnessConfig } from "../flow/index.js";
+import { markerAuthorsOn } from "../marker-author/index.js";
 import { contextWith } from "./command-support.js";
-import { markerTrustOf } from "./poll-helpers.js";
+import { markerTrustFor, markerTrustOf } from "./poll-helpers.js";
 
 vi.mock("../flow/index.js", () => ({
   HARNESS_CONFIG: ".claude/harness.json",
   parseHarnessConfig: vi.fn(),
 }));
 vi.mock("../ledger/index.js", () => ({}));
+vi.mock("../marker-author/index.js", () => ({ markerAuthorsOn: vi.fn() }));
 
 type Parsed = ReturnType<typeof parseHarnessConfig>;
 const parsed = (value: object): Parsed => value as unknown as Parsed;
@@ -70,5 +72,24 @@ describe("markerTrustOf", () => {
       true,
     );
     expect(read).toEqual({ error: "bad json" });
+  });
+});
+
+describe("markerTrustFor", () => {
+  it("gives no trust and reads no config while the local overlay's flag is off", async () => {
+    vi.mocked(markerAuthorsOn).mockResolvedValue(false);
+    const ctx = context({ "/repo/.claude/harness.json": "{}" });
+    expect(await markerTrustFor(ctx)).toEqual({ value: undefined });
+    expect(parseHarnessConfig).not.toHaveBeenCalled();
+  });
+
+  it("trusts the configured ownerLogin when the local overlay's flag is on", async () => {
+    vi.mocked(markerAuthorsOn).mockResolvedValue(true);
+    vi.mocked(parseHarnessConfig).mockReturnValue(
+      parsed({ ownerLogin: "junners" }),
+    );
+    const ctx = context({ "/repo/.claude/harness.json": "{}" });
+    expect(await markerTrustFor(ctx)).toEqual({ value: { owner: "junners" } });
+    expect(markerAuthorsOn).toHaveBeenCalledWith(ctx.deps.fs, "/repo");
   });
 });
