@@ -344,7 +344,10 @@ class SandboxService(
     }
 
     fun openTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
-        val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_TERMINALS) } }
+        val actions = locked(sandboxLocks, id) {
+            refuseFaulted(id)
+            acting(id) { SandboxActionUnavailable(NO_TERMINALS) }
+        }
         val terminal = actions.terminal(id, name, key, rows, cols)
         runCatching { touch(id) }.onFailure { terminal.close() }.getOrThrow()
         return terminal
