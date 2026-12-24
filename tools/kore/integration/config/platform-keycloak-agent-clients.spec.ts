@@ -106,7 +106,7 @@ test("each Client orphans on delete and is never pruned by a sync", async () => 
   }
 });
 
-test("each Client sets standard token exchange on through the typed field, and takes the client credentials grant only", async () => {
+test("each Client without an audience sets standard token exchange on through the typed field, and takes the client credentials grant only", async () => {
   for (const document of await twoClientDocuments()) {
     assert.deepEqual(
       {
@@ -223,6 +223,19 @@ test("gives a client without the audience no mapper", async () => {
   assert.deepEqual(documentsOf(rendered, "HardcodedClaimProtocolMapper"), []);
 });
 
+test("each mapper of an agent client with the audience orphans on delete and is never pruned by a sync", async () => {
+  const rendered = await renderWith(withAudience);
+  for (const kind of ["AudienceProtocolMapper", "HardcodedClaimProtocolMapper"]) {
+    const [mapper] = documentsOf(rendered, kind);
+    assert.equal(
+      fieldOf(mapper!, "deletionPolicy"),
+      "Orphan",
+      `the ${kind} must orphan on delete`,
+    );
+    assert.match(mapper!, /argocd\.argoproj\.io\/sync-options: Prune=false/);
+  }
+});
+
 test("fails the render for a client with the audience and no suborg, and names the client", async () => {
   await assert.rejects(
     renderWith({
@@ -251,4 +264,24 @@ test("fails the render for an audience other than agent-runtime, and names the a
     }),
     /The agent client "agent-nonprod-billing" names the audience "account", which the chart does not map/,
   );
+});
+
+test("an agent client with the audience has token exchange off", async () => {
+  const [client] = clientDocuments(await renderWith(withAudience));
+  assert.equal(fieldOf(client!, "standardTokenExchangeEnabled"), "false");
+});
+
+test("a disabled agent client renders enabled false", async () => {
+  const [client] = clientDocuments(
+    await renderWith({
+      enabled: true,
+      clients: [{ ...twoRoles.clients[0], disabled: true }],
+    }),
+  );
+  assert.equal(fieldOf(client!, "enabled"), "false");
+});
+
+test("a client without disabled renders enabled true", async () => {
+  const [client] = await twoClientDocuments();
+  assert.equal(fieldOf(client!, "enabled"), "true");
 });
