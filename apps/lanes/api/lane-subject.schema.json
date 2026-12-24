@@ -50,7 +50,7 @@
         "title": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 120 },
         "link": {
           "type": "string",
-          "maxLength": 200,
+          "maxLength": 80,
           "pattern": "^https://github\\.com/corekraft/[A-Za-z0-9._-]+/(issues|pull)/[0-9]+$"
         },
         "station": {
