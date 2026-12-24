@@ -139,6 +139,8 @@ describe("the integration path filter", () => {
     ["tools/harness/src/session/panes-window-check.ts", BOTH],
     ["tools/harness/osv-scanner.toml", BOTH],
     ["tools/image-secret-scan/rules.yaml", BOTH],
+    ["tools/harness/src/evidence/scan.ts", BOTH],
+    [".mise.toml", { kore: true, harness: false }],
     [
       "infra/environments/nonprod/services/undercurrent.release.json",
       { kore: true, harness: false },
