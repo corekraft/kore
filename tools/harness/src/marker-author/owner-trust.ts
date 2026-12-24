@@ -24,7 +24,7 @@ export async function ownerTrustOf(
   if ("error" in config) {
     return { error: config.error };
   }
-  if (config.ownerLogin === undefined) {
+  if (!config.ownerLogin) {
     return {
       error: `The marker-known-authors flag is on, but ${HARNESS_CONFIG} names no ownerLogin, so no owner login can be trusted. Set ownerLogin there, then rerun.`,
     };
