@@ -13,8 +13,11 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import java.io.IOException
+import java.nio.file.DirectoryIteratorException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -22,6 +25,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
@@ -180,6 +184,46 @@ class SubstrateWiringTest {
         assertTrue("sbx-marked" in alarm && "sbx-bad" in alarm, alarm)
         assertFalse("sbx-plain" in alarm, alarm)
         assertTrue("agent-runtime.substrate is off" in alarm, alarm)
+        val next = "Turn the flag on again. If you cannot, stop and ask agent-runtime. " +
+            "End their sessions in the account settings."
+        assertTrue(alarm.endsWith(next), alarm)
+    }
+
+    @Test
+    fun `a listing that fails in an unchecked way raises an alarm with no text of the failure`(
+        output: CapturedOutput,
+    ) {
+        alarmLeftRecords("$directory") { throw DirectoryIteratorException(IOException("a line of the disk")) }
+
+        val alarm = output.out.lines().single { "ALARM" in it }
+        assertTrue("cannot read the records" in alarm && "DirectoryIteratorException" in alarm, alarm)
+        assertTrue("stop and ask agent-runtime" in alarm, alarm)
+        assertFalse("a line of the disk" in output.out, output.out)
+    }
+
+    @Test
+    fun `with no records setting, nothing is read and no alarm is raised`(output: CapturedOutput) {
+        alarmLeftRecords("") { error("the records were read") }
+
+        assertEquals(emptyList<String>(), output.out.lines().filter { "ALARM" in it })
+    }
+
+    @Test
+    fun `with the flag off, a records directory that cannot be read raises an alarm and the service starts`(
+        output: CapturedOutput,
+    ) {
+        val closed = Files.createDirectory(directory.resolve("closed"))
+        Files.setPosixFilePermissions(closed, emptySet())
+        try {
+            assumeFalse(Files.isReadable(closed), "root reads a closed directory")
+
+            started(settings = listOf("--agent-runtime.substrate.records=$closed")).use { }
+
+            val alarm = output.out.lines().single { "ALARM" in it }
+            assertTrue("cannot read the records" in alarm, alarm)
+        } finally {
+            Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("rwx------"))
+        }
     }
 
     @Test

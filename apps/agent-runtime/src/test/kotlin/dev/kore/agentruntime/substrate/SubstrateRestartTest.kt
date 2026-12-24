@@ -35,6 +35,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -478,7 +479,10 @@ class SubstrateRestartTest {
 
         val alarm = output.out.lines().single { "ALARM" in it && "no record names it" in it }
         assertTrue("sandbox-left" in alarm, alarm)
-        assertTrue("end that session in the account settings" in alarm, alarm)
+        val next = "If someone signed in there, end that session in the account settings. " +
+            "Then stop and ask agent-runtime."
+        assertTrue(alarm.endsWith(next), alarm)
+        assertFalse("kubectl-ate" in alarm, alarm)
         assertTrue("sandbox-left" in ate.actors, ate.actors.toString())
     }
 
