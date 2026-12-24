@@ -620,7 +620,7 @@
             }
           },
           "400": {
-            "description": "The body is not a valid worker identity request. A list has more than 20 names, a name does not match the name pattern, or expiresAt is more than 24 hours ahead.",
+            "description": "The body is not a valid worker identity request. A list has more than 20 names, a name does not match the name pattern, expiresAt is more than 24 hours ahead, or sandboxId is blank or has a control character (code INVALID_SANDBOX_ID).",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -883,7 +883,7 @@
           "expiresAt"
         ],
         "properties": {
-          "sandboxId": { "type": "string" },
+          "sandboxId": { "type": "string", "description": "At least one visible character and no control character." },
           "suborg": { "type": "string" },
           "product": { "type": "string" },
           "lane": { "type": "string" },
