@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
+import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.web.filter.OncePerRequestFilter
 
 private const val CAUSE = "dev.kore.agentruntime.api.refusalCause"
@@ -22,16 +23,17 @@ class PersonRefusalAudit(private val callers: CallerResolver) : OncePerRequestFi
         response: HttpServletResponse,
         filterChain: FilterChain,
     ) {
-        val person = runCatching { callers.isFromPersonClient(request) }
-            .onFailure {
-                log.warn(
-                    "The check of who calls failed: {}. The call goes on, and a refusal of it has no audit line. " +
-                        "Check that the service reaches agent-runtime.caller-tokens.jwk-set-uri. If it does, " +
-                        "report this error type to the owner of agent-runtime.",
-                    it.javaClass.simpleName,
-                )
-            }
-            .getOrDefault(false)
+        val person = try {
+            callers.isFromPersonClient(request)
+        } catch (unreadable: JwtException) {
+            log.warn(
+                "The check of who calls failed: {}. The call goes on, and a refusal of it has no audit line. " +
+                    "Check that the service reaches agent-runtime.caller-tokens.jwk-set-uri, which serves the key " +
+                    "set of the realm.",
+                unreadable.javaClass.simpleName,
+            )
+            false
+        }
         runCatching { filterChain.doFilter(request, response) }
             .onFailure { if (person) record(request, HttpServletResponse.SC_INTERNAL_SERVER_ERROR) }
             .getOrThrow()
