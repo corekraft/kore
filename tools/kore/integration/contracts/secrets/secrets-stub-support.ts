@@ -52,6 +52,18 @@ export function createSecretsStub(
     store,
     verifier,
     lines,
-    dependencies: { verifier, store, log },
+    dependencies: {
+      verifier,
+      store,
+      log,
+      flagOn: () => true,
+      firstValue: {
+        read: async () => ({
+          restoreDrillPassed: true,
+          snapshotJobRan: true,
+          offBoxCopiesConfirmed: true,
+        }),
+      },
+    },
   };
 }
