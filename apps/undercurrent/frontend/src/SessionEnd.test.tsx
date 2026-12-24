@@ -104,12 +104,12 @@ test('a screen that said the session ended stays so, and asks nothing more', asy
 
 test('an idle plain board sends nothing that could keep its session alive for 30 minutes', async () => {
   const screen = await openScreen(PLAIN_BOARD);
-  const asked = screen.asked();
+  const sent = screen.sent();
   screen.whoamiAnswers(sentToSignIn);
 
   await passTime(30 * MINUTE);
 
-  expect(screen.asked()).toBe(asked);
+  expect(screen.sent()).toBe(sent);
   expect(board()).not.toBeNull();
 });
 

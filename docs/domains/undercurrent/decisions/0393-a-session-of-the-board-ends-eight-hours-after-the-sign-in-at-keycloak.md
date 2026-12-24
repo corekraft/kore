@@ -7,7 +7,7 @@ last-verified: 2026-12-23
 
 # ADR 0393: A session of the board ends eight hours after the sign-in at Keycloak
 
-Source: [`infra/plans/24-undercurrent-cockpit.md`](../../../../infra/plans/24-undercurrent-cockpit.md)
+Source: [Undercurrent Cockpit Plan](../../../../infra/plans/24-undercurrent-cockpit.md)
 
 Refines: [The golden-path BFF keeps its session and tokens on the server](../../golden-path/decisions/0241-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md)
 
@@ -17,7 +17,7 @@ A session of the board had an idle time of 30 minutes and no upper limit. A
 screen that stays open kept its session alive. The app asks Keycloak for nothing
 after the sign-in, so a removed user kept the session. The app must fix both before
 a second person gets access
-([the ticket for sign-out and the end of a session](https://github.com/corekraft/kore/issues/8773)).
+([a user can sign out, and a session ends when its user is removed](https://github.com/corekraft/kore/issues/8773)).
 
 ## Decision
 
