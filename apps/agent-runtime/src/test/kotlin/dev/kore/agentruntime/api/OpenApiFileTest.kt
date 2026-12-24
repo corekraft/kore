@@ -131,12 +131,12 @@ class OpenApiFileTest {
             ),
             answers.keys,
         )
-        assertEquals(listOf("200", "400", "401", "502"), answers["get /api/v1/agent-sandboxes"])
-        assertEquals(listOf("200", "401", "404", "410", "502"), answers["get $one"])
-        assertEquals(listOf("200", "401", "404", "409", "410", "502"), answers["delete $one"])
+        assertEquals(listOf("200", "400", "401", "403", "502"), answers["get /api/v1/agent-sandboxes"])
+        assertEquals(listOf("200", "401", "403", "404", "410", "502"), answers["get $one"])
+        assertEquals(listOf("200", "401", "403", "404", "409", "410", "502"), answers["delete $one"])
         assertTrue("502" in answers.getValue("post /api/v1/agent-sandboxes"))
         listOf("suspend", "resume").forEach {
-            assertEquals(listOf("200", "401", "404", "409", "410", "422", "502"), answers["post $one/$it"])
+            assertEquals(listOf("200", "401", "403", "404", "409", "410", "422", "502"), answers["post $one/$it"])
         }
         assertEquals(
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
