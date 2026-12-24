@@ -5,16 +5,14 @@ import tools.jackson.databind.JsonNode
 private val forbiddenFragments =
     listOf("ghp_", "github_pat_", "-----BEGIN", "/home/", "/Users/", "~/")
 
-private val allowedAddress = Regex("""https://github\.com/corekraft/[\w./-]*""")
-private val pathStart = Regex("""(?<![\p{L}\p{Nd}])/[\w.-]""")
+internal fun containsRedaction(text: String): Boolean = forbiddenFragments.any { text.contains(it) }
 
-internal fun containsRedaction(text: String): Boolean =
-    forbiddenFragments.any { text.contains(it) } ||
-        pathStart.containsMatchIn(allowedAddress.replace(text, " "))
-
-fun findSecrets(node: JsonNode): List<String> {
+fun findSecrets(
+    node: JsonNode,
+    refused: (String) -> Boolean = ::containsRedaction,
+): List<String> {
     val found = mutableListOf<String>()
-    collectSecrets(node, "", found)
+    collectSecrets(node, "", found, refused)
     return found
 }
 
@@ -22,10 +20,11 @@ private fun collectSecrets(
     node: JsonNode,
     pointer: String,
     found: MutableList<String>,
+    refused: (String) -> Boolean,
 ) {
     when {
         node.isString -> {
-            if (containsRedaction(node.asString())) found += pointer
+            if (refused(node.asString())) found += pointer
         }
 
         node.isObject -> {
@@ -34,12 +33,15 @@ private fun collectSecrets(
                     property.value,
                     pointer + "/" + escapePointerToken(property.key),
                     found,
+                    refused,
                 )
             }
         }
 
         node.isArray -> {
-            node.forEachIndexed { index, child -> collectSecrets(child, "$pointer/$index", found) }
+            node.forEachIndexed { index, child ->
+                collectSecrets(child, "$pointer/$index", found, refused)
+            }
         }
     }
 }

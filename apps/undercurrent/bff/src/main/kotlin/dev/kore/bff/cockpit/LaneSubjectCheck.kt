@@ -131,7 +131,8 @@ private fun hidesText(text: String): Boolean =
         AT_SIGN in text ||
         leaksOwnerOrNamedToken(text) ||
         laneRunShape.containsMatchIn(text) ||
-        tailnetShape.containsMatchIn(text)
+        tailnetShape.containsMatchIn(text) ||
+        failsStricterCheck(text)
 
 private class SubjectWalk {
     val refusals = mutableListOf<SubjectRefusal>()

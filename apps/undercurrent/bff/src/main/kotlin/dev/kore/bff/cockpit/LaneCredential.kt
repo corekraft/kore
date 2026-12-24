@@ -65,18 +65,24 @@ interface LaneAppender {
 class LaneRoute(
     private val appender: LaneAppender,
     private val rate: (String) -> RateDecision,
+    private val textCheck: CockpitTextCheck = CockpitTextCheck({ emptySet() }),
 ) {
     fun admit(): RateDecision = rate(LANE_RATE_BUCKET)
 
     fun post(json: JsonNode): IngestResult {
         val errors = LaneRecordCheck.check(json)
-        val secrets = if (errors.isEmpty()) findSecrets(json) else emptyList()
+        val secrets = if (errors.isEmpty()) secretsOf(json) else emptyList()
         return when {
             errors.isNotEmpty() -> IngestResult.Invalid(errors)
             secrets.isNotEmpty() -> IngestResult.Redacted(secrets)
             else -> handOn(json)
         }
     }
+
+    private fun secretsOf(json: JsonNode): List<String> =
+        findSecrets(json).ifEmpty {
+            textCheck.refusals("lane ${json.get("name").stringValue()}", json)
+        }
 
     private fun handOn(json: JsonNode): IngestResult =
         when (val result = appender.append(LanePost(json))) {
@@ -106,7 +112,11 @@ class CockpitLaneConfiguration {
                 username = settings.username
                 password = settings.password()
             }
-        return LaneRoute(LaneRecordAppender(pool, states), RateLimit(pool)::admit)
+        return LaneRoute(
+            LaneRecordAppender(pool, states),
+            RateLimit(pool)::admit,
+            CockpitTextCheck(states::onNames),
+        )
     }
 }
 

@@ -40,13 +40,16 @@ sealed interface IngestResult {
     }
 }
 
-class IngestRoute(private val appender: RecordAppender) {
+class IngestRoute(
+    private val appender: RecordAppender,
+    private val textCheck: CockpitTextCheck = CockpitTextCheck({ emptySet() }),
+) {
     fun post(
         json: JsonNode,
         runAddresses: Boolean = false,
     ): IngestResult {
         val errors = SchemaCheck.check(json, runAddresses)
-        val secrets = findSecrets(json)
+        val secrets = findSecrets(json).ifEmpty { textCheck.refusals("snapshot", json) }
         return when {
             errors.isNotEmpty() -> IngestResult.Invalid(errors)
             secrets.isNotEmpty() -> IngestResult.Redacted(secrets)

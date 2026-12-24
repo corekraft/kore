@@ -84,7 +84,7 @@ class CockpitIngestConfiguration {
                 username = settings.username
                 password = settings.password()
             }
-        return IngestRoute(SnapshotRecordAppender(pool, states))
+        return IngestRoute(SnapshotRecordAppender(pool, states), CockpitTextCheck(states::onNames))
     }
 }
 

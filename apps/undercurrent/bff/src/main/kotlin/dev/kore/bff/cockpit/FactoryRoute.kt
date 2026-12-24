@@ -36,18 +36,22 @@ interface FactoryAppender {
 class FactoryRoute(
     private val appender: FactoryAppender,
     private val rate: (String) -> RateDecision,
+    private val textCheck: CockpitTextCheck = CockpitTextCheck({ emptySet() }),
 ) {
     fun admit(): RateDecision = rate(FACTORY_RATE_BUCKET)
 
     fun post(json: JsonNode): IngestResult {
         val errors = FactoryRecordCheck.check(json)
-        val secrets = if (errors.isEmpty()) findSecrets(json) else emptyList()
+        val secrets = if (errors.isEmpty()) secretsOf(json) else emptyList()
         return when {
             errors.isNotEmpty() -> IngestResult.Invalid(errors)
             secrets.isNotEmpty() -> IngestResult.Redacted(secrets)
             else -> handOn(json)
         }
     }
+
+    private fun secretsOf(json: JsonNode): List<String> =
+        findSecrets(json).ifEmpty { textCheck.refusals("factory record", json) }
 
     private fun handOn(json: JsonNode): IngestResult =
         when (val result = appender.append(FactoryPost(json))) {
@@ -77,7 +81,11 @@ class CockpitFactoryConfiguration {
                 username = settings.username
                 password = settings.password()
             }
-        return FactoryRoute(FactoryRecordAppender(pool, states), RateLimit(pool)::admit)
+        return FactoryRoute(
+            FactoryRecordAppender(pool, states),
+            RateLimit(pool)::admit,
+            CockpitTextCheck(states::onNames),
+        )
     }
 }
 
