@@ -101,6 +101,8 @@ sandbox.
   Until that list and the refusal of redirects are on main and in the installed
   image, no GitHub App key and no GitHub token is on kore-nonprod. See
   [feat(agent-runtime): the service calls only the listed GitHub hosts and follows no redirect](https://github.com/corekraft/kore/issues/8924).
+  The same condition holds for the entry of the key in
+  [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md#entry-of-the-key).
 - The token issuer gets no public route. The service reads its key set from
   Keycloak in the cluster, on port 8080.
 - Run `mise run github-ranges-compare` before each `platform up`. It fails when
@@ -124,8 +126,9 @@ sandbox.
   name this exception.
 - [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md)
   names it too.
-- The compare of the GitHub ranges by hand is a manual step until the scheduled
-  job runs.
+- The compare of the GitHub ranges by hand is a manual step until
+  [feat(agent-runtime): a scheduled job compares the GitHub ranges of kore-nonprod and reports a difference](https://github.com/corekraft/kore/issues/8893)
+  runs.
 - An update of agent-runtime on kore-nonprod is a short outage of its API, and
   it loses the count against the limits of the node.
 - A later record supersedes this one when all four exceptions end.
