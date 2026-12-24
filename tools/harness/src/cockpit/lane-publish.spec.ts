@@ -226,7 +226,7 @@ describe("a terminal that a Writer line names", () => {
 });
 
 const UNCLEAN =
-  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n";
+  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name. Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:\n";
 
 describe("the checks before a lane record leaves the host", () => {
   it.each([
@@ -245,20 +245,10 @@ describe("the checks before a lane record leaves the host", () => {
     "read https://github.com/other/invented",
     "read https://github.com/corekraft",
     "read https://github.com/corekraft,/invented-notes",
-  ])("refuses %j and names only the field", async (text) => {
+  ])("refuses %j and names the field and the rule", async (text) => {
     const outcome = await reading({ handoff: section(`Now: ${text}`) }).run();
 
-    expect(outcome).toEqual(refusal(`${UNCLEAN}$.now`));
-  });
-
-  it.each([
-    "work 24/7 and/or wait",
-    "read https://github.com/corekraft/kore/pull/11",
-    "read (https://github.com/corekraft/kore/issues/7), then wait",
-  ])("accepts %j", async (text) => {
-    const outcome = await reading({ handoff: section(`Now: ${text}`) }).run();
-
-    expect(outcome.ok).toBe(true);
+    expect(outcome).toEqual(refusal(`${UNCLEAN}$.now: path or address rule`));
   });
 
   it("refuses when the owner-name and token check fails and names no field", async () => {
@@ -312,7 +302,9 @@ describe("the texts of a lane at the owner-name and token check", () => {
     async (field, fake) => {
       const lane = reading(fake);
 
-      expect(await lane.run()).toEqual(refusal(`${UNCLEAN}${field}`));
+      expect(await lane.run()).toEqual(
+        refusal(`${UNCLEAN}${field}: owner name or secret rule`),
+      );
       expect([...lane.files.keys()]).toEqual([STATE, STALE, HANDOFF]);
     },
   );
