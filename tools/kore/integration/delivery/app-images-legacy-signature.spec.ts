@@ -51,10 +51,11 @@ async function sign(refusedCall = "none") {
   chmodSync(mise, 0o755);
   const script = join(dir, "step.sh");
   writeFileSync(script, stepScript(workflow, SIGN_STEP));
+  const searchPath = `${dir}:${process.env["PATH"] ?? ""}`;
   const result = spawnSync("bash", [script], {
     encoding: "utf8",
     env: cleanGitEnv({
-      PATH: `${dir}:${process.env["PATH"] ?? ""}`,
+      PATH: searchPath,
       HOME: dir,
       OUT: dir,
       REFUSED: refusedCall,
