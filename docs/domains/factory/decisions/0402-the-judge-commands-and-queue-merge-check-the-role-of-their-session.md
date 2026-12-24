@@ -33,6 +33,8 @@ The check is behind the harness flag `judge-role-check`. With the flag off, the 
 
 Two cases refuse with the flag on or off. In the first case, the check finds no main checkout. In the second case, the check cannot read the local flag overlay of the main checkout. In both cases, nobody can tell whether the flag is on. While that file is broken, a repair in a worktree cannot merge: put the last readable version back in the main checkout first.
 
+A product lead starts with `harness session spawn`, so that it has a launch record. Until the ticket below lands, `session spawn` does not set the auto-compact window of the lead. The open ticket, [Set the auto compact window in harness session exec only for leads, grillers, answerers and judges](https://github.com/corekraft/kore/issues/6901), sets 250000 tokens for a lead.
+
 ## Consequences
 
 - Run these commands from the main checkout or from a worktree of it.
