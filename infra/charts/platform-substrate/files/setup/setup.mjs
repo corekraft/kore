@@ -2,7 +2,7 @@ const tool = async (ate, args) => {
   const reply = await ate(args);
   if (reply.code === 0) return reply;
   const failure = new Error(
-    `kubectl-ate ${args.join(" ")} failed: ${reply.stderr.trim()}\nCheck that the pods of ate-api-server are ready and that apiServer.bootstrapOwners names the setup Job. Then run \`kore platform up\` again.`,
+    `kubectl-ate ${args.join(" ")} failed: ${reply.stderr.trim()}\nCheck that the pods of ate-api-server are ready and that apiServer.bootstrapOwners names the setup Job. Then run \`kore platform up --environment <environment>\` again, with agent-runtime.sandbox-api off. To stop instead, take the setup account out of apiServer.bootstrapOwners, set store.substrateWrites to false and run that command.`,
   );
   failure.missing = reply.stderr.includes("code = NotFound");
   throw failure;
@@ -28,11 +28,30 @@ const comparable = (bindings = []) =>
       .sort(([a], [b]) => a.localeCompare(b)),
   );
 
+async function gitFile(read, name) {
+  try {
+    return JSON.parse(await read(name));
+  } catch (error) {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+export async function gitFiles(read) {
+  const policy = await gitFile(read, "access-policy.json");
+  if (!policy) {
+    throw new Error(
+      "The file /setup/access-policy.json is not there, so the setup has no access policy of git. Git renders it in the ConfigMap substrate-setup of infra/charts/platform-substrate. Run `kore platform up --environment <environment>` again, with agent-runtime.sandbox-api off.",
+    );
+  }
+  return { policy, template: await gitFile(read, "actor-template.json") };
+}
+
 async function refuseGlobalMembers(ate) {
   const named = members(await read(ate, ["get", "access-policy", "--global"]));
   if (named.length === 0) return;
   throw new Error(
-    `The global access policy names ${named.join(", ")}. Git gives the global policy no member. Remove it, then run \`kore platform up\` again.`,
+    `The global access policy names ${named.join(", ")}. Git gives the global policy no member. Stop and ask agent-runtime for the command that removes it, which the issue "A person reads every agent sandbox of an environment, read only" tracks (https://github.com/corekraft/kore/issues/8952). Then run \`kore platform up --environment <environment>\` again, with agent-runtime.sandbox-api off.`,
   );
 }
 
@@ -70,7 +89,7 @@ async function refuseBesideSandbox({ ate, atespace }) {
   if (actors.length === 0) return;
   const names = actors.map((actor) => actor.metadata.name).join(", ");
   throw new Error(
-    `Atespace ${atespace} holds the sandbox ${names}, and a golden build must not run beside a sandbox. Stop it, then run \`kore platform up\` again.`,
+    `Atespace ${atespace} holds the sandbox ${names}, and a golden build must not run beside a sandbox. A stop does not remove a sandbox from this list. Delete each one only as the step of the image change that lists and deletes each agent sandbox says, after its recorded decision. That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream files" (docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md). Then run \`kore platform up --environment <environment>\` again.`,
   );
 }
 

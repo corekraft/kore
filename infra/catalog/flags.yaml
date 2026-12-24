@@ -3,6 +3,11 @@
   "flags":
     [
       {
+        "name": "agent-runtime-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-mesh-enrollment",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -785,6 +790,11 @@
         "pending": true,
         "reason": "The temporary sign-in test user chart is not delivered until its nonprod proof has run."
       },
+      {
+        "name": "agent-runtime-owner-client",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
@@ -799,6 +809,11 @@
         "applies": ["prod"]
       },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
+      {
+        "name": "agent-runner-fstrim-four-hours",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -1099,7 +1114,11 @@
         "applies": ["local"]
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
-      { "name": "runtime-proof-checks", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "runtime-proof-checks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
       {
         "name": "nonprod-clears-prod",

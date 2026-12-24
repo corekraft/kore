@@ -1,7 +1,13 @@
 package dev.kore.agentruntime.sandbox
 
-class QuotaExceeded(val suborg: String, val quota: Int) :
+class QuotaExceeded(val suborg: String, val quota: Int, unreadable: List<String> = emptyList()) :
     RuntimeException(
         "blocked: quota of $quota agent sandboxes reached for suborg $suborg; " +
-            "archive a sandbox of the suborg or raise the quota in the settings",
+            "archive a sandbox of the suborg or raise the quota in the settings" +
+            if (unreadable.isEmpty()) {
+                ""
+            } else {
+                ". It counts each record that cannot be read: ${unreadable.joinToString()}. " +
+                    "Restore its record file. If you cannot, stop and ask agent-runtime."
+            },
     )
