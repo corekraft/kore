@@ -285,6 +285,12 @@ test("the full kore unit suite keeps the KORE_TEST_WORKERS value that is already
   assert.equal(result.unitWorkers, "6\n");
 });
 
+test("the harness unit suite gets an empty KORE_TEST_WORKERS when it is unset", () => {
+  const result = commit(["tools/harness/package.json"]);
+  assert.equal(result.status, 0);
+  assert.equal(result.unitWorkers, "\n");
+});
+
 test("staging an infra file runs the specs that name its directory and the tree-wide specs", () => {
   const result = commit(["infra/charts/c/values.yaml"], [], {
     seed: {
