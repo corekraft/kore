@@ -62,6 +62,7 @@
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
+      "flag-service-gateway-route": false,
       "grants-service": false,
       "acme-dns01": true,
       "acme-dns01-token-check": false,
