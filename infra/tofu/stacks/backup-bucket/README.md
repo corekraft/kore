@@ -37,9 +37,9 @@ no key. A person makes each key by hand, after the bucket exists.
   bucket when it creates the bucket, and R2 never moves it.
 - **Size watch.** The account gets 10 GB of free R2 storage. The estimate for
   the first two buckets is about 7 GB. The Flagger database has no estimate yet.
-  The nonprod bucket has no estimate yet. The owner's ceiling is 1 US dollar each
-  month. Check the storage of all buckets in the dashboard each month. The owner
-  decides the next step if a bill goes above 1 US dollar.
+  The nonprod bucket has no estimate yet. The owner's ceiling is
+  1 US dollar each month. Check the storage of all buckets in the dashboard
+  each month. The owner decides the next step if a bill goes above 1 US dollar.
 
 ## What a person does
 
