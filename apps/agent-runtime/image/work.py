@@ -106,6 +106,15 @@ class Work:
             json.dump({**kept, "started": sorted(self.started)}, file)
         os.replace(record + ".new", record)
 
+    def keep(self, **changes):
+        before = {name: getattr(self, name) for name in changes}
+        self.__dict__.update(changes)
+        try:
+            self.save()
+        except OSError:
+            self.__dict__.update(before)
+            raise
+
     def start(self, number, ticket, archive):
         with self.lock:
             self.require_a_record()
@@ -164,15 +173,12 @@ class Work:
             if self.state == "notStarted":
                 return self.said
             if self.result is None and os.path.lexists(self.path("done")):
-                self.result = result(self.path("source"), self.base, self.path("changes.index"))
-                self.save()
+                self.keep(result=result(self.path("source"), self.base, self.path("changes.index")))
             if self.result is not None:
                 return self.result
             waiting = not self.claude.is_working()
             if waiting != self.waiting:
-                self.waits += waiting
-                self.waiting = waiting
-                self.save()
+                self.keep(waiting=waiting, waits=self.waits + waiting)
             return {"state": "waiting", "wait": self.waits} if waiting else {"state": "working"}
 
     def see_a_start(self):
@@ -256,7 +262,7 @@ def unpack(archive, target):
     try:
         with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
             tar.extractall(target, filter=below_the_top_folder)
-    except (tarfile.FilterError, KeyError, ValueError) as refused:
+    except (tarfile.FilterError, KeyError, ValueError, OverflowError) as refused:
         raise BadSource(REFUSED % refused) from None
     except (tarfile.TarError, gzip.BadGzipFile, zlib.error, EOFError) as broken:
         raise BadSource("The source is not a whole gzip tar: %s. Send the archive again." % broken) from None
@@ -279,10 +285,10 @@ def remove(folder):
         return
     if not os.path.islink(folder):
         os.chmod(folder, stat.S_IRWXU)
-        for held, folders, _ in os.walk(folder):
-            for path in (os.path.join(held, name) for name in folders):
-                if not os.path.islink(path):
-                    os.chmod(path, stat.S_IRWXU)
+        for _, folders, _, held in os.fwalk(folder):
+            for name in folders:
+                if not stat.S_ISLNK(os.stat(name, dir_fd=held, follow_symlinks=False).st_mode):
+                    os.chmod(name, stat.S_IRWXU, dir_fd=held)
     shutil.rmtree(folder)
 
 

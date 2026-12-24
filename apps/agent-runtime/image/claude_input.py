@@ -49,7 +49,7 @@ def say(sentence, run=subprocess.run):
         sent = hc(run, SEND_SECONDS, "send", "--json", TERMINAL, sentence, shown=2)
         if not said_started(sent) and not began_after(terminal(run), before):
             raise NotStarted("Claude Code did not start")
-    except (HcFailed, OSError) as failed:
+    except HcFailed as failed:
         raise NotStarted(failed) from None
 
 
@@ -59,6 +59,8 @@ def hc(run, seconds, *arguments, shown=None):
         done = run(["hc", *arguments], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", timeout=seconds)
     except subprocess.TimeoutExpired:
         raise HcFailed("%s did not answer in %d seconds" % (command, seconds)) from None
+    except OSError as failed:
+        raise HcFailed("%s did not start: %s" % (command, failed)) from None
     if done.returncode == BLOCKED_EXIT and arguments[0] == "send":
         raise NotWaiting("A dialog opened in terminal main. The owner answers it, then call again.")
     if done.returncode:
@@ -70,10 +72,12 @@ def terminal(run):
     answer = hc(run, HC_SECONDS, "get", TERMINAL, "--json")
     try:
         found = json.loads(answer)
-    except ValueError:
+    except (ValueError, RecursionError):
         found = None
     if not isinstance(found, dict):
         raise HcFailed("hc get %s --json answered no JSON object" % TERMINAL)
+    if not isinstance(found.get("status") or {}, dict) or type(found.get("turn") or 0) is not int:
+        raise HcFailed("hc get %s --json answered a status or a turn of an unknown kind" % TERMINAL)
     return found
 
 
@@ -104,10 +108,10 @@ def shows_an_empty_input_line(text):
 def said_started(answer):
     try:
         return json.loads(answer)["started"] is True
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         return False
 
 
 def began_after(found, before):
     status = found.get("status") or {}
-    return status.get("app") == "claude-code" and (status.get("state") in STARTED or found.get("turn", 0) > before.get("turn", 0))
+    return status.get("app") == "claude-code" and (status.get("state") in STARTED or (found.get("turn") or 0) > (before.get("turn") or 0))

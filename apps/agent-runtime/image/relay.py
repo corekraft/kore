@@ -15,6 +15,7 @@ import sys
 import termios
 import threading
 import time
+import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -116,6 +117,8 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(500, str(damaged))
         except (OSError, subprocess.TimeoutExpired) as failed:
             return self.refuse(500, "The relay cannot start the work: %s. %s, then call again." % (failed, advice(failed)))
+        except Exception as defect:
+            return self.refuse_for_a_defect(defect)
         self.answer(200, said)
 
     def do_GET(self):
@@ -152,9 +155,16 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(500, "The relay cannot read the state of Claude Code: %s. Run hc server status in the sandbox, open terminal main, then call again." % failed)
         except (OSError, subprocess.TimeoutExpired) as failed:
             return self.refuse(500, "The relay cannot read the result: %s. %s, then call again." % (failed, advice(failed)))
+        except Exception as defect:
+            return self.refuse_for_a_defect(defect)
         if found is None:
             return self.refuse(404, "The relay holds no work of ticket %d. Start it with PUT /work/%d." % (number, number))
         self.answer(200, found)
+
+    def refuse_for_a_defect(self, defect):
+        traceback.print_exc()
+        said = "The relay has a defect: %s: %s. Its log holds the trace: read terminal main before another call, because the work can have started."
+        self.refuse(500, said % (type(defect).__name__, defect))
 
     def ensure(self, name):
         quiet = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": HC_SECONDS}
@@ -294,7 +304,7 @@ def given_work(body):
         ticket = given["ticket"]
         ticket.encode()
         return ticket, base64.b64decode(given["source"], validate=True)
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return None
 
 
