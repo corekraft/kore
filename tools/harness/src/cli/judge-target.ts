@@ -1,4 +1,3 @@
-export { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
 import { JudgeError, originRepoOf } from "../judge/index.js";
 import { readRepository, type CommandContext } from "../runtime/index.js";
 

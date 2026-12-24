@@ -35,6 +35,7 @@ vi.mock("./review-rules.js", () => ({
 }));
 
 const HEAD_A = "aaaaaaaa11111111aaaaaaaa11111111aaaaaaaa";
+const HEAD_B = "bbbbbbbb22222222bbbbbbbb22222222bbbbbbbb";
 const WHO: Sender = { command: "review run" };
 const view = (headSha: string): PrView => ({
   baseSha: "",
@@ -260,5 +261,49 @@ describe("ReviewRun with review-delta off gives today's brief whatever the comme
     expect(io.spawn.mock.calls[0]?.[1]).toBe(reviewerBrief(42, HEAD_A));
     expect(earlierReview).not.toHaveBeenCalled();
     expect(io.record).toHaveBeenNthCalledWith(1, 42, "started:aaaaaaaa");
+  });
+});
+
+describe("ReviewRun reads the trust and prints its notice only on the first run", () => {
+  it("prints the notice once, though the head moved and the review ran again", async () => {
+    io.deltaOn.mockResolvedValue(true);
+    io.trust.mockResolvedValue({ owner: "junners" });
+    io.view
+      .mockResolvedValueOnce(view(HEAD_A))
+      .mockResolvedValueOnce(view(HEAD_B))
+      .mockResolvedValueOnce(view(HEAD_B))
+      .mockResolvedValueOnce(view(HEAD_B));
+    vi.mocked(ignoredVerdictLine).mockReturnValue("Left out 1 comment");
+
+    const done = await new ReviewRun(io).run(42, WHO);
+
+    expect(done).toMatchObject({ runs: 2 });
+    expect(io.trust).toHaveBeenCalledTimes(1);
+    expect(io.notice).toHaveBeenCalledExactlyOnceWith("Left out 1 comment");
+  });
+
+  it("rejects with the trust read's error and starts no reviewer when the trust read fails", async () => {
+    io.deltaOn.mockResolvedValue(true);
+    io.view.mockResolvedValue(view(HEAD_A));
+    io.trust.mockRejectedValue(
+      new Error("No ownerLogin is set in .claude/harness.json."),
+    );
+
+    await expect(new ReviewRun(io).run(42, WHO)).rejects.toThrow(
+      "No ownerLogin is set in .claude/harness.json.",
+    );
+    expect(io.spawn).not.toHaveBeenCalled();
+    expect(io.comment).not.toHaveBeenCalled();
+  });
+
+  it("reads no trust and prints no notice while review-delta is off", async () => {
+    io.view.mockResolvedValue(view(HEAD_A));
+    vi.mocked(ignoredVerdictLine).mockReturnValue("Left out 1 comment");
+
+    await new ReviewRun(io).run(42, WHO);
+
+    expect(io.trust).not.toHaveBeenCalled();
+    expect(io.notice).not.toHaveBeenCalled();
+    expect(ignoredVerdictLine).not.toHaveBeenCalled();
   });
 });

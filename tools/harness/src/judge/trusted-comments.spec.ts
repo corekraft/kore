@@ -197,3 +197,38 @@ describe("trustOf reads the owner trust only while the flag is on", () => {
     await expect(trustOf(FS, "/repo")).rejects.toThrow(/no owner set/);
   });
 });
+
+describe("ignoredVerdictLine prints nothing when the filter leaves out no verdict, and counts a verdict after a sender line", () => {
+  const verdict = (
+    author: string,
+    body = "principles-review: 2 violations",
+  ) => ({
+    ...from(author, "User"),
+    body,
+  });
+
+  it("prints nothing when every verdict is from a trusted account", () => {
+    vi.mocked(trustedAuthor).mockReturnValue(true);
+    expect(
+      ignoredVerdictLine([verdict("junners"), verdict("junners")], TRUST, 42),
+    ).toBeUndefined();
+  });
+
+  it("counts a verdict that starts after a sender line as a verdict the filter can leave out", () => {
+    vi.mocked(trustedAuthor).mockReturnValue(false);
+    expect(
+      ignoredVerdictLine(
+        [
+          verdict(
+            "someone",
+            "sender: principles-review (review run)\nprinciples-review: 2 violations",
+          ),
+        ],
+        TRUST,
+        42,
+      ),
+    ).toBe(
+      "Left out 1 comment on PR #42 that holds a verdict, because its author is not trusted (marker-known-authors).",
+    );
+  });
+});

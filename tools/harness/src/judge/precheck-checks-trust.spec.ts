@@ -83,7 +83,19 @@ describe("gatheredOf gives the light review the owner trust, and prints the verd
       { owner: "junners" },
     );
     expect(stderr).toHaveBeenCalledWith(
-      expect.stringContaining("Left out 1 comment on PR #"),
+      "Left out 1 comment on PR #42 that holds a verdict, because its author is not trusted (marker-known-authors).\n",
     );
+  });
+
+  it("rejects with the trust read's error, and runs no light review, when the trust read fails", async () => {
+    vi.mocked(lightFields).mockResolvedValue({ light: true });
+    vi.mocked(trustOf).mockRejectedValue(
+      new Error("No ownerLogin is set in .claude/harness.json."),
+    );
+
+    await expect(gatheredOf(READ)).rejects.toThrow(
+      "No ownerLogin is set in .claude/harness.json.",
+    );
+    expect(withLightReview).not.toHaveBeenCalled();
   });
 });

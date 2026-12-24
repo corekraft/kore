@@ -95,6 +95,22 @@ describe("judge send-back checks the reason with the owner trust, so an outside 
   });
 });
 
+describe("judge send-back reads the time of an earlier send-back with the owner trust", () => {
+  it("passes the owner trust to sentBackAt when the reason is already on the head", async () => {
+    const { context } = sendBackOf();
+    vi.mocked(hasSentBack).mockReturnValue(true);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await sendBackCommand.run(context);
+
+    expect(sentBackAt).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      { owner: "junners" },
+    );
+  });
+});
+
 describe("judge send-back posts the reason", () => {
   it("posts the signed reason on the PR and records a send-back event named by its head", async () => {
     const { context, run, stdout, write } = sendBackOf();

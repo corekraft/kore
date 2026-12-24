@@ -1,4 +1,3 @@
-export { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
 import { JudgeError, readPr, type PrView } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import {

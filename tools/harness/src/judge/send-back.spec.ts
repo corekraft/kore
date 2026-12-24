@@ -195,4 +195,29 @@ describe("ignoredSendBackLine names a send-back that the filter left out, by cou
       ignoredSendBackLine([fromUser(body, "someone")], undefined, 42),
     ).toBeUndefined();
   });
+
+  it("uses the plural and the same wording when the filter leaves out two send-backs", () => {
+    const kept = fromUser("hello", "junners");
+    const comments = [fromUser(body, "a"), fromUser(body, "b"), kept];
+    vi.mocked(trustedPrComments).mockReturnValue([kept]);
+    expect(ignoredSendBackLine(comments, TRUST, 42)).toBe(
+      "Left out 2 comments on PR #42 that start like a send-back, because their authors are not trusted (marker-known-authors).",
+    );
+  });
+
+  it("prints nothing when the filter leaves out no send-back", () => {
+    const comments = [fromUser(body, "junners"), fromUser("hello", "x")];
+    vi.mocked(trustedPrComments).mockReturnValue(comments);
+    expect(ignoredSendBackLine(comments, TRUST, 42)).toBeUndefined();
+  });
+
+  it("counts a send-back that starts after a sender line, as a send-back the filter can leave out", () => {
+    const withSender = `sender: judge judge-x (judge send-back)\n${body}`;
+    vi.mocked(trustedPrComments).mockReturnValue([]);
+    expect(
+      ignoredSendBackLine([fromUser(withSender, "someone")], TRUST, 42),
+    ).toBe(
+      "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).",
+    );
+  });
 });

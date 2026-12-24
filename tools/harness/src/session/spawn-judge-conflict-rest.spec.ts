@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  JudgeError,
   originRepoOf,
   recordSendBackEvent,
   sendBackBody,
@@ -86,9 +87,24 @@ describe("session spawn refuses with the cause when the comments cannot be read 
       stderr: "HTTP 403: rate limit exceeded",
     });
 
-    expect(refusal?.error).toContain("HTTP 403: rate limit exceeded");
+    expect(refusal?.error).toBe(
+      "gh could not read the comments on the pull request given to --pr 42: HTTP 403: rate limit exceeded. Check `gh auth status` and the number given to --pr, then rerun `harness session spawn --role judge`.",
+    );
     expect(postsOf(d)).toEqual([]);
     expect(recordSendBackEvent).not.toHaveBeenCalled();
+  });
+
+  it("says gh printed no error text when gh fails with an empty stderr", async () => {
+    const { d, refusal } = await readWith({
+      code: 1,
+      stdout: "",
+      stderr: "  ",
+    });
+
+    expect(refusal?.error).toBe(
+      "gh could not read the comments on the pull request given to --pr 42: gh printed no error text. Check `gh auth status` and the number given to --pr, then rerun `harness session spawn --role judge`.",
+    );
+    expect(postsOf(d)).toEqual([]);
   });
 
   it("says the output was not a comment list when gh exits 0 with unreadable output", async () => {
@@ -126,5 +142,27 @@ describe("session spawn refuses with the cause when the comments cannot be read 
     expect(d.stderr).toHaveBeenCalledWith(
       "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).\n",
     );
+  });
+});
+
+describe("session spawn refuses with the trust read's own error when the trust read fails", () => {
+  it("posts nothing and records no send-back event", async () => {
+    const d = deps(viewOf("CONFLICTING"));
+    d.runner.run.mockImplementation(async () => ({
+      code: 0,
+      stdout: viewOf("CONFLICTING"),
+      stderr: "",
+    }));
+    vi.mocked(trustOf).mockRejectedValueOnce(
+      new JudgeError("No ownerLogin is set in .claude/harness.json."),
+    );
+
+    const refusal = await judgeConflictRefusal(d, "judge", "42");
+
+    expect(refusal?.error).toBe(
+      "No ownerLogin is set in .claude/harness.json.",
+    );
+    expect(postsOf(d)).toEqual([]);
+    expect(recordSendBackEvent).not.toHaveBeenCalled();
   });
 });

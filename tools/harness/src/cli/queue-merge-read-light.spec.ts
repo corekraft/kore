@@ -146,7 +146,7 @@ beforeEach(() => {
   );
 });
 
-describe("readMergeQueue prints the same verdict notice as the earlier review, for a verdict the trust leaves out", () => {
+describe("readMergeQueue reads a light pull request's trust, prints the verdict notice it leaves out, and refuses when the trust read fails", () => {
   it("writes the verdict notice to stderr for a light pull request", async () => {
     const outside = {
       author: "someone",
@@ -167,8 +167,20 @@ describe("readMergeQueue prints the same verdict notice as the earlier review, f
     );
 
     expect(stderr).toHaveBeenCalledWith(
-      expect.stringContaining("Left out 1 comment on PR #"),
+      "Left out 1 comment on PR #7 that holds a verdict, because its author is not trusted (marker-known-authors).\n",
     );
+  });
+
+  it("rejects with the trust read's error when the trust read fails for a light pull request", async () => {
+    vi.mocked(readPr).mockResolvedValue(viewWith());
+    vi.mocked(isLightPullRequest).mockResolvedValue(true);
+    vi.mocked(trustOf).mockRejectedValue(
+      new Error("No ownerLogin is set in .claude/harness.json."),
+    );
+
+    await expect(
+      readMergeQueue(repoRead.context, repoRead.root, repoRead.repo),
+    ).rejects.toThrow("No ownerLogin is set in .claude/harness.json.");
   });
 });
 
