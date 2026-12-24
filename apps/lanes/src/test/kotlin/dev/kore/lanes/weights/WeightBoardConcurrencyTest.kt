@@ -78,4 +78,42 @@ class WeightBoardConcurrencyTest {
         assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-a", version = 0))
         assertThat(outcomes).containsExactlyInAnyOrder(SetWeightOutcome.Written, SetWeightOutcome.StaleVersion(current = 1))
     }
+
+    @Test
+    fun `a write waits until a listing has read the weights and the versions, so a listing never mixes two states`() {
+        val entries = CopyOnWriteArrayList<WeightEntry>()
+        val insideWeightRead = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val appends = AtomicInteger()
+        val store = mock(WeightStore::class.java)
+        given(store.currentWeights()).willAnswer {
+            insideWeightRead.countDown()
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            emptyMap<String, Long>()
+        }
+        given(store.entries()).willAnswer { entries.toList() }
+        doAnswer {
+            entries.add(it.getArgument<WeightEntry>(0))
+            appends.incrementAndGet()
+            null
+        }.`when`(store).append(any(WeightEntry::class.java) ?: WeightEntry("", 0, ""))
+        val board = WeightBoard(store, mock(OpenClaimCounter::class.java))
+        val listing = Thread { board.listWeights() }
+        val writer = Thread { board.setWeight("key-w", "alpha", 3, "x", 0) }
+        try {
+            listing.start()
+            assertThat(insideWeightRead.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue()
+            writer.start()
+            Thread.sleep(200)
+            assertThat(appends.get())
+                .describedAs("the write must wait until the listing has read the weights and the versions")
+                .isEqualTo(0)
+        } finally {
+            release.countDown()
+            listing.join()
+            writer.join()
+        }
+
+        assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-w", version = 0))
+    }
 }
