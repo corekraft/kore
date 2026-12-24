@@ -90,6 +90,36 @@ class ResultCheckTest {
     }
 
     @Test
+    fun `refuses two paths that differ only in letter case`() {
+        assertEquals(refused(ResultRefusal.RESULT_PATH), check.check(listOf(written("a.txt"), written("A.txt"))))
+    }
+
+    @Test
+    fun `refuses a rename that changes only the letter case, which is made outside the sandbox`() {
+        assertEquals(refused(ResultRefusal.RESULT_PATH), check.check(listOf(DeletedFile("A.txt"), written("a.txt"))))
+    }
+
+    @Test
+    fun `accepts the same file name in two different folders`() {
+        assertEquals(accepted(), check.check(listOf(written("docs/a.txt"), written("scripts/a.txt"))))
+    }
+
+    @Test
+    fun `refuses a file whose path is also a folder of another file of the result`() {
+        assertEquals(refused(ResultRefusal.RESULT_PATH), check.check(listOf(written("x"), written("X/y"))))
+    }
+
+    @Test
+    fun `accepts a file beside a folder whose name only starts like the file name`() {
+        assertEquals(accepted(), check.check(listOf(written("x"), written("xy/z"))))
+    }
+
+    @Test
+    fun `accepts a deleted file whose path becomes a folder`() {
+        assertEquals(accepted(), check.check(listOf(DeletedFile("x"), written("x/y"))))
+    }
+
+    @Test
     fun `refuses a symbolic link, a submodule and each other mode`() {
         assertEachRefused(
             ResultRefusal.RESULT_MODE,

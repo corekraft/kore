@@ -24,6 +24,7 @@ these, in each letter case:
 - a path with a character outside printable ASCII
 - a path with an empty part or a `.` part
 - the same path twice
+- a file whose path is also a folder of another file of the result
 - a file mode other than `100644` and `100755`
 - a change below `infra/environments/`, or of a path above a refused root folder
 - agent configuration in each folder: `.claude`, `.codex`, `.agents`, `.gemini`,

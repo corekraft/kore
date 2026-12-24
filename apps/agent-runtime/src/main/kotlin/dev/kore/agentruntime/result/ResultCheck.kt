@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.result
 
+import java.util.TreeSet
+
 sealed interface FileChange {
     val path: String
 }
@@ -64,7 +66,9 @@ class ResultCheck(private val limits: ResultLimits = ResultLimits()) {
         val paths = changes.map { it.path }
         return when {
             changes.any(SecretForms::foundIn) -> ResultRefusal.RESULT_SECRET
-            !paths.all(::staysInTheTree) || paths.toSet().size < paths.size -> ResultRefusal.RESULT_PATH
+            !paths.all(::staysInTheTree) ||
+                paths.distinctBy { it.lowercase() }.size < paths.size ||
+                holdsAFileThatIsAlsoAFolder(written) -> ResultRefusal.RESULT_PATH
             written.any { it.mode !in FILE_MODES } -> ResultRefusal.RESULT_MODE
             paths.any(ProtectedFiles::holds) || written.any { PackageKeys.runMore(it, base(it.path)) } ->
                 ResultRefusal.RESULT_PROTECTED_FILE
@@ -76,6 +80,11 @@ class ResultCheck(private val limits: ResultLimits = ResultLimits()) {
     private fun staysInTheTree(path: String): Boolean =
         path.all { it in PRINTABLE_ASCII } &&
             path.split('/').none { it in NO_NAMES || it.equals(".git", ignoreCase = true) }
+
+    private fun holdsAFileThatIsAlsoAFolder(written: List<WrittenFile>): Boolean {
+        val files = written.mapTo(TreeSet()) { it.path.lowercase() }
+        return files.any { files.ceiling("$it/")?.startsWith("$it/") == true }
+    }
 
     private fun isTooLarge(
         files: Int,
