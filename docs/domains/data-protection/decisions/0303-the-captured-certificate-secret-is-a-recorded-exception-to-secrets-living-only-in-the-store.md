@@ -40,11 +40,11 @@ The principle [Secrets live only in the secrets store](../../../principles/platf
 - Git holds no copy of the certificate Secret, encrypted or not.
 - The record changes no code and turns on no flag. The ticket sets the capture code.
 
-## Refinement, 2026-12-24: the capture flag waits for two conditions
+## Refinement, 2026-12-24: the capture flag waits for three conditions
 
 The owner answered the bucket question on 2026-12-24. Nonprod gets its own bucket, `kore-backups-nonprod`, through a required later change. A nonprod certificate copy will end at 3 days once that bucket is on main. A prod copy stays in `kore-backups` and ends at 14 days.
 
-The capture flag stays off on kore-nonprod and kore-prod. It stays off until a restore proves that a copy is ours.
+The capture flag stays off on kore-nonprod and kore-prod. It stays off until a restore proves that a copy is ours. It stays off until ticket [Certificate capture takes its write key from an allowed source, not from a file in git](https://github.com/corekraft/kore/issues/8989) is on main.
 
 [Add the certificate restore step from the off-box backup behind a flag that is off](https://github.com/corekraft/kore/issues/6306) must also solve the end of each copy. The flag goes on only after that. A copy that ends before the next copy comes is no backup.
 
