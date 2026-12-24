@@ -7,6 +7,7 @@ import {
   resolveBdDatabase,
   type BdWrite,
 } from "../lanes/index.js";
+import { FlagError } from "../flag/index.js";
 import { markerAuthorsOn } from "../marker-author/index.js";
 import type { Command, CommandContext } from "../runtime/index.js";
 import {
@@ -81,12 +82,28 @@ async function printLead(
   deps.stdout(renderLead(report));
 }
 
+async function markerAuthorsFlag(
+  context: CommandContext,
+  root: string,
+): Promise<boolean> {
+  try {
+    return (await markerAuthorsOn(context.deps.fs, root)) === true;
+  } catch (error) {
+    if (!(error instanceof FlagError)) {
+      throw error;
+    }
+    throw new LanesError(
+      `The local flag overlay could not be read, so the marker-known-authors flag cannot be checked, with the flag on or off. ${error.message}`,
+    );
+  }
+}
+
 async function runSync(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const root = await deps.root();
   const trust = await markerTrustOf(
     context,
-    (await markerAuthorsOn(deps.fs, root)) === true,
+    await markerAuthorsFlag(context, root),
   );
   if ("error" in trust) {
     throw new LanesError(trust.error);

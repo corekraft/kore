@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FlagError } from "../flag/index.js";
 import { markerAuthorsOn } from "../marker-author/index.js";
 import { contextWith } from "./command-support.js";
 import { lanesCommands } from "./lanes-commands.js";
@@ -94,6 +95,21 @@ describe("lanes sync with marker-known-authors on", () => {
     const { run, runner, err } = harness();
     expect(await run()).toBe(1);
     expect(err()).toMatch(/names no ownerLogin/);
+    expect(runner.run).not.toHaveBeenCalled();
+    expect(lanes.readLanesInput).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the cause and the fix when the overlay cannot be read, with the flag on or off, and reads no issue", async () => {
+    vi.mocked(markerAuthorsOn).mockRejectedValue(
+      new FlagError(
+        "Cannot read environments (permission denied); fix its permissions, then rerun.",
+      ),
+    );
+    const { run, runner, err } = harness();
+    expect(await run()).toBe(1);
+    expect(err()).toMatch(
+      /flag cannot be checked, with the flag on or off.*fix its permissions, then rerun/,
+    );
     expect(runner.run).not.toHaveBeenCalled();
     expect(lanes.readLanesInput).not.toHaveBeenCalled();
   });
