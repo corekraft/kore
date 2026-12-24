@@ -727,7 +727,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/signin-test-u
 
 [tasks.release-closing-words]
 description = "Remove the closing words from the body of each open release pull request, so a merge of it closes no ticket. The release-please job runs it after each release-please run. Needs GITHUB_REPOSITORY and a GH_TOKEN that can read and edit pull requests"
-run = "node tools/kore/src/delivery/release-closing-words.ts"
+run = "node tools/harness/src/judge/release-closing-words.ts"
 
 [tasks.test-integration-release-closing-words]
 description = "Run the config spec of the release-please job alone: the closing-words step runs after the release-please step, even after a failed one, reads the job token and adds no permission, and its mise task runs the closing-words module. Reads release.yaml and .mise.toml, no cluster and no Docker"

@@ -242,3 +242,71 @@ describe("rule 18, the body", () => {
     expect(proofOf({})).toEqual(refused);
   });
 });
+
+const CLOSING_WORDS = [
+  "close",
+  "closes",
+  "closed",
+  "fix",
+  "fixes",
+  "fixed",
+  "resolve",
+  "resolves",
+  "resolved",
+];
+
+const TICKETS = [
+  "#7361",
+  "corekraft/kore#7361",
+  "https://github.com/corekraft/kore/issues/7361",
+  "[#7361](https://github.com/corekraft/kore/issues/7361)",
+];
+
+const CLOSING_LINES = CLOSING_WORDS.flatMap((word) =>
+  TICKETS.map((ticket) => `* a change, ${word} ${ticket}`),
+);
+
+const REWRITTEN_LINES = CLOSING_WORDS.flatMap(() =>
+  TICKETS.map((ticket) => `* a change, refs ${ticket}`),
+);
+
+const CLOSING_SECTION = `### Bug fixes\n\n${CLOSING_LINES.join("\n")}`;
+
+const REWRITTEN_SECTION = `### Bug fixes\n\n${REWRITTEN_LINES.join("\n")}`;
+
+const withClosingSection = (): Partial<ReleaseFacts> => ({
+  atHead: { ...facts().atHead, changelog: changelogWith(CLOSING_SECTION) },
+});
+
+describe("rule 18 accepts the body that the closing-words step leaves", () => {
+  const refused = fails(
+    18,
+    "the body is not the header, the changelog section and the footer",
+  );
+
+  it("proves a body whose section has each closing word, when the body holds the section with each closing word replaced", () => {
+    expect(
+      proofOf({
+        ...withClosingSection(),
+        ...pullWith({ body: bodyOf(REWRITTEN_SECTION) }),
+      }),
+    ).toEqual(PASS);
+  });
+
+  it.each([
+    ["keeps every closing word", bodyOf(CLOSING_SECTION)],
+    [
+      "keeps one closing word",
+      bodyOf(REWRITTEN_SECTION.replace("refs [#7361]", "closes [#7361]")),
+    ],
+    [
+      "edits a line in another way",
+      bodyOf(REWRITTEN_SECTION.replace("a change, refs #7361", "a new change")),
+    ],
+    ["has no section", bodyOf("")],
+  ])("refuses a body that %s", (_, body) => {
+    expect(proofOf({ ...withClosingSection(), ...pullWith({ body }) })).toEqual(
+      refused,
+    );
+  });
+});

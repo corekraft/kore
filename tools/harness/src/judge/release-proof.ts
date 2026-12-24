@@ -1,4 +1,5 @@
 import { readReleaseConfig, type ReleaseConfig } from "./release-config.js";
+import { withoutClosingWords } from "./release-closing-words.js";
 import { proveNotes } from "./release-notes.js";
 import { proveOrigin } from "./release-origin.js";
 import { ReleaseRefusal } from "./release-refusal.js";
@@ -155,7 +156,7 @@ function proveText(
   );
   ReleaseRefusal.unless(
     (pull.body ?? "").replaceAll("\r\n", "\n").trim() ===
-      `${header}\n---\n\n\n${section}\n\n---\n${footer}`,
+      `${header}\n---\n\n\n${withoutClosingWords(section)}\n\n---\n${footer}`,
     18,
     "the body is not the header, the changelog section and the footer",
   );
