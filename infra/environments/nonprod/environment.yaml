@@ -67,6 +67,7 @@
       "acme-dns01-token-check": false,
       "acme-issuers": true,
       "argocd-core-sync-waves": false,
+      "argocd-registry-trust": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,

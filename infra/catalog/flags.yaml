@@ -164,6 +164,12 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "argocd-registry-trust",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "suborg-tenancy",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
