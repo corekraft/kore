@@ -264,6 +264,12 @@ describe("BundleBuild is safe to run again", () => {
 });
 
 describe("harness bundle build tells the truth about the guard and about session spawn", () => {
+  it("names, in when, the refusal that a bundle does not match the merge base, for the flag on", () => {
+    expect(bundleBuildCommand.help.when).toContain(
+      "does not match the sources under tools/harness at the merge base",
+    );
+  });
+
   it("says the --json result has a rules list of the changed rule files, empty when none changed", () => {
     expect(JSON.stringify(bundleBuildCommand.help)).toContain(
       "rules lists the changed AGENTS.md or CLAUDE.md files, an empty list when none changed",

@@ -30,3 +30,9 @@ A worktree's harness bundle was built from that worktree's own harness. A head t
 This refines the consequence about `session spawn` above:
 
 > session spawn takes this bundle for a head that changes tools/harness while the flag spawn-bundle-merge-base is on; while it is off, spawn refuses that head.
+
+With the flag on, three more points hold. With the flag off, main's check runs and none of them applies.
+
+- Writers are compared with the merge base too, as a Reviewer is. Reason: main compares the bundle with HEAD, so every head that changes tools/harness would be refused, though its bundle is the harness that main reviews.
+- The warning that the bundle is not current with origin/main is not printed. Reason: origin/main can move on without the head changing the harness, so the warning would ask for a rebuild that the head does not need.
+- spawn holds a Reviewer whose head changes `.claude`, `.mcp.json`, or a folder behind a `.claude` symlink. Reason: the Reviewer reads its own definitions from the head's worktree, so the bundle alone cannot keep the review on main's rules.

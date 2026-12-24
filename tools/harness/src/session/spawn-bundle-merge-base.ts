@@ -44,17 +44,21 @@ export async function mergeBaseOn(
       throw error;
     }
     return {
-      warning: `The local overlay of the main checkout cannot be read, so the check of main ran, and ${MERGE_BASE_FLAG} is taken as off: ${error.message}. Fix ${main}/infra/environments/local/environment.yaml, then rerun session spawn.`,
+      warning: `The local overlay of the main checkout cannot be read, so the check of main is used, and ${MERGE_BASE_FLAG} is taken as off: ${error.message}. Fix ${main}/infra/environments/local/environment.yaml, then rerun session spawn.`,
     };
   }
 }
 
 function leadLine(path: string): string {
-  return `The lead of the product runs \`harness bundle build --worktree ${path}\` from its own terminal, then reruns session spawn. A writer reports blocked to its lead with that line.`;
+  return `The lead of the product runs \`harness bundle build --worktree ${path}\` from its own terminal, then reruns session spawn. If bundle build refuses this head, or session spawn still refuses, report blocked to your lead with that refusal.`;
 }
 
 function noStamp(root: string): string {
-  return `The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. ${leadLine(root)}`;
+  return `The harness bundle has no commit stamp, so it cannot be compared with the sources under tools/harness at the merge base. ${leadLine(root)}`;
+}
+
+function noBase(error: unknown): string {
+  return `Could not find the merge base of this head with origin/main: ${messageOf(error)}. Run \`git fetch origin main\`, then rerun session spawn. If the fetch does not fix it, the head has no common history with main. Report blocked to your lead with this message.`;
 }
 
 function messageOf(error: unknown): string {
@@ -124,8 +128,8 @@ async function againstBase(
   root: string,
   stamp: string,
   role: string,
+  base: string,
 ): Promise<Refusal | undefined> {
-  const base = await gitText(deps, root, ["merge-base", "HEAD", "origin/main"]);
   if (role === REVIEWER) {
     const held = await heldBy(deps, root, base);
     if (held !== undefined) {
@@ -160,8 +164,14 @@ export async function mergeBaseGate(
   if (stamp === undefined) {
     return refusal(noStamp(root));
   }
+  let base: string;
   try {
-    return await againstBase(deps, root, stamp, role);
+    base = await gitText(deps, root, ["merge-base", "HEAD", "origin/main"]);
+  } catch (error) {
+    return refusal(noBase(error));
+  }
+  try {
+    return await againstBase(deps, root, stamp, role, base);
   } catch (error) {
     return refusal(
       `Could not compare the harness bundle (${stamp}) with the merge base of this head: ${messageOf(error)}. ${leadLine(root)}`,

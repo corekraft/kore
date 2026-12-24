@@ -26,7 +26,7 @@ const MAIN = "/main";
 const BASE = "9f8e7d6c5b4a3210";
 const SHORT = "9f8e7d6c5b4a";
 const LINK = "1a2b3c";
-const LEAD = `The lead of the product runs \`harness bundle build --worktree ${ROOT}\` from its own terminal, then reruns session spawn. A writer reports blocked to its lead with that line.`;
+const LEAD = `The lead of the product runs \`harness bundle build --worktree ${ROOT}\` from its own terminal, then reruns session spawn. If bundle build refuses this head, or session spawn still refuses, report blocked to your lead with that refusal.`;
 const STAMP_OF = () => STAMP;
 const MERGE_BASE = "merge-base HEAD origin/main";
 const FRESH = `diff --name-only ${STAMP} ${BASE} -- tools/harness`;
@@ -89,7 +89,7 @@ describe("mergeBaseGate compares every role's bundle with the merge base of the 
     });
   });
 
-  it("refuses when git finds no merge base, naming git's reason and the lead's line", async () => {
+  it("refuses, with the fetch and a rerun, when git cannot find the merge base of this head with origin/main", async () => {
     gitAnswers({
       [MERGE_BASE]: { code: 128, stdout: "", stderr: "fatal: no merge base\n" },
     });
@@ -97,7 +97,21 @@ describe("mergeBaseGate compares every role's bundle with the merge base of the 
     await expect(
       mergeBaseGate(deps, ROOT, STAMP_OF, "writer"),
     ).resolves.toEqual({
-      error: `Could not compare the harness bundle (${STAMP}) with the merge base of this head: fatal: no merge base. ${LEAD}`,
+      error: `Could not find the merge base of this head with origin/main: fatal: no merge base. Run \`git fetch origin main\`, then rerun session spawn. If the fetch does not fix it, the head has no common history with main. Report blocked to your lead with this message.`,
+      code: FAILED,
+    });
+  });
+
+  it("refuses with git's reason and the lead's line when git cannot compare the bundle with the merge base", async () => {
+    gitAnswers({
+      [MERGE_BASE]: ok(`${BASE}\n`),
+      [FRESH]: { code: 128, stdout: "", stderr: "fatal: bad revision\n" },
+    });
+
+    await expect(
+      mergeBaseGate(deps, ROOT, STAMP_OF, "writer"),
+    ).resolves.toEqual({
+      error: `Could not compare the harness bundle (${STAMP}) with the merge base of this head: fatal: bad revision. ${LEAD}`,
       code: FAILED,
     });
   });
@@ -106,7 +120,7 @@ describe("mergeBaseGate compares every role's bundle with the merge base of the 
     await expect(
       mergeBaseGate(deps, ROOT, () => undefined, "writer"),
     ).resolves.toEqual({
-      error: `The harness bundle has no commit stamp, so it cannot be compared with this worktree's sources. ${LEAD}`,
+      error: `The harness bundle has no commit stamp, so it cannot be compared with the sources under tools/harness at the merge base. ${LEAD}`,
       code: FAILED,
     });
     expect(deps.runner.run).not.toHaveBeenCalled();
@@ -211,7 +225,7 @@ describe("mergeBaseOn reads the spawn-bundle-merge-base flag from the main check
     vi.mocked(readOverlay).mockRejectedValue(new FlagError("bad overlay"));
 
     await expect(mergeBaseOn(deps)).resolves.toEqual({
-      warning: `The local overlay of the main checkout cannot be read, so the check of main ran, and spawn-bundle-merge-base is taken as off: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
+      warning: `The local overlay of the main checkout cannot be read, so the check of main is used, and spawn-bundle-merge-base is taken as off: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
     });
   });
 
@@ -222,7 +236,7 @@ describe("mergeBaseOn reads the spawn-bundle-merge-base flag from the main check
     );
 
     await expect(mergeBaseOn(deps)).resolves.toEqual({
-      warning: `The local overlay of the main checkout cannot be read, so the check of main ran, and spawn-bundle-merge-base is taken as off: bad environments. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
+      warning: `The local overlay of the main checkout cannot be read, so the check of main is used, and spawn-bundle-merge-base is taken as off: bad environments. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
     });
   });
 });

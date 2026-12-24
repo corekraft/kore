@@ -273,7 +273,7 @@ describe("bundleGate checks main, with one warning, when the main checkout's ove
   });
 });
 
-const UNREADABLE = `The local overlay of the main checkout cannot be read, so the check of main ran, and spawn-bundle-merge-base is taken as off: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`;
+const UNREADABLE = `The local overlay of the main checkout cannot be read, so the check of main is used, and spawn-bundle-merge-base is taken as off: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`;
 
 function gitOutput(args: readonly string[]): string {
   if (args[0] === "merge-base") {
