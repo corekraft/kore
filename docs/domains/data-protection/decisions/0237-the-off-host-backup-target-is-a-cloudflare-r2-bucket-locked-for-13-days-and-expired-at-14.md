@@ -144,3 +144,7 @@ path and an own bucket always go together.
   applies the Secret of the entry from stdin.
 
 No environment declares an entry yet, and `database-backups` is off.
+
+## Refinement, 2026-12-24: validation refuses an own-target entry while database-backups is on
+
+While `database-backups` is on, `kore validate` refuses each `backup.databaseTargets` entry. The message names the entry and [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927). With the flag off, validation accepts an entry, as before, and no overlay declares one. This section refines "The overlay gives a database its own bucket" above.

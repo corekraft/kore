@@ -257,6 +257,10 @@ export {
 export { loadUnprotectedDatabases } from "./backup-facts-load.js";
 export { databaseTargetErrors } from "./backup-database-targets.js";
 export {
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
+} from "./own-target-refusal.js";
+export {
   platformOwnedClaims,
   type PlatformOwnedClaim,
 } from "./backup-claims.js";
