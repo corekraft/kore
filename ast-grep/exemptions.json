@@ -86,6 +86,7 @@
   "infra/charts/platform-substrate/upstream/manifests/ate-install/atenet-egress.yaml": "vendored file of Agent Substrate v1.1.0, copied unchanged; its comments are upstream's",
   "infra/charts/platform-substrate/upstream/manifests/ate-install/atenet-router.yaml": "vendored file of Agent Substrate v1.1.0, copied unchanged; its comments are upstream's",
   "infra/charts/platform-substrate/upstream/manifests/ate-install/generated/role.yaml": "vendored file of Agent Substrate v1.1.0, copied unchanged; its comments are upstream's",
+  "infra/charts/platform-substrate/upstream/manifests/ate-install/postgres/postgres.yaml": "vendored file of Agent Substrate v1.1.0, copied unchanged; its comments are upstream's",
   "infra/charts/platform-substrate/upstream/manifests/ate-install/sandboxconfig-gvisor.yaml": "vendored file of Agent Substrate v1.1.0, copied unchanged; its comments are upstream's",
   "infra/charts/platform-substrate/upstream/manifests/ate-install/sandboxconfig-validation.yaml": "vendored file of Agent Substrate v1.1.0, copied unchanged; its comments are upstream's",
   "infra/policies/opa/bundles/v1/mask.rego": "comments kept until a live run: stripping changes the chart copy's checksum, and the chart copy must equal this file",

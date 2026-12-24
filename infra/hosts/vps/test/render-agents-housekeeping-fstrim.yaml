@@ -1,0 +1,17 @@
+- name: Render the fstrim drop-ins of the agent runner
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../roles/agents-housekeeping/defaults/main.yaml
+  tasks:
+    - name: Render the fstrim timer drop-in
+      ansible.builtin.template:
+        src: ../roles/agents-housekeeping/templates/fstrim-timer-override.conf.j2
+        dest: "{{ timer_out }}"
+        mode: "0644"
+
+    - name: Render the fstrim service drop-in
+      ansible.builtin.template:
+        src: ../roles/agents-housekeeping/templates/fstrim-service-override.conf.j2
+        dest: "{{ service_out }}"
+        mode: "0644"
