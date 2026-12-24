@@ -44,7 +44,7 @@ The platform mounts the state of the service's flags at `/etc/kore/flags`, as th
 
 A missing or unreadable file, or a file that is not a JSON object, reads every flag off. A value that is not a JSON boolean reads only its own flag off. Each cause writes one log line that names the file and the fix.
 
-To turn a flag on, run `harness flag activate <flag> --environment <env>`. It writes the state file of the platform, once the flag's proof is recorded ([An app declares its flags and the platform holds their state](../../docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)). On a local run only, write the file at its path yourself.
+Only the activation path of the platform writes the state file of the app. Do not write it by hand on a platform. When Lanes cannot read it, check the `/etc/kore/flags` mount. On a local run only, write the file at its path yourself ([An app declares its flags and the platform holds their state](../../docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)).
 
 ## Layout
 
