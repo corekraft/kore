@@ -417,6 +417,19 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     from the `atelet` on the node of that worker or actor. Check this list at
     each upgrade of Substrate.
 
+15. No part of Substrate has a system-critical priority class, and Kore renders
+    no pod quota for those classes. Upstream runs `atelet` at
+    `system-cluster-critical`. An environment of Kore can have one node, which
+    also runs databases. On such a node, a critical pod that does not fit
+    preempts another pod. The kubelet also never evicts a critical pod, so it
+    does not apply the size limit of its `emptyDir` volume.
+
+    The cost: the kubelet can evict `atelet`. While a node is under disk
+    pressure, the kubelet then refuses the new `atelet` pod, and only `atelet`
+    removes files below `/var/lib/ate`. So a person may have to free the disk, with
+    the steps in the `NOTICE` of the chart.
+    Owner-main agreed on 2026-12-23.
+
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
 

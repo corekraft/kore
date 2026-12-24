@@ -48,6 +48,8 @@ spec:
               value: "false"
             - name: AGENTRUNTIME_SUBSTRATE_RECORDS
               value: /var/lib/agent-runtime/records
+            - name: AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS
+              value: {{ .Values.substrate.installTimeoutSeconds | quote }}
             {{- if $substrate }}
             - name: AGENTRUNTIME_SUBSTRATE_KUBECONFIG
               value: /var/run/secrets/agent-runtime-substrate/kubeconfig
@@ -210,6 +212,8 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: agent-runtime-records
+  annotations:
+    helm.sh/resource-policy: keep
   labels:
     app.kubernetes.io/name: agent-runtime
     app.kubernetes.io/part-of: agent-runtime

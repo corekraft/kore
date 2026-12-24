@@ -138,6 +138,8 @@ class SignInEndRulesTest {
     private val done = mutableListOf<String>()
     private var signedIn = true
     private var signOutFails = false
+    private var signOutDefect = false
+    private var signInDefect = false
     private var stopsInSignOut = false
     private var archives = true
     private var deleteFails = false
@@ -146,7 +148,8 @@ class SignInEndRulesTest {
 
     private val signIns = object : SignInPort {
         override fun hasSignedIn(id: String): Boolean {
-            check(!signInUnknown) { "no answer" }
+            check(!signInDefect) { "no answer" }
+            if (signInUnknown) throw SandboxSignInFailed("no answer")
             return signedIn
         }
 
@@ -156,7 +159,8 @@ class SignInEndRulesTest {
                 signedIn = false
                 throw Error("the service stops here")
             }
-            check(!signOutFails) { "no answer" }
+            check(!signOutDefect) { "no answer" }
+            if (signOutFails) throw SandboxSignInFailed("no answer")
             return signedIn
         }
     }
@@ -206,7 +210,7 @@ class SignInEndRulesTest {
     private fun SandboxService.listed() = list("factory").single()
 
     @Test
-    fun `no marked agent sandbox starts in a cluster that keeps no records, and the refusal names the flag`() {
+    fun `no marked agent sandbox starts in a cluster that keeps no records, and the refusal asks the owner`() {
         val inner = FakeSandboxCluster()
         val forgets = object : SandboxCluster by inner {
             override val keepsRecords = false
@@ -216,8 +220,8 @@ class SignInEndRulesTest {
 
         assertEquals(
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
-                "not keep records through a restart; turn on the flag agent-runtime.substrate, or start with " +
-                "signIn false",
+                "not keep records through a restart; ask the owner of agent-runtime to run it on Agent Substrate, " +
+                "or start with signIn false",
             refused.message,
         )
         assertEquals(emptyList<SandboxRecord>(), inner.list("factory"))
@@ -269,7 +273,7 @@ class SignInEndRulesTest {
         clock.atHour(22)
 
         val warning = service.listed().endWarning.orEmpty()
-        assertTrue("ends at 2026-12-24T08:00:00Z with no work" in warning, warning)
+        assertEquals("ends at 2026-12-24T08:00:00Z; this end time is fixed", warning)
     }
 
     @Test
@@ -576,6 +580,96 @@ class SignInEndRulesTest {
     }
 
     @Test
+    fun `the notice of an idle end says that no work was in the agent sandbox`() {
+        val service = service()
+        val id = service.started()
+
+        service.stateAt(24)
+
+        val deleted = "The agent sandbox $id is deleted, because there was no work in it before its idle end. " +
+            "End its session in the account settings."
+        assertTrue(deleted in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `a repeat of a marked start that has ended is refused, also before a restart`() {
+        val service = service()
+        service.stop(service.start(keyed).id)
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
+    }
+
+    @Test
+    fun `a defect in the sign-out is an error line with its stack and no message, and the delete still happens`(
+        output: CapturedOutput,
+    ) {
+        signOutDefect = true
+        val service = service()
+        val id = service.started()
+
+        service.stop(id)
+
+        assertTrue("A defect in the service, at the agent sandbox $id" in output.out, output.out)
+        assertTrue("java.lang.IllegalStateException" in output.out, output.out)
+        assertTrue("at dev.kore.agentruntime" in output.out, output.out)
+        assertFalse("no answer" in output.out, output.out)
+        assertEquals(emptyList<SandboxView>(), service.list("factory"))
+    }
+
+    @Test
+    fun `a defect in the check for a sign-in is an error line, and counts as signed in`(output: CapturedOutput) {
+        signInDefect = true
+        val service = service()
+        val id = service.started()
+
+        service.stop(id)
+
+        assertTrue("A defect in the service, at the agent sandbox $id" in output.out, output.out)
+        assertFalse("no answer" in output.out, output.out)
+        assertTrue(service.told().any { "End its session" in it }, service.told().toString())
+    }
+
+    @Test
+    fun `the next sweep throws a defect of the sign-out one time, after the delete`() {
+        signOutDefect = true
+        val service = service()
+        service.stop(service.started())
+
+        assertThrows(RuntimeException::class.java) { service.stateAt(1) }
+
+        assertEquals(SandboxState.GONE, service.stateAt(2))
+    }
+
+    @Test
+    fun `what the sweep throws holds no message of a defect in a sign-out or in a step of the sweep`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = service.started()
+        signOutDefect = true
+        service.stop(id)
+        cluster.lostFails = true
+
+        val thrown = assertThrows(RuntimeException::class.java) { service.stateAt(1) }
+
+        val printed = thrown.stackTraceToString()
+        assertFalse("no answer" in printed, printed)
+        assertFalse("the list of actors is broken" in printed, printed)
+        assertEquals("java.lang.IllegalStateException", thrown.message)
+        assertEquals(listOf("java.lang.IllegalStateException"), thrown.suppressed.map { it.message })
+    }
+
+    @Test
+    fun `a sign-out that the port refuses is no defect in the log`(output: CapturedOutput) {
+        signOutFails = true
+        val service = service()
+        val id = service.started()
+
+        service.stop(id)
+
+        assertFalse("A defect in the service" in output.out, output.out)
+    }
+
+    @Test
     fun `a repeat of a marked start is refused while its end is not finished`() {
         val cluster = FaultingCluster()
         val service = service(cluster)
@@ -642,9 +736,9 @@ class SignInEndRulesTest {
         cluster.fault = ActorFault.SUSPENDED
         cluster.lostFails = true
 
-        val defect = assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
+        val defect = assertThrows(RuntimeException::class.java) { service.stateAt(1) }
 
-        assertEquals("the list of actors is broken", defect.message)
+        assertEquals("java.lang.IllegalStateException", defect.message)
         assertEquals(emptyList<SandboxView>(), service.list("factory"))
     }
 
@@ -761,9 +855,9 @@ class SignInEndRulesTest {
         cluster.fault = ActorFault.SUSPENDED
         cluster.brokenSuborg = "broken"
 
-        val defect = assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
+        val defect = assertThrows(RuntimeException::class.java) { service.stateAt(1) }
 
-        assertEquals("the list of broken is broken", defect.message)
+        assertEquals("java.lang.IllegalStateException", defect.message)
         assertEquals(emptyList<SandboxView>(), service.list("factory"))
     }
 
@@ -859,7 +953,7 @@ class SignInEndRulesTest {
     fun `each owner notice writes one log line with no text of an adapter, so a restart leaves a record`(
         output: CapturedOutput,
     ) {
-        signOutFails = true
+        signOutDefect = true
         val service = service()
 
         service.stop(service.started())

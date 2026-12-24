@@ -14,6 +14,7 @@ interface Manifest {
     name: string;
     namespace?: string;
     labels?: Record<string, string>;
+    annotations?: Record<string, string>;
   };
   automountServiceAccountToken?: boolean;
   rules?: Rule[];
@@ -110,6 +111,19 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
   });
 });
 
+test("the chart value substrate.installTimeoutSeconds sets the time limit of the Claude Code install", async () => {
+  const limit = async (...values: string[]) =>
+    only(
+      await render(...values),
+      "Deployment",
+    ).spec?.template?.spec.containers[0]?.env.find(
+      ({ name }) => name === "AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS",
+    )?.value;
+
+  expect(await limit()).toBe("270");
+  expect(await limit("substrate.installTimeoutSeconds=200")).toBe("200");
+});
+
 test("an update stops the old pod before the new pod starts", async () => {
   const deployment = only(await render(), "Deployment");
   expect(deployment.spec?.strategy).toEqual({ type: "Recreate" });
@@ -137,6 +151,13 @@ test("the records of the agent sandboxes are on a retained volume that the servi
     value: mount?.mountPath,
   });
   expect(pod.securityContext?.fsGroup).toBe(1000);
+});
+
+test("a removal of the release keeps the claim of the records", async () => {
+  const claim = only(await render(), "PersistentVolumeClaim");
+  expect(claim.metadata.annotations).toEqual({
+    "helm.sh/resource-policy": "keep",
+  });
 });
 
 test("the ServiceAccount token is mounted into the service pod only", async () => {

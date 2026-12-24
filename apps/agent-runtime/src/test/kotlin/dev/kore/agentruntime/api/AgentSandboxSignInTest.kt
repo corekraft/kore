@@ -3,6 +3,7 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.NoticeKind
@@ -39,7 +40,7 @@ class AgentSandboxSignInTest {
         ate,
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    )
+    ) { _, _ -> CommandResult("", "", 0) }
 
     private fun withSuspendOn(check: Api.() -> Unit) =
         withApi(cluster = cluster(), suspendEnabled = true, check = check)

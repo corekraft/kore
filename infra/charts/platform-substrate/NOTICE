@@ -161,7 +161,8 @@ when the kubelet refuses atelet under disk pressure. With it, these steps do not
 pressure. No run tested these steps yet. <context> is the kubeContext of the environment. <host>
 is the SSH name of its node.
 
-1. Note the replica count of each pool: kubectl --context <context> -n agent-sandbox-workers get workerpool
+1. Save the replica counts. This keeps the file of a run that stopped, whose pools are at 0 now:
+    test -s pools-<context>.txt || kubectl --context <context> -n agent-sandbox-workers get workerpool > pools-<context>.txt
 2. Stop each sandbox, also when ate-controller does not run:
     kubectl --context <context> -n agent-sandbox-workers scale workerpool --all --replicas=0
     kubectl --context <context> -n agent-sandbox-workers scale deployment --all --replicas=0
@@ -173,7 +174,7 @@ is the SSH name of its node.
    free. If it stays True, these files are not the cause.
 6. kubectl --context <context> -n ate-system delete pod -l app=atelet
     kubectl --context <context> -n ate-system rollout status daemonset/atelet
-7. Set each pool back to its count:
+7. Set each pool back to its count in that file, then delete the file:
     kubectl --context <context> -n agent-sandbox-workers scale workerpool <pool> --replicas=<count>
 
 To rebuild after the loss of the database, do the steps of decision 11 of the record

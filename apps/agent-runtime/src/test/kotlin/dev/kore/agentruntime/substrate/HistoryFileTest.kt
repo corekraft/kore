@@ -38,7 +38,7 @@ class HistoryFileTest {
     }
 
     @Test
-    fun `a history file that does not parse stops no start, is kept aside and is named in the log`(
+    fun `a history file that does not parse is kept aside, is named in the log and counts as damaged`(
         output: CapturedOutput,
     ) {
         HistoryFile(file).save(history)
