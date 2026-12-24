@@ -13,9 +13,35 @@ import { JudgeError } from "./errors.js";
 import { localFlagOn } from "./self-change-flag.js";
 
 export const JUDGE_ROLE_FLAG = "judge-role-check";
-const JUDGE_ROLES: readonly string[] = ["judge"];
 
-export type JudgeAct = "merge" | "approve" | "send back";
+export type JudgeAct = "merge" | "approve" | "send back" | "land";
+
+const JUDGE = {
+  roles: ["judge"],
+  start:
+    "Start one with `harness session spawn --role judge --name <name> --pr <n> --brief-file <file>` and run the command in that session.",
+};
+
+const LEAD = {
+  roles: ["product-lead"],
+  start:
+    "Run `harness queue merge` in the product-lead session, or start one with `harness session spawn --role product-lead --name <name> --brief-file <file>`.",
+};
+
+const RULES: Readonly<Record<JudgeAct, typeof JUDGE>> = {
+  merge: JUDGE,
+  approve: JUDGE,
+  "send back": JUDGE,
+  land: LEAD,
+};
+
+const REREAD =
+  "Rerun the command. If it fails again, run it on a host where this user can read the processes above it: /proc on Linux, ps on macOS.";
+
+interface Fault {
+  cause: string;
+  fix?: string;
+}
 
 type Deps = Pick<
   CliDeps,
@@ -58,82 +84,104 @@ interface Session {
   name: string;
 }
 
-function sessionOf(start: StartValues | undefined): Session | string {
+function sessionOf(start: StartValues | undefined): Session | Fault {
   if (start === undefined) {
-    return "the start environment of a claude process above this command cannot be read.";
+    return {
+      cause:
+        "the start environment of a claude process above this command cannot be read.",
+      fix: REREAD,
+    };
   }
   const role = start.get(ROLE_VARIABLE);
   if (!role) {
-    return `a claude process above this command has no ${ROLE_VARIABLE}.`;
+    return {
+      cause: `a claude process above this command has no ${ROLE_VARIABLE}.`,
+    };
   }
   const name = start.get(NAME_VARIABLE);
   return name
     ? { role, name }
-    : `a claude process above this command has no ${NAME_VARIABLE}.`;
+    : { cause: `a claude process above this command has no ${NAME_VARIABLE}.` };
 }
 
-function claimed(starts: (StartValues | undefined)[]): Session | string {
-  const sessions = starts.map(sessionOf);
-  const fault = sessions.find((session) => typeof session === "string");
-  if (fault !== undefined) {
-    return fault;
+function claimed(
+  starts: (StartValues | undefined)[],
+  roles: readonly string[],
+): Session | Fault {
+  const sessions: Session[] = [];
+  for (const session of starts.map(sessionOf)) {
+    if ("cause" in session) {
+      return session;
+    }
+    sessions.push(session);
   }
   const [first, ...others] = sessions as [Session, ...Session[]];
   if (others.some((s) => s.role !== first.role || s.name !== first.name)) {
-    return "the claude processes above this command differ in role or name.";
+    return {
+      cause: "the claude processes above this command differ in role or name.",
+    };
   }
-  return JUDGE_ROLES.includes(first.role)
+  return roles.includes(first.role)
     ? first
-    : `a claude process above this command has the wrong role, "${first.role}".`;
+    : {
+        cause: `a claude process above this command has the wrong role, "${first.role}".`,
+      };
 }
 
 async function unrecorded(
   deps: Deps,
   main: string,
   { role, name }: Session,
-): Promise<string | undefined> {
-  const ledger = new Ledger(
-    deps.fs,
-    deps.clock,
-    deps.ids,
-    resolve(main, DEFAULT_LEDGER),
-  );
+): Promise<Fault | undefined> {
+  const path = resolve(main, DEFAULT_LEDGER);
+  const ledger = new Ledger(deps.fs, deps.clock, deps.ids, path);
   let recorded: string | undefined;
   try {
     const { events } = await ledger.list({ kind: "session.launch" });
     recorded = events.filter((event) => event.agent === name).at(-1)?.role;
   } catch (error) {
-    return `the launch records cannot be read (${(error as Error).message}).`;
+    return {
+      cause: `the launch records cannot be read (${(error as Error).message}).`,
+      fix: `Give this user read access to \`${path}\`, then rerun the command.`,
+    };
   }
   if (recorded === undefined) {
-    return `there is no launch record for "${name}" in the ledger of the main checkout.`;
+    return {
+      cause: `there is no launch record for "${name}" in the ledger of the main checkout.`,
+    };
   }
   return recorded === role
     ? undefined
-    : `the newest launch record of "${name}" has the role "${recorded}", not "${role}".`;
+    : {
+        cause: `the newest launch record of "${name}" has the role "${recorded}", not "${role}".`,
+      };
 }
 
 async function faultOf(
   deps: Deps,
   main: string,
   act: JudgeAct,
-): Promise<string | undefined> {
+): Promise<Fault | undefined> {
   const starts =
     deps.processes === undefined
       ? undefined
       : await claudeStartsAbove(deps.processes);
   if (starts === undefined) {
-    return "the processes above this command cannot be read.";
+    return {
+      cause: "the processes above this command cannot be read.",
+      fix: REREAD,
+    };
   }
   if (starts.length === 0) {
     return act === "send back"
       ? undefined
-      : "no claude process is above this command, so no session can be checked.";
+      : {
+          cause:
+            "no claude process is above this command, so no session can be checked.",
+        };
   }
-  const session = claimed(starts);
-  return typeof session === "string"
-    ? session
-    : await unrecorded(deps, main, session);
+  const session = claimed(starts, RULES[act].roles);
+  return "cause" in session ? session : await unrecorded(deps, main, session);
 }
 
 async function commonCheckout(
@@ -198,8 +246,9 @@ export async function requireJudge(deps: Deps, act: JudgeAct): Promise<void> {
   }
   const fault = await faultOf(deps, main, act);
   if (fault !== undefined) {
+    const { roles, start } = RULES[act];
     throw new JudgeError(
-      `Not allowed to ${act} this pull request: ${fault} Only a session with the role ${JUDGE_ROLES.join(" or ")} may. Start one with \`harness session spawn --role judge --pr <n>\` and run the command in that session.`,
+      `Not allowed to ${act} this pull request: ${fault.cause} Only a session with the role ${roles.join(" or ")} may. ${fault.fix ?? start}`,
     );
   }
 }

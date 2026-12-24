@@ -1,102 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { Ledger } from "../ledger/index.js";
-import type { CliDeps, ProcessTable } from "../runtime/index.js";
-import { overlay, testHarness } from "../testing/index.js";
-import { requireJudge, type JudgeAct } from "./caller.js";
-import { JudgeError } from "./errors.js";
+import {
+  ACTS,
+  JUDGE_START,
+  LEAD_LAUNCH,
+  LEAD_START,
+  LEDGER,
+  OVERLAY,
+  claude,
+  depsOf,
+  judge,
+  lead,
+  refusal,
+  shell,
+  table,
+  writer,
+} from "./caller-support.js";
+import { requireJudge } from "./caller.js";
 
-const ACTS: JudgeAct[] = ["merge", "approve", "send back"];
-const OVERLAY = "/repo/infra/environments/local/environment.yaml";
-const LEDGER = "/repo/.kore/state/ledger.jsonl";
-
-interface Fake {
-  name: string;
-  program?: string;
-  values?: Map<string, string>;
-}
-
-const shell: Fake = { name: "bash", program: "/usr/bin/bash" };
-
-function claude(role?: string, name?: string): Fake {
-  const values = new Map<string, string>();
-  if (role !== undefined) {
-    values.set("KORE_ROLE", role);
-  }
-  if (name !== undefined) {
-    values.set("KORE_AGENT", name);
-  }
-  return { name: "claude", program: "/opt/claude/claude", values };
-}
-
-const judge = claude("judge", "judge-a");
-const writer = claude("writer", "writer-a");
-
-function table(...above: (Fake | undefined)[]): ProcessTable {
-  const all: (Fake | undefined)[] = [{ name: "node" }, ...above];
-  return {
-    pid: 100,
-    entry: (pid) => {
-      const found = all[pid - 100];
-      const parent = pid - 99 < all.length ? pid + 1 : 0;
-      return Promise.resolve(
-        found && { parent, name: found.name, program: found.program },
-      );
-    },
-    startValues: (pid) => Promise.resolve(all[pid - 100]?.values),
-  };
-}
-
-interface Setup {
-  processes?: ProcessTable | undefined;
-  on?: boolean;
-  launches?: [name: string, role: string][];
-  files?: Record<string, string>;
-  env?: Record<string, string>;
-  bundle?: string;
-  cwd?: string;
-}
-
-async function depsOf(setup: Setup = {}): Promise<CliDeps> {
-  const { on = true, launches = [["judge-a", "judge"]] } = setup;
-  const { deps } = testHarness({
-    env: setup.env ?? {},
-    files: {
-      "/repo/.git/HEAD": "ref: refs/heads/main\n",
-      [OVERLAY]: overlay({ "judge-role-check": on }),
-      ...setup.files,
-    },
-  });
-  const ledger = new Ledger(deps.fs, deps.clock, deps.ids, LEDGER);
-  for (const [agent, role] of launches) {
-    await ledger.record({
-      source: "terminal",
-      kind: "session.launch",
-      occurredAt: deps.clock.now().toISOString(),
-      pane: "p1",
-      agent,
-      role,
-      tier: "claude-sonnet-5-6",
-    });
-  }
-  return {
-    ...deps,
-    cwd: setup.cwd ?? deps.cwd,
-    bundleUrl: setup.bundle ?? "file:///repo/skills/bin/harness.mjs",
-    ...("processes" in setup
-      ? { processes: setup.processes }
-      : { processes: table(shell, judge) }),
-  } as CliDeps;
-}
-
-const refusal = async (setup: Setup, act: JudgeAct = "merge") => {
-  const deps = await depsOf(setup);
-  const error = await requireJudge(deps, act).then(
-    () => undefined,
-    (thrown: unknown) => thrown,
-  );
-  expect(error).toBeInstanceOf(JudgeError);
-  return (error as JudgeError).message;
-};
+const PROCESS_FIX = "where this user can read the processes above it";
 
 describe("where the role check applies", () => {
   it.each(ACTS)("lets a launched judge session %s", async (act) => {
@@ -167,7 +88,7 @@ describe("the role the commands ask for", () => {
 
     expect(message).toContain(`Not allowed to ${act} this pull request`);
     expect(message).toContain(reason);
-    expect(message).toContain("harness session spawn --role judge");
+    expect(message).toContain(JUDGE_START);
   });
 
   it("lets a command with no claude process above send back", async () => {
@@ -193,7 +114,7 @@ describe("the role the commands ask for", () => {
 
     expect(message).toContain('the wrong role, "writer"');
     expect(message).toContain("Only a session with the role judge may");
-    expect(message).toContain("harness session spawn --role judge");
+    expect(message).toContain(JUDGE_START);
   });
 
   it.each([
@@ -204,6 +125,43 @@ describe("the role the commands ask for", () => {
     const message = await refusal({ processes: table(...above) });
 
     expect(message).toContain("differ in role or name");
+  });
+});
+
+describe("the role the landing asks for", () => {
+  it("lets a launched product-lead session land", async () => {
+    const deps = await depsOf({
+      launches: LEAD_LAUNCH,
+      processes: table(shell, lead),
+    });
+
+    await expect(requireJudge(deps, "land")).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ["a judge", [shell, judge], 'the wrong role, "judge"'],
+    ["a writer", [shell, writer], 'the wrong role, "writer"'],
+    ["a session with no role", [claude(undefined, "a")], "has no KORE_ROLE"],
+    ["no claude process", [shell], "no claude process is above this command"],
+  ])("refuses to land for %s", async (_case, above, reason) => {
+    const message = await refusal({ processes: table(...above) }, "land");
+
+    expect(message).toContain("Not allowed to land this pull request");
+    expect(message).toContain(reason);
+    expect(message).toContain("Only a session with the role product-lead may");
+    expect(message).toContain("Run `harness queue merge` in the product-lead");
+    expect(message).toContain(LEAD_START);
+    expect(message).not.toContain("--role judge");
+  });
+
+  it.each(ACTS)("refuses to %s for product-lead", async (act) => {
+    const message = await refusal(
+      { launches: LEAD_LAUNCH, processes: table(lead) },
+      act,
+    );
+
+    expect(message).toContain('the wrong role, "product-lead"');
+    expect(message).toContain(JUDGE_START);
   });
 });
 
@@ -263,6 +221,19 @@ describe("the claude processes the role check reads", () => {
       );
     },
   );
+
+  it.each([
+    ["a process above", table(shell, undefined)],
+    ["a claude start environment", table({ name: "claude" })],
+  ])(
+    "says how to read %s, not how to start a session",
+    async (_case, processes) => {
+      const message = await refusal({ processes });
+
+      expect(message).toContain(PROCESS_FIX);
+      expect(message).not.toContain("session spawn");
+    },
+  );
 });
 
 describe("the launch record the role check matches", () => {
@@ -271,6 +242,7 @@ describe("the launch record the role check matches", () => {
 
     expect(message).toContain('there is no launch record for "judge-a"');
     expect(message).not.toContain("wrong role");
+    expect(message).toContain(JUDGE_START);
   });
 
   it("goes by the newest launch record of the name", async () => {
@@ -291,9 +263,15 @@ describe("the launch record the role check matches", () => {
       throw new Error("EACCES: ledger");
     };
 
-    await expect(requireJudge(deps, "merge")).rejects.toThrow(
+    const message = String(
+      await requireJudge(deps, "merge").catch((thrown: unknown) => thrown),
+    );
+
+    expect(message).toContain(
       "the launch records cannot be read (EACCES: ledger)",
     );
+    expect(message).toContain(`Give this user read access to \`${LEDGER}\``);
+    expect(message).not.toContain("session spawn");
   });
 
   it("refuses when the flag cannot be read", async () => {
