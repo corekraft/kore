@@ -25,7 +25,7 @@ Refines: [Image scanning uses Syft and Grype, audit first](0258-image-scanning-u
 4. **Unchanged, pinned image.** A new finding never breaks an unrelated merge.
    - For a digest that a release does not rebuild, the report lists the finding. A ticket with a due date tracks it. The release gate does not block it.
    - An image that the release job builds again is a new image, even with an unchanged source. Points 1 to 3 apply to it. Such a finding can stop a release. Fix it, or accept it under point 5.
-5. **No fix, and accepted findings.** A finding with no fix and no accepted entry does not block the release, because a release cannot clear it. The release job lists it as a missing entry, and a ticket with a due date tracks it. Each accepted entry has a reason and an expiry date, as [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md) requires. The release gate fails an expired entry that is still present, for each image that the release job builds. The expiry check never runs as a merge check, so a date cannot break an unrelated merge.
+5. **No fix, and accepted findings.** A finding with no fix and no accepted entry does not block the release, because a release cannot clear it. The release job lists it as a missing entry, and a ticket with a due date tracks it. Each accepted entry has a reason and an expiry date, as [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md) requires. After the switch, the release gate fails an expired entry that is still present, for each image that the release job builds. Before the switch, the release job reports the expired entry and does not refuse the release. This is the release job's form of the expiry check of [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md). It follows the audit-first rule. The expiry check never runs as a merge check, so a date cannot break an unrelated merge. An expired entry fails the gate only when its vulnerability ID matches a finding in an image that the release job builds.
 6. **Clean window.** The block can start only after 30 consecutive nightly runs. The runs come from [Report vulnerabilities in the locked images on a schedule, in audit mode](https://github.com/corekraft/kore/issues/1154). The count starts at the first green scheduled run, so the report must run clean before the block starts. The closing comment of that ticket records this trigger.
    - In each run, no image of point 2 has an unaccepted Critical or High finding, with or without a fix.
    - A run counts only if it completes, scans every image of point 2 and uses a current vulnerability database.
@@ -40,9 +40,21 @@ The delivery loop makes the switch of a vulnerability scan from audit to enforce
 
 The switch is its own change. It passes the judge and every gate of the tools that it uses. The stop of the owner still applies. The grounds are rule 5 of [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md). It lets the loop move a guardrail to enforce. [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md) gives the factory the move back to audit.
 
+## Exception to "Pin everything"
+
+The vulnerability database of Grype is an input of the release gate. It has no fixed version in the repository. This is an exception to [Pin everything](../../../principles/platform/pin-everything.md), for this database only. The Grype version stays pinned.
+
+A fixed database does not contain the advisories that come after its build. The gate can then pass an image with a known finding. After the switch, point 7 also refuses a database that is more than five days old. A pin thus needs a new change at least every five days.
+
+For each image that it scans, the release job records three values of `grype db status -o json`. They are `schemaVersion`, `built` and `from`. The `from` value gives the address of the database archive and its SHA-256 checksum. The job attaches this record to the GitHub release of the tag. It does this also when the gate stops the release.
+
+Each run adds its own record and replaces no record. To find the database that judged a release, read the records on that release. A record identifies the database. Kore keeps no copy of the database.
+
+We examine this exception again in the change that switches the release gate to enforce. We also examine it in each change of the Grype version. We also examine it if a database causes a wrong result of the gate.
+
 ## Consequences
 
 - The release job scans each image that it builds before the push and the signature. An image with a blocking finding gets no release signature.
 - A pinned image that a release does not rebuild cannot stop a release or a merge. A ticket with a due date tracks its finding.
-- An accepted entry for an image that the release builds fails the release gate when it expires. No merge fails on a date.
-- Until the switch, no vulnerability scan blocks an image. The release job reports a failed scan or a stale database, and does not refuse it.
+- After the switch, an expired entry fails the release gate, as point 5 says. No merge fails on a date.
+- Until the switch, no vulnerability scan blocks an image. The release job reports a failed scan, a stale database or an expired entry, and does not refuse the release.
