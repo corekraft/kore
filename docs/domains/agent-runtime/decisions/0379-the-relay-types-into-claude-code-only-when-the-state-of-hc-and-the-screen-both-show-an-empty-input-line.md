@@ -65,6 +65,11 @@ The pull request
 holds the check and its test. The relay calls the check before it types, and the
 agent sandbox image holds the check. A test fails a changed pin until a new probe.
 
+The work of a ticket ends only when Claude Code creates the empty file
+`~/ticket/done`, as the sentence asks. The turn state of `hc` does not end the
+work. A turn also ends when Claude Code waits for an answer of the owner. The
+relay takes the result of a ticket only one time.
+
 ## Consequences
 
 - A new release can change its screen. The tests of the screen check read
@@ -75,3 +80,5 @@ agent sandbox image holds the check. A test fails a changed pin until a new prob
 - A grey suggestion in the input line reads as text, so the check refuses.
 - A person can press a key between the check and the sentence. This window is
   small, but it is not zero.
+- If Claude Code does not create the file, the relay gives no result. After the
+  turn ends, it says that the work waits for the owner.
