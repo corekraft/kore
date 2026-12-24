@@ -22,6 +22,7 @@ import {
   releaseProofOn,
   SCAN_JOB,
   trailFromRecord,
+  trustOf,
   withLightReview,
   type AppChecks,
   type FullRunRow,
@@ -134,7 +135,8 @@ async function checksOf(
         target.carry,
       )
     : [view.headSha];
-  return withLightReview(gathered, view, light, heads);
+  const trust = light ? await trustOf(context.deps.fs, root) : undefined;
+  return withLightReview(gathered, view, light, heads, trust);
 }
 
 async function fullFactsOf(

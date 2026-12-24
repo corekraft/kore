@@ -1,7 +1,19 @@
+import type { AuthorTrust } from "../marker-author/index.js";
 import { withoutSender } from "../sender/index.js";
 import type { PrView } from "./checks.js";
 import { NAMED_HEAD, VERDICT_LINE } from "./review-verdict.js";
-import { sendBackReason } from "./send-back.js";
+import { ignoredSendBackLine, sendBackReason } from "./send-back.js";
+import { trustedPrComments } from "./trusted-comments.js";
+
+export type DeltaTrust = AuthorTrust | undefined;
+
+export function ignoredSendBackOf(
+  view: PrView,
+  trust: DeltaTrust,
+  pr: number,
+): string | undefined {
+  return ignoredSendBackLine(view.comments, trust, pr);
+}
 
 export interface EarlierReview {
   head: string;
@@ -17,8 +29,13 @@ function findingsAfter(text: string, line: RegExpExecArray): string[] {
     .map((row) => row.slice(2).trim());
 }
 
-export function earlierReview(view: PrView): EarlierReview | undefined {
-  const bodies = view.comments.map((c) => withoutSender(c.body)).reverse();
+export function earlierReview(
+  view: PrView,
+  trust?: AuthorTrust,
+): EarlierReview | undefined {
+  const bodies = trustedPrComments(view.comments, trust)
+    .map((c) => withoutSender(c.body))
+    .reverse();
   for (const text of bodies) {
     const line = VERDICT_LINE.exec(text);
     const head = NAMED_HEAD.exec(line?.[1] ?? "")?.[1];

@@ -159,7 +159,7 @@ describe("ignoredSendBackLine names a send-back that the filter left out, by cou
       42,
     );
     expect(line).toBe(
-      "Left out 1 comment on PR #42 that starts like a send-back: its author is not a trusted account (marker-known-authors).",
+      "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).",
     );
     expect(line).not.toContain("someone");
     expect(line).not.toContain("diff is empty");
