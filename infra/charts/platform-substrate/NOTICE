@@ -138,6 +138,9 @@ A sandbox with a sign-in or work, or in doubt, goes only after the owner's yes t
 sandbox, through owner-main. A yes for a group or for "all old ones" is no yes. That yes stands
 before a worker pool goes to 0 or away.
 
+First write a request in a ticket. It gives each such sandbox by its id, with its holder and what
+is in it, and the time of the list. It gives no private content, because the repository is public.
+
 Owner-main records each yes as a comment on the ticket of the request, before the delete. The
 comment gives the owner's yes in the owner's words, the sandbox id and the time of the yes. It
 gives no name, no mail address and nothing of what is in the sandbox. Without this comment there

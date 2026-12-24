@@ -401,9 +401,11 @@ permits: an agent can make the limit stricter.
          holder says that it has no work. A record or a mark that you cannot read
          counts as a sign-in mark.
 
-       Then write a request with the list. It gives each sandbox by its id, with
+       Then write a request with the list in a ticket. It gives each sandbox by its id, with
        its holder, what is in it and the confirmation of its holder, if there is
-       one. It gives the time of the list. A delete ends the sign-in, and it loses
+       one. It gives the time of the list.
+       It gives no private content, because the repository is public.
+       A delete ends the sign-in, and it loses
        the work in the sandbox. The person signs in again after the change.
 
        Delete a sandbox with a sign-in or work, or in doubt, only after the

@@ -196,6 +196,22 @@ test("a yes exists only as a comment that owner-main writes on the ticket, with 
   expect(await removal()).toContain("Record each yes as above.");
 });
 
+test("the list of principles names the stricter exception beside the money limit", async () => {
+  expect(await part("docs/principles/README.md", "[Agents have full autonomy, except for money]", "[Record each significant change")).toContain(
+    "An agent asks the owner only before an action that adds cost. One recorded exception is stricter: the delete of an agent sandbox with a sign-in or work, or in doubt, also needs the owner's yes.",
+  );
+});
+
+test("the yes has a request in a ticket to stand on, with no private content", async () => {
+  const noPrivateContent = "It gives no private content, because the repository is public.";
+
+  expect(await warning()).toContain(
+    `First write a request in a ticket. It gives each such sandbox by its id, with its holder and what is in it, and the time of the list. ${noPrivateContent} Owner-main records each yes`,
+  );
+  expect(await listStep()).toContain("Then write a request with the list in a ticket.");
+  expect(await listStep()).toContain(`It gives the time of the list. ${noPrivateContent}`);
+});
+
 test("no sentence asks a sandbox to push, because no sandbox can", async () => {
   const texts = [
     await part(record, "Refines:", "## Alternatives"),
