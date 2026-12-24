@@ -157,8 +157,8 @@ permits: an agent can make the limit stricter.
 
     Tell the holder of each agent sandbox with a sign-in or work first. The
     rebuild ends the sign-in, and it can lose the work. Read the sources again
-    directly before step 1, the delete of the actor state. If they show a sandbox that the recorded list does
-    not name, or a directory name that the request does not give, stop.
+    directly before step 1, the delete of the actor state. If they show a
+    sandbox or a directory name that the request does not give, stop.
 
     Some clusters hold stored data, or an agent sandbox with a sign-in or work.
     There the rebuild starts only after a recorded decision on this exact list.
@@ -299,8 +299,9 @@ permits: an agent can make the limit stricter.
     platform up ended with no error, because it deletes what the rebuild made.
 
     A second run finds fewer sandboxes than the recorded list names, because the
-    first run removed them. Keep that list and its decision. Go on only if no
-    source shows a sandbox that the list does not name. The test actor of step 8
+    first run removed them. Keep that list, its decision and each recorded yes.
+    Go on only if no source shows a sandbox that the list does not name. The
+    test actor of step 8
     is not such a sandbox.
 
     Until a live spec has run these steps, do not run them on a shared cluster
@@ -407,9 +408,10 @@ permits: an agent can make the limit stricter.
          message, or a copy of it by another session, is no confirmation.
 
        Then write a request with the list in a ticket, before you ask the
-       holders. It gives each sandbox by its id, with its holder and what you
-       know is in it. It gives the time of the list. Each holder confirms in a
-       comment there. The request and its comments give no private content,
+       holders to confirm. It gives each sandbox by its id, with its holder and
+       what you know is in it. It gives the time of the list. Each holder
+       confirms in a comment there. The request and its comments give no private
+       content,
        because the repository is public.
 
        A delete ends the sign-in, and it loses
@@ -417,9 +419,9 @@ permits: an agent can make the limit stricter.
 
        Delete a sandbox with a sign-in or work, or in doubt, only after the
        owner's yes that names that sandbox, through owner-main. A yes for a group
-       or for "all old ones" is no yes. It stands before the first command that
-       can remove actor state, also before a worker pool goes. A later delete of
-       such a sandbox needs that yes, too.
+       or for "all old ones" is no yes. That yes stands before the first command
+       that can remove actor state, also before a worker pool goes. A later
+       delete of such a sandbox needs that yes, too.
 
        Owner-main records each yes as a comment on the ticket of the request,
        before the delete. The comment gives the owner's yes in the owner's words,
@@ -427,15 +429,20 @@ permits: an agent can make the limit stricter.
        and nothing of what is in the sandbox. Without this comment there is no
        yes, and a comment of another session is none.
 
-       Read the three sources again directly before the delete. If they show a
-       sandbox that the request does not name, stop. A second run can show fewer,
-       because the first run removed them.
+       Read the three sources again directly before the delete. If `lastActiveAt`
+       of a record is after the confirmation of its holder, ask that holder
+       again. If they show a sandbox that the request does not name, stop. A
+       second run can show fewer, because the first run removed them.
 
        Then each holder deletes its own sandboxes with
        `DELETE /api/v1/agent-sandboxes/{id}` and its own token. A delete does not
        go back. A delete that stopped half way can run again. A second delete
        answers 200 with the state `GONE`, or 404 with the code
        `SANDBOX_NOT_FOUND`. Neither answer is a failure.
+
+       With no archive adapter, the service refuses the delete of a sandbox
+       without the sign-in mark with 409 and the code `ARCHIVE_NOT_CONFIRMED`.
+       Then stop and ask agent-runtime.
 
        The calls need the caller check of the service, which the flag
        `agent-runtime.caller-tokens` turns on.
@@ -470,8 +477,9 @@ permits: an agent can make the limit stricter.
        request. The service itself ends a sandbox at its time and asks nobody.
 
        From the start of the wait, nobody starts a new agent sandbox. The wait
-       replaces the delete, not the look afterwards: the step goes on only when
-       the list is empty. In each other case, stop and ask the one whom
+       replaces the delete, not the look afterwards: the step goes on only when no
+       source shows a sandbox. If one still shows a sandbox, stop and ask the one
+       whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
        names for destruction of data. For a sandbox with a sign-in or work, or in
        doubt, that is the owner, through owner-main.
@@ -495,11 +503,12 @@ permits: an agent can make the limit stricter.
 
        You see: a new start of a sandbox answers 404 with the code `STARTS_OFF`.
        No source shows a sandbox. The pull request holds, with its full head, a
-       recorded decision on this exact list. The decision goes by the way of
+       recorded decision on the exact list of the request. The decision goes by
+       the way of
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
        the advisor, or a brief with a challenger. For each sandbox with a sign-in
-       or work on that list, the decision is the owner's yes that names it,
-       through owner-main.
+       or work, or in doubt, on that list, the decision is the owner's yes that
+       names it, through owner-main.
 
        If a source shows a sandbox, do not merge. Stop and ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
@@ -525,11 +534,12 @@ permits: an agent can make the limit stricter.
        You see: `made actor template sandbox-<12 hex>` in the output of
        `kubectl --context <context> --namespace agent-runtime-substrate-setup logs job/substrate-setup`.
        If the output names a sandbox, end it only as step 1, the list and delete step, says. First get a
-       recorded decision on this exact list. The decision goes by the way of
+       recorded decision on the sandboxes that the output names. The decision goes
+       by the way of
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
-       the advisor, or a brief with a challenger. For a sandbox with a sign-in or
-       work, that is the owner's yes that names it, through owner-main. Then run
-       the command again.
+       the advisor, or a brief with a challenger. For each sandbox with a sign-in
+       or work, or in doubt, that is the owner's yes that names it, through
+       owner-main. Then run the command again.
 
     3. Record the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
