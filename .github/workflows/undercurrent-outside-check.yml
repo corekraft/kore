@@ -1,0 +1,69 @@
+name: undercurrent-outside-check
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: undercurrent-outside-check
+  cancel-in-progress: false
+
+jobs:
+  outside:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Read the Undercurrent outside check flag
+        id: flag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          content=$(gh api "repos/$GH_REPO/contents/infra/environments/nonprod/flags/undercurrent.json" --jq .content) || {
+            echo "could not read infra/environments/nonprod/flags/undercurrent.json on the default branch, so the Undercurrent outside check cannot tell whether its flag is on. Check that the file exists and that the token can read the repository, then run this job again." >&2
+            exit 1
+          }
+          on=$(printf '%s' "$content" | base64 -d | jq -r '.flags["undercurrent.outside-check"] // false')
+          echo "on=$on" >> "$GITHUB_OUTPUT"
+          if [ "$on" != "true" ]; then
+            echo "undercurrent.outside-check is off, so the Undercurrent outside check does nothing."
+          fi
+      - name: Probe the public address
+        id: probe
+        if: steps.flag.outputs.on == 'true'
+        env:
+          UNDERCURRENT_PUBLIC_URL: ${{ vars.UNDERCURRENT_PUBLIC_URL }}
+        run: |
+          if [ -z "$UNDERCURRENT_PUBLIC_URL" ]; then
+            echo "the repository variable UNDERCURRENT_PUBLIC_URL is not set; set it to the public address of Undercurrent, then run this job again"
+            exit 1
+          fi
+          set +e
+          out=$(curl -sS -o /dev/null -w '%{http_code} %{time_total}' --max-time 10 "$UNDERCURRENT_PUBLIC_URL")
+          code=$?
+          set -e
+          status=${out%% *}
+          time=${out#* }
+          case "$status" in
+            2[0-9][0-9]) answered=1 ;;
+            *) answered=0 ;;
+          esac
+          if [ "$code" -eq 0 ] && [ "$answered" -eq 1 ]; then
+            result=up
+          else
+            result=down
+          fi
+          line="$(date -u +%Y-%m-%dT%H:%MZ) $result ${time}s HTTP $status"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "line=$line" >> "$GITHUB_OUTPUT"
+          if [ "$result" = "down" ]; then
+            echo "$line"
+            echo "The public address did not answer with a 2xx status in time. Restore the public address of Undercurrent, then run the undercurrent-outside-check workflow again with workflow_dispatch."
+            exit 1
+          fi

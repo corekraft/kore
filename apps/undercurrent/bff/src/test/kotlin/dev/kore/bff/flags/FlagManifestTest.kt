@@ -41,6 +41,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-lanes",
                         "undercurrent.cockpit-factory",
                         "undercurrent.cockpit-lane-publish",
+                        "undercurrent.outside-check",
                     )
             }
 
