@@ -122,8 +122,15 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     rebuild, also when it belongs to another atespace.
 
     Then make the list of the agent sandboxes. Use the step of the image change
-    that lists and deletes each agent sandbox, with its stop rules. When the
-    database still answers, read all three sources.
+    that lists and deletes each agent sandbox. Use only its sources, its stop
+    rules and its request with the list. When the database still answers, read
+    all three sources.
+
+    Do not use its condition about the delete rules, its delete or wait, or its
+    pull request.
+    Its check of the pull request does not apply. The rebuild changes no image,
+    and step 1, the delete of the actor state, ends each sandbox. Its conditions
+    for open writes are true after step 3, the delete of the database.
 
     After the loss of the database, read only two sources: the directories of
     each node and the records. The third source is the list of each holder. It
@@ -254,8 +261,13 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        account. The store is then closed,
        and the list of owners is `kore-no-bootstrap-owner` again.
 
-       Show this as the close of the writes and the refusal check of the image
-       change say. Only after that, turn `agent-runtime.sandbox-api` on again.
+       Show this with two steps of the image change. From the step that closes the
+       writes, use only its two waits and its two checks. Do not use its pull
+       request, because step 9, the close, already ran the platform up.
+
+       Then do the refusal check, with each of its commands. Where it says to
+       close the writes again, do step 9 again. Only after both steps, turn
+       `agent-runtime.sandbox-api` on again.
 
     A run that stopped can go on. If step 9, the close, ran, do the values change
     and the platform up again. Do not delete the database again after the

@@ -143,8 +143,10 @@ To remove the component, do these steps in this order. <context> is the kubeCont
 environment, in infra/environments/<environment>/environment.yaml.
 
 Before the first command, make sure that no agent sandbox runs. Do the step of the image change that
-lists and deletes each agent sandbox, but make no pull request. That step turns the sandbox API
-off, makes the list of the sandboxes, ends each one and looks again.
+lists and deletes each agent sandbox. Make no pull request of that step, because the removal
+changes no image and opens no writes. Its check of the pull request and its conditions for open
+writes do not apply. That step turns the sandbox API off, makes the list of the sandboxes, ends
+each one and looks again.
 
 Delete a sandbox with a sign-in or work only after a recorded decision on this exact list. The
 decision goes by the way of the record "The owner keeps only money": the advisor, or a brief with a
