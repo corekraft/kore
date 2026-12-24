@@ -270,15 +270,19 @@ description = "Run the integration spec of the BackupRequest CustomResourceDefin
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-request-crd-render.spec.ts"
 
 [tasks.test-integration-backup-watcher-rbac-render]
-description = "Run the integration spec of the backup watcher's rights: with database-backups and backup-request-hook on, the platform-config chart renders the watcher ServiceAccount, the ClusterRole with get, list and watch on backuprequests and update and patch on backuprequests/status, the Role in kore-backup with create, get, list and delete on jobs and get on the daily CronJob by name, and the Role in kore-backup-freshness with get on the one freshness ConfigMap by name; no rule uses a wildcard or names a Secret, no Role in kore-backup grants configmaps, and with either flag off no watcher object renders. Renders with helm, no cluster and no Docker"
+description = "Run the integration spec of the backup watcher's rights: with database-backups on, the platform-config chart renders the watcher ServiceAccount and the Role in kore-backup-freshness with get on the one freshness ConfigMap by name; with backup-request-hook on too, it also renders the ClusterRole with get, list and watch on backuprequests and update and patch on backuprequests/status, and the Role in kore-backup with create, get, list and delete on jobs and get on the daily CronJob by name; no rule uses a wildcard or names a Secret, no Role in kore-backup grants configmaps, and with database-backups off no watcher object renders. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-rbac-render.spec.ts"
 
+[tasks.test-integration-backup-watcher-metrics-render]
+description = "Run the integration spec of the metrics of the backup watcher's Deployment: with database-backups and backup-request-hook on, the watcher pod carries the Prometheus scrape annotations for /metrics on its probe port, and the variable KORE_BACKUP_DATABASES names the databases the daily backup dumps; with database-backups off, no watcher pod renders. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-metrics-render.spec.ts"
+
 [tasks.test-integration-backup-watcher-probes-render]
-description = "Run the integration spec of the probes of the backup watcher's Deployment: HTTP readiness on /readyz and liveness on /livez with their periods, timeouts and thresholds, one port named probe and the variable KORE_WATCH_PROBE_PORT from backupJobs.watcherProbePort, a blank port refuses the render naming it, and no volume, no Secret and no second port. Renders with helm, no cluster and no Docker"
+description = "Run the integration spec of the probes of the backup watcher's Deployment: HTTP readiness on /readyz and liveness on /livez with their periods, timeouts and thresholds, one port named probe and the variable KORE_WATCH_PROBE_PORT from backupJobs.watcherProbePort, the variable KORE_WATCH_REQUESTS set to on while backup-request-hook is on and to off while it is off, a blank port refuses the render naming it, and no volume, no Secret and no second port. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-probes-render.spec.ts"
 
 [tasks.test-integration-backup-watcher-deployment-render]
-description = "Run the integration spec of the backup watcher's Deployment: with database-backups and backup-request-hook on, the platform-config chart renders one Deployment kore-backup-watcher in kore-backup with one replica, strategy Recreate, the watcher ServiceAccount, the token mounted, the same image as the daily CronJob, the watcher program as its command, 10m CPU and 96Mi memory requested, and 100m CPU and 96Mi memory limited; a blank watcher value refuses the render naming it; with either flag off no Deployment renders and the render equals the baseline; and no overlay turns both flags on while the approved kore-backup digest is the v0.26.0 one. Renders with helm, no cluster and no Docker"
+description = "Run the integration spec of the backup watcher's Deployment: with database-backups on, the platform-config chart renders one Deployment kore-backup-watcher in kore-backup with one replica, strategy Recreate, the watcher ServiceAccount, the token mounted, the same image as the daily CronJob, the watcher program as its command, 10m CPU and 96Mi memory requested, and 100m CPU and 96Mi memory limited; a blank watcher value refuses the render naming it; with database-backups off no Deployment renders and the render equals the baseline; and no overlay turns database-backups on while the approved kore-backup digest is one of the released digests that lack the watcher's heartbeat, KORE_WATCH_REQUESTS switch or /metrics (v0.26.0, v0.73.0, v0.80.0 and v0.84.0). Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-watcher-deployment-render.spec.ts"
 
 [tasks.test-integration-platform-config-delivery-watcher-kinds]
@@ -445,6 +449,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 [tasks.test-integration-vps-host-update-removal]
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"
+
+[tasks.test-integration-vps-k3s-epyc-vms]
+description = "Run the integration spec of the kore-prod and kore-nonprod play alone: the k3s maintenance window is held weekly on Sunday at 03:00 UTC and marked confirmed, and the upgrade window stays off. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-epyc-vms.spec.ts"
+
+[tasks.test-integration-vps-k3s-upgrade-window]
+description = "Run the integration spec of the k3s upgrade window alone: the window refusals name the VM play of epyc.yaml, the window is read only while k3s_upgrade_window is true, and an upgrade outside the window is refused. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-upgrade-window.spec.ts"
 
 [tasks.test-integration-app-subjects]
 description = "Run the integration specs of the app workflow subjects: the nonprod and prod image-policy lists, and the subjects that verify-release checks. No cluster and no Docker"

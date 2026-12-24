@@ -1,15 +1,27 @@
+import {
+  connect,
+  createServer as createNetServer,
+  type AddressInfo,
+} from "node:net";
 import { expect, test, vi } from "vitest";
 import type { Beat } from "./backup-request-watch-beat.js";
+import { watchRequestsWithin } from "./backup-request-watch.js";
 import {
   answerProbe,
+  keepBeating,
   probePort,
   probeStatus,
+  requestsWatchedOf,
   type StopSource,
   watchRequestsUntilStopped,
 } from "./backup-request-watch-main.js";
 
 vi.mock("./backup-request-watch-beat.js", () => ({
   createBeat: () => ({ beat: () => {}, beatWithin: () => false }),
+}));
+
+vi.mock("./backup-request-watch.js", () => ({
+  watchRequestsWithin: vi.fn(async () => {}),
 }));
 
 function recordingSignals(): StopSource & { events: string[] } {
@@ -27,6 +39,66 @@ function beatAged(ageMilliseconds: number | undefined): Beat {
     beat: () => {},
     beatWithin: (milliseconds) =>
       ageMilliseconds !== undefined && ageMilliseconds <= milliseconds,
+  };
+}
+
+async function freePort(): Promise<number> {
+  const server = createNetServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((done) => server.close(() => done()));
+  return port;
+}
+
+async function listeningOn(port: number): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const open = await new Promise<boolean>((done) => {
+      const socket = connect(port, "127.0.0.1", () => {
+        socket.end();
+        done(true);
+      });
+      socket.on("error", () => done(false));
+    });
+    if (open) {
+      return;
+    }
+    await new Promise((done) => setTimeout(done, 20));
+  }
+  throw new Error(`no probe server listens on port ${port}`);
+}
+
+interface WatcherRun {
+  running: Promise<void>;
+  finished: () => boolean;
+  stop: () => void;
+}
+
+async function startWatcher(watch: string | undefined): Promise<WatcherRun> {
+  const listeners = new Map<string, () => void>();
+  const source: StopSource = {
+    once: (event, listener) => {
+      listeners.set(event, listener);
+    },
+  };
+  const port = await freePort();
+  const running = watchRequestsUntilStopped(
+    {
+      KUBERNETES_SERVICE_HOST: "127.0.0.1",
+      KORE_BACKUP_DATABASES: "[]",
+      KORE_WATCH_PROBE_PORT: String(port),
+      ...(watch === undefined ? {} : { KORE_WATCH_REQUESTS: watch }),
+    },
+    source,
+  );
+  let finished = false;
+  void running.then(() => {
+    finished = true;
+  });
+  await listeningOn(port);
+  return {
+    running,
+    finished: () => finished,
+    stop: () => listeners.get("SIGTERM")!(),
   };
 }
 
@@ -125,6 +197,79 @@ test("reports a failed /metrics read to the log with the fix to make", async () 
   expect(reports.join("\n")).toMatch(
     /cannot serve \/metrics: the token file is missing\. Fix the cause above/,
   );
+});
+
+test("watches requests while KORE_WATCH_REQUESTS is on, and when it is not set", async () => {
+  for (const watch of ["on", undefined]) {
+    vi.mocked(watchRequestsWithin).mockClear();
+    vi.mocked(watchRequestsWithin).mockImplementation(
+      (_env, signal) =>
+        new Promise<void>((done) => {
+          signal.addEventListener("abort", () => done());
+        }),
+    );
+
+    const run = await startWatcher(watch);
+    await vi.waitFor(() =>
+      expect(watchRequestsWithin).toHaveBeenCalledTimes(1),
+    );
+    run.stop();
+    await run.running;
+  }
+});
+
+test("does not watch requests while KORE_WATCH_REQUESTS is off, and keeps running until it is stopped", async () => {
+  vi.mocked(watchRequestsWithin).mockClear();
+  const run = await startWatcher("off");
+
+  await new Promise((done) => setTimeout(done, 50));
+  expect(run.finished()).toBe(false);
+  run.stop();
+  await run.running;
+
+  expect(watchRequestsWithin).not.toHaveBeenCalled();
+});
+
+test("reports that requests are watched when KORE_WATCH_REQUESTS is on or not set", () => {
+  expect(requestsWatchedOf({ KORE_WATCH_REQUESTS: "on" })).toBe(true);
+  expect(requestsWatchedOf({})).toBe(true);
+});
+
+test("reports that requests are not watched when KORE_WATCH_REQUESTS is off", () => {
+  expect(requestsWatchedOf({ KORE_WATCH_REQUESTS: "off" })).toBe(false);
+});
+
+test("refuses a KORE_WATCH_REQUESTS that is neither on nor off, and names the two values", () => {
+  expect(() => requestsWatchedOf({ KORE_WATCH_REQUESTS: "yes" })).toThrow(
+    /KORE_WATCH_REQUESTS is "yes", which is neither on nor off/,
+  );
+});
+
+test("beats every 30 seconds until it is aborted, while requests are not watched", async () => {
+  vi.useFakeTimers();
+  try {
+    const beats = vi.fn();
+    const abort = new AbortController();
+    const idle = keepBeating(abort.signal, beats);
+
+    await vi.advanceTimersByTimeAsync(90_000);
+    abort.abort();
+    await idle;
+
+    expect(beats).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("returns at once, without beating, when the signal is already aborted", async () => {
+  const abort = new AbortController();
+  abort.abort();
+  const beats = vi.fn();
+
+  await keepBeating(abort.signal, beats);
+
+  expect(beats).not.toHaveBeenCalled();
 });
 
 test("answers the probes without reading the metrics", async () => {
