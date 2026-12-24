@@ -4,12 +4,15 @@ import com.nimbusds.jose.crypto.RSASSAVerifier
 import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jwt.SignedJWT
+import java.net.BindException
+import java.net.ServerSocket
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class RegistrationKeysTest {
@@ -36,6 +39,20 @@ class RegistrationKeysTest {
             val keySet = JWKSet.parse(fetch(keys.keySetAddress))
             assertThat(keySet.keys).hasSize(1)
             assertThat(keySet.keys.single().isPrivate).isFalse()
+        }
+    }
+
+    @Test
+    fun `fails naming the key set port variable, the port and the cause when the port is in use`() {
+        ServerSocket(0).use { busy ->
+            val port = busy.localPort
+            assertThatThrownBy { RegistrationKeys(port = port) }
+                .isInstanceOf(IllegalStateException::class.java)
+                .hasCauseInstanceOf(BindException::class.java)
+                .hasMessageContaining(RegistrationTarget.KEY_SET_PORT_VARIABLE)
+                .hasMessageContaining("$port")
+                .hasMessageContaining("free port")
+                .hasMessageContaining("unset")
         }
     }
 
