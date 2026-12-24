@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, posix, resolve } from "node:path";
@@ -20,6 +21,14 @@ const BUNDLE_FILES = [
 
 const DEFINITIONS = [".claude", ".mcp.json"];
 const RULES = [":(glob)**/AGENTS.md", ":(glob)**/CLAUDE.md"];
+
+function physical(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -84,7 +93,7 @@ export class BundleBuild {
 
   private async refuseSubfolder(worktree: string): Promise<void> {
     const top = await this.git(worktree, ["rev-parse", "--show-toplevel"]);
-    if (top !== worktree) {
+    if (physical(worktree) !== physical(top)) {
       throw new JudgeError(
         `${worktree} is inside the checkout at ${top}, not its root. The build compares paths from the root, so it would miss a changed definition. Run \`harness bundle build --worktree ${top}\`.`,
       );
