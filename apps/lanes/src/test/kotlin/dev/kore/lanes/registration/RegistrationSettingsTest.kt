@@ -48,18 +48,7 @@ class RegistrationSettingsTest {
     }
 
     @Test
-    fun `names the variable to set in the skip message when no base address is given`() {
-        assertThat(RegistrationTarget.baseAddressOf(emptyMap())).isNull()
-        assertThat(RegistrationTarget.skipMessage()).contains(RegistrationTarget.VARIABLE)
-    }
-
-    @Test
     fun `treats a blank base address as no base address`() {
         assertThat(RegistrationTarget.baseAddressOf(mapOf(RegistrationTarget.VARIABLE to "  "))).isNull()
-    }
-
-    @Test
-    fun `tells the operator to run with info, which shows the settings the test prints`() {
-        assertThat(RegistrationTarget.skipMessage()).contains("--info")
     }
 }

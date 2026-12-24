@@ -20,10 +20,4 @@ object RegistrationTarget {
         }
         return port
     }
-
-    fun skipMessage(): String =
-        "No $VARIABLE is set, so the Undercurrent registration contract did not run. " +
-            "Set $VARIABLE to the base address of Undercurrent, such as https://undercurrent.example. " +
-            "Then run from apps/lanes: ./gradlew --no-daemon :test --tests 'dev.kore.lanes.registration.UndercurrentRegistrationContractTest' --info. " +
-            "The flag --info shows the settings the test prints. If Gradle reports the test task as up to date, add --rerun-tasks."
 }
