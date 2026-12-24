@@ -6,6 +6,7 @@ import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
+import dev.kore.agentruntime.sandbox.SandboxMarked
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxWaiting
 import dev.kore.agentruntime.sandbox.WorkerNotRevoked
@@ -14,7 +15,8 @@ import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
-import dev.kore.agentruntime.sandbox.SignInChanged
+import dev.kore.agentruntime.sandbox.RequestKeyRefused
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -22,6 +24,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 data class ApiError(val code: String, val message: String?, val retry: Boolean, val detail: Map<String, Any?>)
 
@@ -36,10 +39,11 @@ class HolderForbidden(val holder: String, caller: String) : RuntimeException(
         "which a start cannot take yet. Send $caller as holder.",
 )
 
-class StartsOff : RuntimeException(
-    "The flag $SANDBOX_API is off for this caller, so no agent sandbox starts. " +
-        "Ask the owner of agent-runtime to turn the flag on. You can still get, list and stop agent sandboxes.",
-)
+class StartsOff(
+    val flag: String = SANDBOX_API,
+    reason: String = "The flag $SANDBOX_API is off for this caller, so no agent sandbox starts. " +
+        "Ask the owner of agent-runtime to turn the flag on.",
+) : RuntimeException("$reason You can still get, list and stop agent sandboxes.")
 
 class RequestKeyHidden : RuntimeException(
     "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
@@ -79,11 +83,11 @@ class ApiErrors {
 
     @ExceptionHandler
     fun startsOff(error: StartsOff): ResponseEntity<ApiError> =
-        refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to SANDBOX_API))
+        refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to error.flag))
 
     @ExceptionHandler
     fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> {
-        log.warn("The sandbox cluster did not do a call", error)
+        log.warn("The sandbox cluster did not do a call: {}", error.withoutOutput)
         if (error.mayHaveRun) {
             val unsure = SandboxActionFailed(MAY_HAVE_RUN)
             return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", unsure, emptyMap(), retry = false)
@@ -104,12 +108,20 @@ class ApiErrors {
         refuse(HttpStatus.FORBIDDEN, "NOT_THE_HOLDER", error, emptyMap())
 
     @ExceptionHandler
+    fun sandboxMarked(error: SandboxMarked): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "SANDBOX_MARKED", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
     fun notHeld(error: SandboxNotHeld): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
 
     @ExceptionHandler
-    fun signInChanged(error: SignInChanged): ResponseEntity<ApiError> =
+    fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
+
+    @ExceptionHandler
+    fun terminalsFull(error: TerminalsFull): ResponseEntity<ApiError> =
+        refuse(HttpStatus.TOO_MANY_REQUESTS, "TERMINALS_FULL", error, mapOf("limit" to error.limit), retry = true)
 
     @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =
@@ -126,6 +138,11 @@ class ApiErrors {
     @ExceptionHandler
     fun sandboxExpired(error: SandboxExpired): ResponseEntity<ApiError> =
         refuse(HttpStatus.GONE, "SANDBOX_EXPIRED", error, emptyMap())
+
+    @ExceptionHandler
+    fun notANumber(error: MethodArgumentTypeMismatchException): ResponseEntity<ApiError> = fieldInvalid(
+        FieldInvalid(error.name, "The query parameter ${error.name} is not a whole number. Send a whole number."),
+    )
 
     @ExceptionHandler
     fun fieldInvalid(error: FieldInvalid): ResponseEntity<ApiError> =

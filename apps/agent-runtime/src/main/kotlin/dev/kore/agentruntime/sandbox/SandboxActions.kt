@@ -21,6 +21,27 @@ interface SandboxActions {
     fun resume(id: String)
 
     fun run(id: String, command: String): CommandResult
+
+    fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+        throw SandboxActionUnavailable(NO_TERMINALS)
+}
+
+internal fun isDefect(failed: RuntimeException): Boolean = when (failed) {
+    is SandboxActionFailed, is NoSignOutAdapter, is SandboxSignInFailed, is WorkerNotRevoked, is SandboxNotFound -> false
+    else -> true
+}
+
+internal class Trace(failed: Throwable) : RuntimeException(failed.javaClass.name, failed.cause?.let(::Trace)) {
+    init {
+        stackTrace = failed.stackTrace
+        failed.suppressed.forEach { addSuppressed(Trace(it)) }
+    }
+}
+
+internal fun withoutOutput(failed: RuntimeException): String? = when (failed) {
+    is SandboxActionFailed -> failed.withoutOutput
+    is NoSignOutAdapter, is SandboxSignInFailed, is WorkerNotRevoked, is SandboxNotFound -> failed.message
+    else -> failed.javaClass.simpleName
 }
 
 open class SandboxActionFailed(
@@ -28,11 +49,27 @@ open class SandboxActionFailed(
     val retry: Boolean = true,
     val leftBehind: String? = null,
     val mayHaveRun: Boolean = false,
+    val withoutOutput: String = message,
 ) : RuntimeException(message)
 
 class SandboxActionUnavailable(
     message: String = "blocked: this cluster cannot suspend or resume an agent sandbox; stop the agent sandbox instead",
 ) : RuntimeException(message)
+
+class SandboxMarked(val id: String, noArchive: Boolean = false) : RuntimeException(
+    "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
+        "terminal in it" + if (noArchive) {
+        ". The service starts no agent sandbox without signIn until the owner of agent-runtime sets an archive " +
+            "adapter; get, list or stop this one"
+    } else {
+        "; start an agent sandbox without signIn to run commands, or get, list or stop this one"
+    },
+)
+
+class TerminalsFull(val limit: Int) : RuntimeException(
+    "blocked: this service has $limit terminals open, for all callers. Send the call again after a terminal " +
+        "of the service closes, or ask the owner of agent-runtime to raise agent-runtime.substrate.terminal-sessions.",
+)
 
 class SandboxNotHeld(val id: String, state: SandboxState) : RuntimeException(
     if (state == SandboxState.ARCHIVING) {
