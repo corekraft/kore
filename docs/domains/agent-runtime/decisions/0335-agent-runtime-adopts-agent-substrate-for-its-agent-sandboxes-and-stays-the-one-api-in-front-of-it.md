@@ -236,6 +236,11 @@ path. The sweep reads the state one time for each run, so it does not see a
 suspend and a resume between two runs. Until the sweep deletes such a sandbox,
 the service refuses a command or a resume of it.
 
+One route gives the owner notices of a suborg to a caller of that suborg, also
+to a caller that holds no agent sandbox. The reader of the notices needs each of
+them. The answer holds ids, states, times and the fixed texts of the service. It
+gives no right in an agent sandbox.
+
 ## The end of a marked agent sandbox
 
 The 2 hour idle end ends the sign-in of the owner in one night with no work. So a

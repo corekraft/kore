@@ -2,6 +2,7 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
@@ -12,10 +13,12 @@ import dev.kore.agentruntime.sandbox.Notice
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import java.time.Instant
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -47,6 +50,17 @@ data class SandboxList(
     val notices: List<Notice>,
     val ended: List<EndedSandbox>,
     val archiveNote: String? = null,
+)
+
+data class MarkedSandbox(val id: String, val signIn: Boolean, val state: SandboxState)
+
+data class EndedMark(val id: String, val signedOut: Boolean, val endedAt: Instant)
+
+data class OwnerNotices(
+    val suborg: String,
+    val sandboxes: List<MarkedSandbox>,
+    val notices: List<Notice>,
+    val ended: List<EndedMark>,
 )
 
 data class CommandRequest(val command: String)
@@ -112,6 +126,24 @@ class AgentSandboxController(
         val ended = service.ended(suborg).filter { Visibility.canSee(caller, suborg, it.holder, it.id) }
         val sandboxes = Visibility.filter(caller, service.list(suborg))
         return SandboxList(suborg, sandboxes, notices, ended, service.archiveNote)
+    }
+
+    @GetMapping("/owner-notices")
+    fun ownerNotices(request: HttpServletRequest): OwnerNotices {
+        val caller = callers.resolve(request)
+        val suborg = caller.suborg
+        val wholeSuborg = flags.isOn(CALLER_TOKENS, caller.id)
+        val shows = { holder: String?, id: String ->
+            wholeSuborg || Visibility.canSee(caller, suborg, holder, id)
+        }
+        return OwnerNotices(
+            suborg,
+            service.list(suborg)
+                .filter { it.signIn && shows(it.holder, it.id) }
+                .map { MarkedSandbox(it.id, it.signIn, it.state) },
+            service.notices(suborg, shows),
+            service.ended(suborg).filter { shows(it.holder, it.id) }.map { EndedMark(it.id, it.signedOut, it.endedAt) },
+        )
     }
 
     @GetMapping("/{id}")
