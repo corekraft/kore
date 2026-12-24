@@ -11,7 +11,7 @@ The owner said yes to this exception on 2026-12-24. Owner-main passed the answer
 
 Source: [`docs/domains/data-protection/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 
-Request: [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927). Step B of that ticket delivers the research that names the key source. This record is the last way that step B names. The owner decided it.
+Request: [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927). The research of that ticket names the key source. This record is the last way that the research names. The owner decided it.
 
 Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). The principle allows a secret outside the store only when a recorded exception names it. This record is that exception.
 
@@ -52,7 +52,8 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 Before a person makes a key, each of these must be on main:
 
 - this record;
-- Step A, [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927). It delivers the refusals of the write command and of the restore for a database with its own target, and the documents that say why;
+- [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927);
+- the ticket's refusals of the write command and of the restore for a database with its own target, and its documents that say why;
 - [A restore proves that a dump is ours before it uses it](https://github.com/corekraft/kore/issues/8933);
 - [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934), which warns at 4 GB for all backups together;
 - [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935);
