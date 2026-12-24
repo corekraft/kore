@@ -46,9 +46,17 @@ memory:
   ate-api-server: 512Mi
   objectstore-plugin: 256Mi
   ate-controller: 256Mi
+  atelet: 512Mi
+  atelet-objectstore-plugin: 512Mi
 cpu:
   tls-reloader: 10m
   postgres: 250m
+  atelet: 50m
+  atelet-objectstore-plugin: 50m
+uploadMemoryBudget: 256Mi
+assetStaging:
+  capacity: 1Gi
+  sizeLimit: 2Gi
 replicas:
   ate-api-server: 1
   ate-controller: 1

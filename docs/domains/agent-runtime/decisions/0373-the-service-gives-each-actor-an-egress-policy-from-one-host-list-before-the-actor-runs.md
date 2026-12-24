@@ -18,6 +18,10 @@ Refines:
   credential can reach. The policy permits no connection from the sandbox to
   GitHub.
 
+  This record also adds `downloads.claude.ai` to that condition. The installer
+  runs in each sandbox and gets the program from that host. See
+  [The image of an agent sandbox holds no Claude Code, and each sandbox gets the pinned release](0371-the-image-of-an-agent-sandbox-holds-no-claude-code-and-each-sandbox-gets-the-pinned-release.md).
+
 ## Context
 
 An agent controls the code that runs in an agent sandbox. A person signs in to
@@ -41,11 +45,19 @@ install need.
 7. The service refuses a line of the list that is a wildcard, holds a port or is
    an address.
 8. The service makes no policy for the golden actor.
+9. After the read-back, the service runs the Claude Code installer of the image in
+   the actor. The start returns only after the installer ends.
+10. The service holds the whole installer command. No caller gives a part of it.
+11. A start fails when the installer does not end with exit code 0. The service
+    then deletes the actor that it created, and gives the reason of the
+    installer.
 
 ## Consequences
 
 - A new host needs a change in git and a new image of the service.
 - The work in a sandbox gets no code from GitHub and installs no package.
+- The install step has its own time limit. A change of one chart value changes
+  it.
 - A policy that a person changed stops the next resume, command and terminal of
   that sandbox.
 - Each command and each terminal needs one more call to the Substrate API.
