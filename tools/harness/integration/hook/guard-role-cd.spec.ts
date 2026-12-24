@@ -21,7 +21,6 @@ const ALLOWED: string[] = [
   "git add . && harness harness heavy-run -- ls",
   "harness harness heavy-run -- ls ; grep -r x .",
   "FOO=1 harness harness heavy-run -- ls",
-  ">/dev/null harness harness heavy-run -- ls",
   "if true; then harness harness heavy-run -- ls; fi",
   "node skills/bin/harness.mjs harness heavy-run -- ls",
   "/usr/bin/node skills/bin/harness.mjs harness heavy-run -- ls",
@@ -98,5 +97,36 @@ describe("a heavy run takes one form of cd", () => {
       action: "block",
       rule: "heavy-run-form",
     });
+  });
+});
+
+const RM = "rm -f /home/agent/zz";
+
+const REDIRECT_OUT_OF_FORM: string[] = [
+  `harness >/dev/null harness heavy-run -- ${RM}`,
+  `harness harness 2>&1 heavy-run -- ${RM}`,
+  `harness harness heavy-run>/dev/null -- ${RM}`,
+  `>/dev/null harness harness heavy-run -- ${RM}`,
+  `harness harness heavy-run >/dev/null -- ${RM}`,
+];
+
+const REDIRECT_AFTER_COMMAND: string[] = [
+  "harness harness heavy-run -- ls >out.txt",
+  "harness harness heavy-run -- ls 2>&1",
+];
+
+describe("a heavy run is one exact form, and a redirect stands only after its command", () => {
+  it.each(REDIRECT_OUT_OF_FORM)(
+    "refuses %s with heavy-run-form",
+    async (command) => {
+      expect(await verdictOf(command)).toMatchObject({
+        action: "block",
+        rule: "heavy-run-form",
+      });
+    },
+  );
+
+  it.each(REDIRECT_AFTER_COMMAND)("allows %s", async (command) => {
+    expect((await verdictOf(command)).action).not.toBe("block");
   });
 });

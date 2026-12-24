@@ -5,11 +5,12 @@ import {
   joinWords,
   launchAt,
   openExpansionRefusal,
-  programRefusal,
+  formRefusal,
   wrapperRefusal,
 } from "./heavy-run-rules.js";
 
-vi.mock("./command-word.js", () => ({
+vi.mock("./command-word.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./command-word.js")>()),
   commandAt: vi.fn(),
 }));
 
@@ -20,10 +21,10 @@ beforeEach(() => {
 const LAUNCH = ["harness", "harness", "heavy-run"];
 
 describe("launchAt and wrapperRefusal start at the word commandAt finds", () => {
-  it("starts the launch at the word commandAt finds", () => {
+  it("starts the launch at the word commandAt finds, after assignments and keywords", () => {
     vi.mocked(commandAt).mockReturnValueOnce(2);
 
-    expect(launchAt(["p1", "p2", ...LAUNCH, "--", "ls"])).toBe(2);
+    expect(launchAt(["FOO=1", "then", ...LAUNCH, "--", "ls"])).toBe(2);
   });
 
   it("reads no launch where commandAt finds no word", () => {
@@ -153,7 +154,7 @@ describe("heavyRunTail reads a launch only in command position", () => {
   });
 });
 
-describe("programRefusal: the heavy run is the program of its own command", () => {
+describe("formRefusal: the heavy run is the program of its own command", () => {
   const launch = ["harness", "harness", "heavy-run", "--", "rm", "x"];
   const PROGRAM =
     "Start the heavy run itself, without another program in front. " +
@@ -166,12 +167,12 @@ describe("programRefusal: the heavy run is the program of its own command", () =
     ["npx", ["npx", ...launch]],
     ["a program on no list", ["strace", ...launch]],
   ])("refuses a heavy run behind %s", (_, words) => {
-    expect(programRefusal(words)).toBe(PROGRAM);
+    expect(formRefusal(words)).toBe(PROGRAM);
   });
 
   it("refuses a node option between node and the harness script", () => {
     expect(
-      programRefusal([
+      formRefusal([
         "node",
         "--no-warnings",
         "skills/bin/harness.mjs",
@@ -186,8 +187,8 @@ describe("programRefusal: the heavy run is the program of its own command", () =
 
   it("allows an assignment or a shell keyword before the heavy run", () => {
     vi.mocked(commandAt).mockReturnValue(1);
-    expect(programRefusal(["FOO=1", ...launch])).toBeUndefined();
-    expect(programRefusal(["then", ...launch])).toBeUndefined();
+    expect(formRefusal(["FOO=1", ...launch])).toBeUndefined();
+    expect(formRefusal(["then", ...launch])).toBeUndefined();
   });
 });
 

@@ -1,7 +1,8 @@
 import { basename } from "node:path";
-import { commandAt } from "./command-word.js";
+import { commandAt, isLeadingPrefix } from "./command-word.js";
 
 const HARNESS_SCRIPT = /(^|\/)harness(\.mjs|\.sh)?$/;
+const NAMES_HEAVY_RUN = /^heavy-run([<>&|]|$)/;
 
 function launchesHere(segment: readonly string[], at: number): boolean {
   return (
@@ -11,38 +12,54 @@ function launchesHere(segment: readonly string[], at: number): boolean {
   );
 }
 
-export function launchAt(segment: readonly string[]): number | undefined {
+function commandStart(segment: readonly string[]): number | undefined {
   const headAt = commandAt(segment);
+  return headAt !== undefined && segment.slice(0, headAt).every(isLeadingPrefix)
+    ? headAt
+    : undefined;
+}
+
+export function launchAt(segment: readonly string[]): number | undefined {
+  const headAt = commandStart(segment);
   if (headAt === undefined) {
     return undefined;
   }
   if (launchesHere(segment, headAt)) {
     return headAt;
   }
-  const scriptAt = headAt + 1;
-  return basename(segment[headAt] ?? "") === "node" &&
-    launchesHere(segment, scriptAt)
-    ? scriptAt
+  if (
+    basename(segment[headAt] ?? "") === "node" &&
+    launchesHere(segment, headAt + 1)
+  ) {
+    return headAt + 1;
+  }
+  return HARNESS_SCRIPT.test(segment[headAt] ?? "") &&
+    segment[headAt + 1] === "help" &&
+    segment[headAt + 2] === "harness" &&
+    segment[headAt + 3] === "heavy-run"
+    ? headAt + 2
     : undefined;
 }
 
-export function programRefusal(segment: readonly string[]): string | undefined {
-  const headAt = commandAt(segment);
-  if (headAt === undefined || launchAt(segment) !== undefined) {
-    return undefined;
-  }
-  const launched = segment.some((_, index) => launchesHere(segment, index));
-  return launched ? PROGRAM_IN_FRONT : undefined;
+function namesHeavyRun(segment: readonly string[]): boolean {
+  return (
+    segment.some((word) => NAMES_HEAVY_RUN.test(word)) &&
+    segment.some((word) => HARNESS_SCRIPT.test(word))
+  );
+}
+
+export function formRefusal(segment: readonly string[]): string | undefined {
+  return namesHeavyRun(segment) && launchAt(segment) === undefined
+    ? PROGRAM_IN_FRONT
+    : undefined;
 }
 
 export function heavyRunTail(segment: readonly string[]): string[] | undefined {
   const at = launchAt(segment);
-  if (at === undefined) {
+  if (at === undefined || segment[at + 3] !== "--") {
     return undefined;
   }
-  const args = segment.slice(at + 3);
-  const separator = args.indexOf("--");
-  return separator < 0 ? undefined : args.slice(separator + 1);
+  return segment.slice(at + 4);
 }
 
 const RUNS_OTHER_PROGRAMS = new Set([

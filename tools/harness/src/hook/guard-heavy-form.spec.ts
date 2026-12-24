@@ -4,7 +4,7 @@ import {
   openExpansionRefusal,
   heavyRunTail,
   joinWords,
-  programRefusal,
+  formRefusal,
   wrapperRefusal,
 } from "../heavy/index.js";
 import { shellOutsideBodies } from "./guard-heredoc.js";
@@ -20,7 +20,7 @@ vi.mock("../heavy/index.js", () => ({
   wrapperRefusal: vi.fn(),
   openExpansionRefusal: vi.fn(),
   joinWords: vi.fn(),
-  programRefusal: vi.fn(),
+  formRefusal: vi.fn(),
 }));
 vi.mock("./guard-heredoc.js", () => ({
   shellOutsideBodies: vi.fn(),
@@ -87,7 +87,7 @@ function setUp(): Mock<Judge> {
   vi.mocked(joinWords).mockImplementation((words) => words.join(" "));
   vi.mocked(heavyRunTail).mockReturnValue(undefined);
   vi.mocked(wrapperRefusal).mockReturnValue(undefined);
-  vi.mocked(programRefusal).mockReturnValue(undefined);
+  vi.mocked(formRefusal).mockReturnValue(undefined);
   vi.mocked(openExpansionRefusal).mockReturnValue(undefined);
   const judge = vi.fn<Judge>();
   judge.mockResolvedValue(allow);
@@ -275,7 +275,7 @@ describe("heavyRunFindings: the launch is read at the command position", () => {
   });
 
   it("refuses a line that names the launch words after another command, with the refusal it is given", async () => {
-    vi.mocked(programRefusal).mockReturnValue("the refusal it is given");
+    vi.mocked(formRefusal).mockReturnValue("the refusal it is given");
 
     expect(
       await heavyRunFindings("echo harness harness heavy-run", ctx, judge),
@@ -313,7 +313,7 @@ describe("heavyRunFindings: the launch is read at the command position", () => {
   });
 
   it("refuses a heavy run behind another program with the form rule, and does not judge its command", async () => {
-    vi.mocked(programRefusal).mockReturnValue(
+    vi.mocked(formRefusal).mockReturnValue(
       "Start the heavy run itself, without another program in front.",
     );
 

@@ -4,6 +4,6 @@ export {
   joinWords,
   launchAt,
   openExpansionRefusal,
-  programRefusal,
+  formRefusal,
   wrapperRefusal,
 } from "./heavy-run-rules.js";

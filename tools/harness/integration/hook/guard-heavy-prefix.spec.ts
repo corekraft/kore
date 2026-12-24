@@ -22,6 +22,11 @@ const PROGRAMS_IN_FRONT = [
   "bunx",
   "pnpm",
   "yarn",
+  "time -p",
+  ">/dev/null",
+  "> /dev/null",
+  "2>/dev/null",
+  "2>&1",
 ];
 
 const PREFIXES_KEPT = [
@@ -31,16 +36,11 @@ const PREFIXES_KEPT = [
   "{",
   "(",
   "time",
-  "time -p",
   "builtin",
   "command",
-  ">/dev/null",
-  "> /dev/null",
-  "2>/dev/null",
-  "2>&1",
 ];
 
-describe("heavyRunFindings refuses a heavy run behind another program", () => {
+describe("heavyRunFindings refuses a heavy run behind another program or a redirect", () => {
   it.each(PROGRAMS_IN_FRONT)(
     "refuses a heavy run behind %s, with the form rule, and does not judge it",
     async (program) => {

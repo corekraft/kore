@@ -18,6 +18,10 @@ const PREFIX_WORDS = new Set([
 ]);
 const REDIRECT = /^\d*(>>?|<<?|>&|<&|&>>?|>\|)/;
 
+export function isLeadingPrefix(word: string): boolean {
+  return ASSIGNMENT.test(word) || PREFIX_WORDS.has(word);
+}
+
 export function commandAt(words: readonly string[]): number | undefined {
   let at = 0;
   while (at < words.length) {
