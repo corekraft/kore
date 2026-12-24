@@ -86,8 +86,29 @@ class RegistrationSettingsTest {
 
     @Test
     fun `listens on the key set host that the environment names`() {
-        val host = RegistrationTarget.keySetHostOf(mapOf(RegistrationTarget.KEY_SET_HOST_VARIABLE to "127.0.0.1"))
-        RegistrationKeys(host = host).use { keys -> assertThat(keys.listensOn.hostAddress).isEqualTo("127.0.0.1") }
+        val host = RegistrationTarget.keySetHostOf(mapOf(RegistrationTarget.KEY_SET_HOST_VARIABLE to "127.0.0.2"))
+        RegistrationKeys(host = host).use { keys -> assertThat(keys.listensOn.hostAddress).isEqualTo("127.0.0.2") }
+    }
+
+    @Test
+    fun `names the host and port variables, their values and the cause when the host is not a local address`() {
+        val port = java.net.ServerSocket(0).use { it.localPort }
+        assertThatThrownBy { RegistrationKeys(host = "192.0.2.1", port = port) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasCauseInstanceOf(java.net.BindException::class.java)
+            .hasMessageContaining(RegistrationTarget.KEY_SET_HOST_VARIABLE)
+            .hasMessageContaining(RegistrationTarget.KEY_SET_PORT_VARIABLE)
+            .hasMessageContaining("192.0.2.1")
+            .hasMessageContaining("$port")
+    }
+
+    @Test
+    fun `names the host variable and the cause when the host does not resolve`() {
+        assertThatThrownBy { RegistrationKeys(host = "no-such-host.invalid") }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasCauseInstanceOf(java.net.UnknownHostException::class.java)
+            .hasMessageContaining(RegistrationTarget.KEY_SET_HOST_VARIABLE)
+            .hasMessageContaining("no-such-host.invalid")
     }
 
     @Test
