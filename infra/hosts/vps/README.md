@@ -118,7 +118,7 @@ service drop-in trims the root filesystem only, at nice 19 and idle I/O priority
 `agent-runner-fstrim-four-hours` is on in `infra/environments/prod/environment.yaml`. It is off
 until owner-main's live run, and the overlay turns it on only after that run. With the flag
 off, the role removes both drop-ins and restarts the timer, so the stock weekly schedule and the stock service return. The prod and nonprod VMs keep the weekly timer. `kore-worktree-prune.timer`
-runs `harness session prune --apply` every 6 hours.
+runs `harness session prune --apply` every 6 hours. The flag `agent-runner-prune-finds-hc` is off by default, in `infra/environments/prod/environment.yaml`. When it is on, the unit's `PATH` holds `~/.local/bin`, where `hc` is, and the unit passes `--require-check`, so a pass that can check no worktree fails instead of keeping every worktree.
 The agent runner sets `agents_loop_host: false`, so the delivery loop's timers
 (triage, decision schedule, ledger copy, delivery, scorecard) stay on
 `kore-agents`. The `hc` role installs hc for `debian` on the host, the two
