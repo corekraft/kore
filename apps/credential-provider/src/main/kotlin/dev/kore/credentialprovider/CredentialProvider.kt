@@ -170,6 +170,12 @@ class CredentialProvider(
 private class CredentialUri(val suborg: String, val grantName: String) {
     companion object {
         fun parse(text: String): CredentialUri {
+            if (text.length > MAX_URI_LENGTH) {
+                throw Refusal(
+                    "the URI has ${text.length} characters, more than $MAX_URI_LENGTH",
+                    "Write the URI as ate-secret://kore/<suborg>/<grant-name>.",
+                )
+            }
             val match = CREDENTIAL_FORM.matchEntire(text) ?: throw Refusal(
                 "the URI is not ate-secret://kore/<suborg>/<grant-name>",
                 "Write the URI with that scheme, that host and exactly two path segments, and no port, user data, query, fragment or percent encoding.",
