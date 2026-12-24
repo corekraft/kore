@@ -33,7 +33,7 @@ Permit one private key of one GitHub App as a Kubernetes Secret.
 
 - kore-nonprod only.
 - One App, `kore-agent-runtime`, and one private key.
-- One Secret, `agent-runtime-github-app`, in the namespace `agent-runtime`.
+- One Secret, `agent-runtime-github-app`, in the namespace `agent-runtime--nonprod`.
   Its one data key is `private-key.pem`.
 - Only the pod of the agent-runtime service mounts it.
 
@@ -61,7 +61,7 @@ Permit one private key of one GitHub App as a Kubernetes Secret.
 
 ### Entry of the key
 
-Before the entry, the namespace `agent-runtime` exists in kore-nonprod. The
+Before the entry, the namespace `agent-runtime--nonprod` exists in kore-nonprod. The
 platform component that installs the service makes it. So the entry comes after
 that install.
 
@@ -73,11 +73,11 @@ the proof from the installed image before step 1.
 
 1. The owner makes the key on GitHub and downloads its file.
 2. The owner makes the Secret from that file with this command:
-   `kubectl --context kore-nonprod create secret generic agent-runtime-github-app --namespace agent-runtime --from-file=private-key.pem=<file>`.
+   `kubectl --context kore-nonprod create secret generic agent-runtime-github-app --namespace agent-runtime--nonprod --from-file=private-key.pem=<file>`.
    The command takes the path of the file. The key is never a command argument.
 3. The owner deletes the downloaded file.
 4. The owner records which key the Secret holds, with this command:
-   `kubectl --context kore-nonprod annotate secret agent-runtime-github-app --namespace agent-runtime platform.kore.dev/key-fingerprint=<fingerprint> platform.kore.dev/key-created=<date>`.
+   `kubectl --context kore-nonprod annotate secret agent-runtime-github-app --namespace agent-runtime--nonprod platform.kore.dev/key-fingerprint=<fingerprint> platform.kore.dev/key-created=<date>`.
    GitHub shows the fingerprint and the date of each key on the page of the App.
    Neither value is secret.
 
@@ -106,8 +106,8 @@ The pod of the service can read it. So can each of these:
 - a cluster administrator, and root on a node of the cluster
 - a platform controller that already holds a read of all Secrets
 - an identity that can get, list or watch Secrets in the namespace
-  `agent-runtime`
-- each identity that can create a pod in the namespace `agent-runtime`
+  `agent-runtime--nonprod`
+- each identity that can create a pod in the namespace `agent-runtime--nonprod`
 - an identity that can run a command in the pod that mounts the Secret
 - an identity that can add a debug container to that pod
 

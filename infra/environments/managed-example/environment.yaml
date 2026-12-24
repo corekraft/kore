@@ -143,6 +143,7 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false

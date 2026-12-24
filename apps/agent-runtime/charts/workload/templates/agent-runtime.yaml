@@ -1,3 +1,6 @@
+{{- if and .Values.requireImageDigest (not (regexMatch "^sha256:[0-9a-f]{64}$" (toString .Values.image.digest))) }}
+{{- fail "The service runs only an image with a pinned digest. Set image.digest to the sha256 digest of the published agent-runtime service image, in the values file that componentValues lists for kore-agent-runtime in the environment, or keep the flag agent-runtime-service off." }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -53,6 +56,15 @@ spec:
             {{- with .Values.callerTokens.jwkSetUri }}
             - name: AGENTRUNTIME_CALLERTOKENS_JWKSETURI
               value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.serviceLimits }}
+            {{- range $name, $limit := . }}
+            {{- if not (has $name (list "sizes" "shape-limits" "warm-pool" "quotas" "quotas-default" "expiry")) }}
+            {{- fail (printf "serviceLimits.%s is not a limit of the service. Set sizes, shape-limits, warm-pool, quotas, quotas-default or expiry under serviceLimits, and take %s out." $name $name) }}
+            {{- end }}
+            {{- end }}
+            - name: SPRING_APPLICATION_JSON
+              value: {{ dict "agent-runtime" . | toJson | quote }}
             {{- end }}
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}

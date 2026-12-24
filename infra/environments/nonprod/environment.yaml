@@ -69,6 +69,7 @@
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,
@@ -164,6 +165,10 @@
     },
   "componentValues":
     {
+      "kore-agent-runtime":
+        ["infra/environments/nonprod/values/agent-runtime.yaml"],
+      "kore-agent-substrate":
+        ["infra/environments/nonprod/values/agent-substrate.yaml"],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
       "kore-image-policy":
