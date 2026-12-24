@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
@@ -30,6 +31,7 @@ interface Container {
 interface Manifest {
   kind: string;
   metadata: { name: string };
+  data?: Record<string, string>;
   spec?: {
     replicas?: number;
     template?: {
@@ -54,11 +56,14 @@ async function chart(): Promise<string> {
   return join(await findRoot(), "infra/charts/platform-substrate");
 }
 
-async function rendered(namespace = "agent-runtime"): Promise<Manifest[]> {
+async function rendered(
+  namespace = "agent-runtime",
+  directory?: string,
+): Promise<Manifest[]> {
   const { stdout } = await run("helm", [
     "template",
     "kore-agent-substrate",
-    await chart(),
+    directory ?? (await chart()),
     "--namespace",
     "ate-system",
     "--set-literal",
@@ -159,13 +164,42 @@ test("runs each container of the router as a user that is not root, with no capa
   );
 });
 
-test("restarts the router when the caller that it admits changes, and only then", async () => {
+const stampOf = (manifests: Manifest[]) =>
+  manifests.find((manifest) => id(manifest) === `Deployment/${router}`)!.spec!
+    .template!.metadata.annotations![checksum];
+
+const envoyConfigurationOf = (manifests: Manifest[]) =>
+  manifests.find(
+    (manifest) => id(manifest) === `ConfigMap/${router}-envoy-config`,
+  )!.data!["envoy.yaml"];
+
+test("restarts the router when the caller that it admits changes", async () => {
   const stamp = async (namespace?: string) =>
-    (await deployment(namespace)).spec!.template!.metadata.annotations![
-      checksum
-    ];
+    stampOf(await rendered(namespace));
   expect(await stamp("agent-runtime--nonprod")).not.toBe(await stamp());
   expect(await stamp()).toBe(await stamp("agent-runtime"));
+});
+
+test("restarts the router when its Envoy configuration changes", async () => {
+  const copy = await mkdtemp(join(tmpdir(), "substrate-router-"));
+  try {
+    await cp(await chart(), copy, { recursive: true });
+    const file = join(
+      copy,
+      "upstream/manifests/ate-install/atenet-router.yaml",
+    );
+    const source = await readFile(file, "utf8");
+    await writeFile(
+      file,
+      source.replace("connect_timeout: 0.25s", "connect_timeout: 0.5s"),
+    );
+    const before = await rendered();
+    const after = await rendered("agent-runtime", copy);
+    expect(envoyConfigurationOf(after)).not.toBe(envoyConfigurationOf(before));
+    expect(stampOf(after)).not.toBe(stampOf(before));
+  } finally {
+    await rm(copy, { recursive: true, force: true });
+  }
 });
 
 test("lets the router carry the calls of agent-runtime and of no other identity", async () => {
