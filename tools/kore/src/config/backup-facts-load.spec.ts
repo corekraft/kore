@@ -9,9 +9,14 @@ vi.mock("./backup-facts.js", () => ({
   backupGaps: vi.fn(),
   unprotectedDatabaseNames: vi.fn(),
 }));
+vi.mock("./service-registrations.js", () => ({
+  registrationManifest: vi.fn(),
+  serviceRegistrationsDirectory: "infra/services",
+}));
 
 import { backupFacts, backupGaps } from "./backup-facts.js";
 import { loadBackupFacts } from "./backup-facts-load.js";
+import { registrationManifest } from "./service-registrations.js";
 import type { BackupFacts, Environment } from "./types.js";
 
 const root = "/repo";
@@ -42,6 +47,7 @@ beforeEach(() => {
   vi.mocked(backupFacts).mockReturnValue(facts);
   vi.mocked(backupGaps).mockReset();
   vi.mocked(backupGaps).mockReturnValue([]);
+  vi.mocked(registrationManifest).mockReset();
 });
 
 test("with database-backups off nothing is read and no facts are built", async () => {
@@ -147,7 +153,7 @@ test("an infra/services record that cannot be read is refused, naming the file a
   fs.readdir.mockImplementation(async (directory: string) =>
     directory === "/repo/infra/services" ? ["undercurrent.yaml"] : [],
   );
-  fs.readFile.mockRejectedValue(
+  vi.mocked(registrationManifest).mockRejectedValue(
     Object.assign(new Error("denied"), { code: "EACCES", syscall: "open" }),
   );
   await expect(
