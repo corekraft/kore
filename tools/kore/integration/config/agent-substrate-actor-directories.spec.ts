@@ -12,18 +12,39 @@ const ownerYes = "only after the owner's yes that names that sandbox, through ow
 const withWork = [
   "No source shows whether a sandbox holds work, so a missing sign-in mark does not show that a sandbox is free.",
   "Each agent sandbox counts as one with work until its holder confirms in writing that it has none.",
+  "Work is one of these three things:",
+  "a ticket that runs",
+  "a result that the relay has not yet taken and stored outside the sandbox",
+  "a file that the holder still needs",
   "The record names the holder: the person or the session for whom somebody started the sandbox.",
   "Nobody confirms for another holder.",
   "A sandbox also counts as one with work when its record names no holder, its holder no longer exists or no answer comes.",
   "The confirmation names the exact sandbox and the time.",
-  "It says that there is no commit that is not pushed, no file that is not committed and nothing else that somebody needs.",
-  "A holder that is a session looks first, with `git status` and a look for commits that it did not push.",
+  "It says that the sandbox holds none of the three things.",
+  "A holder that is a session looks at the three things before it writes.",
   '"Probably empty" is no confirmation.',
   "The confirmation counts only for the state at its time.",
   "A sandbox that somebody used after that time needs a new one.",
   "A sandbox with a sign-in mark always needs the owner's yes, also when its holder says that it has no work.",
   "A record or a mark that you cannot read counts as a sign-in mark.",
   'A yes for a group or for "all old ones" is no yes.',
+];
+const serviceEnds = [
+  "An end by the service is different. It asks nobody, and the rules for a delete do not stop it.",
+  "It is idle too long: 2 hours without the sign-in mark, 24 hours with it.",
+  "It reaches its last end: 24 hours after its start without the mark, 168 hours with it.",
+  "It has the mark and has no sign-in 24 hours after its start.",
+  "It is lost. Or it has the mark, and it crashed or Substrate suspended it.",
+  "`main` has no archive adapter.",
+  "So at an end by time, the service deletes a marked sandbox with no archive. Its work is lost.",
+  "A sandbox without the mark stays.",
+  "The service deletes a lost sandbox at once, with no archive.",
+  "It does the same with a marked one that crashed or that Substrate suspended.",
+  "24 hours with no ticket given and no result taken out",
+  "nothing counts. So a marked sandbox ends 24 hours after its start.",
+  "Nobody uses an end by the service to get round the rules for a delete.",
+  "You can wait for the time end of a sandbox with work only if its holder knows the end time.",
+  "The holder must also have the result outside the sandbox, or give it up in writing.",
 ];
 
 async function part(file: string, from: string, to: string): Promise<string> {
@@ -98,7 +119,7 @@ test("the record says that the owner's yes refines the money record, who decided
 
   expect(head).toContain("0222-the-owner-keeps-only-money.md), for the delete of an agent sandbox with a sign-in or work");
   expect(head).toContain("Owner-main decided on 2026-12-24 that this delete needs the owner's yes.");
-  expect(head).toContain("Nobody can bring back a sign-in, or work that nobody pushed.");
+  expect(head).toContain("Nobody can bring back a sign-in or lost work.");
 });
 
 test("the template record names the same consenter for that list", async () => {
@@ -122,6 +143,25 @@ test("the chart NOTICE calls the user of a sandbox its holder, and never its own
   expect(chart).toContain("Its holder must sign in again");
   expect(chart).toContain("So first tell the holder of each such sandbox.");
   expect(await part(notice, "While ", "To rebuild after")).not.toMatch(/\b(its owner|owner of)\b/i);
+});
+
+test("an end by the service is told apart from a delete, with what is lost, and is no way round the yes", async () => {
+  for (const text of [await listStep(), await warning()]) {
+    expect(text.indexOf("A delete by a person or a session has these rules.")).toBeGreaterThanOrEqual(0);
+    expect(serviceEnds.filter((sentence) => !text.includes(sentence))).toEqual([]);
+    expect(text).not.toContain("Or wait until the service ends each sandbox");
+  }
+});
+
+test("no sentence asks a sandbox to push, because no sandbox can", async () => {
+  const texts = [
+    await part(record, "Refines:", "## Alternatives"),
+    await part(notice, "While ", "A second run can follow"),
+  ];
+
+  for (const text of texts) {
+    expect(text).not.toMatch(/nobody pushed|not pushed|did not push|git status/);
+  }
 });
 
 test("the removal leaves no name in a directory for a person to delete", async () => {

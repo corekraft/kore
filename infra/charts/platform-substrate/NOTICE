@@ -108,17 +108,27 @@ template. A change ends the sandbox. Its holder must sign in again, and the work
 steps below, to free the disk and to rebuild, make such changes. So first tell the holder of each
 such sandbox.
 
+A delete by a person or a session has these rules.
+
 No source shows whether a sandbox holds work, so a missing sign-in mark does not show that a
 sandbox is free. Each agent sandbox counts as one with work until its holder confirms in writing
 that it has none.
 
+Work is one of these three things:
+
+- a ticket that runs
+- a result that the relay has not yet taken and stored outside the sandbox
+- a file that the holder still needs
+
+These rules say who the holder is and what the confirmation is:
+
 - The record names the holder: the person or the session for whom somebody started the sandbox.
   Nobody confirms for another holder. A sandbox also counts as one with work when its record
   names no holder, its holder no longer exists or no answer comes.
-- The confirmation names the exact sandbox and the time. It says that there is no commit that is
-  not pushed, no file that is not committed and nothing else that somebody needs.
-- A holder that is a session looks first, with `git status` and a look for commits that it did not
-  push. "Probably empty" is no confirmation.
+- The confirmation names the exact sandbox and the time. It says that the sandbox holds none of
+  the three things.
+- A holder that is a session looks at the three things before it writes. "Probably empty" is no
+  confirmation.
 - The confirmation counts only for the state at its time. A sandbox that somebody used after that
   time needs a new one.
 - A sandbox with a sign-in mark always needs the owner's yes, also when its holder says that it
@@ -127,6 +137,30 @@ that it has none.
 A sandbox with a sign-in or work, or in doubt, goes only after the owner's yes that names that
 sandbox, through owner-main. A yes for a group or for "all old ones" is no yes. Record each yes.
 That yes stands before a worker pool goes to 0 or away.
+
+An end by the service is different. It asks nobody, and the rules for a delete do not stop it.
+With the settings on `main`, the service ends a sandbox in these cases:
+
+- It is idle too long: 2 hours without the sign-in mark, 24 hours with it.
+- It reaches its last end: 24 hours after its start without the mark, 168 hours with it.
+- It has the mark and has no sign-in 24 hours after its start.
+- It is lost. Or it has the mark, and it crashed or Substrate suspended it.
+
+`main` has no archive adapter. So at an end by time, the service deletes a marked sandbox with no
+archive. Its work is lost. A sandbox without the mark stays. The service deletes a lost sandbox
+at once, with no archive. It does the same with a marked one that crashed or that Substrate
+suspended.
+
+The idle end of a marked sandbox comes after 24 hours with no ticket given and no result taken
+out. The record "The Claude sign-in that the owner makes in an agent sandbox is a recorded
+exception to no token enters an agent sandbox" sets that rule. The ticket "feat(agent-runtime): a
+marked agent sandbox gets its work by ticket number only",
+https://github.com/corekraft/kore/issues/8519, brings both. Until it is on `main`, nothing
+counts. So a marked sandbox ends 24 hours after its start.
+
+Nobody uses an end by the service to get round the rules for a delete. You can wait for the time
+end of a sandbox with work only if its holder knows the end time. The holder must also have the
+result outside the sandbox, or give it up in writing.
 
 To free the space of /var/lib/ate by hand. That folder gets a second disk of its own on each
 node, and the kubelet does not count that disk for disk pressure. With that disk, do these steps
