@@ -57,7 +57,7 @@ export interface Checks {
 
 export interface PrComment {
   body: string;
-  author: string;
+  author?: string | undefined;
   type?: string | undefined;
   appSlug?: string | undefined;
   createdAt: string;

@@ -43,7 +43,10 @@ export function ignoredSendBackLine(
     return undefined;
   }
   const shaped = comments.filter((c) => isSendBackForm(c.body));
-  const left = shaped.length - trustedPrComments(shaped, trust).length;
+  const kept = trustedPrComments(comments, trust).filter((c) =>
+    isSendBackForm(c.body),
+  );
+  const left = shaped.length - kept.length;
   if (left === 0) {
     return undefined;
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { reviewCheck } from "./checks-review.js";
+import { lightReview } from "./light-review.js";
 import { HEAD, view } from "./checks-support.js";
 import { JudgeError } from "./errors.js";
 import { parsePrComments } from "./pr-comments.js";
@@ -63,6 +64,25 @@ describe("reviewCheck applies the row rules of the trust filter to the rows gh r
         [HEAD],
         TRUST,
       ),
+    ).toThrow(JudgeError);
+  });
+});
+
+describe("lightReview applies the row rules of the trust filter to the rows gh returns", () => {
+  it("refuses a light verdict list with a row that has no user key, as gh returns it", () => {
+    const rows = [
+      {
+        body: "principles-review: No violations.",
+        created_at: "2026-11-14T11:00:00Z",
+        user: { login: "junners", type: "User" },
+      },
+      { body: "looks good", created_at: "2026-11-14T11:00:00Z" },
+    ];
+    const comments = parsePrComments(JSON.stringify([rows]));
+    expect(() =>
+      lightReview(view({ comments: comments ?? [] }), [HEAD], {
+        owner: "junners",
+      }),
     ).toThrow(JudgeError);
   });
 });
