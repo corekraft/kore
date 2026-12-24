@@ -40,7 +40,17 @@ function images(value: unknown): string[] {
   );
 }
 
-async function renderedImages(name: string): Promise<string[]> {
+const setupJobListed = [
+  "--set",
+  "apiServer.bootstrapOwners={system:serviceaccount:agent-runtime-substrate-setup:substrate-setup}",
+  "--set",
+  `setup.image=ghcr.io/corekraft/agent-runtime/service@sha256:${"b".repeat(64)}`,
+];
+
+async function renderedImages(
+  name: string,
+  ...args: string[]
+): Promise<string[]> {
   const repository = await nonprodWithSubstrate();
   const component = repository.catalog.components.find((c) => c.name === name);
   if (!component) {
@@ -50,11 +60,14 @@ async function renderedImages(name: string): Promise<string[]> {
   }
   const { stdout } = await run(
     "helm",
-    withAbsoluteChart(
-      repository,
-      component,
-      helmTemplateArgs(repository, component),
-    ),
+    [
+      ...withAbsoluteChart(
+        repository,
+        component,
+        helmTemplateArgs(repository, component),
+      ),
+      ...args,
+    ],
     { cwd: repository.root, maxBuffer: 32 * 1024 * 1024 },
   );
   return images(
@@ -73,6 +86,45 @@ test.each(releases)(
     );
   },
 );
+
+test("with agent substrate on, the sandbox workers take their image from the mirror", async () => {
+  expect(await renderedImages("kore-agent-substrate")).toContainEqual(
+    expect.stringMatching(
+      /^ghcr\.io\/corekraft\/kore\/mirror\/substrate-ateworker-gvisor:/,
+    ),
+  );
+});
+
+test("with the setup job listed, it takes its script image from the mirror, under the approved entry with the same digest", async () => {
+  const found = await renderedImages("kore-agent-substrate", ...setupJobListed);
+
+  expect(found).toContainEqual(
+    expect.stringMatching(
+      /^ghcr\.io\/corekraft\/kore\/mirror\/substrate-pools-node:nonroot@sha256:/,
+    ),
+  );
+  expect(found.filter((image) => image.startsWith("gcr.io/"))).toEqual([]);
+});
+
+test("with agent substrate on, no image of the sandbox workers is exempt from the mirror", async () => {
+  const repository = await nonprodWithSubstrate();
+  const { environment } = repository;
+
+  const errors = await imageListErrors({
+    ...repository,
+    environment: {
+      ...environment,
+      componentValues: {
+        ...environment.componentValues,
+        "kore-agent-substrate": [],
+      },
+    },
+  });
+
+  expect(errors).toContain(
+    `substrate-ateworker-gvisor: no managed rewrite to ${mirror}/substrate-ateworker-gvisor; add it to the environment's mirror overlay or record why it is exempt`,
+  );
+});
 
 test("with agent substrate on, nonprod names a mirrored copy of each approved image that is not exempt", async () => {
   expect(await imageListErrors(await nonprodWithSubstrate())).toEqual([]);
