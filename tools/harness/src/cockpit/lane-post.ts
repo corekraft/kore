@@ -5,6 +5,7 @@ import {
   type Clock,
   type FileSystem,
 } from "../runtime/index.js";
+import { withNotices } from "./held-titles.js";
 import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
 import type { Outcome } from "./publish.js";
 
@@ -227,7 +228,8 @@ export async function lanePublishOf(input: LanePublishInput): Promise<Outcome> {
   if (!checked.ok) {
     return checked;
   }
-  return input.dryRun
+  const outcome: Outcome = input.dryRun
     ? { ok: true, stdout: `${JSON.stringify(checked.record, null, 2)}\n` }
-    : dispatchedOf(input, checked.record, LANE_POST);
+    : await dispatchedOf(input, checked.record, LANE_POST);
+  return withNotices(outcome, checked.notices);
 }
