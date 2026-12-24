@@ -176,22 +176,24 @@ describe("isCockpitSnapshot checks a value against the snapshot contract", () =>
   });
 });
 
+const OTHER = "https://github.com/invented/tool/issues/";
+
+function built(plan: string) {
+  const said: string[] = [];
+  const snapshot = buildSnapshot(
+    input({
+      plans: [{ service: "demo", planFile: "demo.md", text: plan }],
+      onLeftOut: (line) => said.push(line),
+    }),
+  );
+  return { steps: snapshot.plans[0]!.steps, said };
+}
+
 describe("buildSnapshot and a ticket link of another github.com owner", () => {
-  const OTHER = "https://github.com/invented/tool/issues/";
   const text = PLAN_TEXT.replaceAll(
     "https://github.com/corekraft/kore/issues/",
     OTHER,
   );
-  const built = (plan: string) => {
-    const said: string[] = [];
-    const snapshot = buildSnapshot(
-      input({
-        plans: [{ service: "demo", planFile: "demo.md", text: plan }],
-        onLeftOut: (line) => said.push(line),
-      }),
-    );
-    return { steps: snapshot.plans[0]!.steps, said };
-  };
 
   it("keeps the row and its text without the link, and says so", () => {
     const own = built(PLAN_TEXT).steps;
@@ -205,13 +207,28 @@ describe("buildSnapshot and a ticket link of another github.com owner", () => {
     );
     expect(said).toEqual(
       [
-        ["proofLink", "1001", own[0]!.title],
-        ["link", "1002", own[1]!.title],
+        ["proofLink", own[0]!.title],
+        ["link", own[1]!.title],
       ].map(
-        ([field, number, title]) =>
-          `The snapshot leaves out ${OTHER}${number}, the ${field} of the step "${title}" in infra/plans/demo.md, because it belongs to another github.com owner. The row shows its text without it. Link a ticket of corekraft to show a link.\n`,
+        ([field, title]) =>
+          `The snapshot leaves out a link outside https://github.com/corekraft/, the ${field} of the step "${title}" in infra/plans/demo.md. The row shows its text without it. Link a ticket of corekraft to show a link.\n`,
       ),
     );
+  });
+
+  it("writes no part of a left-out link into the notice or the snapshot", () => {
+    const token = ["gh", "o_", "0".repeat(16)].join("");
+    const plan = text.replace(
+      `${OTHER}1002`,
+      `https://github.com/invented/${token}/issues/1002`,
+    );
+
+    const { steps, said } = built(plan);
+
+    for (const written of [said.join(""), JSON.stringify(steps)]) {
+      expect(written).not.toContain(token);
+      expect(written).not.toContain("invented");
+    }
   });
 
   it("leaves a link with a token in place, and the check names only its field", () => {

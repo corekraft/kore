@@ -105,7 +105,7 @@ function withOwnLinks(
       if (url !== null && isOtherOwnerLink(url) && !holdsTokenFragment(url)) {
         kept[field] = null;
         onLeftOut?.(
-          `The snapshot leaves out ${url}, the ${field} of the step "${step.title}" in ${plan.source.file}, because it belongs to another github.com owner. The row shows its text without it. Link a ticket of corekraft to show a link.\n`,
+          `The snapshot leaves out a link outside https://github.com/corekraft/, the ${field} of the step "${step.title}" in ${plan.source.file}. The row shows its text without it. Link a ticket of corekraft to show a link.\n`,
         );
       }
     }
