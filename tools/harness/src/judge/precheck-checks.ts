@@ -50,7 +50,7 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
       carry,
       mergedResult: true,
       ...(integrationOn ? { integration: true } : {}),
-      ...(trust === undefined ? {} : { trust }),
+      trust,
     },
     view,
     reviewers,

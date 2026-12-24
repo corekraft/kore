@@ -89,7 +89,7 @@ export type GatherTarget = {
   carry?: CarryOption;
   integration?: boolean;
   mergedResult?: boolean;
-  trust?: AuthorTrust;
+  trust: AuthorTrust | undefined;
 };
 
 export const CI_JOB = "check";

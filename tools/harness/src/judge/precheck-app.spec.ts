@@ -11,10 +11,12 @@ import {
   type AppTarget,
 } from "./precheck-app.js";
 import { readDiff } from "./pr-read.js";
+import { trustOf } from "./trusted-comments.js";
 
 vi.mock("./carry-option.js", () => ({ carryOf: vi.fn() }));
 vi.mock("./checks-app.js");
 vi.mock("./pr-read.js");
+vi.mock("./trusted-comments.js", () => ({ trustOf: vi.fn() }));
 
 const ROOT = "/repo";
 const REPO = "corekraft/kore";
@@ -81,7 +83,12 @@ describe("readAppChecks gathers the app checks for the pull request", () => {
     expect(gatherAppChecks).toHaveBeenCalledExactlyOnceWith(
       runner,
       ROOT,
-      { repo: REPO, pr: PR, carry: { base: "main", carryOn: false } },
+      {
+        repo: REPO,
+        pr: PR,
+        carry: { base: "main", carryOn: false },
+        trust: undefined,
+      },
       PR_VIEW,
       REVIEWERS,
     );
@@ -90,6 +97,35 @@ describe("readAppChecks gathers the app checks for the pull request", () => {
   it("returns the checks gatherAppChecks returns", async () => {
     const result = await readAppChecks(context(), TARGET);
     expect(result.checks).toEqual(CHECKS);
+  });
+});
+
+describe("readAppChecks gives the app checks the trust of the flag", () => {
+  const TRUST = { owner: "junners" };
+  const CARRY = { base: "main", carryOn: false };
+
+  it("gives gatherAppChecks the trust the flag names when marker-known-authors is on", async () => {
+    vi.mocked(trustOf).mockResolvedValueOnce(TRUST);
+    await readAppChecks(context(), TARGET);
+    expect(gatherAppChecks).toHaveBeenCalledExactlyOnceWith(
+      runner,
+      ROOT,
+      { repo: REPO, pr: PR, carry: CARRY, trust: TRUST },
+      PR_VIEW,
+      REVIEWERS,
+    );
+  });
+
+  it("gives gatherAppChecks no trust when marker-known-authors is off", async () => {
+    vi.mocked(trustOf).mockResolvedValueOnce(undefined);
+    await readAppChecks(context(), TARGET);
+    expect(gatherAppChecks).toHaveBeenCalledExactlyOnceWith(
+      runner,
+      ROOT,
+      { repo: REPO, pr: PR, carry: CARRY, trust: undefined },
+      PR_VIEW,
+      REVIEWERS,
+    );
   });
 });
 

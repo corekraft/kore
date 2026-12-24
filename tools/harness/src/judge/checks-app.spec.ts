@@ -9,7 +9,7 @@ vi.mock("./checks.js");
 vi.mock("./checks-review.js");
 
 const runner = { run: vi.fn<Runner["run"]>() };
-const TARGET = { repo: "corekraft/kore", pr: 7 };
+const TARGET = { repo: "corekraft/kore", pr: 7, trust: undefined };
 const ROOT = "/repo";
 const NOTE = "full run: full.yml not on the default branch yet";
 const FULL_YML = [

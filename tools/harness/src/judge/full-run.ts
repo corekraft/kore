@@ -1,5 +1,7 @@
 import type { Runner } from "../runtime/index.js";
 import type { Check, GatherTarget, PrView } from "./checks.js";
+
+export type FullRunTarget = Omit<GatherTarget, "trust">;
 import {
   FULL_JOB,
   FULL_WORKFLOW,
@@ -19,7 +21,7 @@ export interface FullRun {
 export async function fullRunOf(
   runner: Runner,
   root: string,
-  target: GatherTarget,
+  target: FullRunTarget,
   view: PrView,
 ): Promise<FullRun> {
   if (target.runs !== undefined) {
@@ -50,7 +52,7 @@ export async function fullRunOf(
 export async function coverage(
   runner: Runner,
   root: string,
-  target: GatherTarget,
+  target: FullRunTarget,
   view: PrView,
 ): Promise<Check> {
   return (await fullRunOf(runner, root, target, view)).check;
@@ -59,7 +61,7 @@ export async function coverage(
 async function ownRunCheck(
   runner: Runner,
   root: string,
-  target: GatherTarget,
+  target: FullRunTarget,
   view: PrView,
   rows: readonly unknown[],
 ): Promise<FullRun> {
@@ -80,7 +82,7 @@ async function ownRunCheck(
 async function fullJobCheck(
   runner: Runner,
   root: string,
-  target: GatherTarget,
+  target: FullRunTarget,
   run: number,
 ): Promise<FullRun> {
   const { repo, pr } = target;

@@ -28,7 +28,7 @@ function gather(integration: boolean) {
   return gatherChecks(
     RUNNER,
     ROOT,
-    { repo: REPO, pr: PR, runs: [], integration },
+    { repo: REPO, pr: PR, runs: [], integration, trust: undefined },
     view({ rollup: [CHECK_PASSED, INTEGRATION_FAILED], headSha: HEAD }),
     REVIEWERS,
   );

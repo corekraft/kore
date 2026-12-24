@@ -171,13 +171,13 @@ type Checks = AppChecks["checks"];
 
 export async function checksOf(
   { context, root, mode }: ChecksScope,
-  target: GatherTarget,
+  target: Omit<GatherTarget, "trust">,
   view: PrView,
   reviewers: string[],
 ): Promise<Checks> {
   const { runner } = context.deps;
   const trust = await trustOf(context.deps.fs, root);
-  const scoped = trust === undefined ? target : { ...target, trust };
+  const scoped = { ...target, trust };
   if (mode.app) {
     const app = await gatherAppChecks(runner, root, scoped, view, reviewers);
     return app.checks;

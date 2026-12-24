@@ -48,7 +48,7 @@ vi.mock("./checks-review.js", () => ({
 }));
 
 const runner = { run: vi.fn<Runner["run"]>() };
-const TARGET = { repo: "corekraft/kore", pr: 7 };
+const TARGET = { repo: "corekraft/kore", pr: 7, trust: undefined };
 const gather = (pr: ReturnType<typeof view>) =>
   gatherChecks(runner, "/repo", TARGET, pr, REVIEWERS);
 const LIST_BY_HAND =

@@ -52,7 +52,7 @@ vi.mock("./checks-review.js", () => ({
 
 const runner = { run: vi.fn<Runner["run"]>() };
 const clean = [review("principles-review: No violations.")];
-const TARGET = { repo: "corekraft/kore", pr: 7 };
+const TARGET = { repo: "corekraft/kore", pr: 7, trust: undefined };
 const gather = (pr: ReturnType<typeof view>) =>
   gatherChecks(runner, "/repo", TARGET, pr, REVIEWERS);
 const LIST = [
@@ -118,6 +118,7 @@ describe("gatherChecks reads CI, scan and the review", () => {
       pr,
       REVIEWERS,
       undefined,
+      undefined,
     );
   });
 
@@ -166,6 +167,7 @@ describe("gatherChecks hands the principles review the carry its target names", 
       pr,
       REVIEWERS,
       CARRY,
+      undefined,
     );
   });
 });

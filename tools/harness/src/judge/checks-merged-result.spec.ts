@@ -24,6 +24,7 @@ const TARGET = {
   pr: 7,
   runs: [{ databaseId: 777, headSha: HEAD, url: "https://example.com/777" }],
   mergedResult: true,
+  trust: undefined,
 };
 const JOBS = [{ name: "unit-kore", steps: [] }];
 const RUN = { check: { result: "pass" as const }, jobs: JOBS };
