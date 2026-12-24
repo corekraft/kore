@@ -175,6 +175,14 @@ function dependencies(storeRejects = false): SecretsDependencies {
     verifier,
     store: { write, list },
     log: vi.fn(),
+    flagOn: () => true,
+    firstValue: {
+      read: async () => ({
+        restoreDrillPassed: true,
+        snapshotJobRan: true,
+        offBoxCopiesConfirmed: true,
+      }),
+    },
   };
 }
 

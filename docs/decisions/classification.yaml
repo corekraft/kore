@@ -1457,6 +1457,11 @@
       "home": "agent-runtime",
       "why": "Records the signing keys that Agent Substrate holds in the cluster, which only the agent runtime uses.",
     },
+  "0360":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how a marked agent sandbox gets its work and how a result leaves it, which only the agent runtime owns.",
+    },
   "0361":
     {
       "home": "agent-runtime",
@@ -1506,6 +1511,11 @@
     {
       "home": "identity",
       "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
+    },
+  "0389":
+    {
+      "home": "images",
+      "why": "Sets when a fixable Critical or High finding blocks the release job that builds a Kore image, after a clean audit window.",
     },
   "0403":
     {
