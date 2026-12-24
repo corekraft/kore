@@ -217,6 +217,7 @@ class PersonTerminalsTest {
         assertTrue("sbx-1" in output.all, output.all)
         assertTrue("read the log of atenet-router" in output.all, output.all)
         assertFalse("made-up-output" in output.all, output.all)
+        if (close == "throws") assertTrue("java.io.IOException" in output.all, output.all)
         open("sbx-1", "three")
         stuck.countDown()
     }
