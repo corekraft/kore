@@ -1,7 +1,5 @@
 package dev.kore.bff.tiles
 
-import dev.kore.bff.events.EventRepository
-import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.signin.SigninSettings
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -10,7 +8,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.security.Principal
-import java.time.Instant
+import java.util.UUID
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
@@ -18,7 +16,6 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import tools.jackson.databind.json.JsonMapper
 
 private const val RED_TILE = """{"x":1,"y":2,"color":"#ff0000"}"""
 private val RED = Tile(x = 1, y = 2, color = "#ff0000")
@@ -29,12 +26,9 @@ private fun cellBody(
     y: Int,
 ): String = """{"x":$x,"y":$y,"color":"#ff0000"}"""
 
-private val SIGNIN_ON = SigninSettings.Enabled("issuer", "client", "test-only-secret-value")
+private val SIGNIN_ON = mockk<SigninSettings.Enabled>()
 
-private val PROBER_CHECK =
-    ProberCredentialCheck(proberJwtDecoder(FakeIssuer.uri, FakeIssuer.PROBER_AUDIENCE))
-
-private fun bearer(token: String): String = "Bearer $token"
+private val PROBER_AUTHORIZATION = "Bearer ${UUID.randomUUID()}"
 
 private fun storeAnswering(seq: Long): TileStore = mockk { every { append(any()) } returns seq }
 
@@ -42,14 +36,21 @@ private fun limitAnswering(admits: Boolean): ProbeWriteLimit = mockk {
     every { admit() } returns admits
 }
 
+private fun proberAnswering(passes: Boolean): ProberCredentialCheck = mockk {
+    every { accepts(PROBER_AUTHORIZATION) } returns passes
+}
+
+private fun snapshotAnswering(board: TileBoard): TileSnapshot = mockk {
+    every { read() } returns board
+}
+
 private fun mockMvcFor(
     store: TileStore,
     signin: SigninSettings = SigninSettings.Disabled,
-    prober: ProberCredentialCheck = ProberCredentialCheck(null),
+    prober: ProberCredentialCheck = mockk(),
     probeLimit: ProbeWriteLimit = mockk(),
-    repository: EventRepository = mockk(),
+    snapshot: TileSnapshot = mockk(),
 ): MockMvc {
-    val snapshot = TileSnapshot(repository, JsonMapper.builder().build())
     val controller = TileController(store, snapshot, signin, prober, probeLimit)
     return MockMvcBuilders.standaloneSetup(controller).build()
 }
@@ -69,11 +70,9 @@ private fun MockMvc.writeTile(
 }
 
 private fun warmUpTheRoutes() {
-    val repository = mockk<EventRepository>()
-    every { repository.maxSeq() } returns 0L
-    every { repository.readAfter(0L) } returns emptyList()
     val store = storeAnswering(1L)
-    val routes = mockMvcFor(store, SIGNIN_ON, repository = repository)
+    val snapshot = snapshotAnswering(TileBoard(0L, emptyList()))
+    val routes = mockMvcFor(store, SIGNIN_ON, snapshot = snapshot)
     routes.writeTile(RED_TILE, writer = Principal { "warm-up" }, writeHeader = "1")
     routes.writeTile("{")
     routes.perform(get("/api/tiles"))
@@ -364,51 +363,46 @@ class TileControllerTest :
 
         describe("the tile write route with a bearer token") {
             val someone = Principal { "probe-subject" }
-            val wrongIssuer = FakeIssuer.signedToken(issuer = "https://elsewhere.example")
-            val expired = FakeIssuer.signedToken(expiresAt = Instant.now().minusSeconds(300))
 
             it("answers 201 and stores the tile for the prober's token, with sign-in on or off") {
                 listOf(SIGNIN_ON, SigninSettings.Disabled).forEach { signin ->
                     val store = storeAnswering(5L)
+                    val prober = proberAnswering(true)
 
                     val response =
-                        mockMvcFor(store, signin, PROBER_CHECK)
-                            .writeTile(RED_TILE, authorization = bearer(FakeIssuer.signedToken()))
+                        mockMvcFor(store, signin, prober)
+                            .writeTile(RED_TILE, authorization = PROBER_AUTHORIZATION)
 
                     response.status shouldBe 201
+                    verify(exactly = 1) { prober.accepts(PROBER_AUTHORIZATION) }
                     verify(exactly = 1) { store.append(RED) }
                 }
             }
 
-            listOf(
-                    "another issuer" to wrongIssuer,
-                    "another audience" to FakeIssuer.signedToken(audience = "golden-path"),
-                    "an expired token" to expired,
-                )
-                .forEach { (name, token) ->
-                    it("answers 401 with no body, and stores nothing, for $name") {
-                        val store = mockk<TileStore>()
+            it("answers 401 with no body, and stores nothing, for a token the check refuses") {
+                val store = mockk<TileStore>()
+                val prober = proberAnswering(false)
 
-                        val response =
-                            mockMvcFor(store, SIGNIN_ON, PROBER_CHECK)
-                                .writeTile(RED_TILE, authorization = bearer(token))
+                val response =
+                    mockMvcFor(store, SIGNIN_ON, prober)
+                        .writeTile(RED_TILE, authorization = PROBER_AUTHORIZATION)
 
-                        response.status shouldBe 401
-                        response.contentAsString shouldBe ""
-                        verify(exactly = 0) { store.append(any()) }
-                    }
-                }
+                response.status shouldBe 401
+                response.contentAsString shouldBe ""
+                verify(exactly = 1) { prober.accepts(PROBER_AUTHORIZATION) }
+                verify(exactly = 0) { store.append(any()) }
+            }
 
             it("answers 401 to a bad token even from a signed-in user with the write header") {
                 val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(store, SIGNIN_ON, PROBER_CHECK)
+                    mockMvcFor(store, SIGNIN_ON, proberAnswering(false))
                         .writeTile(
                             RED_TILE,
                             writer = someone,
                             writeHeader = "1",
-                            authorization = bearer(wrongIssuer),
+                            authorization = PROBER_AUTHORIZATION,
                         )
 
                 response.status shouldBe 401
@@ -419,8 +413,8 @@ class TileControllerTest :
                 val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(store, SIGNIN_ON, PROBER_CHECK)
-                        .writeTile("{", authorization = bearer(expired))
+                    mockMvcFor(store, SIGNIN_ON, proberAnswering(false))
+                        .writeTile("{", authorization = PROBER_AUTHORIZATION)
 
                 response.status shouldBe 401
                 verify(exactly = 0) { store.append(any()) }
@@ -430,11 +424,8 @@ class TileControllerTest :
                 val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(store, SIGNIN_ON, PROBER_CHECK)
-                        .writeTile(
-                            """{"x":1,"y":2}""",
-                            authorization = bearer(FakeIssuer.signedToken()),
-                        )
+                    mockMvcFor(store, SIGNIN_ON, proberAnswering(true))
+                        .writeTile("""{"x":1,"y":2}""", authorization = PROBER_AUTHORIZATION)
 
                 response.status shouldBe 400
                 response.contentAsString shouldContain "color is required"
@@ -442,17 +433,16 @@ class TileControllerTest :
         }
 
         describe("the tile read route") {
-            it("answers an empty board with an empty list of tiles and seq 0") {
-                val repository = mockk<EventRepository>()
-                every { repository.maxSeq() } returns 0L
-                every { repository.readAfter(0L) } returns emptyList()
-
-                val routes = mockMvcFor(mockk(), repository = repository)
+            it("answers the board that the snapshot reads, with its seq") {
+                val snapshot = snapshotAnswering(TileBoard(3L, listOf(RED)))
+                val routes = mockMvcFor(mockk(), snapshot = snapshot)
 
                 val response = routes.perform(get("/api/tiles")).andReturn().response
 
                 response.status shouldBe 200
-                response.contentAsString shouldBe """{"seq":0,"tiles":[]}"""
+                response.contentAsString shouldBe
+                    """{"seq":3,"tiles":[{"x":1,"y":2,"color":"#ff0000"}]}"""
+                verify(exactly = 1) { snapshot.read() }
             }
         }
     })
