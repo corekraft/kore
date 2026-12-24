@@ -26,6 +26,14 @@ class CreateRequestParserTest {
     }
 
     @Test
+    fun `counts a supplementary character as one character, so a title of 200 emoji is accepted and 201 is refused`() {
+        val emoji = "\uD83D\uDE00"
+
+        assertThat(parseCreateRequest(body(title = emoji.repeat(200))).title).isEqualTo(emoji.repeat(200))
+        assertThrows<RequestRefused> { parseCreateRequest(body(title = emoji.repeat(201))) }
+    }
+
+    @Test
     fun `refuses a title that holds a token, and names the kind of refusal`() {
         val token = listOf("ghp", "a".repeat(24)).joinToString("_")
 
