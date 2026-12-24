@@ -55,14 +55,14 @@ class WeightBoardTest {
     }
 
     @Test
-    fun `writes no entry and no new version for a repeat of the latest weight and reason`() {
+    fun `keeps the key of a repeat of the latest weight and reason on an entry marked as no change, and no new version`() {
         given(store.entries()).willReturn(listOf(WeightEntry("alpha", 3, "x")))
 
         val outcome = board.setWeight("key-3", "alpha", 3, "x", 1)
 
         assertThat(outcome).isEqualTo(SetWeightOutcome.Unchanged)
         verify(store).entries()
-        verify(store, never()).append(anyEntry())
+        verify(store).append(WeightEntry("alpha", 3, "x", key = "key-3", version = 1, changed = false))
         verifyNoMoreInteractions(store)
     }
 
@@ -128,6 +128,58 @@ class WeightBoardTest {
         assertThat(outcome).isEqualTo(SetWeightOutcome.Repeated)
         verify(store).entries()
         verify(store, never()).append(anyEntry())
+        verifyNoMoreInteractions(store)
+    }
+
+    @Test
+    fun `answers a late retry of a repeat that kept its key as repeated while a newer weight stands, and writes nothing`() {
+        given(store.entries()).willReturn(
+            listOf(
+                WeightEntry("alpha", 3, "x"),
+                WeightEntry("alpha", 3, "x", key = "key-11", version = 1, changed = false),
+                WeightEntry("alpha", 5, "y"),
+            ),
+        )
+
+        val outcome = board.setWeight("key-11", "alpha", 3, "x", 1)
+
+        assertThat(outcome).isEqualTo(SetWeightOutcome.Repeated)
+        verify(store).entries()
+        verify(store, never()).append(anyEntry())
+        verifyNoMoreInteractions(store)
+    }
+
+    @Test
+    fun `refuses a key that a repeat kept when it comes with other content, and writes nothing`() {
+        given(store.entries()).willReturn(
+            listOf(
+                WeightEntry("alpha", 3, "x"),
+                WeightEntry("alpha", 3, "x", key = "key-12", version = 1, changed = false),
+            ),
+        )
+
+        val outcome = board.setWeight("key-12", "alpha", 5, "x", 1)
+
+        assertThat(outcome).isEqualTo(SetWeightOutcome.KeyReused)
+        verify(store).entries()
+        verify(store, never()).append(anyEntry())
+        verifyNoMoreInteractions(store)
+    }
+
+    @Test
+    fun `counts only the changes toward the version, so a repeat does not move the version`() {
+        given(store.entries()).willReturn(
+            listOf(
+                WeightEntry("alpha", 3, "x"),
+                WeightEntry("alpha", 3, "x", key = "key-13", version = 1, changed = false),
+            ),
+        )
+
+        val outcome = board.setWeight("key-14", "alpha", 5, "y", 1)
+
+        assertThat(outcome).isEqualTo(SetWeightOutcome.Written)
+        verify(store).entries()
+        verify(store).append(WeightEntry("alpha", 5, "y", key = "key-14", version = 1))
         verifyNoMoreInteractions(store)
     }
 
