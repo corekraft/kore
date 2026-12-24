@@ -53,7 +53,7 @@ jobs:
             done <<<"$changed"
           fi
           shared='^(\.claude/(hooks|evals)/|ast-grep/|\.github/workflows/integration\.yml$)'
-          harness_paths='^(tools/harness/|\.github/workflows/|tools/kore/\.husky/|tools/kore/package\.json$|tools/kore/scripts/nightly\.sh$|tools/kore/vitest\.integration\.config\.ts$)'
+          harness_paths='^(tools/harness/|\.github/workflows/|tools/kore/\.husky/|tools/kore/package\.json$|tools/kore/scripts/nightly\.sh$|tools/kore/vitest\.integration\.config\.ts$|tools/image-secret-scan/rules\.yaml$)'
           kore_paths='^(tools/kore/|apps/|infra/|(.+/)?package-lock\.json$|tools/harness/src/session/panes-core\.ts$|tools/harness/src/session/panes-window-check\.ts$|tools/harness/src/host-update/allowlist\.ts$|tools/harness/src/evidence/scan\.ts$|tools/harness/osv-scanner\.toml$|tools/image-secret-scan/rules\.yaml$|\.mise\.toml$)'
           matches() { grep -qE "$1" <<<"$2"; }
           harness=false
