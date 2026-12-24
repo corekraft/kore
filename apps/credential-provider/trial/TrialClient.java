@@ -58,7 +58,12 @@ public final class TrialClient {
                 socket.connect(new InetSocketAddress(host, port), 5000);
                 socket.setSoTimeout(5000);
                 socket.startHandshake();
-                System.out.println("accepted: the handshake completed with no client certificate");
+                int first = socket.getInputStream().read();
+                if (first == -1) {
+                    System.out.println("closed: the peer closed the connection after the handshake with no answer");
+                } else {
+                    System.out.println("accepted: the peer answered after the handshake, so it accepted a call with no client certificate");
+                }
             }
         } catch (SSLException refused) {
             System.out.println("refused: " + refused.getMessage() + ", peer DNS names " + String.join(",", PEER_NAMES));
