@@ -17,7 +17,7 @@ import {
 import type { CommandContext } from "../runtime/index.js";
 import { repoOf } from "./decision-default-reads.js";
 import { openLedger } from "./ledger-commands.js";
-import { ownerLogin } from "./poll-helpers.js";
+import { markerCommentFilter, ownerLogin } from "./poll-helpers.js";
 
 const CLOSED_LIMIT = 5000;
 
@@ -79,6 +79,10 @@ async function repliesAfterDefaults(
   owner: string,
   defaulted: readonly DefaultEvent[],
 ): Promise<DefaultEvent[] | string> {
+  const keep = await markerCommentFilter(context);
+  if (typeof keep === "string") {
+    return keep;
+  }
   const out: DefaultEvent[] = [];
   for (const issue of new Set(defaulted.map((event) => event.number))) {
     const comments = await ghPages(
@@ -89,12 +93,11 @@ async function repliesAfterDefaults(
     if (typeof comments === "string") {
       return comments;
     }
-    for (const event of overturnEvents(
-      issue,
-      comments,
-      owner,
-      DEFAULT_DECISION,
-    )) {
+    const kept = keep(comments, `the comments on issue #${issue}`);
+    if (typeof kept === "string") {
+      return kept;
+    }
+    for (const event of overturnEvents(issue, kept, owner, DEFAULT_DECISION)) {
       out.push({ number: issue, at: new Date(event.occurredAt) });
     }
   }

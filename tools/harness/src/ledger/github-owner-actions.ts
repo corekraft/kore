@@ -236,14 +236,25 @@ function ownerEvents(
   return out;
 }
 
+export type CommentFilter = (comments: Raw[], what: string) => Raw[] | string;
+
 export async function fromActions(
   runner: Runner,
   repo: string,
   owner: string,
+  keep: CommentFilter,
   since?: string,
 ): Promise<{ events: EventInput[]; warnings: string[] } | string> {
   const sources = await fetchSources(runner, repo, since);
-  return typeof sources === "string"
-    ? sources
-    : { events: ownerEvents(sources, owner), warnings: sources.warnings };
+  if (typeof sources === "string") {
+    return sources;
+  }
+  const comments = keep(sources.comments, "the repository's issue comments");
+  if (typeof comments === "string") {
+    return comments;
+  }
+  return {
+    events: ownerEvents({ ...sources, comments }, owner),
+    warnings: sources.warnings,
+  };
 }

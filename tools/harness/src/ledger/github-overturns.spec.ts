@@ -1,3 +1,4 @@
+import { KEEP } from "./github-owner-actions-support.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { pages } from "./github-gh.js";
@@ -7,7 +8,6 @@ import {
   fromOverturns,
   overturnEvents,
 } from "./github-overturns.js";
-
 vi.mock("./github-gh.js", () => ({
   asRecord: (value: unknown) =>
     typeof value === "object" && value !== null ? value : {},
@@ -81,6 +81,8 @@ function comment(
 beforeEach(() => {
   vi.mocked(readSender).mockImplementation((body) => SENDERS.get(body));
 });
+
+const deps = { runner: {} as Runner, repo: REPO, owner: OWNER, keep: KEEP };
 
 describe("overturnEvents: the owner's reply to an advisor decision", () => {
   it("records the owner's first untagged reply after an advisor decision as advisor.overturned on its issue", () => {
@@ -291,7 +293,7 @@ describe("fromOverturns: reading the comments of each decision's issue", () => {
       comment(2, PLAIN, "2026-11-16T11:00:00Z"),
     ]);
 
-    const events = await fromOverturns({} as Runner, REPO, OWNER, [ISSUE]);
+    const events = await fromOverturns(deps, [ISSUE]);
 
     expect(pages).toHaveBeenCalledWith(
       {},
@@ -308,13 +310,13 @@ describe("fromOverturns: reading the comments of each decision's issue", () => {
       "gh api issues/862/comments failed: boom",
     );
 
-    const events = await fromOverturns({} as Runner, REPO, OWNER, [ISSUE]);
+    const events = await fromOverturns(deps, [ISSUE]);
 
     expect(events).toBe("gh api issues/862/comments failed: boom");
   });
 
   it("reads nothing when no decision was made", async () => {
-    const events = await fromOverturns({} as Runner, REPO, OWNER, []);
+    const events = await fromOverturns(deps, []);
 
     expect(pages).not.toHaveBeenCalled();
     expect(events).toEqual({ events: [] });
