@@ -336,8 +336,8 @@ class SandboxService(
 
     private fun timeNotStored(id: String, failed: RuntimeException) {
         log.warn(
-            "A command in the agent sandbox {}: its time of use is not stored. Its idle end counts from an " +
-                "earlier command: {}",
+            "Work in the agent sandbox {}: its time of use is not stored. Its idle end counts from " +
+                "earlier work: {}",
             id,
             withoutOutput(failed),
         )
@@ -348,15 +348,8 @@ class SandboxService(
             refuseFaulted(id)
             acting(id) { SandboxActionUnavailable(NO_TERMINALS) }
         }
-        return countedAsWork(id, actions.terminal(id, name, key, rows, cols))
-    }
-
-    private fun countedAsWork(
-        id: String,
-        terminal: SandboxTerminal,
-        close: () -> Unit = terminal::close,
-    ): SandboxTerminal {
-        runCatching { touch(id) }.onFailure { close() }.getOrThrow()
+        val terminal = actions.terminal(id, name, key, rows, cols)
+        runCatching { touch(id) }.onFailure { terminal.close() }.getOrThrow()
         return terminal
     }
 
@@ -366,8 +359,10 @@ class SandboxService(
             val record = find(id)
             if (!view(record).signIn) throw NotMarkedForAPerson(id)
             val actions = held(record) { SandboxActionUnavailable(NO_TERMINALS) }
-            val terminal = persons.open(id) { actions.terminal(id, name, key, rows, cols, person = true) }
-            countedAsWork(id, terminal) { persons.close(id) }
+            persons.open(id) {
+                countAsWork(id)
+                actions.terminal(id, name, key, rows, cols, person = true)
+            }
         }
 
     fun closePersonTerminals() = persons.closeStale(::admitsThePerson)

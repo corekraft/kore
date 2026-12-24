@@ -1,8 +1,11 @@
 package dev.kore.agentruntime.api
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
 import com.nimbusds.jwt.JWTClaimsSet
 import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import java.util.Base64
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -11,6 +14,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.slf4j.LoggerFactory
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
@@ -38,6 +42,9 @@ private fun personToken(change: JWTClaimsSet.Builder.() -> Unit = {}) = token {
 
 private fun Api.sandbox(signIn: Boolean = true) =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "lane-writer", false, signIn = signIn)).id
+
+private fun terminal(id: String) =
+    get("$SANDBOXES/$id/terminal").header("Sec-WebSocket-Key", Base64.getEncoder().encodeToString(ByteArray(16)))
 
 private fun Api.with(token: String, request: MockHttpServletRequestBuilder): ResultActions =
     mvc.perform(request.header("Authorization", "Bearer $token"))
@@ -80,7 +87,7 @@ class AgentSandboxPersonTest {
     }
 
     @ParameterizedTest(name = "refuses the token of the person to {0}")
-    @ValueSource(strings = ["list", "start", "stop", "suspend", "resume", "run a command", "open a terminal"])
+    @ValueSource(strings = ["list", "start", "stop", "suspend", "resume", "run a command"])
     fun onlyRead(action: String, output: CapturedOutput) = withRealm(person = person, cluster = cluster) {
         val id = sandbox()
         val one = "$SANDBOXES/$id"
@@ -91,14 +98,13 @@ class AgentSandboxPersonTest {
             "stop" -> delete(one)
             "suspend" -> post("$one/suspend")
             "resume" -> post("$one/resume")
-            "open a terminal" -> get("$one/terminal")
             else -> post("$one/commands").contentType(MediaType.APPLICATION_JSON).content("""{"command": "id"}""")
         }
 
         with(personToken(), request).refuses(
             403,
             "PERSON_NOT_ALLOWED",
-            "The token is of a person. A person only reads a marked agent sandbox by its id. " +
+            "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
                 "Send each other call with the token of an agent client.",
         )
 
@@ -186,4 +192,69 @@ class AgentSandboxPersonTest {
             assertFalse("caller=person call=" in output.all, output.all)
             assertFalse(PERSON in output.all, output.all)
         }
+
+    @Test
+    fun `the person opens a terminal of a marked agent sandbox, and a failed upgrade closes it`() =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox()
+            cluster.opens = true
+
+            repeat(2) { runCatching { with(personToken(), terminal(id)) } }
+
+            val attempt = listOf("terminal $id main", "closed $id")
+            assertEquals(attempt + attempt, cluster.done)
+        }
+
+    @Test
+    fun `a second terminal of the person in one agent sandbox is refused`() =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox()
+            cluster.opens = true
+            service.openPersonTerminal(id, "main", "made-up-key", 24, 80)
+
+            with(personToken(), terminal(id))
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("PERSON_TERMINAL_OPEN"))
+        }
+
+    @Test
+    fun `with the audit log off, the person opens no terminal`() = withRealm(person = person, cluster = cluster) {
+        val id = sandbox()
+        val audit = LoggerFactory.getLogger("dev.kore.agentruntime.audit") as Logger
+        val level = audit.level
+        audit.level = Level.WARN
+
+        try {
+            with(personToken(), terminal(id))
+                .andExpect(status().isServiceUnavailable)
+                .andExpect(jsonPath("$.code").value("AUDIT_NOT_WRITTEN"))
+        } finally {
+            audit.level = level
+        }
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `the person opens no terminal in an agent sandbox without the mark`() =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox(signIn = false)
+
+            with(personToken(), terminal(id))
+                .andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_MARKED"))
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `another sub opens no terminal`() = withRealm(person = person, cluster = cluster) {
+        val id = sandbox()
+
+        with(personToken { subject("made-up-second-person") }, terminal(id))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value("PERSON_REFUSED"))
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
 }

@@ -289,7 +289,7 @@
     "/api/v1/agent-sandboxes/{id}/terminal": {
       "get": {
         "operationId": "openAgentSandboxTerminal",
-        "summary": "Open a terminal of a held agent sandbox over a websocket. Only the holder may.",
+        "summary": "Open a terminal of a held agent sandbox over a websocket. Only the holder may, and in a marked agent sandbox only the one named person.",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
           { "name": "name", "in": "query", "schema": { "type": "string", "default": "main" } },
@@ -307,7 +307,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client opens its terminal. PERSON_NOT_ALLOWED: the token is of a person.",
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client opens its terminal. PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person opens only an agent sandbox that is marked for sign-in.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -315,7 +315,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. PERSON_TERMINAL_OPEN: the person holds a terminal of this agent sandbox open. Close it, or if its connection is lost, wait 2 minutes, then attach again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -332,6 +332,10 @@
           },
           "502": {
             "description": "ACTION_FAILED: the sandbox cluster did not open the terminal. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "AUDIT_NOT_WRITTEN: the service could not write the audit line, so it opened no terminal.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }

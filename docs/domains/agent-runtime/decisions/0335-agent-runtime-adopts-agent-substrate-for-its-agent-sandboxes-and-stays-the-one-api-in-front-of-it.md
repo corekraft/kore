@@ -239,10 +239,11 @@ The rules are in
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
 
-Until a person can open the terminal of a marked agent sandbox through the
-service, nothing in it counts as work. So it ends 24 hours after its start. This
-refines the first end rule of that record, which counts a command and a model
-call of its lane as work.
+The service does not see a model call yet. So it counts a command and an opening of
+a terminal as work. An opening counts from its start, also when the terminal then
+does not open. Typing in a terminal does not count. No agent client runs a command
+in a marked agent sandbox, so there only an opening of its terminal is work.
+This refines the first end rule of that record, which also counts a model call.
 
 A worker identity ends at most 24 hours after the service asks for it. The record
 [A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)
