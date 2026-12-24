@@ -41,6 +41,7 @@ type Run = (
 function deps(view: string, code = 0) {
   return {
     env: {} as Record<string, string | undefined>,
+    cwd: "/main",
     root: vi.fn(() => Promise.resolve("/main")),
     runner: {
       run: vi.fn<Run>(() =>

@@ -31,6 +31,7 @@ type Deps = Pick<
   | "clock"
   | "ids"
   | "processes"
+  | "cwd"
 >;
 
 interface PrState {
