@@ -25,9 +25,16 @@ const RULES = [":(glob)**/AGENTS.md", ":(glob)**/CLAUDE.md"];
 function physical(path: string): string {
   try {
     return realpathSync(path);
-  } catch {
-    return path;
+  } catch (error) {
+    if (isMissing(error)) {
+      return path;
+    }
+    throw error;
   }
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
 function messageOf(error: unknown): string {
@@ -100,21 +107,35 @@ export class BundleBuild {
     }
   }
 
+  private async makeScratch(worktree: string): Promise<string> {
+    try {
+      return await this.ports.scratch();
+    } catch (error) {
+      throw new JudgeError(
+        `Could not make the scratch folder for the build: ${messageOf(error)}. Check that the temporary folder is writable, then rerun \`harness bundle build --worktree ${worktree}\`.`,
+      );
+    }
+  }
+
   private async buildInScratch(worktree: string, base: string): Promise<void> {
-    const scratch = await this.ports.scratch();
+    const scratch = await this.makeScratch(worktree);
     const fix = pruneFix(worktree, scratch);
     try {
       await this.git(
         worktree,
         ["worktree", "add", "--detach", scratch, base],
-        fix,
+        `Run \`git worktree prune\`, then rerun \`harness bundle build --worktree ${worktree}\`.`,
       );
     } catch (error) {
-      await this.ports.discard(scratch);
+      await this.ports
+        .discard(scratch)
+        .catch((cleanup: unknown) =>
+          this.ports.stdout(`${messageOf(cleanup)}\n`),
+        );
       throw error;
     }
     try {
-      await this.compile(scratch, worktree);
+      await this.compile(scratch, worktree, base);
     } catch (error) {
       await this.remove(worktree, scratch, fix).catch((cleanup: unknown) =>
         this.ports.stdout(`${messageOf(cleanup)}\n`),
@@ -176,9 +197,13 @@ export class BundleBuild {
     ]);
   }
 
-  private async compile(source: string, worktree: string): Promise<void> {
+  private async compile(
+    source: string,
+    worktree: string,
+    base: string,
+  ): Promise<void> {
     const tools = join(source, "tools/harness");
-    await this.step("npm", ["ci", "--prefix", tools], source, worktree);
+    await this.step("npm", ["ci", "--prefix", tools], source, worktree, base);
     await this.step(
       "node",
       [
@@ -187,6 +212,7 @@ export class BundleBuild {
       ],
       source,
       worktree,
+      base,
     );
   }
 
@@ -195,6 +221,7 @@ export class BundleBuild {
     args: string[],
     source: string,
     worktree: string,
+    base: string,
   ): Promise<void> {
     const done = await this.ports.runner.run(command, args, {
       cwd: source,
@@ -202,7 +229,7 @@ export class BundleBuild {
     });
     if (done.code !== 0) {
       throw new JudgeError(
-        `The harness bundle did not build in ${source}: ${done.stderr.trim()}. Fix that, then rerun \`harness bundle build --worktree ${worktree}\`.`,
+        `The harness of the merge base ${base} did not build: ${done.stderr.trim() || `exit code ${done.code}`}. Check that npm can reach its registry, then rerun \`harness bundle build --worktree ${worktree}\`. If the harness of main does not build, report it to owner-main.`,
       );
     }
   }
@@ -218,7 +245,7 @@ export class BundleBuild {
     });
     if (done.code !== 0) {
       throw new JudgeError(
-        `git ${args[0]} failed in ${worktree}: ${done.stderr.trim()}. ${fix}`,
+        `git ${args[0]} failed in ${worktree}: ${done.stderr.trim() || `exit code ${done.code}`}. ${fix}`,
       );
     }
     return done.stdout.trim();

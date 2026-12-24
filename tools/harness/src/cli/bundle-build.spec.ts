@@ -208,19 +208,16 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
     );
 
     await expect(build().run(WT)).rejects.toThrow(
-      `The harness bundle did not build in ${SCRATCH}: Could not resolve esbuild. Fix that, then rerun \`harness bundle build --worktree ${WT}\`.`,
+      `The harness of the merge base ${BASE} did not build: Could not resolve esbuild. Check that npm can reach its registry, then rerun \`harness bundle build --worktree ${WT}\`. If the harness of main does not build, report it to owner-main.`,
     );
     expect(ran()).toContain(`git worktree remove --force ${SCRATCH}`);
   });
 });
 
-describe("BundleBuild names the fix when git cannot add or remove the scratch checkout", () => {
+describe("BundleBuild names the fix when git cannot remove the scratch checkout", () => {
   const PRUNE = `Run \`git worktree prune\`, remove the scratch folder ${SCRATCH}, then rerun \`harness bundle build --worktree ${WT}\`.`;
 
-  it.each([
-    ["add", `git worktree add --detach ${SCRATCH} ${BASE}`],
-    ["remove", `git worktree remove --force ${SCRATCH}`],
-  ])(
+  it.each([["remove", `git worktree remove --force ${SCRATCH}`]])(
     "names git worktree prune and the scratch folder when git cannot %s the scratch checkout",
     async (_verb, command) => {
       fails(command, "fatal: locked");
@@ -237,7 +234,7 @@ describe("BundleBuild names the fix when git cannot add or remove the scratch ch
     fails(`git worktree remove --force ${SCRATCH}`, "fatal: locked");
 
     await expect(build().run(WT)).rejects.toThrow(
-      `The harness bundle did not build in ${SCRATCH}: Could not resolve esbuild.`,
+      `The harness of the merge base ${BASE} did not build: Could not resolve esbuild.`,
     );
     expect(stdout).toHaveBeenCalledWith(
       `git worktree failed in ${WT}: fatal: locked. Run \`git worktree prune\`, remove the scratch folder ${SCRATCH}, then rerun \`harness bundle build --worktree ${WT}\`.\n`,

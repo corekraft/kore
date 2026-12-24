@@ -17,6 +17,8 @@ beforeAll(() => {
   mkdirSync(join(root, "sub"), { recursive: true });
   symlinkSync(root, join(dir, "to-root"));
   symlinkSync(join(root, "sub"), join(dir, "to-sub"));
+  symlinkSync(join(dir, "loop-b"), join(dir, "loop-a"));
+  symlinkSync(join(dir, "loop-a"), join(dir, "loop-b"));
 });
 
 afterAll(() => {
@@ -63,6 +65,12 @@ describe("BundleBuild compares the real paths of the given folder and of the che
     await expect(builder(runnerAnswering(root)).run(link)).rejects.toThrow(
       `${link} is inside the checkout at ${root}, not its root. The build compares paths from the root, so it would miss a changed definition. Run \`harness bundle build --worktree ${root}\`.`,
     );
+  });
+
+  it("names the system error for a path whose symlinks loop, and does not call it a subfolder", async () => {
+    await expect(
+      builder(runnerAnswering(root)).run(join(dir, "loop-a")),
+    ).rejects.toThrow("ELOOP");
   });
 
   it("names git's failure for a path that does not exist, and no realpath error", async () => {
