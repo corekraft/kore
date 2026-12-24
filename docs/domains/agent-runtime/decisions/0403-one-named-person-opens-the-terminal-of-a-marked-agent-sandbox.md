@@ -13,6 +13,8 @@ Refines:
 
 - [The caller of the agent-runtime API is the client of a platform token](0356-the-caller-of-the-agent-runtime-api-is-the-client-of-a-platform-token.md)
 - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
+- [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md):
+  this record changes its rule for the terminal.
 
 ## Context
 

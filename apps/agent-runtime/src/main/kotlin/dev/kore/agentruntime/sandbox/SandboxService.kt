@@ -396,6 +396,7 @@ class SandboxService(
             CALLER_TOKENS,
             withoutOutput(unreadable),
         )
+        logDefect(id, unreadable)
         false
     }
 
@@ -411,6 +412,7 @@ class SandboxService(
             id,
             withoutOutput(unreadable),
         )
+        logDefect(id, unreadable)
         false
     }
 
