@@ -1,6 +1,7 @@
 {{- if and .Values.requireImageDigest (not (regexMatch "^sha256:[0-9a-f]{64}$" (toString .Values.image.digest))) }}
 {{- fail "The service runs only an image with a pinned digest. Set image.digest to the sha256 digest of the published agent-runtime service image, in the values file that componentValues lists for kore-agent-runtime in the environment, or keep the flag agent-runtime-service off." }}
 {{- end }}
+{{- $substrate := index (.Values.features | default dict) "agent-substrate" }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -32,7 +33,7 @@ spec:
     spec:
       serviceAccountName: agent-runtime
       automountServiceAccountToken: true
-      securityContext: {fsGroup: 1000}
+      securityContext: {fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: app
           image: "{{- if .Values.image.digest }}{{ .Values.image.repository }}@{{ .Values.image.digest }}{{ else }}{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ end }}"
@@ -45,6 +46,22 @@ spec:
               value: /var/lib/agent-runtime/records
             - name: AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS
               value: {{ .Values.substrate.installTimeoutSeconds | quote }}
+            {{- if $substrate }}
+            - name: AGENTRUNTIME_SUBSTRATE_KUBECONFIG
+              value: /var/run/secrets/agent-runtime-substrate/kubeconfig
+            - name: AGENTRUNTIME_SUBSTRATE_ENDPOINT
+              value: api.ate-system.svc:443
+            - name: AGENTRUNTIME_SUBSTRATE_TOKENFILE
+              value: /var/run/secrets/agent-runtime-substrate/token
+            - name: AGENTRUNTIME_SUBSTRATE_ROUTER
+              value: atenet-router.ate-system.svc:8443
+            - name: AGENTRUNTIME_SUBSTRATE_ROUTERCREDENTIALS
+              value: /var/run/secrets/agent-runtime-substrate/router-credentials.pem
+            - name: AGENTRUNTIME_SUBSTRATE_ROUTERCA
+              value: /var/run/secrets/agent-runtime-substrate/router-ca.pem
+            - name: AGENTRUNTIME_SUBSTRATE_TEMPLATEFILE
+              value: /var/run/secrets/agent-runtime-substrate/actor-template.json
+            {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - name: AGENTRUNTIME_FLAGSFILE
               value: /etc/agent-runtime/flags/flags.json
@@ -78,6 +95,9 @@ spec:
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
             - {name: records, mountPath: /var/lib/agent-runtime/records}
+            {{- if $substrate }}
+            - {name: substrate, mountPath: /var/run/secrets/agent-runtime-substrate, readOnly: true}
+            {{- end }}
             {{- if kindIs "map" .Values.flags }}
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
             {{- end }}
@@ -92,11 +112,83 @@ spec:
         - {name: tmp, emptyDir: {}}
         - name: records
           persistentVolumeClaim: {claimName: agent-runtime-records}
+        {{- if $substrate }}
+        - name: substrate
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: api.ate-system.svc
+                  expirationSeconds: 600
+                  path: token
+              - configMap:
+                  name: agent-runtime-kubeconfig
+                  items: [{key: kubeconfig, path: kubeconfig}]
+              - configMap:
+                  name: agent-runtime-actor-template
+                  items: [{key: actor-template.json, path: actor-template.json}]
+              - podCertificate:
+                  signerName: podidentity.podcert.ate.dev/identity
+                  keyType: ECDSAP256
+                  credentialBundlePath: router-credentials.pem
+              - clusterTrustBundle:
+                  signerName: servicedns.podcert.ate.dev/identity
+                  labelSelector:
+                    matchLabels: {podcert.ate.dev/canarying: live}
+                  path: router-ca.pem
+        {{- end }}
         {{- if kindIs "map" .Values.flags }}
         - name: flags
           configMap:
             name: agent-runtime-flags
         {{- end }}
+{{- if $substrate }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-runtime-kubeconfig
+data:
+  kubeconfig: |
+    apiVersion: v1
+    kind: Config
+    clusters:
+      - name: in-cluster
+        cluster:
+          server: https://kubernetes.default.svc
+          certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    users:
+      - name: agent-runtime
+        user:
+          tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    contexts:
+      - name: in-cluster
+        context:
+          cluster: in-cluster
+          user: agent-runtime
+    current-context: in-cluster
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agent-runtime-trust-bundles
+rules:
+  - apiGroups: [certificates.k8s.io]
+    resources: [clustertrustbundles]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: agent-runtime-trust-bundles
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: agent-runtime-trust-bundles
+subjects:
+  - kind: ServiceAccount
+    name: agent-runtime
+    namespace: {{ .Release.Namespace }}
+{{- end }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
