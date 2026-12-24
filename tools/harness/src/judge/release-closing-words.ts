@@ -1,3 +1,5 @@
+import { RELEASE_BRANCH } from "./release-origin.js";
+
 export interface ReleasePullRequest {
   number: number;
   title: string;
@@ -82,6 +84,8 @@ export function githubReleasePullRequests(
         "open",
         "--label",
         "autorelease: pending",
+        "--head",
+        RELEASE_BRANCH,
         "--json",
         "number,title,url,body",
       ]);

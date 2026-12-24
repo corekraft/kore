@@ -182,8 +182,74 @@ describe("githubReleasePullRequests lists and writes release pull requests throu
     ]);
     expect(await host.updateBody(8507, "new body")).toBe("stored body");
     expect(calls.map((args) => args.join(" "))).toEqual([
-      "pr list --repo corekraft/kore --state open --label autorelease: pending --json number,title,url,body",
+      "pr list --repo corekraft/kore --state open --label autorelease: pending --head release-please--branches--main --json number,title,url,body",
       "api --method PATCH repos/corekraft/kore/pulls/8507 -f body=new body",
     ]);
+  });
+});
+
+describe("removeClosingWords keeps its writes safe to repeat, against a host that keeps state", () => {
+  function statefulHost(
+    initial: release.ReleasePullRequest[],
+    failOnce: number[] = [],
+  ) {
+    const pulls = new Map(initial.map((item) => [item.number, { ...item }]));
+    const failing = new Set(failOnce);
+    const writes: number[] = [];
+    const host: release.ReleasePullRequestsHost = {
+      openReleasePullRequests: async () =>
+        [...pulls.values()].map((item) => ({ ...item })),
+      updateBody: async (number, body) => {
+        if (failing.delete(number)) {
+          throw new Error("HTTP 502: Bad Gateway");
+        }
+        const current = pulls.get(number);
+        if (current === undefined) {
+          throw new Error(`no pull request ${number}`);
+        }
+        writes.push(number);
+        pulls.set(number, { ...current, body });
+        return body;
+      },
+    };
+    const bodyOf = (number: number) => pulls.get(number)?.body ?? "";
+    return { host, writes, bodyOf };
+  }
+
+  test("a second run writes nothing, once the first run has removed the closing words", async () => {
+    const { host, writes } = statefulHost([pull(8508, RELEASE_BODY)]);
+
+    await release.removeClosingWords(host);
+    const second = await release.removeClosingWords(host);
+
+    expect(writes).toEqual([8508]);
+    expect(second).toEqual([]);
+  });
+
+  test("a run after a failed second edit finishes the rest, and leaves no closing word", async () => {
+    const { host, bodyOf } = statefulHost(
+      [pull(8509, RELEASE_BODY), pull(8510, RELEASE_BODY)],
+      [8510],
+    );
+
+    await expect(release.removeClosingWords(host)).rejects.toThrow(NEXT_STEP);
+    expect(release.closingReferencesIn(bodyOf(8510))).not.toEqual([]);
+
+    const again = await release.removeClosingWords(host);
+
+    expect(again.map((item) => item.number)).toEqual([8510]);
+    expect(release.closingReferencesIn(bodyOf(8509))).toEqual([]);
+    expect(release.closingReferencesIn(bodyOf(8510))).toEqual([]);
+  });
+
+  test("a run after a newer body keeps the newer text, and removes only its closing words", async () => {
+    const newer = "### Bug fixes\n\n* a newer change, closes #8600";
+    const { host, bodyOf } = statefulHost([pull(8511, newer)]);
+
+    await release.removeClosingWords(host);
+
+    expect(bodyOf(8511)).toBe(release.withoutClosingWords(newer));
+    expect(bodyOf(8511)).toContain("a newer change");
+    expect(release.closingReferencesIn(bodyOf(8511))).toEqual([]);
   });
 });
