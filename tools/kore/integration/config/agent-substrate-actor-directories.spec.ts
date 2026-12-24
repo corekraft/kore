@@ -12,7 +12,7 @@ const ownerYes = "only after the owner's yes that names that sandbox, through ow
 const withWork = [
   "No source shows whether a sandbox holds work, so a missing sign-in mark does not show that a sandbox is free.",
   "Each agent sandbox counts as one with work until its holder confirms in a comment on the ticket of the request that it has none.",
-  "The holder writes the confirmation as a comment on the ticket of the request. The comment names the session that writes it. A message, or a copy of it by another session, is no confirmation.",
+  "The holder writes the confirmation as a comment on the ticket of the request. The comment names the session that writes it. A holder that is a person writes there that they are the holder, and gives no name. A message, or a copy of it by another session, is no confirmation.",
   "Work is one of these three things:",
   "a ticket that runs",
   "a result that the relay has not yet taken and stored outside the sandbox",
@@ -43,7 +43,7 @@ const serviceEnds = [
   "It does the same with a marked one that crashed or that Substrate suspended.",
   "Nobody uses an end by the service to get round the rules for a delete.",
   "You can wait for the time end of a sandbox with work only if its holder knows the end time.",
-  "The holder must also have the result outside the sandbox, or give it up in a comment on that ticket.",
+  "The holder must also have the result outside the sandbox, or give it up in a comment on the ticket of the request.",
 ];
 
 async function part(file: string, from: string, to: string): Promise<string> {
@@ -245,7 +245,7 @@ test("the chart NOTICE copies no rule for work or for an end by the service", as
 
 test("before the disk is freed, the record's list, request and yes come before the pools go to 0", async () => {
   expect(await freeSpace()).toContain(
-    `Before step 2, use the list-and-delete step of the record "${recordTitle}" to turn the sandbox API off, to make the list, to write the request and to get each yes. Before the step turns the sandbox API off, write in a ticket whether it was on. That ticket gets the request. A second run keeps that line. Use its sources, its stop rules and its rules for a delete. Do not use its delete or wait, or its pull request, because step 4 here deletes the actor state. The request gives each record and each name that you found in the directories. Each yes stands before step 2. Read the sources again directly before step 2. If they show a sandbox or a name that the request does not give, stop. 1. Save the replica counts.`,
+    `Before step 2, use the list-and-delete step of the record "${recordTitle}" to turn the sandbox API off, to make the list, to write the request and to get each yes. Before the step turns the sandbox API off, write in a ticket whether it was on. That ticket gets the request. A second run keeps that line. Use the sources, the stop rules and the rules for a delete of the list-and-delete step. Do not use the delete, the wait or the pull request of that step, because step 4 here deletes the actor state. The request gives each record and each name that you found in the directories. Each yes stands before step 2. Read the sources again directly before step 2. If they show a sandbox or a name that the request does not give, stop. 1. Save the replica counts.`,
   );
 });
 

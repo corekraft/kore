@@ -128,9 +128,9 @@ is the SSH name of its node.
 Before step 2, use the list-and-delete step of the record "Kore installs Agent Substrate from
 unchanged copies of its upstream files" to turn the sandbox API off, to make the list, to write the
 request and to get each yes. Before the step turns the sandbox API off, write in a ticket whether
-it was on. That ticket gets the request. A second run keeps that line. Use its sources, its stop
-rules and its rules for a delete. Do not use its delete or wait, or its pull request, because
-step 4 here deletes the actor state. The request
+it was on. That ticket gets the request. A second run keeps that line. Use the sources, the stop
+rules and the rules for a delete of the list-and-delete step. Do not use the delete, the wait or
+the pull request of that step, because step 4 here deletes the actor state. The request
 gives each record and each name that you found in the directories. Each yes stands before step 2.
 Read the sources again directly before step 2. If they show a sandbox or a name that the request
 does not give, stop.

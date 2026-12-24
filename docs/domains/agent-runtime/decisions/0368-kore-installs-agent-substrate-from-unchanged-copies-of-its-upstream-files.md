@@ -402,8 +402,9 @@ permits: an agent can make the limit stricter.
          holder says that it has no work. A record or a mark that you cannot read
          counts as a sign-in mark.
        - The holder writes the confirmation as a comment on the ticket of the
-         request. The comment names the session that writes it. A message, or a
-         copy of it by another session, is no confirmation.
+         request. The comment names the session that writes it. A holder that is
+         a person writes there that they are the holder, and gives no name. A
+         message, or a copy of it by another session, is no confirmation.
 
        Then write a request with the list in a ticket, before you ask the
        holders. It gives each sandbox by its id, with its holder and what you
@@ -463,8 +464,8 @@ permits: an agent can make the limit stricter.
        Nobody uses an end by the service to get round the rules for a delete.
        You can wait for the time end of a sandbox with work only if its holder
        knows the end time. The holder must also have the result outside the
-       sandbox, or give it up in a comment on that ticket. As a step of this
-       procedure, you can
+       sandbox, or give it up in a comment on the ticket of the request. As a
+       step of this procedure, you can
        wait for the time end of a sandbox with a sign-in or work, or in doubt,
        only after the owner's yes that names that sandbox, through owner-main.
        The service itself ends a sandbox at its time and asks nobody.
