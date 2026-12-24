@@ -93,9 +93,9 @@ each with its items.
 
 - **Daily vps backups.** A daily job dumps every backed-up database through
   `age` to public recipients only and writes it, write-only, to a typed target
-  (`interim` or `off-host`). Retention keeps the newest 14 backups on prod and the newest 3 on kore-nonprod, and only the
+  (`interim` or `off-host`). Retention keeps the newest 14 backups, and only the
   controller prunes. Restore, decryption and deletion run only from the
-  controller.
+  controller. A required later change keeps the newest 3 backups on kore-nonprod, in place of 14.
 - **Per-database opt-in.** `backup` on a database entry is refused on a
   `Delete` claim and without a target. Platform databases are always backed up,
   and every other database is reported unprotected.

@@ -138,11 +138,10 @@ When it ends, a person revokes each key and deletes each `backup-write` Secret.
 - A nonprod key can delete or overwrite a nonprod object after 2 days. The lifecycle ends each nonprod object at 3 days.
 - A holder of the nonprod key can add an object that looks like a nonprod certificate copy.
 - No restore command reads a certificate copy today. The capture flag is off on nonprod and prod.
-- The capture flag stays off on kore-nonprod and kore-prod.
 - The owner answered the bucket question on 2026-12-24.
-- It stays off until a restore proves that a copy is ours.
+- The capture flag stays off on kore-nonprod and kore-prod until a restore proves that a copy is ours.
 - [Add the certificate restore step from the off-box backup behind a flag that is off](https://github.com/corekraft/kore/issues/6306) must prove that a copy is ours.
-- [Add the certificate restore step from the off-box backup behind a flag that is off](https://github.com/corekraft/kore/issues/6306) must also solve the 14-day end.
+- [Add the certificate restore step from the off-box backup behind a flag that is off](https://github.com/corekraft/kore/issues/6306) must also solve the end of each copy. The end is 3 days on kore-nonprod and 14 days on kore-prod.
 - The flag goes on only after that.
 - A copy that ends before the next copy comes is no backup.
 - Each environment has its own working recipient. [.sops.yaml](../../../../.sops.yaml) lists them.
