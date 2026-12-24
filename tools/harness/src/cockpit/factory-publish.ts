@@ -17,7 +17,8 @@ type FactoryRecord = Exclude<
 >["record"];
 
 export type CheckedFactoryRecord =
-  { ok: true; record: FactoryRecord } | { ok: false; stderr: string[] };
+  | { ok: true; record: FactoryRecord; stderr: string[] }
+  | { ok: false; stderr: string[] };
 
 const refused = (line: string): CheckedFactoryRecord => ({
   ok: false,
@@ -74,8 +75,11 @@ export async function checkedFactoryRecordOf(
       path,
     ],
   );
+  const stderr = parts.main.causes.map(
+    (cause) => `The state of main is not known. ${cause}\n`,
+  );
   return schema.code === 0
-    ? { ok: true, record: draft.record }
+    ? { ok: true, record: draft.record, stderr }
     : { ok: false, stderr: [schema.stderr] };
 }
 
@@ -84,6 +88,10 @@ export async function factoryDryRunOf(
 ): Promise<Outcome> {
   const checked = await checkedFactoryRecordOf(input);
   return checked.ok
-    ? { ok: true, stdout: `${JSON.stringify(checked.record, null, 2)}\n` }
+    ? {
+        ok: true,
+        stdout: `${JSON.stringify(checked.record, null, 2)}\n`,
+        stderr: checked.stderr,
+      }
     : checked;
 }

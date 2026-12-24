@@ -76,7 +76,7 @@ function reading(fake: Fake = {}) {
       };
     },
   };
-  const run = () =>
+  const read = () =>
     mainStateOf(
       {
         runner,
@@ -86,7 +86,9 @@ function reading(fake: Fake = {}) {
       REPO,
       HEAD,
     );
-  return { run, runner, paths, slept };
+  const run = async () => (await read()).state;
+  const causes = async () => (await read()).causes;
+  return { run, causes, runner, paths, slept };
 }
 
 describe("the state of main", () => {
@@ -164,5 +166,54 @@ describe("a required check of the head commit of main", () => {
     const reader = reading({ checks, failing: "/actions/runs?" });
 
     expect(await reader.run()).toBe("red");
+  });
+});
+
+const LOOK = `\`gh api 'repos/corekraft/kore/commits/${HEAD}/check-runs?check_name=integration&filter=latest&per_page=100'\``;
+
+describe("the cause of a main that is not known", () => {
+  it.each<[string, Fake, string]>([
+    [
+      "gh cannot read the rules",
+      { failing: "/rules/" },
+      "gh could not read repos/corekraft/kore/rules/branches/main: HTTP 502. Run `gh auth status`, then run the command again.",
+    ],
+    [
+      "gh prints no JSON",
+      { garbled: "/rules/" },
+      "gh printed no JSON for repos/corekraft/kore/rules/branches/main. Look with `gh api 'repos/corekraft/kore/rules/branches/main'`, then run the command again.",
+    ],
+    [
+      "GitHub holds more runs than the page",
+      { hidden: 1, required: ["integration"] },
+      `GitHub gave no complete list of check_runs. Look with ${LOOK}, then run the command again.`,
+    ],
+    [
+      "the rules of main require no check",
+      { required: [] },
+      "The rules of main name no required check, so nothing can show main green. Look with `gh api 'repos/corekraft/kore/rules/branches/main'`, then run the command again.",
+    ],
+    [
+      "a required check is missing",
+      { checks: { integration: [] } },
+      `The required check \`integration\` of commit ${HEAD} has not passed: no run of it passed, or the workflow of that name still runs. Look with ${LOOK}, wait for a run that still goes or rerun one with no verdict, then run the command again.`,
+    ],
+  ])("says why when %s", async (_case, fake, cause) => {
+    expect(await reading(fake).causes()).toContain(cause);
+  });
+
+  it("carries the error of the merge gate", async () => {
+    vi.mocked(readMainRed).mockResolvedValue(UNREADABLE);
+
+    expect(await reading().causes()).toEqual([
+      "The merge gate cannot read main: HTTP 503. Run `harness main-red status` to see its reading.",
+    ]);
+  });
+
+  it.each([
+    ["green", {}],
+    ["red", { checks: { check: [done("failure")] }, failing: "/actions/" }],
+  ])("is empty when main is %s", async (_state, fake) => {
+    expect(await reading(fake).causes()).toEqual([]);
   });
 });

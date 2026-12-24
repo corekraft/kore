@@ -1,6 +1,6 @@
 import type { Terminal } from "../terminal/index.js";
 import { hostRowsOf, waitingOf, type WaitingItem } from "./factory-sources.js";
-import type { MainState } from "./main-reading.js";
+import type { MainReading } from "./main-reading.js";
 
 const RUN_URL = "https://github.com/corekraft/kore/actions/runs/";
 const TIER_LIMIT = 20;
@@ -18,9 +18,8 @@ export interface MainRun {
 
 export interface FactoryParts {
   observedAt: string;
-  main: {
+  main: MainReading & {
     headSha: string | null;
-    state: MainState;
     fullRuns: readonly MainRun[];
     pushRuns: readonly MainRun[];
   };

@@ -44,6 +44,7 @@ const PARTS: FactoryParts = {
     fullRuns: [run(11, "failure"), run(21)],
     pushRuns: [run(22)],
     state: "green",
+    causes: [],
   },
   envs: { nonprod: "unknown", prod: "up" },
   latestRelease: { tagName: "v9.8.0", publishedAt: "2026-03-03T21:00:00Z" },
@@ -205,7 +206,7 @@ describe("the factory record", () => {
 
   it("sends null for a run, a head and a release that it does not know", () => {
     const none = { headSha: null, fullRuns: [], pushRuns: [] };
-    const main = { ...none, state: "unknown" as const };
+    const main = { ...none, state: "unknown" as const, causes: [] };
 
     const { record } = built({ main, latestRelease: null });
 

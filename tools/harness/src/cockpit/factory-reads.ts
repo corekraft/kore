@@ -155,7 +155,7 @@ export async function factoryPartsOf(
   if (typeof pushRuns === "string") {
     return pushRuns;
   }
-  const state = await mainStateOf(input, REPO, headSha);
+  const read = await mainStateOf(input, REPO, headSha);
   const terminals = await input.terminals.list({ withoutLabels: true });
   if ("error" in terminals) {
     return hcFailure("list the terminals", terminals);
@@ -164,7 +164,7 @@ export async function factoryPartsOf(
   const prod = await envStateOf(ENV_URLS.prod, input.fetch);
   return {
     observedAt: now.toISOString(),
-    main: { headSha, state, fullRuns, pushRuns },
+    main: { headSha, ...read, fullRuns, pushRuns },
     envs: { nonprod, prod },
     latestRelease: repository.latestRelease,
     waiting: [

@@ -12,7 +12,16 @@ const FAILED = new Set([
 ]);
 const NOT_COUNTED = new Set(["skipped", "neutral"]);
 
+const AGAIN = "then run the command again.";
+
 export type MainState = "red" | "unknown" | "green";
+
+export interface MainReading {
+  state: MainState;
+  causes: readonly string[];
+}
+
+type Note = (cause: string) => void;
 
 interface MainReadingInput {
   runner: Runner;
@@ -28,14 +37,25 @@ const isRow = (value: unknown): value is Row =>
 const rowsOf = (value: unknown): Row[] | undefined =>
   Array.isArray(value) ? value.filter(isRow) : undefined;
 
-async function answerOf(runner: Runner, path: string): Promise<unknown> {
+const look = (path: string) => `Look with \`gh api '${path}'\``;
+
+async function answerOf(
+  runner: Runner,
+  path: string,
+  note: Note,
+): Promise<unknown> {
   const done = await runner.run("gh", ["api", path]);
   if (done.code !== 0) {
+    note(
+      `gh could not read ${path}: ${done.stderr.trim()}. Run \`gh auth status\`, ${AGAIN}`,
+    );
     return undefined;
   }
   try {
-    return JSON.parse(done.stdout) as unknown;
+    const answer: unknown = JSON.parse(done.stdout);
+    return answer;
   } catch {
+    note(`gh printed no JSON for ${path}. ${look(path)}, ${AGAIN}`);
     return undefined;
   }
 }
@@ -44,21 +64,29 @@ async function wholePageOf(
   runner: Runner,
   path: string,
   key: string,
+  note: Note,
 ): Promise<Row[] | undefined> {
-  const answer = await answerOf(runner, `${path}&per_page=${PAGE}`);
-  if (!isRow(answer)) {
+  const paged = `${path}&per_page=${PAGE}`;
+  const answer = await answerOf(runner, paged, note);
+  if (answer === undefined) {
     return undefined;
   }
-  const rows = rowsOf(answer[key]);
-  return rows?.length === answer["total_count"] ? rows : undefined;
+  const rows = isRow(answer) ? rowsOf(answer[key]) : undefined;
+  if (isRow(answer) && rows?.length === answer["total_count"]) {
+    return rows;
+  }
+  note(`GitHub gave no complete list of ${key}. ${look(paged)}, ${AGAIN}`);
+  return undefined;
 }
 
 async function requiredNamesOf(
   runner: Runner,
   repo: string,
+  note: Note,
 ): Promise<string[]> {
   const path = `repos/${repo}/rules/branches/main`;
-  return (rowsOf(await answerOf(runner, path)) ?? [])
+  const answer = await answerOf(runner, path, note);
+  const names = (rowsOf(answer) ?? [])
     .filter((rule) => rule["type"] === "required_status_checks")
     .flatMap((rule) => {
       const { parameters } = rule;
@@ -66,6 +94,12 @@ async function requiredNamesOf(
       return rowsOf(checks) ?? [];
     })
     .map((check) => String(check["context"]));
+  if (answer !== undefined && names.length === 0) {
+    note(
+      `The rules of main name no required check, so nothing can show main green. ${look(path)}, ${AGAIN}`,
+    );
+  }
+  return names;
 }
 
 function stateOf(runs: readonly Row[], stillRuns: boolean): MainState {
@@ -86,26 +120,31 @@ async function headChecksOf(
   runner: Runner,
   repo: string,
   head: string,
+  note: Note,
 ): Promise<MainState> {
-  const names = await requiredNamesOf(runner, repo);
+  const names = await requiredNamesOf(runner, repo, note);
   const pushed = await wholePageOf(
     runner,
     `repos/${repo}/actions/runs?head_sha=${head}&event=push`,
     "workflow_runs",
+    note,
   );
   const states: MainState[] = [];
   for (const name of names) {
-    const runs = await wholePageOf(
-      runner,
-      `repos/${repo}/commits/${head}/check-runs?check_name=${encodeURIComponent(name)}&filter=latest`,
-      "check_runs",
-    );
+    const path = `repos/${repo}/commits/${head}/check-runs?check_name=${encodeURIComponent(name)}&filter=latest`;
+    const runs = await wholePageOf(runner, path, "check_runs", note);
     const stillRuns =
       pushed === undefined ||
       pushed.some(
         (run) => run["name"] === name && run["status"] !== "completed",
       );
-    states.push(runs === undefined ? "unknown" : stateOf(runs, stillRuns));
+    const state = runs === undefined ? "unknown" : stateOf(runs, stillRuns);
+    if (runs !== undefined && state === "unknown") {
+      note(
+        `The required check \`${name}\` of commit ${head} has not passed: no run of it passed, or the workflow of that name still runs. ${look(`${path}&per_page=${PAGE}`)}, wait for a run that still goes or rerun one with no verdict, ${AGAIN}`,
+      );
+    }
+    states.push(state);
   }
   if (states.includes("red")) {
     return "red";
@@ -115,7 +154,12 @@ async function headChecksOf(
     : "unknown";
 }
 
-function withGate(gate: MainRedRead, head: MainState): MainState {
+function withGate(gate: MainRedRead, head: MainState, note: Note): MainState {
+  if (!gate.ok) {
+    note(
+      `The merge gate cannot read main: ${gate.error.replace(/\.$/, "")}. Run \`harness main-red status\` to see its reading.`,
+    );
+  }
   if (head === "red" || (gate.ok && gate.red.length > 0)) {
     return "red";
   }
@@ -126,9 +170,13 @@ export async function mainStateOf(
   { runner, clock, root }: MainReadingInput,
   repo: string,
   head: string,
-): Promise<MainState> {
+): Promise<MainReading> {
+  const causes: string[] = [];
+  const note: Note = (cause) => void causes.push(cause);
   await clock.sleep(CALL_GAP_MS);
   const gate = await readMainRed(runner, root, repo);
   await clock.sleep(CALL_GAP_MS);
-  return withGate(gate, await headChecksOf(runner, repo, head));
+  const checks = await headChecksOf(runner, repo, head, note);
+  const state = withGate(gate, checks, note);
+  return { state, causes: state === "unknown" ? causes : [] };
 }

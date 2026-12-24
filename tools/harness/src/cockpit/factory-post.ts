@@ -16,7 +16,9 @@ export async function factoryPublishOf(
     return factoryDryRunOf(input);
   }
   const checked = await checkedFactoryRecordOf(input);
-  return checked.ok
-    ? dispatchedOf(input, checked.record, FACTORY_POST)
-    : checked;
+  if (!checked.ok) {
+    return checked;
+  }
+  const posted = await dispatchedOf(input, checked.record, FACTORY_POST);
+  return { ...posted, stderr: [...checked.stderr, ...(posted.stderr ?? [])] };
 }

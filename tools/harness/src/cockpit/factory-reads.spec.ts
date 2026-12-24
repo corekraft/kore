@@ -68,7 +68,9 @@ const newestCancelled = (count: number) =>
   }));
 
 beforeEach(() => {
-  vi.mocked(mainStateOf).mockReset().mockResolvedValue("red");
+  vi.mocked(mainStateOf)
+    .mockReset()
+    .mockResolvedValue({ state: "red", causes: ["gh cannot."] });
   vi.mocked(hasVerdict).mockImplementation(
     (run) => run.conclusion === "success",
   );
@@ -132,6 +134,7 @@ describe("the parts of the factory record", () => {
       main: {
         headSha: HEAD,
         state: "red",
+        causes: ["gh cannot."],
         fullRuns: [],
         pushRuns: [PUSH],
       },
