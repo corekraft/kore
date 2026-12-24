@@ -66,6 +66,6 @@ test("reads no actor template while git names no sandbox image", async () => {
 
 test("refuses to run without the access policy of git, and names the file and the command", async () => {
   await expect(read({})).rejects.toThrow(
-    "The file /setup/access-policy.json is not there, so the setup has no access policy of git. Git renders it in the ConfigMap substrate-setup of infra/charts/platform-substrate. Run `kore platform up --environment <environment>` again.",
+    "The file /setup/access-policy.json is not there, so the setup has no access policy of git. Git renders it in the ConfigMap substrate-setup of infra/charts/platform-substrate. Run `kore platform up --environment <environment>` again, with agent-runtime.sandbox-api off.",
   );
 });
