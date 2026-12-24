@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
-import { BundleBuild } from "./bundle-build.js";
+import { BundleBuild, bundleBuildCommand } from "./bundle-build.js";
 
 const WT = "/work/review-bundle-line";
 const SCRATCH = "/tmp/harness-bundle-1";
@@ -169,5 +169,24 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
       `The harness bundle did not build in ${SCRATCH}: Could not resolve esbuild. Fix that, then rerun \`harness bundle build --worktree ${WT}\`.`,
     );
     expect(ran()).toContain(`git worktree remove --force ${SCRATCH}`);
+  });
+});
+
+describe("harness bundle build tells the truth about the guard and about session spawn", () => {
+  it("names the guard bundle in its effects, since the build writes it into the worktree beside harness.mjs", () => {
+    expect(bundleBuildCommand.help.effects?.detail).toContain(
+      "skills/bin/harness-guard.mjs",
+    );
+  });
+
+  it("says session spawn does not yet take this bundle for a head that changes tools/harness", () => {
+    const help = JSON.stringify(bundleBuildCommand.help);
+
+    expect(help).toContain(
+      "session spawn does not yet take this bundle for a head that changes tools/harness",
+    );
+    expect(help).not.toContain(
+      "so the Reviewer of its head reads the harness of main: always",
+    );
   });
 });
