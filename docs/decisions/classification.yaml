@@ -1537,4 +1537,9 @@
       "home": "agent-runtime",
       "why": "Lets the chart of the agent runtime state flags of that one service from a file, and sets the limits of it.",
     },
+  "0408":
+    {
+      "home": "catalog-engine",
+      "why": "The portability check skips YAML comments only in upstream copies of platform charts, and a projected token audience is lower-case words joined by hyphens.",
+    },
 }
