@@ -151,6 +151,13 @@ A switch at a start of the service does the same. The new adapter does not list,
 stop or expire the agent sandboxes of the other one. So switch the flag only when
 no agent sandbox runs in the adapter that the switch leaves.
 
+The service starts agent sandboxes only on Substrate. With the flag off, the
+service starts no agent sandbox for a caller or for the warm pool, and the expiry
+sweep does not run. The service does not start when the flag
+`agent-runtime.sandbox-api` reads on at start for the subject `cluster`. The
+reason is that the pod adapter is not the isolation that this record selects, and
+no environment has run it.
+
 ## The store of the records
 
 Substrate keeps no data of Kore with an actor. So agent-runtime keeps one JSON

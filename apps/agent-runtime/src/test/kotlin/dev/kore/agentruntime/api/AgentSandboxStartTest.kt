@@ -2,6 +2,8 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
+import dev.kore.agentruntime.cluster.RecordingKubernetesApi
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.identity.WorkerIdentityPort
@@ -190,6 +192,25 @@ class AgentSandboxStartTest {
 
             assertEquals(1, service.list("factory").size)
         }
+    }
+
+    @Test
+    fun `with Substrate off, a start for a caller that has the flag answers STARTS_OFF and creates no pod`() {
+        val kubernetes = RecordingKubernetesApi()
+        val pods = "/api/v1/namespaces/agent-sandboxes/pods?labelSelector=kore.dev%2Fsuborg%3Dfactory"
+        kubernetes.answers["GET $pods"] = mapOf("items" to emptyList<Any>())
+
+        withApi(cluster = KubernetesSandboxCluster(kubernetes, settings(false))) {
+            start().refuses(
+                404,
+                "STARTS_OFF",
+                "The flag agent-runtime.substrate was off when the service started, so no agent sandbox starts. " +
+                    "Ask the owner of agent-runtime to turn it on and restart the service. " +
+                    "You can still get, list and stop agent sandboxes.",
+            ).andExpect(jsonPath("\$.detail.flag").value("agent-runtime.substrate"))
+        }
+
+        assertEquals(emptyList<String>(), kubernetes.calls.filter { it.verb != "GET" }.map { it.verb })
     }
 
     @Test
