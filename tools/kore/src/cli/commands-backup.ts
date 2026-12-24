@@ -60,7 +60,10 @@ export async function backupCommand(
         ) ?? declared.target.endpoint)
       : declared.target.endpoint;
     const policy = isR2Endpoint(endpoint)
-      ? { type: "r2-lock", ...r2BackupLock(bucket) }
+      ? {
+          type: "r2-lock",
+          ...r2BackupLock(bucket, declared.retention.daily),
+        }
       : {
           type: "s3",
           ...backupJobPolicy(bucket, repository.environment.name),

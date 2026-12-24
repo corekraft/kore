@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "vitest";
 import {
   flagEntry,
+  findRoot,
   loadRepository,
   requiredFlags,
   validateRepository,
@@ -42,7 +45,7 @@ test("a vps overlay declaring an off-host backup target on s3.example.com valida
   });
 });
 
-test("the nonprod and prod overlays keep the off-host backup target, with the retention and schedule of vps and nothing else, since only vps is interim", async () => {
+test("the prod overlay keeps the off-host backup target of vps, with the retention and schedule of vps and nothing else, since only vps is interim", async () => {
   const vps = await loadRepository("vps");
   const vpsBackup = vps.environment.backup;
   assert.ok(vpsBackup);
@@ -50,10 +53,24 @@ test("the nonprod and prod overlays keep the off-host backup target, with the re
     ...vpsBackup,
     target: { ...vpsBackup.target, kind: "off-host" },
   };
-  for (const name of ["nonprod", "prod"]) {
-    const repository = await loadRepository(name);
-    assert.deepEqual(repository.environment.backup, expected, name);
-  }
+  const prod = await loadRepository("prod");
+  assert.deepEqual(prod.environment.backup, expected, "prod");
+});
+
+test("the nonprod overlay names its own backup bucket and keeps 3 daily copies, since nonprod backups last 3 days, and keeps the off-host target and schedule of vps", async () => {
+  const vps = await loadRepository("vps");
+  const vpsBackup = vps.environment.backup;
+  assert.ok(vpsBackup);
+  const nonprod = await loadRepository("nonprod");
+  assert.deepEqual(nonprod.environment.backup, {
+    ...vpsBackup,
+    target: {
+      ...vpsBackup.target,
+      kind: "off-host",
+      bucket: "kore-backups-nonprod",
+    },
+    retention: { daily: 3 },
+  });
 });
 
 async function vpsWithTarget(
@@ -105,10 +122,46 @@ test("the backup target endpoint is an https origin, and a plain http one is ref
   );
 });
 
-test("the backup retention is fixed at the newest 14 daily backups", async () => {
+test("the backup retention is the newest 14 daily backups, or 3 in the nonprod overlay only", async () => {
   assert.equal(
     await rejectionOf(await vpsWithTarget({}, { daily: 7 })),
-    "backup.retention.daily must be 14",
+    "backup.retention.daily must be 14, or 3 in the nonprod overlay only; got 7 in vps; set it to 14",
+  );
+});
+
+test("the nonprod overlay as written keeps a daily count that the environment schema admits, and passes the config check", async () => {
+  const nonprod = await loadRepository("nonprod");
+  const daily = nonprod.environment.backup?.retention.daily;
+  const schema = JSON.parse(
+    await readFile(
+      join(await findRoot(), "infra/environments/schema.json"),
+      "utf8",
+    ),
+  );
+  const admitted: unknown[] =
+    schema.properties.backup.properties.retention.properties.daily.enum;
+  assert.ok(admitted.includes(daily), `schema admits ${admitted.join(", ")}`);
+  assert.doesNotMatch(await rejectionOf(nonprod), /retention/);
+});
+
+test("3 daily backups are accepted in the nonprod overlay, where the retention is judged to be valid", async () => {
+  const nonprod = await loadRepository("nonprod");
+  const backup = nonprod.environment.backup;
+  assert.ok(backup);
+  const message = await rejectionOf({
+    ...nonprod,
+    environment: {
+      ...nonprod.environment,
+      backup: { ...backup, retention: { daily: 3 } },
+    },
+  });
+  assert.doesNotMatch(message, /retention/);
+});
+
+test("3 daily backups are refused outside the nonprod overlay, so prod and vps keep 14 copies", async () => {
+  assert.match(
+    await rejectionOf(await vpsWithTarget({}, { daily: 3 })),
+    /backup\.retention\.daily must be 14, or 3 in the nonprod overlay only; got 3 in vps; set it to 14/,
   );
 });
 
