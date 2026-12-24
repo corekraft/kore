@@ -56,7 +56,9 @@ class SandboxRecordFilesTest {
 
         val refused = assertThrows(SubstrateFailed::class.java) { files.all() }
 
-        val named = "${directory.resolve("8.json")} is not a record of an agent sandbox. Restore the file"
-        assertTrue(named in refused.message.orEmpty(), refused.message)
+        val named =
+            "${directory.resolve("8.json")} is not a record of an agent sandbox. Restore the file. " +
+                "If you cannot, stop and ask agent-runtime, because no person has a right to delete its actor."
+        assertEquals(named, refused.message)
     }
 }
