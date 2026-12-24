@@ -66,9 +66,10 @@ These can read it:
    [agent-runtime adopts Agent Substrate](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
    It says who can read the credential. Owner-main approves its exact head.
 2. Suspend stays off for a marked agent sandbox, which is an agent sandbox with
-   the mark for sign-in. The start of the sandbox sets the mark. The service
-   refuses the suspend call. The service makes no golden snapshot from such a
-   sandbox. A test shows each refusal.
+   the mark for sign-in. The start of the sandbox sets the mark. Suspend is off
+   because the service refuses the suspend call. Substrate itself does not
+   refuse a suspend. The service makes no golden snapshot from such a sandbox.
+   A test shows each refusal.
 3. The relay hardening reaches `main`
    ([`fix(agent-runtime): harden the terminal relay before the image is published or runs outside the trial`](https://github.com/corekraft/kore/issues/8424)).
    A recorded proof shows that no other actor and no other pod reaches the

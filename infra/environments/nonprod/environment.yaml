@@ -62,13 +62,16 @@
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
+      "flag-service-gateway-route": false,
       "grants-service": false,
       "acme-dns01": true,
       "acme-dns01-token-check": false,
       "acme-issuers": true,
       "argocd-core-sync-waves": false,
+      "argocd-registry-trust": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,
@@ -91,6 +94,7 @@
       "platform-hostname-ownership": false,
       "platform-organization-service-apis": true,
       "platform-portal": true,
+      "backstage-startup-probe": false,
       "portal-staged-install": true,
       "policy-inventory": false,
       "pvc-ownership-admission": false,
@@ -121,6 +125,8 @@
       "kore-cockpit-mandates": true,
       "local-up-skip-without-identity": false,
       "undercurrent-images": true,
+      "lanes-images": false,
+      "lanes-delivery": false,
       "signin-test-user-proof": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,
@@ -164,6 +170,17 @@
     },
   "componentValues":
     {
+      "kore-agent-runtime":
+        ["infra/environments/nonprod/values/agent-runtime.yaml"],
+      "kore-agent-substrate":
+        [
+          "infra/environments/nonprod/values/agent-substrate.yaml",
+          "infra/environments/nonprod/values/mirror/agent-substrate.yaml"
+        ],
+      "kore-agent-substrate-pools":
+        ["infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml"],
+      "kore-agent-substrate-signer":
+        ["infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
       "kore-image-policy":
