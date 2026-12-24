@@ -205,7 +205,7 @@ async function run(mode: string, fail?: (url: URL) => boolean) {
       if (url.host === "10.43.7.7:8333") {
         if (url.searchParams.has("list-type")) {
           const keys = Object.keys(files).map(
-            (file) => `<Contents><Key>${prefix}${file}</Key></Contents>`,
+            (key) => `<Contents><Key>${prefix}${key}</Key></Contents>`,
           );
           return new Response(
             `<ListBucketResult>${keys.join("")}</ListBucketResult>`,
