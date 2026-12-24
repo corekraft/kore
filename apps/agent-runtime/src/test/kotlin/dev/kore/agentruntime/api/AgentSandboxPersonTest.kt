@@ -318,11 +318,8 @@ class AgentSandboxPersonTest {
                 else -> if (case.endsWith("on a read")) one to get(one) else "$one/terminal" to terminal(id)
             }
             when (case) {
-                "SANDBOX_EXPIRED on a read" -> failing.remember(
-                    checkNotNull(failing.find(id)).copy(state = SandboxState.ARCHIVING, endedBy = SandboxEnd.EXPIRY),
-                )
-                "SANDBOX_NOT_HELD on a terminal" ->
-                    failing.remember(checkNotNull(failing.find(id)).copy(state = SandboxState.ARCHIVING))
+                "SANDBOX_EXPIRED on a read" -> failing.expired = true
+                "SANDBOX_NOT_HELD on a terminal" -> failing.setState(id, SandboxState.ARCHIVING, "lane-writer")
                 "PERSON_TERMINAL_OPEN on a terminal" -> service.openPersonTerminal(id, "main", "made-up-key", 24, 80)
                 "TERMINALS_FULL on a terminal" -> cluster.full = true
                 "ACTION_FAILED on a read" -> failing.onFind = SandboxActionFailed("made-up read failure")
@@ -438,8 +435,13 @@ private fun refusals(output: CapturedOutput) =
 private class Failing(private val cluster: ActingCluster) : SandboxCluster by cluster, SandboxActions by cluster {
     var onFind: RuntimeException? = null
     var onAttach: RuntimeException? = null
+    var expired = false
 
-    override fun find(id: String): SandboxRecord? = onFind?.let { throw it } ?: cluster.find(id)
+    override fun find(id: String): SandboxRecord? {
+        onFind?.let { throw it }
+        val record = cluster.find(id)
+        return if (expired) record?.copy(state = SandboxState.ARCHIVING, endedBy = SandboxEnd.EXPIRY) else record
+    }
 
     override fun terminal(
         id: String,
