@@ -105,9 +105,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     environment applied it. Keep it off until step 9, the close, shows a closed
     store and no setup account.
 
-    These steps make only the atespace `agent-runtime` again. Git declares no
-    other one. If the cluster holds another atespace, these steps do not cover
-    it: stop before step 1, the delete of the actor state.
+    No command lists the atespaces before step 4. These steps make only the
+    atespace `agent-runtime` again. Git declares no other one. So each other
+    atespace is lost: the decision on the list says that it accepts this loss. A
+    directory of an actor on a node that the list does not name stops the
+    rebuild, also when it belongs to another atespace.
 
     Then make the list of the agent sandboxes. Use the step of the image change
     that lists and deletes each agent sandbox, with its stop rules. When the
@@ -209,8 +211,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     6. Step 4, the platform up, also ran the setup Job. The Job makes the atespace `agent-runtime`,
        its access policy and its actor template from git. Go on only if the
        platform up ended with no error. If it fails, do step 9, the close, and
-       stop. Git declares no other atespace. For
-       another atespace, this step does not cover it: stop.
+       stop. The Job makes no other atespace again; the decision on the list
+       accepted that.
     7. The platform up made the pool `agent-runtime` from git. Take that pool out of
        `<pools-file>`, so that `kubectl` does not write it too. Then make each
        other worker pool again with
