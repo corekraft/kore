@@ -2,13 +2,15 @@ import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   enabledComponents,
   findRoot,
   gatewayClassName,
   loadRepository,
 } from "../../src/config/index.js";
+import { enrollSharedGatewayRoute } from "../../src/platform/index.js";
+import type { Runner } from "../../src/runtime/index.js";
 import {
   component,
   digest,
@@ -136,6 +138,38 @@ test("the internal gateway admits routes from the namespace of the service", asy
     },
   });
 });
+
+test.each([
+  { flagOn: false, labelled: [] },
+  { flagOn: true, labelled: ["agent-runtime--nonprod"] },
+])(
+  "platform up labels $labelled for the shared gateway with the flag on: $flagOn",
+  async ({ flagOn, labelled }) => {
+    const repository = flagOn
+      ? await nonprod()
+      : await loadRepository("nonprod");
+    const run = vi.fn<Runner["run"]>(async () => ({
+      stdout: "",
+      stderr: "",
+      code: 0,
+    }));
+
+    await enrollSharedGatewayRoute(
+      repository,
+      { run },
+      component(repository, release),
+    );
+
+    expect(
+      run.mock.calls.map(
+        ([, , options]) =>
+          /name: (\S+)[\s\S]*platform\.kore\.dev\/shared-gateway: "true"/.exec(
+            options?.input ?? "",
+          )?.[1],
+      ),
+    ).toEqual(labelled);
+  },
+);
 
 test("the certificate of the gateway covers the host name and comes from kore-local-ca", async () => {
   const [name] = (await route()).hostnames;

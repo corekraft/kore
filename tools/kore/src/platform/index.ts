@@ -49,6 +49,7 @@ export {
   writeDigestPullRequestFile,
 } from "./digest-pull-request.js";
 export { platformUp } from "./up.js";
+export { enrollSharedGatewayRoute } from "./enrollment.js";
 export { checkVersionFence } from "./version-fence-up.js";
 export { readRunVersion } from "./version-fence-run.js";
 export { writeVersionRecord } from "./version-fence-write.js";
