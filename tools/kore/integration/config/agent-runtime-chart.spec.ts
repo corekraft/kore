@@ -47,7 +47,7 @@ interface PodSpec {
   volumes: { name: string; persistentVolumeClaim?: { claimName: string } }[];
 }
 
-async function render(): Promise<Manifest[]> {
+async function render(valuesFile?: string): Promise<Manifest[]> {
   const root = await findRoot();
   const { stdout } = await run("helm", [
     "template",
@@ -55,6 +55,7 @@ async function render(): Promise<Manifest[]> {
     join(root, "apps/agent-runtime/charts/workload"),
     "--namespace",
     serviceNamespace,
+    ...(valuesFile === undefined ? [] : ["-f", join(root, valuesFile)]),
   ]);
   return parseAllDocuments(stdout)
     .map((document) => document.toJS() as Manifest | null)
@@ -144,4 +145,76 @@ test("the ServiceAccount token is mounted into the service pod only", async () =
   expect(
     manifests.filter((manifest) => manifest.spec?.template !== undefined),
   ).toHaveLength(1);
+});
+
+function servicePod(manifests: Manifest[]) {
+  return only(manifests, "Deployment").spec!.template!.spec;
+}
+
+test("the App key and the person values are read-only mounts that the pod can start without", async () => {
+  const pod = servicePod(await render());
+  expect(pod.volumes).toContainEqual({
+    name: "github-app",
+    secret: { secretName: "agent-runtime-github-app", optional: true },
+  });
+  expect(pod.volumes).toContainEqual({
+    name: "person",
+    configMap: { name: "agent-runtime-person", optional: true },
+  });
+  expect(pod.containers[0]!.volumeMounts).toEqual(
+    expect.arrayContaining([
+      {
+        name: "github-app",
+        mountPath: "/var/run/secrets/agent-runtime-github-app",
+        readOnly: true,
+      },
+      {
+        name: "person",
+        mountPath: "/etc/agent-runtime/person",
+        readOnly: true,
+      },
+    ]),
+  );
+});
+
+test("the App id and the installation id come from a ConfigMap that the pod can start without", async () => {
+  const environment = servicePod(await render()).containers[0]!.env;
+  for (const [name, key] of [
+    ["AGENTRUNTIME_GITHUB_APPID", "app-id"],
+    ["AGENTRUNTIME_GITHUB_INSTALLATIONID", "installation-id"],
+  ]) {
+    expect(environment).toContainEqual({
+      name,
+      valueFrom: {
+        configMapKeyRef: {
+          name: "agent-runtime-github-app",
+          key,
+          optional: true,
+        },
+      },
+    });
+  }
+  expect(environment.map((entry) => entry.name)).not.toContain(
+    "AGENTRUNTIME_GITHUB_OWNERLOGIN",
+  );
+});
+
+test("nonprod names the holding repository and the client of the person, and no other environment does", async () => {
+  const names = [
+    "AGENTRUNTIME_GITHUB_HOLDINGREPOSITORY",
+    "AGENTRUNTIME_PERSON_CLIENTID",
+  ];
+  const plain = servicePod(await render()).containers[0]!.env;
+  expect(
+    plain.filter((entry) => names.includes(entry.name)),
+  ).toEqual([]);
+  const nonprod = servicePod(
+    await render("infra/environments/nonprod/values/agent-runtime.yaml"),
+  ).containers[0]!.env;
+  expect(nonprod).toEqual(
+    expect.arrayContaining([
+      { name: names[0], value: "corekraft/agent-runtime-holding" },
+      { name: names[1], value: "kore-terminal" },
+    ]),
+  );
 });
