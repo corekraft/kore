@@ -146,6 +146,12 @@
       "environment": "prod",
       "activatedAt": "2026-12-23T05:51:51.149Z",
       "proof": "0340"
+    },
+    {
+      "flag": "agent-substrate",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-24T19:45:00.000Z",
+      "proof": "no outcome of this flag is recorded before the turn-on"
     }
   ]
 }

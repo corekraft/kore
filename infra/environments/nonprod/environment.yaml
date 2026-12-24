@@ -73,7 +73,7 @@
       "canary-prober": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
-      "agent-substrate": false,
+      "agent-substrate": true,
       "agent-runtime-owner-client": false,
       "database-backups": false,
       "backup-request-hook": false,
