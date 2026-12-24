@@ -150,7 +150,7 @@ describe("the ingest answer of a finished run", () => {
       "500",
       1,
       [
-        `The ingest API answered with status 500 ${at}. The watch stops. Read the run log with gh run view 6 --log and fix the cause. Then post once by hand with \`harness cockpit lane-publish\` and start the watch again: a start reads the newest run, and stops while that run did not answer 202.\n`,
+        `The ingest API answered with status 500 ${at}. The watch stops. Read the run log with gh run view 6 --log and fix the cause. Then post once by hand with \`harness cockpit lane-publish\` and start the watch again: a start reads the newest run of each lane and of the factory, and stops while that run did not answer 202.\n`,
       ],
     ],
   ])("%s", async (_case, conclusion, status, result, said) => {

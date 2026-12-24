@@ -14,22 +14,8 @@ interface Posted {
   lane: string;
 }
 
-function host() {
-  const runs: Posted[] = [];
-  const stderr: string[] = [];
-  let sleeps = 0;
-  let holdAt = 0;
-  let now = 0;
-  const add = (
-    workflow: string,
-    answer: string | null,
-    status = "completed",
-    lane = "undercurrent",
-  ) => {
-    const databaseId = 100 + runs.length;
-    runs.unshift({ workflow, databaseId, status, answer, lane });
-  };
-  const gh = async (_command: string, args: readonly string[]) => {
+function ghOf(runs: Posted[]) {
+  return async (_command: string, args: readonly string[]) => {
     if (args[1] === "view") {
       const found = runs.find((run) => String(run.databaseId) === args[2])!;
       const stdout =
@@ -46,9 +32,29 @@ function host() {
         status: run.status,
         conclusion: run.answer === "202" ? "success" : "failure",
         url: `https://github.com/corekraft/kore/actions/runs/${run.databaseId}`,
-        displayTitle: `cockpit-lane-post ${run.lane}`,
+        displayTitle:
+          run.lane === ""
+            ? "cockpit-lane-post"
+            : `cockpit-lane-post ${run.lane}`,
       }));
     return { code: 0, stdout: JSON.stringify(listed), stderr: "" };
+  };
+}
+
+function host() {
+  const runs: Posted[] = [];
+  const stderr: string[] = [];
+  let sleeps = 0;
+  let holdAt = 0;
+  let now = 0;
+  const add = (
+    workflow: string,
+    answer: string | null,
+    status = "completed",
+    lane = "undercurrent",
+  ) => {
+    const databaseId = 100 + runs.length;
+    runs.unshift({ workflow, databaseId, status, answer, lane });
   };
   const publishing = (workflow: string) =>
     vi.fn(async (): Promise<Outcome> => {
@@ -60,7 +66,7 @@ function host() {
     pid: 1,
     lanesDir: "/lanes",
     fs: { exists: async () => sleeps >= holdAt },
-    runner: { run: gh },
+    runner: { run: ghOf(runs) },
     clock: {
       now: () => new Date(now),
       sleep: async (ms) => {
@@ -81,7 +87,7 @@ function host() {
   };
   const posts = () =>
     publish.factory.mock.calls.length + publish.lane.mock.calls.length;
-  return { add, runs, publish, stderr, watch, posts };
+  return { add, runs, publish, stderr, watch, posts, now: () => now };
 }
 
 describe("a watch that starts and finds runs of an earlier one", () => {
@@ -102,10 +108,12 @@ describe("a watch that starts and finds runs of an earlier one", () => {
 
   it.each([
     ["its own run answered 202", "202", "undercurrent"],
-    ["the run that answered 500 is of another lane", "500", "lanes"],
-  ])("posts when %s", async (_case, answer, lane) => {
+    ["an older 500 of a lane has a newer 202 of that lane", "500", "lanes"],
+    ["a 500 from before runs had lane names has a newer run", "500", ""],
+  ])("posts when %s", async (_case, older, lane) => {
     const world = host();
-    world.add(LANE, answer, "completed", lane);
+    world.add(LANE, older, "completed", lane);
+    world.add(LANE, "202", "completed", lane === "" ? "undercurrent" : lane);
 
     expect(await world.watch()).toBe(0);
     expect(world.posts()).toBeGreaterThan(0);
@@ -149,5 +157,67 @@ describe("a run that the watch did not dispatch itself", () => {
 
     expect(await world.watch(100)).toBe(1);
     expect(world.publish.lane).not.toHaveBeenCalled();
+  });
+});
+
+describe("an answer of a post of any lane", () => {
+  it.each([
+    ["another lane answered 500 above its own 202", "202", "500"],
+    ["another lane answered 202 above its own 500", "500", "202"],
+  ])("stops the watch when %s", async (_case, own, other) => {
+    const world = host();
+    world.add(LANE, own);
+    world.add(LANE, other, "completed", "lanes");
+
+    expect(await world.watch()).toBe(1);
+    expect(world.posts()).toBe(0);
+  });
+
+  it("names the other lane, which has to post again", async () => {
+    const world = host();
+    world.add(LANE, "500", "completed", "lanes");
+
+    expect(await world.watch()).toBe(1);
+    expect(world.stderr.at(-1)).toContain(
+      "Then have the lane `lanes` post again and start the watch again",
+    );
+  });
+
+  it("holds for 3 reads, 4 minutes apart, on a run with no answer", async () => {
+    const world = host();
+    world.add(LANE, null, "completed", "lanes");
+
+    expect(await world.watch(100)).toBe(1);
+    expect(world.posts()).toBe(0);
+    expect(world.now()).toBeGreaterThanOrEqual(2 * 240_000);
+    expect(world.stderr).toHaveLength(3);
+    expect(world.stderr.at(-1)).toContain("have the lane `lanes` post again");
+  });
+
+  it("is read while the watch runs, though a newer 202 of that lane follows", async () => {
+    const world = host();
+    world.publish.factory.mockImplementationOnce(async () => {
+      world.add(FACTORY, "202");
+      world.add(LANE, "500", "completed", "lanes");
+      world.add(LANE, "202", "completed", "lanes");
+      return { ok: true, stdout: "" };
+    });
+
+    expect(await world.watch(100)).toBe(1);
+    expect(world.publish.lane).not.toHaveBeenCalled();
+  });
+});
+
+describe("a post that succeeds with a cause to tell", () => {
+  it("prints each cause, so that an unknown state of main is not silent", async () => {
+    const world = host();
+    const causes = ["main is unknown: invented cause. Run it again.\n"];
+    world.publish.factory.mockImplementationOnce(async () => {
+      world.add(FACTORY, "202");
+      return { ok: true, stdout: "", stderr: causes };
+    });
+
+    expect(await world.watch()).toBe(0);
+    expect(world.stderr).toEqual(causes);
   });
 });

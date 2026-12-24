@@ -17,9 +17,9 @@ import {
   handPostOf,
   listingsOf,
   liveRunsOf,
-  ownRunsOf,
   rereadOf,
-  verdictOf,
+  unreadRunsOf,
+  verdictsOf,
   type Answer,
   type Run,
   type Unread,
@@ -63,11 +63,13 @@ interface Step {
   at: number;
   ended?: number | undefined;
   pending?: Pending;
+  held?: true;
 }
 
 interface Kept {
   pending: Pending | undefined;
   read: Map<string, number>;
+  missed: number;
 }
 
 async function outcomeOf(input: WatchInput, turn: Turn): Promise<Outcome> {
@@ -82,12 +84,12 @@ async function outcomeOf(input: WatchInput, turn: Turn): Promise<Outcome> {
 }
 
 function noticeOf(
-  { unread, command }: Unread,
-  { workflow, reads }: Pending,
+  { unread, command, retry }: Unread,
+  { workflow, reads }: Pick<Pending, "workflow" | "reads">,
 ): string {
   return reads < MAX_READS
     ? `${unread} The watch posts nothing until this answer is read, and reads it again at its next turn (failed read ${reads} of ${MAX_READS}). To read it yourself, run \`${command}\`.\n`
-    : `${unread} The answer was not read in ${MAX_READS} reads, so the watch stops. Read it with \`${command}\` and fix the cause. When that run did not answer 202, or its answer stays unreadable, ${handPostOf(workflow)}. Then start the watch again.\n`;
+    : `${unread} The answer was not read in ${MAX_READS} reads, so the watch stops. Read it with \`${command}\` and fix the cause. When that run did not answer 202, or its answer stays unreadable, ${retry ?? handPostOf(workflow)}. Then start the watch again.\n`;
 }
 
 function stepOf(input: WatchInput, run: Pending, answer: Answer): Step {
@@ -105,29 +107,32 @@ function stepOf(input: WatchInput, run: Pending, answer: Answer): Step {
 async function leftStepOf(
   input: WatchInput,
   listed: Record<string, Run[]>,
-  read: Map<string, number>,
+  kept: Kept,
 ): Promise<Step | undefined> {
   for (const { target } of TURNS) {
     const { workflow } = target;
     const runs = listed[workflow] ?? [];
-    const [newest] = ownRunsOf(runs, workflow, read.get(workflow));
-    if (newest === undefined) {
-      continue;
+    const unread = unreadRunsOf(runs, kept.read.get(workflow));
+    const answer = await verdictsOf(input, workflow, unread);
+    const at = input.clock.now().getTime();
+    if (typeof answer === "number") {
+      return { at, ended: answer };
     }
-    const run = { workflow, before: newest.databaseId - 1, reads: 0 };
-    const step = stepOf(input, run, await verdictOf(input, workflow, newest));
-    if (step.ended !== undefined || step.pending !== undefined) {
-      return step;
+    if (answer !== undefined) {
+      kept.missed += 1;
+      input.stderr(noticeOf(answer, { workflow, reads: kept.missed }));
+      return kept.missed < MAX_READS ? { at, held: true } : { at, ended: 1 };
     }
-    read.set(workflow, newest.databaseId);
+    kept.read.set(workflow, runs[0]?.databaseId ?? 0);
   }
+  kept.missed = 0;
   return undefined;
 }
 
 async function blockedStepOf(
   input: WatchInput,
   turn: Turn,
-  { listed, read }: { listed: Record<string, Run[]>; read: Kept["read"] },
+  { listed, kept }: { listed: Record<string, Run[]>; kept: Kept },
 ): Promise<Step | undefined> {
   const [busy] = liveRunsOf(listed);
   if (busy !== undefined) {
@@ -136,13 +141,13 @@ async function blockedStepOf(
     );
     return { at: input.clock.now().getTime() };
   }
-  return leftStepOf(input, listed, read);
+  return leftStepOf(input, listed, kept);
 }
 
 async function postOf(
   input: WatchInput,
   turn: Turn,
-  read: Map<string, number>,
+  kept: Kept,
 ): Promise<Step> {
   const now = input.clock.now().getTime();
   const listed = await listingsOf(
@@ -153,7 +158,7 @@ async function postOf(
     input.stderr(`${listed}\n`);
     return { at: now };
   }
-  const blocked = await blockedStepOf(input, turn, { listed, read });
+  const blocked = await blockedStepOf(input, turn, { listed, kept });
   if (blocked !== undefined) {
     return blocked;
   }
@@ -170,6 +175,9 @@ async function postOf(
     }
   } else {
     input.stdout(outcome.stdout);
+    for (const line of outcome.stderr ?? []) {
+      input.stderr(line);
+    }
   }
   const run = { workflow, before, reads: 0 };
   const step = stepOf(input, run, await answerOf(input, workflow, before));
@@ -179,8 +187,9 @@ async function postOf(
 async function turnOf(
   input: WatchInput,
   turn: Turn,
-  { pending, read }: Kept,
+  kept: Kept,
 ): Promise<Step> {
+  const { pending } = kept;
   if (pending !== undefined) {
     const { workflow, before } = pending;
     const answer = await rereadOf(input, workflow, before);
@@ -189,7 +198,7 @@ async function turnOf(
       return again;
     }
   }
-  return postOf(input, turn, read);
+  return postOf(input, turn, kept);
 }
 
 async function heldBy({
@@ -210,7 +219,7 @@ export async function watchOf(input: WatchInput): Promise<number> {
     `The watch runs as process ${input.pid}. It stops when ${HOLDS.join(" or ")} is in ${input.lanesDir}.\n`,
   );
   const due = new Map<string, number>();
-  const kept: Kept = { pending: undefined, read: new Map() };
+  const kept: Kept = { pending: undefined, read: new Map(), missed: 0 };
   for (;;) {
     for (const turn of TURNS) {
       const wait =
@@ -225,7 +234,8 @@ export async function watchOf(input: WatchInput): Promise<number> {
       }
       const step = await turnOf(input, turn, kept);
       kept.pending = step.pending;
-      for (const { target } of kept.pending === undefined ? [turn] : TURNS) {
+      const holds = kept.pending !== undefined || step.held === true;
+      for (const { target } of holds ? TURNS : [turn]) {
         due.set(target.name, step.at + POST_GAP_MS);
       }
       if (step.ended !== undefined) {

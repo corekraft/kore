@@ -4,6 +4,7 @@ import {
   listingsOf,
   liveRunsOf,
   rereadOf,
+  unreadRunsOf,
   type Run,
 } from "./watch-runs.js";
 
@@ -102,5 +103,19 @@ describe("a list of runs that is not JSON", () => {
     expect(await listingsOf(runner, [LANE])).toBe(
       `gh printed no JSON for the runs of ${LANE}. Run \`gh run list --workflow ${LANE} --json status\` to see what it prints. The post is tried again at its next turn.`,
     );
+  });
+});
+
+describe("the runs that the watch has not read", () => {
+  const runs = [run(9, "success", "lanes"), run(8), run(7, "success", "lanes")];
+  const ids = (after: number | undefined) =>
+    unreadRunsOf(runs, after).map((each) => each.databaseId);
+
+  it("are the newest of each lane at a start", () => {
+    expect(ids(undefined)).toEqual([9, 8]);
+  });
+
+  it("are every newer run of each lane after a read", () => {
+    expect(ids(6)).toEqual([9, 8, 7]);
   });
 });
