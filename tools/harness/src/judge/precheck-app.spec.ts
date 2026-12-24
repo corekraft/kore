@@ -16,7 +16,10 @@ import { trustOf } from "./trusted-comments.js";
 vi.mock("./carry-option.js", () => ({ carryOf: vi.fn() }));
 vi.mock("./checks-app.js");
 vi.mock("./pr-read.js");
-vi.mock("./trusted-comments.js", () => ({ trustOf: vi.fn() }));
+vi.mock("./trusted-comments.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./trusted-comments.js")>()),
+  trustOf: vi.fn(),
+}));
 
 const ROOT = "/repo";
 const REPO = "corekraft/kore";
@@ -125,6 +128,28 @@ describe("readAppChecks gives the app checks the trust of the flag", () => {
       { repo: REPO, pr: PR, carry: CARRY, trust: undefined },
       PR_VIEW,
       REVIEWERS,
+    );
+  });
+});
+
+describe("readAppChecks prints the verdict notice once for a left-out verdict", () => {
+  it("prints one line for a verdict from an outside account, as the precheck gather does", async () => {
+    const outside = {
+      author: "someone",
+      type: "User",
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+    };
+    const stderr = vi.fn<(text: string) => void>();
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await readAppChecks(
+      { ...context(), deps: { ...context().deps, stderr } },
+      { ...TARGET, view: { ...PR_VIEW, comments: [outside] } },
+    );
+
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("Left out 1 comment on PR #42"),
     );
   });
 });

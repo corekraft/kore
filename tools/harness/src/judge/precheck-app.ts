@@ -3,7 +3,7 @@ import { carryOf } from "./carry-option.js";
 import type { Checks, PrView } from "./checks.js";
 import { gatherAppChecks } from "./checks-app.js";
 import { readDiff } from "./pr-read.js";
-import { trustOf } from "./trusted-comments.js";
+import { ignoredVerdictLine, trustOf } from "./trusted-comments.js";
 
 export const APP_UNVERIFIED =
   "the safety pattern is not compared with the diff in app mode; only the declaration is checked";
@@ -29,6 +29,10 @@ export async function readAppChecks(
   await readDiff(context, root, repo, pr, view);
   const carry = await carryOf(context.deps, root, view);
   const trust = await trustOf(context.deps.fs, root);
+  const left = ignoredVerdictLine(view.comments, trust, pr);
+  if (left !== undefined) {
+    context.deps.stderr(`${left}\n`);
+  }
   const gathered = await gatherAppChecks(
     context.deps.runner,
     root,

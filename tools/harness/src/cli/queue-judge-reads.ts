@@ -178,6 +178,10 @@ export async function checksOf(
   const { runner } = context.deps;
   const trust = await trustOf(context.deps.fs, root);
   const scoped = { ...target, trust };
+  const left = ignoredVerdictLine(view.comments, trust, target.pr);
+  if (left !== undefined) {
+    context.deps.stderr(`${left}\n`);
+  }
   if (mode.app) {
     const app = await gatherAppChecks(runner, root, scoped, view, reviewers);
     return app.checks;
@@ -199,9 +203,5 @@ export async function checksOf(
         trust,
       )
     : [view.headSha];
-  const left = ignoredVerdictLine(view.comments, trust, target.pr);
-  if (left !== undefined) {
-    context.deps.stderr(`${left}\n`);
-  }
   return withLightReview(gathered, view, light, heads, trust);
 }

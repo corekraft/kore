@@ -3,6 +3,7 @@ import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
   fullWorkflowPresent,
+  gatherAppChecks,
   gatherChecks,
   lightHeadsOf,
   isLightPullRequest,
@@ -59,6 +60,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
+  gatherAppChecks: vi.fn(),
   isLightPullRequest: vi.fn(),
   releaseProofOn: vi.fn(),
   fullRunListArgs: () => ["run", "list"],
@@ -212,6 +214,40 @@ describe("readMergeQueue writes the verdict notice once per command, light or no
       { ...repoRead.context, deps: { ...repoRead.context.deps, stderr } },
       repoRead.root,
       repoRead.repo,
+    );
+
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("Left out 1 comment on PR #"),
+    );
+  });
+});
+
+describe("readMergeQueue writes the verdict notice once for an app repository", () => {
+  it("writes the verdict notice once for an app repository's pull request", async () => {
+    const outside = {
+      author: "someone",
+      type: "User",
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+    };
+    const stderr = vi.fn<(text: string) => void>();
+    vi.mocked(readPr).mockResolvedValue({ ...viewWith(), comments: [outside] });
+    vi.mocked(gatherAppChecks).mockResolvedValue({
+      checks: {
+        ci: { result: "pass" },
+        scan: { result: "pass" },
+        coverage: { result: "pass" },
+        principlesReview: { result: "pass" },
+      },
+      unverified: [],
+    } as never);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await readMergeQueue(
+      { ...repoRead.context, deps: { ...repoRead.context.deps, stderr } },
+      repoRead.root,
+      repoRead.repo,
+      { app: true, platform: "corekraft/kore" },
     );
 
     expect(stderr).toHaveBeenCalledExactlyOnceWith(
