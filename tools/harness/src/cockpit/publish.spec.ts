@@ -156,7 +156,7 @@ describe("dryRunOf turns each refusal of the builder into the lines the user rea
   });
 });
 
-describe("the output names each ticket link that the snapshot leaves out", () => {
+describe("the output holds each notice of a left-out step link", () => {
   const SNAPSHOT = {
     schemaVersion: 1 as const,
     observedAt: NOW,

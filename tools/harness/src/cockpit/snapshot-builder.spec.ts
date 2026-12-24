@@ -216,7 +216,7 @@ describe("buildSnapshot and a ticket link of another github.com owner", () => {
     );
   });
 
-  it("writes no part of a left-out link into the notice or the snapshot", () => {
+  it("writes no owner or repository name of a left-out link into the notice or the snapshot", () => {
     const token = ["gh", "o_", "0".repeat(16)].join("");
     const plan = text.replace(
       `${OTHER}1002`,
@@ -231,7 +231,7 @@ describe("buildSnapshot and a ticket link of another github.com owner", () => {
     }
   });
 
-  it("leaves a link with a token of a known form in place, and names only its field", () => {
+  it("leaves a link with a token of a known form in place, and the refusal holds its field and not the token", () => {
     const token = ["gh", "p_", "0".repeat(16)].join("");
     const plan = text.replace(
       `${OTHER}1002`,

@@ -36,7 +36,7 @@ describe("the plan texts of each registered service", () => {
   });
 
   it.each(registered)(
-    "can be posted for $service, from $planFile",
+    "build a snapshot with no refused text for $service, from $planFile",
     async ({ service, planFile }) => {
       const text = await nodeFileSystem.readFile(
         `${root}/infra/plans/${planFile}`,
@@ -46,7 +46,7 @@ describe("the plan texts of each registered service", () => {
     },
   );
 
-  it("name the plan and the field of a refused word", () => {
+  it("give the field of a word that starts with /", () => {
     const text = "## Purpose\n\nRead /invented.\n";
 
     expect(refusedIn({ service: "demo", planFile: "demo.md", text })).toEqual([
