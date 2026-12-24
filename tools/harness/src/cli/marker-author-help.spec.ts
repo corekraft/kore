@@ -81,3 +81,16 @@ describe.each(AFFECTED)(
     });
   },
 );
+
+const READS_OVERLAY_OR_ROOT: ReadonlyArray<
+  readonly [string, { readonly purpose: string }]
+> = [["flag app", flagAppHelp]];
+
+describe.each(READS_OVERLAY_OR_ROOT)(
+  "the %s help says its overlay and repo root refusals hold with the flag on or off",
+  (_name, help) => {
+    it("says a broken overlay or a missing repo root refuses with the flag on or off", () => {
+      expect(help.purpose).toContain("with the flag on or off");
+    });
+  },
+);

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { FlagError } from "../flag/index.js";
 import { HARNESS_CONFIG, parseHarnessConfig } from "../flow/index.js";
 import {
   COMMAND_OWNED_KINDS,
@@ -9,7 +10,7 @@ import {
   type PollBudget,
 } from "../ledger/index.js";
 import { markerAuthorsOn, type AuthorTrust } from "../marker-author/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import { CommandError, type CommandContext } from "../runtime/index.js";
 
 type TrustRead =
   { readonly value: AuthorTrust | undefined } | { readonly error: string };
@@ -21,8 +22,14 @@ export async function markerTrustOf(
   if (!on) {
     return { value: undefined };
   }
+  return trustFromConfig(context, await context.deps.root());
+}
+
+async function trustFromConfig(
+  context: CommandContext,
+  root: string,
+): Promise<TrustRead> {
   const { fs } = context.deps;
-  const root = await context.deps.root();
   const file = join(root, HARNESS_CONFIG);
   if (!(await fs.exists(file))) {
     return {
@@ -45,14 +52,25 @@ export async function markerTrustFor(
   context: CommandContext,
 ): Promise<TrustRead> {
   const { deps } = context;
+  let root: string;
   try {
-    return await markerTrustOf(
-      context,
-      await markerAuthorsOn(deps.fs, await deps.root()),
-    );
+    root = await deps.root();
   } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
+    if (error instanceof CommandError) {
+      return { error: error.message };
+    }
+    throw error;
   }
+  let on: boolean;
+  try {
+    on = await markerAuthorsOn(deps.fs, root);
+  } catch (error) {
+    if (error instanceof FlagError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+  return on ? trustFromConfig(context, root) : { value: undefined };
 }
 
 export async function ownerLogin(
