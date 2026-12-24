@@ -40,7 +40,7 @@ capabilities:
     },
     {
       id: agents-vm,
-      title: "The incus role runs the kore-agents VM on the host, capped at 40 GiB, and the playbook converges the tools agent panes run",
+      title: "The kore-agents VM on the host is capped at 40 GiB, and the playbook converges the tools agent panes run",
       status: decided,
       flag: none,
       flag-reason: "Host tooling for agent panes, outside the cluster: “The VPS host is converged by an Ansible playbook in the repository” decided the host layer, Incus among it, with no flag",
@@ -258,7 +258,7 @@ controller's kubeconfig to `~/.kube/kore-vps.yaml` with the context
 
 ## agents-vm
 
-The `incus` role initialises Incus from a preseed and runs `kore-agents`, a VM
+The removed `incus` role initialised Incus from a preseed and ran `kore-agents`, a VM
 on the private bridge `incusbr0`, capped at 40 GiB of memory and started on
 boot. The playbook's second play reached it through the host and converged
 it, until the playbook was removed: the `agents` role installed herdr-core, bd, Claude Code, gh, mise and tmux
