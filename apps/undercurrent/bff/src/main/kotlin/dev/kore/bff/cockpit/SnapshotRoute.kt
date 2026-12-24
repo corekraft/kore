@@ -169,6 +169,7 @@ object SnapshotBuilder {
     fun build(
         records: List<LatestRecord>,
         lastPostAt: Instant,
+        featureCells: Boolean = false,
     ): ObjectNode =
         MAPPER.createObjectNode().apply {
             put("schemaVersion", 1)
@@ -176,7 +177,7 @@ object SnapshotBuilder {
             put("generatedAt", records.maxOf { it.observedAt }.toString())
             set(
                 "services",
-                services(records, lastPostAt),
+                services(records, lastPostAt, featureCells),
             )
             set("plans", plans(records))
             putArray("changes")
@@ -189,6 +190,7 @@ object SnapshotBuilder {
     private fun services(
         records: List<LatestRecord>,
         lastPostAt: Instant,
+        featureCells: Boolean,
     ): JsonNode {
         val ideas =
             records
@@ -202,7 +204,7 @@ object SnapshotBuilder {
             records
                 .filter { it.kind == SubjectKind.UPTIMEDAY.wire }
                 .groupBy { it.body.path("service").asString() }
-        val features = FeatureBuilder.byService(records)
+        val features = if (featureCells) FeatureBuilder.byService(records) else emptyMap()
         return MAPPER.createArrayNode().apply {
             (ideas.keys + planned + features.keys).toSortedSet().forEach { name ->
                 add(
@@ -355,13 +357,8 @@ class SnapshotController(
         val hasPlan = records.any { it.kind == SubjectKind.PLAN.wire }
         return when {
             postedAt != null && hasPlan -> {
-                val featured =
-                    if (FEATURE_FLAG in onFlags) {
-                        records
-                    } else {
-                        records.filterNot { it.kind == SubjectKind.ACTIVATION.wire }
-                    }
-                val answer = SnapshotBuilder.build(featured, postedAt)
+                val answer =
+                    SnapshotBuilder.build(records, postedAt, featureCells = FEATURE_FLAG in onFlags)
                 ResponseEntity.ok(SnapshotBlocks.withBlocks(answer, extras, now()))
             }
 
