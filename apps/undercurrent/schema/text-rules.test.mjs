@@ -33,6 +33,18 @@ test('gives each slug of the snapshot that starts with a letter the same rule', 
   }
 });
 
+test('names as commit fields each field of a layout that holds a commit', () => {
+  for (const name of ['./snapshot.schema.json', '../../../tools/harness/src/cockpit/snapshot.schema.json']) {
+    const fields = [];
+    JSON.stringify(json(name), (key, value) => {
+      if (value?.$ref === '#/$defs/commit') fields.push(key);
+      return value;
+    });
+
+    assert.deepEqual(fields.sort(), [...list.commitFields].sort(), name);
+  }
+});
+
 test('takes and refuses the example slugs', () => {
   const shape = new RegExp(list.slugPattern, 'u');
 

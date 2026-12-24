@@ -33,6 +33,12 @@ export const LINK_SHAPE =
 
 export const SLUG_SHAPE = /^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$/u;
 
+const COMMIT = /^[0-9a-f]{40}$/u;
+
+export function isCommitValue(text: string, field: string): boolean {
+  return list.commitFields.includes(field) && COMMIT.test(text);
+}
+
 const RULES = (list.rules as Rule[]).map((rule) => ({
   ...rule,
   shape: RULE_SHAPES[rule.name]!,
