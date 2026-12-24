@@ -19,9 +19,11 @@ Refines: [Image scanning uses Syft and Grype, audit first](0258-image-scanning-u
 
 ## Decision
 
+The points below describe the block. The block starts only at the switch from audit to enforce. Before the switch, the release job refuses no release.
+
 1. **Severity.** A Critical or High finding blocks an image only when a fix exists for it. A release cannot clear a finding with no fix, so point 5 covers that case.
 2. **Scope.** The block covers each image that the tag-gated release job builds, template images included. The scope follows the job and not a fixed number of images. Mirrored images, seeds and images that other workflows build stay in audit.
-3. **Where it runs.** The release job runs the block for each digest that the release builds. It scans each image before its push and its signature. A release of an image with a blocking finding then stops. An image with a blocking finding gets no release signature and no release image lock. No merge check and no pull request check runs the block.
+3. **Where it runs.** The release job runs the block for each digest that the release builds. It scans each image before its push and its signature. After the switch, a release of an image with a blocking finding stops. After the switch, an image with a blocking finding gets no release signature and no release image lock. No merge check and no pull request check runs the block.
 4. **Unchanged, pinned image.** A new finding never breaks an unrelated merge.
    - For a digest that a release does not rebuild, the report lists the finding. A ticket with a due date tracks it. The release gate does not block it.
    - An image that the release job builds again is a new image, even with an unchanged source. Points 1 to 3 apply to it. Such a finding can stop a release. Fix it, or accept it under point 5.
@@ -54,7 +56,7 @@ We examine this exception again in the change that switches the release gate to 
 
 ## Consequences
 
-- The release job scans each image that it builds before the push and the signature. An image with a blocking finding gets no release signature.
+- The release job scans each image that it builds before the push and the signature. After the switch, an image with a blocking finding gets no release signature.
 - A pinned image that a release does not rebuild cannot stop a release or a merge. A ticket with a due date tracks its finding.
 - After the switch, an expired entry fails the release gate, as point 5 says. No merge fails on a date.
 - Until the switch, no vulnerability scan blocks an image. The release job reports a failed scan, a stale database or an expired entry, and does not refuse the release.
