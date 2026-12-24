@@ -74,7 +74,8 @@ class SandboxRecordFilesTest {
         assertEquals(listOf(record), files.all())
         assertEquals(listOf("8"), files.unreadable())
         val refused = assertThrows(SubstrateFailed::class.java) { files.get("8") }
-        val named = "${directory.resolve("8.json")} is not a record of an agent sandbox. Restore the file"
+        val named = "${directory.resolve("8.json")} is not a record of an agent sandbox. Restore the file. " +
+            "If you cannot, stop and ask agent-runtime."
         assertTrue(named in refused.message.orEmpty(), refused.message)
         assertTrue("The parser says: Unrecognized token 'not'" in refused.message.orEmpty(), refused.message)
     }
@@ -120,5 +121,15 @@ class SandboxRecordFilesTest {
         stop.join()
 
         assertEquals(SandboxState.ARCHIVING, files.get("7")?.state)
+    }
+
+    @Test
+    fun `a rewrite keeps the unfinished mark and the archive of the warning of a record`() {
+        val written = record.copy(unfinished = true)
+        SandboxRecordFiles(directory).put(written)
+
+        SandboxRecordFiles(directory).update("7") { it.copy(state = SandboxState.HELD) }
+
+        assertEquals(written.copy(state = SandboxState.HELD), SandboxRecordFiles(directory).get("7"))
     }
 }

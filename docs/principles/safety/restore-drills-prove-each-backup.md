@@ -15,5 +15,6 @@ to each Kore platform component and to each app that Kore hosts.
 - Before an action deletes or overwrites data, a gate checks that the backup is
   restorable. If it is, the agent continues on its own. If it is not, the gate
   refuses the action.
+- Exception until 2027-01-31, on kore-local and kore-nonprod only: no backup covers the store and the database of Agent Substrate. See [Kore installs Agent Substrate from unchanged copies of its upstream files](../../domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md).
 
 Part of the [Safety principles](README.md).
