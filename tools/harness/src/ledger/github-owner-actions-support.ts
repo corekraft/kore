@@ -11,7 +11,7 @@ import {
 
 export const REPO = "corekraft/kore";
 export const OWNER = "junners";
-export const KEEP_ALL: CommentFilter = (comments) => comments;
+export const KEEP: CommentFilter = (comments) => comments;
 
 const isRaw = (value: unknown): value is Raw =>
   typeof value === "object" && value !== null;

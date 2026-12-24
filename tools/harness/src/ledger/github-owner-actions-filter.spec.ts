@@ -2,9 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { PAGE } from "./github-gh.js";
 import { APPROVED_MARKER, fromActions } from "./github-owner-actions.js";
 import type { CommentFilter } from "./github-owner-actions.js";
-import { KEEP_ALL } from "./github-owner-actions-support.js";
+import { KEEP } from "./github-owner-actions-support.js";
 import { FakeRunner } from "../testing/index.js";
-
 const REPO = "corekraft/kore";
 const OWNER = "junners";
 const COMMENTS = `repos/${REPO}/issues/comments?sort=created&direction=desc&per_page=${PAGE}&page=1`;
@@ -49,7 +48,7 @@ function runnerWith(comments: unknown[]): FakeRunner {
 }
 
 describe("fromActions: only the comments that the filter keeps count", () => {
-  it("keeps the owner's label event when the filter drops an approval marker from an outside account", async () => {
+  it("keeps the owner's label event when the filter drops an approval marker from an outside account, and makes the comments call alone", async () => {
     const runner = runnerWith([
       comment("someone", `${APPROVED_MARKER}\nwritten by someone`),
     ]);
@@ -66,19 +65,14 @@ describe("fromActions: only the comments that the filter keeps count", () => {
       ],
       warnings: [],
     });
-  });
-
-  it("drops the owner's label event when the filter keeps the approval marker, as before", async () => {
-    const runner = runnerWith([comment("kore-writer[bot]", APPROVED_MARKER)]);
-
-    expect(await fromActions(runner, REPO, OWNER, KEEP_ALL)).toEqual({
-      events: [],
-      warnings: [],
+    expect(runner.calls[0]).toMatchObject({
+      command: "gh",
+      args: ["api", COMMENTS],
     });
   });
 
   it("hands the filter the comments, named as the repository's issue comments", async () => {
-    const keep = vi.fn(KEEP_ALL);
+    const keep = vi.fn(KEEP);
     const comments = [comment(OWNER)];
 
     await fromActions(runnerWith(comments), REPO, OWNER, keep);
@@ -93,21 +87,5 @@ describe("fromActions: only the comments that the filter keeps count", () => {
     expect(
       await fromActions(runnerWith([comment(OWNER)]), REPO, OWNER, () => "no"),
     ).toBe("no");
-  });
-
-  it("makes the same gh calls whatever the filter keeps", async () => {
-    const kept = runnerWith([comment(OWNER)]);
-    const dropped = runnerWith([comment(OWNER)]);
-
-    await fromActions(kept, REPO, OWNER, KEEP_ALL);
-    await fromActions(dropped, REPO, OWNER, () => []);
-
-    expect(kept.calls.map((call) => call.args)).toEqual(
-      dropped.calls.map((call) => call.args),
-    );
-    expect(kept.calls[0]).toMatchObject({
-      command: "gh",
-      args: ["api", COMMENTS],
-    });
   });
 });

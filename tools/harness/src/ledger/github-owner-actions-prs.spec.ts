@@ -3,7 +3,7 @@ import { fakeRunner } from "./ledger-support.js";
 import { json, pagesUpTo } from "./github-gh.js";
 import { fromActions } from "./github-owner-actions.js";
 import {
-  KEEP_ALL,
+  KEEP,
   OWNER,
   REPO,
   pr,
@@ -45,7 +45,7 @@ describe("fromActions: the pull request search, page after page", () => {
       { nodes: reviewed(201, 100), issueCount: 350, next: "c3" },
       { nodes: reviewed(301, 50), issueCount: 350 },
     );
-    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL, SINCE);
+    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE);
     if (typeof got === "string") {
       throw new Error(got);
     }
@@ -63,7 +63,7 @@ describe("fromActions: the pull request search, page after page", () => {
 
   it("makes one search call for a window of 100 pull requests or fewer", async () => {
     prPages({ nodes: reviewed(1, 100) });
-    await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL, SINCE);
+    await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE);
     expect(vi.mocked(json)).toHaveBeenCalledTimes(1);
   });
 
@@ -72,14 +72,14 @@ describe("fromActions: the pull request search, page after page", () => {
       { nodes: reviewed(1, 100), issueCount: 200, next: "c1" },
       { nodes: reviewed(101, 100), issueCount: 200 },
     );
-    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL, SINCE);
+    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE);
     expect(vi.mocked(json)).toHaveBeenCalledTimes(2);
     expect(typeof got !== "string" && got.events).toHaveLength(200);
   });
 
   it("searches with the full window-start timestamp, not its day, newest updated first", async () => {
     prPages({ nodes: [] });
-    await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL, SINCE);
+    await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE);
     expect(fields()[0]?.["q"]).toBe(
       "repo:corekraft/kore is:pr updated:>=2026-11-21T07:40:08Z sort:updated-desc",
     );
@@ -91,7 +91,7 @@ describe("fromActions: the pull request search, page after page", () => {
 
   it("asks each page for its pull requests' reviews, so no call is made per pull request", async () => {
     prPages({ nodes: [] });
-    await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL, SINCE);
+    await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE);
     const query = fields()[0]?.["query"] ?? "";
     expect(query).toContain("first: 100");
     expect(query).toMatch(
@@ -104,7 +104,7 @@ describe("fromActions: the pull request search, page after page", () => {
       { nodes: reviewed(1, 100), issueCount: 101, next: "c1" },
       { nodes: [pr(100, [OWNER]), pr(101, [OWNER])], issueCount: 101 },
     );
-    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL, SINCE);
+    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE);
     if (typeof got === "string") {
       throw new Error(got);
     }
@@ -116,7 +116,7 @@ describe("fromActions: the pull request search, page after page", () => {
 describe("fromActions: reviews past one page of a pull request", () => {
   it("records the reviews it read and warns naming the pull request and the reviews left out", async () => {
     prPages({ nodes: [pr(12, [OWNER, OWNER], 130)] });
-    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL, SINCE);
+    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE);
     if (typeof got === "string") {
       throw new Error(got);
     }
@@ -142,7 +142,7 @@ describe("fromActions: a search answer it cannot read", () => {
     ],
   ])("refuses an answer with %s", async (_n, answer) => {
     vi.mocked(json).mockReset().mockResolvedValueOnce(answer);
-    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL, SINCE)).toBe(
+    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE)).toBe(
       "gh pull request search did not print the search the poll reads; the gh version may have changed its output.",
     );
   });
@@ -152,7 +152,7 @@ describe("fromActions: a search answer it cannot read", () => {
       { nodes: reviewed(1, 100), issueCount: 150, next: "c1" },
       "gh pull request search failed",
     );
-    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL, SINCE)).toBe(
+    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE)).toBe(
       "gh pull request search failed",
     );
   });

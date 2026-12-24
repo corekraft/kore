@@ -1,6 +1,5 @@
-import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HARNESS_CONFIG, parseHarnessConfig } from "../flow/index.js";
+import { parseHarnessConfig } from "../flow/index.js";
 import { pollSignals } from "../ledger/index.js";
 import { markerAuthorsOn } from "../marker-author/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
@@ -19,32 +18,29 @@ vi.mock("../marker-author/index.js", async (importOriginal) => ({
   markerAuthorsOn: vi.fn(),
 }));
 
+type Parsed = ReturnType<typeof parseHarnessConfig>;
+const config = (value: object) => value as unknown as Parsed;
 const OWNER = "junners";
 const REPO = "corekraft/kore";
-const CONFIG = join("/repo", HARNESS_CONFIG);
 const user = (login: string, type: string) => ({ user: { login, type } });
 
-function contextWithConfig() {
-  const files: Record<string, string> = { [CONFIG]: "{}" };
-  return contextWith({
+const context = () =>
+  contextWith({
     root: () => Promise.resolve("/repo"),
     fs: {
-      exists: vi.fn((path: string) => Promise.resolve(path in files)),
-      readFile: vi.fn((path: string) => Promise.resolve(files[path] ?? "")),
+      exists: vi.fn(() => Promise.resolve(true)),
+      readFile: vi.fn(() => Promise.resolve("{}")),
     },
   });
-}
 
 async function keepOfPoll() {
-  await pollOutcomeSignals(contextWithConfig(), fakeLedger().ledger, REPO);
+  await pollOutcomeSignals(context(), fakeLedger().ledger, REPO);
   return vi.mocked(pollSignals).mock.calls.at(-1)?.[0]?.keep;
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(parseHarnessConfig).mockReturnValue({
-    ownerLogin: OWNER,
-  } as unknown as ReturnType<typeof parseHarnessConfig>);
+  vi.mocked(parseHarnessConfig).mockReturnValue(config({ ownerLogin: OWNER }));
   vi.mocked(pollSignals).mockResolvedValue({
     ok: true,
     recorded: 0,
@@ -69,24 +65,40 @@ describe("pollOutcomeSignals: the comment filter that the signals read with", ()
     ]);
   });
 
-  it("refuses, naming the read and the missing field, while the flag is on and a comment has no type", async () => {
+  it("refuses, naming the read and the fix, while the flag is on and a comment has no type", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(true);
 
     expect(
       (await keepOfPoll())?.([{ user: { login: OWNER } }], "the comments"),
-    ).toBe(
-      "gh api read the comments, but the comments carry no type field, so no comment's author can be checked. Check gh auth status, then rerun.",
+    ).toEqual(
+      expect.stringContaining(
+        "check that each comment has a user with login and type",
+      ),
     );
+  });
+
+  it("refuses the poll, naming the fix, when the repo root cannot be found", async () => {
+    vi.mocked(markerAuthorsOn).mockResolvedValue(true);
+    const noRoot = contextWith({
+      root: () => Promise.reject(new Error("no root")),
+    });
+
+    expect(await pollOutcomeSignals(noRoot, fakeLedger().ledger, REPO)).toEqual(
+      {
+        ok: false,
+        field: "config",
+        message: expect.stringContaining("CLAUDE_PROJECT_DIR"),
+      },
+    );
+    expect(pollSignals).not.toHaveBeenCalled();
   });
 
   it("refuses the poll while the flag is on and no ownerLogin is set, before any signal is read", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(true);
-    vi.mocked(parseHarnessConfig).mockReturnValue(
-      {} as unknown as ReturnType<typeof parseHarnessConfig>,
-    );
+    vi.mocked(parseHarnessConfig).mockReturnValue(config({}));
 
     expect(
-      await pollOutcomeSignals(contextWithConfig(), fakeLedger().ledger, REPO),
+      await pollOutcomeSignals(context(), fakeLedger().ledger, REPO),
     ).toMatchObject({
       ok: false,
       field: "config",

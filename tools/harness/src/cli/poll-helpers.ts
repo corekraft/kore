@@ -88,8 +88,19 @@ export async function pollOutcomeSignals(
     return { ok: false as const, message: owner.error, field: "config" };
   }
   const { runner, clock, fs } = context.deps;
-  const on = (await markerAuthorsOn(fs, await context.deps.root())) === true;
-  const trust = await markerTrustOf(context, on);
+  const root = await context.deps.root().catch(() => undefined);
+  if (root === undefined) {
+    return {
+      ok: false as const,
+      message:
+        "Cannot find the repo root, so the marker-known-authors flag cannot be read. Run the harness from inside the repository, or set CLAUDE_PROJECT_DIR to its root, then rerun.",
+      field: "config",
+    };
+  }
+  const trust = await markerTrustOf(
+    context,
+    (await markerAuthorsOn(fs, root)) === true,
+  );
   if ("error" in trust) {
     return { ok: false as const, message: trust.error, field: "config" };
   }

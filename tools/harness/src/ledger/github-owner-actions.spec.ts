@@ -7,7 +7,7 @@ import {
   fromActions,
 } from "./github-owner-actions.js";
 import {
-  KEEP_ALL,
+  KEEP,
   OWNER,
   REPO,
   comment,
@@ -21,7 +21,7 @@ vi.mock("./github-gh.js");
 beforeEach(stubGhHelpers);
 
 async function actionsFound() {
-  const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL);
+  const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP);
   return typeof got === "string" ? got : got.events;
 }
 
@@ -106,7 +106,7 @@ describe("fromActions: the listings it asks GitHub for", () => {
   it("asks for comments and events since the time, then searches pull requests once", async () => {
     listings({});
     const runner = fakeRunner();
-    await fromActions(runner, REPO, OWNER, KEEP_ALL, "2026-01-01T00:00:00Z");
+    await fromActions(runner, REPO, OWNER, KEEP, "2026-01-01T00:00:00Z");
     expect(vi.mocked(pagesUpTo).mock.calls).toEqual([
       [
         runner,
@@ -141,7 +141,7 @@ describe("fromActions: the listings it asks GitHub for", () => {
 describe("fromActions: a listing that fails", () => {
   it("returns the comments' message and fetches nothing else", async () => {
     listings({ comments: "gh api issues/comments failed" });
-    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL)).toBe(
+    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP)).toBe(
       "gh api issues/comments failed",
     );
     expect(vi.mocked(pagesUpTo)).toHaveBeenCalledTimes(1);
@@ -150,7 +150,7 @@ describe("fromActions: a listing that fails", () => {
 
   it("returns the events' message and does not search pull requests", async () => {
     listings({ events: "gh api issues/events failed" });
-    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL)).toBe(
+    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP)).toBe(
       "gh api issues/events failed",
     );
     expect(vi.mocked(json)).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe("fromActions: a listing that fails", () => {
 
   it("returns the pull request search's message", async () => {
     listings({ prs: "gh pull request search failed" });
-    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP_ALL)).toBe(
+    expect(await fromActions(fakeRunner(), REPO, OWNER, KEEP)).toBe(
       "gh pull request search failed",
     );
   });

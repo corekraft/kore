@@ -46,7 +46,7 @@ export function trustedRows<T extends Obj>(
   const shape = authorShapeError(rows);
   if (shape !== undefined) {
     return {
-      error: `gh api read ${what}, but ${shape}, so no comment's author can be checked. Check gh auth status, then rerun.`,
+      error: `gh api read ${what}, but ${shape}, so no comment's author can be checked. Run that gh api call by hand and check that each comment has a user with login and type. If gh leaves them out, its output changed: update gh, then rerun.`,
     };
   }
   return {
