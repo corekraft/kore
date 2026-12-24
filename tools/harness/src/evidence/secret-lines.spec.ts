@@ -42,7 +42,9 @@ describe("secretLines", () => {
     const runner = scannerReplying(2, "", "not installed");
     await expect(
       secretLines("ledger.jsonl", "text", runner, "/repo"),
-    ).rejects.toThrow(/could not scan ledger\.jsonl \(exit 2\).*mise install/);
+    ).rejects.toThrow(
+      /could not scan ledger\.jsonl \(exit 2\): not installed\. Fix the cause the scanner names, then rerun/,
+    );
   });
 
   it("refuses with a SecretScanError that names exit 127 and mise install when the scanner cannot start", async () => {

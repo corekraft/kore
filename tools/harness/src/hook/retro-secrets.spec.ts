@@ -161,10 +161,14 @@ describe("transcriptSecrets: faults and the window", () => {
     await expect(alpha?.read()).rejects.toThrow("a bug in the scan");
     expect(secrets?.faults).toEqual([]);
   });
+});
 
+describe("transcriptSecrets: a transcript that cannot be read", () => {
   it("names a transcript that cannot be read, with the fix to make", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
-    fs.readFile.mockRejectedValueOnce(new Error("EACCES: permission denied"));
+    fs.readFile.mockRejectedValueOnce(
+      Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }),
+    );
     const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
     const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
 
@@ -174,6 +178,52 @@ describe("transcriptSecrets: faults and the window", () => {
         `Make ${ALPHA} readable, then rerun harness hook retro-scan. Cause: EACCES`,
       ),
     ]);
+  });
+
+  it("names a transcript the index lists but that is gone, with the fix to rerun the scan", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    fs.readFile.mockRejectedValueOnce(
+      Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }),
+    );
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
+
+    await expect(alpha?.read()).resolves.toMatchObject({ id: "alpha" });
+    expect(secrets?.faults).toEqual([
+      expect.stringContaining(
+        `The transcript ${ALPHA} was listed but is gone. Rerun harness hook retro-scan, which lists the transcripts again.`,
+      ),
+    ]);
+  });
+});
+
+describe("transcriptSecrets: a transcript too large to read, and an unknown failure", () => {
+  it("names a transcript too large to read in one piece, with the two fixes that fit", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    fs.readFile.mockRejectedValueOnce(
+      Object.assign(new Error("Cannot create a string longer than"), {
+        code: "ERR_STRING_TOO_LONG",
+      }),
+    );
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
+
+    await expect(alpha?.read()).resolves.toMatchObject({ id: "alpha" });
+    expect(secrets?.faults).toEqual([
+      expect.stringContaining(
+        `The secret scan cannot read ${ALPHA} in one piece, because it is too large for a string. Pass --dir <transcripts> to a folder without it, or set secret-output-check off in the local overlay, then rerun harness hook retro-scan.`,
+      ),
+    ]);
+  });
+
+  it("rethrows a read failure with no known code, so a bug is not reported as a fault", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    fs.readFile.mockRejectedValueOnce(new Error("disk on fire"));
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
+
+    await expect(alpha?.read()).rejects.toThrow("disk on fire");
+    expect(secrets?.faults).toEqual([]);
   });
 
   it("scans only the transcripts the window keeps, because scan reads only those", async () => {

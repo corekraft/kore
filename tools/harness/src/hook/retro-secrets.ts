@@ -20,6 +20,32 @@ class TranscriptFault extends Error {}
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+const codeOf = (error: unknown): string | undefined =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  typeof error.code === "string"
+    ? error.code
+    : undefined;
+
+const READ_FAULTS = new Map<string, (path: string, error: unknown) => string>([
+  [
+    "EACCES",
+    (path, error) =>
+      `Make ${path} readable, then rerun harness hook retro-scan. Cause: ${messageOf(error)}`,
+  ],
+  [
+    "ENOENT",
+    (path) =>
+      `The transcript ${path} was listed but is gone. Rerun harness hook retro-scan, which lists the transcripts again.`,
+  ],
+  [
+    "ERR_STRING_TOO_LONG",
+    (path) =>
+      `The secret scan cannot read ${path} in one piece, because it is too large for a string. Pass --dir <transcripts> to a folder without it, or set secret-output-check off in the local overlay, then rerun harness hook retro-scan.`,
+  ],
+]);
+
 export async function transcriptSecrets(
   fs: FileSystem,
   runner: Runner,
@@ -39,9 +65,11 @@ export async function transcriptSecrets(
       );
     }
     const text = await fs.readFile(path).catch((error: unknown) => {
-      throw new TranscriptFault(
-        `Make ${path} readable, then rerun harness hook retro-scan. Cause: ${messageOf(error)}`,
-      );
+      const fault = READ_FAULTS.get(codeOf(error) ?? "");
+      if (fault === undefined) {
+        throw error;
+      }
+      throw new TranscriptFault(fault(path, error));
     });
     const { secretLines, SecretScanError } =
       await import("../evidence/index.js");
