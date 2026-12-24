@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The service agent-runtime can take flag states from an optional file that its chart writes from the value flags, and each change that sets flags in an environment needs its own pull request with the yes of owner-main on the exact head.
+summary: The service agent-runtime can take flag states from an optional file that its chart writes from the value flags, and each change that turns a flag on in an environment needs its own pull request with the yes of owner-main on the exact head.
 date: 2026-12-24
 last-verified: 2026-12-24
 ---
@@ -29,23 +29,27 @@ The service can take a flag state from an optional file.
 - The chart writes the file from its value `flags`.
 - The service reads the file one time, at its start. A flag that the file does
   not name keeps its default.
-- The value `true` turns the flag on for all callers. It has no stage and needs
-  no recorded proof.
+- The value `true` turns the flag on for all callers. The file has no stage,
+  and the service checks no proof.
 - A bad file stops the start. A file together with a Flagger address also stops
   the start.
 
-Each change of values that sets `flags` in an environment has these limits:
+Each change of values that turns a flag on in an environment has these limits:
 
 - It goes through its own pull request.
 - It needs the yes of owner-main on the exact head of that pull request.
+- It names the recorded run that proves the flag on in the environment before: kore-local for kore-nonprod.
 - kore-nonprod is first.
 - No change sets `flags` for `prod` until a later decision permits it.
+
+A change that only turns flags off, or that removes the value `flags`, needs no yes. It can go at once.
 
 The file
 [`infra/environments/nonprod/flags/agent-runtime.json`](../../../../infra/environments/nonprod/flags/agent-runtime.json)
 already states these flags for kore-nonprod, all off. No environment gives this
-file to the chart now. The limits apply to a change that gives it to the chart,
-and to each later change of the file.
+file to the chart now. The limits apply to a change that gives it to the chart
+with a flag on. They also apply to each later change of the file that turns a
+flag on.
 
 ## Consequences
 
