@@ -74,7 +74,8 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   not off-host". The off-host target is an S3-compatible bucket outside the box's
   failure domain: the Cloudflare R2 buckets `kore-backups` for the database
   backups, `kore-stage-ledger` for the stage-ledger copy and
-  `kore-flagger-backups` for the Flagger backups, made by
+  `kore-flagger-backups` for the Flagger backups, which no database can use as
+  its own bucket, since validation refuses an own backup target, made by
   `infra/tofu/stacks/backup-bucket`, each locked for 13 days and expired at 14
   ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
@@ -90,9 +91,9 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   own credential Secret and service path. While `database-backups` is on,
   `kore validate` refuses each entry, naming
   [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927):
-  no database may have its own backup target, so remove the entry. With the flag
-  off, validation accepts an entry and no backup job runs. No overlay may declare
-  an entry.
+  no database may have its own backup target, so remove the entry. An own target
+  has no allowed source for its keys. With the flag off, validation accepts an
+  entry and no backup job runs. No overlay may declare an entry.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and
