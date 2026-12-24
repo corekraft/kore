@@ -65,12 +65,16 @@ only** to the one bucket that the key serves, and set a 12-month TTL. The
 dashboard shows the Secret Access Key once. A token scope is per bucket, so each
 bucket needs its own key.
 
-| Key               | Bucket               | Permission          | Where it is kept                                    |
-| ----------------- | -------------------- | ------------------- | --------------------------------------------------- |
-| Box               | kore-backups         | Object Read & Write | sops, applied through stdin                         |
-| Controller read   | kore-backups         | Object Read only    | the controller's keychain, and the recovery kit     |
-| Stage-ledger copy | kore-stage-ledger    | Object Read & Write | the stage-ledger copy's own change sets it          |
-| Flagger backup    | kore-backups         | none                | none, the Box key writes Flagger backups            |
+The write keys of kore-nonprod and kore-prod are the exception to the 12-month
+TTL. They rotate every 90 days, as [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md) sets.
+
+| Key                               | Bucket            | Permission          | Where it is kept                                |
+| --------------------------------- | ----------------- | ------------------- | ----------------------------------------------- |
+| Box                               | kore-backups      | Object Read & Write | sops, applied through stdin                     |
+| Controller read                   | kore-backups      | Object Read only    | the controller's keychain, and the recovery kit |
+| Stage-ledger copy                 | kore-stage-ledger | Object Read & Write | the stage-ledger copy's own change sets it      |
+| Write, kore-nonprod and kore-prod | kore-backups      | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
+| Flagger backup                    | kore-backups      | none                | none; each environment's backup key writes them |
 
 R2 has no write-only permission. So the box key can also read and list. The
 objects are age-encrypted to public recipients only. A read gives no plaintext.

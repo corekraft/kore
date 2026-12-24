@@ -1,7 +1,7 @@
 ---
 status: proposed
 scope: platform
-summary: On nonprod and prod, a Sealed Secrets controller makes its own key in the cluster and seals two secrets, each derived from a sops document in git.
+summary: On nonprod and prod, a Sealed Secrets controller makes its own key in the cluster. While the backup write key exception holds, it seals only the DNS-01 token, derived from a sops document in git.
 date: 2026-12-12
 last-verified: 2026-12-12
 ---
