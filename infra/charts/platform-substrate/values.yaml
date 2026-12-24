@@ -5,7 +5,20 @@ caller:
 setup:
   namespace: agent-runtime-substrate-setup
   app: substrate-setup
+  image: ""
+  mirror: ""
+sandbox:
+  image: ""
+  mirror: ""
 images:
+  substrate-setup:
+    repository: gcr.io/distroless/nodejs26-debian13
+    tag: nonroot
+    digest: sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531
+  ateworker-gvisor:
+    repository: ghcr.io/agent-substrate/substrate/ateworker-gvisor
+    tag: v1.1.0
+    digest: sha256:f2743fde2cf0a479ea4e0e058c62e4a3ca6ac09b3054384c1b3ce34aced9f6ca
   ateapi:
     repository: ghcr.io/agent-substrate/substrate/ateapi
     tag: v1.1.0
