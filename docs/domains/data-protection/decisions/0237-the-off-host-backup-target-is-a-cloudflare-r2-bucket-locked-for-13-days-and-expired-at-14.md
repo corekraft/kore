@@ -144,3 +144,9 @@ path and an own bucket always go together.
   applies the Secret of the entry from stdin.
 
 No environment declares an entry yet, and `database-backups` is off.
+
+## Refinement, 2026-12-24: Flagger has no own backup bucket
+
+On 2026-12-24 the owner answered that Flagger backups go into `kore-backups`, at the usual path. Flagger gets no own bucket, no own path and no own key. This replaces the Flagger part of the refinement of 2026-12-23. That part named the bucket `kore-flagger-backups`, its own key and the service path of the Flagger database.
+
+A later change takes the bucket `kore-flagger-backups` out of the OpenTofu code. This refinement does not make that change.

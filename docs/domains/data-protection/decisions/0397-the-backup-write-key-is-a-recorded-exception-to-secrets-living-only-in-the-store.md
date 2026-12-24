@@ -29,12 +29,13 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 - The same Secret also holds the address of the backup target. This record does not write that address.
 - A person applies each Secret from standard input. No key enters git. No file holds a key.
 - A person makes a new key every 90 days. A person also makes a new key at once after a suspected exposure.
+- After the new key works, a person revokes the old key. After a suspected exposure, a person revokes the old key at once.
 
 ### Uses
 
 - The database backup job uses its key.
 - The daily snapshot of the secrets store on prod uses its key, from its first run. The snapshot job reads this one Secret and makes no copy of it.
-- No database gets its own bucket, path or key. Backups of Flagger go into `kore-backups` at the usual path.
+- No database gets its own bucket, path or key. Backups of Flagger go into `kore-backups` at the usual path. This replaces the Flagger part of the refinement of 2026-12-23. That refinement is in [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-23-flagger-has-its-own-backup-bucket). Its refinement of 2026-12-24 states the change.
 - This record covers no read key. A restore reads its read key from standard input, as [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935) sets.
 
 ### Limits
@@ -84,9 +85,11 @@ The exception ends at the first of these events:
 - the secrets store delivers the key;
 - 2027-03-31.
 
+When it ends, a person revokes each key and deletes each `backup-write` Secret.
+
 ## Consequences
 
 - The principle and [AGENTS.md](../../../../AGENTS.md) name this record as an exception.
 - This record turns on no flag, makes no key and changes no cluster.
-- A person who reads a write key can write to `kore-backups` until a person replaces that key. That person can also read the address of the backup target.
+- A person who reads a write key can write to `kore-backups` until a person revokes that key. That person can also read the address of the backup target.
 - Git does not show every subject that holds a binding in a cluster. The list above shows only what the sources show.
