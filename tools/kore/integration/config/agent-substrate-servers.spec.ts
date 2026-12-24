@@ -124,7 +124,7 @@ test("counts the component ready only when each server that it renders is availa
   const servers = (await rendered())
     .filter((m) => ["Deployment", "DaemonSet"].includes(m.kind))
     .map((m) => `${m.kind.toLowerCase()}/${m.metadata.name}`);
-  expect(servers).toHaveLength(3);
+  expect(servers).toHaveLength(4);
   expect(component.readiness).toEqual(expect.arrayContaining(servers));
   expect(component.dependencies).toContain("kore-agent-substrate-signer");
 });
@@ -252,7 +252,7 @@ test("renders each service account, service and disruption budget of the servers
   ]);
   expect(expected.length).toBeGreaterThan(0);
   const installed = (await rendered()).filter(
-    (m) => ![store, "postgres"].includes(m.metadata.name),
+    (m) => ![store, "atenet-router", "postgres"].includes(m.metadata.name),
   );
   expect(workloadless(installed)).toEqual(expected);
 });

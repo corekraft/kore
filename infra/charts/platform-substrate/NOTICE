@@ -4,9 +4,9 @@ checksum of each file. upstream/LICENSE is the licence of these files.
 Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
 
 The chart renders the upstream bindings, the ClusterRole ate-api-server, each Role and the
-admission policy as upstream wrote them. It takes four workloads from these files: ate-api-server
-and ate-controller, with the changes of item 7, postgres, with the changes of item 11, and atelet,
-with the changes of items 7 and 13.
+admission policy as upstream wrote them. It takes five workloads from these files: ate-api-server
+and ate-controller, with the changes of item 7, postgres, with the changes of item 11, atelet,
+with the changes of items 7 and 13, and atenet-router, with the changes of item 15.
 
 Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
 The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
@@ -102,6 +102,11 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    docs/domains/agent-runtime/decisions/0377-agent-runtime-gives-its-agent-sandboxes-one-worker-and-one-actor-template-that-git-renders.md.
    Before the flag is on in nonprod, a readiness check must cover the
    pool.
+15. templates/router.yaml renders atenet-router. It changes these fields of the Deployment: the
+   replica count, each image to a pinned one, each memory request and limit, and a CPU request and
+   limit for each container, all from values.yaml. It adds the one caller that the router admits: the ServiceAccount of agent-runtime,
+   in the namespace caller.namespace. Upstream leaves this list to its setup program, and a router
+   with no list serves no call. The flag `agent-substrate` keeps the router off.
 
 While an agent sandbox with a sign-in or work runs, change no worker pool, worker image or actor
 template. A change ends the sandbox. Its holder must sign in again, and the work can be lost. The
