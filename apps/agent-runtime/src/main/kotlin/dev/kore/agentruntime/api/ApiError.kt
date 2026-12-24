@@ -6,6 +6,7 @@ import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.SandboxExpired
+import dev.kore.agentruntime.sandbox.SandboxMarked
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxWaiting
 import dev.kore.agentruntime.sandbox.WorkerNotRevoked
@@ -103,6 +104,10 @@ class ApiErrors {
     @ExceptionHandler
     fun notTheHolder(error: NotTheHolder): ResponseEntity<ApiError> =
         refuse(HttpStatus.FORBIDDEN, "NOT_THE_HOLDER", error, emptyMap())
+
+    @ExceptionHandler
+    fun sandboxMarked(error: SandboxMarked): ResponseEntity<ApiError> =
+        refuse(HttpStatus.FORBIDDEN, "SANDBOX_MARKED", error, mapOf("id" to error.id))
 
     @ExceptionHandler
     fun notHeld(error: SandboxNotHeld): ResponseEntity<ApiError> =

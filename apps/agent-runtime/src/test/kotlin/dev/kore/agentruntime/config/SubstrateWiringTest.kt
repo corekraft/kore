@@ -7,7 +7,9 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -16,9 +18,12 @@ import java.nio.file.Path
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.boot.context.properties.bind.Binder
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
+import org.springframework.core.env.SystemEnvironmentPropertySource
 
 class SubstrateOn {
     @Bean
@@ -35,6 +40,18 @@ class SandboxApiOnAlone {
 class SubstrateWiringTest {
     @TempDir
     lateinit var directory: Path
+
+    @Test
+    fun `the variable that the chart sets is the time limit of the install step`() {
+        val variables = mapOf<String, Any>("AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS" to "200")
+        val environment = SystemEnvironmentPropertySource("systemEnvironment", variables)
+
+        val bound = Binder(ConfigurationPropertySources.from(environment).filterNotNull())
+            .bind("agent-runtime.substrate", AgentRuntimeSettings.Substrate::class.java)
+            .get()
+
+        assertEquals(200L, bound.installTimeoutSeconds)
+    }
 
     private fun started(vararg sources: Class<*>, settings: List<String> = emptyList()): ConfigurableApplicationContext =
         SpringApplicationBuilder(Application::class.java, TestArchiveConfig::class.java, *sources)
