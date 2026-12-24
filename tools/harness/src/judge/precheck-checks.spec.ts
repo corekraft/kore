@@ -81,6 +81,7 @@ describe("gatheredOf gives a light pull request its light review of principles-r
       PR,
       ["reviewer-bot"],
       CARRY_ON,
+      undefined,
     );
     expect(withLightReview).toHaveBeenCalledExactlyOnceWith(
       NO_REVIEW_COMMENT,

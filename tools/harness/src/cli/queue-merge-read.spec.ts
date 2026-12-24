@@ -47,6 +47,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
     .JudgeError,
   CI_JOB: "check",
   SCAN_JOB: "scan",
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
   job: vi.fn(),
   releaseProofOn: vi.fn(),
   readPr: vi.fn(),

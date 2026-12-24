@@ -40,6 +40,7 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
   const diff = await readDiff(context, root, repo, pr, view);
   const carry = await carryOf(context.deps, root, view);
   const integrationOn = await integrationGateOn(context.deps.fs, root);
+  const trust = await trustOf(context.deps.fs, root);
   const gathered = await gatherChecks(
     context.deps.runner,
     root,
@@ -49,6 +50,7 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
       carry,
       mergedResult: true,
       ...(integrationOn ? { integration: true } : {}),
+      ...(trust === undefined ? {} : { trust }),
     },
     view,
     reviewers,
@@ -69,10 +71,9 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
           view,
           reviewers,
           carry,
+          trust,
         )
       : [view.headSha];
-  const trust =
-    light.light === true ? await trustOf(context.deps.fs, root) : undefined;
   const base = withLightReview(
     gathered,
     view,

@@ -106,36 +106,31 @@ const NO_FULL_FACTS: FullFacts = {
   fullRunInFlight: false,
 };
 
-type Checks = AppChecks["checks"];
-
 async function checksOf(
   { context, root, mode }: ReadScope,
   target: GatherTarget,
   view: PrView,
   reviewers: string[],
-): Promise<Checks> {
+): Promise<AppChecks["checks"]> {
   const { runner } = context.deps;
   if (mode.app) {
-    const app = await gatherAppChecks(runner, root, target, view, reviewers);
-    return app.checks;
+    return (await gatherAppChecks(runner, root, target, view, reviewers))
+      .checks;
   }
-  const gathered = await gatherChecks(runner, root, target, view, reviewers);
-  const light = await isLightPullRequest(
-    context,
-    root,
-    target.repo,
-    target.pr,
-    view,
-  );
+  const trust = await trustOf(context.deps.fs, root);
+  const scoped = trust === undefined ? target : { ...target, trust };
+  const gathered = await gatherChecks(runner, root, scoped, view, reviewers);
+  const { repo, pr } = target;
+  const light = await isLightPullRequest(context, root, repo, pr, view);
   const heads = light
     ? await lightHeadsOf(
         { runner, root, repo: target.repo },
         view,
         reviewers,
         target.carry,
+        trust,
       )
     : [view.headSha];
-  const trust = light ? await trustOf(context.deps.fs, root) : undefined;
   return withLightReview(gathered, view, light, heads, trust);
 }
 

@@ -1,12 +1,15 @@
+import type { AuthorTrust } from "../marker-author/index.js";
 import type { Runner } from "../runtime/index.js";
 import { withoutSender } from "../sender/index.js";
 import { isListedReviewer } from "./reviewers.js";
 import { NAMED_HEAD, TRAILING_HEAD, VERDICT_LINE } from "./review-verdict.js";
+import { trustedPrComments } from "./trusted-comments.js";
 import { verdictHeads } from "./verdict-carry.js";
 
 export interface ReviewComment {
   body: string;
   author: string;
+  type?: string | undefined;
   createdAt: string;
 }
 
@@ -50,8 +53,9 @@ export function current(view: ReviewView, comment: ReviewComment): boolean {
 export function earlierHeadsOf(
   view: ReviewView,
   reviewers: readonly string[],
+  trust?: AuthorTrust,
 ): string[] {
-  const named = view.comments
+  const named = trustedPrComments(view.comments, trust)
     .filter((comment) => isListedReviewer(comment, reviewers))
     .map((comment) => withoutSender(comment.body))
     .filter((body) => VERDICT_LINE.test(body))
@@ -93,8 +97,9 @@ export function reviewCheck(
   view: ReviewView,
   reviewers: readonly string[],
   heads: readonly string[] = [view.headSha],
+  trust?: AuthorTrust,
 ): ReviewVerdict {
-  const reviews = view.comments
+  const reviews = trustedPrComments(view.comments, trust)
     .map((c) => ({ ...c, body: withoutSender(c.body) }))
     .filter((c) => VERDICT_LINE.test(c.body));
   if (reviews.length === 0) {
@@ -127,12 +132,13 @@ export async function principlesCheck(
   view: ReviewView,
   reviewers: readonly string[],
   carry?: CarryOption,
+  trust?: AuthorTrust,
 ): Promise<ReviewVerdict> {
   const heads = await carriedHeads(
     scope,
     view.headSha,
-    earlierHeadsOf(view, reviewers),
+    earlierHeadsOf(view, reviewers, trust),
     carry,
   );
-  return reviewCheck(view, reviewers, heads);
+  return reviewCheck(view, reviewers, heads, trust);
 }

@@ -114,9 +114,11 @@ describe("lightHeadsOf gives the heads the verdict carry counts for the pull req
       HEAD,
       OTHER_HEAD,
     ]);
-    expect(earlierHeadsOf).toHaveBeenCalledExactlyOnceWith(pr, [
-      "reviewer-bot",
-    ]);
+    expect(earlierHeadsOf).toHaveBeenCalledExactlyOnceWith(
+      pr,
+      ["reviewer-bot"],
+      undefined,
+    );
     expect(carriedHeads).toHaveBeenCalledExactlyOnceWith(
       scope,
       HEAD,

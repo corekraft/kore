@@ -41,6 +41,7 @@ vi.mock("../queue/index.js", () => ({
   verdictCarryOn: vi.fn(),
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   CI_JOB: "check",

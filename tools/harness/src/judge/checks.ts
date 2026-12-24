@@ -1,3 +1,4 @@
+import type { AuthorTrust } from "../marker-author/index.js";
 import type { Runner } from "../runtime/index.js";
 import { principlesCheck, type CarryOption } from "./checks-review.js";
 import { INTEGRATION_JOB, withIntegration } from "./integration-check.js";
@@ -88,6 +89,7 @@ export type GatherTarget = {
   carry?: CarryOption;
   integration?: boolean;
   mergedResult?: boolean;
+  trust?: AuthorTrust;
 };
 
 export const CI_JOB = "check";
@@ -182,6 +184,7 @@ export async function gatherChecks(
       view,
       reviewers,
       target.carry,
+      target.trust,
     ),
     ...(target.mergedResult === true
       ? {

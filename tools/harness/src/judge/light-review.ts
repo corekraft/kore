@@ -38,11 +38,12 @@ export function lightHeadsOf(
   view: PrView,
   reviewers: readonly string[],
   carry: CarryOption | undefined,
+  trust?: AuthorTrust,
 ): Promise<string[]> {
   return carriedHeads(
     scope,
     view.headSha,
-    earlierHeadsOf(view, reviewers),
+    earlierHeadsOf(view, reviewers, trust),
     carry,
   );
 }
