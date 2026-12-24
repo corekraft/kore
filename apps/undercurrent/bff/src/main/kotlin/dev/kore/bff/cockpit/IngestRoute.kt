@@ -49,13 +49,16 @@ class IngestRoute(
         runAddresses: Boolean = false,
     ): IngestResult {
         val errors = SchemaCheck.check(json, runAddresses)
-        val secrets = findSecrets(json).ifEmpty { textCheck.refusals("snapshot", json) }
+        val secrets = if (errors.isEmpty()) secretsOf(json) else emptyList()
         return when {
             errors.isNotEmpty() -> IngestResult.Invalid(errors)
             secrets.isNotEmpty() -> IngestResult.Redacted(secrets)
             else -> handOn(json)
         }
     }
+
+    private fun secretsOf(json: JsonNode): List<String> =
+        findSecrets(json).ifEmpty { textCheck.refusals("snapshot", json) }
 
     private fun handOn(json: JsonNode): IngestResult =
         when (val result = appender.append(SnapshotPost(json))) {

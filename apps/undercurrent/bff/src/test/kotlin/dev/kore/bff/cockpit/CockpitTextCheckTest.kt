@@ -62,8 +62,18 @@ class CockpitTextCheckTest :
                 check.refusals("lane agent-runtime", record).shouldBeEmpty()
 
                 val lead = "Stricter text check, report only: lane agent-runtime, field"
+                lines shouldContainExactly listOf("$lead now, count 1.", "$lead pulls, count 2.")
+            }
+
+            it("names the top-level field only, and never a key below it") {
+                val lines = mutableListOf<String>()
+                val check = CockpitTextCheck({ emptySet() }) { lines += it }
+                val record = post("""{"services":[{"name":{"chosen-by-poster":"/invented"}}]}""")
+
+                check.refusals("snapshot", record).shouldBeEmpty()
+
                 lines shouldContainExactly
-                    listOf("$lead now, count 1.", "$lead pulls.title, count 2.")
+                    listOf("Stricter text check, report only: snapshot, field services, count 1.")
             }
 
             it("reports nothing when each text passes") {

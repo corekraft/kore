@@ -28,8 +28,5 @@ class CockpitTextCheck(
         return emptyList()
     }
 
-    private fun fieldOf(pointer: String): String {
-        val names = pointer.split('/').filter { it.isNotEmpty() && it.toIntOrNull() == null }
-        return listOf(names.first(), names.last()).distinct().joinToString(".")
-    }
+    private fun fieldOf(pointer: String): String = pointer.substringAfter('/').substringBefore('/')
 }
