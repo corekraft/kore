@@ -17,6 +17,8 @@ Refines: [Image scanning uses Syft and Grype, audit first](0258-image-scanning-u
 
 [Report vulnerabilities in the locked images on a schedule, in audit mode](https://github.com/corekraft/kore/issues/1154) adds a scheduled report of those findings. The ticket is open. No workflow runs that report yet, and the report blocks nothing.
 
+The release job runs no vulnerability scan yet, and it records no database. This record states what the job must do. [Scan each Kore-built image in the release job and report the findings in audit mode](https://github.com/corekraft/kore/issues/9048) adds the scan, its report and the database record.
+
 ## Decision
 
 The points below describe the block. The block starts only at the switch from audit to enforce. Before the switch, the release job refuses no release.
