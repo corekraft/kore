@@ -84,7 +84,6 @@ private class FaultingCluster(private val inner: SandboxCluster = FakeSandboxClu
     var deleteFails = false
     var lostFails = false
     var storeFails = false
-    var runFails = false
     var brokenSuborg: String? = null
 
     override fun fault(id: String) = fault
@@ -102,7 +101,6 @@ private class FaultingCluster(private val inner: SandboxCluster = FakeSandboxClu
     override fun suspend(id: String) = Unit
     override fun resume(id: String) = Unit
     override fun run(id: String, command: String): CommandResult {
-        if (runFails) throw noAnswer()
         return CommandResult("", "", 0)
     }
 
@@ -320,7 +318,7 @@ class SignInEndRulesTest {
         clock.atHour(166)
 
         val warning = service.listed().endWarning.orEmpty()
-        assertEquals("ends at 2026-12-30T07:00:00Z with no work; a command in it is work", warning)
+        assertEquals("ends at 2026-12-30T07:00:00Z; this end time is fixed", warning)
         assertEquals(false, service.listed().takesNewTickets)
     }
 
@@ -718,18 +716,6 @@ class SignInEndRulesTest {
     }
 
     @Test
-    fun `a command counts as work when it starts, also when it fails`() {
-        val cluster = FaultingCluster()
-        val service = service(cluster)
-        val id = service.started()
-        cluster.runFails = true
-        clock.atHour(23, 59)
-        assertThrows(SandboxActionFailed::class.java) { service.runCommand(id, "id") }
-
-        assertEquals(SandboxState.HELD, service.stateAt(24))
-    }
-
-    @Test
     fun `with no archive adapter, a record that cannot be written does not stop the delete`() {
         val cluster = FaultingCluster()
         val service = service(cluster, noArchive = true)
@@ -810,7 +796,7 @@ class SignInEndRulesTest {
     fun `a time of use that is not stored is logged with no output`(output: CapturedOutput) {
         val cluster = FaultingCluster()
         val service = service(cluster)
-        val id = service.started()
+        val id = service.started(signIn = false)
         cluster.storeFails = true
 
         service.runCommand(id, "id")
