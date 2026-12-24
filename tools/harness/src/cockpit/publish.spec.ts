@@ -117,7 +117,7 @@ describe("dryRunOf turns each refusal of the builder into the lines the user rea
     expect(await dryRunOf(demoFileSystem(), "/repo", NOW)).toEqual({
       ok: false,
       stderr: [
-        "refused: $.plans[0].steps[0].title holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n",
+        "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. No snapshot is printed; reword that text in the plan, then run the command again.\n",
       ],
     });
   });

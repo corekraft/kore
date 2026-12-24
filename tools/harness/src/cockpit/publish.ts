@@ -18,9 +18,9 @@ export type Outcome =
   | { ok: false; stderr: string[] };
 
 const PRINTED_NOTICE =
-  "No snapshot is printed; remove it from the plan and run the command again.";
+  "No snapshot is printed; reword that text in the plan, then run the command again.";
 const POSTED_NOTICE =
-  "Nothing is posted; remove it from the plan and run the command again.";
+  "Nothing is posted; reword that text in the plan, then run the command again.";
 
 type SnapshotRead =
   | { ok: true; snapshot: CockpitSnapshot; leftOut: string[] }
@@ -111,7 +111,7 @@ function refusalLines(refusal: SnapshotRefusal, notice: string): string[] {
   }
   return refusal.secretPaths.map(
     (path) =>
-      `refused: ${path} holds a token, a key or a private path. ${notice}\n`,
+      `refused: ${path} holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. ${notice}\n`,
   );
 }
 
