@@ -42,7 +42,7 @@ The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded e
 - The secret does not rotate on its own. How a renewal rotates it is not decided yet. A renewal needs a new decision record that names the rotation.
 - The exception ends at step 6 below, at the latest on 2027-01-31. The Secret is covered by the exception until then. A renewal needs a new decision record, accepted by 2027-01-31.
 - `disabled: true` ends the client, not the Secret. The Secret is deleted by the Mac session, on the own line of owner-main, after the steps below.
-- The removal follows the order that owner-main gave, which replaces the earlier ruling and the advisor's decision on the secret lifecycle where they differ. Its ticket is [chore(identity): remove the agent-runtime-operator client and its Secret from nonprod by 2027-01-31](https://github.com/corekraft/kore/issues/8915).
+- The removal follows the order that owner-main gave, which replaces the earlier ruling and [the advisor's decision on the secret lifecycle](https://github.com/corekraft/kore/issues/8776#issuecomment-8014163533) where they differ. Its ticket is [chore(identity): remove the agent-runtime-operator client and its Secret from nonprod by 2027-01-31](https://github.com/corekraft/kore/issues/8915).
   - Who: identity-lead owns the removal and files its ticket. Only the Mac session runs the steps on kore-nonprod, each after the approval of owner-main.
   - Step 1: apply `agentRuntimeOperatorClient.disabled` set to true on nonprod. Keycloak then shows the client with `enabled` false.
   - Step 2: confirm that Keycloak refuses a token request with the old secret.
