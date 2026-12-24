@@ -72,7 +72,92 @@ jobs:
       - name: Kore and reference app unit tests
         run: mise run test-kore
 
+  unit-harness-shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [1, 2]
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: ${{ inputs.test_workers || '4' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Merge origin/main into the branch
+        run: |
+          git config user.name full-workflow
+          git config user.email full-workflow@users.noreply.github.com
+          if git merge --no-edit --no-ff origin/main; then
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$conflicts" ]; then
+            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            exit 1
+          fi
+          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          printf '%s\n' "$conflicts" | sed 's/^/  /'
+          echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
+          git merge --abort
+          exit 1
+      - name: Cut the clone back to the depth integration.yml checks out
+        run: |
+          echo "The merge above needed history, and persist-credentials is false, so no later step can fetch it. The steps after this one see the clone that integration.yml checks out: one commit, with no history before it."
+          branch="$(git symbolic-ref --short -q HEAD || true)"
+          if [ -z "$branch" ]; then
+            echo "::error::This run is detached, so it has no branch to cut the clone back to. Dispatch full.yml on a branch, with gh workflow run full.yml --ref <branch>."
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          git clone -q --depth=1 --branch "$branch" "file://$PWD" "$scratch/shallow"
+          url="$(git config --get remote.origin.url)"
+          rm -rf .git
+          mv "$scratch/shallow/.git" .git
+          git remote set-url origin "$url"
+          rm -rf "$scratch"
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Harness unit tests, this shard
+        env:
+          KORE_UNIT_SHARD: ${{ matrix.index }}/2
+        run: |
+          status=0
+          timeout --kill-after=10s 150s npm --prefix tools/harness run test:unit:shard || status=$?
+          if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+            echo "::error::Shard ${KORE_UNIT_SHARD} of the harness unit tests ran over its 150 s limit. Find its slowest specs, then make them faster or split them. Do not raise the limit: the record The package unit-run budget is 2 minutes sets it."
+          fi
+          exit "$status"
+      - name: Budget check of this shard
+        env:
+          KORE_UNIT_REPORT: test-results/unit-${{ matrix.index }}.json
+        run: npm --prefix tools/harness run test:budget
+      - name: Upload the blob and report of this shard
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unit-harness-shard-${{ matrix.index }}
+          if-no-files-found: error
+          path: |
+            tools/harness/test-results/blob/
+            tools/harness/test-results/unit-${{ matrix.index }}.json
+
   unit-harness:
+    needs: [unit-harness-shard]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -128,8 +213,49 @@ jobs:
         run: npm ci --prefix tools/harness
       - name: Build harness bundle
         run: mise run harness-build
-      - name: Harness unit tests
-        run: mise run harness-test
+      - name: Check that both shards passed
+        env:
+          SHARDS: ${{ needs.unit-harness-shard.result }}
+        run: |
+          if [ "$SHARDS" != "success" ]; then
+            echo "::error::The shards of the harness unit tests ended $SHARDS, so the merge cannot pass. Open each unit-harness-shard job for its failing step, fix it, and dispatch the full run again."
+            exit 1
+          fi
+      - name: Download the blobs and reports of the shards
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: unit-harness-shard-*
+          merge-multiple: true
+          path: tools/harness/test-results
+      - name: Check that each shard left its blob and report
+        run: |
+          missing=0
+          for file in blob/unit-1-of-2.json blob/unit-2-of-2.json unit-1.json unit-2.json; do
+            if [ ! -f "tools/harness/test-results/$file" ]; then
+              echo "::error::The shards left no $file, so the merge would hide a shard that did not run. Open the unit-harness-shard job that writes it, and dispatch the full run again."
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Merge the shards' coverage and check the thresholds on the whole
+        run: npm --prefix tools/harness run test:unit:merge
+      - name: Check the unit-spec files
+        run: npm --prefix tools/harness run test:specs
+      - name: List the spec files and tests of one run
+        working-directory: tools/harness
+        run: npx vitest list --json > test-results/one-run.json
+      - name: Check that the shards hold the spec files and tests of one run
+        run: |
+          results=tools/harness/test-results
+          specs_one="$(jq '[.[].file] | unique | length' "$results/one-run.json")"
+          tests_one="$(jq 'length' "$results/one-run.json")"
+          specs_shards="$(jq -s '[.[].files[] | select((.tests | length) > 0)] | length' "$results/unit-1.json" "$results/unit-2.json")"
+          tests_shards="$(jq -s '[.[].files[].tests[]] | length' "$results/unit-1.json" "$results/unit-2.json")"
+          echo "$specs_one spec files in one run, $specs_shards in the two shards. $tests_one tests in one run, $tests_shards in the two shards."
+          if [ "$specs_one" != "$specs_shards" ] || [ "$tests_one" != "$tests_shards" ]; then
+            echo "::error::The two shards do not hold the spec files and tests of one run. Compare tools/harness/test-results/one-run.json with unit-1.json and unit-2.json to find the spec that a shard lost or ran twice, then fix the split."
+            exit 1
+          fi
 
   static-checks:
     runs-on: ubuntu-latest

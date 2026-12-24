@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: A package's whole unit run must finish under 120 s instead of 20 s (240 s for tools/harness), a ceiling against regression on the owner's decision of 2026-11-14.
 date: 2026-11-14
-last-verified: 2026-12-16
+last-verified: 2026-12-24
 ---
 
 # ADR 0106: The package unit-run budget is 2 minutes
@@ -19,6 +19,8 @@ Refines: [Unit tests mock everything outside the unit and integration tests gate
 > Refined for tools/harness, 2026-12-16, until the unit run has two shards: the limit is 240 s, not 200 s. The reason: [run 49801337619](https://github.com/corekraft/kore/actions/runs/49801337619) passed all 19692 tests and failed at 203.8 s on a slow runner. The [shard ticket](https://github.com/corekraft/kore/issues/5872) splits the run, and [its follow-up](https://github.com/corekraft/kore/issues/5873) sets the final limit for each shard.
 
 > Refined 2026-12-16 for tools/harness, by [Run the tools/harness unit specs as two shards with a budget report per shard and one merged coverage check](https://github.com/corekraft/kore/issues/5872): when the tools/harness unit run is sharded in CI, the harness budget applies to each shard's own run, not to the sum of the shards. The shard count is two, and the CI workflow sets it. No other package is sharded. The limit is the one the refinement above sets.
+
+> Refined 2026-12-24 for tools/harness, by [Run the tools/harness unit specs as two shards with a budget report per shard and one merged coverage check](https://github.com/corekraft/kore/issues/5872): in CI, the limit for each shard's own run is 150 s, not 200 s or 240 s. The CI workflow enforces it with a timeout around the shard's test run. The local one-command run of the tier keeps its 240 s limit. The 100 ms limit for one test is unchanged.
 
 ## Context
 

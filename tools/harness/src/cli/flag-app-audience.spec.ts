@@ -35,10 +35,12 @@ const ANSWERED = { subject_ref: SUBJECT_REF, change_id: 42 };
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 function answer(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
+  const text = JSON.stringify(body);
+  return {
+    ok: status >= 200 && status < 300,
     status,
-    headers: { "content-type": "application/json" },
-  });
+    text: () => Promise.resolve(text),
+  } as unknown as Response;
 }
 
 function audienceRun(
