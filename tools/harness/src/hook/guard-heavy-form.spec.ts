@@ -10,7 +10,7 @@ import { shellOutsideBodies } from "./guard-heredoc.js";
 import { substituted } from "./guard-role-merge.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import { scriptOf, splitOpenSegments } from "./guard-shell.js";
-import { heavyRunFindings, heavyScanSegments } from "./guard-heavy-form.js";
+import { heavyRunFindings } from "./guard-heavy-form.js";
 import type { GuardContext, Verdict } from "./guard-verdict.js";
 
 vi.mock("../heavy/index.js", () => ({
@@ -90,22 +90,6 @@ function setUp(): Mock<Judge> {
   judge.mockResolvedValue(allow);
   return judge;
 }
-
-describe("heavyScanSegments: every segment inside a group is scoped", () => {
-  it("marks each segment from the open parenthesis to the close parenthesis, and no segment after it", () => {
-    setUp();
-    vi.mocked(splitOpenSegments).mockReturnValue([
-      { words: ["(cd", "tools"], open: [false, false] },
-      { words: ["ls"], open: [false] },
-      { words: ["cd", "x)"], open: [false, false] },
-      { words: ["run"], open: [false] },
-    ]);
-
-    expect(
-      heavyScanSegments("ignored").map((segment) => segment.scoped === true),
-    ).toEqual([true, true, true, false]);
-  });
-});
 
 describe("heavyRunFindings: a heavy run's form and its help", () => {
   let judge: Mock<Judge>;

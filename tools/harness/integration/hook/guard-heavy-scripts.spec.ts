@@ -44,7 +44,7 @@ describe("the guard judges a heavy run in every folder a cd of the command can r
     expect(verdict.action).toBe("block");
   });
 
-  it("refuses a heavy run with the enforced heavy-run-form rule when too many cds leave its folder unknown", async () => {
+  it("refuses a heavy run after cds that are not in the one form, with the heavy-run-form rule", async () => {
     const verdict = await bash(
       `cd a; cd b; cd c; cd d; cd e; cd f; ${outside}`,
     );

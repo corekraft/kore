@@ -10,11 +10,7 @@ import {
 } from "./guard-role-reach.js";
 import { harnessAllowed, writes } from "./guard-role-writes.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
-import {
-  checkDeliveryBash,
-  reachableFolders,
-  runsInline,
-} from "./guard-role-delivery.js";
+import { checkDeliveryBash, runsInline } from "./guard-role-delivery.js";
 import { isAbsolute, relative, resolve } from "node:path";
 import { block } from "./guard-verdict.js";
 import { REPORTING_ROLES } from "./guard-roles.js";
@@ -230,102 +226,5 @@ describe("checkDeliveryBash: a writer's shell and the worktree", () => {
     vi.mocked(splitSegments).mockReturnValue([message]);
 
     expect(bash("writer", "git commit")).toBeNull();
-  });
-});
-
-const cdTo = (
-  dir: string,
-  flags: { andFollows?: boolean; scoped?: boolean } = {},
-) => ({ words: ["cd", dir], open: [false, false], ...flags });
-const cmd = (...parts: string[]) => ({
-  words: parts,
-  open: parts.map(() => false),
-});
-
-describe("reachableFolders: the folders each segment of a command can run in", () => {
-  it("runs a command that && joins to a cd only in the folder the cd leaves", () => {
-    expect(
-      reachableFolders(ROOT, [cdTo("tools", { andFollows: true }), cmd("ls")]),
-    ).toEqual([[`${ROOT}/tools`], [`${ROOT}/tools`]]);
-  });
-
-  it("keeps the start folder for a command that ; or | follows a cd, since the cd may not run", () => {
-    expect(reachableFolders(ROOT, [cdTo("tools"), cmd("ls")])).toEqual([
-      [`${ROOT}/tools`],
-      [ROOT, `${ROOT}/tools`],
-    ]);
-  });
-
-  it("chains each && cd, so a command after two of them runs in the innermost folder", () => {
-    expect(
-      reachableFolders(ROOT, [
-        cdTo("a", { andFollows: true }),
-        cdTo("b", { andFollows: true }),
-        cmd("ls"),
-      ]),
-    ).toEqual([[`${ROOT}/a`], [`${ROOT}/a/b`], [`${ROOT}/a/b`]]);
-  });
-
-  it("moves no folder of the command for a cd inside a script, subshell or substitution", () => {
-    expect(
-      reachableFolders(ROOT, [cdTo("tools", { scoped: true }), cmd("ls")]),
-    ).toEqual([[ROOT, `${ROOT}/tools`], [ROOT]]);
-  });
-
-  it("judges a command after a && chain in the folder of the chain and in the folder before it", () => {
-    expect(
-      reachableFolders(ROOT, [
-        cdTo("a", { andFollows: true }),
-        cmd("run1"),
-        cmd("run2"),
-      ]),
-    ).toEqual([[`${ROOT}/a`], [`${ROOT}/a`], [ROOT, `${ROOT}/a`]]);
-  });
-
-  it("judges a command after a && chain in each folder the chain can stop in", () => {
-    expect(
-      reachableFolders(ROOT, [
-        cdTo("a", { andFollows: true }),
-        cdTo("b"),
-        cmd("ls"),
-      ]),
-    ).toEqual([
-      [`${ROOT}/a`],
-      [`${ROOT}/a/b`],
-      [ROOT, `${ROOT}/a`, `${ROOT}/a/b`],
-    ]);
-  });
-});
-
-describe("reachableFolders: a folder the guard cannot read, or too many folders", () => {
-  it.each([
-    ["a cd with no folder", ["cd"]],
-    ["cd -", ["cd", "-"]],
-    ["a cd with an option before its folder", ["cd", "-P", "tools"]],
-    ["a cd with -- before its folder", ["cd", "--", "tools"]],
-    ["pushd", ["pushd", "tools"]],
-    ["popd", ["popd"]],
-  ])(
-    "refuses a command with %s, whose folder the guard does not read",
-    (_label, parts) => {
-      expect(
-        reachableFolders(ROOT, [cmd(...parts), cmd("ls")]),
-      ).toBeUndefined();
-    },
-  );
-
-  it("refuses a cd whose folder has an expansion, which the guard does not read", () => {
-    expect(
-      reachableFolders(ROOT, [
-        { words: ["cd", "$HOME"], open: [false, true] },
-        cmd("ls"),
-      ]),
-    ).toBeUndefined();
-  });
-
-  it("gives up with no list when the folders grow past the limit", () => {
-    const many = ["a", "b", "c", "d", "e", "f"].map((dir) => cdTo(dir));
-
-    expect(reachableFolders(ROOT, many)).toBeUndefined();
   });
 });

@@ -8,7 +8,7 @@ export interface OpenSegment {
   words: string[];
   open: boolean[];
   andFollows?: boolean;
-  scoped?: boolean;
+  grouped?: boolean;
 }
 
 class Splitter {

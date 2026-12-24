@@ -1,5 +1,5 @@
 import { isAbsolute } from "node:path";
-import { checkDelivery, reachableFolders } from "./guard-role-delivery.js";
+import { checkDelivery, heavyFolders } from "./guard-role-delivery.js";
 import { heavyRunTail, joinWords } from "../heavy/index.js";
 import { heavyScanSegments } from "./guard-heavy-form.js";
 import {
@@ -13,9 +13,9 @@ import { block, type Finding, weigh } from "./guard-verdict.js";
 
 const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
 
-const UNREADABLE_FOLDERS =
-  "The guard cannot tell which folder a heavy run starts in, because a cd, pushd or popd in this command has no folder it can read, or the folders reach too many. " +
-  "Instead, run the heavy run in its own command, after one cd to the folder it needs.";
+const FORM_MESSAGE =
+  "A heavy run reads its folder only in one form: `cd <plain path> && harness harness heavy-run -- <command>`, as the first command of the line, with no other cd, pushd, popd, source, `.` or env -C in the line. " +
+  "Instead, use that form, or run the heavy run in its own command, after one cd to the folder it needs.";
 
 type Place = { root: string; cwd: string };
 
@@ -114,9 +114,13 @@ function heavyFinding(
     return null;
   }
   const start = isAbsolute(place.cwd) ? place.cwd : place.root;
-  const folders = reachableFolders(start, segments);
+  const folders = heavyFolders(
+    start,
+    segments,
+    tails.map((tail) => tail !== undefined),
+  );
   if (folders === undefined) {
-    return block("heavy-run-form", UNREADABLE_FOLDERS);
+    return block("heavy-run-form", FORM_MESSAGE);
   }
   const found = tails.flatMap((tail, at) =>
     tail === undefined

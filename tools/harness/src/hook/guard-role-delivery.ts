@@ -122,76 +122,77 @@ function escapes(
     .find((path) => outside(root, path, dir));
 }
 
-const FOLDER_LIMIT = 32;
+const FOLDER_WORDS = new Set(["cd", "pushd", "popd", "source", "."]);
+const GROUPING = /[(){}!]+/;
 
-function isUnreadFolderChange(segment: OpenSegment): boolean {
-  const { name, args } = commandOf(segment.words);
-  if (name === "pushd" || name === "popd") {
-    return true;
-  }
-  const target = args[0];
-  return (
-    name === "cd" &&
-    (target === undefined ||
-      target.startsWith("-") ||
-      segment.open[segment.words.length - args.length] === true)
+function readsFolder(words: readonly string[]): boolean {
+  const changes = words.some((word) =>
+    word.split(GROUPING).some((piece) => FOLDER_WORDS.has(piece)),
   );
+  const envChdir =
+    words.some((word) => /(^|\/)env$/.test(word)) &&
+    words.some(
+      (word) =>
+        word === "-C" || word === "--chdir" || word.startsWith("--chdir="),
+    );
+  return changes || envChdir;
 }
 
-function changedFolder(segment: OpenSegment): string | undefined {
-  const { name, args } = commandOf(segment.words);
-  return name === "cd" ? args[0] : undefined;
+function commandPart(segment: OpenSegment, heavy: boolean): string[] {
+  const dashes = segment.words.indexOf("--");
+  return heavy && dashes >= 0
+    ? segment.words.slice(0, dashes + 1)
+    : segment.words;
 }
 
-function movedFrom(dirs: Iterable<string>, target: string): Set<string> {
-  return new Set([...dirs].map((dir) => resolve(dir, target)));
-}
-
-function addScopedMove(everywhere: Set<string>, target: string): void {
-  const known = [...everywhere];
-  for (const dir of known) {
-    everywhere.add(resolve(dir, target));
-  }
-}
-
-export function reachableFolders(
-  start: string,
-  segments: readonly OpenSegment[],
-): string[][] | undefined {
-  if (segments.some(isUnreadFolderChange)) {
+function plainFolder(segment: OpenSegment | undefined): string | undefined {
+  if (segment === undefined || segment.grouped === true) {
     return undefined;
   }
-  let here = new Set([start]);
-  let chain = new Set([start]);
-  let joined = false;
-  const everywhere = new Set([start]);
-  const outer: (string[] | undefined)[] = [];
-  for (const segment of segments) {
-    if (!joined) {
-      chain = new Set(here);
-    }
-    const target = changedFolder(segment);
-    if (target !== undefined && segment.scoped === true) {
-      addScopedMove(everywhere, target);
-    } else if (target !== undefined) {
-      here = movedFrom(here, target);
-      for (const dir of here) {
-        chain.add(dir);
-        everywhere.add(dir);
-      }
-    }
-    if (everywhere.size > FOLDER_LIMIT) {
-      return undefined;
-    }
-    outer.push(segment.scoped === true ? undefined : [...here]);
-    joined = segment.andFollows === true;
-    if (!joined) {
-      here = new Set(chain);
-    }
-  }
-  return outer.map((folders) => folders ?? [...everywhere]);
+  const { name, args } = commandOf(segment.words);
+  const path = args[0];
+  return name === "cd" &&
+    args.length === 1 &&
+    path !== undefined &&
+    !path.startsWith("-") &&
+    !segment.open.some((flag) => flag)
+    ? path
+    : undefined;
 }
 
+export function heavyFolders(
+  start: string,
+  segments: readonly OpenSegment[],
+  heavy: readonly boolean[],
+): string[][] | undefined {
+  const reads = segments.map((segment, at) =>
+    readsFolder(commandPart(segment, heavy[at] === true)),
+  );
+  const [first, second] = segments;
+  const path = plainFolder(first);
+  const formed =
+    first?.andFollows === true &&
+    second !== undefined &&
+    heavy[1] === true &&
+    second.grouped !== true &&
+    reads.slice(1).every((read) => !read);
+  if (path === undefined || !formed) {
+    return reads.some((read) => read)
+      ? undefined
+      : segments.map((_, at) => (heavy[at] === true ? [start] : []));
+  }
+  const moved = resolve(start, path);
+  const chainEnd = segments.findIndex(
+    (segment, at) => at > 0 && segment.andFollows !== true,
+  );
+  const end = chainEnd < 0 ? segments.length - 1 : chainEnd;
+  return segments.map((_, at) => {
+    if (heavy[at] !== true) {
+      return [];
+    }
+    return at <= end ? [moved] : [start, moved];
+  });
+}
 function leavesWorktree(
   segments: readonly (readonly string[])[],
   root: string,

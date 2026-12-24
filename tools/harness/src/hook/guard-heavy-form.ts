@@ -41,39 +41,27 @@ function unwrapSubshell(segment: OpenSegment): OpenSegment {
     const text = at === last ? leading.replace(/\)+$/, "") : leading;
     return text === "" ? [] : [{ text, open: open[at] ?? false }];
   });
+  const grouped =
+    (words[0] ?? "").startsWith("(") || (words[last] ?? "").endsWith(")");
   return {
     ...segment,
     words: kept.map((item) => item.text),
     open: kept.map((item) => item.open),
+    ...(grouped ? { grouped: true } : {}),
   };
 }
 
-function leadingParens(words: readonly string[]): number {
-  return (words[0] ?? "").match(/^\(*/)?.[0].length ?? 0;
-}
-
-function trailingParens(words: readonly string[]): number {
-  return (words.at(-1) ?? "").match(/\)*$/)?.[0].length ?? 0;
-}
-
-function textSegments(text: string, scoped: boolean): OpenSegment[] {
-  let depth = 0;
+function textSegments(text: string): OpenSegment[] {
   return splitOpenSegments(text).flatMap((segment) => {
-    const inside = scoped || depth > 0 || leadingParens(segment.words) > 0;
-    depth = Math.max(
-      0,
-      depth + leadingParens(segment.words) - trailingParens(segment.words),
-    );
     const plain = unwrapSubshell(segment);
-    const here = inside ? { ...plain, scoped: true } : plain;
-    return [here, ...scriptSegments(here.words)];
+    return [plain, ...scriptSegments(plain.words)];
   });
 }
 
-function heavySegments(command: string, scoped = false): OpenSegment[] {
+function heavySegments(command: string): OpenSegment[] {
   return [
-    ...textSegments(command, scoped),
-    ...substituted(command).flatMap((text) => textSegments(text, true)),
+    ...textSegments(command),
+    ...substituted(command).flatMap((text) => textSegments(text)),
   ];
 }
 
@@ -83,7 +71,7 @@ export function heavyScanSegments(command: string): OpenSegment[] {
 
 function scriptSegments(words: readonly string[]): OpenSegment[] {
   const script = scriptOf(words);
-  return script === undefined ? [] : heavySegments(script, true);
+  return script === undefined ? [] : heavySegments(script);
 }
 
 export async function heavyRunFindings(
