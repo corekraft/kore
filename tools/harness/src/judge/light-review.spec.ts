@@ -35,7 +35,7 @@ describe("lightReview passes a light pull request unless a failed verdict is on 
     expect(currentOn).not.toHaveBeenCalled();
   });
 
-  it("fails a light pull request whose current head has a failed verdict, from any author", () => {
+  it("fails a light pull request whose current head has a failed verdict, from any author while the filter is off", () => {
     const comments = [review("principles-review: 2 violations", "someone")];
     expect(lightReview(view({ comments }), HEADS, undefined)).toEqual({
       result: "fail",

@@ -21,7 +21,7 @@ import {
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { failed, openJudgeLedger, prNumber, repoOf } from "./judge-shared.js";
-import { appModeOf } from "./judge-target.js";
+import { appModeOf, MARKER_AUTHORS_HELP } from "./judge-target.js";
 import { readTextOption } from "./text-option.js";
 import { carryJson, carryLines, trailFor } from "./judge-verdict.js";
 
@@ -210,7 +210,8 @@ async function runSendBack(context: CommandContext): Promise<number> {
 
 export const sendBackHelp: CommandHelp = {
   purpose:
-    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger, for origin only. It merges and approves nothing. It prints each carry as a carry line, and under --json as carries, with the send-back as one JSON object: pr, sentBack, recorded and carries.",
+    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger, for origin only. It merges and approves nothing. It prints each carry as a carry line, and under --json as carries, with the send-back as one JSON object: pr, sentBack, recorded and carries. " +
+    MARKER_AUTHORS_HELP,
   when: "For the judge, when the precheck fails or the change should not merge, with a reason the writer can act on.",
   whenNot:
     "When the change passes, approve and merge it instead. A pane that is not the judge reports to the judge, which sends the change back.",

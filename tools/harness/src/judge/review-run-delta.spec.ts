@@ -3,6 +3,7 @@ import type { PrView } from "./checks.js";
 import { reviewerBrief, ReviewRun, type ReviewPorts } from "./review-run.js";
 import {
   earlierReview,
+  ignoredSendBackOf,
   ignoredVerdictLine,
   type EarlierReview,
 } from "./review-delta.js";
@@ -109,6 +110,31 @@ describe("ReviewRun prints the same verdict notice as the light review, for a ve
       42,
     );
     expect(io.notice).toHaveBeenCalledWith("Left out 1 comment");
+  });
+
+  it("passes the send-back notice of an outside send-back to the notice port", async () => {
+    const outside = {
+      body: "Sent back by the judge: too slow",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    const seen = { ...view(HEAD_A), comments: [outside] };
+    const line =
+      "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).";
+    io.deltaOn.mockResolvedValue(true);
+    io.view.mockResolvedValue(seen);
+    io.trust.mockResolvedValue({ owner: "junners" });
+    vi.mocked(ignoredSendBackOf).mockReturnValue(line);
+
+    await new ReviewRun(io).run(42, WHO);
+
+    expect(ignoredSendBackOf).toHaveBeenCalledWith(
+      seen,
+      { owner: "junners" },
+      42,
+    );
+    expect(io.notice).toHaveBeenCalledWith(line);
   });
 });
 

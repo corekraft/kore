@@ -1,3 +1,4 @@
+export { MARKER_AUTHORS_HELP } from "./review-gh.js";
 import {
   findingsFrom,
   JudgeError,
@@ -14,7 +15,7 @@ import {
 import { senderFrom } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
 import { targetOf } from "./judge-target.js";
-import { ghReviewIo, type ReviewIo } from "./review-gh.js";
+import { ghReviewIo, MARKER_AUTHORS_HELP, type ReviewIo } from "./review-gh.js";
 import { reviewRunRun } from "./review-run-command.js";
 import { sample } from "./review-sample-command.js";
 
@@ -132,7 +133,8 @@ const postHelp: CommandHelp = {
 
 const runHelp: CommandHelp = {
   purpose:
-    "Run harness review run <pr> [--repo owner/name] [--json] to review and post on a PR, harness review run --branch <ref> [--json] to review a committed branch against main, or harness review run --worktree <path> [--json] to review that worktree's HEAD. All use the same principles-review pane through session spawn. Branch forms print the verdict and findings, post nothing, and record review.run keyed by the full commit in its branch:<sha> label, except a light change under --pattern with the light-path flag on, which starts no pane and records no event. The PR form retries moving heads up to three times. With --repo naming an app repository (any repository other than the kore origin), the PR form reads that repository's diff and AGENTS.md at the head, posts the verdict there, starts a full review, and records no review.run event. With the review-delta flag on in the local overlay, the PR form briefs a re-review with the last principles-review verdict on an earlier head (its findings and the judge's newest send-back reason) and only the change since that head, read as `git diff <earlier> <head>` limited to the PR's own files so main's merged commits stay out: the Reviewer says whether each earlier finding is fixed or still present and reports new violations only on changed lines. The verdict format is unchanged. With the flag off, or with no earlier verdict, the brief is a full review.",
+    "Run harness review run <pr> [--repo owner/name] [--json] to review and post on a PR, harness review run --branch <ref> [--json] to review a committed branch against main, or harness review run --worktree <path> [--json] to review that worktree's HEAD. All use the same principles-review pane through session spawn. Branch forms print the verdict and findings, post nothing, and record review.run keyed by the full commit in its branch:<sha> label, except a light change under --pattern with the light-path flag on, which starts no pane and records no event. The PR form retries moving heads up to three times. With --repo naming an app repository (any repository other than the kore origin), the PR form reads that repository's diff and AGENTS.md at the head, posts the verdict there, starts a full review, and records no review.run event. With the review-delta flag on in the local overlay, the PR form briefs a re-review with the last principles-review verdict on an earlier head (its findings and the judge's newest send-back reason) and only the change since that head, read as `git diff <earlier> <head>` limited to the PR's own files so main's merged commits stay out: the Reviewer says whether each earlier finding is fixed or still present and reports new violations only on changed lines. The verdict format is unchanged. With the flag off, or with no earlier verdict, the brief is a full review. " +
+    MARKER_AUTHORS_HELP,
   when: "Before a writer opens a PR, use --branch HEAD, fix findings and rerun up to MAX_REVIEW_RUNS (3). For an open PR with no principles-review verdict, the orchestrator runs the PR form. The judge pane may not run this command.",
   whenNot:
     "When a Reviewer has already reported and you hold its findings, use review post, which posts them without spawning a pane.",
