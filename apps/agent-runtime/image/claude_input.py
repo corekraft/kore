@@ -69,6 +69,8 @@ def terminal(run):
 
 def refuse_unless_waiting(found, run):
     status = found.get("status") or {}
+    if (status.get("app"), status.get("state")) == ("claude-code", "working"):
+        raise NotWaiting("Claude Code is working in terminal main. Wait until its turn ends, then call again.")
     if status.get("app") != "claude-code" or status.get("state") not in AT_INPUT:
         raise NotWaiting(
             "No Claude Code waits for input in terminal main. The owner signs in to Claude Code there, answers "
