@@ -156,8 +156,8 @@ class ImageProgramTest {
         assertTrue("no licence file in the image: example.org/bare, example.org/outer. " in output, output)
         assertTrue("infra/charts/platform-substrate/upstream.json" in output, output)
         assertTrue(
-            "add a pinned licence file for the named module to the licence directory, " +
-                "with source and SHA-256, as for Go" in output,
+            "add a pinned licence file for the named module to the licence directory at " +
+                "_LICENSES/<module path>/LICENSE, with source and SHA-256, as for Go" in output,
             output,
         )
     }
