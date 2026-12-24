@@ -8,6 +8,16 @@ vi.mock("./expand-step.js");
 const OWNER = "junners";
 const HEAD_COMMITTED = "2026-11-14T16:00:00Z";
 const DECLARED = { idea: "502", expandStep: 547 };
+const REPO = "junners/corekraft";
+const READ = {
+  pr: 584,
+  expandPr: 547,
+  idea: "502",
+  headCommittedAt: HEAD_COMMITTED,
+  reviewers: [OWNER],
+  repo: REPO,
+  trust: undefined,
+};
 
 describe("gatherExpandStep hands a contract's declared expand step to the reader", () => {
   it("reads the declared expand PR and idea, with the head commit time and reviewers, through the caller's gh api", async () => {
@@ -18,15 +28,11 @@ describe("gatherExpandStep hands a contract's declared expand step to the reader
       pr: 584,
       view: { headCommittedAt: HEAD_COMMITTED },
       reviewers: [OWNER],
+      repo: REPO,
+      trust: undefined,
       declared: DECLARED,
     });
-    expect(readExpandStep).toHaveBeenCalledExactlyOnceWith(api, {
-      pr: 584,
-      expandPr: 547,
-      idea: "502",
-      headCommittedAt: HEAD_COMMITTED,
-      reviewers: [OWNER],
-    });
+    expect(readExpandStep).toHaveBeenCalledExactlyOnceWith(api, READ);
   });
 
   it("returns the reader's check as it is, with its detail", async () => {
@@ -40,6 +46,8 @@ describe("gatherExpandStep hands a contract's declared expand step to the reader
         pr: 584,
         view: { headCommittedAt: HEAD_COMMITTED },
         reviewers: [OWNER],
+        repo: REPO,
+        trust: undefined,
         declared: DECLARED,
       }),
     ).resolves.toEqual({ result: "missing", detail: "no proof" });
@@ -52,6 +60,8 @@ describe("gatherExpandStep hands a contract's declared expand step to the reader
       pr: 584,
       view: { headCommittedAt: undefined },
       reviewers: [OWNER],
+      repo: REPO,
+      trust: undefined,
       declared: DECLARED,
     });
     expect(readExpandStep).toHaveBeenCalledExactlyOnceWith(
@@ -68,6 +78,8 @@ describe("gatherExpandStep hands a contract's declared expand step to the reader
       pr: 584,
       view: { headCommittedAt: HEAD_COMMITTED },
       reviewers: [OWNER],
+      repo: REPO,
+      trust: undefined,
       declared: DECLARED,
     });
     expect(api).not.toHaveBeenCalled();

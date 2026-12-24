@@ -37,6 +37,7 @@ import { gatheredOf, type Gathered } from "./precheck-checks.js";
 import { retirementOf, withRetirement } from "./retire-gather.js";
 import type { RetireRead } from "./retire-gather.js";
 import { apiFor, gh, readPr } from "./pr-read.js";
+import { trustOf } from "./trusted-comments.js";
 import { assess } from "./verdict.js";
 import { withToolingOnly } from "./tooling-only.js";
 
@@ -103,7 +104,7 @@ const claimsOf = (read: {
     files: read.files,
   });
 
-const readExpandStep = (read: {
+const readExpandStep = async (read: {
   context: CommandContext;
   root: string;
   repo: string;
@@ -118,8 +119,10 @@ const readExpandStep = (read: {
         api: (ghArgs) =>
           gh(read.context, read.root, read.repo, ghArgs, read.pr),
         pr: read.pr,
+        repo: read.repo,
         view: read.view,
         reviewers: read.reviewers,
+        trust: await trustOf(read.context.deps.fs, read.root),
         declared: {
           idea: read.declaration.idea,
           expandStep: read.declaration.expandStep,

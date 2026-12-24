@@ -20,6 +20,8 @@ const STEP = {
   idea: "502",
   headCommittedAt: HEAD_COMMITTED,
   reviewers: [OWNER],
+  repo: "junners/corekraft",
+  trust: undefined,
 };
 const COMMENTS = [
   { author: OWNER, body: "Expand proof: #547 ok", createdAt: "t1" },

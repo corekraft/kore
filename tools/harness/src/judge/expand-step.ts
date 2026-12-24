@@ -7,14 +7,48 @@ import {
 import type { Api } from "./manifest-source.js";
 import { parseExpandPr } from "./parse-expand-pr.js";
 import { parseIssueComments } from "./parse-issue-comments.js";
+import { parsePrComments } from "./pr-comments.js";
+import { type JudgeTrust, trustedPrComments } from "./trusted-comments.js";
 
 const ISSUE = /^#?(\d+)$/;
 
+export interface ExpandRead extends Omit<ExpandFacts, "mergedAt" | "comments"> {
+  repo: string;
+  trust: JudgeTrust;
+}
+
+async function commentsOf(
+  api: Api,
+  read: ExpandRead,
+  issue: string,
+): Promise<ExpandComment[] | undefined> {
+  if (read.trust === undefined) {
+    return parseIssueComments(
+      await api(["issue", "view", issue, "--json", "comments"]),
+    );
+  }
+  const rows = parsePrComments(
+    await api([
+      "api",
+      `repos/${read.repo}/issues/${issue}/comments`,
+      "--paginate",
+      "--slurp",
+    ]),
+  );
+  return rows === undefined
+    ? undefined
+    : trustedPrComments(rows, read.trust).map((c) => ({
+        body: c.body,
+        author: c.author ?? "",
+        createdAt: c.createdAt,
+      }));
+}
+
 export async function readExpandStep(
   api: Api,
-  facts: Omit<ExpandFacts, "mergedAt" | "comments">,
+  read: ExpandRead,
 ): Promise<ExpandCheck> {
-  const { pr, expandPr, idea, headCommittedAt, reviewers } = facts;
+  const { pr, expandPr, idea, headCommittedAt, reviewers } = read;
   const merged = parseExpandPr(
     await api(["pr", "view", String(expandPr), "--json", "mergedAt"]),
   );
@@ -27,9 +61,7 @@ export async function readExpandStep(
   const issue = ISSUE.exec(idea ?? "")?.[1];
   let comments: ExpandComment[] = [];
   if (issue !== undefined) {
-    const parsed = parseIssueComments(
-      await api(["issue", "view", issue, "--json", "comments"]),
-    );
+    const parsed = await commentsOf(api, read, issue);
     if (parsed === undefined) {
       return {
         result: "missing",
