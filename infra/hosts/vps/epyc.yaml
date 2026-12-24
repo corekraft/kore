@@ -46,6 +46,10 @@
     k3s_bind_address: "{{ ansible_host }}"
     k3s_registry_trust: false
     k3s_upgrade_window: false
+    k3s_maintenance_window:
+      weekday: sunday
+      hour_utc: 3
+      confirmed: true
     k3s_kubelet_reserves: false
   roles:
     - base
@@ -69,9 +73,6 @@
     - hc
     - agents
     - agents-housekeeping
-    - role: agent-sandbox-node
-      vars:
-        agent_sandbox_node_join: false
     - role: epyc-guest-keys
       vars:
         epyc_guest_keys_users: [debian, agent]
