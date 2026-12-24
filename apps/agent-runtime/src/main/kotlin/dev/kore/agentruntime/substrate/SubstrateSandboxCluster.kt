@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.sandbox.ActorFault
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
@@ -16,7 +17,9 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Files
 import java.time.Instant
+import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -30,7 +33,16 @@ fun interface AteCommand {
 fun interface ActorChannel {
     fun run(actor: String, command: String): CommandResult
 
-    fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+    fun install(actor: String, command: String): CommandResult = run(actor, command)
+
+    fun terminal(
+        actor: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean = false,
+    ): SandboxTerminal =
         throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
@@ -39,15 +51,29 @@ class SubstrateFailed(
     retry: Boolean = true,
     leftBehind: String? = null,
     mayHaveRun: Boolean = false,
-) : SandboxActionFailed(message, retry, leftBehind, mayHaveRun)
+    withoutOutput: String = message,
+) : SandboxActionFailed(message, retry, leftBehind, mayHaveRun, withoutOutput)
 
 private const val DETAIL_LIMIT = 300
+private const val INSTALL = "/usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
+private const val INSTALL_DETAIL_LIMIT = 600
+private const val INSTALLER_REFUSES_FOR_NOW = 1
+private const val NO_INSTALLER_FILE = 2
+private const val INSTALLER_REFUSES_FOR_GOOD = 3
+private const val NOT_RUNNABLE = 126
+private const val NO_PYTHON = 127
+private val IMAGE_EXITS = listOf(NO_INSTALLER_FILE, NOT_RUNNABLE, NO_PYTHON)
+private val LASTING_INSTALL_EXITS = IMAGE_EXITS + INSTALLER_REFUSES_FOR_GOOD
+private val SIGNAL_EXITS = 129..192
+private const val NOT_INSTALLED = "Claude Code is not installed in the new agent sandbox, so the start fails."
 private const val NO_ROUTE =
     "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime"
 private const val NOT_FOUND = "code = NotFound"
 private const val ALREADY_EXISTS = "code = AlreadyExists"
 private const val DEFAULT_SIZE_NAME = "standard"
 private const val CRASHED = "ACTOR_STATE_CRASHED"
+private const val SUSPENDING = "ACTOR_STATE_SUSPENDING"
+private const val SUSPENDED = "ACTOR_STATE_SUSPENDED"
 private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgument", "FailedPrecondition", "NotFound")
 
 class SubstrateSandboxCluster(
@@ -56,6 +82,8 @@ class SubstrateSandboxCluster(
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
 ) : SandboxCluster, SandboxActions {
+    private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
+
     override fun suspend(id: String) {
         if (records.get(id)?.spec?.signIn == true) {
             throw SandboxActionUnavailable(
@@ -66,9 +94,29 @@ class SubstrateSandboxCluster(
         change("suspend", "suspend the actor", id)
     }
 
-    override fun resume(id: String) = change("resume", "start the actor", id)
+    override fun resume(id: String) {
+        confine(actorOf(id))
+        change("resume", "start the actor", id)
+    }
 
-    override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
+    override fun run(id: String, command: String): CommandResult {
+        val name = actorOf(id)
+        requirePolicy(name)
+        return channel.run(name, command)
+    }
+
+    override fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean,
+    ): SandboxTerminal {
+        val actor = actorOf(id)
+        requirePolicy(actor)
+        return channel.terminal(actor, name, key, rows, cols, person)
+    }
 
     private fun change(verb: String, action: String, id: String) {
         val name = actorOf(id)
@@ -77,30 +125,40 @@ class SubstrateSandboxCluster(
     }
 
     private val json = JsonMapper.builder().build()
+    private val egress = EgressPolicy.listed()
 
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         requireSupported(spec)
         val name = actorOf(spec.id)
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
-        val before = records.get(spec.id)
-        if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
-        if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
-        val unfinished = record.copy(spec = record.spec.copy(requestKey = null))
-        records.put(unfinished)
+        val stored = records.write(spec.id) { before ->
+            if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
+            if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
+            record.copy(
+                spec = record.spec.copy(requestKey = null),
+                startedAt = before?.startedAt ?: startedAt,
+                lastActiveAt = before?.lastActiveAt ?: startedAt,
+                unfinished = before?.unfinished ?: true,
+            )
+        }
+        val started = record.copy(startedAt = stored.startedAt, lastActiveAt = stored.lastActiveAt)
         var ours = false
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
+            confine(name, kept = !ours)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
-            records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey)) } ?: records.put(record)
+            install(spec.id, kept = !ours)
+            records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey), unfinished = false) }
+                ?: records.put(started)
         } catch (failure: RuntimeException) {
             if (ours) discard(spec.id, failure)
             throw failure
         }
-        return record
+        return started
     }
 
     private fun make(name: String): Boolean {
@@ -109,6 +167,75 @@ class SubstrateSandboxCluster(
         if (ALREADY_EXISTS in made.stderr) return false
         throw failed("create the actor", name, made)
     }
+
+    private fun install(id: String, kept: Boolean) {
+        requirePolicy(actorOf(id), kept)
+        val done = try {
+            channel.install(actorOf(id), INSTALL)
+        } catch (lost: SubstrateFailed) {
+            val again = if (lost.retry) " Send the start again." else ""
+            throw SubstrateFailed("$NOT_INSTALLED ${lost.message}$again", lost.retry).apply { addSuppressed(lost) }
+        }
+        if (done.exitCode == 0) return
+        val printed = done.stderr.ifBlank { done.stdout }.lines()
+        val said = printed.lastOrNull { it.isNotBlank() && !it.startsWith("[relay:") }?.take(INSTALL_DETAIL_LIMIT)
+        val reason = when {
+            done.exitCode < 0 || done.exitCode in SIGNAL_EXITS ->
+                "A signal ended the installer (exit code ${done.exitCode}). Try again. If a signal ends it again, " +
+                    "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
+            done.exitCode in IMAGE_EXITS ->
+                "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
+                    "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
+            done.exitCode == INSTALLER_REFUSES_FOR_GOOD ->
+                said ?: "The installer gave no reason. Ask the owner of agent-runtime."
+            said != null && done.exitCode == INSTALLER_REFUSES_FOR_NOW && "Traceback (" !in done.stderr -> said
+            else ->
+                "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. Try again. If " +
+                    "the same exit code comes back, check the installer in the image of the actor template " +
+                    "${settings.template}, or ask the owner of agent-runtime."
+        }
+        throw SubstrateFailed("$NOT_INSTALLED $reason", retry = done.exitCode !in LASTING_INSTALL_EXITS)
+    }
+
+    private fun confine(name: String, kept: Boolean = true) {
+        val manifest = Files.createTempFile("egress-", ".json")
+        try {
+            Files.writeString(manifest, egress.manifest(settings.atespace))
+            val made = askPolicy("create", name, "-f", manifest.toString())
+            if (made.exit != 0 && ALREADY_EXISTS !in made.stderr) {
+                throw failed("create the egress policy of the actor", name, made, afterFailedCall(name, kept))
+            }
+        } finally {
+            Files.deleteIfExists(manifest)
+        }
+        requirePolicy(name, kept)
+    }
+
+    private fun requirePolicy(name: String, kept: Boolean = true) {
+        val live = askPolicy("get", name, "-o", "json")
+        if (live.exit != 0) {
+            throw failed("report the egress policy of the actor", name, live, afterFailedCall(name, kept))
+        }
+        val wrong = when {
+            live.stdout.isBlank() -> "The actor $name has no egress policy"
+            egress.isHeldBy(parsed(live, name, afterFailedCall(name, kept))) -> return
+            else -> "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives"
+        }
+        throw SubstrateFailed("$wrong, so the service starts nothing in it. ${afterRefusal(name, kept)}", retry = false)
+    }
+
+    private fun afterRefusal(name: String, kept: Boolean): String =
+        if (kept) {
+            "Run kubectl-ate get egress-policy $name -a ${settings.atespace} to read it. " +
+                "Then stop the agent sandbox and start a new one."
+        } else {
+            "The service deletes the actor that this start made, so no command can read its policy after that. " +
+                "Check what else writes egress policies in the atespace ${settings.atespace}, and that " +
+                "sandbox-egress-hosts.txt of this service is current. Then send the start again."
+        }
+
+    private fun askPolicy(verb: String, name: String, vararg rest: String): AteResult =
+        ate.run(listOf(verb, "egress-policy", name, "-a", settings.atespace) + rest)
 
     private fun discard(id: String, failure: RuntimeException) {
         val name = actorOf(id)
@@ -130,25 +257,55 @@ class SubstrateSandboxCluster(
     override fun find(id: String): SandboxRecord? {
         val record = records.get(id) ?: return null
         if (actor(id) != null) return record
-        records.remove(id)
+        if (!record.spec.signIn) records.remove(id)
         return null
     }
 
+    override val keepsRecords = true
+
     override fun list(suborg: String): List<SandboxRecord> {
+        val present = actors()
+        return records.all().filter { it.spec.suborg == suborg && actorOf(it.spec.id) in present }
+    }
+
+    override fun lost(suborg: String): List<SandboxRecord> {
+        val marked = records.all().filter { it.spec.suborg == suborg && it.spec.signIn }
+        if (marked.isEmpty()) return emptyList()
+        val present = actors()
+        return marked.filter { actorOf(it.spec.id) !in present && confirmedGone(it.spec.id) }
+    }
+
+    private fun confirmedGone(id: String): Boolean =
+        try {
+            actor(id) == null
+        } catch (unanswered: SubstrateFailed) {
+            log.warn(
+                "The agent sandbox {} is not in the list of actors, and Substrate does not report its actor, " +
+                    "so it does not end now. The next sweep asks again: {}",
+                id,
+                unanswered.withoutOutput,
+            )
+            false
+        }
+
+    private fun actors(): Set<String> {
         val name = "every actor"
         val answer = ask("get", null, "-o", "json")
         if (answer.exit != 0) throw failed("list the actors", name, answer)
-        val present = parsed(answer, name).path("actors").values()
+        return parsed(answer, name).path("actors").values()
             .map { it.path("metadata").path("name").asString("") }
             .toSet()
-        return records.all().filter { it.spec.suborg == suborg && actorOf(it.spec.id) in present }
     }
+
+    override fun unreadable(): List<String> = records.unreadable()
+
+    override fun suborgs(): Set<String> = records.all().map { it.spec.suborg }.toSet()
 
     override fun setState(id: String, state: SandboxState, holder: String?): SandboxRecord =
         records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)
 
     override fun remember(record: SandboxRecord) {
-        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy) }
+        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy, earlyArchive = record.earlyArchive) }
     }
 
     override fun delete(id: String) {
@@ -158,8 +315,15 @@ class SubstrateSandboxCluster(
         records.remove(id)
     }
 
-    override fun runEnded(id: String): Boolean =
-        actor(id)?.path("status")?.path("state")?.asString("") == CRASHED
+    override fun runEnded(id: String): Boolean = stateOf(id) == CRASHED
+
+    override fun fault(id: String): ActorFault? = when (stateOf(id)) {
+        CRASHED -> ActorFault.CRASHED
+        SUSPENDING, SUSPENDED -> ActorFault.SUSPENDED
+        else -> null
+    }
+
+    private fun stateOf(id: String): String? = actor(id)?.path("status")?.path("state")?.asString("")
 
     private fun requireSupported(spec: SandboxSpec) {
         if (spec.services.isNotEmpty()) {
@@ -192,17 +356,26 @@ class SubstrateSandboxCluster(
     private fun ask(verb: String, name: String?, vararg rest: String): AteResult =
         ate.run(listOfNotNull(verb, "actor", name) + listOf("-a", settings.atespace) + rest)
 
-    private fun parsed(answer: AteResult, name: String): JsonNode =
+    private fun parsed(answer: AteResult, name: String, next: String = lookAt(name)): JsonNode =
         try {
             json.readTree(answer.stdout)
         } catch (_: JacksonException) {
-            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. ${lookAt(name)}")
+            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. $next")
         }
 
-    private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
+    private fun afterFailedCall(name: String, kept: Boolean): String =
+        if (kept) {
+            "Run kubectl-ate get egress-policy $name -a ${settings.atespace}, and check that the service may " +
+                "create and get egress policies there."
+        } else {
+            "Check that the service may create and get egress policies in the atespace ${settings.atespace}, " +
+                "then send the start again."
+        }
+
+    private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
-        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}", retry)
+        return SubstrateFailed("Substrate did not $action: $detail. $next", retry)
     }
 
     private fun lookAt(name: String): String {

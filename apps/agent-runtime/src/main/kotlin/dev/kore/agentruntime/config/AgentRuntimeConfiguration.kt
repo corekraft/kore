@@ -1,12 +1,16 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.CallerResolver
 import dev.kore.agentruntime.api.CallerUnknown
+import dev.kore.agentruntime.api.PersonRefusalAudit
+import dev.kore.agentruntime.api.PlatformTokenCallers
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
+import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
@@ -16,25 +20,37 @@ import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
-import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.ServiceHistory
+import dev.kore.agentruntime.sandbox.signInFor
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import jakarta.servlet.http.HttpServletRequest
 import java.io.File
 import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+
+private const val CALLERS_OFF = "The service cannot tell who calls, because its caller check is off. Ask the " +
+    "owner of agent-runtime to set agent-runtime.caller-tokens.issuer and jwk-set-uri, and to turn on the flag " +
+    "$CALLER_TOKENS."
 
 @Configuration(proxyBeanMethods = false)
 class AgentRuntimeConfiguration {
@@ -42,12 +58,20 @@ class AgentRuntimeConfiguration {
     fun clock(): Clock = Clock.systemUTC()
 
     @Bean
-    fun flagSource(settings: AgentRuntimeSettings): FlagSource =
-        if (settings.flagger.baseUrl.isBlank()) {
-            FlagManifest.bundled()
-        } else {
-            FlaggerSource(settings.flagger.baseUrl, settings.flagger.keyFile)
+    fun flagSource(settings: AgentRuntimeSettings): FlagSource {
+        if (settings.flagger.baseUrl.isNotBlank()) {
+            check(settings.flagsFile.isBlank()) {
+                "Set agent-runtime.flags-file or agent-runtime.flagger.base-url, not both: the service reads its " +
+                    "flags from one source. Remove one of the two."
+            }
+            return FlaggerSource(settings.flagger.baseUrl, settings.flagger.keyFile)
         }
+        val bundled = FlagManifest.bundled()
+        val flags = if (settings.flagsFile.isBlank()) bundled else bundled.overriddenBy(Path.of(settings.flagsFile))
+        LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java).info("flags at start: {}", flags.states())
+        flags.requireCallerCheck()
+        return flags
+    }
 
     @Bean
     fun sandboxIds(): SandboxIds = object : SandboxIds {
@@ -60,7 +84,13 @@ class AgentRuntimeConfiguration {
 
     @Bean
     fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings, flags: FlagSource): SandboxCluster {
-        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return KubernetesSandboxCluster(api, settings)
+        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) {
+            check(!flags.isOn(SANDBOX_API, CLUSTER_SUBJECT)) {
+                "The flag $SANDBOX_API is on and the flag $SUBSTRATE is off, and the service starts agent sandboxes " +
+                    "only on Substrate. Turn $SUBSTRATE on, or turn $SANDBOX_API off."
+            }
+            return KubernetesSandboxCluster(api, settings)
+        }
         val substrate = settings.substrate
         check(substrate.kubeconfig.isNotBlank()) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +
@@ -69,6 +99,22 @@ class AgentRuntimeConfiguration {
         check(Regex("[^:/]+:[0-9]{1,5}").matches(substrate.router)) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.router is not set to host:port. " +
                 "Set it to the host:port of atenet-router; commands go only through it."
+        }
+        check(Regex("[^:/]+:[0-9]{1,5}").matches(substrate.endpoint)) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.endpoint is not set to host:port. " +
+                "Set it to the host:port of the Substrate API; without it kubectl-ate opens a port forward."
+        }
+        check(File(substrate.tokenFile).let { substrate.tokenFile.isNotBlank() && it.isFile && it.canRead() }) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.token-file names no readable file. " +
+                "Set it to the mounted token of the service; without it kubectl-ate takes the token of another account."
+        }
+        check(substrate.atespace.isNotBlank()) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.atespace is not set. " +
+                "Set it to the name of an atespace that exists in Substrate."
+        }
+        check(substrate.template.isNotBlank()) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.template is not set. " +
+                "Set it to the name of an actor template that exists in Substrate."
         }
         val files = listOf("router-credentials" to substrate.routerCredentials, "router-ca" to substrate.routerCa)
         files.forEach { (setting, path) ->
@@ -80,6 +126,10 @@ class AgentRuntimeConfiguration {
         check(substrate.records.isNotBlank() && File(substrate.records).let { it.isDirectory && it.canWrite() }) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.records names no writable directory. " +
                 "Set it to a directory on a volume that stays when the service stops."
+        }
+        val outside = settings.expiry.outsideItsLimit()
+        check(outside == null) {
+            "The flag $SUBSTRATE is on and $outside. A sign-in must not live longer than the decision records allow."
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
@@ -98,7 +148,15 @@ class AgentRuntimeConfiguration {
         ids: SandboxIds,
         admission: AdmissionPort,
         flags: FlagSource,
-    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
+    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) {
+        cluster.servesStarts && flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT)
+    }
+
+    @Bean
+    fun serviceHistory(cluster: SandboxCluster, settings: AgentRuntimeSettings): ServiceHistory {
+        if (cluster !is SubstrateSandboxCluster) return ServiceHistory()
+        return ServiceHistory(HistoryFile(Path.of(settings.substrate.records, "history", "history.json")))
+    }
 
     @Bean
     fun sandboxService(
@@ -110,15 +168,25 @@ class AgentRuntimeConfiguration {
         pool: WarmPool,
         admission: AdmissionPort,
         identity: ObjectProvider<WorkerIdentityPort>,
+        signIns: ObjectProvider<SignInPort>,
+        results: ObjectProvider<ResultsPort>,
+        notices: ServiceHistory,
+        flags: FlagSource,
+        person: PersonValues,
     ): SandboxService = SandboxService(
         cluster,
         settings,
         clock,
         ids,
-        archive.getIfAvailable { ArchivePort { ArchiveResult.Failed("no archive adapter is set") } },
+        archive.getIfAvailable { NoArchiveAdapter },
         pool,
         admission,
         identity = identity.getIfAvailable(),
+        signIns = signIns.getIfAvailable { signInFor(cluster) },
+        history = notices,
+        results = results.getIfAvailable { ResultsPort { false } },
+        flags = flags,
+        personClientId = person.clientId,
     )
 
     @Bean
@@ -126,5 +194,33 @@ class AgentRuntimeConfiguration {
         ExpirySweeper(service, settings, clock)
 
     @Bean
-    fun callerResolver(): CallerResolver = CallerResolver { throw CallerUnknown() }
+    fun personValues(
+        @Value("\${agent-runtime.person.client-id:}") clientId: String,
+        @Value("\${agent-runtime.person.directory:/etc/agent-runtime/person}") directory: String,
+    ): PersonValues = PersonValues.read(clientId, Path.of(directory))
+
+    @Bean
+    fun personRefusalAudit(callers: CallerResolver): PersonRefusalAudit = PersonRefusalAudit(callers)
+
+    @Bean
+    fun callerResolver(
+        flags: FlagSource,
+        @Value("\${agent-runtime.caller-tokens.issuer:}") issuer: String,
+        @Value("\${agent-runtime.caller-tokens.jwk-set-uri:}") jwkSetUri: String,
+        person: PersonValues,
+    ): CallerResolver {
+        if (issuer.isBlank() && jwkSetUri.isBlank()) return CallerResolver { throw CallerUnknown(CALLERS_OFF) }
+        check(issuer.isNotBlank() && jwkSetUri.isNotBlank()) {
+            "Set both agent-runtime.caller-tokens.issuer, the URL of the realm platform, and jwk-set-uri, or neither."
+        }
+        val admit = { id: String -> if (!flags.isOn(CALLER_TOKENS, id)) throw CallerUnknown(CALLERS_OFF) }
+        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri, person) { admit(person.clientId) }
+        return object : CallerResolver {
+            override fun resolve(request: HttpServletRequest) = tokens.resolve(request).also { admit(it.id) }
+
+            override fun isPerson(request: HttpServletRequest) = tokens.isPerson(request)
+
+            override fun isFromPersonClient(request: HttpServletRequest) = tokens.isFromPersonClient(request)
+        }
+    }
 }

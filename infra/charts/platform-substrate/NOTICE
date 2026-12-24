@@ -4,8 +4,9 @@ checksum of each file. upstream/LICENSE is the licence of these files.
 Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
 
 The chart renders the upstream bindings, the ClusterRole ate-api-server, each Role and the
-admission policy as upstream wrote them. It takes three workloads from these files: ate-api-server
-and ate-controller, with the changes of item 7, and postgres, with the changes of item 11.
+admission policy as upstream wrote them. It takes five workloads from these files: ate-api-server
+and ate-controller, with the changes of item 7, postgres, with the changes of item 11, atelet,
+with the changes of items 7 and 13, and atenet-router, with the changes of item 15.
 
 Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
 The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
@@ -17,15 +18,20 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    ServiceAccount and NetworkPolicy of the cluster.
 2. patches/sandboxconfig-finalizer.yaml puts the protection finalizer of ate-controller on the
    sandbox configuration. Reason: ate-controller then has no write of this cluster object. To
-   remove the component, remove the finalizer by hand.
+   remove the component, follow the removal steps at the end of this file.
 3. patches/worker-namespace.yaml makes the namespace agent-sandbox-workers and holds its network
    policies in git. ate-controller logs a refused write of its own policy. The policy of Kore
    admits DNS only to kube-dns, where upstream admits port 53 of each address.
 4. templates/network-policies.yaml changes two upstream policies of ate-system:
-   ate-api-server admits the pods of agent-runtime and of the setup Job (app=substrate-setup in
-   the namespace agent-runtime-substrate-setup) in place of each namespace with the label
-   ate.dev/api-access=true, and atenet-router admits the pods of agent-runtime in place of each
-   source. values.yaml names agent-runtime and the setup pods.
+   ate-api-server admits the pods of agent-runtime, and of the setup Job while the bootstrap list
+   names it, in place of each namespace with the label ate.dev/api-access=true. atenet-router
+   admits the pods of agent-runtime in place of each source. The setup Job makes the atespace,
+   the access policy and the actor template of agent-runtime, so it needs the API. values.yaml
+   names agent-runtime and the setup pods (app=substrate-setup in the namespace
+   agent-runtime-substrate-setup). It leaves out
+   ate-system-observability. Reason: each ingress rule of Kore names its sources, and Kore scrapes
+   no metric of Substrate yet. The kubelet probes from the node, which a network policy does not
+   block.
 5. patches/admission.yaml is new. It admits in agent-sandbox-workers only the worker pod that
    ate-controller makes: the pinned worker image, the ten capabilities, the host paths
    /var/lib/ate and /dev/net/tun, the pod certificate, and no Secret, ConfigMap or token. In
@@ -68,8 +74,94 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 12. Kore installs no ate-idp-server, and templates/network-policies.yaml leaves out its network
    policy. The issuer https://idp.ate-system.svc stays in the configuration of ate-api-server and
    names no server.
+13. templates/servers.yaml also renders the DaemonSet of atelet and its ServiceAccount. It pins both images and gives each container a memory request and limit, and the CPU request of
+   upstream with no CPU limit, from values.yaml.
+   atelet keeps only the host paths /var/lib/ate and /var/lib/atelet. It loses the kubelet plugin
+   folders, /dev and the image credential provider of the node, with their arguments. Thus it
+   pulls only public images, offers no host device and mounts no CSI volume. Its
+   objectstore-plugin gets the store and the writer keys as in item 7, and an upload memory budget
+   of 256 MiB from values.yaml, because the default of 512 MiB would fill the memory limit of the
+   container. It holds at most 1 GiB of sandbox assets in a volume with a size limit of 2 GiB,
+   where upstream allows 8 GiB and sets no limit: the volume is on the root disk of the node.
+   Reason: a sandbox of the class gVisor needs none of these paths, and each one is a way into the
+   node.
+   atelet also loses the priority class system-cluster-critical of upstream, and the chart renders
+   no pod quota for the critical classes, because no pod of the chart has one. Reason: on a node
+   with no room for its memory request, a pod of that class preempts another pod, which can be a
+   database. The kubelet also never evicts such a pod, so it does not apply the size limit of its
+   volume. The cost: the kubelet can evict atelet. While a node is under disk pressure, the
+   kubelet then refuses the new atelet pod, and only atelet removes files below /var/lib/ate. So a
+   person may have to free the disk. On a full node atelet stays Pending. No sandbox starts or
+   stops on that node until atelet runs again.
+14. templates/agent-runtime-sandboxes.yaml is ours. It makes the namespace
+   agent-runtime-substrate-setup with the ConfigMap substrate-setup, which holds the access policy
+   and the actor template of agent-runtime. It also makes the WorkerPool agent-runtime in
+   agent-sandbox-workers, with one worker that has room for one sandbox. Reason: agent-runtime
+   takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
+   actor template that git renders" gives each choice. Its file is
+   docs/domains/agent-runtime/decisions/0377-agent-runtime-gives-its-agent-sandboxes-one-worker-and-one-actor-template-that-git-renders.md.
+   Before the flag is on in nonprod, a readiness check must cover the
+   pool.
+15. templates/router.yaml renders atenet-router. It changes these fields of the Deployment: the
+   replica count, each image to a pinned one, each memory request and limit, and a CPU request and
+   limit for each container, all from values.yaml. It adds the one caller that the router admits: the ServiceAccount of agent-runtime,
+   in the namespace caller.namespace. Upstream leaves this list to its setup program, and a router
+   with no list serves no call. The flag `agent-substrate` keeps the router off.
 
-To rebuild after the loss of the database, do the steps of decision 11 of the record
+While an agent sandbox with a sign-in or work runs, change no worker pool, worker image or actor
+template. A change ends the sandbox. Its holder must sign in again, and the work can be lost. The
+steps below, to free the disk, to rebuild and to remove the component, make such changes. So first
+tell the holder of each such sandbox.
+
+Before you delete an agent sandbox or its state, scale a worker pool to 0 or remove one, do the
+list-and-delete step of the record "Kore installs Agent Substrate from unchanged copies of its
+upstream files", in
+docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
+It says what work is, what the holder confirms, when the owner's yes is necessary and when the
+service ends a sandbox by itself. Without that step, delete nothing and scale no worker pool to 0.
+Make no pull request of that step for a delete or a scale, because they change no image and open
+no writes. The rebuild in the record, and the steps below to free the space and to remove the
+component, say which parts of the step they use. In each of them, a sandbox with a sign-in or
+work, or in doubt, needs the owner's yes.
+
+To free the space of /var/lib/ate by hand. That folder gets a second disk of its own on each
+node, and the kubelet does not count that disk for disk pressure. With that disk, do these steps
+when a sandbox gets "No space left on device", and leave out step 5. Without that disk, do them
+when the kubelet refuses atelet under disk pressure. With it, these steps do not end that disk
+pressure. No run tested these steps yet. <context> is the kubeContext of the environment. <host>
+is the SSH name of its node.
+
+Before step 2, use the list-and-delete step of the record "Kore installs Agent Substrate from
+unchanged copies of its upstream files" to turn the sandbox API off, to make the list, to write the
+request and to get each yes. Before the step turns the sandbox API off, write in a ticket whether
+it was on. That ticket gets the request. A second run does not write it again. Use the sources, the
+stop rules and the rules for a delete of the list-and-delete step. Do not use the two count rules.
+If the directories have more names than there are records, a name without a record counts as in
+doubt. Then the owner's yes gives each name of the request, too. Do not use the delete, the wait or
+the pull request of that step, because step 4 here deletes the actor state. The request
+gives each record and each name that you found in the directories. Each yes stands before step 2.
+Read the sources again directly before step 2. If they show a sandbox or a name that the request
+does not give, stop.
+
+1. Save the replica counts. This keeps the file of a run that stopped, whose pools are at 0 now:
+    test -s pools-<context>.txt || kubectl --context <context> -n agent-sandbox-workers get workerpool > pools-<context>.txt
+2. Stop each sandbox, also when ate-controller does not run:
+    kubectl --context <context> -n agent-sandbox-workers scale workerpool --all --replicas=0
+    kubectl --context <context> -n agent-sandbox-workers scale deployment --all --replicas=0
+3. ssh <host> "findmnt -rno TARGET | grep ^/var/lib/ate/". If it prints a line, stop here.
+4. Delete the actor state and the image cache. Each actor loses its state, so its holder signs in
+   again:
+    ssh <host> sudo find /var/lib/ate/actors /var/lib/ate/image-cache -xdev -mindepth 1 -delete
+5. Wait until the condition DiskPressure of the node is False, about 5 minutes after the space is
+   free. If it stays True, these files are not the cause.
+6. kubectl --context <context> -n ate-system delete pod -l app=atelet
+    kubectl --context <context> -n ate-system rollout status daemonset/atelet
+7. Set each pool back to its count in that file, then delete the file:
+    kubectl --context <context> -n agent-sandbox-workers scale workerpool <pool> --replicas=<count>
+
+Then turn the sandbox API on again, only if that ticket says that it was on.
+
+To rebuild after the loss of the database, do the rebuild steps of the record
 "Kore installs Agent Substrate from unchanged copies of its upstream files". Rebuild the store and
 the database together.
 
@@ -77,10 +169,76 @@ Before the flag is on in an environment, no other pod there can mount /var/lib/a
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
 default. local, vps, nonprod and prod turn it off. managed-example does not.
 
-To remove the component: first delete each WorkerPool while ate-controller still runs. Then
-remove the protection finalizer from the sandbox configuration by hand. <context> is the
-kubeContext of the environment, in infra/environments/<environment>/environment.yaml:
+To remove the component, do these steps in this order. <context> is the kubeContext of the
+environment, in infra/environments/<environment>/environment.yaml.
+
+Before the first command, make sure that no agent sandbox runs. Do the step of the image change that
+lists and deletes each agent sandbox. Make no pull request of that step, because the removal
+changes no image and opens no writes. Its check of the pull request and its conditions for open
+writes do not apply. That step turns the sandbox API off, makes the list of the sandboxes, writes
+the request with the list, gets each yes, ends each one and looks again.
+
+The rules of the list-and-delete step of the record apply here. Delete a sandbox with a sign-in
+or work, or in doubt, only after the owner's yes that names that sandbox, through owner-main.
+
+Go on only when no source of the list shows a sandbox, and both directories of that step are empty
+on each node. Nobody removes a name in those directories by hand. If a name stays, stop and ask
+agent-runtime. The image change is in the record "Kore installs Agent Substrate from unchanged
+copies of its upstream files", in
+docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
+
+If a command fails or a check is not true, stop at that step. The deletion of the pools does not go
+back. To install again, turn the flag agent-substrate on and run
+`kore platform up --environment <environment>`. The sandboxes do not come back.
+
+A second run can follow a run that stopped. Each command below can run again. First run this
+command:
+
+    kubectl --context <context> --namespace ate-system get deployment ate-api-server --ignore-not-found
+
+If it prints nothing, an earlier run removed the release. Then do not make the list again. Keep the
+recorded list and each recorded yes of that run. If there is no recorded list, or if a yes that the
+list needs is missing, stop and ask agent-runtime.
+
+First delete each WorkerPool while ate-controller still runs. This command returns when they are
+gone:
+
+    kubectl --context <context> delete workerpools.ate.dev --all --all-namespaces
+
+Then remove the protection finalizer from the sandbox configuration by hand. First run this
+command:
+
+    kubectl --context <context> get sandboxconfig gvisor-default --ignore-not-found
+
+If it prints nothing, the cluster has no such configuration, so skip the next command. If it prints a line,
+run:
 
     kubectl --context <context> patch sandboxconfig gvisor-default --type merge -p '{"metadata":{"finalizers":null}}'
 
 Without this step the sandbox configuration and its definition stay in Terminating.
+
+Then turn the flag agent-substrate off. This command changes the value in the checkout from which
+you run kore:
+
+    perl -pi -e 's/"agent-substrate": true/"agent-substrate": false/' infra/environments/<environment>/environment.yaml
+
+This command must then show false:
+
+    grep '"agent-substrate"' infra/environments/<environment>/environment.yaml
+
+If the flag is on in the main branch, also merge a pull request that turns it off there. If you do
+not, a later `kore platform up` from another checkout installs the release again.
+
+Then remove the release:
+
+    kore platform uninstall kore-agent-substrate --environment <environment> --yes
+
+At the end, make sure that the two namespaces of the chart are gone. This command deletes each
+one that is still there:
+
+    kubectl --context <context> delete namespace agent-runtime-substrate-setup agent-sandbox-workers --ignore-not-found
+
+The removal keeps the volumes in ate-system and their data, so a later install finds them. This
+command lists them:
+
+    kubectl --context <context> --namespace ate-system get persistentvolumeclaim
