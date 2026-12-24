@@ -32,6 +32,7 @@ private const val NOT_THE_PERSON = "This person has no right on an agent sandbox
 class PlatformTokenCallers(
     private val decoder: JwtDecoder,
     private val person: PersonValues = PersonValues(),
+    private val admitPerson: () -> Unit = {},
 ) : CallerResolver {
     private val log = LoggerFactory.getLogger(PlatformTokenCallers::class.java)
     private val audit = LoggerFactory.getLogger("dev.kore.agentruntime.audit")
@@ -39,7 +40,7 @@ class PlatformTokenCallers(
     override fun resolve(request: HttpServletRequest): Caller {
         val token = bearer(request) ?: throw CallerUnknown(NO_TOKEN)
         val jwt = decode(token)
-        if (jwt.isOfThePersonClient()) throw PersonNotAllowed()
+        if (jwt.isOfThePersonClient()) throw refused(request, "not-a-read-call", PersonNotAllowed())
         val caller = Caller(jwt.required("azp"), jwt.required("kore_suborg"), emptySet())
         val session = jwt.claims["kore_session"] ?: "none"
         val call = "${request.method} ${request.requestURI}"
@@ -50,10 +51,20 @@ class PlatformTokenCallers(
     override fun isPerson(request: HttpServletRequest): Boolean {
         val jwt = bearer(request)?.let(::validOrNull) ?: return false
         if (!jwt.isOfThePersonClient()) return false
-        if (jwt.claims["kore_suborg"] != null) throw PersonRefused(SUBORG_ON_PERSON)
-        if (person.subject.isEmpty() || jwt.subject != person.subject) throw PersonRefused(NOT_THE_PERSON)
+        if (jwt.claims["kore_suborg"] != null) {
+            throw refused(request, "kore_suborg", PersonRefused(SUBORG_ON_PERSON))
+        }
+        if (person.subject.isEmpty() || jwt.subject != person.subject) {
+            throw refused(request, "not-the-person", PersonRefused(NOT_THE_PERSON))
+        }
+        runCatching(admitPerson).onFailure { refused(request, "caller-check-off", it) }.getOrThrow()
         audit.info("caller=person call={} {}", request.method, request.requestURI)
         return true
+    }
+
+    private fun <T : Throwable> refused(request: HttpServletRequest, cause: String, refusal: T): T {
+        audit.info("caller=person refused call={} {} cause={}", request.method, request.requestURI, cause)
+        return refusal
     }
 
     private fun bearer(request: HttpServletRequest): String? = request.getHeader("Authorization")
@@ -87,7 +98,12 @@ class PlatformTokenCallers(
         )
 
     companion object {
-        fun of(issuer: String, jwkSetUri: String, person: PersonValues): PlatformTokenCallers {
+        fun of(
+            issuer: String,
+            jwkSetUri: String,
+            person: PersonValues,
+            admitPerson: () -> Unit,
+        ): PlatformTokenCallers {
             val audienceAndExpiry = OAuth2TokenValidator<Jwt> { jwt ->
                 val valid = AUDIENCE in jwt.audience.orEmpty() && jwt.expiresAt != null
                 val failure = OAuth2TokenValidatorResult.failure(OAuth2Error("invalid_token"))
@@ -97,7 +113,7 @@ class PlatformTokenCallers(
             decoder.setJwtValidator(
                 DelegatingOAuth2TokenValidator(JwtValidators.createDefaultWithIssuer(issuer), audienceAndExpiry),
             )
-            return PlatformTokenCallers(decoder, person)
+            return PlatformTokenCallers(decoder, person, admitPerson)
         }
     }
 }
