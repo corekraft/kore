@@ -85,13 +85,24 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   The job's inputs still read the placeholder until that substitution lands,
   so no backup flag turns on before it does. Both backup flags are off in
   every overlay.
-- **A bucket for one database (built, dark).** An entry in
-  `backup.databaseTargets` sends one database to its own bucket, with its own
-  credential Secret and service path. `kore backup write-credential
---environment <env> --database <claim name>` applies that Secret from stdin. A
-  missing Secret fails the backup of that database only. A restore finds the
-  bucket through the entry, so keep the entry while its backups are needed. No
-  overlay declares an entry yet.
+- **A bucket for one database (refused).** An entry in
+  `backup.databaseTargets` would send one database to its own bucket, with its
+  own credential Secret and service path. Both halves refuse, and nothing reads
+  or applies a key for that database. `kore backup write-credential
+--environment <env> --database <claim name>` refuses for every database, and a
+  restore of a backup under a service path refuses before it reads any
+  identity. Each refusal names
+  [ticket 8927](https://github.com/corekraft/kore/issues/8927), "A database with
+  its own backup target has no allowed key source". The reason: no allowed key
+  source exists yet. The candidate that the review found, a second S3 write
+  identity for one database in a Secret on the box, sits outside the secrets
+  store, and no recorded exception names it. The refusals stay until an allowed
+  key source exists. No overlay declares an entry, and nobody makes a
+  `<Secret>-read` file.
+  The main target's write command applies only in the `vps` environment, where
+  the SeaweedFS write identity is covered by
+  [Application secrets never enter git, not even encrypted](../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md).
+  Every other environment refuses it, naming ticket 8927, and applies nothing.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and
@@ -146,6 +157,11 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   database before it reports the failure, so the same command reruns; if the drop fails,
   the error names the database and the command that drops it.
   It runs only while `database-backups` is on.
+  A backup under a database's own backup target refuses, naming
+  [ticket 8927](https://github.com/corekraft/kore/issues/8927), before it reads
+  any identity or credential. It refuses for the same reason as the write
+  command above: no allowed key source exists yet. The restore of the shared
+  target is unchanged.
 - **Status.** The `backups` row for vps (**planned**) is audit-only: it warns but
   does not close admission or change the exit status.
 - **Manual copy.** `kore data export --environment <name>` stays a manual extra

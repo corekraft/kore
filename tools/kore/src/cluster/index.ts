@@ -23,6 +23,10 @@ export { hasVerifiedExport, newestVerifiedExport } from "./export-manifest.js";
 export { guardDestroy, refuseGate } from "./backup-gates.js";
 export type { DestroyBackupOutcome, FinalBackup } from "./backup-gates.js";
 export { backupObject, backupStamp } from "./backup-layout.js";
+export {
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
+} from "./own-target-refusal.js";
 export { buildBackupManifest } from "./backup-manifest.js";
 export { decryptBackup } from "./backup-restore.js";
 export { recordRestoreDrill } from "./backup-drill-record.js";

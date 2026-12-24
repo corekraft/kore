@@ -32,6 +32,8 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "ACCESS_KEY_ID",
     "ACME_ACCOUNT_KEY_SECRETS",
     "ClusterUnavailableError",
+    "OWN_TARGET_DOCUMENT",
+    "OWN_TARGET_TICKET",
     "ObjectExistsError",
     "SECRET_ACCESS_KEY",
     "assertCertificateCaptureEnabled",

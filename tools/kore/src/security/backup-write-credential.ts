@@ -2,16 +2,14 @@ import type { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
 import {
   ACCESS_KEY_ID,
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
   SECRET_ACCESS_KEY,
   backupJobNamespace,
   databaseBackupsFlag,
   type S3Credentials,
 } from "../cluster/index.js";
-import {
-  databaseTargetErrors,
-  featureEnabled,
-  type Repository,
-} from "../config/index.js";
+import { featureEnabled, type Repository } from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
@@ -65,29 +63,22 @@ export function parseBackupWriteDocument(input: string): S3Credentials {
   };
 }
 
-function secretOf(
+function databaseRefusal(environment: string, database: string): string {
+  return `kore backup write-credential refuses --database ${database} in ${environment}, so nothing was read or applied: a database with its own backup target has no allowed key source. Drop --database to write the shared target's credential, which only the vps environment may do, or wait for ${OWN_TARGET_TICKET} to name an allowed key source; ${OWN_TARGET_DOCUMENT} says why`;
+}
+
+function environmentRefusal(environment: string): string {
+  return `kore backup write-credential refuses ${environment}, so nothing was read or applied: only the vps environment may write its backup-write credential until ${OWN_TARGET_TICKET} names an allowed key source for the other environments; run it with --environment vps, or wait for that ticket; ${OWN_TARGET_DOCUMENT} says why`;
+}
+
+function ownTargetRefusal(
   environment: string,
-  declared: NonNullable<Repository["environment"]["backup"]>,
   database: string | undefined,
-): string {
-  if (database === undefined) {
-    return declared.target.credentials.secret;
+): string | undefined {
+  if (database !== undefined) {
+    return databaseRefusal(environment, database);
   }
-  const own = declared.databaseTargets?.find(
-    (entry) => entry.database === database,
-  );
-  if (own === undefined) {
-    throw new Error(
-      `backup.databaseTargets in the ${environment} overlay names no ${database}, so nothing was read or applied; declare its bucket and Secret there first, or drop --database to write the credential of the shared target`,
-    );
-  }
-  const errors = databaseTargetErrors(declared);
-  if (errors.length > 0) {
-    throw new Error(
-      `the ${environment} overlay is refused, so nothing was read or applied: ${errors.join("; ")}`,
-    );
-  }
-  return own.credentials.secret;
+  return environment === "vps" ? undefined : environmentRefusal(environment);
 }
 
 export async function writeBackupWriteCredential(
@@ -97,6 +88,10 @@ export async function writeBackupWriteCredential(
   database?: string,
 ): Promise<BackupWriteCredentialResult> {
   const { environment } = repository;
+  const refusal = ownTargetRefusal(environment.name, database);
+  if (refusal !== undefined) {
+    throw new Error(refusal);
+  }
   if (!featureEnabled(environment, databaseBackupsFlag)) {
     throw new Error(
       `database-backups is off in ${environment.name}, so nothing was read or applied; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
@@ -108,7 +103,7 @@ export async function writeBackupWriteCredential(
       `no backup.target is declared for ${environment.name}; declare it in the ${environment.name} overlay first`,
     );
   }
-  const name = secretOf(environment.name, declared, database);
+  const name = declared.target.credentials.secret;
   const credentials = parseBackupWriteDocument(await readStdin());
   const namespace = backupJobNamespace;
   const target = [

@@ -219,7 +219,7 @@ test("a manifest of another database beside a service path is refused", () => {
   );
 });
 
-test("a service path names a cluster, not the live PostgreSQL database, so --into may use that name", () => {
+test("a service path is refused with ticket 8927 even when --into names its cluster, before any identity is read", () => {
   enabled();
   vi.mocked(parseBackupObject).mockReturnValue(SERVICE_OBJECT);
   const declaring = {
@@ -242,7 +242,10 @@ test("a service path names a cluster, not the live PostgreSQL database, so --int
       },
     },
   } as unknown as Repository;
-  expect(
-    checkTargetRestore(declaring, options({ into: "flag-service-db" })).object,
-  ).toEqual(SERVICE_OBJECT);
+  expect(() =>
+    checkTargetRestore(
+      declaring,
+      options({ into: "flag-service-db", identity: undefined, env: {} }),
+    ),
+  ).toThrow("ticket 8927");
 });

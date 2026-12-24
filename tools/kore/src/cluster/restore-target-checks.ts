@@ -1,5 +1,9 @@
 import { featureEnabled, type Repository } from "../config/index.js";
 import {
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
+} from "./own-target-refusal.js";
+import {
   parseBackupObject,
   hasServicePath,
   SEGMENT,
@@ -51,6 +55,11 @@ export function checkTargetRestore(
     );
   }
   const object = parseBackupObject(options.from, environment.name);
+  if (hasServicePath(object)) {
+    throw new Error(
+      `${RESTORE} from ${object.object} refuses: ${object.database} has its own backup target, which has no allowed key source yet, so nothing was read, decrypted or written; ${OWN_TARGET_TICKET} lifts this refusal once it names an allowed key source; ${OWN_TARGET_DOCUMENT} says why`,
+    );
+  }
   if (options.into !== undefined && !SEGMENT.test(options.into)) {
     throw new Error(
       `--into "${options.into}" is not a database name: use lower-case letters, digits, "-" or "_", starting with a letter or digit`,
@@ -77,35 +86,7 @@ export function checkTargetRestore(
       "restore needs your age identity: pass --identity <path to your age key file> or set SOPS_AGE_KEY_FILE; Kore passes the path to age and never reads the key",
     );
   }
-  return { object, identity, target: targetOf(environment, declared, object) };
-}
-
-function targetOf(
-  environment: Repository["environment"],
-  declared: BackupDeclaration,
-  object: ParsedObject,
-): BackupTargetDeclaration {
-  if (!hasServicePath(object)) {
-    return declared.target;
-  }
-  const { organization, suborganization, service, database } = object;
-  const own = declared.databaseTargets?.find(
-    (entry) =>
-      entry.database === database &&
-      entry.servicePath.organization === organization &&
-      entry.servicePath.suborganization === suborganization &&
-      entry.servicePath.service === service,
-  );
-  if (own === undefined) {
-    throw new Error(
-      `no backup.databaseTargets entry in the ${environment.name} overlay names ${database} under ${organization}/${suborganization}/svc/${service}, so its bucket is unknown; declare the entry that the backup was made with, then rerun ${RESTORE}; nothing was read, decrypted or written`,
-    );
-  }
-  return {
-    ...declared.target,
-    bucket: own.bucket,
-    credentials: own.credentials,
-  };
+  return { object, identity, target: declared.target };
 }
 
 function sameDatabase(
