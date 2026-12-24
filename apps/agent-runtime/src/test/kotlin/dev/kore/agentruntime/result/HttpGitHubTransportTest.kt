@@ -3,6 +3,7 @@ package dev.kore.agentruntime.result
 import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -155,6 +156,7 @@ class HttpGitHubTransportTest {
         val message = failed.message.orEmpty()
         assertTrue("localhost port $port at 127.0.0.1" in message, message)
         assertTrue(RANGES in message, message)
+        assertTrue("egressAllow in apps/agent-runtime/charts/workload/values.yaml" in message, message)
     }
 
     @Test
@@ -181,18 +183,23 @@ class HttpGitHubTransportTest {
 
             val failed = assertThrows(GitHubUnreachable::class.java) { github.send("GET", "/x", null) }
 
+            assertTrue("TLS handshake" in failed.message.orEmpty(), failed.message)
             assertTrue("certificate" in failed.message.orEmpty(), failed.message)
+            assertTrue("egressAllow" !in failed.message.orEmpty(), failed.message)
             assertEquals(false, handshake.get())
         }
     }
 
     @Test
-    fun `answers with no status when the connection closes with no answer`() {
+    fun `answers with no status and the cause when the connection closes with no answer`() {
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { listening ->
             thread { runCatching { while (true) listening.accept().close() } }
             val github = reaching(URI.create("http://127.0.0.1:${listening.localPort}"))
 
-            assertEquals(0, github.send("POST", "/x", "{}".toByteArray()).status)
+            val answer = github.send("POST", "/x", "{}".toByteArray())
+
+            assertEquals(0, answer.status)
+            assertNotNull(answer.failure)
         }
     }
 

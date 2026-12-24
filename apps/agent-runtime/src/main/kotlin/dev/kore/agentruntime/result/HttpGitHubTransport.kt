@@ -17,6 +17,7 @@ class GitHubUnreachable(message: String) : RuntimeException(message)
 class GitHubResponse(
     val status: Int,
     val body: ByteArray,
+    val failure: IOException? = null,
 )
 
 fun interface GitHubTransport {
