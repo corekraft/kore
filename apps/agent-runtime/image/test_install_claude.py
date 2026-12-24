@@ -21,6 +21,7 @@ import install_claude
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOSTS = os.path.join(HERE, "..", "src", "main", "resources", "sandbox-egress-hosts.txt")
 SETTINGS = os.path.join(HERE, "..", "src", "main", "kotlin", "dev", "kore", "agentruntime", "settings", "AgentRuntimeSettings.kt")
+CHART = os.path.join(HERE, "..", "charts", "workload", "values.yaml")
 RELEASE = b"#!/bin/sh\necho ran >> \"$MARKER\"\n"
 
 
@@ -295,10 +296,14 @@ class InstallClaudeTest(unittest.TestCase):
         self.assertEqual(1, len(Releases.served))
 
     def test_its_overall_limit_ends_before_the_install_limit_of_the_service(self):
-        with open(SETTINGS) as file:
-            limit = int(re.search(r"installTimeoutSeconds: Long = (\d+)", file.read())[1])
+        for path, pattern in (
+            (SETTINGS, r"installTimeoutSeconds: Long = (\d+)"),
+            (CHART, r"(?m)^  installTimeoutSeconds: (\d+)$"),
+        ):
+            with open(path) as file:
+                limit = int(re.search(pattern, file.read())[1])
 
-        self.assertLessEqual(install_claude.TOTAL_SECONDS, limit - 30)
+            self.assertLessEqual(install_claude.TOTAL_SECONDS, limit - 30, path)
 
     def test_names_the_fault_when_the_request_for_the_rest_fails(self):
         Releases.script = [answer(200, sent=10), answer(0)]
@@ -316,6 +321,16 @@ class InstallClaudeTest(unittest.TestCase):
 
         self.assertIn("sent no usable answer", str(refused))
         self.assertIn("owner of agent-runtime", str(refused))
+        self.assertNotIn("egress", str(refused))
+        self.assertEqual(6, len(Releases.served))
+
+    def test_reports_no_usable_answer_when_only_wrong_parts_follow_a_download_that_stopped_early(self):
+        Releases.script = [answer(200, sent=10), *(answer(206, 5) for _ in range(5))]
+
+        refused = self.refusal()
+
+        self.assertIn("no answer held the part that the installer asked for", str(refused))
+        self.assertNotIn("bytes early", str(refused))
         self.assertNotIn("egress", str(refused))
         self.assertEqual(6, len(Releases.served))
 

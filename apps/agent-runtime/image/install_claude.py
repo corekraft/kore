@@ -133,6 +133,7 @@ def download(url, file):
                         file.seek(0)
                         file.truncate()
                     if total is None:
+                        size = None
                         continue
                     size = total
                     before = file.tell()
@@ -156,7 +157,7 @@ def download(url, file):
             "Check that the egress list permits its host, then start a new agent sandbox." % (url, fault)
         )
     raise Refused(
-        "The download host sent no usable answer for %s: no answer held the release from byte 0. "
+        "The download host sent no usable answer for %s: no answer held the part that the installer asked for. "
         "Nothing is installed. Ask the owner of agent-runtime." % url
     )
 
