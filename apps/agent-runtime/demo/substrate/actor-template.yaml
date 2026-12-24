@@ -1,0 +1,24 @@
+metadata:
+  atespace: ate-demo-sandbox
+  name: NAME
+workerSelector:
+  matchLabels:
+    workload: sandbox
+containers:
+- name: agent
+  image: IMAGE
+  command:
+  - /bin/sh
+  - -c
+  - setsid -w hc server start; exec python3 -B /usr/local/lib/kore/relay.py 80
+  env:
+  - name: HOME
+    value: /home/agent
+  - name: PATH
+    value: /home/agent/.local/bin:/home/agent/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+resources:
+  limits:
+    cpuMillicores: 2000
+    memoryBytes: 1073741824
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY
