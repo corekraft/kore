@@ -193,6 +193,7 @@ test("with agent substrate off, the pod gets no identity, volume or setting for 
 
   expect(Object.keys(substrateSettings(found))).toEqual([
     "AGENTRUNTIME_SUBSTRATE_RECORDS",
+    "AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS",
   ]);
   expect(pod(found).volumes.map(({ name }) => name)).not.toContain("substrate");
   expect(
@@ -203,6 +204,7 @@ test("with agent substrate off, the pod gets no identity, volume or setting for 
 test("with agent substrate on, the service gets each setting of the Substrate adapter", async () => {
   expect(substrateSettings(await manifests(true))).toEqual({
     AGENTRUNTIME_SUBSTRATE_RECORDS: "/var/lib/agent-runtime/records",
+    AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS: "270",
     AGENTRUNTIME_SUBSTRATE_KUBECONFIG: `${directory}/kubeconfig`,
     AGENTRUNTIME_SUBSTRATE_ENDPOINT: "api.ate-system.svc:443",
     AGENTRUNTIME_SUBSTRATE_TOKENFILE: `${directory}/token`,
