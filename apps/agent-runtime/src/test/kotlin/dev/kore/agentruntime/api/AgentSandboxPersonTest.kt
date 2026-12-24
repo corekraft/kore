@@ -97,12 +97,13 @@ class AgentSandboxPersonTest {
     }
 
     @ParameterizedTest(name = "refuses the token of the person to {0}")
-    @ValueSource(strings = ["list", "start", "stop", "suspend", "resume", "run a command"])
+    @ValueSource(strings = ["list", "read the owner notices", "start", "stop", "suspend", "resume", "run a command"])
     fun onlyRead(action: String, output: CapturedOutput) = withRealm(person = person, cluster = cluster) {
         val id = sandbox()
         val one = "$SANDBOXES/$id"
         val request = when (action) {
             "list" -> get(SANDBOXES).param("suborg", "factory")
+            "read the owner notices" -> get("$SANDBOXES/owner-notices")
             "start" -> post(SANDBOXES).contentType(MediaType.APPLICATION_JSON).content(startBody())
                 .header("Idempotency-Key", "made-up-key")
             "stop" -> delete(one)
