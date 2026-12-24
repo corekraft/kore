@@ -22,17 +22,19 @@ lock and a 3-day expiry. The stack does not declare it yet.
 OpenTofu owns each bucket, its lock rule and its lifecycle rule. OpenTofu owns
 no key. A person makes each key by hand, after the bucket exists.
 
-- **Lock.** The lock rule of `kore-backups` locks every object for 13 days from
-  its upload. The lock rule of `kore-backups-nonprod`, once declared, locks every
-  object for 2 days. No key can delete or overwrite a locked object. The newest 13
-  daily copies of prod stay safe, also when a box key leaks.
-- **Lifecycle.** R2 deletes a prod object 14 days after its upload. That is one day
-  after its lock ends. R2 also aborts a multipart upload that is older than one
-  day. So `kore-backups` keeps the newest 14 daily copies, and needs no prune key.
-  Once a later change declares `kore-backups-nonprod`, its objects expire at 3
-  days, and it keeps the newest 3 daily copies. If the backup job stops, the
-  lifecycle still empties each bucket later, so the missed-job alert catches the
-  stop first.
+- **Lock.** The lock rule of each of `kore-backups`, `kore-stage-ledger` and
+  `kore-flagger-backups` locks every object for 13 days from its upload. The lock
+  rule of `kore-backups-nonprod`, once declared, locks every object for 2 days. No
+  key can delete or overwrite a locked object. The newest 13 daily copies of prod
+  stay safe, also when a box key leaks.
+- **Lifecycle.** Each of `kore-backups`, `kore-stage-ledger` and
+  `kore-flagger-backups` deletes an object 14 days after its upload. That is one
+  day after its lock ends. Each of them also aborts a multipart upload that is
+  older than one day. So `kore-backups` keeps the newest 14 daily copies, and needs
+  no prune key. Once a later change declares `kore-backups-nonprod`, its objects
+  expire at 3 days, and it keeps the newest 3 daily copies. If the backup job
+  stops, the lifecycle still empties each declared bucket later, so the
+  missed-job alert catches the stop first.
 - **Location.** No bucket sets a jurisdiction. R2 chooses the location of each
   bucket when it creates the bucket, and R2 never moves it.
 - **Size watch.** The account gets 10 GB of free R2 storage. The estimate for
@@ -91,8 +93,10 @@ The Box key is the vps key. Before a person makes the kore-prod key, a person wi
 
 R2 has no write-only permission. So the box key can also read and list. The
 objects are age-encrypted to public recipients only. A read gives no plaintext.
-The lock refuses a delete or an overwrite of a prod backup younger than 13 days,
-and of a nonprod backup younger than 2 days.
+The lock of each of `kore-backups`, `kore-stage-ledger` and `kore-flagger-backups`
+refuses a delete or an overwrite of an object younger than 13 days. Once
+`kore-backups-nonprod` is declared, its lock refuses that for an object younger
+than 2 days.
 
 ## Import list: recovering from lost state
 
