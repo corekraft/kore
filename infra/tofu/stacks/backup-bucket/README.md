@@ -4,31 +4,40 @@ This stack declares the off-host backup target's buckets, on Cloudflare R2.
 The decision is
 [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../../../../docs/domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md).
 
-The stack holds three buckets:
+The decision names four buckets. The stack declares three of them today:
 
-- `kore-backups` holds the database backups.
+- `kore-backups` holds the prod database backups, including the prod Flagger backups.
 - `kore-stage-ledger` holds the copy of the stage ledger. Its key scope is this
   bucket only.
 - This stack declares `kore-flagger-backups`, but no Flagger backup goes into it.
-  Flagger backups go into `kore-backups` at the usual path. A person makes no key
-  for this bucket. This stack declares the bucket until a later change removes it.
+  Flagger backups go into `kore-backups` (prod) and `kore-backups-nonprod`
+  (nonprod) at the usual path. A person makes no key for this bucket. This stack
+  declares the bucket until a later change removes it.
+
+The fourth bucket, `kore-backups-nonprod`, holds the nonprod database backups and
+the nonprod Flagger backups. The stack does not declare it yet. A later change
+adds it, with a 2-day lock and a 3-day expiry.
 
 OpenTofu owns each bucket, its lock rule and its lifecycle rule. OpenTofu owns
 no key. A person makes each key by hand, after the bucket exists.
 
-- **Lock.** The lock rule locks every object for 13 days from its upload. No key
-  can delete or overwrite a locked object. The newest 13 daily copies stay safe,
-  also when a box key leaks.
-- **Lifecycle.** R2 deletes an object 14 days after its upload. That is one day
+- **Lock.** The lock rule of `kore-backups` locks every object for 13 days from
+  its upload. The lock rule of `kore-backups-nonprod`, once declared, locks every
+  object for 2 days. No key can delete or overwrite a locked object. The newest 13
+  daily copies of prod stay safe, also when a box key leaks.
+- **Lifecycle.** R2 deletes a prod object 14 days after its upload. That is one day
   after its lock ends. R2 also aborts a multipart upload that is older than one
-  day. So each bucket keeps the newest 14 daily copies, and needs no prune key.
-  If the backup job stops, the lifecycle still empties each bucket 14 days
-  later, so the missed-job alert catches the stop first.
+  day. So `kore-backups` keeps the newest 14 daily copies, and needs no prune key.
+  Nonprod objects expire at 3 days, and `kore-backups-nonprod` keeps the newest 3
+  daily copies, once the bucket is declared. If the backup job stops, the
+  lifecycle still empties each bucket later, so the missed-job alert catches the
+  stop first.
 - **Location.** No bucket sets a jurisdiction. R2 chooses the location of each
   bucket when it creates the bucket, and R2 never moves it.
 - **Size watch.** The account gets 10 GB of free R2 storage. The estimate for
-  the first two buckets is about 7 GB. The Flagger database has no estimate yet. The owner's ceiling is 1 US dollar each month.
-  Check the storage of all buckets in the dashboard each month. The owner
+  the first two buckets is about 7 GB. The Flagger database has no estimate yet.
+  The nonprod bucket has no estimate yet. The owner's ceiling is 1 US dollar each
+  month. Check the storage of all buckets in the dashboard each month. The owner
   decides the next step if a bill goes above 1 US dollar.
 
 ## What a person does
@@ -68,17 +77,19 @@ bucket needs its own key.
 The write keys of kore-nonprod and kore-prod take the 12-month TTL. A person
 still replaces and revokes each of them every 90 days. Source: [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
-| Key                               | Bucket            | Permission          | Where it is kept                                |
-| --------------------------------- | ----------------- | ------------------- | ----------------------------------------------- |
-| Box                               | kore-backups      | Object Read & Write | sops, applied through stdin                     |
-| Controller read                   | kore-backups      | Object Read only    | the controller's keychain, and the recovery kit |
-| Stage-ledger copy                 | kore-stage-ledger | Object Read & Write | the stage-ledger copy's own change sets it      |
-| Write, kore-nonprod and kore-prod | kore-backups      | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
-| Flagger backup                    | kore-backups      | none                | none; each environment's backup key writes them |
+| Key                 | Bucket               | Permission          | Where it is kept                                |
+| ------------------- | -------------------- | ------------------- | ----------------------------------------------- |
+| Box                 | kore-backups         | Object Read & Write | sops, applied through stdin                     |
+| Controller read     | kore-backups         | Object Read only    | the controller's keychain, and the recovery kit |
+| Stage-ledger copy   | kore-stage-ledger    | Object Read & Write | the stage-ledger copy's own change sets it      |
+| Write, kore-prod    | kore-backups         | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
+| Write, kore-nonprod | kore-backups-nonprod | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
+| Flagger backup      | kore-backups         | none                | none; each environment's backup key writes them |
 
 R2 has no write-only permission. So the box key can also read and list. The
 objects are age-encrypted to public recipients only. A read gives no plaintext.
-The lock refuses a delete or an overwrite of a backup younger than 13 days.
+The lock refuses a delete or an overwrite of a prod backup younger than 13 days,
+and of a nonprod backup younger than 2 days.
 
 ## Import list: recovering from lost state
 

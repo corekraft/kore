@@ -72,10 +72,12 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   `off-host`. The interim target is a pinned SeaweedFS on the box's own disks, so
   it does not survive the loss of the box. Every report names it "mechanics proven,
   not off-host". The off-host target is an S3-compatible bucket outside the box's
-  failure domain: the Cloudflare R2 buckets `kore-backups` for the database
-  backups, including the Flagger backups, and `kore-stage-ledger` for the
-  stage-ledger copy, made by `infra/tofu/stacks/backup-bucket`, each locked for
-  13 days and expired at 14. The OpenTofu code still declares
+  failure domain: the Cloudflare R2 buckets `kore-backups` for the prod database
+  backups, including the prod Flagger backups, `kore-backups-nonprod` for the
+  nonprod database backups, and `kore-stage-ledger` for the stage-ledger copy,
+  made by `infra/tofu/stacks/backup-bucket`. Prod objects are locked for 13 days
+  and expired at 14. Nonprod objects are locked for 2 days and expired at 3. The
+  OpenTofu code does not declare `kore-backups-nonprod` yet. It still declares
   `kore-flagger-backups` until a later change removes it
   ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
