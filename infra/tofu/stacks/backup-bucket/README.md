@@ -78,14 +78,16 @@ bucket needs its own key.
 The write keys of kore-nonprod and kore-prod take the 12-month TTL. A person
 still replaces and revokes each of them every 90 days. A person makes neither write key until its Order of entry is complete. The entries are in [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
-| Key                 | Bucket                                                  | Permission          | Where it is kept                                |
-| ------------------- | ------------------------------------------------------- | ------------------- | ----------------------------------------------- |
-| Box                 | kore-backups                                            | Object Read & Write | sops, applied through stdin                     |
-| Controller read     | kore-backups                                            | Object Read only    | the controller's keychain, and the recovery kit |
-| Stage-ledger copy   | kore-stage-ledger                                       | Object Read & Write | the stage-ledger copy's own change sets it      |
-| Write, kore-prod    | kore-backups                                            | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
-| Write, kore-nonprod | kore-backups-nonprod (later change)                     | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
-| Flagger backup      | kore-backups for prod, kore-backups-nonprod for nonprod | none                | none; each environment's backup key writes them |
+| Key                 | Bucket                                                  | Permission          | Where it is kept                                    |
+| ------------------- | ------------------------------------------------------- | ------------------- | --------------------------------------------------- |
+| Box                 | kore-backups                                            | Object Read & Write | sops, applied through stdin                         |
+| Controller read     | kore-backups                                            | Object Read only    | the controller's keychain, and the recovery kit     |
+| Stage-ledger copy   | kore-stage-ledger                                       | Object Read & Write | the stage-ledger copy's own change sets it          |
+| Write, kore-prod    | kore-backups                                            | Object Read & Write | Secret `backup-write`, rotated every 90 days        |
+| Write, kore-nonprod | kore-backups-nonprod (later change)                     | Object Read & Write | Secret `backup-write`, rotated every 90 days        |
+| Flagger backup      | kore-backups for prod, kore-backups-nonprod for nonprod | none                | none; each environment's backup key will write them |
+
+The Box key is the vps key. Before a person makes the kore-prod key, a person withdraws the Box key and makes no new one.
 
 R2 has no write-only permission. So the box key can also read and list. The
 objects are age-encrypted to public recipients only. A read gives no plaintext.

@@ -23,14 +23,14 @@ A person writes each Secret by hand on kore-nonprod and kore-prod. This is an ex
 
 ## Context
 
-The database backup job of prod writes its backups to `kore-backups`. The nonprod environment file still names `kore-backups`, with 14 copies, until a later change names `kore-backups-nonprod`. The daily snapshot of the secrets store on prod, from [Snapshot OpenBao daily, encrypted, to the backup target](https://github.com/corekraft/kore/issues/1659), writes to `kore-backups`. Both need a write key. The secrets store cannot serve that key to these jobs yet. So the key sits outside the store, and this record names it.
+The database backup job of prod will write its backups to `kore-backups`, once its flags are on. The nonprod environment file still names `kore-backups`, with 14 copies, until a later change names `kore-backups-nonprod`. The daily snapshot of the secrets store on prod is ticket [Snapshot OpenBao daily, encrypted, to the backup target](https://github.com/corekraft/kore/issues/1659). It will write to `kore-backups`, once its flags are on. Both need a write key. The secrets store cannot serve that key to these jobs yet. So the key sits outside the store, and this record names it.
 
 ## Decision
 
 ### Keys
 
 - One write key for kore-nonprod. One write key for kore-prod. No other write key serves these jobs.
-- Each key has the level Object Read and Write. Each key covers only its own bucket. The key of kore-prod covers `kore-backups`. The key of kore-nonprod will cover `kore-backups-nonprod`, once the required later change listed under Order of entry is on main. Until that change is on main, the nonprod environment file still names `kore-backups` with 14 copies.
+- Each key has the level Object Read and Write. Each key covers only its own bucket. The key of kore-prod will cover `kore-backups`. The key of kore-nonprod will cover `kore-backups-nonprod`, once the required later change listed under Order of entry is on main. Until that change is on main, the nonprod environment file still names `kore-backups` with 14 copies.
 - Each key lives in one Kubernetes Secret, named `backup-write`, in the namespace `kore-backup`, on its own cluster.
 - The same Secret also holds the address of the backup target. The command must write the key and the address in one step. Today it writes only the key. The ticket [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950) sets this requirement. This record does not write that address.
 - A person writes each Secret with `kore backup write-credential`, which reads the key from standard input. No key enters git. No file holds a key.
@@ -39,9 +39,9 @@ The database backup job of prod writes its backups to `kore-backups`. The nonpro
 
 ### Uses
 
-- The database backup job uses its key.
+- The database backup job will use its key, once its flag is on.
 - The daily snapshot of the secrets store on prod will use its key from its first run. The snapshot job will read this one Secret and will make no copy of it.
-- This exception gives no database its own bucket, path or key. [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927) will refuse them. Backups of Flagger of prod go into `kore-backups`. Backups of Flagger of nonprod will go into `kore-backups-nonprod`, at the usual path, once that bucket is on main. The reason is that an own key is one more key outside the secrets store, and an own path needs code. The usual path needs neither.
+- This exception gives no database its own bucket, path or key. [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927) will refuse them. Backups of Flagger of prod will go into `kore-backups`. Backups of Flagger of nonprod will go into `kore-backups-nonprod`, at the usual path, once that bucket is on main. The reason is that an own key is one more key outside the secrets store, and an own path needs code. The usual path needs neither.
 - This replaces the Flagger part of [Flagger has its own backup bucket](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-23-flagger-has-its-own-backup-bucket). That refinement is part of [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md). The refinement [Flagger has no own backup bucket](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-24-flagger-has-no-own-backup-bucket) states the change.
 - This record covers no read key. A restore must read its read key from standard input, as [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935) sets.
 
@@ -126,12 +126,12 @@ When it ends, a person revokes each key and deletes each `backup-write` Secret.
 - A person who holds a write key can write to its own bucket until a person revokes that key. That person can also read the address of the backup target.
 - A stolen nonprod key reaches only nonprod copies. The holder can read their ciphertext and can add objects.
 - The holder of a stolen nonprod key can change or delete an object after 2 days. The holder can no longer reach a prod copy.
-- The prod key still reaches the prod certificate copies.
+- The prod key will still reach the prod certificate copies.
 - A read gives no plain data, because each writer encrypts its dump or snapshot before the upload. [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md) states this for backups.
 - [Snapshot OpenBao daily, encrypted, to the backup target](https://github.com/corekraft/kore/issues/1659) states this for snapshots.
 - Once `kore-backups-nonprod` is on main, a holder of the nonprod key can add objects to that bucket only.
 - That is why [A restore proves that a dump is ours before it uses it](https://github.com/corekraft/kore/issues/8933) must be on main before the nonprod key.
-- Each bucket takes the certificate copies of its cluster. Each copy sits under the prefix `certificate-capture`. The rule is in [The captured certificate Secret is a recorded exception to secrets living only in the store](0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+- Each bucket will take the certificate copies of its cluster, once the capture flag is on. Each copy sits under the prefix `certificate-capture`. The rule is in [The captured certificate Secret is a recorded exception to secrets living only in the store](0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 - The buckets also take the canary objects.
 - The copies are age ciphertext, so the key gives no plain data.
 - A prod key can delete or overwrite a prod object older than its 13-day lock. The lifecycle ends each prod object at 14 days.
