@@ -418,10 +418,24 @@ test("a failing related test blocks the commit with one actionable line", () => 
   );
 });
 
-test("a failing full unit suite blocks the commit with one actionable line", () => {
+test("a failing full unit suite blocks the commit with one actionable line that names four workers when unset", () => {
   const result = commit(["tools/kore/package.json"], ["test:unit"]);
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /^pre-commit: unit tests failed; run .+\n$/);
+  assert.equal(
+    result.stderr,
+    "pre-commit: unit tests failed; run 'KORE_TEST_WORKERS=4 npm run test:unit' in tools/kore and fix them\n",
+  );
+});
+
+test("a failing full unit suite names the KORE_TEST_WORKERS value that is already set", () => {
+  const result = commit(["tools/kore/package.json"], ["test:unit"], {
+    workers: "6",
+  });
+  assert.notEqual(result.status, 0);
+  assert.equal(
+    result.stderr,
+    "pre-commit: unit tests failed; run 'KORE_TEST_WORKERS=6 npm run test:unit' in tools/kore and fix them\n",
+  );
 });
 
 for (const file of ["tools/harness/src/a.ts", "tools/harness/tests/a.ts"]) {
