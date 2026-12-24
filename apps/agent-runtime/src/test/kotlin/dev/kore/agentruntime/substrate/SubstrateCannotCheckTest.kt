@@ -53,10 +53,10 @@ class SubstrateCannotCheckTest {
             command,
             AgentRuntimeSettings.Substrate(atespace = "trial-space"),
             SandboxRecordFiles(directory),
-        ) { actor, _ ->
-            check(actor in ate.actors) { "no route to $actor" }
+        ) { actor, sent ->
+            if (actor !in ate.actors) throw SubstrateFailed("atenet-router answered 404 for the actor $actor")
             routerFailure?.let { throw it }
-            CommandResult("", "", checkExit)
+            CommandResult("", "", if ("install_claude.py" in sent) 0 else checkExit)
         }
         val ids = object : SandboxIds {
             override fun next(): String = "sbx-${++issued}"

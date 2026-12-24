@@ -5,7 +5,6 @@ import ch.qos.logback.classic.Logger
 import com.nimbusds.jwt.JWTClaimsSet
 import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.sandbox.SandboxRequest
-import java.util.Base64
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -43,8 +42,7 @@ private fun personToken(change: JWTClaimsSet.Builder.() -> Unit = {}) = token {
 private fun Api.sandbox(signIn: Boolean = true) =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "lane-writer", false, signIn = signIn)).id
 
-private fun terminal(id: String) =
-    get("$SANDBOXES/$id/terminal").header("Sec-WebSocket-Key", Base64.getEncoder().encodeToString(ByteArray(16)))
+private fun terminal(id: String) = get("$SANDBOXES/$id/terminal").upgrading()
 
 private fun Api.with(token: String, request: MockHttpServletRequestBuilder): ResultActions =
     mvc.perform(request.header("Authorization", "Bearer $token"))
@@ -203,6 +201,20 @@ class AgentSandboxPersonTest {
 
             val attempt = listOf("terminal $id main", "closed $id")
             assertEquals(attempt + attempt, cluster.done)
+        }
+
+    @Test
+    fun `a GET of the person that is no websocket upgrade opens no terminal`() =
+        withRealm(person = person, cluster = cluster) {
+            val id = sandbox()
+            cluster.opens = true
+
+            with(personToken(), get("$SANDBOXES/$id/terminal"))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value("FIELD_INVALID"))
+                .andExpect(jsonPath("$.detail.field").value("Upgrade"))
+
+            assertEquals(emptyList<String>(), cluster.done)
         }
 
     @Test
