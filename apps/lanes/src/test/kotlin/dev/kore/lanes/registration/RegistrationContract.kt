@@ -50,15 +50,25 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
     private fun fixFor(status: Int): String =
         when (status) {
             401, 403 ->
-                "Undercurrent refused the token. Give Undercurrent this issuer, key set address and audience, " +
+                "Undercurrent refused the token. Give Undercurrent this issuer, key set address, audience and subject, " +
                     "as the run printed them: issuer ${keys.issuer}, key set address ${keys.keySetAddress}, " +
-                    "audience ${RegistrationKeys.AUDIENCE}. Undercurrent must reach the key set address, " +
-                    "and it must read the new key of this run, which changes on every run. " +
+                    "audience ${RegistrationKeys.AUDIENCE}, and the subject ${RegistrationKeys.SUBJECT} " +
+                    "in UNDERCURRENT_REGISTRATION_SUBJECTS. " +
+                    "Undercurrent accepts an http key set address only for 127.0.0.1, localhost and [::1], so keep " +
+                    "${RegistrationTarget.KEY_SET_HOST_VARIABLE} at one of those three. When Undercurrent runs on another " +
+                    "machine, make the key set port answer on that machine's 127.0.0.1 through a tunnel. " +
+                    "Undercurrent must read the new key of this run, which changes on every run. " +
                     "Set ${RegistrationTarget.KEY_SET_HOST_VARIABLE} and ${RegistrationTarget.KEY_SET_PORT_VARIABLE} " +
                     "to keep the address the same between runs. Undercurrent does not fetch the key set again " +
                     "for 10 seconds after a fetch, so wait 10 seconds, then run the test again."
             404 -> "The route or the subject was not found. Check the base address in ${RegistrationTarget.VARIABLE}."
-            else -> "Check the base address in ${RegistrationTarget.VARIABLE} and that the registration API is running."
+            400, 422 ->
+                "Undercurrent refused the body with status $status. Read the Undercurrent log for the field it names, " +
+                    "then fix the lane subject that the test sends."
+            in 500..599 -> "Undercurrent failed with status $status. Read the Undercurrent log for status $status."
+            else ->
+                "Undercurrent answered with status $status. Check the base address in ${RegistrationTarget.VARIABLE}, " +
+                    "then read the Undercurrent log for status $status."
         }
 
     private fun assertStationsUnchanged(sent: JsonNode, read: JsonNode) {

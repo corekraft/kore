@@ -41,7 +41,8 @@ object RegistrationTarget {
         val named = nonprodHostOf(environment)
         val fix =
             if (holdsProd(host)) {
-                "The host $host holds prod, so the contract refuses it. Set $VARIABLE to a nonprod address, or to a loopback address."
+                "The host $host holds prod, so the contract refuses it. Set $VARIABLE to a loopback address, " +
+                    "or to a host without prod that $NONPROD_HOST_VARIABLE names exactly."
             } else if (named == null) {
                 "The host $host is not loopback, and $NONPROD_HOST_VARIABLE names no host. " +
                     "Set $NONPROD_HOST_VARIABLE=$host to allow it, or set $VARIABLE to a loopback address."
@@ -54,11 +55,13 @@ object RegistrationTarget {
 
     private fun notABaseAddress(value: String): String =
         "$VARIABLE is \"$value\", which is not a base address. " +
-            "Set it to an address with http or https and a host, such as https://undercurrent.example."
+            "Set it to an address with http or https and a host, such as http://127.0.0.1:8080. " +
+            "For a host that is not loopback, also set $NONPROD_HOST_VARIABLE to that host exactly."
 
     fun skipMessage(): String =
         "No $VARIABLE is set, so the Undercurrent registration contract did not run. " +
-            "Set $VARIABLE to the base address of Undercurrent, such as https://undercurrent.example. " +
+            "Set $VARIABLE to the base address of Undercurrent, such as http://127.0.0.1:8080. " +
+            "For a host that is not loopback, also set $NONPROD_HOST_VARIABLE to that host exactly. " +
             "Then run from apps/lanes: ./gradlew --no-daemon :test " +
             "--tests 'dev.kore.lanes.registration.UndercurrentRegistrationContractTest' --info. " +
             "The flag --info shows the settings the test prints. " +
