@@ -9,6 +9,7 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import com.sun.net.httpserver.HttpServer
+import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.config.AgentRuntimeConfiguration
 import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagSource
@@ -50,7 +51,7 @@ private const val NOT_VALID = "The token is not valid for agent-runtime: its sig
 private val realmKey: RSAKey = RSAKeyGenerator(2048).keyID("realm").generate()
 private val otherKey: RSAKey = RSAKeyGenerator(2048).keyID("realm").generate()
 
-private fun token(key: RSAKey = realmKey, change: JWTClaimsSet.Builder.() -> Unit = {}): String {
+internal fun token(key: RSAKey = realmKey, change: JWTClaimsSet.Builder.() -> Unit = {}): String {
     val claims = JWTClaimsSet.Builder()
         .issuer(ISSUER)
         .audience("agent-runtime")
@@ -64,9 +65,10 @@ private fun token(key: RSAKey = realmKey, change: JWTClaimsSet.Builder.() -> Uni
         .serialize()
 }
 
-private fun withRealm(
+internal fun withRealm(
     onlyFor: String? = null,
     keysStatus: Int = 200,
+    person: PersonValues = PersonValues(),
     cluster: SandboxCluster = FakeSandboxCluster(),
     check: Api.() -> Unit,
 ) {
@@ -80,7 +82,7 @@ private fun withRealm(
     try {
         val flags = FlagSource { flag, subject -> flag == CALLER_TOKENS && (onlyFor == null || subject == onlyFor) }
         val url = "http://127.0.0.1:${keys.address.port}/certs"
-        val callers = AgentRuntimeConfiguration().callerResolver(flags, ISSUER, url)
+        val callers = AgentRuntimeConfiguration().callerResolver(flags, ISSUER, url, person)
         val archive = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
         withApi(callers = callers, cluster = cluster, archive = archive, check = check)
     } finally {
@@ -101,6 +103,7 @@ private fun route(action: String, one: String) = when (action) {
     "stop" -> delete(one)
     "suspend" -> post("$one/suspend")
     "resume" -> post("$one/resume")
+    "open a terminal in" -> get("$one/terminal").upgrading()
     else -> post("$one/commands").contentType(MediaType.APPLICATION_JSON).content("""{"command": "id"}""")
 }
 
@@ -170,7 +173,7 @@ class AgentSandboxCallerTokenTest {
     }
 
     @ParameterizedTest(name = "a second role of the suborg gets a refusal to {0} a sandbox of the first")
-    @ValueSource(strings = ["read", "stop", "suspend", "resume", "run a command in"])
+    @ValueSource(strings = ["read", "stop", "suspend", "resume", "run a command in", "open a terminal in"])
     fun secondRole(action: String) = withRealm {
         startAs(token()).andExpect(status().isCreated)
         val one = "$SANDBOXES/sbx-1"
@@ -184,7 +187,9 @@ class AgentSandboxCallerTokenTest {
     }
 
     @ParameterizedTest(name = "in a marked agent sandbox, {0} takes the token first, then the rule of the mark")
-    @ValueSource(strings = ["read", "list", "stop", "suspend", "resume", "run a command in"])
+    @ValueSource(
+        strings = ["read", "list", "stop", "suspend", "resume", "run a command in", "open a terminal in"],
+    )
     fun markedSandbox(action: String) {
         val cluster = ActingCluster()
         withRealm(cluster = cluster) {
@@ -208,7 +213,7 @@ class AgentSandboxCallerTokenTest {
             when (action) {
                 "suspend" -> answer.andExpect(status().isUnprocessableContent)
                     .andExpect(jsonPath("$.code").value("ACTION_NOT_AVAILABLE"))
-                "run a command in" -> answer.andExpect(status().isForbidden)
+                "run a command in", "open a terminal in" -> answer.andExpect(status().isForbidden)
                     .andExpect(jsonPath("$.code").value("SANDBOX_MARKED"))
                 else -> answer.andExpect(status().isOk)
             }
@@ -245,6 +250,7 @@ class AgentSandboxCallerTokenTest {
                 FlagSource { _, _ -> true },
                 if (setting == "issuer") "" else ISSUER,
                 if (setting == "jwk-set-uri") "" else "https://keycloak.invalid/certs",
+                PersonValues(),
             )
         }
 
