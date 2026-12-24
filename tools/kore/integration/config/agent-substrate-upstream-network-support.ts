@@ -116,12 +116,39 @@ export function callerPolicyTests() {
     ]);
   });
 
-  test("changes no other network policy of upstream", async () => {
+  installedPolicyTests();
+}
+
+function installedPolicyTests() {
+  test("admits to atelet only ate-api-server, on its API port, and names a source in each rule", async () => {
+    const policies = Object.values(await installedPolicies());
+    const onAtelet = policies.filter(({ spec }) => {
+      const selector = spec!["podSelector"] as Record<string, unknown>;
+      const labels = selector["matchLabels"] as { app?: string } | undefined;
+      return Object.keys(selector).length === 0 || labels?.app === "atelet";
+    });
+    expect(onAtelet.flatMap(({ spec }) => spec!.ingress ?? [])).toEqual([
+      {
+        from: [{ podSelector: { matchLabels: { app: "ate-api-server" } } }],
+        ports: [{ protocol: "TCP", port: "grpc" }],
+      },
+    ]);
+    const rules = policies.flatMap(({ spec }) => spec!.ingress ?? []);
+    expect(rules.filter(({ from }) => !from?.length)).toEqual([]);
+  });
+
+  test("changes no other network policy of upstream, and leaves out the two that it must not install", async () => {
     const changed = ["ate-api-server", "atenet-router"];
     const others = (all: Record<string, Manifest>) =>
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();
-    const original = await upstreamPolicies();
+    const {
+      "ate-idp-server": identity,
+      "ate-system-observability": open,
+      ...original
+    } = await upstreamPolicies();
+    expect(identity).toBeDefined();
+    expect(open!.spec!.ingress![0]).not.toHaveProperty("from");
     const ours = ["ate-golden-store", "golden-digest"];
     expect(Object.keys(installed).sort()).toEqual(
       [...Object.keys(original), ...ours].sort(),

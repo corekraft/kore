@@ -30,6 +30,18 @@
         ],
         "soakHours": 24
       }
+    },
+    {
+      "name": "agent-runtime.caller-tokens",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod refuses an anonymous call and accepts a token of the realm platform"],
+        "soakHours": 24
+      }
     }
   ]
 }
