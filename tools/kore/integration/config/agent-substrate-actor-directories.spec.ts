@@ -40,8 +40,6 @@ const serviceEnds = [
   "A sandbox without the mark stays.",
   "The service deletes a lost sandbox at once, with no archive.",
   "It does the same with a marked one that crashed or that Substrate suspended.",
-  "24 hours with no ticket given and no result taken out",
-  "nothing counts. So a marked sandbox ends 24 hours after its start.",
   "Nobody uses an end by the service to get round the rules for a delete.",
   "You can wait for the time end of a sandbox with work only if its holder knows the end time.",
   "The holder must also have the result outside the sandbox, or give it up in writing.",
@@ -210,6 +208,19 @@ test("the yes has a request in a ticket to stand on, with no private content", a
   );
   expect(await listStep()).toContain("Then write a request with the list in a ticket.");
   expect(await listStep()).toContain(`It gives the time of the list. ${noPrivateContent}`);
+});
+
+test("the idle end of a marked sandbox is 24 hours with no work, as its record counts work", async () => {
+  const title =
+    "The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox";
+  const paragraph = (name: string) =>
+    `The idle end of a marked sandbox comes after 24 hours with no work. The record ${name} says what counts as work. If nothing that counts happens, the sandbox ends 24 hours after its start.`;
+  const link = `[${title}](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)`;
+  const [step, chart] = [await listStep(), await warning()];
+
+  expect(step).toContain(paragraph(link));
+  expect(chart).toContain(paragraph(`"${title}"`));
+  expect(`${step} ${chart}`).not.toMatch(/8519|ticket given/);
 });
 
 test("no sentence asks a sandbox to push, because no sandbox can", async () => {

@@ -449,13 +449,10 @@ permits: an agent can make the limit stricter.
        It does the same with a marked one that crashed or that Substrate
        suspended.
 
-       The idle end of a marked sandbox comes after 24 hours with no ticket given
-       and no result taken out. The record of this rule has this title.
-       [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
-       The ticket
-       [feat(agent-runtime): a marked agent sandbox gets its work by ticket number only](https://github.com/corekraft/kore/issues/8519)
-       brings both. Until it is on `main`, nothing counts. So a marked sandbox
-       ends 24 hours after its start.
+       The idle end of a marked sandbox comes after 24 hours with no work. The
+       record [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md) says
+       what counts as work. If nothing that counts happens, the sandbox ends 24
+       hours after its start.
 
        Nobody uses an end by the service to get round the rules for a delete.
        You can wait for the time end of a sandbox with work only if its holder
