@@ -29,8 +29,8 @@ The record [The owner keeps only money](../../../decisions/0222-the-owner-keeps-
 gives destruction of data to the advisor or to a brief with a challenger. That
 is so also where a rule names the owner. This record makes one exception: the
 delete of an agent sandbox with a sign-in or work. Owner-main decided on
-2026-12-24 that this delete needs the owner's yes. Nobody can bring back a sign-in, or work that
-nobody pushed. Each other case stays as that record says.
+2026-12-24 that this delete needs the owner's yes. Nobody can bring back a
+sign-in or lost work. Each other case stays as that record says.
 
 ## Decision
 
@@ -368,19 +368,28 @@ nobody pushed. Each other case stays as that record says.
        The list cannot show an actor that has no record and no file on a node. An
        actor that a person made with `kubectl ate` can be such an actor.
 
+       A delete by a person or a session has these rules.
+
        No source shows whether a sandbox holds work, so a missing sign-in mark
        does not show that a sandbox is free. Each agent sandbox counts as one
        with work until its holder confirms in writing that it has none.
+
+       Work is one of these three things:
+
+       - a ticket that runs
+       - a result that the relay has not yet taken and stored outside the sandbox
+       - a file that the holder still needs
+
+       These rules say who the holder is and what the confirmation is:
 
        - The record names the holder: the person or the session for whom somebody
          started the sandbox. Nobody confirms for another holder. A sandbox also
          counts as one with work when its record names no holder, its holder no
          longer exists or no answer comes.
-       - The confirmation names the exact sandbox and the time. It says that there
-         is no commit that is not pushed, no file that is not committed and
-         nothing else that somebody needs.
-       - A holder that is a session looks first, with `git status` and a look for
-         commits that it did not push. "Probably empty" is no confirmation.
+       - The confirmation names the exact sandbox and the time. It says that the
+         sandbox holds none of the three things.
+       - A holder that is a session looks at the three things before it writes.
+         "Probably empty" is no confirmation.
        - The confirmation counts only for the state at its time. A sandbox that
          somebody used after that time needs a new one.
        - A sandbox with a sign-in mark always needs the owner's yes, also when its
@@ -389,8 +398,8 @@ nobody pushed. Each other case stays as that record says.
 
        Then write a request with the list. It gives each sandbox by its id, with
        its holder, what is in it and the confirmation of its holder, if there is
-       one. It gives the time of the list. A delete ends the sign-in, and it can
-       lose work that nobody pushed. The person signs in again after the change.
+       one. It gives the time of the list. A delete ends the sign-in, and it loses
+       the work in the sandbox. The person signs in again after the change.
 
        Delete a sandbox with a sign-in or work, or in doubt, only after the
        owner's yes that names that sandbox, through owner-main. A yes for a group
@@ -411,10 +420,37 @@ nobody pushed. Each other case stays as that record says.
        The calls need the caller check of the service, which the flag
        `agent-runtime.caller-tokens` turns on.
 
-       Or wait until the service ends each sandbox, at most 7 days. From the
-       start of the wait, nobody starts a new agent sandbox. The wait replaces
-       the delete, not the look afterwards: the step goes on only when the list
-       is empty. In each other case, stop and ask the one whom
+       An end by the service is different. It asks nobody, and the rules for a
+       delete do not stop it. With the settings on `main`, the service ends a
+       sandbox in these cases:
+
+       - It is idle too long: 2 hours without the sign-in mark, 24 hours with it.
+       - It reaches its last end: 24 hours after its start without the mark,
+         168 hours with it.
+       - It has the mark and has no sign-in 24 hours after its start.
+       - It is lost. Or it has the mark, and it crashed or Substrate suspended it.
+
+       `main` has no archive adapter. So at an end by time, the service deletes a
+       marked sandbox with no archive. Its work is lost. A sandbox without the
+       mark stays. The service deletes a lost sandbox at once, with no archive.
+       It does the same with a marked one that crashed or that Substrate
+       suspended.
+
+       The idle end of a marked sandbox comes after 24 hours with no ticket given
+       and no result taken out. The record of this rule has this title.
+       [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
+       The ticket
+       [feat(agent-runtime): a marked agent sandbox gets its work by ticket number only](https://github.com/corekraft/kore/issues/8519)
+       brings both. Until it is on `main`, nothing counts. So a marked sandbox
+       ends 24 hours after its start.
+
+       Nobody uses an end by the service to get round the rules for a delete.
+       You can wait for the time end of a sandbox with work only if its holder
+       knows the end time. The holder must also have the result outside the
+       sandbox, or give it up in writing. From the start of the wait, nobody
+       starts a new agent sandbox. The wait replaces the delete, not the look
+       afterwards: the step goes on only when the list is empty. In each other
+       case, stop and ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
        names for destruction of data.
 
