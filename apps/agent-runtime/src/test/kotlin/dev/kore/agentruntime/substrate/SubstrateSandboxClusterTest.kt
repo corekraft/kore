@@ -85,16 +85,13 @@ class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
 
     private val records = SandboxRecordFiles(Files.createTempDirectory(shared, "records"))
-    private val cluster = SubstrateSandboxCluster(
-        ate,
-        AgentRuntimeSettings.Substrate(
-            atespace = "trial-space",
-            template = "shell-template",
-            vcpu = 2,
-            memoryGiB = 1,
-        ),
-        records,
+    private val settings = AgentRuntimeSettings.Substrate(
+        atespace = "trial-space",
+        template = "shell-template",
+        vcpu = 2,
+        memoryGiB = 1,
     )
+    private val cluster = SubstrateSandboxCluster(ate, settings, records)
     private val started = Instant.parse("2026-12-22T22:00:00Z")
 
     private fun spec(
