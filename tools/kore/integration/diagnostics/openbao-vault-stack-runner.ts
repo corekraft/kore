@@ -63,16 +63,26 @@ export async function tofu(
     );
     return { code: 0, out: `${stdout}${stderr}` };
   } catch (error) {
-    const failure = error as {
-      code?: number;
-      stdout?: string;
-      stderr?: string;
-    };
-    return {
-      code: failure.code ?? 1,
-      out: `${failure.stdout ?? ""}${failure.stderr ?? ""}`,
-    };
+    return resultOfFailure(error);
   }
+}
+
+export function resultOfFailure(error: unknown): {
+  code: number;
+  out: string;
+} {
+  const failure = error as {
+    code?: unknown;
+    stdout?: string;
+    stderr?: string;
+  };
+  if (typeof failure.code !== "number") {
+    throw error;
+  }
+  return {
+    code: failure.code,
+    out: `${failure.stdout ?? ""}${failure.stderr ?? ""}`,
+  };
 }
 
 export async function initialised(

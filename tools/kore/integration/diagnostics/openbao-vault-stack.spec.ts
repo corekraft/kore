@@ -5,6 +5,7 @@ import { test } from "vitest";
 import {
   initialised,
   nonprodName,
+  resultOfFailure,
   runnerEnvironment,
   stackDirectory,
   tofu,
@@ -180,6 +181,28 @@ test("the reader account name, the auth mount and the API host are fixed in main
       `${name} must not be a variable, so no -var or TF_VAR_ can set it`,
     );
   }
+});
+
+test("a failure with an exit code is a plan result, and a failure without one is thrown again", () => {
+  assert.deepEqual(
+    resultOfFailure(
+      Object.assign(new Error("exit 1"), {
+        code: 1,
+        stdout: "plan out",
+        stderr: " and err",
+      }),
+    ),
+    { code: 1, out: "plan out and err" },
+  );
+  const missing = Object.assign(new Error("spawn tofu ENOENT"), {
+    code: "ENOENT",
+  });
+  assert.throws(() => resultOfFailure(missing), /spawn tofu ENOENT/);
+  const timedOut = Object.assign(new Error("timed out"), {
+    code: null,
+    killed: true,
+  });
+  assert.throws(() => resultOfFailure(timedOut), /timed out/);
 });
 
 test("the stack holds no token, reviewer JWT or password", () => {
