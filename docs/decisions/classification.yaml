@@ -1467,4 +1467,9 @@
       "home": "agent-runtime",
       "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
     },
+  "0402":
+    {
+      "home": "factory",
+      "why": "Sets which session role may run the judge commands and the merge queue of the harness.",
+    },
 }
