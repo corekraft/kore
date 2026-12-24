@@ -11,128 +11,48 @@ vi.mock("./guard-role-protected.js");
 
 const ROOT = "/repo";
 
-const FORMS: { command: string; allowed: boolean }[] = [
-  { command: "harness harness heavy-run -- ls", allowed: true },
-  {
-    command: "cd tools/harness && harness harness heavy-run -- rm -f ../x",
-    allowed: true,
-  },
-  {
-    command:
-      "cd tools/harness && harness harness heavy-run -- cp ../x.txt y.txt",
-    allowed: true,
-  },
-  {
-    command:
-      "cd tools/harness && harness harness heavy-run -- ls ; harness harness heavy-run -- ls",
-    allowed: true,
-  },
-  {
-    command: "cd tools/harness; harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "harness harness heavy-run -- ls && cd tools/harness",
-    allowed: false,
-  },
-  {
-    command: "cd tools/harness && cd . && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  { command: "cd - && harness harness heavy-run -- ls", allowed: false },
-  { command: "cd $HOME && harness harness heavy-run -- ls", allowed: false },
-  { command: "cd -P tools && harness harness heavy-run -- ls", allowed: false },
-  { command: "pushd tools && harness harness heavy-run -- ls", allowed: false },
-  {
-    command: "bash -c 'cd tools'; harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "eval 'cd tools' && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "echo $(cd tools); harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  { command: "(cd tools) && harness harness heavy-run -- ls", allowed: false },
-  {
-    command: 'echo "a)" && (cd tools); harness harness heavy-run -- ls',
-    allowed: false,
-  },
-  {
-    command: "echo $(true)(cd tools); harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "{ cd tools; } && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "if cd tools; then harness harness heavy-run -- ls; fi",
-    allowed: false,
-  },
-  {
-    command: "while cd tools; do harness harness heavy-run -- ls; done",
-    allowed: false,
-  },
-  { command: "! cd tools && harness harness heavy-run -- ls", allowed: false },
-  {
-    command: "builtin cd tools && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: ">/dev/null cd tools && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "env -C tools harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "source ./x.sh && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  { command: "git add . && harness harness heavy-run -- ls", allowed: true },
-  { command: "harness harness heavy-run -- ls ; grep -r x .", allowed: true },
-  { command: "X=1 . tools && harness harness heavy-run -- ls", allowed: false },
-  {
-    command: "if . tools; then harness harness heavy-run -- ls; fi",
-    allowed: false,
-  },
-  {
-    command: "while . tools; do harness harness heavy-run -- ls; done",
-    allowed: false,
-  },
-  {
-    command: "{ . tools; } && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  { command: "! . tools && harness harness heavy-run -- ls", allowed: false },
-  {
-    command: "builtin . tools && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "command . tools && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: ">/dev/null . tools && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "> /dev/null . tools && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "bash -c '. tools' && harness harness heavy-run -- ls",
-    allowed: false,
-  },
-  {
-    command: "eval '. tools' && harness harness heavy-run -- ls",
-    allowed: false,
-  },
+const ALLOWED: string[] = [
+  "harness harness heavy-run -- ls",
+  "cd tools/harness && harness harness heavy-run -- rm -f ../x",
+  "cd tools/harness && harness harness heavy-run -- cp ../x.txt y.txt",
+  "cd tools/harness && harness harness heavy-run -- ls ; harness harness heavy-run -- ls",
+  "git add . && harness harness heavy-run -- ls",
+  "harness harness heavy-run -- ls ; grep -r x .",
+];
+
+const REFUSED: string[] = [
+  "cd tools/harness; harness harness heavy-run -- ls",
+  "harness harness heavy-run -- ls && cd tools/harness",
+  "cd tools/harness && cd . && harness harness heavy-run -- ls",
+  "cd - && harness harness heavy-run -- ls",
+  "cd $HOME && harness harness heavy-run -- ls",
+  "cd -P tools && harness harness heavy-run -- ls",
+  "pushd tools && harness harness heavy-run -- ls",
+  "bash -c 'cd tools'; harness harness heavy-run -- ls",
+  "eval 'cd tools' && harness harness heavy-run -- ls",
+  "echo $(cd tools); harness harness heavy-run -- ls",
+  "(cd tools) && harness harness heavy-run -- ls",
+  'echo "a)" && (cd tools); harness harness heavy-run -- ls',
+  "echo $(true)(cd tools); harness harness heavy-run -- ls",
+  "{ cd tools; } && harness harness heavy-run -- ls",
+  "if cd tools; then harness harness heavy-run -- ls; fi",
+  "while cd tools; do harness harness heavy-run -- ls; done",
+  "! cd tools && harness harness heavy-run -- ls",
+  "builtin cd tools && harness harness heavy-run -- ls",
+  ">/dev/null cd tools && harness harness heavy-run -- ls",
+  "env -C tools harness harness heavy-run -- ls",
+  "source ./x.sh && harness harness heavy-run -- ls",
+  "X=1 . tools && harness harness heavy-run -- ls",
+  "if . tools; then harness harness heavy-run -- ls; fi",
+  "while . tools; do harness harness heavy-run -- ls; done",
+  "{ . tools; } && harness harness heavy-run -- ls",
+  "! . tools && harness harness heavy-run -- ls",
+  "builtin . tools && harness harness heavy-run -- ls",
+  "command . tools && harness harness heavy-run -- ls",
+  ">/dev/null . tools && harness harness heavy-run -- ls",
+  "> /dev/null . tools && harness harness heavy-run -- ls",
+  "bash -c '. tools' && harness harness heavy-run -- ls",
+  "eval '. tools' && harness harness heavy-run -- ls",
 ];
 
 beforeEach(() => {
@@ -140,18 +60,17 @@ beforeEach(() => {
   vi.mocked(checkDelivery).mockReturnValue(null);
 });
 
-describe("a heavy run takes one form of cd", () => {
-  it.each(FORMS)("$command", ({ command, allowed }) => {
-    const verdict = checkRole("writer", "Bash", { command }, ROOT, {
-      cwd: ROOT,
-    });
+const verdictOf = (command: string) =>
+  checkRole("writer", "Bash", { command }, ROOT, { cwd: ROOT });
 
-    if (allowed) {
-      expect(verdict).toBeNull();
-    } else {
-      expect(verdict).toEqual(
-        expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
-      );
-    }
+describe("a heavy run takes one form of cd", () => {
+  it.each(ALLOWED)("allows %s, a cd form the guard reads", (command) => {
+    expect(verdictOf(command)).toBeNull();
+  });
+
+  it.each(REFUSED)("refuses %s with heavy-run-form", (command) => {
+    expect(verdictOf(command)).toEqual(
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    );
   });
 });
