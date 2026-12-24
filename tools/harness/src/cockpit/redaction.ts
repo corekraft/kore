@@ -3,6 +3,9 @@ const REJECTED_PATTERNS = [...TOKEN_FRAGMENTS, "/home/", "/Users/", "~/"];
 const ALLOWED_ADDRESS = /https:\/\/github\.com\/corekraft\/[\w./-]*/g;
 const PATH_START = /(?<![\p{L}\p{Nd}])\/[\w.-]/u;
 
+export const REWORD_FIX =
+  "Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:";
+
 export function isOtherOwnerLink(url: string): boolean {
   const github = "https://github.com/";
   return url.startsWith(github) && !url.startsWith(`${github}corekraft/`);

@@ -9,6 +9,7 @@ import {
   type CheckInput,
 } from "./lane-publish.js";
 import type { Outcome } from "./publish.js";
+import { REWORD_FIX } from "./redaction.js";
 
 export type FactoryCheckInput = FactoryReadInput & CheckInput;
 
@@ -44,7 +45,7 @@ async function redactedRecordOf(
     ({ pointer, rule }) => `${pointer}: ${rule} rule`,
   );
   if (lines.length > 0) {
-    return `The factory record is not clean. Nothing is posted. Fix the source of each field, a release tag, a tier label or a host name:\n${lines.join("\n")}`;
+    return `The factory record is not clean. Nothing is posted. Fix the source of each field, a release tag, a tier label or a host name. ${REWORD_FIX}\n${lines.join("\n")}`;
   }
   const owner = record.owner.map((item, index) => ({
     ...item,
