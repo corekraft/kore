@@ -8,6 +8,7 @@ import {
   sendBackLabel,
 } from "../judge/index.js";
 import { signedBody } from "../sender/index.js";
+import { overlay, testHarness } from "../testing/index.js";
 import { FAILED } from "./output.js";
 import { CONFLICT_TEXT, judgeConflictRefusal } from "./spawn-judge-conflict.js";
 
@@ -21,6 +22,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   sendBackLedgerOf: vi.fn(() => Promise.resolve(LEDGER)),
 }));
 vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 const HEAD = "abc1234def5678";
 const LEDGER = { ledger: true };
@@ -41,7 +43,6 @@ type Run = (
 function deps(view: string, code = 0) {
   return {
     env: {} as Record<string, string | undefined>,
-    cwd: "/main",
     root: vi.fn(() => Promise.resolve("/main")),
     runner: {
       run: vi.fn<Run>(() =>
@@ -287,5 +288,42 @@ describe("session spawn reads the merge state only for a judge given a pull requ
 
     expect(await judgeConflictRefusal(d, "writer", "7")).toBeUndefined();
     expect(d.runner.run).not.toHaveBeenCalled();
+  });
+});
+
+describe("session spawn posts the conflict send-back for every session", () => {
+  it("posts the conflict for a product-lead session with the judge-role-check flag on", async () => {
+    const { deps: checkout } = testHarness({
+      files: {
+        "/repo/.git/HEAD": "ref",
+        "/repo/infra/environments/local/environment.yaml": overlay({
+          "judge-role-check": true,
+        }),
+      },
+    });
+    const base = deps(viewOf("CONFLICTING"));
+    const asLead = {
+      ...base,
+      fs: checkout.fs,
+      bundleUrl: "file:///repo/skills/bin/harness.mjs",
+      processes: {
+        pid: 2,
+        entry: async (pid: number) =>
+          pid === 2
+            ? { parent: 3, name: "node", program: "n" }
+            : { parent: 0, name: "claude", program: "claude" },
+        startValues: async () =>
+          new Map([
+            ["KORE_ROLE", "product-lead"],
+            ["KORE_AGENT", "lead"],
+          ]),
+      },
+    };
+
+    const refusal = await judgeConflictRefusal(asLead, "judge", "7");
+
+    expect(refusal).toEqual({ error: CONFLICT_TEXT, code: FAILED });
+    expect(postsOf(base)).toHaveLength(1);
+    expect(recordSendBackEvent).toHaveBeenCalledOnce();
   });
 });

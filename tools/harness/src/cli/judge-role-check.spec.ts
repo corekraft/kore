@@ -30,6 +30,7 @@ import {
 } from "./judge-shared.js";
 import { land } from "./queue-merge-land.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 vi.mock("./judge-approve-light.js", () => ({ assertLightJudge: vi.fn() }));
 vi.mock("./judge-owner.js", () => ({
   ownerLoginFor: vi.fn(async () => "junners"),

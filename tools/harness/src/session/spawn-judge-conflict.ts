@@ -3,7 +3,6 @@ import {
   hasSentBack,
   originRepoOf,
   recordSendBackEvent,
-  requireJudge,
   sendBackBody,
   sendBackLabel,
   sendBackLedgerOf,
@@ -22,16 +21,7 @@ const RERUN = "harness session spawn --role judge";
 
 type Deps = Pick<
   CliDeps,
-  | "env"
-  | "runner"
-  | "root"
-  | "stderr"
-  | "bundleUrl"
-  | "fs"
-  | "clock"
-  | "ids"
-  | "processes"
-  | "cwd"
+  "env" | "runner" | "root" | "stderr" | "bundleUrl" | "fs" | "clock" | "ids"
 >;
 
 interface PrState {
@@ -117,20 +107,6 @@ export async function judgeConflictRefusal(
   }
   if (state.mergeable !== CONFLICTING) {
     return undefined;
-  }
-  return await sendConflictBack(deps, { root, repo, pr, state });
-}
-
-async function sendConflictBack(
-  deps: Deps,
-  target: { root: string; repo: string; pr: string; state: PrState },
-): Promise<Refusal> {
-  const { root, repo, pr, state } = target;
-  try {
-    await requireJudge(deps, "send back");
-  } catch (error) {
-    const refused = refusalOf(error);
-    return { ...refused, error: `${CONFLICT_TEXT} ${refused.error}` };
   }
   const alreadyPosted = hasSentBack(
     { comments: state.comments, headSha: state.headRefOid },
