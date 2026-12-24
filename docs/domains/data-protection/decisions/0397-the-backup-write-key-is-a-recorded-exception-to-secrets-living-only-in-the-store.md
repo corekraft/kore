@@ -145,6 +145,12 @@ When it ends, a person revokes each key and deletes each `backup-write` Secret.
 - [Add the certificate restore step from the off-box backup behind a flag that is off](https://github.com/corekraft/kore/issues/6306) must prove that a copy is ours.
 - [Add the certificate restore step from the off-box backup behind a flag that is off](https://github.com/corekraft/kore/issues/6306) must also solve the end of each copy. The end is 3 days on kore-nonprod and 14 days on kore-prod.
 - The flag goes on only after that.
+- The capture takes its key from an encrypted file in git today. This record forbids that.
+- kore-nonprod and kore-prod have no such file.
+- This record names no key source for the capture.
+- The capture flag stays off until a change gives the capture an allowed key source.
+- The change is [Certificate capture takes its write key from an allowed source, not from a file in git](https://github.com/corekraft/kore/issues/8989).
+- The change must be on main before the capture flag goes on.
 - A copy that ends before the next copy comes is no backup.
 - Each environment has its own working recipient. [.sops.yaml](../../../../.sops.yaml) lists them.
 - The shared second recipient is the recovery recipient of [`Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller`](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), whose private part is on no server.
