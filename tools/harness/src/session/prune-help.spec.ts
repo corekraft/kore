@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { pruneHelp } from "./prune-help.js";
 
 describe("the help of session prune", () => {
-  it("declares a command that mutates only with its one flag, apply, and one optional operand, the worktree name", () => {
+  it("declares a command that mutates only with its flags, apply and require-check, and one optional operand, the worktree name", () => {
     expect(pruneHelp.effects.kind).toBe("mutates");
-    expect(Object.keys(pruneHelp.flags)).toStrictEqual(["apply"]);
+    expect(Object.keys(pruneHelp.flags)).toStrictEqual([
+      "apply",
+      "require-check",
+    ]);
     expect(pruneHelp.operand).toContain("folder name");
   });
 
