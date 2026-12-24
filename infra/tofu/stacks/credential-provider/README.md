@@ -85,8 +85,10 @@ owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
   one DNS label, so no wildcard reaches a path.
 - **The role.** The role binds the ServiceAccount `credential-provider` in the
   namespace `kore-credential-provider`, with the audience `openbao`. Its tokens
-  live 60 seconds, work for one use and carry no default policy. The names are
-  variables, because a later chart can change them.
+  live 60 seconds, work for one use and carry no default policy.
+- **The names.** `main.tf` fixes the names. The policy and the role are
+  `kore-credential-provider`. The auth method is `kubernetes`. The stack has two
+  variables, `vault_address` and `suborgs`, and no other input sets a name.
 
 OpenTofu owns the policy and the role. The stack holds no credential. The
 operator token that applies it is short-lived, and it is never stored in this

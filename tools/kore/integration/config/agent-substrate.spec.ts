@@ -86,6 +86,8 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
     },
     { id: "DaemonSet/atelet/objectstore-plugin", memory: "512Mi" },
     { id: "DaemonSet/atelet/atelet", memory: "512Mi" },
+    { id: "Deployment/atenet-router/atenet-router", memory: "256Mi" },
+    { id: "Deployment/atenet-router/envoy", memory: "512Mi" },
     {
       id: "Deployment/ate-api-server/objectstore-plugin",
       memory: "256Mi",
@@ -123,6 +125,8 @@ test("an environment can point each image at its mirror with no chart change", a
       "images.ateapi",
       "images.atecontroller",
       "images.atelet",
+      "images.atenet",
+      "images.envoy-dataplane",
       "images.objectstore-plugin",
       "images.seaweedfs",
       "images.postgres",
@@ -191,7 +195,7 @@ test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
       },
     };
     await expect(validateRepository(on)).rejects.toThrow(
-      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the record that permits their signing keys as a secrets-store exception, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542), covers only kore-nonprod and one local proof cluster); keep it off there`,
+      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542) and The object store keys that a Job makes for Agent Substrate in kore-nonprod (https://github.com/corekraft/kore/pull/8591) cover only kore-nonprod and one local proof cluster); keep it off there`,
     );
   },
 );
