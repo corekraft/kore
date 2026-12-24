@@ -76,7 +76,7 @@ dashboard shows the Secret Access Key once. A token scope is per bucket, so each
 bucket needs its own key.
 
 The write keys of kore-nonprod and kore-prod take the 12-month TTL. A person
-still replaces and revokes each of them every 90 days. A person makes neither write key until its Order of entry is complete. The entries are in [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md). Source: [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+still replaces and revokes each of them every 90 days. A person makes neither write key until its Order of entry is complete. The entries are in [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
 | Key                 | Bucket                                                  | Permission          | Where it is kept                                |
 | ------------------- | ------------------------------------------------------- | ------------------- | ----------------------------------------------- |
