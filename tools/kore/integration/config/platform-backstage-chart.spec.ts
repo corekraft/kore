@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import {
   approvedImageList,
+  backstageStartupProbeFlag,
   enabledComponents,
   findRoot,
   loadRepository,
@@ -265,4 +266,55 @@ test("each Backstage container names the numeric uid of its image's user, so the
       ]),
   );
   assert.deepEqual(uids, { proxy: "65532", backstage: "65532" });
+});
+
+async function renderProbe(env: string, enabled: boolean): Promise<string> {
+  const base = await withFlagOff(env);
+  const features = {
+    ...base.environment.features,
+    [backstageStartupProbeFlag]: enabled,
+  };
+  return renderWith({
+    ...base,
+    environment: { ...base.environment, features },
+  });
+}
+
+test("with backstage-startup-probe off the Backstage container has no startup probe, so its render stays as it was", async () => {
+  const deployment = document(await renderProbe("local", false), "Deployment");
+  assert.equal(deployment.includes("startupProbe"), false);
+});
+
+test("a Backstage whose start never answers ready is restarted by the kubelet, and a healthy start gets five minutes to answer first", async () => {
+  const deployment = document(await renderProbe("local", true), "Deployment");
+  const containers =
+    deployment.split(/^ {6}containers:$/m)[1]?.split(/^ {6}\S/m)[0] ?? "";
+  const backstage =
+    containers
+      .split(/^ {8}- name: /m)
+      .find((part) => part.startsWith("backstage\n")) ?? "";
+  assert.ok(
+    backstage.includes(
+      [
+        "          startupProbe:",
+        "            exec:",
+        "              command:",
+        "                - /nodejs/bin/node",
+        "                - -e",
+        '                - fetch("http://127.0.0.1:7007/.backstage/health/v1/readiness").then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))',
+        "            periodSeconds: 10",
+        "            timeoutSeconds: 5",
+        "            failureThreshold: 30",
+        "",
+      ].join("\n"),
+    ),
+    "the Backstage container needs a startup probe on the readiness path, with a 300-second budget",
+  );
+});
+
+test("no probe reads the liveness path, which answers 200 even when the start has failed, so it would never restart Backstage", async () => {
+  const off = document(await renderProbe("local", false), "Deployment");
+  const on = document(await renderProbe("local", true), "Deployment");
+  assert.equal(off.includes("/.backstage/health/v1/liveness"), false);
+  assert.equal(on.includes("/.backstage/health/v1/liveness"), false);
 });

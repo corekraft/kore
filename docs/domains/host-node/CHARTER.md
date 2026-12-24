@@ -73,7 +73,7 @@ Decided by accepted ADRs, each with its capability id:
   VM. It writes the controller's kubeconfig with the context `kore-vps`
   ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md);
   [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
-- **The agents VM** (`agents-vm`). The `incus` role runs `kore-agents`, an
+- **The agents VM** (`agents-vm`). The removed `incus` role ran `kore-agents`, an
   Incus VM on the private bridge `incusbr0`, capped at 40 GiB. The playbook's
   second play converged it with the tools agent panes run, before the playbook was removed ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), "later
   Incus").
@@ -299,7 +299,7 @@ playbook and the files whose headers cite this domain's ADRs.
 
 - `infra/hosts/**`: the vps roles, the inventory, the VM play of `epyc.yaml` that
   holds the window for kore-prod and kore-nonprod, the port table, and every role: `base`, `tailscale`, `sshd`, `network`,
-  `neovim`, `incus`, `k3s`, `openbao` and `agents`. The `openbao` role places
+  `neovim`, `k3s`, `openbao` and `agents`. The `openbao` role places
   Secrets' seal key, and the Secrets charter leaves it here.
 - `infra/tofu/stacks/tailnet/`: the stack's current files, `main.tf` (the
   access policy and the machine tags), `versions.tf`, `README.md` and the
