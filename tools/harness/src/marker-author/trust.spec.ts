@@ -1,8 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { KNOWN_APP_LOGINS } from "./known-accounts.js";
-import { trustedAuthor, trustedComments } from "./trust.js";
+import { isTrusted, trustedAuthor, trustedComments } from "./trust.js";
 
 const OWNER = "junners";
+
+describe("isTrusted", () => {
+  it("counts every item when no trust is set, so a flag-off reader counts what it counted before", () => {
+    expect(isTrusted({ author: null }, undefined)).toBe(true);
+    expect(isTrusted({}, undefined)).toBe(true);
+  });
+
+  it("counts an item whose author is the trusted owner", () => {
+    expect(
+      isTrusted({ author: { login: OWNER, type: "User" } }, { owner: OWNER }),
+    ).toBe(true);
+  });
+
+  it("does not count an item whose author is outside the trusted set", () => {
+    expect(
+      isTrusted(
+        { author: { login: "someone", type: "User" } },
+        { owner: OWNER },
+      ),
+    ).toBe(false);
+  });
+
+  it("does not count an item with no author once trust is set", () => {
+    expect(isTrusted({ author: null }, { owner: OWNER })).toBe(false);
+    expect(isTrusted({}, { owner: OWNER })).toBe(false);
+  });
+});
 
 describe("trustedAuthor", () => {
   it("trusts the configured owner login when it is a User", () => {

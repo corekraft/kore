@@ -29,11 +29,16 @@ export function trustedAuthor(
   return false;
 }
 
+export function isTrusted(
+  item: Authored,
+  trust: AuthorTrust | undefined,
+): boolean {
+  return trust === undefined || trustedAuthor(item.author, trust.owner);
+}
+
 export function trustedComments<T extends Authored>(
   comments: readonly T[],
   trust: AuthorTrust | undefined,
 ): readonly T[] {
-  return trust === undefined
-    ? comments
-    : comments.filter((comment) => trustedAuthor(comment.author, trust.owner));
+  return comments.filter((comment) => isTrusted(comment, trust));
 }

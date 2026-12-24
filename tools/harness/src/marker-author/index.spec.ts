@@ -16,6 +16,8 @@ const PUBLIC_NAMES = [
   "MARKER_AUTHORS_HELP",
   "authorOf",
   "authorShapeError",
+  "isTrusted",
+  "issueAuthorsOf",
   "markerAuthorsOn",
   "trustedAuthor",
   "trustedComments",

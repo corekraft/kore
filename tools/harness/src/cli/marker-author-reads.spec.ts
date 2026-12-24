@@ -53,10 +53,10 @@ describe("issueCommentsRead", () => {
       "--paginate",
       "--slurp",
     ]);
-    expect(authorShapeError).toHaveBeenCalledWith([
-      ROW,
-      { ...ROW, id: 2, body: "two" },
-    ]);
+    expect(authorShapeError).toHaveBeenCalledWith(
+      [ROW, { ...ROW, id: 2, body: "two" }],
+      "comments",
+    );
     expect(read).toMatchObject({
       value: [
         {
