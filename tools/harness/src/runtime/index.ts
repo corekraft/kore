@@ -12,6 +12,13 @@ export { modelFamilyOf } from "./model-family.js";
 export { nodeFileSystem, type FileSystem } from "./filesystem.js";
 export { nodeArchiveFiles, type ArchiveFiles } from "./archive-files.js";
 export { nodeLinks, type Links } from "./links.js";
+export {
+  processTable,
+  type ProcessEntry,
+  type ProcessSources,
+  type ProcessTable,
+  type StartValues,
+} from "./process-table.js";
 export { GitLocationCache } from "./git-location-cache.js";
 export {
   ProcessRunner,
