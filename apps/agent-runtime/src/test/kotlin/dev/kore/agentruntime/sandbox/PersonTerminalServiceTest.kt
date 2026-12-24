@@ -361,11 +361,33 @@ class PersonTerminalServiceTest {
         attach(id)
         flagsUnreadable = true
 
-        ExpirySweeper(service, settings, clock).sweep()
+        assertThrows(RuntimeException::class.java) { ExpirySweeper(service, settings, clock).sweep() }
 
         assertEquals(listOf("closed $id"), closed())
         assertTrue("$id: the service could not read the flag agent-runtime.caller-tokens" in output.all, output.all)
         assertFalse("made-up flag failure" in output.all, output.all)
+    }
+
+    @ParameterizedTest(name = "a defect in the read of the {0} closes each terminal of the person and logs its stack")
+    @ValueSource(strings = ["flag", "record"])
+    fun defectInAnAdmission(
+        read: String,
+        output: CapturedOutput,
+    ) {
+        val first = sandbox()
+        val second = sandbox()
+        attach(first)
+        attach(second)
+        if (read == "flag") flagsUnreadable = true else cluster.unreadable = true
+
+        service.closePersonTerminals()
+
+        assertEquals(setOf("closed $first", "closed $second"), closed().toSet())
+        assertTrue("A defect in the service, at the agent sandbox $first" in output.all, output.all)
+        assertTrue("A defect in the service, at the agent sandbox $second" in output.all, output.all)
+        assertTrue("java.lang.IllegalStateException" in output.all, output.all)
+        assertFalse("made-up $read failure" in output.all, output.all)
+        assertFalse("made-up cluster failure" in output.all, output.all)
     }
 
     @Test
