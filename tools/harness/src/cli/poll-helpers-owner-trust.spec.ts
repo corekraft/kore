@@ -118,7 +118,7 @@ describe("pollOutcomeSignals: a refusal before any signal is read", () => {
   it("refuses the poll when the repo root cannot be found, with the flag off too", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(false);
     const noRoot = contextWith({
-      root: () => Promise.reject(new Error("no root")),
+      root: () => Promise.reject(new CommandError("no root")),
     });
 
     expect(await pollOutcomeSignals(noRoot, fakeLedger().ledger, REPO)).toEqual(
