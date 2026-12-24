@@ -90,7 +90,7 @@ Each offer below that an accepted ADR decides is a capability in
   ([Keep provider specifics in environment overlays](../../decisions/0012-environment-overlays-hold-provider-specifics.md#decision),
   refined by
   [Render for portability and redact rendered output](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision);
-  built by #313). The check skips a YAML comment only in a `.yaml` or `.yml` file below `infra/charts/*/upstream/`, because an upstream copy stays unchanged and a comment renders nothing; every other line is still scanned ([Upstream YAML comments are skipped and audiences are named by format](../catalog-engine/decisions/0408-upstream-yaml-comments-are-skipped-and-audiences-are-named-by-format.md)).
+  built by #313). The check skips a YAML comment only in a `.yaml` or `.yml` file below `infra/charts/*/upstream/`, because an upstream copy stays unchanged and a comment renders nothing; all other content is still scanned ([Upstream YAML comments are skipped and audiences are named by format](../catalog-engine/decisions/0408-upstream-yaml-comments-are-skipped-and-audiences-are-named-by-format.md)).
 - **The rollout-feasibility check** (`rollout-feasibility-check`). An opt-in
   spec renders every chart component with the environment's values and flags a
   workload whose peak pod count cannot fit the overlay's declared node count
