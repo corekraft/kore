@@ -53,8 +53,8 @@ class SandboxRecordFiles(private val directory: Path) {
             io(file) { json.readValue<SandboxRecord>(Files.readString(file)) }
         } catch (_: JacksonException) {
             throw SubstrateFailed(
-                "The record file $file is not a record of an agent sandbox. Restore the file, or delete it " +
-                    "and delete its actor with kubectl-ate.",
+                "The record file $file is not a record of an agent sandbox. Restore the file. If you cannot, " +
+                    "stop and ask agent-runtime, because no person has a right to delete its actor.",
                 retry = false,
             )
         }
