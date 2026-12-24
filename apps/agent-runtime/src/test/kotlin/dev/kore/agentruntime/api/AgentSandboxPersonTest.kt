@@ -386,7 +386,7 @@ class AgentSandboxPersonTest {
         }
 
     @Test
-    fun `an audit line that fails does not change the answer of a refusal`() =
+    fun `an audit line that fails does not change the answer of a refusal`(output: CapturedOutput) =
         withRealm(person = person, cluster = cluster) {
             val id = sandbox(signIn = false)
             val context = LoggerFactory.getILoggerFactory() as LoggerContext
@@ -412,6 +412,9 @@ class AgentSandboxPersonTest {
             } finally {
                 context.turboFilterList.remove(failing)
             }
+
+            assertTrue("set the logger dev.kore.agentruntime.audit to INFO" in output.all, output.all)
+            assertFalse("made-up appender failure" in output.all, output.all)
         }
 
     @Test

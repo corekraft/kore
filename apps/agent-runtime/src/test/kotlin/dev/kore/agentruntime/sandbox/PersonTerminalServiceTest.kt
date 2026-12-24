@@ -219,6 +219,7 @@ class PersonTerminalServiceTest {
 
         assertEquals(listOf("open $id main person=true"), cluster.done)
         assertTrue("its time of use is not stored" in output.out, output.out)
+        assertTrue("correct that cause, then use the agent sandbox again" in output.out, output.out)
     }
 
     @Test

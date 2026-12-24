@@ -182,6 +182,16 @@ class PersonTerminalsTest {
     }
 
     @Test
+    fun `a close whose audit line is not written says the fix`(output: CapturedOutput) {
+        val first = open()
+        writes = false
+
+        first.close()
+
+        assertTrue("set the logger dev.kore.agentruntime.audit to INFO" in output.all, output.all)
+    }
+
+    @Test
     fun `the refusal of a second terminal says what to do when the connection is lost`() {
         open()
 
