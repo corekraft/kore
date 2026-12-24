@@ -52,9 +52,14 @@ class SandboxActionUnavailable(
     message: String = "blocked: this cluster cannot suspend or resume an agent sandbox; stop the agent sandbox instead",
 ) : RuntimeException(message)
 
-class SandboxMarked(val id: String) : RuntimeException(
+class SandboxMarked(val id: String, noArchive: Boolean = false) : RuntimeException(
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
-        "terminal in it; start an agent sandbox without signIn to run commands, or get, list or stop this one",
+        "terminal in it" + if (noArchive) {
+        ". The service starts no agent sandbox without signIn until the owner of agent-runtime sets an archive " +
+            "adapter; get, list or stop this one"
+    } else {
+        "; start an agent sandbox without signIn to run commands, or get, list or stop this one"
+    },
 )
 
 class SandboxNotHeld(val id: String, state: SandboxState) : RuntimeException(

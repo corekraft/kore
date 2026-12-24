@@ -64,6 +64,7 @@ class SandboxService(
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val signInUnchecked = ConcurrentHashMap.newKeySet<String>()
+    private val defects = ConcurrentHashMap<String, RuntimeException>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
     private val noArchive = archive === NoArchiveAdapter
@@ -310,7 +311,7 @@ class SandboxService(
     }
 
     fun requireUnmarked(sandbox: SandboxView) {
-        if (sandbox.signIn) throw SandboxMarked(sandbox.id)
+        if (sandbox.signIn) throw SandboxMarked(sandbox.id, noArchive)
     }
 
     fun runCommand(id: String, command: String): CommandResult {
@@ -742,7 +743,10 @@ class SandboxService(
             id,
             Trace(failed),
         )
+        defects[id] = failed
     }
+
+    internal fun takeDefects(): List<RuntimeException> = defects.keys.toList().mapNotNull { defects.remove(it) }
 
     private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =
         if (early == null) LastEnd.NO_ARCHIVE else LastEnd.EARLY_ARCHIVE
