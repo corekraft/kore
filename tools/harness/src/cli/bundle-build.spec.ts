@@ -6,6 +6,7 @@ const WT = "/work/review-bundle-line";
 const SCRATCH = "/tmp/harness-bundle-1";
 const HEAD = "aaaa111122223333444455556666777788889999";
 const BASE = "bbbb111122223333444455556666777788889999";
+const RULE_PATHS = [":(glob)**/AGENTS.md", ":(glob)**/CLAUDE.md"];
 const OUTS = ["harness", "hook-client", "host-update"]
   .map((name) => `${WT}/skills/bin/${name}.mjs`)
   .join(" ");
@@ -111,7 +112,7 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
       "git merge-base HEAD origin/main",
       `git diff --name-only ${BASE} HEAD -- .claude`,
       `git diff --name-only ${BASE} HEAD -- .mcp.json`,
-      `git diff --name-only ${BASE} HEAD -- AGENTS.md CLAUDE.md`,
+      `git diff --name-only ${BASE} HEAD -- ${RULE_PATHS.join(" ")}`,
       `git worktree add --detach ${SCRATCH} ${BASE}`,
       `npm ci --prefix ${SCRATCH}/tools/harness`,
       `node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`,
@@ -128,10 +129,12 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
     ).toEqual([SCRATCH, SCRATCH]);
     expect(discard).not.toHaveBeenCalled();
   });
+});
 
+describe("BundleBuild tells the Reviewer about rule files in any folder of the head", () => {
   it("prints one line that the Reviewer reads the rules of the head, and refuses nothing, when the head changes AGENTS.md or CLAUDE.md", async () => {
     answerGit(
-      ["diff", "--name-only", BASE, "HEAD", "--", "AGENTS.md", "CLAUDE.md"],
+      ["diff", "--name-only", BASE, "HEAD", "--", ...RULE_PATHS],
       "AGENTS.md\n",
     );
 
@@ -145,6 +148,24 @@ describe("BundleBuild always builds the merge base's harness in a scratch checko
     );
   });
 
+  it("prints the same line for a rule file in a subfolder, since the rules of the head apply there too", async () => {
+    answerGit(
+      ["diff", "--name-only", BASE, "HEAD", "--", ...RULE_PATHS],
+      "tools/harness/CLAUDE.md\n",
+    );
+
+    await expect(build().run(WT)).resolves.toEqual({
+      head: HEAD,
+      bundle: BASE,
+    });
+    expect(stdout).toHaveBeenNthCalledWith(
+      1,
+      "This head changes tools/harness/CLAUDE.md against main, so the Reviewer reads the rules of the head.\n",
+    );
+  });
+});
+
+describe("BundleBuild always builds the merge base's harness in a scratch checkout", () => {
   it("removes the empty scratch folder and names git's reason when git cannot add the scratch checkout", async () => {
     fails(
       `git worktree add --detach ${SCRATCH} ${BASE}`,

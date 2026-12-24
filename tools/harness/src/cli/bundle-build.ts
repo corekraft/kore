@@ -19,7 +19,7 @@ const BUNDLE_FILES = [
 ];
 
 const DEFINITIONS = [".claude", ".mcp.json"];
-const RULES = ["AGENTS.md", "CLAUDE.md"];
+const RULES = [":(glob)**/AGENTS.md", ":(glob)**/CLAUDE.md"];
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
