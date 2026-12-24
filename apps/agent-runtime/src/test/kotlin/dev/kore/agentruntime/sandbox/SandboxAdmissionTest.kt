@@ -99,6 +99,28 @@ class SandboxAdmissionTest {
         assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
     }
 
+    private fun repeatOfAWaitingStartIsRefused(first: Boolean) {
+        val service = service()
+        admission.answer = Admission.Wait("the node is full")
+        assertThrows(SandboxWaiting::class.java) { service.start(request().copy(signIn = first)) }
+
+        assertThrows(SignInChanged::class.java) { service.start(request().copy(signIn = !first)) }
+        admission.answer = Admission.Start
+        assertThrows(SignInChanged::class.java) { service.start(request().copy(signIn = !first)) }
+
+        assertEquals(1, admission.asked.size)
+        assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
+        assertEquals(first, service.start(request().copy(signIn = first)).signIn)
+    }
+
+    @Test
+    fun `a repeat that marks a waiting unmarked start is refused, each time`() =
+        repeatOfAWaitingStartIsRefused(first = false)
+
+    @Test
+    fun `a repeat that drops the mark of a waiting start is refused, each time`() =
+        repeatOfAWaitingStartIsRefused(first = true)
+
     @Test
     fun `a repeated start with one request key asks about the same sandbox`() {
         val service = service()

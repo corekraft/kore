@@ -30,6 +30,7 @@ export { readReport, reportPath } from "./report-file.js";
 export { panes } from "./panes.js";
 export { readerAppToken, roleToken, roleTokensOn } from "./role-token.js";
 export { nodeLinkTree } from "./link-tree.js";
+export { definitionPaths, type GitText } from "./definition-paths.js";
 import { check, checkHelp } from "./check.js";
 import { execCommand } from "./exec.js";
 import { prune } from "./prune.js";
