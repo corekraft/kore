@@ -68,6 +68,18 @@
           }
       },
       {
+        "image": "ghcr.io/agent-substrate/substrate/atelet:v1.1.0@sha256:aed639fdf2d89ea5fcbd43ee66892894042ac8e8ed9a49827eb5c7f80dc2b7d9",
+        "name": "substrate-atelet",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "The registry ghcr.io answers for ghcr.io/agent-substrate/substrate/atelet:v1.1.0 with this index digest. cosign verify finds no signature, so this is recorded unsigned.",
+            "checked": "2026-12-23",
+            "provenance": { "signed": false }
+          }
+      },
+      {
         "image": "ghcr.io/agent-substrate/substrate/atenet:v1.1.0@sha256:1e52990f535f54ade5c7a67206471eaf0eb6d3f3789bb64996576e7782c7ab96",
         "name": "substrate-atenet",
         "component": "kore-agent-substrate",
@@ -106,6 +118,18 @@
                 "issuer": "https://token.actions.githubusercontent.com",
                 "identity": "https://github.com/seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml@refs/tags/4.58"
               }
+          }
+      },
+      {
+        "image": "postgres:18-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15",
+        "name": "substrate-database",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "The image that the upstream database manifest of v1.1.0 names. crane digest resolves this index digest on docker.io. cosign tree finds no signature for it. The tag 18-alpine has moved to another digest since.",
+            "checked": "2026-12-23",
+            "provenance": { "signed": false }
           }
       },
       {

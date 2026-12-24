@@ -4,8 +4,11 @@ import { loadRepository, orderedComponents } from "../config/index.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+let local: ReturnType<typeof loadRepository> | undefined;
+const localRepository = () => (local ??= loadRepository("local"));
+
 test("release graph order is stable", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const first = orderedComponents(repository.catalog).map(({ name }) => name);
   const second = orderedComponents(repository.catalog).map(({ name }) => name);
   assert.deepEqual(first, second);
@@ -22,7 +25,7 @@ test("release graph order is stable", async () => {
 });
 
 test("storage primitives are installed before observability claims PVCs", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const order = orderedComponents(repository.catalog).map(({ name }) => name);
 
   assert.ok(order.indexOf("kore-storage") >= 0);
@@ -33,7 +36,7 @@ test("storage primitives are installed before observability claims PVCs", async 
 });
 
 test("Crossplane database permissions are installed before the PostgreSQL API", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const order = orderedComponents(repository.catalog).map(({ name }) => name);
 
   assert.ok(order.indexOf("kore-postgresql-rbac") >= 0);
@@ -44,7 +47,7 @@ test("Crossplane database permissions are installed before the PostgreSQL API", 
 });
 
 test("Gateway chart does not create its TLS certificate in the same release", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const gateway = await readFile(
     join(
       repository.root,
@@ -61,7 +64,7 @@ const allowedPorts =
   /ports:\s*\[{{ \.Values\.gateway\.port \| quote }}(?:{{ if include "platform-config\.databaseRoutes" \. }}, {{ \.Values\.gateway\.database\.port \| quote }}{{ end }})?\]/;
 
 test("local Gateway uses a non-privileged HTTPS port so no process needs sudo", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const values = await readFile(
     join(
       repository.root,
@@ -90,7 +93,7 @@ test("local Gateway uses a non-privileged HTTPS port so no process needs sudo", 
 });
 
 test("platform authorization allows HTTPS only to the named Gateway", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const policies = await readFile(
     join(
       repository.root,
@@ -109,7 +112,7 @@ test("platform authorization allows HTTPS only to the named Gateway", async () =
 });
 
 test("reference API L7 authorization is attached to an enrolled ambient waypoint", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const workload = await readFile(
     join(
       repository.root,
@@ -134,7 +137,7 @@ test("reference API L7 authorization is attached to an enrolled ambient waypoint
 });
 
 test("the reference waypoint publishes the authenticated peer identity to OPA (ADR 0066)", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const workload = await readFile(
     join(
       repository.root,
@@ -150,7 +153,7 @@ test("the reference waypoint publishes the authenticated peer identity to OPA (A
 });
 
 test("OpenTelemetry collector readiness targets the pinned chart deployment", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const collector = repository.catalog.components.find(
     ({ name }) => name === "otel-collector",
   )!;
@@ -159,7 +162,7 @@ test("OpenTelemetry collector readiness targets the pinned chart deployment", as
 });
 
 test("local storage classes wait for the first consumer because the local-path provisioner cannot bind without a node", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const storage = await readFile(
     join(
       repository.root,
@@ -176,7 +179,7 @@ test("local storage classes wait for the first consumer because the local-path p
 });
 
 test("local Loki configuration declares filesystem storage buckets", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const values = await readFile(
     join(repository.root, "infra/environments/local/values/loki.yaml"),
     "utf8",
@@ -190,7 +193,7 @@ test("local Loki configuration declares filesystem storage buckets", async () =>
 });
 
 test("local Grafana does not require an unmaterialized admin Secret", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const values = await readFile(
     join(repository.root, "infra/environments/local/values/grafana.yaml"),
     "utf8",
@@ -201,7 +204,7 @@ test("local Grafana does not require an unmaterialized admin Secret", async () =
 });
 
 test("local Grafana does not chown existing hostpath data on startup", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const values = await readFile(
     join(repository.root, "infra/environments/local/values/grafana.yaml"),
     "utf8",
@@ -211,7 +214,7 @@ test("local Grafana does not chown existing hostpath data on startup", async () 
 });
 
 test("Crossplane Functions are their own release, ordered after Crossplane and before the PostgreSQL API", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const order = orderedComponents(repository.catalog).map(({ name }) => name);
   const functions = repository.catalog.components.find(
     ({ name }) => name === "kore-crossplane-functions",
@@ -229,7 +232,7 @@ test("Crossplane Functions are their own release, ordered after Crossplane and b
 });
 
 test("only the Crossplane Functions release declares Function packages", async () => {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   const read = (path: string) => readFile(join(repository.root, path), "utf8");
 
   assert.doesNotMatch(
