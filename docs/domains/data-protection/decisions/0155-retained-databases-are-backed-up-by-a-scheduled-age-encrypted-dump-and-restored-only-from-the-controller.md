@@ -104,3 +104,11 @@ The owner has no off-host storage yet. Decision 4 asks the mechanics to be built
 - The dump passes through a pod rather than the controller, which [Local export and restore of retained data](0029-local-export-and-restore.md) said was acceptable locally and not for a managed environment.
 - The off-host bucket is still to be chosen (an S3-compatible provider outside the box's failure domain, with object lock); until it is, every report, drill record and status row says "mechanics proven, not off-host".
 - The recovery kit and the second recovery identity are the owner's to hold; the repository lists only where each item is held, never a value.
+
+## Refinement, 2026-12-23: a dump may be gzip-compressed before age encrypts it
+
+The stored dumps reach the free storage limit about 12 months after the first upload. Gzip before age makes each dump smaller, which delays that limit. The cost is a change of format: a compressed object is binary age output with no armor, so the restore side must read bytes and gunzip them before it loads the SQL.
+
+A dump may be compressed with gzip before age encrypts it. The write side that does so is a later change, tracked by [feat(undercurrent): compress a dump before age encrypts it, with the ratio measured](https://github.com/corekraft/kore/issues/5840), and it sits behind a default-off flag. The manifest names the compression in an optional `compression` field. A manifest with no such field is a plain backup, and every backup written before this refinement is one. A manifest that names any other compression is refused, and nothing is decrypted from it. The byte read of a gzip object is the only path that reads it as bytes. The text path refuses a gzip object, so a compressed object is never read as text.
+
+The compression ratio is not measured here. It needs a live run on a real dump, and the issue above keeps its estimate open until that run is recorded.
