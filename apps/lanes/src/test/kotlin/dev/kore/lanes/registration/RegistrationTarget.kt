@@ -1,6 +1,7 @@
 package dev.kore.lanes.registration
 
 import java.net.URI
+import java.net.URISyntaxException
 
 object RegistrationTarget {
     const val VARIABLE = "LANES_UNDERCURRENT_REGISTRATION_BASE_URL"
@@ -9,13 +10,19 @@ object RegistrationTarget {
 
     fun baseAddressOf(environment: Map<String, String>): String? {
         val value = environment[VARIABLE]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val uri = runCatching { URI(value) }.getOrNull()
-        require(uri != null && uri.scheme in listOf("http", "https") && uri.host != null) {
-            "$VARIABLE is \"$value\", which is not a base address. " +
-                "Set it to an address with http or https and a host, such as https://undercurrent.example."
-        }
+        val uri =
+            try {
+                URI(value)
+            } catch (failure: URISyntaxException) {
+                throw IllegalArgumentException(notABaseAddress(value), failure)
+            }
+        require(uri.scheme in listOf("http", "https") && uri.host != null) { notABaseAddress(value) }
         return value
     }
+
+    private fun notABaseAddress(value: String): String =
+        "$VARIABLE is \"$value\", which is not a base address. " +
+            "Set it to an address with http or https and a host, such as https://undercurrent.example."
 
     fun skipMessage(): String =
         "No $VARIABLE is set, so the Undercurrent registration contract did not run. " +
