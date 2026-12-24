@@ -1442,4 +1442,49 @@
       "home": "agent-runtime",
       "why": "Records the one sign-in that can exist inside an agent sandbox, which only the agent runtime owns.",
     },
+  "0354":
+    {
+      "home": "secrets",
+      "why": "Records the age key of kore-agent-runner as an exception to secrets living only in the store, which only the secrets domain decides.",
+    },
+  "0356":
+    {
+      "home": "agent-runtime",
+      "why": "Sets who the caller of the agent-runtime API is, which only the agent runtime decides.",
+    },
+  "0358":
+    {
+      "home": "agent-runtime",
+      "why": "Records the signing keys that Agent Substrate holds in the cluster, which only the agent runtime uses.",
+    },
+  "0361":
+    {
+      "home": "agent-runtime",
+      "why": "Records the keys of the object store that only Agent Substrate of the agent runtime uses.",
+    },
+  "0362":
+    {
+      "home": "agent-runtime",
+      "why": "Records the GitHub App key that only the agent-runtime service uses.",
+    },
+  "0363":
+    {
+      "home": "agent-runtime",
+      "why": "Sets two temporary exceptions for how kore-nonprod runs the agent runtime service, which only the agent runtime owns.",
+    },
+  "0368":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
+    },
+  "0372":
+    {
+      "home": "host-node",
+      "why": "Sets the memory and vCPU sizes of the kore-epyc VMs, which the host owns.",
+    },
+  "0373":
+    {
+      "home": "agent-runtime",
+      "why": "Sets the hosts that an agent sandbox may reach, a policy that only the agent runtime service writes.",
+    },
 }

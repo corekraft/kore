@@ -6,5 +6,5 @@ image:
 resources:
   requests: { cpu: 25m, memory: 256Mi }
   limits: { cpu: 500m, memory: 512Mi }
-sandboxNetwork: { enabled: false }
 egressAllow: []
+egressAllowMinPrefix: { ipv4: 16, ipv6: 48 }
