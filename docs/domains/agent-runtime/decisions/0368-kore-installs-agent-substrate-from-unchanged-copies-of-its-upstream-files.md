@@ -32,6 +32,10 @@ delete of an agent sandbox with a sign-in or work. Owner-main decided on
 2026-12-24 that this delete needs the owner's yes. Nobody can bring back a
 sign-in or lost work. Each other case stays as that record says.
 
+This is a stricter limit than the general one, as
+[Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md)
+permits: an agent can make the limit stricter.
+
 ## Decision
 
 1. Each local chart holds its upstream files in an `upstream/` folder, with no
@@ -447,12 +451,17 @@ sign-in or lost work. Each other case stays as that record says.
        Nobody uses an end by the service to get round the rules for a delete.
        You can wait for the time end of a sandbox with work only if its holder
        knows the end time. The holder must also have the result outside the
-       sandbox, or give it up in writing. From the start of the wait, nobody
-       starts a new agent sandbox. The wait replaces the delete, not the look
-       afterwards: the step goes on only when the list is empty. In each other
-       case, stop and ask the one whom
+       sandbox, or give it up in writing. As a step of this procedure, you can
+       wait for the time end of a sandbox with a sign-in or work, or in doubt,
+       only after the owner's yes that names that sandbox, through owner-main.
+       The service itself ends a sandbox at its time and asks nobody.
+
+       From the start of the wait, nobody starts a new agent sandbox. The wait
+       replaces the delete, not the look afterwards: the step goes on only when
+       the list is empty. In each other case, stop and ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
-       names for destruction of data.
+       names for destruction of data. For a sandbox with a sign-in or work, or in
+       doubt, that is the owner, through owner-main.
 
        After the delete or the wait, read the three sources again. Go on only
        when both directories are empty on each node and no other source shows a
@@ -481,14 +490,17 @@ sign-in or lost work. Each other case stays as that record says.
 
        If a source shows a sandbox, do not merge. Stop and ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
-       names for destruction of data. To go back, close the pull request.
+       names for destruction of data. For a sandbox with a sign-in or work, or in
+       doubt, that is the owner, through owner-main. To go back, close the pull
+       request.
 
     2. Read the three sources of step 1, the list and delete step, again, directly
        before this command.
        This command opens the writes, and the merge does not. If a source shows
        a sandbox, stop. Ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
-       names for destruction of data. If no source shows one, run
+       names for destruction of data. For a sandbox with a sign-in or work, or in
+       doubt, that is the owner, through owner-main. If no source shows one, run
        `kore platform up --environment <environment>`.
 
        The setup Job makes the template. It looks for actors immediately before,

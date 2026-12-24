@@ -162,6 +162,10 @@ Nobody uses an end by the service to get round the rules for a delete. You can w
 end of a sandbox with work only if its holder knows the end time. The holder must also have the
 result outside the sandbox, or give it up in writing.
 
+As a step of this procedure, you can wait for the time end of a sandbox with a sign-in or work,
+or in doubt, only after the owner's yes that names that sandbox, through owner-main. The service
+itself ends a sandbox at its time and asks nobody.
+
 To free the space of /var/lib/ate by hand. That folder gets a second disk of its own on each
 node, and the kubelet does not count that disk for disk pressure. With that disk, do these steps
 when a sandbox gets "No space left on device", and leave out step 5. Without that disk, do them

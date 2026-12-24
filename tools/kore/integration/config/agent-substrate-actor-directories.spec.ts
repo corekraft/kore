@@ -153,6 +153,33 @@ test("an end by the service is told apart from a delete, with what is lost, and 
   }
 });
 
+test("a person or a session waits for the time end of a sandbox with work only after the owner's yes", async () => {
+  for (const text of [await listStep(), await warning()]) {
+    expect(text).toContain(
+      "As a step of this procedure, you can wait for the time end of a sandbox with a sign-in or work, or in doubt, only after the owner's yes that names that sandbox, through owner-main.",
+    );
+    expect(text).toContain("The service itself ends a sandbox at its time and asks nobody.");
+  }
+});
+
+test("the image change has one consenter for a sandbox with a sign-in, work or doubt", async () => {
+  const steps = await part(record, "A change of the sandbox image has these steps", "3. Record the golden digest");
+  const afterTheGeneralWay = steps.split("names for destruction of data.").slice(1);
+
+  expect(afterTheGeneralWay).toHaveLength(3);
+  expect(
+    afterTheGeneralWay.filter(
+      (after) => !after.trimStart().startsWith("For a sandbox with a sign-in or work, or in doubt, that is the owner, through owner-main."),
+    ),
+  ).toEqual([]);
+});
+
+test("the record says that its exception makes the money limit stricter, as the principle permits", async () => {
+  expect(await part(record, "Refines:", "## Decision")).toContain(
+    "This is a stricter limit than the general one, as [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md) permits: an agent can make the limit stricter.",
+  );
+});
+
 test("no sentence asks a sandbox to push, because no sandbox can", async () => {
   const texts = [
     await part(record, "Refines:", "## Alternatives"),
