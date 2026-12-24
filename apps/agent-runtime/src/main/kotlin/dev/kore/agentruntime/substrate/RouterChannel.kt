@@ -3,6 +3,7 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.BufferedInputStream
 import java.io.IOException
@@ -52,8 +53,8 @@ private class RoutedTerminal(
     private val closed = AtomicBoolean()
 
     override fun close() {
-        socket.close()
         if (closed.compareAndSet(false, true)) release()
+        socket.close()
     }
 }
 
@@ -126,9 +127,7 @@ class RouterChannel(
         )
         if (sessions.incrementAndGet() > settings.terminalSessions) {
             sessions.decrementAndGet()
-            throw SandboxActionUnavailable(
-                "blocked: this service has ${settings.terminalSessions} terminals open. Close one, then send again.",
-            )
+            throw TerminalsFull(settings.terminalSessions)
         }
         return try {
             openTerminal(actor, name, key, rows, cols, headers)

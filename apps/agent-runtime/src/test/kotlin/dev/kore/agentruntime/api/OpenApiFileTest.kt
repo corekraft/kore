@@ -69,7 +69,10 @@ class OpenApiFileTest {
 
     @Test
     fun `the answer 404 of a start names the code STARTS_OFF`() {
-        assertTrue("STARTS_OFF" in start().path("responses").path("404").path("description").asString())
+        val description = start().path("responses").path("404").path("description").asString()
+
+        assertTrue("STARTS_OFF" in description)
+        assertTrue("the service started with starts off" in description, description)
     }
 
     @Test
@@ -127,6 +130,7 @@ class OpenApiFileTest {
                 "post $one/suspend",
                 "post $one/resume",
                 "post $one/commands",
+                "get $one/terminal",
             ),
             answers.keys,
         )
@@ -141,6 +145,10 @@ class OpenApiFileTest {
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
             answers["post $one/commands"],
         )
+        assertEquals(
+            listOf("101", "400", "401", "403", "404", "409", "410", "422", "429", "502"),
+            answers["get $one/terminal"],
+        )
     }
 
     @Test
@@ -154,7 +162,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(7, routes.size)
+        assertEquals(8, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")

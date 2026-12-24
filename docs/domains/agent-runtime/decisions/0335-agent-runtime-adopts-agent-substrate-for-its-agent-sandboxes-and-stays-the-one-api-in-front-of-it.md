@@ -137,8 +137,8 @@ The limits of this route:
 - A cluster administrator still reaches each agent sandbox.
 - No test showed the reach between actors with an egress policy.
 - The trial had one fixed local caller. The route for commands has a test that
-  refuses a caller who is not the holder. The route for the terminal is not in
-  agent-runtime yet. It must have such a test before a person uses it.
+  refuses a caller who is not the holder. The route for the terminal is in
+  agent-runtime, and a test refuses a caller who is not the holder.
 
 ## The flag for the adapter
 
@@ -150,6 +150,13 @@ sandboxes behind in the other adapter.
 A switch at a start of the service does the same. The new adapter does not list,
 stop or expire the agent sandboxes of the other one. So switch the flag only when
 no agent sandbox runs in the adapter that the switch leaves.
+
+The service starts agent sandboxes only on Substrate. With the flag off, the
+service starts no agent sandbox for a caller or for the warm pool, and the expiry
+sweep does not run. The service does not start when the flag
+`agent-runtime.sandbox-api` reads on at start for the subject `cluster`. The
+reason is that the pod adapter is not the isolation that this record selects, and
+no environment has run it.
 
 ## The store of the records
 
