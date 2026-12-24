@@ -3,6 +3,7 @@ import { fakeRunner } from "./ledger-support.js";
 import { json } from "./github-gh.js";
 import { fromActions } from "./github-owner-actions.js";
 import {
+  KEEP,
   OWNER,
   REPO,
   comment,
@@ -31,7 +32,7 @@ describe("fromActions: a listing read only up to its page bound", () => {
       ],
       eventsWarning: "events reached back only to T2",
     });
-    const got = await fromActions(fakeRunner(), REPO, OWNER);
+    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP);
     expect(got).toEqual({
       events: [
         {
@@ -65,7 +66,7 @@ describe("fromActions: a listing read only up to its page bound", () => {
 
   it("returns no warnings when both listings reached the window start", async () => {
     listings({ comments: [comment(OWNER)] });
-    const got = await fromActions(fakeRunner(), REPO, OWNER);
+    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP);
     expect(typeof got !== "string" && got.warnings).toEqual([]);
   });
 });
@@ -85,7 +86,7 @@ describe("fromActions: a pull request search read only up to GitHub's search cap
   it("records the reviews it read, warns naming the bound and the stretch it did not reach, and fails nothing", async () => {
     listings({});
     prPages(...tenPages());
-    const got = await fromActions(fakeRunner(), REPO, OWNER, SINCE);
+    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE);
     expect(vi.mocked(json)).toHaveBeenCalledTimes(10);
     expect(typeof got).not.toBe("string");
     if (typeof got === "string") {
@@ -102,7 +103,7 @@ describe("fromActions: a pull request search read only up to GitHub's search cap
     const pages = tenPages();
     const last = { nodes: pages[9]?.nodes ?? [], issueCount: 1200 };
     prPages(...pages.slice(0, 9), last);
-    const got = await fromActions(fakeRunner(), REPO, OWNER, SINCE);
+    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP, SINCE);
     expect(typeof got !== "string" && got.warnings[0]).toMatch(
       /^gh pull request search reached back only to 2026-11-19T00:00:00Z after 1000 of the 1200/,
     );
@@ -111,7 +112,7 @@ describe("fromActions: a pull request search read only up to GitHub's search cap
   it("names the stretch before the oldest it read when no window start is given", async () => {
     listings({});
     prPages(...tenPages());
-    const got = await fromActions(fakeRunner(), REPO, OWNER);
+    const got = await fromActions(fakeRunner(), REPO, OWNER, KEEP);
     expect(typeof got !== "string" && got.warnings[0]).toContain(
       "Reviews on pull requests last updated before 2026-11-19T00:00:00Z stay unrecorded under this bound, by design. To record them, split the search by updated date in github-owner-actions.ts and poll once more with a --since that reaches back past them.",
     );

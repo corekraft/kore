@@ -1,3 +1,4 @@
+import { KEEP } from "./github-owner-actions-support.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { pages } from "./github-gh.js";
@@ -35,9 +36,12 @@ beforeEach(() => {
 describe("fromOverturns: the advisor's evidence verdicts on the decided issues", () => {
   it("returns the verdicts each decided issue's comments record, read from the same listing", async () => {
     const lap = await fromOverturns(
-      {} as Runner,
-      "corekraft/kore",
-      "junners",
+      {
+        runner: {} as Runner,
+        repo: "corekraft/kore",
+        owner: "junners",
+        keep: KEEP,
+      },
       [2212],
     );
 
@@ -66,9 +70,12 @@ describe("fromOverturns: the advisor's evidence verdicts on the decided issues",
     ]);
 
     const lap = await fromOverturns(
-      {} as Runner,
-      "corekraft/kore",
-      "junners",
+      {
+        runner: {} as Runner,
+        repo: "corekraft/kore",
+        owner: "junners",
+        keep: KEEP,
+      },
       [2212],
     );
 
