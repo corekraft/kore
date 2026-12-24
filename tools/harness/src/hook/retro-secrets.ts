@@ -42,7 +42,7 @@ const READ_FAULTS = new Map<string, (path: string, error: unknown) => string>([
   [
     "ERR_STRING_TOO_LONG",
     (path) =>
-      `The secret scan cannot read ${path} in one piece, because it is too large for a string. Pass --dir <transcripts> to a folder without it, or set secret-output-check off in the local overlay, then rerun harness hook retro-scan.`,
+      `The secret scan cannot read ${path} in one piece, because it is too large for a string. Pass --dir <transcripts> to a folder without it, then rerun harness hook retro-scan.`,
   ],
 ]);
 

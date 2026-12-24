@@ -198,7 +198,7 @@ describe("transcriptSecrets: a transcript that cannot be read", () => {
 });
 
 describe("transcriptSecrets: a transcript too large to read, and an unknown failure", () => {
-  it("names a transcript too large to read in one piece, with the two fixes that fit", async () => {
+  it("names a transcript too large to read in one piece, with the fix that fits", async () => {
     vi.mocked(localFlagOn).mockResolvedValueOnce(true);
     fs.readFile.mockRejectedValueOnce(
       Object.assign(new Error("Cannot create a string longer than"), {
@@ -211,7 +211,7 @@ describe("transcriptSecrets: a transcript too large to read, and an unknown fail
     await expect(alpha?.read()).resolves.toMatchObject({ id: "alpha" });
     expect(secrets?.faults).toEqual([
       expect.stringContaining(
-        `The secret scan cannot read ${ALPHA} in one piece, because it is too large for a string. Pass --dir <transcripts> to a folder without it, or set secret-output-check off in the local overlay, then rerun harness hook retro-scan.`,
+        `The secret scan cannot read ${ALPHA} in one piece, because it is too large for a string. Pass --dir <transcripts> to a folder without it, then rerun harness hook retro-scan.`,
       ),
     ]);
   });
