@@ -108,7 +108,7 @@ sandbox.
   [It just works](../../../principles/platform/it-just-works.md), because no job
   runs the compare yet. GitHub changes these ranges seldom, and with an old range
   the service reaches less, not more. The exception ends when
-  [the scheduled job](https://github.com/corekraft/kore/issues/8893) runs, at the
+  [feat(agent-runtime): a scheduled job compares the GitHub ranges of kore-nonprod and reports a difference](https://github.com/corekraft/kore/issues/8893) runs, at the
   latest on 2027-01-31.
 - Before a person signs in, a proof from the service pod on kore-nonprod shows
   that GitHub answers. It also shows no answer from a public address outside the
