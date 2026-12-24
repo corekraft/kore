@@ -148,6 +148,7 @@ describe("a dispatch that gh does not answer", () => {
       stderr: [
         `gh did not answer in 60 seconds, so cockpit-lane-post.yml may or may not be dispatched. The time of this try is recorded. Read the runs with \`gh run list --workflow cockpit-lane-post.yml\`. To post again, run the command after ${iso(START + 4 * MINUTE)}.\n`,
       ],
+      maybeDispatched: true,
     });
     expect(lane.files.get(STAMP)).toBe(iso(START));
   });

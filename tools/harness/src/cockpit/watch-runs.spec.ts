@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { answerOf, listingsOf, liveRunsOf, type Run } from "./watch-runs.js";
+import {
+  answerOf,
+  listingsOf,
+  liveRunsOf,
+  rereadOf,
+  type Run,
+} from "./watch-runs.js";
 
 const FACTORY = "cockpit-factory-post.yml";
 const LANE = "cockpit-lane-post.yml";
@@ -174,26 +180,30 @@ describe("the ingest answer of a finished run", () => {
     expect(reader.sleeps()).toBe(3);
   });
 
-  it("gives up on a run that does not finish in 10 minutes, and says so", async () => {
+  it("gives up on a run that does not finish in 10 minutes, and names it", async () => {
     const reader = fake({ snapshots: [[run(6, "in_progress")]] });
 
-    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(await answerOf(reader.input, LANE, 5)).toEqual({
+      unread: `The ${LANE} run did not finish in 10 minutes.`,
+      command: "gh run view 6",
+      id: 6,
+    });
     expect(reader.sleeps()).toBe(60);
-    expect(reader.stderr.join("")).toContain(
-      `The ${LANE} run did not finish in 10 minutes.`,
-    );
   });
 });
+
+const RUN_6 = "https://github.com/corekraft/kore/actions/runs/6";
+const LIST = `gh run list --workflow ${LANE}`;
 
 describe("a run that cannot be read cleanly", () => {
   it("says that no new run appeared in 10 minutes, and does not say it did not finish", async () => {
     const reader = fake({ snapshots: [[run(5, "completed")]] });
 
-    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(await answerOf(reader.input, LANE, 5)).toEqual({
+      unread: `No new run of ${LANE} appeared in 10 minutes.`,
+      command: LIST,
+    });
     expect(reader.sleeps()).toBe(60);
-    expect(reader.stderr.join("")).toContain(
-      `No new run of ${LANE} appeared in 10 minutes. Read the runs with gh run list --workflow ${LANE}. The post is tried again at its next turn.`,
-    );
   });
 
   it("says that a call to read the log did not answer, and how to read it", async () => {
@@ -202,10 +212,11 @@ describe("a run that cannot be read cleanly", () => {
       log: { code: 124, stdout: "", stderr: "" },
     });
 
-    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
-    expect(reader.stderr.join("")).toContain(
-      "gh did not answer in 60 seconds, so the log of the run https://github.com/corekraft/kore/actions/runs/6 is not read. Run `gh auth status`, then read the answer with `gh run view 6 --log`. The watch goes on.",
-    );
+    expect(await answerOf(reader.input, LANE, 5)).toEqual({
+      unread: `gh did not answer in 60 seconds, so the log of the run ${RUN_6} is not read. Run \`gh auth status\`.`,
+      command: "gh run view 6 --log",
+      id: 6,
+    });
     expect(reader.runner.run).toHaveBeenCalledWith(
       "gh",
       expect.arrayContaining(["--log"]),
@@ -213,33 +224,29 @@ describe("a run that cannot be read cleanly", () => {
     );
   });
 
-  it("says that a finished run has no answer line, with its conclusion, and goes on", async () => {
-    const reader = fake({
-      snapshots: [[run(6, "completed", "failure")]],
-      log: { code: 0, stdout: "Set up job\n", stderr: "" },
+  it.each([
+    [
+      "has no answer line",
+      { code: 0, stdout: "Set up job\n", stderr: "" },
+      `The run ${RUN_6} has no ingest answer; its conclusion is success.`,
+      "--log-failed",
+    ],
+    [
+      "cannot give its log",
+      { code: 1, stdout: "", stderr: "not signed in" },
+      `gh could not read the log of the run ${RUN_6}: not signed in. Run \`gh auth status\`.`,
+      "--log",
+    ],
+  ])("says why when a finished run %s", async (_case, log, cause, flag) => {
+    const reader = fake({ snapshots: [[run(6, "completed")]], log });
+
+    expect(await answerOf(reader.input, LANE, 5)).toEqual({
+      unread: cause,
+      command: `gh run view 6 ${flag}`,
+      id: 6,
     });
-
-    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
-    expect(reader.stderr.join("")).toContain(
-      "run https://github.com/corekraft/kore/actions/runs/6 has no ingest answer; its conclusion is failure. Read the failed steps with gh run view 6 --log-failed.",
-    );
-  });
-
-  it("says why the log could not be read, and goes on", async () => {
-    const reader = fake({
-      snapshots: [[run(6, "completed")]],
-      log: { code: 1, stdout: "", stderr: "not signed in" },
-    });
-
-    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
-    expect(reader.stderr.join("")).toContain(
-      "gh could not read the log of the run https://github.com/corekraft/kore/actions/runs/6: not signed in.",
-    );
   });
 });
-
-const unread = (cause: string) =>
-  `${cause} The answer of the dispatched ${LANE} run was not read. Find the run with gh run list --workflow ${LANE}, then read its answer with gh run view <run-id> --log. The watch goes on.\n`;
 
 describe("a post job that GitHub skipped", () => {
   it("names the job condition and its fix, reads no log, and stops", async () => {
@@ -265,27 +272,72 @@ describe("a list of the runs that fails while the watch waits", () => {
     expect(reader.stderr.join("")).toContain("status 500");
   });
 
-  it("says after 10 minutes that the answer was not read, and how to read it", async () => {
+  it("says after 10 minutes why the runs are not known", async () => {
     const reader = fake({ listFails: true });
 
-    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(await answerOf(reader.input, LANE, 5)).toEqual({
+      unread: `gh could not list the runs of ${LANE}: not signed in. Run \`gh auth status\`.`,
+      command: LIST,
+    });
     expect(reader.sleeps()).toBe(60);
-    expect(reader.stderr).toEqual([
-      unread(
-        `gh could not list the runs of ${LANE}: not signed in. Run \`gh auth status\`.`,
-      ),
-    ]);
+    expect(reader.stderr).toEqual([]);
   });
 
   it("keeps to 10 minutes when each call hangs", async () => {
     const reader = fake({ listFails: true, listCode: 124, listMs: 60_000 });
 
-    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(await answerOf(reader.input, LANE, 5)).toEqual({
+      unread: `gh did not answer in 60 seconds, so the runs of ${LANE} are not known. Run \`gh auth status\`.`,
+      command: LIST,
+    });
     expect(reader.sleeps()).toBe(9);
-    expect(reader.stderr).toEqual([
-      unread(
-        `gh did not answer in 60 seconds, so the runs of ${LANE} are not known. Run \`gh auth status\`.`,
-      ),
-    ]);
+  });
+});
+
+describe("a later read of an answer that was not read", () => {
+  it("lists once, does not wait, and keeps the run it looks for", async () => {
+    const reader = fake({ snapshots: [[run(6, "in_progress")]] });
+
+    expect(await rereadOf(reader.input, LANE, 5, 6)).toEqual({
+      unread: `The run ${RUN_6} has not finished.`,
+      command: "gh run view 6",
+      id: 6,
+    });
+    expect(reader.sleeps()).toBe(0);
+    expect(reader.runner.run).toHaveBeenCalledOnce();
+  });
+
+  it("reads the run it already knows, though a newer one is listed", async () => {
+    const reader = fake({
+      snapshots: [[run(8, "completed"), run(6, "completed")]],
+      log: ACCEPTED("500"),
+    });
+
+    expect(await rereadOf(reader.input, LANE, 5, 6)).toBe(1);
+    expect(reader.stderr.join("")).toContain(`status 500 in ${RUN_6}.`);
+  });
+
+  it("takes a new run when none was seen, and says when none is there", async () => {
+    const found = fake({
+      snapshots: [[run(6, "completed")]],
+      log: ACCEPTED("202"),
+    });
+    const none = fake({ snapshots: [[run(5, "completed")]] });
+
+    expect(await rereadOf(found.input, LANE, 5, undefined)).toBeUndefined();
+    expect(await rereadOf(none.input, LANE, 5, undefined)).toEqual({
+      unread: `No new run of ${LANE} is listed.`,
+      command: LIST,
+    });
+  });
+
+  it("keeps the run it looks for when gh cannot list", async () => {
+    const reader = fake({ listFails: true });
+
+    expect(await rereadOf(reader.input, LANE, 5, 6)).toEqual({
+      unread: `gh could not list the runs of ${LANE}: not signed in. Run \`gh auth status\`.`,
+      command: "gh run view 6 --log",
+      id: 6,
+    });
   });
 });

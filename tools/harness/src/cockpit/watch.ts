@@ -12,10 +12,18 @@ import {
   type PostTarget,
 } from "./lane-post.js";
 import type { Outcome } from "./publish.js";
-import { answerOf, listingsOf, liveRunsOf } from "./watch-runs.js";
+import {
+  answerOf,
+  listingsOf,
+  liveRunsOf,
+  rereadOf,
+  type Answer,
+  type Unread,
+} from "./watch-runs.js";
 
 const HOLDS = ["cockpit-post.hold", "merge.hold"];
 const STALE_MS = 1_800_000;
+const MAX_READS = 3;
 
 export interface WatchInput {
   pid: number;
@@ -41,9 +49,17 @@ const TURNS: Turn[] = [
   { target: LANE_POST, post: (publish) => publish.lane(STALE_MS) },
 ];
 
+interface Pending {
+  workflow: string;
+  before: number | undefined;
+  id?: number | undefined;
+  reads: number;
+}
+
 interface Step {
   at: number;
   ended?: number | undefined;
+  pending?: Pending;
 }
 
 async function outcomeOf(input: WatchInput, turn: Turn): Promise<Outcome> {
@@ -55,6 +71,24 @@ async function outcomeOf(input: WatchInput, turn: Turn): Promise<Outcome> {
     }
     throw error;
   }
+}
+
+function noticeOf({ unread, command }: Unread, reads: number): string {
+  return reads < MAX_READS
+    ? `${unread} The watch posts nothing until this answer is read, and reads it again at its next turn (failed read ${reads} of ${MAX_READS}). To read it yourself, run \`${command}\`.\n`
+    : `${unread} The answer was not read in ${MAX_READS} reads, so the watch stops. Read it with \`${command}\`, fix the cause, then start the watch again.\n`;
+}
+
+function stepOf(input: WatchInput, run: Pending, answer: Answer): Step {
+  const at = input.clock.now().getTime();
+  if (typeof answer !== "object") {
+    return { at, ended: answer };
+  }
+  const reads = run.reads + 1;
+  input.stderr(noticeOf(answer, reads));
+  return reads < MAX_READS
+    ? { at, pending: { ...run, id: answer.id, reads } }
+    : { at, ended: 1 };
 }
 
 async function postOf(input: WatchInput, turn: Turn): Promise<Step> {
@@ -82,10 +116,31 @@ async function postOf(input: WatchInput, turn: Turn): Promise<Step> {
     for (const line of outcome.stderr) {
       input.stderr(line);
     }
-    return { at };
+    if (outcome.maybeDispatched !== true) {
+      return { at };
+    }
+  } else {
+    input.stdout(outcome.stdout);
   }
-  input.stdout(outcome.stdout);
-  return { at, ended: await answerOf(input, workflow, before) };
+  const run = { workflow, before, reads: 0 };
+  const step = stepOf(input, run, await answerOf(input, workflow, before));
+  return step.pending === undefined ? { ...step, at } : step;
+}
+
+async function turnOf(
+  input: WatchInput,
+  turn: Turn,
+  pending: Pending | undefined,
+): Promise<Step> {
+  if (pending !== undefined) {
+    const { workflow, before, id } = pending;
+    const answer = await rereadOf(input, workflow, before, id);
+    const read = stepOf(input, pending, answer);
+    if (read.pending !== undefined || read.ended !== undefined) {
+      return read;
+    }
+  }
+  return postOf(input, turn);
 }
 
 async function heldBy({
@@ -106,6 +161,7 @@ export async function watchOf(input: WatchInput): Promise<number> {
     `The watch runs as process ${input.pid}. It stops when ${HOLDS.join(" or ")} is in ${input.lanesDir}.\n`,
   );
   const due = new Map<string, number>();
+  let pending: Pending | undefined;
   for (;;) {
     for (const turn of TURNS) {
       const wait =
@@ -118,8 +174,11 @@ export async function watchOf(input: WatchInput): Promise<number> {
         input.stdout(`The watch stops: ${held} is in the lanes folder.\n`);
         return 0;
       }
-      const step = await postOf(input, turn);
-      due.set(turn.target.name, step.at + POST_GAP_MS);
+      const step = await turnOf(input, turn, pending);
+      pending = step.pending;
+      for (const { target } of pending === undefined ? [turn] : TURNS) {
+        due.set(target.name, step.at + POST_GAP_MS);
+      }
       if (step.ended !== undefined) {
         return step.ended;
       }

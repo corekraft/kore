@@ -29,6 +29,8 @@ interface Fake {
   runs: Run[];
   logs: Map<number, string>;
   listFails: boolean;
+  lateLogs: Map<number, string>;
+  views: number;
   seen: number[];
 }
 
@@ -36,10 +38,19 @@ const live = (fake: Fake) =>
   fake.runs.filter((run) => ["queued", "in_progress"].includes(run.status))
     .length;
 
+const answered = (answer: string) =>
+  `The ingest API answered with status ${answer}.\n`;
+
 function ghOf(fake: Fake) {
   return async (_command: string, args: readonly string[]) => {
     if (args[1] === "view") {
-      const log = fake.logs.get(Number(args[2])) ?? "";
+      const id = Number(args[2]);
+      const log = fake.logs.get(id) ?? "";
+      fake.views += 1;
+      const late = fake.lateLogs.get(id);
+      if (late !== undefined) {
+        fake.logs.set(id, late);
+      }
       return { code: 0, stdout: log, stderr: "" };
     }
     if (fake.listFails) {
@@ -89,10 +100,7 @@ function dispatchOf(fake: Fake) {
       url: url(databaseId),
       finishes: true,
     });
-    fake.logs.set(
-      databaseId,
-      answer === null ? "" : `The ingest API answered with status ${answer}.\n`,
-    );
+    fake.logs.set(databaseId, answer === null ? "" : answered(answer));
     return { ok: true, stdout: `Dispatched ${workflow}.\n` };
   };
 }
@@ -106,6 +114,8 @@ function world(options: { stopAfterSleeps?: number } = {}) {
     runs: [],
     logs: new Map(),
     listFails: false,
+    lateLogs: new Map(),
+    views: 0,
     seen: [],
   };
   const dispatch = dispatchOf(fake);
@@ -138,6 +148,14 @@ function world(options: { stopAfterSleeps?: number } = {}) {
     stdout,
     stderr,
     seen: fake.seen,
+    views: () => fake.views,
+    now: () => fake.now,
+    answersLater: (id: number, answer: string) =>
+      void fake.lateLogs.set(id, answered(answer)),
+    factoryAnswers: (answer: string | null) =>
+      publish.factory.mockImplementationOnce(async () =>
+        dispatch(FACTORY, answer),
+      ),
     dispatch,
     live: () => live(fake),
     watch: () => watchOf(input),
@@ -156,46 +174,79 @@ function world(options: { stopAfterSleeps?: number } = {}) {
 }
 
 describe("the watch: when it stops", () => {
-  it("prints its process id, then stops at once for a hold file", async () => {
-    const watch = world();
-    watch.files.add(HOLD);
-
-    expect(await watch.watch()).toBe(0);
-    expect(watch.stdout[0]).toContain("process 4242");
-    expect(watch.publish.factory).not.toHaveBeenCalled();
-  });
-
   it.each(["cockpit-post.hold", "merge.hold"])(
-    "stops when %s is in the lanes folder",
+    "prints its process id, then stops at once when %s is in the lanes folder",
     async (name) => {
       const watch = world();
       watch.files.add(`${LANES}/${name}`);
 
       expect(await watch.watch()).toBe(0);
+      expect(watch.stdout[0]).toContain("process 4242");
       expect(watch.stdout.at(-1)).toContain(`${LANES}/${name}`);
+      expect(watch.publish.factory).not.toHaveBeenCalled();
     },
   );
 
   it("ends with status 1 and the run URL when the ingest answers other than 202", async () => {
     const watch = world();
-    watch.publish.factory.mockImplementationOnce(async () =>
-      watch.dispatch(FACTORY, "500"),
-    );
+    watch.factoryAnswers("500");
 
     expect(await watch.watch()).toBe(1);
     expect(watch.stderr.join("")).toContain(url(100));
     expect(watch.stderr.join("")).toContain("status 500");
     expect(watch.publish.lane).not.toHaveBeenCalled();
   });
+});
 
-  it("goes on when a finished run's log has no ingest answer", async () => {
-    const watch = world({ stopAfterSleeps: 3 });
-    watch.publish.factory.mockImplementationOnce(async () =>
-      watch.dispatch(FACTORY, null),
+describe("an answer that the watch did not read", () => {
+  it("stops the watch after 3 failed reads, with nothing posted in between", async () => {
+    const watch = world({ stopAfterSleeps: 100 });
+    watch.factoryAnswers(null);
+
+    expect(await watch.watch()).toBe(1);
+    expect(watch.publish.factory).toHaveBeenCalledTimes(1);
+    expect(watch.publish.lane).not.toHaveBeenCalled();
+    expect(watch.views()).toBe(3);
+    expect(watch.now() - START).toBeGreaterThanOrEqual(2 * POST_GAP_MS);
+    const cause = `The run ${url(100)} has no ingest answer; its conclusion is success.`;
+    const holds = (read: number) =>
+      `${cause} The watch posts nothing until this answer is read, and reads it again at its next turn (failed read ${read} of 3). To read it yourself, run \`gh run view 100 --log-failed\`.\n`;
+    expect(watch.stderr).toEqual([
+      holds(1),
+      holds(2),
+      `${cause} The answer was not read in 3 reads, so the watch stops. Read it with \`gh run view 100 --log-failed\`, fix the cause, then start the watch again.\n`,
+    ]);
+  });
+
+  it.each([
+    ["202", 0, 1, 8],
+    ["500", 1, 0, 100],
+  ])(
+    "takes a later read that says %s",
+    async (answer, status, lanePosts, stopAfterSleeps) => {
+      const watch = world({ stopAfterSleeps });
+      watch.factoryAnswers(null);
+      watch.answersLater(100, answer);
+
+      expect(await watch.watch()).toBe(status);
+      expect(watch.publish.lane.mock.calls.length >= 1).toBe(lanePosts === 1);
+    },
+  );
+
+  it("is looked for after a dispatch that did not answer, with nothing posted", async () => {
+    const watch = world({ stopAfterSleeps: 200 });
+    watch.publish.factory.mockResolvedValueOnce({
+      ok: false,
+      stderr: ["the workflow may or may not be dispatched\n"],
+      maybeDispatched: true,
+    });
+
+    expect(await watch.watch()).toBe(1);
+    expect(watch.publish.factory).toHaveBeenCalledTimes(1);
+    expect(watch.publish.lane).not.toHaveBeenCalled();
+    expect(watch.stderr.at(-1)).toContain(
+      `The answer was not read in 3 reads, so the watch stops. Read it with \`gh run list --workflow ${FACTORY}\``,
     );
-
-    expect(await watch.watch()).toBe(0);
-    expect(watch.publish.lane).toHaveBeenCalled();
   });
 });
 

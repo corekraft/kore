@@ -59,7 +59,7 @@ export type PostInput = Pick<LaneReadInput, "runner" | "root"> & {
 export type LanePublishInput = LaneReadInput &
   PostInput & { dryRun: boolean; staleMs?: number };
 
-const refused = (line: string): Outcome => ({
+const refused = (line: string): Extract<Outcome, { ok: false }> => ({
   ok: false,
   stderr: [`${line}\n`],
 });
@@ -156,9 +156,10 @@ async function posted(
   );
   if (run.code === TIMED_OUT) {
     await input.fs.writeFile(stamp, now.toISOString());
-    return refused(
+    const refusal = refused(
       `gh did not answer in 60 seconds, so ${workflow} may or may not be dispatched. The time of this try is recorded. Read the runs with \`gh run list --workflow ${workflow}\`. To post again, run the command after ${new Date(now.getTime() + POST_GAP_MS).toISOString()}.`,
     );
+    return { ...refusal, maybeDispatched: true };
   }
   if (run.code !== 0) {
     return refused(
