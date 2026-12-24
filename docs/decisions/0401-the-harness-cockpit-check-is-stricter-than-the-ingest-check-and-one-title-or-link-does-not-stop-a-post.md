@@ -39,6 +39,8 @@ data for every lane and every plan.
   for such a word or address. It refuses only some of them, for example a word
   that holds `/home/`. A step link of another `github.com` owner follows the
   bullet above.
+- **The harness refusal starts at the merge, with no observe stage.** A check
+  that only reports would let the text leave the host.
 
 ## Reason
 
