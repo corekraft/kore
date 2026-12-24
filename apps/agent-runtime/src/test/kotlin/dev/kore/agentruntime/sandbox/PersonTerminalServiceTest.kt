@@ -91,6 +91,8 @@ private class Ticking(var now: Instant = Instant.parse("2026-12-23T08:00:00Z")) 
     override fun instant(): Instant = now
 }
 
+private const val NEW_ONE = "starts a new marked agent sandbox. Then attach to the new one with its id."
+
 @ExtendWith(OutputCaptureExtension::class)
 class PersonTerminalServiceTest {
     private val clock = Ticking()
@@ -110,7 +112,14 @@ class PersonTerminalServiceTest {
 
         override fun next() = "sbx-${++last}"
     }
-    private val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
+    private var archiveFails = false
+    private val confirming = ArchivePort {
+        if (archiveFails) {
+            ArchiveResult.Failed("made-up archive failure")
+        } else {
+            ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b")
+        }
+    }
     private var personAdmitted = true
     private var flagsUnreadable = false
     private val flags = FlagSource { flag, subject ->
@@ -229,8 +238,27 @@ class PersonTerminalServiceTest {
 
         val refused = assertThrows(SandboxActionUnavailable::class.java) { attach(id) }
 
-        assertTrue("did not finish" in refused.message.orEmpty(), refused.message)
+        assertEquals(
+            "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. The agent client that " +
+                "holds it sends the start again with its Idempotency-Key. Then attach again.",
+            refused.message,
+        )
         assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `an unfinished marked agent sandbox that does not run tells the person who starts a new one`() {
+        val id = sandbox()
+        cluster.unfinished = true
+        cluster.crashed = true
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { attach(id) }
+
+        assertEquals(
+            "blocked: the start of the agent sandbox $id did not finish and it does not run, so it runs nothing. " +
+                "The service deletes it at the next sweep. The agent client that holds it $NEW_ONE",
+            refused.message,
+        )
     }
 
     @Test
@@ -241,7 +269,11 @@ class PersonTerminalServiceTest {
 
         val refused = assertThrows(SandboxActionUnavailable::class.java) { attach(id) }
 
-        assertTrue("has started" in refused.message.orEmpty(), refused.message)
+        assertEquals(
+            "blocked: the end of the agent sandbox $id has started, so it runs nothing. The service deletes it at " +
+                "the next sweep. The agent client that holds it $NEW_ONE",
+            refused.message,
+        )
         assertEquals(emptyList<String>(), cluster.done)
     }
 
@@ -252,8 +284,51 @@ class PersonTerminalServiceTest {
 
         val refused = assertThrows(SandboxActionUnavailable::class.java) { attach(id) }
 
-        assertTrue("crashed or was suspended" in refused.message.orEmpty(), refused.message)
+        assertEquals(
+            "blocked: the agent sandbox $id crashed or was suspended, so it runs nothing. The service deletes it " +
+                "at the next sweep. The agent client that holds it $NEW_ONE",
+            refused.message,
+        )
         assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `an ended marked agent sandbox tells the person who starts a new one`() {
+        val id = sandbox()
+        service.stop(id)
+
+        val refused = assertThrows(SandboxNotHeld::class.java) { attach(id) }
+
+        assertEquals(
+            "blocked: the agent sandbox $id is not held by a caller any more. The agent client that held it $NEW_ONE",
+            refused.message,
+        )
+    }
+
+    @Test
+    fun `a stop with no confirmed archive tells the person who sends it again and who starts a new one`() {
+        val id = sandbox()
+        archiveFails = true
+        assertThrows(ArchiveNotConfirmed::class.java) { service.stop(id) }
+
+        val refused = assertThrows(SandboxNotHeld::class.java) { attach(id) }
+
+        assertEquals(
+            "blocked: the agent sandbox $id is not stopped yet, because its archive is not confirmed. The agent " +
+                "client that held it sends the stop again, then $NEW_ONE",
+            refused.message,
+        )
+    }
+
+    @Test
+    fun `an id of no agent sandbox tells the person who knows the id`() {
+        val refused = assertThrows(SandboxNotFound::class.java) { attach("sbx-99") }
+
+        assertEquals(
+            "No agent sandbox with id sbx-99. Ask the agent client that holds the marked agent sandbox for its id. " +
+                "Then send the call again with that id.",
+            refused.message,
+        )
     }
 
     @Test

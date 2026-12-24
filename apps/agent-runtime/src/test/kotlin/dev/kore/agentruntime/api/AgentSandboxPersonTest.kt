@@ -271,6 +271,49 @@ class AgentSandboxPersonTest {
             assertEquals(emptyList<String>(), cluster.done)
         }
 
+    @ParameterizedTest(name = "the person who reads {0} is told who knows the id")
+    @ValueSource(strings = ["sbx-99", "-x"])
+    fun unknownId(id: String) = withRealm(person = person, cluster = cluster) {
+        with(personToken(), get("$SANDBOXES/$id")).refuses(
+            404,
+            "SANDBOX_NOT_FOUND",
+            "No agent sandbox with id $id. Ask the agent client that holds the marked agent sandbox for its id. " +
+                "Then send the call again with that id.",
+        )
+    }
+
+    @Test
+    fun `the person who reads an expired agent sandbox is told who starts a new one`() {
+        val failing = FailingCluster(cluster)
+        withRealm(person = person, cluster = failing) {
+            val id = sandbox()
+            failing.expired = true
+
+            with(personToken(), get("$SANDBOXES/$id")).refuses(
+                410,
+                "SANDBOX_EXPIRED",
+                "blocked: agent sandbox expired. The agent client that held it starts a new marked agent sandbox. " +
+                    "Then attach to the new one with its id.",
+            )
+        }
+    }
+
+    @Test
+    fun `a terminal failure that stays names no step that only an agent client can do`() {
+        val failing = FailingCluster(cluster)
+        withRealm(person = person, cluster = failing) {
+            val id = sandbox()
+            failing.onAttach = SandboxActionFailed("made-up attach failure", retry = false)
+
+            with(personToken(), terminal(id)).refuses(
+                502,
+                "ACTION_FAILED",
+                "The sandbox cluster did not do the call, and the same call gets the same answer. " +
+                    "Ask the owner of agent-runtime; the service log names the cause.",
+            )
+        }
+    }
+
     @Test
     fun `another sub opens no terminal`() = withRealm(person = person, cluster = cluster) {
         val id = sandbox()
