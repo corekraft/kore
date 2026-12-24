@@ -780,6 +780,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0349-prove-platform-vps-remote-refusal-on-vps.md`](ideas/0349-prove-platform-vps-remote-refusal-on-vps.md) — Prove platform-vps-remote-refusal on vps
 - [`docs/ideas/0350-prove-judge-expand-proof-on-local.md`](ideas/0350-prove-judge-expand-proof-on-local.md) — Prove judge-expand-proof on local
 - [`docs/research/outside-access-model.md`](research/outside-access-model.md) — how Keycloak holds people outside the organization, the access they get and how the owner removes it. Recommendation: measure further.
+- [`docs/ideas/0351-prove-observability-query-data-on-kore-nonprod.md`](ideas/0351-prove-observability-query-data-on-kore-nonprod.md) — Prove the observability-query-data flag on kore-nonprod, so its alerts and dashboards show data
 
 ## Operations and Guides
 
