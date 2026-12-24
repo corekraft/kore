@@ -643,6 +643,13 @@ class UnreadableRecordTest(WorkCase):
                     self.work.read(8519)
                 os.chmod(self.record, 0o600)
 
+    def test_lets_the_relay_start_when_the_record_exhausts_the_memory(self):
+        with mock.patch.object(work.json, "load", side_effect=MemoryError()):
+            self.start_the_relay()
+            self.restart()
+            with self.assertRaisesRegex(work.Damaged, "ticket: MemoryError"):
+                self.work.read(8519)
+
     def test_calls_no_defect_of_its_own_an_unreadable_record(self):
         with mock.patch.object(work.json, "load", side_effect=AttributeError("a defect")):
             with self.assertRaisesRegex(AttributeError, "a defect"):
