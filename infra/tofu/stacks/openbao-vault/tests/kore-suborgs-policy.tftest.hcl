@@ -1,6 +1,5 @@
 variables {
   vault_address      = "http://127.0.0.1:18630"
-  kubernetes_host    = "https://kubernetes.default.svc"
   kubernetes_ca_cert = "example-ca-certificate"
 }
 

@@ -1,5 +1,4 @@
 variables {
-  kubernetes_host    = "https://kubernetes.default.svc"
   kubernetes_ca_cert = "example-ca-certificate"
 }
 

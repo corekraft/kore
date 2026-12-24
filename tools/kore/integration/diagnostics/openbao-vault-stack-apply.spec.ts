@@ -83,7 +83,7 @@ test("a plan that would replace one of the five OpenBao objects is refused by pr
     const plan = await tofu(directory, targetAddress, [
       "plan",
       "-input=false",
-      "-var=kubernetes_auth_mount=kubernetes2",
+      "-replace=vault_auth_backend.kubernetes",
     ]);
     assert.equal(plan.code, 1, plan.out);
     assert.match(plan.out, /prevent_destroy/);

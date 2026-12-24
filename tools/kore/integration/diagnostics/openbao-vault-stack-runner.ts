@@ -55,7 +55,6 @@ export async function tofu(
           ...runnerEnvironment(process.env),
           VAULT_TOKEN: token,
           TF_VAR_vault_address: targetAddress,
-          TF_VAR_kubernetes_host: "https://kubernetes.default.svc",
           TF_VAR_kubernetes_ca_cert: "example-ca-certificate",
         },
         timeout: 280_000,

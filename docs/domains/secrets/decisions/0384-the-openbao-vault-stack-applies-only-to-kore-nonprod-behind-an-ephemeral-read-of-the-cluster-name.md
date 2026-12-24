@@ -17,6 +17,7 @@ The stack's writes include the mount that holds every application secret. A writ
 
 - The stack applies only to the OpenBao that reports the cluster name `kore-nonprod` at `sys/config/state/sanitized`. The stack holds that name in its own code. It refuses another name, no name or no data. Another target, vps included, needs a later record.
 - Each of the five objects depends on an ephemeral `vault_generic_secret` that reads the name through the client that writes.
+- The reader account name, the auth mount and the API host are fixed values in `main.tf`. No variable names them, so a run cannot set them. A run sets the target address and the CA certificate. Before the first apply, the CA certificate is checked against the `ca.crt` key of the `kube-root-ca.crt` ConfigMap that the cluster publishes.
 
 ## Why
 

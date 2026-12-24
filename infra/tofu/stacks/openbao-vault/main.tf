@@ -4,6 +4,9 @@ provider "vault" {
 
 locals {
   kore_nonprod_cluster_name = "kore-nonprod"
+  kubernetes_auth_mount     = "kubernetes"
+  kubernetes_host           = "https://kubernetes.default.svc"
+  reader_service_account    = "suborg-reader"
 }
 
 ephemeral "vault_generic_secret" "target" {
@@ -30,7 +33,7 @@ resource "vault_mount" "secret" {
 
 resource "vault_auth_backend" "kubernetes" {
   type       = "kubernetes"
-  path       = var.kubernetes_auth_mount
+  path       = local.kubernetes_auth_mount
   depends_on = [ephemeral.vault_generic_secret.target]
 
   lifecycle {
@@ -40,7 +43,7 @@ resource "vault_auth_backend" "kubernetes" {
 
 resource "vault_kubernetes_auth_backend_config" "kubernetes" {
   backend            = vault_auth_backend.kubernetes.path
-  kubernetes_host    = var.kubernetes_host
+  kubernetes_host    = local.kubernetes_host
   kubernetes_ca_cert = var.kubernetes_ca_cert
   depends_on         = [ephemeral.vault_generic_secret.target]
 
@@ -62,7 +65,7 @@ resource "vault_policy" "kore_suborgs" {
 resource "vault_kubernetes_auth_backend_role" "kore_suborgs" {
   backend                          = vault_auth_backend.kubernetes.path
   role_name                        = "kore-suborgs"
-  bound_service_account_names      = [var.service_account_name]
+  bound_service_account_names      = [local.reader_service_account]
   bound_service_account_namespaces = ["*"]
   audience                         = "openbao"
   token_policies                   = [vault_policy.kore_suborgs.name]

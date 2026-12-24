@@ -121,7 +121,7 @@ test("the stack declares the KV version 2 mount, the Kubernetes auth method and 
   assert.match(main, /role_name\s*=\s*"kore-suborgs"/);
   assert.match(
     main,
-    /bound_service_account_names\s*=\s*\[var\.service_account_name\]/,
+    /bound_service_account_names\s*=\s*\[local\.reader_service_account\]/,
   );
   assert.match(main, /bound_service_account_namespaces\s*=\s*\["\*"\]/);
   assert.match(
@@ -152,17 +152,33 @@ test("the target gate reads the cluster name through an ephemeral resource, and 
   );
 });
 
-test("the target address, the cluster host and the CA have no default, so a run names its target", () => {
-  for (const name of [
-    "vault_address",
-    "kubernetes_host",
-    "kubernetes_ca_cert",
-  ]) {
+test("the target address and the CA have no default, so a run names its target", () => {
+  for (const name of ["vault_address", "kubernetes_ca_cert"]) {
     const block =
       new RegExp(`variable "${name}" \\{([\\s\\S]*?)\\n\\}`).exec(
         variables,
       )?.[1] ?? "";
     assert.doesNotMatch(block, /default\s*=/, `${name} must have no default`);
+  }
+});
+
+test("the reader account name, the auth mount and the API host are fixed in main.tf, and a run cannot set them", () => {
+  assert.match(main, /reader_service_account\s*=\s*"suborg-reader"/);
+  assert.match(main, /kubernetes_auth_mount\s*=\s*"kubernetes"/);
+  assert.match(
+    main,
+    /kubernetes_host\s*=\s*"https:\/\/kubernetes\.default\.svc"/,
+  );
+  for (const name of [
+    "service_account_name",
+    "kubernetes_auth_mount",
+    "kubernetes_host",
+  ]) {
+    assert.doesNotMatch(
+      variables,
+      new RegExp(`variable "${name}"`),
+      `${name} must not be a variable, so no -var or TF_VAR_ can set it`,
+    );
   }
 });
 
