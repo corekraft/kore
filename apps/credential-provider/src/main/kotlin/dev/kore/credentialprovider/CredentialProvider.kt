@@ -73,16 +73,15 @@ class CredentialProvider(
             )
         trail.workerIdentityId = identity.workerIdentityId
 
-        if (identity.revoked) {
+        val state = stateAt(identity)
+        if (state != IdentityState.ACTIVE) {
             throw Refusal(
-                "worker identity ${identity.workerIdentityId} is not active (revoked, expired or unknown)",
-                "Start a new sandbox with a new sandbox id, which gets a new worker identity.",
-            )
-        }
-        if (!clock.instant().isBefore(identity.endsAt)) {
-            throw Refusal(
-                "worker identity ${identity.workerIdentityId} is not active (revoked, expired or unknown); it ended at ${identity.endsAt}",
-                "Start a new sandbox with a new sandbox id, which gets a new worker identity.",
+                "worker identity ${identity.workerIdentityId} is not active: its state is ${state.word}; its end time is ${identity.endsAt}",
+                if (state == IdentityState.UNKNOWN) {
+                    "Ask Identity to check the state of worker identity ${identity.workerIdentityId} in Grants. This provider reads only active, revoked and expired."
+                } else {
+                    "Start a new sandbox with a new sandbox id, which gets a new worker identity."
+                },
             )
         }
         if (identity.suborg != uri.suborg) {
@@ -111,6 +110,13 @@ class CredentialProvider(
         }
         return FetchResult.Value(bytes)
     }
+
+    private fun stateAt(identity: WorkerIdentity): IdentityState =
+        if (identity.state == IdentityState.ACTIVE && !clock.instant().isBefore(identity.endsAt)) {
+            IdentityState.EXPIRED
+        } else {
+            identity.state
+        }
 
     private fun sandboxIdOf(actor: String): String {
         val match = ACTOR_FORM.matchEntire(actor) ?: throw Refusal(

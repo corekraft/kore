@@ -99,14 +99,21 @@ class GrantsWorkerGrants(
         } catch (malformed: JsonProcessingException) {
             throw unreadable("the answer is not JSON")
         }
-        val active = textField(node, "state") == "active"
+        val state = stateOf(textField(node, "state"))
         return WorkerIdentity(
             workerIdentityId = textField(node, "workerIdentityId"),
             suborg = textField(node, "suborg"),
-            secretNames = if (active) secretNamesOf(node) else emptySet(),
+            secretNames = if (state == IdentityState.ACTIVE) secretNamesOf(node) else emptySet(),
             endsAt = instantField(node, "expiresAt"),
-            revoked = !active,
+            state = state,
         )
+    }
+
+    private fun stateOf(word: String): IdentityState = when (word) {
+        "active" -> IdentityState.ACTIVE
+        "revoked" -> IdentityState.REVOKED
+        "expired" -> IdentityState.EXPIRED
+        else -> IdentityState.UNKNOWN
     }
 
     private fun textField(node: JsonNode, field: String): String {

@@ -3,12 +3,19 @@ package dev.kore.credentialprovider
 import java.time.Duration
 import java.time.Instant
 
+enum class IdentityState(val word: String) {
+    ACTIVE("active"),
+    REVOKED("revoked"),
+    EXPIRED("expired"),
+    UNKNOWN("unknown"),
+}
+
 data class WorkerIdentity(
     val workerIdentityId: String,
     val suborg: String,
     val secretNames: Set<String>,
     val endsAt: Instant,
-    val revoked: Boolean,
+    val state: IdentityState,
 )
 
 open class PortFailure(message: String, val fix: String? = null, val safeReason: String? = null) : RuntimeException(message)
