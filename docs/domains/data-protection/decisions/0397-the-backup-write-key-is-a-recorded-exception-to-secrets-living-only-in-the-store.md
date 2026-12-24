@@ -55,6 +55,7 @@ Before a person makes a key, each of these must be on main:
 - [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927);
 - the refusals and the documents of the same ticket, which say why;
 - [A restore proves that a dump is ours before it uses it](https://github.com/corekraft/kore/issues/8933);
+- [A restore of the secrets store proves that a snapshot is ours before it uses it](https://github.com/corekraft/kore/issues/8970), before prod writes its first snapshot;
 - [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934), which warns at 4 GB for all backups together;
 - [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935);
 - [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950);
@@ -102,4 +103,9 @@ When it ends, a person revokes each key and deletes each `backup-write` Secret.
 - [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) and [AGENTS.md](../../../../AGENTS.md) name this record as an exception.
 - This record turns on no flag, makes no key and changes no cluster.
 - A person who reads a write key can write to `kore-backups` until a person revokes that key. That person can also read the address of the backup target.
+- Each write key reaches the objects of both clusters. A person who holds one key can read them and can add new ones.
+- A read gives no plain data, because each writer encrypts its dump or snapshot before the upload. [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md) states this for backups.
+- [Snapshot OpenBao daily, encrypted, to the backup target](https://github.com/corekraft/kore/issues/1659) states this for snapshots.
+- A key holder can add an object that looks like a snapshot.
+- [A restore of the secrets store proves that a snapshot is ours before it uses it](https://github.com/corekraft/kore/issues/8970) must be on main before prod's first snapshot.
 - Git does not show every subject that holds a binding in a cluster. The list above shows only what the sources show.
