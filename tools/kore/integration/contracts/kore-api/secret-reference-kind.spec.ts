@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { describe, test } from "vitest";
 import {
   assertRefusesOtherNamespace,
@@ -11,6 +12,10 @@ import {
 } from "./secret-reference-kind-support.js";
 
 const providerKindModule = "../../../src/security/secret-reference-kind.js";
+const providerKindPresent = existsSync(
+  new URL(providerKindModule, import.meta.url),
+);
+const providerKindTest = providerKindPresent ? test : test.skip;
 
 function exportsSecretReferenceKind(
   candidate: unknown,
@@ -47,14 +52,17 @@ describe("secret reference kind: Secrets wrote this test for the absent requeste
     );
   });
 
-  test.skip("the provider's secret reference kind keeps all three rules, loaded from its named module, skipped until the secrets build of https://github.com/corekraft/kore/issues/5228 lands behind its flag", async () => {
-    const loaded: unknown = await import(providerKindModule);
-    assert.ok(
-      exportsSecretReferenceKind(loaded),
-      "the provider module exports secretReferenceKind, a function that takes a secret reference request",
-    );
-    assertReferenceHoldsNamesOnly(loaded.secretReferenceKind);
-    assertRefusesValue(loaded.secretReferenceKind);
-    assertRefusesOtherNamespace(loaded.secretReferenceKind);
-  });
+  providerKindTest(
+    "the provider's secret reference kind keeps all three rules, loaded from its named module, which is skipped while that module is absent, until [Make the secret reference a namespaced kind with names only](https://github.com/corekraft/kore/issues/5228) lands behind its flag",
+    async () => {
+      const loaded: unknown = await import(providerKindModule);
+      assert.ok(
+        exportsSecretReferenceKind(loaded),
+        "the provider module exports secretReferenceKind, a function that takes a secret reference request",
+      );
+      assertReferenceHoldsNamesOnly(loaded.secretReferenceKind);
+      assertRefusesValue(loaded.secretReferenceKind);
+      assertRefusesOtherNamespace(loaded.secretReferenceKind);
+    },
+  );
 });
