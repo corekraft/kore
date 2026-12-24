@@ -202,7 +202,9 @@ unchanged copies of its upstream files", in
 docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
 
 If a command fails or a check is not true, stop at that step. The deletion of the pools does not go
-back. Install again only on new volumes. The last steps of this section delete the old volumes.
+back. If `kore platform uninstall` did not run or did not complete, delete no volume. The release
+can still use the volumes. After the uninstall removed the release, install again only on new
+volumes. The last steps of this section delete the old volumes.
 To install again, turn the flag agent-substrate on and run
 `kore platform up --environment <environment>`. The sandboxes do not come back.
 
