@@ -192,7 +192,7 @@ const SERVICE_OBJECT = {
   service: "flagger",
   environment: "nonprod",
   database: "flag-service-db",
-  file: "2026-11-23T04-05-06Z.sql.age",
+  file: "2026-12-23T04-05-06Z.sql.age",
   object: "service-key",
   manifest: "service-key.manifest.json",
 };

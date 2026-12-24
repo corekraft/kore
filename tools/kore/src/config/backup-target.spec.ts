@@ -84,6 +84,42 @@ test("a declared off-host target outside the box and its cluster, with its reten
   expect(backupTargetErrors(vpsRepository(declaration))).toEqual([]);
 });
 
+function inOverlay(name: string, backup: BackupDeclaration): Repository {
+  const repository = vpsRepository(backup);
+  return {
+    ...repository,
+    environment: { ...repository.environment, name },
+  };
+}
+
+test("3 daily backups report nothing in the nonprod overlay, which keeps 3 days of copies", () => {
+  expect(
+    backupTargetErrors(
+      inOverlay("nonprod", { ...declaration, retention: { daily: 3 } }),
+    ),
+  ).toEqual([]);
+});
+
+test("3 daily backups are refused in vps, and the message names 14 as the value to set", () => {
+  expect(
+    backupTargetErrors(
+      inOverlay("vps", { ...declaration, retention: { daily: 3 } }),
+    ),
+  ).toEqual([
+    "backup.retention.daily must be 14, or 3 in the nonprod overlay only; got 3 in vps; set it to 14",
+  ]);
+});
+
+test("a daily count of neither 14 nor 3 is refused in nonprod, and the message names 3 as the value to set", () => {
+  expect(
+    backupTargetErrors(
+      inOverlay("nonprod", { ...declaration, retention: { daily: 7 } }),
+    ),
+  ).toEqual([
+    "backup.retention.daily must be 14, or 3 in the nonprod overlay only; got 7 in nonprod; set it to 3",
+  ]);
+});
+
 test("an overlay with no backup declaration and its backup flags off reports nothing, and reads no recipient", () => {
   expect(
     backupTargetErrors(

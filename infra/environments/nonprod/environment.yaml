@@ -141,12 +141,12 @@
         {
           "kind": "off-host",
           "endpoint": "https://s3.example.com",
-          "bucket": "kore-backups",
+          "bucket": "kore-backups-nonprod",
           "region": "auto",
           "pathStyle": true,
           "credentials": { "secret": "backup-write" }
         },
-      "retention": { "daily": 14 },
+      "retention": { "daily": 3 },
       "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
