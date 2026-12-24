@@ -274,10 +274,18 @@ describe("heavyRunFindings: the launch is read at the command position", () => {
     judge = setUp();
   });
 
-  it("allows a line that names the launch words after another command", async () => {
+  it("refuses a line that names the launch words after another command, with the refusal it is given", async () => {
+    vi.mocked(programRefusal).mockReturnValue("the refusal it is given");
+
     expect(
       await heavyRunFindings("echo harness harness heavy-run", ctx, judge),
-    ).toEqual([]);
+    ).toEqual([
+      expect.objectContaining({
+        action: "block",
+        rule: "heavy-run-form",
+        message: "the refusal it is given",
+      }),
+    ]);
   });
 
   it("refuses a launch that follows an assignment", async () => {

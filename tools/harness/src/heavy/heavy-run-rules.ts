@@ -92,7 +92,8 @@ const FIND_WRITES = new Set(["-fls", "-fprint", "-fprint0", "-fprintf"]);
 const FIND_RUNS_OR_WRITES = new Set([...FIND_RUNS_OR_DELETES, ...FIND_WRITES]);
 
 const PROGRAM_IN_FRONT =
-  "Start the heavy run itself, without another program in front.";
+  "Start the heavy run itself, without another program in front. " +
+  "Put a text that only names this command in quotes.";
 
 const instead = (program: string): string =>
   `${program} runs another program, so the check cannot see what that program does. ` +

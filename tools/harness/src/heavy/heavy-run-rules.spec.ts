@@ -156,7 +156,8 @@ describe("heavyRunTail reads a launch only in command position", () => {
 describe("programRefusal: the heavy run is the program of its own command", () => {
   const launch = ["harness", "harness", "heavy-run", "--", "rm", "x"];
   const PROGRAM =
-    "Start the heavy run itself, without another program in front.";
+    "Start the heavy run itself, without another program in front. " +
+    "Put a text that only names this command in quotes.";
 
   it.each([
     ["env with a folder option", ["env", "-C", "..", ...launch]],

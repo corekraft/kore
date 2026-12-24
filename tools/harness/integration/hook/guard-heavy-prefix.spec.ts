@@ -168,3 +168,37 @@ describe("heavyRunFindings reads a heavy run inside a script or a substitution",
     expect(await heavyRunFindings(`${LAUNCH} --help`, ctx, judge)).toEqual([]);
   });
 });
+
+describe("heavyRunFindings refuses a command that names the launch words as unquoted arguments", () => {
+  it("names the quotes as the fix", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    const found = await heavyRunFindings(
+      "grep -rn harness harness heavy-run .",
+      ctx,
+      judge,
+    );
+
+    expect(found).toEqual([
+      expect.objectContaining({
+        action: "block",
+        rule: "heavy-run-form",
+        message: expect.stringContaining(
+          "Put a text that only names this command in quotes.",
+        ),
+      }),
+    ]);
+  });
+
+  it("allows the same words when they are quoted", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    expect(
+      await heavyRunFindings(
+        "grep -rn 'harness harness heavy-run' .",
+        ctx,
+        judge,
+      ),
+    ).toEqual([]);
+  });
+});
