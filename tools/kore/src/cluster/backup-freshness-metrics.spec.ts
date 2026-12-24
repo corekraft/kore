@@ -149,9 +149,9 @@ test("reads the database names from KORE_BACKUP_DATABASES as a JSON array", () =
   ).toEqual(["leads", "notes"]);
 });
 
-test("refuses to start without KORE_BACKUP_DATABASES, and names the setting", () => {
+test("refuses to start without KORE_BACKUP_DATABASES, and names the setting and the fix", () => {
   expect(() => expectedDatabasesOf({})).toThrow(
-    /KORE_BACKUP_DATABASES is not set/,
+    /KORE_BACKUP_DATABASES is not set.*To fix: apply the platform config that ships it/,
   );
 });
 

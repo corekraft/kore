@@ -78,12 +78,13 @@ test("with both flags on, the container has one port named probe, 8081 by defaul
   ]);
 });
 
-test("with both flags on, the container sets KORE_WATCH_PROBE_PORT, 8081 by default", async () => {
-  expect(
-    (await watcherContainer()).env?.filter(
-      (entry) => entry.name === "KORE_WATCH_PROBE_PORT",
-    ),
-  ).toEqual([{ name: "KORE_WATCH_PROBE_PORT", value: "8081" }]);
+const backedUpDatabases = JSON.stringify(["leads-db", "shop-db", "canary-db"]);
+
+test("with both flags on, the container sets exactly KORE_WATCH_PROBE_PORT, 8081 by default, and KORE_BACKUP_DATABASES", async () => {
+  expect((await watcherContainer()).env).toEqual([
+    { name: "KORE_WATCH_PROBE_PORT", value: "8081" },
+    { name: "KORE_BACKUP_DATABASES", value: backedUpDatabases },
+  ]);
 });
 
 async function watcherAnnotations(
@@ -114,26 +115,16 @@ test("a set backupJobs.watcherProbePort moves the scrape port with it", async ()
   ).toBe("9091");
 });
 
-test("with both flags on, the container names the backed-up databases in KORE_BACKUP_DATABASES as a JSON array", async () => {
-  const variable = (await watcherContainer()).env?.find(
-    (entry) => entry.name === "KORE_BACKUP_DATABASES",
-  );
-  expect(JSON.parse(variable!.value!)).toEqual([
-    "leads-db",
-    "shop-db",
-    "canary-db",
-  ]);
-});
-
 test("a set backupJobs.watcherProbePort changes the container port and KORE_WATCH_PROBE_PORT together", async () => {
   const container = await watcherContainer([
     "--set",
     "backupJobs.watcherProbePort=9091",
   ]);
   expect(container.ports).toEqual([{ name: "probe", containerPort: 9091 }]);
-  expect(
-    container.env?.filter((entry) => entry.name === "KORE_WATCH_PROBE_PORT"),
-  ).toEqual([{ name: "KORE_WATCH_PROBE_PORT", value: "9091" }]);
+  expect(container.env).toEqual([
+    { name: "KORE_WATCH_PROBE_PORT", value: "9091" },
+    { name: "KORE_BACKUP_DATABASES", value: backedUpDatabases },
+  ]);
 });
 
 test("with both flags on and a blank backupJobs.watcherProbePort, the render refuses, naming backupJobs.watcherProbePort and its example 8081", async () => {

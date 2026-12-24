@@ -14,7 +14,7 @@ export function expectedDatabasesOf(env: NodeJS.ProcessEnv): string[] {
   const raw = env["KORE_BACKUP_DATABASES"];
   if (raw === undefined) {
     throw new Error(
-      "KORE_BACKUP_DATABASES is not set, so the watcher cannot tell which databases to expect. Kore sets it from backupJob.databases in the platform-config chart while database-backups is on",
+      "KORE_BACKUP_DATABASES is not set, so the watcher cannot tell which databases to expect. To fix: apply the platform config that ships it, which sets the variable from backupJob.databases while database-backups is on",
     );
   }
   let parsed: unknown;
