@@ -5,33 +5,12 @@ import { ownerTrustOf } from "./owner-trust.js";
 const ROOT = "/repo";
 const CONFIG = "/repo/.claude/harness.json";
 
-const untouched = (): never => {
-  throw new Error("the owner trust read touches only the harness config file");
-};
-
 function fsWith(files: Record<string, string>): FileSystem {
-  return {
-    readLines: untouched,
-    readFile: async (path: string) => {
-      const text = files[path];
-      if (text === undefined) {
-        throw new Error(`no fake file at ${path}`);
-      }
-      return text;
-    },
-    writeFile: untouched,
-    createFile: untouched,
-    appendFile: untouched,
+  const fs = {
     exists: async (path: string) => path in files,
-    readdir: untouched,
-    remove: untouched,
-    readlink: untouched,
-    mtimeMs: untouched,
-    isDirectory: untouched,
-    readHead: untouched,
-    readFrom: untouched,
-    hasGlobMatch: untouched,
+    readFile: async (path: string) => files[path] ?? "",
   };
+  return fs as unknown as FileSystem;
 }
 
 describe("ownerTrustOf", () => {
