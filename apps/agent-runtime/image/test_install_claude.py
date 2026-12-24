@@ -54,7 +54,7 @@ class InstallClaudeTest(unittest.TestCase):
         Releases.missing = 0
         Releases.failure = None
         Releases.cookie = ""
-        self.server =ThreadingHTTPServer(("127.0.0.1", 0), Releases)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Releases)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
