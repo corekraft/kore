@@ -180,70 +180,65 @@ test("redacts a value that kubectl echoes in its error", async () => {
   expect(message).not.toContain(SECRET);
 });
 
-const flagger = {
-  database: "flag-service-db",
-  bucket: "kore-flagger-backups",
-  credentials: { secret: "flagger-backup-write" },
-  servicePath: {
-    organization: "corekraft",
-    suborganization: "platform",
-    service: "flagger",
+test.each(["vps", "nonprod"])(
+  "refuses --database in %s, naming the ticket that refuses an own backup target, before stdin is read or kubectl runs, so no database key replaces a shared one",
+  async (name) => {
+    const { runner, run } = kubectl();
+    const stdin = vi.fn(async () => document);
+    const message = await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, name }),
+        runner,
+        stdin,
+        "flag-service-db",
+      ),
+    );
+    expect(message).toContain("ticket 8927");
+    expect(message).toContain("flag-service-db");
+    expect(stdin).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
   },
-};
+);
 
-test("with a database, the Secret is the one that its own target names, not the shared one", async () => {
-  const { runner, run } = kubectl();
-  const result = await writeBackupWriteCredential(
-    fakeRepository({
-      ...environment,
-      backup: { ...backup, databaseTargets: [flagger] },
-    }),
-    runner,
-    async () => document,
-    "flag-service-db",
-  );
-  expect(result.secret).toBe("flagger-backup-write");
-  expect(JSON.parse(applyCall(run)[2]!.input!).metadata.name).toBe(
-    "flagger-backup-write",
-  );
-});
+test.each(["nonprod", "prod"])(
+  "refuses the main target in %s, naming the ticket that refuses an own backup target, before stdin is read or kubectl runs: only vps may write its credential",
+  async (name) => {
+    const { runner, run } = kubectl();
+    const stdin = vi.fn(async () => document);
+    const message = await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, name }),
+        runner,
+        stdin,
+      ),
+    );
+    expect(message).toContain("ticket 8927");
+    expect(message).toContain("only the vps environment");
+    expect(stdin).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  },
+);
 
-test("a database with no target of its own is refused before stdin is read, so its key never replaces the shared one", async () => {
-  const { runner, run } = kubectl();
-  const stdin = vi.fn(async () => document);
+test("with database-backups off, a database and a non-vps environment get the flag refusal, as on main, so the output stays the same", async () => {
+  const { runner } = kubectl();
+  const off = { "database-backups": false };
   expect(
     await refusalOf(() =>
       writeBackupWriteCredential(
-        fakeRepository(environment),
+        fakeRepository({ ...environment, features: off }),
         runner,
-        stdin,
+        async () => document,
         "flag-service-db",
       ),
     ),
-  ).toContain(
-    "backup.databaseTargets in the vps overlay names no flag-service-db",
-  );
-  expect(stdin).not.toHaveBeenCalled();
-  expect(run).not.toHaveBeenCalled();
-});
-
-test("a target whose Secret has the name of another database's password copy is refused before stdin is read, so a key never replaces a password", async () => {
-  const { runner, run } = kubectl();
-  const stdin = vi.fn(async () => document);
-  const wrong = { ...flagger, credentials: { secret: "leads-db-backup" } };
+  ).toContain("database-backups is off in vps");
   expect(
     await refusalOf(() =>
       writeBackupWriteCredential(
-        fakeRepository({
-          ...environment,
-          backup: { ...backup, databaseTargets: [wrong] },
-        }),
+        fakeRepository({ ...environment, name: "nonprod", features: off }),
         runner,
-        stdin,
-        "flag-service-db",
+        async () => document,
       ),
     ),
-  ).toContain("ends in -backup");
-  expect(stdin).not.toHaveBeenCalled();
-  expect(run).not.toHaveBeenCalled();
+  ).toContain("database-backups is off in nonprod");
 });

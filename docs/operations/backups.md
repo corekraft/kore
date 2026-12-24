@@ -93,6 +93,19 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   no database may have its own backup target, so remove the entry. With the flag
   off, validation accepts an entry, as on main, and the backup job would mount
   its Secret, so no overlay may declare an entry.
+- **Own-target write (refused).** `kore backup write-credential --environment
+<env> --database <claim name>` refuses for every database, after the
+  `database-backups` check, so nothing is read or applied. Each refusal names
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927).
+  The refusal is final: no database gets its own backup target, bucket, path or
+  key. The candidate that the review found, a second S3 write identity for one
+  database in a Secret on the box, sits outside the secrets store, and no
+  recorded exception names it. Nobody makes a `<Secret>-read` file.
+  The main target's write command applies only in the `vps` environment, where
+  the SeaweedFS write identity is covered by
+  [Application secrets never enter git, not even encrypted](../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md).
+  Every other environment refuses it, naming
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927), and applies nothing.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and
@@ -147,6 +160,10 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   database before it reports the failure, so the same command reruns; if the drop fails,
   the error names the database and the command that drops it.
   It runs only while `database-backups` is on.
+  A backup under a database's own backup target refuses, naming
+  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927),
+  before it reads any identity or credential. The refusal is final, as for the
+  write command above. The restore of the shared target is unchanged.
 - **Status.** The `backups` row for vps (**planned**) is audit-only: it warns but
   does not close admission or change the exit status.
 - **Manual copy.** `kore data export --environment <name>` stays a manual extra
