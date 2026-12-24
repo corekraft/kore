@@ -1507,4 +1507,9 @@
       "home": "identity",
       "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
     },
+  "0404":
+    {
+      "home": "agent-runtime",
+      "why": "Lets the chart of the agent runtime state flags of that one service from a file, and sets the limits of it.",
+    },
 }

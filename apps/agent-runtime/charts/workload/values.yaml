@@ -10,3 +10,4 @@ resources:
   limits: { cpu: 500m, memory: 512Mi }
 egressAllow: []
 egressAllowMinPrefix: { ipv4: 16, ipv6: 48 }
+callerTokens: { issuer: "", jwkSetUri: "" }
