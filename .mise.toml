@@ -113,6 +113,10 @@ run = "KORE_CHECK_SUBSTRATE_UPSTREAM=1 npm --prefix tools/kore run test:integrat
 description = "Run the refusals of the Agent Substrate admission rules on the pinned k3s API server, in one throwaway container. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_ADMISSION=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-admission.docker.spec.ts"
 
+[tasks.test-integration-agent-substrate-database]
+description = "Run the database of Agent Substrate and its certificate reloader as rendered, in Docker: the setup makes the roles, only the two users with their certificates connect, and the start holds with the few rights and the memory limit of the chart"
+run = "KORE_CHECK_SUBSTRATE_DATABASE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-database.docker.spec.ts"
+
 [tasks.test-integration-agent-substrate-store]
 description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
@@ -312,6 +316,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/flag-s
 [tasks.test-integration-config-delivery-composer-flag]
 description = "Run the integration spec of the config-delivery-composer platform flag alone: its manifest entry, its render-skips-flag-off prerequisite, and the flag schema that accepts it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/config-delivery-composer-flag.spec.ts"
+
+[tasks.test-integration-vps-agents-housekeeping-fstrim]
+description = "Run the integration spec of the fstrim timer drop-in of the agent runner: its four-hour schedule, its weekly reset, its no-catch-up setting, its root-only trim at low priority, and the play that applies the role. It renders a template to a temporary file, with no host, cluster or Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim.spec.ts"
+
+[tasks.test-integration-vps-agents-housekeeping-fstrim-flag]
+description = "Run the integration spec of the flag that gates the fstrim drop-ins on kore-agent-runner: its catalog entry for prod, its false value in the prod overlay, the play's default-false read, the flag-off skip of every new task, and the flag-off restore of both units. It reads files only: no playbook, no host, no cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim-flag.spec.ts"
 
 [tasks.test-integration-secrets-api-flag]
 description = "Run the integration spec of the secrets-api flag alone: its catalog entry, and its off value in each overlay it applies to. No cluster and no Docker"
