@@ -36,6 +36,10 @@ class BadSource(Exception):
     pass
 
 
+class Replaced(Exception):
+    pass
+
+
 class Work:
     def __init__(self, folder, claude=claude_input):
         self.folder = folder
@@ -119,6 +123,8 @@ class Work:
     def read(self, number):
         with self.lock:
             if number != self.number:
+                if number in self.started:
+                    raise Replaced("A later ticket replaced ticket %d, and the relay holds its result no more. Drop this request." % number)
                 return None
             self.see_a_start()
             if self.state == "notStarted":
@@ -205,6 +211,8 @@ def remove(folder):
 
 
 def result(source, base, index):
+    if os.path.lexists(index + ".lock"):
+        os.remove(index + ".lock")
     environment = {**os.environ, "GIT_INDEX_FILE": index}
     git(source, "read-tree", base, env=environment)
     git(source, "add", "--all", env=environment)
