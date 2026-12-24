@@ -51,7 +51,8 @@ Permit one exception to the rule that no token enters an agent sandbox.
 These can read it:
 
 - the agent in that sandbox
-- the holder of its command and terminal routes
+- the person of
+  [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md)
 - root on the node
 - a cluster administrator
 - each identity that can open the shell, or can get one that can.

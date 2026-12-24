@@ -120,7 +120,9 @@ commands and for the terminal.
   close to root on the node.
 - The router has one list of allowed SPIFFE IDs for all actors. It holds only the
   ID of agent-runtime. So agent-runtime checks the caller: only the holder of an
-  agent sandbox runs a command in it or opens its terminal.
+  agent sandbox without the mark runs a command in it or opens its terminal. For
+  the terminal of a marked agent sandbox, see
+  [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md).
 
 A trial of 2026-12-22 showed this route. The router admitted the ID of
 agent-runtime and refused another ServiceAccount and `kubectl ate proxy actor`.
@@ -181,7 +183,9 @@ No agent client runs a command in a marked agent sandbox or opens its terminal.
 The sessions on one host share one agent client. So without this rule, each
 session can read the sign-in. The rule refines
 [The route for commands and the terminal](#the-route-for-commands-and-the-terminal):
-the holder of a marked agent sandbox gets a refusal too.
+the holder of a marked agent sandbox gets a refusal too. The record
+[One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md)
+gives the one right to that terminal.
 
 A marked agent sandbox needs the adapter for Substrate, because only that
 adapter keeps records through a restart. So without it the service refuses the
