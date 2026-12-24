@@ -12,7 +12,7 @@ class RoutePolicyTest :
             RoutePolicy.publicPatterns.any { matcher.match(it, path) }
 
         describe("the route policy") {
-            it("makes only health, sign-in, tile, event, liveness routes public, others sign in") {
+            it("makes only health, sign-in, tile, event routes public, others sign in") {
                 val publicPaths =
                     listOf(
                         "/actuator/health",
@@ -23,13 +23,13 @@ class RoutePolicyTest :
                         "/login/oauth2/code/golden-path",
                         "/api/tiles",
                         "/api/events",
-                        "/api/liveness",
                     )
                 val protectedPaths =
                     listOf(
                         "/",
                         "/api/orders",
                         "/api/whoami",
+                        "/api/liveness",
                         "/api/liveness/extra",
                         "/api/livenessx",
                         "/api/tiles/extra",
