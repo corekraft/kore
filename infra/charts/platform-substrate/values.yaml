@@ -2,6 +2,9 @@ assetBase: gs://gvisor/releases
 caller:
   namespace: agent-runtime
   name: agent-runtime
+setup:
+  namespace: agent-runtime-substrate-setup
+  app: substrate-setup
 images:
   ateapi:
     repository: ghcr.io/agent-substrate/substrate/ateapi
@@ -36,17 +39,22 @@ images:
     tag: 18-alpine
     digest: sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
 memory:
+  tls-reloader: 32Mi
+  postgres: 512Mi
   ate-golden-store: 512Mi
   ate-golden-store-forwarder: 192Mi
   ate-api-server: 512Mi
   objectstore-plugin: 256Mi
   ate-controller: 256Mi
+cpu:
+  tls-reloader: 10m
+  postgres: 250m
 replicas:
   ate-api-server: 1
   ate-controller: 1
 apiServer:
   bootstrapOwners:
-    - system:serviceaccount:agent-runtime-substrate-setup:substrate-setup
+    - kore-no-bootstrap-owner
 clusterIssuer: https://kubernetes.default.svc.cluster.local
 store:
   secretName: ate-golden-store
@@ -56,4 +64,6 @@ store:
   region: us-east-1
   snapshotLocation: s3://ate-golden/
   substrateWrites: false
+  size: 10Gi
+database:
   size: 10Gi
