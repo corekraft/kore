@@ -174,6 +174,19 @@ describe("ignoredVerdictLine names a verdict the filter left out, by count and p
       ignoredVerdictLine([verdict("someone")], undefined, 42),
     ).toBeUndefined();
   });
+
+  it("counts a challenger verdict the filter leaves out, with the same line", () => {
+    vi.mocked(trustedAuthor).mockImplementation(
+      (author) => author?.login === "junners",
+    );
+    const challenge = {
+      ...from("someone", "User"),
+      body: `<!-- loop-challenge verdict=disagree head=${"a".repeat(40)} -->`,
+    };
+    expect(ignoredVerdictLine([challenge], TRUST, 42)).toBe(
+      "Left out 1 comment on PR #42 that holds a verdict, because its author is not trusted (marker-known-authors).",
+    );
+  });
 });
 
 describe("trustOf reads the owner trust only while the flag is on", () => {

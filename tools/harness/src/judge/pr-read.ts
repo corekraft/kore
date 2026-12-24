@@ -7,6 +7,9 @@ import type { Api } from "./manifest-source.js";
 import { parsePrComments } from "./pr-comments.js";
 import { readPrDiff, type PrDiff } from "./pr-diff.js";
 
+const isRow = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 function fixFor(rerun: string): string {
   return `Check \`gh auth status\` and the PR number, then rerun \`${rerun}\`.`;
 }
@@ -68,7 +71,41 @@ export async function readPr(
     throw new JudgeError(`gh returned unreadable output for PR #${pr}. ${fix}`);
   }
   const comments = await readComments(context, root, repo, pr, fix);
-  return { ...view, comments, ...closingOf(out) };
+  const author = await readAuthorOf(context, root, repo, pr, fix);
+  return { ...view, author, comments, ...closingOf(out) };
+}
+
+async function readAuthorOf(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+  fix: string,
+): Promise<PrView["author"]> {
+  const out = await run(
+    context,
+    root,
+    ["api", `repos/${repo}/pulls/${pr}`],
+    pr,
+    fix,
+  );
+  return userOf(out);
+}
+
+function userOf(stdout: string): PrView["author"] {
+  let read: unknown;
+  try {
+    read = JSON.parse(stdout);
+  } catch {
+    return undefined;
+  }
+  const user = isRow(read) ? read["user"] : undefined;
+  if (!isRow(user)) {
+    return undefined;
+  }
+  const login = typeof user["login"] === "string" ? user["login"] : "";
+  const type = typeof user["type"] === "string" ? user["type"] : "";
+  return login === "" || type === "" ? undefined : { login, type };
 }
 
 async function readComments(

@@ -10,6 +10,7 @@ import { LIGHT_PATH_FLAG } from "./light-path.js";
 import { isListedReviewer } from "./reviewers.js";
 import { localFlagOn } from "./self-change-flag.js";
 import {
+  bodyAuthorTrusted,
   trustedPrComments,
   trustOf,
   type JudgeTrust,
@@ -123,6 +124,20 @@ export function authorMarker({ session, model }: Author): string {
   return `<!-- loop-change-author session=${session} model=${model} -->`;
 }
 
+function untrustedNote(view: SelfChangeView, trust: JudgeTrust): string {
+  return readAuthors(view.body).length > 0 &&
+    !bodyAuthorTrusted(view.author, trust)
+    ? "the author of this pull request is not a trusted account (marker-known-authors), so its author marker does not count. "
+    : "";
+}
+
+export function markedAuthors(
+  view: SelfChangeView,
+  trust: JudgeTrust,
+): Author[] {
+  return bodyAuthorTrusted(view.author, trust) ? readAuthors(view.body) : [];
+}
+
 export function readAuthors(body: string): Author[] {
   return [...body.matchAll(AUTHOR)].map(([, session = "", model = ""]) => ({
     session,
@@ -131,6 +146,7 @@ export function readAuthors(body: string): Author[] {
 }
 
 export interface SelfChangeView {
+  author?: { readonly login: string; readonly type: string } | undefined;
   body: string;
   comments: {
     author?: string | undefined;
@@ -189,11 +205,13 @@ export function selfChangeCheck(
     heads = [view.headSha],
   }: { trust: JudgeTrust; heads?: readonly string[] },
 ): SelfCheck {
-  const authors = readAuthors(view.body);
+  const authors = markedAuthors(view, trust);
   if (authors.length === 0) {
+    const untrusted = untrustedNote(view, trust);
     return {
       result: "fail",
       detail:
+        untrusted +
         "this pull request names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open` from a spawned session while the light-path flag is on, since only then does pr open write the author marker; with light-path off, open it with `harness pr open --idea <n>` naming a harness idea, from a spawned session while loop-self-change is on",
     };
   }

@@ -44,7 +44,12 @@ function commentsOf(rows: unknown[]): SelfChangeView["comments"] {
 
 function check(comments: SelfChangeView["comments"], trust?: typeof TRUST) {
   return selfChangeCheck(
-    { body: BODY, comments, headSha: HEAD },
+    {
+      author: { login: "owner", type: "User" },
+      body: BODY,
+      comments,
+      headSha: HEAD,
+    },
     ["owner"],
     () => CHALLENGER,
     [COMMIT],
@@ -88,5 +93,48 @@ describe("selfChangeCheck counts a challenger verdict only from a trusted accoun
       rowOf("looks good", undefined),
     ]);
     expect(() => check(comments, TRUST)).toThrow(JudgeError);
+  });
+});
+
+describe("selfChangeCheck reads the markers of the body only from a trusted author", () => {
+  const BOT_OWNER = { login: "owner", type: "Bot" };
+  const OWNER_USER = { login: "owner", type: "User" };
+  const checkBy = (
+    author: { login: string; type: string } | undefined,
+    trust: typeof TRUST | undefined,
+  ) =>
+    selfChangeCheck(
+      {
+        body: BODY,
+        comments: commentsOf([rowOf(AGREE, { login: "owner", type: "User" })]),
+        headSha: HEAD,
+        author,
+      },
+      ["owner"],
+      () => CHALLENGER,
+      [COMMIT],
+      { trust },
+    );
+
+  it("refuses the body markers when the pull request is opened by a bot named as the owner, and says why", () => {
+    const result = checkBy(BOT_OWNER, TRUST);
+    expect(result.result).toBe("fail");
+    expect(result.detail).toContain("not a trusted account");
+    expect(result.detail).toContain("names no author model");
+  });
+
+  it("refuses the body markers when the author of the pull request is unknown, and says why", () => {
+    const result = checkBy(undefined, TRUST);
+    expect(result.result).toBe("fail");
+    expect(result.detail).toContain("not a trusted account");
+    expect(result.detail).toContain("names no author model");
+  });
+
+  it("counts the body markers when the pull request is opened by the owner user account", () => {
+    expect(checkBy(OWNER_USER, TRUST)).toEqual({ result: "pass" });
+  });
+
+  it("counts the body markers whatever the author while marker-known-authors is off", () => {
+    expect(checkBy(undefined, undefined)).toEqual({ result: "pass" });
   });
 });

@@ -3,6 +3,7 @@ import {
   ownerTrustOf,
   trustedAuthor,
   type AuthorTrust,
+  type MarkerAuthor,
 } from "../marker-author/index.js";
 import { withoutSender } from "../sender/index.js";
 import type { FileSystem } from "../runtime/index.js";
@@ -47,8 +48,20 @@ export function trustedPrComments<T extends AuthoredBody>(
   );
 }
 
-const isVerdict = (c: AuthoredBody): boolean =>
-  VERDICT_LINE.test(withoutSender(c.body));
+const CHALLENGE_LINE =
+  /<!-- loop-challenge verdict=(?:agree|disagree) head=[0-9a-f]{40} -->/;
+
+const isVerdict = (c: AuthoredBody): boolean => {
+  const body = withoutSender(c.body);
+  return VERDICT_LINE.test(body) || CHALLENGE_LINE.test(body);
+};
+
+export function bodyAuthorTrusted(
+  author: MarkerAuthor | undefined,
+  trust: AuthorTrust | undefined,
+): boolean {
+  return trust === undefined || trustedAuthor(author, trust.owner);
+}
 
 export function ignoredVerdictLine(
   comments: readonly AuthoredBody[],

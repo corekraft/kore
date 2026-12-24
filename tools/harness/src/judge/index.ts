@@ -143,6 +143,7 @@ export {
   sentBackAt,
 } from "./send-back.js";
 export {
+  bodyAuthorTrusted,
   ignoredVerdictLine,
   trustOf,
   trustedPrComments,

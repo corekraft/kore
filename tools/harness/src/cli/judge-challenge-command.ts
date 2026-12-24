@@ -13,6 +13,10 @@ import {
   readPr,
   type ChallengeVerdict,
   type PrView,
+  bodyAuthorTrusted,
+  trustOf,
+  trustedPrComments,
+  type JudgeTrust,
 } from "../judge/index.js";
 import {
   bundleMainRoot,
@@ -102,11 +106,12 @@ interface Posting {
   readonly verdict: ChallengeVerdict;
   readonly reason: string;
   readonly covers: readonly string[];
+  readonly trust: JudgeTrust;
 }
 
 async function postVerdict(
   { deps, json }: CommandContext,
-  { pr, root, repo, view, challenger, verdict, reason, covers }: Posting,
+  { pr, root, repo, view, challenger, verdict, reason, covers, trust }: Posting,
 ): Promise<void> {
   const say = (posted: boolean, text: string) =>
     deps.stdout(
@@ -116,7 +121,9 @@ async function postVerdict(
     );
   const writer = renderWriterMarker(challenger);
   const marker = challengeMarker(verdict, view.headSha);
-  const mine = view.comments.filter((c) => c.body.includes(writer)).at(-1);
+  const mine = trustedPrComments(view.comments, trust)
+    .filter((c) => c.body.includes(writer))
+    .at(-1);
   if (mine?.body.includes(marker) === true) {
     say(false, "this verdict is already posted");
     return;
@@ -180,10 +187,16 @@ async function runChallenge(context: CommandContext): Promise<number> {
     const root = await deps.root();
     const repo = await repoOf(context);
     const view = await readPr(context, root, repo, pr);
-    const authors = readAuthors(view.body);
+    const trust = await trustOf(deps.fs, root);
+    const named = readAuthors(view.body);
+    const authors = bodyAuthorTrusted(view.author, trust) ? named : [];
     if (authors.length === 0) {
+      const untrusted =
+        named.length > 0
+          ? "the author of this pull request is not a trusted account (marker-known-authors), so its author marker does not count. "
+          : "";
       throw new JudgeError(
-        `PR #${pr} names no author model, so no verdict can be checked against it. Its author closes it and opens it again with \`harness pr open\` from a spawned session while the light-path flag is on. With light-path off, the author opens it with \`harness pr open --idea <n>\` naming a harness idea, from a spawned session while loop-self-change is on.`,
+        `${untrusted}PR #${pr} names no author model, so no verdict can be checked against it. Its author closes it and opens it again with \`harness pr open\` from a spawned session while the light-path flag is on. With light-path off, the author opens it with \`harness pr open --idea <n>\` naming a harness idea, from a spawned session while loop-self-change is on.`,
       );
     }
     const commits = await readChangeCommits(deps.runner, { root, repo, pr });
@@ -201,6 +214,7 @@ async function runChallenge(context: CommandContext): Promise<number> {
       verdict,
       reason,
       covers,
+      trust,
     });
     return 0;
   } catch (error) {

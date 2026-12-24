@@ -26,6 +26,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   readAuthors: vi.fn(),
   readChangeCommits: vi.fn(),
   readPr: vi.fn(),
+  trustOf: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),

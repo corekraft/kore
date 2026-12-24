@@ -112,6 +112,7 @@ const EXPORTED: readonly string[] = [
   "authorCheck",
   "authorMarker",
   "authoredOf",
+  "bodyAuthorTrusted",
   "bundledRuleSources",
   "carriedTrailOf",
   "carryOf",

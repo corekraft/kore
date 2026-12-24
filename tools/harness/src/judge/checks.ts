@@ -1,4 +1,4 @@
-import type { AuthorTrust } from "../marker-author/index.js";
+import type { AuthorTrust, MarkerAuthor } from "../marker-author/index.js";
 import type { Runner } from "../runtime/index.js";
 import { principlesCheck, type CarryOption } from "./checks-review.js";
 import { INTEGRATION_JOB, withIntegration } from "./integration-check.js";
@@ -72,6 +72,7 @@ export interface RollupCheck {
 }
 
 export interface PrView {
+  author?: MarkerAuthor | undefined;
   baseRefName?: string;
   baseSha: string;
   body: string;
