@@ -4,7 +4,10 @@ import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.EndedSandbox
+import dev.kore.agentruntime.sandbox.Notice
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -36,7 +39,13 @@ data class StartRequest(
     val signIn: Boolean = false,
 )
 
-data class SandboxList(val suborg: String, val sandboxes: List<SandboxView>)
+data class SandboxList(
+    val suborg: String,
+    val sandboxes: List<SandboxView>,
+    val notices: List<Notice>,
+    val ended: List<EndedSandbox>,
+    val archiveNote: String? = null,
+)
 
 data class CommandRequest(val command: String)
 
@@ -67,7 +76,11 @@ class AgentSandboxController(
             )
         }
         requireLabelValue("suborg", suborg)
-        return SandboxList(suborg, Visibility.filter(callers.resolve(request), service.list(suborg)))
+        val caller = callers.resolve(request)
+        val notices = service.notices(suborg) { holder, id -> Visibility.canSee(caller, suborg, holder, id) }
+        val ended = service.ended(suborg).filter { Visibility.canSee(caller, suborg, it.holder, it.id) }
+        val sandboxes = Visibility.filter(caller, service.list(suborg))
+        return SandboxList(suborg, sandboxes, notices, ended, service.archiveNote)
     }
 
     @GetMapping("/{id}")
@@ -161,7 +174,16 @@ class AgentSandboxController(
                 body.shape,
                 body.signIn,
             ),
-        ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
+        ) {
+            if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
+            if (!service.servesStarts) {
+                throw StartsOff(
+                    SUBSTRATE,
+                    "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
+                        "Ask the owner of agent-runtime to turn it on and restart the service.",
+                )
+            }
+        }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
     }

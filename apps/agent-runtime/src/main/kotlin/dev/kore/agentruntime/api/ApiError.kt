@@ -15,7 +15,7 @@ import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
-import dev.kore.agentruntime.sandbox.SignInChanged
+import dev.kore.agentruntime.sandbox.RequestKeyRefused
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -37,10 +37,11 @@ class HolderForbidden(val holder: String, caller: String) : RuntimeException(
         "which a start cannot take yet. Send $caller as holder.",
 )
 
-class StartsOff : RuntimeException(
-    "The flag $SANDBOX_API is off for this caller, so no agent sandbox starts. " +
-        "Ask the owner of agent-runtime to turn the flag on. You can still get, list and stop agent sandboxes.",
-)
+class StartsOff(
+    val flag: String = SANDBOX_API,
+    reason: String = "The flag $SANDBOX_API is off for this caller, so no agent sandbox starts. " +
+        "Ask the owner of agent-runtime to turn the flag on.",
+) : RuntimeException("$reason You can still get, list and stop agent sandboxes.")
 
 class RequestKeyHidden : RuntimeException(
     "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
@@ -80,11 +81,11 @@ class ApiErrors {
 
     @ExceptionHandler
     fun startsOff(error: StartsOff): ResponseEntity<ApiError> =
-        refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to SANDBOX_API))
+        refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to error.flag))
 
     @ExceptionHandler
     fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> {
-        log.warn("The sandbox cluster did not do a call", error)
+        log.warn("The sandbox cluster did not do a call: {}", error.withoutOutput)
         if (error.mayHaveRun) {
             val unsure = SandboxActionFailed(MAY_HAVE_RUN)
             return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", unsure, emptyMap(), retry = false)
@@ -113,7 +114,7 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
 
     @ExceptionHandler
-    fun signInChanged(error: SignInChanged): ResponseEntity<ApiError> =
+    fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
 
     @ExceptionHandler
