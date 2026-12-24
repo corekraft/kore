@@ -9,37 +9,76 @@ const ctx = {} as GuardContext;
 const allow: Verdict = { action: "allow" };
 const LAUNCH = "harness harness heavy-run";
 
-const PREFIXES = [
-  "FOO=1",
+const PROGRAMS_IN_FRONT = [
   "env -i",
   "timeout 5",
   "sudo -u root",
   "nohup",
-  "time",
   "nice -n 5",
   "xargs",
   "exec",
-  "node skills/bin/harness.mjs",
   "/usr/bin/env",
-  "then",
-  "!",
-  ">/dev/null",
-  "> /dev/null",
-  "2>/dev/null",
-  "2>&1",
-  "builtin",
-  "command",
-  "time -p",
-  "{",
-  "(",
   "npx",
   "bunx",
   "pnpm",
   "yarn",
 ];
 
-describe("heavyRunFindings reads a launch behind each program prefix", () => {
-  it.each(PREFIXES)(
+const PREFIXES_KEPT = [
+  "FOO=1",
+  "then",
+  "!",
+  "{",
+  "(",
+  "time",
+  "time -p",
+  "builtin",
+  "command",
+  ">/dev/null",
+  "> /dev/null",
+  "2>/dev/null",
+  "2>&1",
+];
+
+describe("heavyRunFindings refuses a heavy run behind another program", () => {
+  it.each(PROGRAMS_IN_FRONT)(
+    "refuses a heavy run behind %s, with the form rule, and does not judge it",
+    async (program) => {
+      const judge = vi.fn().mockResolvedValue(allow);
+
+      const found = await heavyRunFindings(
+        `${program} ${LAUNCH} -- cp a b`,
+        ctx,
+        judge,
+      );
+
+      expect(found).toEqual([
+        expect.objectContaining({
+          action: "block",
+          rule: "heavy-run-form",
+          message: expect.stringContaining(
+            "Start the heavy run itself, without another program in front.",
+          ),
+        }),
+      ]);
+      expect(judge).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("heavyRunFindings reads a launch behind each prefix the shell skips", () => {
+  it.each(PREFIXES_KEPT)(
+    "judges the command after the separator of a heavy run behind %s",
+    async (prefix) => {
+      const judge = vi.fn().mockResolvedValue(allow);
+
+      await heavyRunFindings(`${prefix} ${LAUNCH} -- cp a b`, ctx, judge);
+
+      expect(judge).toHaveBeenCalledWith("cp a b", ctx);
+    },
+  );
+
+  it.each(PREFIXES_KEPT)(
     "refuses a heavy run behind %s that has no separator",
     async (prefix) => {
       const judge = vi.fn().mockResolvedValue(allow);
@@ -57,16 +96,17 @@ describe("heavyRunFindings reads a launch behind each program prefix", () => {
     },
   );
 
-  it.each(PREFIXES)(
-    "judges the command after the separator of a heavy run behind %s",
-    async (prefix) => {
-      const judge = vi.fn().mockResolvedValue(allow);
+  it("judges the command of a heavy run started through node with the harness script", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
 
-      await heavyRunFindings(`${prefix} ${LAUNCH} -- cp a b`, ctx, judge);
+    await heavyRunFindings(
+      "node skills/bin/harness.mjs harness heavy-run -- cp a b",
+      ctx,
+      judge,
+    );
 
-      expect(judge).toHaveBeenCalledWith("cp a b", ctx);
-    },
-  );
+    expect(judge).toHaveBeenCalledWith("cp a b", ctx);
+  });
 
   it("refuses a heavy run started through the harness shell script with no separator", async () => {
     const judge = vi.fn().mockResolvedValue(allow);
@@ -122,11 +162,9 @@ describe("heavyRunFindings reads a heavy run inside a script or a substitution",
     expect(judge).toHaveBeenCalledWith("cp a b", ctx);
   });
 
-  it("allows the help request of a heavy run behind a prefix", async () => {
+  it("allows the help request of a heavy run", async () => {
     const judge = vi.fn().mockResolvedValue(allow);
 
-    expect(
-      await heavyRunFindings(`timeout 5 ${LAUNCH} --help`, ctx, judge),
-    ).toEqual([]);
+    expect(await heavyRunFindings(`${LAUNCH} --help`, ctx, judge)).toEqual([]);
   });
 });

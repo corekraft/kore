@@ -26,12 +26,24 @@ export function launchAt(segment: readonly string[]): number | undefined {
   if (headAt === undefined) {
     return undefined;
   }
-  const head = basename(segment[headAt] ?? "");
-  if (!(runsAProgram(head) || launchesHere(segment, headAt))) {
+  if (launchesHere(segment, headAt)) {
+    return headAt;
+  }
+  const scriptAt = headAt + 1;
+  return basename(segment[headAt] ?? "") === "node" &&
+    launchesHere(segment, scriptAt)
+    ? scriptAt
+    : undefined;
+}
+
+export function programRefusal(segment: readonly string[]): string | undefined {
+  const headAt = commandAt(segment);
+  if (headAt === undefined || launchAt(segment) !== undefined) {
     return undefined;
   }
-  const at = segment.findIndex((_, index) => launchesHere(segment, index));
-  return at < 0 ? undefined : at;
+  const head = basename(segment[headAt] ?? "");
+  const launched = segment.some((_, index) => launchesHere(segment, index));
+  return runsAProgram(head) && launched ? PROGRAM_IN_FRONT : undefined;
 }
 
 export function heavyRunTail(segment: readonly string[]): string[] | undefined {
@@ -89,6 +101,9 @@ const FIND_RUNS_OR_DELETES = new Set([
 ]);
 const FIND_WRITES = new Set(["-fls", "-fprint", "-fprint0", "-fprintf"]);
 const FIND_RUNS_OR_WRITES = new Set([...FIND_RUNS_OR_DELETES, ...FIND_WRITES]);
+
+const PROGRAM_IN_FRONT =
+  "Start the heavy run itself, without another program in front.";
 
 const instead = (program: string): string =>
   `${program} runs another program, so the check cannot see what that program does. ` +

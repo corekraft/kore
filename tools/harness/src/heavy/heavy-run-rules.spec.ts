@@ -5,6 +5,7 @@ import {
   joinWords,
   launchAt,
   openExpansionRefusal,
+  programRefusal,
   wrapperRefusal,
 } from "./heavy-run-rules.js";
 
@@ -45,7 +46,7 @@ describe("heavyRunTail", () => {
     ).toEqual(["npm", "test"]);
   });
 
-  it("finds a heavy run launched through node or behind an env wrapper", () => {
+  it("finds a heavy run launched through node with the harness script", () => {
     expect(
       heavyRunTail([
         "node",
@@ -58,17 +59,6 @@ describe("heavyRunTail", () => {
         "x",
       ]),
     ).toEqual(["rm", "-f", "x"]);
-    expect(
-      heavyRunTail([
-        "env",
-        "-i",
-        "harness",
-        "harness",
-        "heavy-run",
-        "--",
-        "make",
-      ]),
-    ).toEqual(["make"]);
   });
 });
 
@@ -97,8 +87,7 @@ describe("heavyRunTail reads a launch through each way the harness is started", 
     },
   );
 
-  it("reads a launch behind a program named by its full path", () => {
-    expect(heavyRunTail(["/usr/bin/env", ...launch])).toEqual(["rm", "x"]);
+  it("reads a launch through node at a full path", () => {
     expect(
       heavyRunTail([
         "/usr/bin/node",
@@ -111,13 +100,6 @@ describe("heavyRunTail reads a launch through each way the harness is started", 
       ]),
     ).toEqual(["rm", "x"]);
   });
-
-  it.each(["npx", "bunx", "bun", "npm", "pnpm", "yarn"])(
-    "reads a launch behind the package runner %s",
-    (runner) => {
-      expect(heavyRunTail([runner, ...launch])).toEqual(["rm", "x"]);
-    },
-  );
 });
 
 describe("heavyRunTail reads a launch only in command position", () => {
@@ -136,14 +118,11 @@ describe("heavyRunTail reads a launch only in command position", () => {
     ).toBeUndefined();
   });
 
-  it("still reads a heavy run behind an assignment, a timeout, sudo or a flag", () => {
+  it("still reads a heavy run behind an assignment", () => {
     const tail = ["rm", "-f", "x"];
     const launch = ["harness", "harness", "heavy-run", "--", ...tail];
     vi.mocked(commandAt).mockReturnValueOnce(1);
     expect(heavyRunTail(["FOO=1", ...launch])).toEqual(tail);
-    expect(heavyRunTail(["timeout", "5", ...launch])).toEqual(tail);
-    expect(heavyRunTail(["sudo", "-u", "root", ...launch])).toEqual(tail);
-    expect(heavyRunTail(["env", "-i", ...launch])).toEqual(tail);
   });
 
   it("reads no tail from a heavy run written as an argument of a program that runs nothing", () => {
@@ -171,6 +150,44 @@ describe("heavyRunTail reads a launch only in command position", () => {
       heavyRunTail(["harness", "plan", "active", "--", "x"]),
     ).toBeUndefined();
     expect(heavyRunTail(["npm", "test"])).toBeUndefined();
+  });
+});
+
+describe("programRefusal: the heavy run is the program of its own command", () => {
+  const launch = ["harness", "harness", "heavy-run", "--", "rm", "x"];
+  const PROGRAM =
+    "Start the heavy run itself, without another program in front.";
+
+  it.each([
+    ["env with a folder option", ["env", "-C", "..", ...launch]],
+    ["sudo with a folder option", ["sudo", "-D", "..", ...launch]],
+    ["timeout", ["timeout", "5", ...launch]],
+    ["npx", ["npx", ...launch]],
+  ])("refuses a heavy run behind %s", (_, words) => {
+    expect(programRefusal(words)).toBe(PROGRAM);
+  });
+
+  it("refuses a node option between node and the harness script", () => {
+    expect(
+      programRefusal([
+        "node",
+        "--no-warnings",
+        "skills/bin/harness.mjs",
+        "harness",
+        "heavy-run",
+        "--",
+        "rm",
+        "x",
+      ]),
+    ).toBe(PROGRAM);
+  });
+
+  it("allows an assignment or a shell keyword before the heavy run", () => {
+    vi.mocked(commandAt).mockReturnValueOnce(1);
+    expect(programRefusal(["FOO=1", ...launch])).toBeUndefined();
+
+    vi.mocked(commandAt).mockReturnValueOnce(1);
+    expect(programRefusal(["then", ...launch])).toBeUndefined();
   });
 });
 

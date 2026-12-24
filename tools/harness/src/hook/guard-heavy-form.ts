@@ -3,6 +3,7 @@ import {
   heavyRunTail,
   joinWords,
   launchAt,
+  programRefusal,
   wrapperRefusal,
 } from "../heavy/index.js";
 import { shellOutsideBodies } from "./guard-heredoc.js";
@@ -93,6 +94,10 @@ async function segmentFindings(
   ctx: GuardContext,
   judge: (command: string, ctx: GuardContext) => Promise<Verdict>,
 ): Promise<Finding[]> {
+  const inFront = programRefusal(segment);
+  if (inFront !== undefined) {
+    return [block("heavy-run-form", inFront)];
+  }
   const at = launchAt(segment);
   if (at === undefined) {
     return [];

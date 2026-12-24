@@ -4,6 +4,7 @@ import {
   openExpansionRefusal,
   heavyRunTail,
   joinWords,
+  programRefusal,
   wrapperRefusal,
 } from "../heavy/index.js";
 import { shellOutsideBodies } from "./guard-heredoc.js";
@@ -19,6 +20,7 @@ vi.mock("../heavy/index.js", () => ({
   wrapperRefusal: vi.fn(),
   openExpansionRefusal: vi.fn(),
   joinWords: vi.fn(),
+  programRefusal: vi.fn(),
 }));
 vi.mock("./guard-heredoc.js", () => ({
   shellOutsideBodies: vi.fn(),
@@ -85,6 +87,7 @@ function setUp(): Mock<Judge> {
   vi.mocked(joinWords).mockImplementation((words) => words.join(" "));
   vi.mocked(heavyRunTail).mockReturnValue(undefined);
   vi.mocked(wrapperRefusal).mockReturnValue(undefined);
+  vi.mocked(programRefusal).mockReturnValue(undefined);
   vi.mocked(openExpansionRefusal).mockReturnValue(undefined);
   const judge = vi.fn<Judge>();
   judge.mockResolvedValue(allow);
@@ -299,5 +302,27 @@ describe("heavyRunFindings: the launch is read at the command position", () => {
     ).toEqual([
       expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
     ]);
+  });
+
+  it("refuses a heavy run behind another program with the form rule, and does not judge its command", async () => {
+    vi.mocked(programRefusal).mockReturnValue(
+      "Start the heavy run itself, without another program in front.",
+    );
+
+    const found = await heavyRunFindings(
+      "env -C .. harness harness heavy-run -- cp a b",
+      ctx,
+      judge,
+    );
+
+    expect(found).toEqual([
+      expect.objectContaining({
+        action: "block",
+        rule: "heavy-run-form",
+        message:
+          "Start the heavy run itself, without another program in front.",
+      }),
+    ]);
+    expect(judge).not.toHaveBeenCalled();
   });
 });

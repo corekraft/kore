@@ -13,17 +13,11 @@ function commandName(words: readonly string[]): string | undefined {
 }
 
 function readsFolder(words: readonly string[]): boolean {
-  const changes =
+  return (
     words.some((word) =>
       word.split(GROUPING).some((piece) => FOLDER_WORDS.has(piece)),
-    ) || commandName(words) === ".";
-  const envChdir =
-    words.some((word) => /(^|\/)env$/.test(word)) &&
-    words.some(
-      (word) =>
-        word === "-C" || word === "--chdir" || word.startsWith("--chdir="),
-    );
-  return changes || envChdir;
+    ) || commandName(words) === "."
+  );
 }
 
 function commandPart(segment: OpenSegment, heavy: boolean): string[] {

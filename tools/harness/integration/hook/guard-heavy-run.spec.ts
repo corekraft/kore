@@ -24,7 +24,7 @@ describe("a heavy run judges its command as a direct call would", () => {
     ["the harness launch", "harness harness heavy-run -- rm -f /home/agent/zz"],
     [
       "a node launch of the harness",
-      "node skills/bin/harness.mjs harness harness heavy-run -- rm -f /home/agent/zz",
+      "node skills/bin/harness.mjs harness heavy-run -- rm -f /home/agent/zz",
     ],
     [
       "a launch behind an env assignment",
