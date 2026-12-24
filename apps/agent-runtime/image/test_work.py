@@ -539,6 +539,101 @@ class ReadWorkTest(WorkCase):
         self.assertEqual(first, self.work.read(8519))
 
 
+class UnreadableRecordTest(WorkCase):
+    def setUp(self):
+        super().setUp()
+        self.work.start(8519, TICKET, SOURCE)
+        self.record = self.path("state.json")
+        with open(self.record) as file:
+            self.kept = json.load(file)
+
+    def stored(self, text):
+        with open(self.record, "w") as file:
+            file.write(text)
+        self.restart()
+
+    def assert_says(self, cause):
+        for call in (lambda: self.work.read(8519), lambda: self.work.start(8520, "next", SOURCE)):
+            with self.assertRaises(work.Damaged) as refused:
+                call()
+            self.assertIn(cause, str(refused.exception))
+            self.assertIn("move ~/ticket away", str(refused.exception))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+        self.assertEqual(1, len(self.claude.said))
+
+    def test_says_why_it_cannot_read_a_record_and_changes_nothing(self):
+        missing = {name: value for name, value in self.kept.items() if name != "started"}
+        causes = (
+            ('{"number": 8519', "Expecting"),
+            ("[1]", "no value 'number'"),
+            (json.dumps(missing), "no value 'started'"),
+            (json.dumps({**self.kept, "number": "8519"}), "'number' has the wrong type"),
+            (json.dumps({**self.kept, "waits": True}), "'waits' has the wrong type"),
+            (json.dumps({**self.kept, "started": ["8519"]}), "'started' has the wrong type"),
+            (json.dumps({**self.kept, "state": "gone"}), "'state' is not known"),
+            ("[" * 100000, "recursion"),
+        )
+        for text, cause in causes:
+            with self.subTest(cause=cause):
+                self.stored(text)
+                self.assert_says(cause)
+                self.assertEqual(text, self.read("state.json"))
+
+    def test_waits_for_no_record_that_is_not_a_plain_file(self):
+        for put in (os.mkdir, os.mkfifo):
+            with self.subTest(put=put.__name__):
+                self.setUp()
+                os.remove(self.record)
+                put(self.record)
+                restarted = threading.Thread(target=self.restart, daemon=True)
+                restarted.start()
+                restarted.join(10)
+                self.assertFalse(restarted.is_alive())
+                self.assert_says("no plain file")
+
+    def test_takes_a_folder_with_no_record_as_unreadable(self):
+        os.remove(self.record)
+        self.restart()
+        self.assert_says("no plain file")
+
+    def test_reads_no_record_over_its_limit(self):
+        with mock.patch.object(work, "RECORD_LIMIT", 10):
+            self.restart()
+            self.assert_says("over the limit")
+
+    def test_takes_only_the_names_that_it_keeps(self):
+        self.stored(json.dumps({**self.kept, "folder": "/nowhere", "claude": None, "lock": 1}))
+        self.end()
+        self.assertEqual("ended", self.work.read(8519)["state"])
+
+    def test_reads_a_repaired_record_at_the_next_call(self):
+        self.stored("{")
+        with open(self.record, "w") as file:
+            json.dump(self.kept, file)
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
+
+    def test_starts_the_next_ticket_after_the_folder_is_moved_away(self):
+        self.stored("{")
+        os.rename(self.folder, self.folder + ".kept")
+        self.assertEqual({"state": "working"}, self.work.start(8520, "next", SOURCE))
+
+    def test_says_why_it_cannot_put_the_last_folder_back(self):
+        os.rename(self.folder, self.folder + ".last")
+        os.chmod(self.home.name, 0o500)
+        self.addCleanup(os.chmod, self.home.name, 0o700)
+        self.restart()
+        with self.assertRaises(work.Damaged) as refused:
+            self.work.read(8519)
+        self.assertIn("Permission denied", str(refused.exception))
+
+    def test_lets_the_relay_start(self):
+        with open(self.record, "w") as file:
+            file.write("{")
+        with mock.patch.dict(os.environ, {"HOME": self.home.name}):
+            server = relay.server(("127.0.0.1", 0), "hc")
+        server.server_close()
+
+
 class Started:
     def __init__(self):
         self.answer = "working"
@@ -645,6 +740,12 @@ class PutWorkTest(unittest.TestCase):
         status, answer = self.get("/work/7")
         self.assertEqual(404, status)
         self.assertIn("PUT /work/7", answer["error"])
+
+    def test_answers_a_record_that_it_cannot_read_with_the_cause(self):
+        self.work.answer = work.Damaged("The relay cannot read the record of the ticket: no JSON.")
+        for status, answer in (self.put(), self.get()):
+            self.assertEqual(500, status)
+            self.assertEqual({"error": "The relay cannot read the record of the ticket: no JSON."}, answer)
 
     def test_says_why_a_replaced_ticket_has_no_result(self):
         self.work.answer = work.Replaced("A later ticket replaced ticket 8519. Drop this request.")
