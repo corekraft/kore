@@ -16,6 +16,7 @@ let runner: { run: ReturnType<typeof vi.fn<Runner["run"]>> };
 let answers: Map<string, string>;
 let failures: Map<string, RunResult>;
 let stdout: ReturnType<typeof vi.fn<(text: string) => void>>;
+let discard: ReturnType<typeof vi.fn<(path: string) => Promise<void>>>;
 
 function answerGit(args: string[], out: string) {
   answers.set(args.join(" "), out);
@@ -27,6 +28,7 @@ function build(scratch = SCRATCH) {
     env: {},
     scratch: () => Promise.resolve(scratch),
     stdout,
+    discard,
   });
 }
 
@@ -44,11 +46,16 @@ beforeEach(() => {
   answers = new Map();
   failures = new Map();
   stdout = vi.fn<(text: string) => void>();
+  discard = vi.fn<(path: string) => Promise<void>>(() => Promise.resolve());
   runner = { run: vi.fn<Runner["run"]>() };
   answerGit(["rev-parse", "HEAD"], `${HEAD}\n`);
   answerGit(["merge-base", "HEAD", "origin/main"], `${BASE}\n`);
   runner.run.mockImplementation((command, args) => {
     const key = `${command} ${args.join(" ")}`;
+    const failed = failures.get(key);
+    if (failed !== undefined) {
+      return Promise.resolve(failed);
+    }
     if (command === "git") {
       return Promise.resolve({
         code: 0,
@@ -56,13 +63,11 @@ beforeEach(() => {
         stderr: "",
       });
     }
-    return Promise.resolve(
-      failures.get(key) ?? { code: 0, stdout: "", stderr: "" },
-    );
+    return Promise.resolve({ code: 0, stdout: "", stderr: "" });
   });
 });
 
-describe("BundleBuild refuses a worktree it cannot build a bundle for", () => {
+describe("BundleBuild refuses a head it cannot build a bundle for", () => {
   it("refuses a worktree with uncommitted changes, and installs and builds nothing", async () => {
     answerGit(["status", "--porcelain"], " M src/a.ts\n");
 
@@ -83,10 +88,22 @@ describe("BundleBuild refuses a worktree it cannot build a bundle for", () => {
     );
     expect(nonGit()).toEqual([]);
   });
+
+  it("refuses a head that changes .mcp.json against main, names the file, and says to hold the head", async () => {
+    answerGit(
+      ["diff", "--name-only", BASE, "HEAD", "--", ".mcp.json"],
+      ".mcp.json\n",
+    );
+
+    await expect(build().run(WT)).rejects.toThrow(
+      "This head changes .mcp.json against main (.mcp.json), so the Reviewer would read its own definition from it. Hold this head for owner-main: report blocked to your lead, and build no bundle.",
+    );
+    expect(nonGit()).toEqual([]);
+  });
 });
 
-describe("BundleBuild builds the bundle the review of this head needs", () => {
-  it("builds in the worktree when the head leaves tools/harness as main has it, and reports both commits", async () => {
+describe("BundleBuild always builds the merge base's harness in a scratch checkout", () => {
+  it("builds the merge base's version even when the head leaves tools/harness as main has it, bundle commit the merge base, and runs no npm or node in the worktree", async () => {
     const done = await build().run(WT);
 
     expect(ran()).toEqual([
@@ -94,42 +111,54 @@ describe("BundleBuild builds the bundle the review of this head needs", () => {
       "git rev-parse HEAD",
       "git merge-base HEAD origin/main",
       `git diff --name-only ${BASE} HEAD -- .claude`,
-      `git diff --name-only ${BASE} HEAD -- tools/harness`,
-      `npm ci --prefix ${WT}/tools/harness`,
-      `node ${WT}/tools/harness/build.mjs ${OUTS}`,
+      `git diff --name-only ${BASE} HEAD -- .mcp.json`,
+      `git diff --name-only ${BASE} HEAD -- AGENTS.md CLAUDE.md`,
+      `git worktree add --detach ${SCRATCH} ${BASE}`,
+      `npm ci --prefix ${SCRATCH}/tools/harness`,
+      `node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`,
+      `git worktree remove --force ${SCRATCH}`,
     ]);
-    expect(done).toEqual({ head: HEAD, bundle: HEAD });
-    expect(stdout).toHaveBeenCalledExactlyOnceWith(
-      `Built the harness bundle in ${WT}: worktree HEAD ${HEAD}, bundle commit ${HEAD}.\n`,
-    );
-  });
-
-  it("builds the merge-base version in a scratch checkout when the head changes tools/harness, and removes the checkout", async () => {
-    answerGit(
-      ["diff", "--name-only", BASE, "HEAD", "--", "tools/harness"],
-      "tools/harness/src/a.ts\n",
-    );
-
-    const done = await build().run(WT);
-
     expect(done).toEqual({ head: HEAD, bundle: BASE });
-    expect(ran()).toContain(`git worktree add --detach ${SCRATCH} ${BASE}`);
-    expect(ran()).toContain(`npm ci --prefix ${SCRATCH}/tools/harness`);
-    expect(ran()).toContain(`node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`);
-    expect(ran()).toContain(`git worktree remove --force ${SCRATCH}`);
-    expect(nonGit().some((line) => line.includes(`${WT}/tools/harness`))).toBe(
-      false,
-    );
     expect(stdout).toHaveBeenCalledExactlyOnceWith(
       `Built the harness bundle in ${WT}: worktree HEAD ${HEAD}, bundle commit ${BASE}.\n`,
     );
+    expect(
+      runner.run.mock.calls
+        .filter(([command]) => command === "npm" || command === "node")
+        .map(([, , options]) => options?.cwd),
+    ).toEqual([SCRATCH, SCRATCH]);
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it("prints one line that the Reviewer reads the rules of the head, and refuses nothing, when the head changes AGENTS.md or CLAUDE.md", async () => {
+    answerGit(
+      ["diff", "--name-only", BASE, "HEAD", "--", "AGENTS.md", "CLAUDE.md"],
+      "AGENTS.md\n",
+    );
+
+    await expect(build().run(WT)).resolves.toEqual({
+      head: HEAD,
+      bundle: BASE,
+    });
+    expect(stdout).toHaveBeenNthCalledWith(
+      1,
+      "This head changes AGENTS.md against main, so the Reviewer reads the rules of the head.\n",
+    );
+  });
+
+  it("removes the empty scratch folder and names git's reason when git cannot add the scratch checkout", async () => {
+    failures.set(`git worktree add --detach ${SCRATCH} ${BASE}`, {
+      code: 128,
+      stdout: "",
+      stderr: "fatal: 'x' already exists",
+    });
+
+    await expect(build().run(WT)).rejects.toThrow("fatal: 'x' already exists");
+    expect(discard).toHaveBeenCalledExactlyOnceWith(SCRATCH);
+    expect(ran()).not.toContain(`npm ci --prefix ${SCRATCH}/tools/harness`);
   });
 
   it("removes the scratch checkout, then names the failed build, when the build fails", async () => {
-    answerGit(
-      ["diff", "--name-only", BASE, "HEAD", "--", "tools/harness"],
-      "tools/harness/src/a.ts\n",
-    );
     failures.set(`node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`, {
       code: 1,
       stdout: "",
