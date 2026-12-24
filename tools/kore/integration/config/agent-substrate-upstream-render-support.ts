@@ -89,6 +89,14 @@ export function byName(manifests: Manifest[]): Manifest[] {
 
 export const workers = "agent-sandbox-workers";
 
+export const testedElsewhere = [
+  "ate-golden-store",
+  "atenet-router",
+  "atenet-egress",
+  "postgres",
+  "golden-digest",
+];
+
 export const roleKinds = ["Role", "ClusterRole"];
 
 export const rbacKinds = [...roleKinds, "RoleBinding", "ClusterRoleBinding"];
