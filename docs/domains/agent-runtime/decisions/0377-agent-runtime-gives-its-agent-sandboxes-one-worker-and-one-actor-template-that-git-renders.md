@@ -63,5 +63,25 @@ who writes the template or who can use the atespace.
 ## Consequences
 
 - One agent sandbox runs at a time. A second sandbox needs a new decision.
-- A change of the image needs a golden build, and the sandbox must stop first.
+- A change of the image needs a golden build. First delete each sandbox, only
+  as the step of the image change that lists and deletes each agent sandbox
+  says. The image change is in
+  [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md).
+- Only the setup Job brings a later change of the image to Substrate. For each
+  change, the environment names the setup account for one day. The image change in
+  [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
+  gives the steps. Its conditions are:
+  - The flag `agent-runtime.sandbox-api` is off.
+  - No actor is in the atespace, checked immediately before.
+  - One pull request names the account and the image together. It holds, with
+    its full head, a recorded decision on the exact list of agent sandboxes. The
+    decision goes by the way of
+    [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
+    the advisor, or a brief with a challenger.
+  - The golden digest of the new template is in the record and verified.
+  - The next pull request takes the account out on the same day, also when the
+    Job failed.
+  - The writes of the golden store are open only for that day.
+  - No marked sandbox starts before checks show that the store pod mounts
+    the closed identities file and that Substrate refuses the account.
 - Old templates stay, because the setup Job deletes none.

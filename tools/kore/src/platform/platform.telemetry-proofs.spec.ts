@@ -110,12 +110,18 @@ test("the rule set alerts on a Collector exporter failure so a backend outage is
 
 for (const name of telemetryComponents) {
   test(`status names ${name} when its workload is not ready`, async () => {
-    const repository = await loadRepository("local");
-    const component = repository.catalog.components.find(
+    const base = await localRepository();
+    const component = base.catalog.components.find(
       (entry) => entry.name === name,
     )!;
     assert.ok(component.readiness?.length, `${name} declares readiness`);
-    repository.catalog.components = [{ ...component, dependencies: [] }];
+    const repository = {
+      ...base,
+      catalog: {
+        ...base.catalog,
+        components: [{ ...component, dependencies: [] }],
+      },
+    };
     const runner: Runner = {
       async run(command, args) {
         if (command === "helm") {
