@@ -8,6 +8,7 @@ import {
   ticketQueueOn,
   type Frontier,
 } from "../queue/index.js";
+import { FlagError } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { markerAuthorsOn } from "../marker-author/index.js";
 import { fakeLedger } from "./command-support.js";
@@ -268,6 +269,20 @@ describe("harness queue next with the marker-known-authors flag on", () => {
     const c = setup();
     expect(await next(c.context)).toBe(1);
     expect(c.err()).toMatch(/names no ownerLogin/);
+    expect(readReadyIssues).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the cause and the fix when the overlay cannot be read, with the flag off too, and reads no issue", async () => {
+    vi.mocked(markerAuthorsOn).mockRejectedValue(
+      new FlagError(
+        "Cannot read environments (permission denied); fix its permissions, then rerun.",
+      ),
+    );
+    const c = setup();
+    expect(await next(c.context)).toBe(1);
+    expect(c.err()).toMatch(
+      /flag cannot be checked, with the flag on or off.*fix its permissions, then rerun/,
+    );
     expect(readReadyIssues).not.toHaveBeenCalled();
   });
 });
