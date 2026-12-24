@@ -58,4 +58,4 @@ The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded e
 
 - The objects of the client keep `deletionPolicy: Orphan` and the `Prune=false` annotation, so a removal from git does not delete them.
 - Other agent clients keep their own secret reference, `clientSecretSecretRef`. This client writes its secret through `writeConnectionSecretToRef`.
-- The plan [`infra/plans/26-access-and-grants.md`](../../../../infra/plans/26-access-and-grants.md) retires client secrets for callers outside the cluster once SPIRE issues their identities. That step is deferred, and it does not change the end condition above.
+- The plan [Access and Grants Plan](../../../../infra/plans/26-access-and-grants.md) retires client secrets for callers outside the cluster once SPIRE issues their identities. That step is deferred, and it does not change the end condition above.
