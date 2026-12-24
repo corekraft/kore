@@ -9,8 +9,9 @@ The stack holds three buckets:
 - `kore-backups` holds the database backups.
 - `kore-stage-ledger` holds the copy of the stage ledger. Its key scope is this
   bucket only.
-- `kore-flagger-backups` holds the backups of the Flagger database. The path of
-  each object starts with `<org>/<suborg>/svc/<service>/`.
+- `kore-flagger-backups` is declared here, but no Flagger backup goes into it.
+  Flagger backups go into `kore-backups` at the usual path, and no key is made
+  for this bucket. This stack declares the bucket until a later change removes it.
 
 OpenTofu owns each bucket, its lock rule and its lifecycle rule. OpenTofu owns
 no key. A person makes each key by hand, after the bucket exists.
@@ -69,7 +70,7 @@ bucket needs its own key.
 | Box               | kore-backups         | Object Read & Write | sops, applied through stdin                         |
 | Controller read   | kore-backups         | Object Read only    | the controller's keychain, and the recovery kit     |
 | Stage-ledger copy | kore-stage-ledger    | Object Read & Write | the stage-ledger copy's own change sets it          |
-| Flagger backup    | kore-flagger-backups | Object Read & Write | the change that turns on the Flagger backup sets it |
+| Flagger backup    | kore-backups         | none                | none, the Box key writes Flagger backups            |
 
 R2 has no write-only permission. So the box key can also read and list. The
 objects are age-encrypted to public recipients only. A read gives no plaintext.

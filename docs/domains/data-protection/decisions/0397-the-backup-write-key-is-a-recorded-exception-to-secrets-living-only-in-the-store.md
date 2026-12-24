@@ -11,9 +11,11 @@ The owner said yes to this exception on 2026-12-24. Owner-main passed the answer
 
 Source: [`docs/domains/data-protection/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 
-Request: [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927). This record is the last way that step B of that ticket names. The owner decided it.
+Request: [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927). Step B of that ticket delivers the research that names the key source. This record is the last way that step B names. The owner decided it.
 
 Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). The principle allows a secret outside the store only when a recorded exception names it. This record is that exception.
+
+Refines: [The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](../../../decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md). While this exception holds, the backup write key of kore-nonprod and kore-prod is not sealed into git. The reason is that the owner answered on 2026-12-24 that each key is never in git. The DNS-01 part of that record stays.
 
 ## Context
 
@@ -50,7 +52,7 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 Before a person makes a key, each of these must be on main:
 
 - this record;
-- step A of [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927);
+- Step A, [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927). It delivers the refusals of the write command and of the restore for a database with its own target, and the documents that say why;
 - [A restore proves that a dump is ours before it uses it](https://github.com/corekraft/kore/issues/8933);
 - [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934), which warns at 4 GB for all backups together;
 - [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935);
