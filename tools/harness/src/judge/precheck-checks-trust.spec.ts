@@ -109,4 +109,27 @@ describe("gatheredOf gives the light review the owner trust, and prints the verd
       expect.stringContaining("Left out 1 comment on PR #"),
     );
   });
+
+  it("prints the notice once for a left-out verdict on a light change", async () => {
+    const outside: PrComment = {
+      author: "someone",
+      type: "User",
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+    };
+    const stderr = vi.fn<(text: string) => void>();
+    const read: GatherRead = {
+      ...READ,
+      context: { ...READ.context, deps: { ...READ.context.deps, stderr } },
+      view: { ...PR, comments: [outside] },
+    };
+    vi.mocked(lightFields).mockResolvedValue({ light: true });
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await gatheredOf(read);
+
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("Left out 1 comment on PR #"),
+    );
+  });
 });
