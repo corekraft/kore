@@ -3,6 +3,16 @@ import { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "./scan.js";
 
 const SCANNER_NOT_STARTED = 127;
 
+function actionFor(code: number, stderr: string): string {
+  if (code === SCANNER_NOT_STARTED) {
+    return "Install the pinned scanner with mise (mise install), then rerun.";
+  }
+  if (stderr.trim() === "") {
+    return "Run 'trufflehog --version'; if it fails, run 'mise install'; then rerun.";
+  }
+  return "Fix the cause the scanner names, then rerun.";
+}
+
 export interface SecretLine {
   file: string;
   line: number | null;
@@ -27,12 +37,8 @@ export async function secretLines(
     cwd: root,
   });
   if (done.code !== 0 && done.code !== FINDINGS_EXIT) {
-    const action =
-      done.code === SCANNER_NOT_STARTED
-        ? "Install the pinned scanner with mise (mise install), then rerun."
-        : "Fix the cause the scanner names, then rerun.";
     throw new SecretScanError(
-      `The secret scan could not scan ${file} (exit ${done.code}): ${done.stderr.trim() || "no output"}. ${action}`,
+      `The secret scan could not scan ${file} (exit ${done.code}): ${done.stderr.trim() || "no output"}. ${actionFor(done.code, done.stderr)}`,
     );
   }
   return findingsOf(done.stdout).map((found) => ({

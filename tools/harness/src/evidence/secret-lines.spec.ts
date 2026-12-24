@@ -47,6 +47,24 @@ describe("secretLines", () => {
     );
   });
 
+  it("names the cause to fix when the scanner exits with error output", async () => {
+    const runner = scannerReplying(2, "", "bad config");
+    await expect(
+      secretLines("ledger.jsonl", "text", runner, "/repo"),
+    ).rejects.toThrow(
+      "The secret scan could not scan ledger.jsonl (exit 2): bad config. Fix the cause the scanner names, then rerun.",
+    );
+  });
+
+  it("names the scanner check and install steps when the scanner exits with no output", async () => {
+    const runner = scannerReplying(2, "", "");
+    await expect(
+      secretLines("ledger.jsonl", "text", runner, "/repo"),
+    ).rejects.toThrow(
+      "The secret scan could not scan ledger.jsonl (exit 2): no output. Run 'trufflehog --version'; if it fails, run 'mise install'; then rerun.",
+    );
+  });
+
   it("refuses with a SecretScanError that names exit 127 and mise install when the scanner cannot start", async () => {
     const runner = scannerReplying(127, "", "trufflehog: not found");
     const failure = secretLines("ledger.jsonl", "text", runner, "/repo");
