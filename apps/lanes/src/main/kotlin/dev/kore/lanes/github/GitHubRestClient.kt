@@ -1,0 +1,66 @@
+package dev.kore.lanes.github
+
+import java.io.IOException
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+
+internal class GitHubRestClient(
+    private val baseUrl: String,
+    private val repository: String,
+    private val credential: String?,
+    private val client: HttpClient,
+) {
+    fun get(path: String): JsonNode? {
+        val response = send(path)
+        return when (response.statusCode()) {
+            404 -> null
+            in 200..299 -> parse(path, response.body())
+            else -> throw GitHubRequestFailed(fullPath(path), response.statusCode())
+        }
+    }
+
+    fun required(path: String): JsonNode = get(path) ?: throw GitHubRequestFailed(fullPath(path), 404)
+
+    private fun send(path: String): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI.create(baseUrl + fullPath(path)))
+        request.header("Accept", "application/vnd.github+json")
+        request.header("X-GitHub-Api-Version", "2022-11-28")
+        if (credential != null) request.header("Authorization", "Bearer $credential")
+        request.GET()
+        return try {
+            client.send(request.build(), HttpResponse.BodyHandlers.ofString())
+        } catch (failure: IOException) {
+            throw GitHubRequestFailed(fullPath(path), null)
+        } catch (failure: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw GitHubRequestFailed(fullPath(path), null)
+        }
+    }
+
+    private fun parse(path: String, body: String): JsonNode =
+        try {
+            MAPPER.readTree(body)
+        } catch (failure: JacksonException) {
+            throw GitHubRequestFailed(fullPath(path), null)
+        }
+
+    private fun fullPath(path: String): String = "/repos/$repository/$path"
+
+    private companion object {
+        val MAPPER: JsonMapper = JsonMapper.builder().build()
+    }
+}
+
+internal class GitHubRequestFailed(val path: String, val status: Int?) :
+    RuntimeException(
+        if (status == null) {
+            "GitHub did not answer GET $path. Check that the base address is reachable, then read again."
+        } else {
+            "GitHub answered status $status to GET $path. Read again later. A 401 or 403 means the credential lacks read access."
+        }
+    )
