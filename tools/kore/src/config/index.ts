@@ -143,6 +143,7 @@ export {
   appImageGhcrPullFlag,
   appImageTrustFlag,
   autoscalingFlag,
+  backupRequestHookFlag,
   databaseBackupsFlag,
   openbaoSnapshotsFlag,
   componentGatedOff,

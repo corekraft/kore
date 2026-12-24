@@ -2,141 +2,14 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
-
-const scripts = "infra/charts/platform-substrate/files/setup";
-const atespace = "agent-runtime";
-const policy = {
-  bindings: [
-    { role: "editor", members: ["user:editor"] },
-    { role: "viewer", members: ["user:egress", "user:reader"] },
-  ],
-};
-const template = {
-  metadata: { atespace, name: "sandbox-0123456789ab" },
-  containers: [{ name: "sandbox", image: "sandbox@sha256:aaaa" }],
-};
-
-interface Policy {
-  metadata?: { uid?: string; version?: string };
-  bindings?: { role: string; members: string[] }[] | undefined;
-}
-
-interface Reply {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-const answer = (value: unknown): Reply => ({
-  code: 0,
-  stdout: JSON.stringify(value),
-  stderr: "",
-});
-const failure = (code: string, detail: string): Reply => ({
-  code: 1,
-  stdout: "",
-  stderr: `Error: rpc error: code = ${code} desc = ${detail}\n`,
-});
-
-function substrate() {
-  const state = {
-    atespaces: new Set<string>(),
-    policies: new Map<string, Policy>(),
-    templates: new Map<string, unknown>(),
-    actors: [] as { metadata: { name: string } }[],
-    global: undefined as Policy | undefined,
-    broken: new Map<string, Reply>(),
-  };
-  const files = new Map<string, string>();
-  const commands: string[] = [];
-  const found = (value: unknown, what: string) =>
-    value === undefined
-      ? failure("NotFound", `${what} not found`)
-      : answer(value);
-  const policyOf = (value: Policy | undefined, scope: string): Reply =>
-    value === undefined
-      ? { code: 0, stdout: "", stderr: `${scope} has no access policy\n` }
-      : answer(value);
-  const manifest = <T>(path: string) => JSON.parse(files.get(path)!) as T;
-  const store = (name: string, path: string, version: number) => {
-    const { bindings } = manifest<Policy>(path);
-    state.policies.set(name, {
-      metadata: { uid: "policy-uid", version: String(version) },
-      bindings,
-    });
-    return answer({});
-  };
-
-  const ate = async (args: string[]): Promise<Reply> => {
-    const command = args.join(" ");
-    commands.push(command);
-    const [verb, kind, ...rest] = args;
-    const broken = state.broken.get(`${verb} ${kind}`);
-    if (broken) return broken;
-    if (kind === "access-policy" && rest[0] === "--global") {
-      return policyOf(state.global, "global");
-    }
-    if (verb === "get" && kind === "atespace") {
-      return found(
-        state.atespaces.has(rest[0]!) ? {} : undefined,
-        `atespace ${rest[0]}`,
-      );
-    }
-    if (verb === "create" && kind === "atespace") {
-      state.atespaces.add(rest[0]!);
-      return answer({});
-    }
-    if (verb === "get" && kind === "access-policy") {
-      return policyOf(state.policies.get(rest[1]!), `atespace "${rest[1]}"`);
-    }
-    if (verb === "create" && kind === "access-policy") {
-      return store(rest[1]!, rest[3]!, 1);
-    }
-    if (verb === "update" && kind === "access-policy") {
-      const stored = state.policies.get(rest[1]!)!.metadata!;
-      const sent = manifest<Policy>(rest[3]!).metadata;
-      if (sent?.uid !== stored.uid || sent?.version !== stored.version) {
-        return failure("Aborted", "version conflict");
-      }
-      return store(rest[1]!, rest[3]!, Number(stored.version) + 1);
-    }
-    if (verb === "get" && kind === "actor-template") {
-      return found(state.templates.get(rest[0]!), "actor template");
-    }
-    if (verb === "create" && kind === "actor-template") {
-      const made = manifest<typeof template>(rest[1]!);
-      state.templates.set(made.metadata.name, made);
-      return answer(made);
-    }
-    if (verb === "get" && kind === "actors") {
-      return answer(state.actors.length ? { actors: state.actors } : {});
-    }
-    return failure("Unimplemented", command);
-  };
-
-  const write = async (name: string, content: string) => {
-    files.set(`/work/${name}`, content);
-    return `/work/${name}`;
-  };
-
-  async function run(wanted: object = { atespace, policy, template }) {
-    const root = await findRoot();
-    const script = await import(
-      pathToFileURL(join(root, scripts, "setup.mjs")).href
-    );
-    const lines: string[] = [];
-    commands.length = 0;
-    await script.setUp({
-      ate,
-      write,
-      log: (line: string) => lines.push(line),
-      ...wanted,
-    });
-    return lines;
-  }
-
-  return { state, commands, run };
-}
+import {
+  atespace,
+  failure,
+  policy,
+  scripts,
+  substrate,
+  template,
+} from "./agent-substrate-setup-support.js";
 
 const writes = (commands: string[]) =>
   commands.filter((command) => !command.startsWith("get "));
@@ -198,12 +71,27 @@ test("sets a policy that differs from git back, and writes that in its result", 
   );
 });
 
-test("refuses to make a template while the atespace holds a sandbox, and names the sandbox to stop", async () => {
+test("keeps a newer access policy that somebody writes between the read and the update", async () => {
+  const server = substrate();
+  await server.run();
+  server.state.policies.get(atespace)!.bindings = [];
+  const newer = {
+    metadata: { uid: "policy-uid", version: "2" },
+    bindings: [{ role: "viewer", members: ["user:someone"] }],
+  };
+  server.state.afterPolicyRead = () =>
+    server.state.policies.set(atespace, newer);
+
+  await expect(server.run()).rejects.toThrow("version conflict");
+  expect(server.state.policies.get(atespace)).toBe(newer);
+});
+
+test("refuses to make a template while the atespace holds a sandbox, and names the sandbox and the step that deletes it", async () => {
   const server = substrate();
   server.state.actors.push({ metadata: { name: "sandbox-of-a-person" } });
 
   await expect(server.run()).rejects.toThrow(
-    "Atespace agent-runtime holds the sandbox sandbox-of-a-person, and a golden build must not run beside a sandbox. Stop it, then run `kore platform up` again.",
+    'Atespace agent-runtime holds the sandbox sandbox-of-a-person, and a golden build must not run beside a sandbox. A stop does not remove a sandbox from this list. Delete each one only as the step of the image change that lists and deletes each agent sandbox says, after its recorded decision. That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream files" (docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md). Then run `kore platform up --environment <environment>` again.',
   );
   expect(server.state.templates.size).toBe(0);
 });
@@ -232,7 +120,7 @@ test("refuses a global access policy that names a member, before it writes", asy
   };
 
   await expect(server.run()).rejects.toThrow(
-    "The global access policy names user:someone. Git gives the global policy no member. Remove it, then run `kore platform up` again.",
+    'The global access policy names user:someone. Git gives the global policy no member. Stop and ask agent-runtime for the command that removes it, which the issue "A person reads every agent sandbox of an environment, read only" tracks (https://github.com/corekraft/kore/issues/8952). Then run `kore platform up --environment <environment>` again, with agent-runtime.sandbox-api off.',
   );
   expect(writes(server.commands)).toEqual([]);
 });
@@ -257,7 +145,7 @@ test("fails with the command and what the program said when a read fails for ano
     "kubectl-ate get atespace agent-runtime failed: Error: rpc error: code = PermissionDenied desc = permission denied",
   );
   await expect(server.run()).rejects.toThrow(
-    "Check that the pods of ate-api-server are ready and that apiServer.bootstrapOwners names the setup Job. Then run `kore platform up` again.",
+    "Check that the pods of ate-api-server are ready and that apiServer.bootstrapOwners names the setup Job. Then run `kore platform up --environment <environment>` again, with agent-runtime.sandbox-api off. To stop instead, take the setup account out of apiServer.bootstrapOwners, set store.substrateWrites to false and run that command.",
   );
 });
 
