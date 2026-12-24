@@ -65,7 +65,7 @@ describe("the sealed-secret-delivery flag in each sealed overlay", () => {
 
 describe("the sealed folder of each sealed overlay", () => {
   test.each(sealedEnvironments)(
-    "the %s sealed folder exists and holds its placeholder file",
+    "the %s sealed folder is in the repository",
     (environment) => {
       const folder = new URL(
         `infra/environments/${environment}/sealed/`,
@@ -74,7 +74,7 @@ describe("the sealed folder of each sealed overlay", () => {
 
       expect(existsSync(folder)).toBe(true);
       expect(statSync(folder).isDirectory()).toBe(true);
-      expect(readdirSync(folder)).toContain(".gitkeep");
+      expect(readdirSync(folder)).not.toHaveLength(0);
     },
   );
 });
