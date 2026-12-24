@@ -5,7 +5,7 @@ export const publishHelp: CommandHelp = {
     "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. Only the plan block is built: each service's ideas and features are empty, and changes is empty, because this run reads no GitHub issue and no flag. Each service's uptime is empty, except the undercurrent service when --tiles-url names an environment. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses.",
   when: "To see the plan block that the cockpit would show for each service, before anything posts to Undercurrent.",
   whenNot:
-    "To post a snapshot by hand. The post runs in a workflow, and it stays off until COCKPIT_PUBLISH is 1. Set COCKPIT_TARGET to nonprod or prod to select the ingest address. When COCKPIT_TARGET is unset, COCKPIT_INGEST_URL names the ingest address if it is set, and otherwise the post goes to nonprod. When both are set, COCKPIT_TARGET wins.",
+    "To post a snapshot by hand. The post runs in a workflow, and it stays off until COCKPIT_PUBLISH is 1. Set COCKPIT_TARGET to nonprod or prod to select the ingest address. When COCKPIT_TARGET is unset, COCKPIT_INGEST_URL names the ingest address, and with neither variable set the post is refused. When both are set, COCKPIT_TARGET wins.",
   flags: {
     "dry-run":
       "Prints the snapshot to stdout and posts nothing. Without --tiles-url, the run makes no network call and reads no credential. With --tiles-url, the run makes the tiles requests, one per try, and reads no credential.",
@@ -48,7 +48,7 @@ export const publishHelp: CommandHelp = {
 
 export const uptimeHelp: CommandHelp = {
   purpose:
-    "Reads the canary log day files in the folder named by COCKPIT_LOG_DIR and classifies the newest record as up, down, unknown or not-measured. The environment is the folder's name. It prints the uptime field, or with no --dry-run it posts the field of the service undercurrent to the ingest address of COCKPIT_TARGET, or when COCKPIT_TARGET is unset to COCKPIT_INGEST_URL if it is set, and otherwise to nonprod, with COCKPIT_INGEST_TOKEN as the bearer credential, and only when COCKPIT_PUBLISH is 1. The strip, the worst day and the deploys are empty until the 14-day strip is built.",
+    "Reads the canary log day files in the folder named by COCKPIT_LOG_DIR and classifies the newest record as up, down, unknown or not-measured. The environment is the folder's name. It prints the uptime field, or with no --dry-run it posts the field of the service undercurrent to the ingest address of COCKPIT_TARGET, or when COCKPIT_TARGET is unset to COCKPIT_INGEST_URL, and with neither variable set the post is refused, with COCKPIT_INGEST_TOKEN as the bearer credential, and only when COCKPIT_PUBLISH is 1. The strip, the worst day and the deploys are empty until the 14-day strip is built.",
   when: "To see the uptime field of one environment's canary log before it is posted, or to post it from the uptime CronJob.",
   whenNot:
     "To read the canary report by day. The canary report reads the canary log through kubectl.",
@@ -71,7 +71,7 @@ export const uptimeHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "COCKPIT_LOG_DIR or COCKPIT_INGEST_TOKEN is not set, COCKPIT_TARGET is not nonprod or prod, COCKPIT_PUBLISH is not 1 for a post, the folder name is not an environment name, the field fails the contract, or the post is refused; the reason is printed to stderr",
+        "COCKPIT_LOG_DIR or COCKPIT_INGEST_TOKEN is not set, COCKPIT_TARGET is not nonprod or prod, neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set for a post, COCKPIT_PUBLISH is not 1 for a post, the folder name is not an environment name, the field fails the contract, or the post is refused; the reason is printed to stderr",
     },
   ],
   effects: {

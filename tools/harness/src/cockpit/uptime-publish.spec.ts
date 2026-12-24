@@ -200,6 +200,23 @@ describe("postUptimeOf refuses to post without its settings, and reports a faile
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("refuses to post when neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set, names the target to set, and makes no request", async () => {
+    const fetch = fetchReturning(202);
+
+    const outcome = await postUptimeOf(
+      fileSystemWith(GOOD_DAY),
+      LOG_DIR,
+      OBSERVED_AT,
+      { COCKPIT_INGEST_TOKEN: INGEST.COCKPIT_INGEST_TOKEN },
+      fetch,
+    );
+
+    expect(stderrOf(outcome)).toContain(
+      "Set COCKPIT_TARGET to nonprod or prod",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("refuses to post when COCKPIT_TARGET is not a target, names it, and makes no request", async () => {
     const fetch = fetchReturning(202);
 

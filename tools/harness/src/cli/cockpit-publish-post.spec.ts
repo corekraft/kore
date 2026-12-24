@@ -180,7 +180,7 @@ describe("harness cockpit publish refuses to post what it cannot send", () => {
       fetchCalls: fetch.mock.calls.length,
     }).toEqual({
       code: 1,
-      err: 'COCKPIT_TARGET is "staging", which is not a target. Set it to nonprod or prod, or unset it to use COCKPIT_INGEST_URL if it is set, and nonprod otherwise, then run the command again. Nothing is posted.\n',
+      err: 'COCKPIT_TARGET is "staging", which is not a target. Set it to nonprod or prod, or unset it to use COCKPIT_INGEST_URL if it is set, then run the command again. Nothing is posted.\n',
       fetchCalls: 0,
     });
     vi.unstubAllGlobals();
@@ -219,6 +219,28 @@ describe("harness cockpit publish refuses to post what it cannot send", () => {
       code: 1,
       out: "",
       err: "Undercurrent refused the snapshot with status 401. Check the ingest route, then run the command again.\n",
+    });
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("harness cockpit publish refuses to post when no ingest address is set", () => {
+  it("exits 1, names the target to set and makes no request when neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const { COCKPIT_TARGET: _unset, ...withoutTarget } = POST_ENV;
+    const found = postWith(withoutTarget);
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    expect({
+      code,
+      err: found.err(),
+      fetchCalls: fetch.mock.calls.length,
+    }).toEqual({
+      code: 1,
+      err: "Neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set. Set COCKPIT_TARGET to nonprod or prod, or set COCKPIT_INGEST_URL, then run the command again. Nothing is posted.\n",
+      fetchCalls: 0,
     });
     vi.unstubAllGlobals();
   });

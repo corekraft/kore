@@ -8,8 +8,12 @@ const PROD_INGEST =
 const OLD_INGEST = "https://ingest.example.test/cockpit/snapshot";
 
 describe("the ingest address of the cockpit publishers", () => {
-  it("posts to the nonprod ingest address when no target is set", () => {
-    expect(ingestUrlOf({})).toStrictEqual({ ok: true, url: NONPROD_INGEST });
+  it("refuses to post when neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set, and names the target to set", () => {
+    expect(ingestUrlOf({})).toStrictEqual({
+      ok: false,
+      problem:
+        "Neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set. Set COCKPIT_TARGET to nonprod or prod, or set COCKPIT_INGEST_URL, then run the command again. Nothing is posted.",
+    });
   });
 
   it("posts to the nonprod ingest address when the target is nonprod", () => {
@@ -30,7 +34,7 @@ describe("the ingest address of the cockpit publishers", () => {
     expect(ingestUrlOf({ COCKPIT_TARGET: "staging" })).toStrictEqual({
       ok: false,
       problem:
-        'COCKPIT_TARGET is "staging", which is not a target. Set it to nonprod or prod, or unset it to use COCKPIT_INGEST_URL if it is set, and nonprod otherwise, then run the command again. Nothing is posted.',
+        'COCKPIT_TARGET is "staging", which is not a target. Set it to nonprod or prod, or unset it to use COCKPIT_INGEST_URL if it is set, then run the command again. Nothing is posted.',
     });
   });
 
@@ -45,11 +49,8 @@ describe("the ingest address of the cockpit publishers", () => {
     });
   });
 
-  it("posts to the nonprod ingest address when COCKPIT_INGEST_URL is empty and no target is set", () => {
-    expect(ingestUrlOf({ COCKPIT_INGEST_URL: "" })).toStrictEqual({
-      ok: true,
-      url: NONPROD_INGEST,
-    });
+  it("refuses to post when COCKPIT_INGEST_URL is empty and no target is set", () => {
+    expect(ingestUrlOf({ COCKPIT_INGEST_URL: "" }).ok).toBe(false);
   });
 
   it("uses COCKPIT_TARGET and ignores COCKPIT_INGEST_URL when both are set", () => {
