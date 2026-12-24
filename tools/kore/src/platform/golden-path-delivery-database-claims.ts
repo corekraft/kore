@@ -197,7 +197,7 @@ export async function refuseUnacceptedDatabases(
       }
       const stderr = error.result.stderr.trim();
       const backup = stderr.includes("migration.backup.command")
-        ? " Delivery does not pass migration.backup.command yet, so remove spec.migration from the record, or keep one of the three flags off, until the backup command exists."
+        ? " Delivery does not pass migration.backup.command yet, so remove spec.migration from the record, or keep one of golden-path-databases, app-delivery, database-backups or backup-request-hook off, until the backup command exists."
         : "";
       refused.push(
         `${record.file}: the workload chart does not accept the record's databases or migration, so the sync of ${record.name} would fail; fix the record, commit and rerun: ${stderr}${backup}`,

@@ -1,0 +1,90 @@
+assetBase: gs://gvisor/releases
+caller:
+  namespace: agent-runtime
+  name: agent-runtime
+setup:
+  namespace: agent-runtime-substrate-setup
+  app: substrate-setup
+  image: ""
+  mirror: ""
+sandbox:
+  image: ""
+  mirror: ""
+images:
+  substrate-setup:
+    repository: gcr.io/distroless/nodejs26-debian13
+    tag: nonroot
+    digest: sha256:1d736cf8b5716c07a245301f92717143215d248fd55771ee1936ef4b3302e531
+  ateworker-gvisor:
+    repository: ghcr.io/agent-substrate/substrate/ateworker-gvisor
+    tag: v1.1.0
+    digest: sha256:f2743fde2cf0a479ea4e0e058c62e4a3ca6ac09b3054384c1b3ce34aced9f6ca
+  ateapi:
+    repository: ghcr.io/agent-substrate/substrate/ateapi
+    tag: v1.1.0
+    digest: sha256:e080410ac721e9d6afd6ce4cc4eb2faef583c46182b2452d5e2724fa3160eb81
+  atecontroller:
+    repository: ghcr.io/agent-substrate/substrate/atecontroller
+    tag: v1.1.0
+    digest: sha256:2ce724f0f04be47eb7bd132fc225226004a9dcef57c43429e6fd060a9858cc5c
+  atelet:
+    repository: ghcr.io/agent-substrate/substrate/atelet
+    tag: v1.1.0
+    digest: sha256:aed639fdf2d89ea5fcbd43ee66892894042ac8e8ed9a49827eb5c7f80dc2b7d9
+  objectstore-plugin:
+    repository: ghcr.io/agent-substrate/substrate/objectstore-plugin
+    tag: v1.1.0
+    digest: sha256:de4d9899e9db92e00c54d20df5af0e0dddff19ffc617ce5ba7355346b395cc23
+  atenet:
+    repository: ghcr.io/agent-substrate/substrate/atenet
+    tag: v1.1.0
+    digest: sha256:1e52990f535f54ade5c7a67206471eaf0eb6d3f3789bb64996576e7782c7ab96
+  envoy-dataplane:
+    repository: ghcr.io/agent-substrate/substrate/envoy-dataplane
+    tag: v1.1.0
+    digest: sha256:c9adc883356672d16de1f87b34fbe7814026f4216071fb8de611c44155023f40
+  seaweedfs:
+    repository: chrislusf/seaweedfs
+    tag: "4.58"
+    digest: sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+  postgres:
+    repository: postgres
+    tag: 18-alpine
+    digest: sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+memory:
+  tls-reloader: 32Mi
+  postgres: 512Mi
+  ate-golden-store: 512Mi
+  ate-golden-store-forwarder: 192Mi
+  ate-api-server: 512Mi
+  objectstore-plugin: 256Mi
+  ate-controller: 256Mi
+  atelet: 512Mi
+  atelet-objectstore-plugin: 512Mi
+cpu:
+  tls-reloader: 10m
+  postgres: 250m
+  atelet: 50m
+  atelet-objectstore-plugin: 50m
+uploadMemoryBudget: 256Mi
+assetStaging:
+  capacity: 1Gi
+  sizeLimit: 2Gi
+replicas:
+  ate-api-server: 1
+  ate-controller: 1
+apiServer:
+  bootstrapOwners:
+    - kore-no-bootstrap-owner
+clusterIssuer: https://kubernetes.default.svc.cluster.local
+store:
+  secretName: ate-golden-store
+  maxConnections: 64
+  connectionSeconds: 600
+  endpoint: http://ate-golden-store.ate-system.svc:8333
+  region: us-east-1
+  snapshotLocation: s3://ate-golden/
+  substrateWrites: false
+  size: 10Gi
+database:
+  size: 10Gi

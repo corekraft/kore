@@ -18,6 +18,7 @@ data class SandboxSpec(
     val requestKey: String? = null,
     val services: List<String> = emptyList(),
     val workerIdentityId: String? = null,
+    val signIn: Boolean = false,
 )
 
 enum class SandboxEnd { EXPIRY }
@@ -31,6 +32,8 @@ data class SandboxRecord(
     val endedBy: SandboxEnd? = null,
     val transcriptUrl: String? = null,
     val telemetryUrl: String? = null,
+    val earlyArchive: ArchiveResult.Confirmed? = null,
+    val unfinished: Boolean = false,
 )
 
 data class SandboxRequest(
@@ -44,9 +47,20 @@ data class SandboxRequest(
     val services: List<String> = emptyList(),
     val preset: String? = null,
     val shape: WorkloadShape? = null,
+    val signIn: Boolean = false,
 )
 
 class SandboxWaiting(val reason: String) : RuntimeException(reason)
+
+open class RequestKeyRefused(message: String) : RuntimeException(message)
+
+class SignInChanged : RequestKeyRefused(
+    "blocked: an earlier start with this Idempotency-Key has another value of signIn; send a new Idempotency-Key",
+)
+
+class StartEnded : RequestKeyRefused(
+    "blocked: the agent sandbox of this Idempotency-Key has ended; start a new one with a new key",
+)
 
 class AdmissionRefused(val code: String, message: String) : RuntimeException(message)
 
@@ -67,6 +81,11 @@ data class SandboxView(
     val size: SandboxSize,
     val startedAt: Instant,
     val links: SandboxLinks,
+    val signIn: Boolean = false,
+    val endWarning: String? = null,
+    val takesNewTickets: Boolean = true,
+    val signInEnd: String? = null,
+    val archiveNote: String? = null,
 )
 
 private const val OVERHEAD_MIB = 1224
@@ -94,7 +113,7 @@ internal fun <T> AdmissionPort?.releasingOnFailure(sandboxId: String, cluster: S
     }
 
 internal fun SandboxCluster.confirmsNone(sandboxId: String, failed: RuntimeException): Boolean =
-    try {
+    failed !is SignInChanged && try {
         find(sandboxId) == null
     } catch (unknown: RuntimeException) {
         failed.addSuppressed(unknown)
