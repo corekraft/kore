@@ -45,6 +45,8 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 
 - The cost limit is 1 US dollar each month for the whole R2 account, not for each key.
 - A warning must come at 4 GB for all backups together. The ticket [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934) builds it.
+- The warning counts the whole bucket and names the cluster whose prefix grows.
+- Each cluster writes under its own environment prefix. [`Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller`](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) sets that layout.
 - When the measured size goes above 5 GB, a person asks the owner again.
 
 ### Order of entry
@@ -106,6 +108,12 @@ When it ends, a person revokes each key and deletes each `backup-write` Secret.
 - Each write key reaches the objects of both clusters. A person who holds one key can read them and can add new ones.
 - A read gives no plain data, because each writer encrypts its dump or snapshot before the upload. [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md) states this for backups.
 - [Snapshot OpenBao daily, encrypted, to the backup target](https://github.com/corekraft/kore/issues/1659) states this for snapshots.
-- A key holder can add an object that looks like a snapshot.
+- The nonprod key can read the encrypted prod copies and can add objects to them.
+- That is why [A restore proves that a dump is ours before it uses it](https://github.com/corekraft/kore/issues/8933) must be on main before the nonprod key.
+- The nonprod key can add an object that looks like a prod snapshot.
 - [A restore of the secrets store proves that a snapshot is ours before it uses it](https://github.com/corekraft/kore/issues/8970) must be on main before prod's first snapshot.
+- A person makes no key for kore-nonprod until the owner accepts the reach in this section.
+- Each environment has its own working recipient. [.sops.yaml](../../../../.sops.yaml) lists them.
+- The shared second recipient is the recovery recipient of [`Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller`](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), whose private part is on no server.
+- What the nonprod key holder can read, that person cannot open with anything that is on nonprod.
 - Git does not show every subject that holds a binding in a cluster. The list above shows only what the sources show.
