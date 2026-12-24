@@ -490,6 +490,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ep
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"
 
+[tasks.test-integration-vps-incus-removal]
+description = "Run the config spec of the incus role removal alone: the vps host holds no incus role directory, and the kore-epyc playbook names no incus role and keeps its epyc roles. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-incus-removal.spec.ts"
+
+[tasks.test-integration-vps-judge-vm]
+description = "Run the config spec of the judge VM alone: its size, bridge and cloud-init template, that no task deletes it, that its start waits for the agent, and that the root apply holds no judge file. Reads the role files, no cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-judge-vm.spec.ts"
+
 [tasks.test-integration-vps-k3s-epyc-vms]
 description = "Run the integration spec of the kore-prod and kore-nonprod play alone: the k3s maintenance window is held weekly on Sunday at 03:00 UTC and marked confirmed, and the upgrade window stays off. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-epyc-vms.spec.ts"
