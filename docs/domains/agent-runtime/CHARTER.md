@@ -2,7 +2,7 @@
 status: active
 summary: The agent runtime runs each agent session in its own throwaway microVM, an agent sandbox, on Kubernetes. The sandbox gets only what its grants allow, holds no token except under one recorded exception for the Claude sign-in of the owner, and shows in the owner's Herdr. It is a first-class product for tenants, and the factory's lanes use it as the factory suborg.
 last-verified: 2026-12-19
-owns: ["docs/domains/agent-runtime/**", "apps/agent-runtime/**"]
+owns: ["docs/domains/agent-runtime/**", "apps/agent-runtime/**", "tools/agent-terminal/**"]
 ---
 
 # Agent runtime
@@ -36,7 +36,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   size, its start time, and links to its telemetry and its transcript.
 - **Steering through Herdr.** Each agent sandbox runs its own hc. The owner's
   Mac adds each held agent sandbox as an hc machine, and a holder steers the
-  agent sandboxes its grants name.
+  agent sandboxes its grants name. A marked agent sandbox is the exception: no
+  agent client steers it. It gets its work by ticket number only. See
+  [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md).
 - **An archive at the end.** The transcript goes to SeaweedFS and the
   OpenTelemetry data goes to the telemetry stack before the agent sandbox ends.
 

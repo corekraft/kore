@@ -12,15 +12,16 @@ class AdmissionRequestTest {
         "cpuMillis" to "1000",
         "memoryMiB" to "1024",
         "services" to "[\"postgres\"]",
+        "attempt" to "2",
     )
 
     private fun body(of: Map<String, String>): String =
         of.entries.joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }
 
     @Test
-    fun `reads the whole shape`() {
+    fun `reads the whole shape and the attempt`() {
         assertThat(parseAdmitRequest(body(fields)))
-            .isEqualTo(AdmitRequest("factory", "lanes", "routes", 1000, 1024, listOf("postgres")))
+            .isEqualTo(AdmitRequest("factory", "lanes", "routes", 1000, 1024, listOf("postgres"), attempt = 2))
     }
 
     @Test
@@ -46,6 +47,9 @@ class AdmissionRequestTest {
             "memoryMiB" to "3000000000",
             "services" to "\"postgres\"",
             "services" to "[1]",
+            "attempt" to "0",
+            "attempt" to "\"2\"",
+            "attempt" to "2.5",
         ).forEach { (name, value) ->
             val refusal = assertThrows<AdmissionRefused> { parseAdmitRequest(body(fields + (name to value))) }
 
