@@ -125,6 +125,10 @@ class AgentRuntimeConfiguration {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.records names no writable directory. " +
                 "Set it to a directory on a volume that stays when the service stops."
         }
+        val outside = settings.expiry.outsideItsLimit()
+        check(outside == null) {
+            "The flag $SUBSTRATE is on and $outside. A sign-in must not live longer than the decision records allow."
+        }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
         val records = SandboxRecordFiles(Path.of(substrate.records))
