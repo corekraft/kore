@@ -63,11 +63,14 @@ class ImageProgramTest {
             built("licenceSource"),
         )
         assertEquals(built("licenceDirectory"), built("licenceLayer"))
+        assertEquals(built("goLicenceFile"), "${built("goLicenceLayer")}/LICENSE")
     }
 
     @Test
     fun `each image build downloads the program and its licence files, and checks them, first`() {
-        val needed = listOf("fetchKubectlAte", "stageKubectlAteLicences", "checkKubectlAteLicences")
+        val needed = listOf(
+            "fetchKubectlAte", "fetchKubectlAteGoLicence", "stageKubectlAteLicences", "checkKubectlAteLicences",
+        )
 
         listOf("tasksBeforeJib", "tasksBeforeJibDockerBuild").forEach {
             assertEquals(emptyList<String>(), needed - built(it).split(" ").toSet(), "image.$it is ${built(it)}.")

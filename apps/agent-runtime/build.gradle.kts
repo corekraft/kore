@@ -231,6 +231,9 @@ tasks.test {
         "licenceDirectory" to licenceDirectory.absolutePath,
         "licenceLayer" to jib.extraDirectories.paths.single { it.into == licencePath }.from.toString(),
         "licenceSha256" to licenceSha256,
+        "goLicenceFile" to tasks.named("fetchKubectlAteGoLicence").get().outputs.files.singleFile.absolutePath,
+        "goLicenceLayer" to
+            jib.extraDirectories.paths.singleOrNull { it.into == "$licencePath/go" }?.from?.toString().orEmpty(),
         "goVersion" to programGoVersion,
         "programPermissions" to jib.extraDirectories.permissions.get()[programPath],
         "user" to jib.container.user,
