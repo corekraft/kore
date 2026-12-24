@@ -175,7 +175,7 @@ export const factoryPublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the GitHub query, a gh run list call, hc or the dispatch fails, a free text other than a title holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
+        "the GitHub query, a gh run list call, the read of the flag file on main, hc or the dispatch fails, a free text other than a title holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {

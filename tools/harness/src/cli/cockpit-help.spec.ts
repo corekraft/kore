@@ -55,4 +55,8 @@ describe("factoryPublishHelp says which failures end the command", () => {
   it("names the reads that stop the command", () => {
     expect(meaningOf(1)).toContain("the GitHub query, a gh run list call");
   });
+
+  it("names the read of the flag file on main among them", () => {
+    expect(meaningOf(1)).toContain("the read of the flag file on main");
+  });
 });
