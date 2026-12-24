@@ -321,6 +321,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/flag-s
 description = "Run the integration spec of the config-delivery-composer platform flag alone: its manifest entry, its render-skips-flag-off prerequisite, and the flag schema that accepts it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/config-delivery-composer-flag.spec.ts"
 
+[tasks.test-integration-vps-agents-housekeeping-fstrim]
+description = "Run the integration spec of the fstrim timer drop-in of the agent runner: its four-hour schedule, its weekly reset, its no-catch-up setting, its root-only trim at low priority, and the play that applies the role. It renders a template to a temporary file, with no host, cluster or Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim.spec.ts"
+
+[tasks.test-integration-vps-agents-housekeeping-fstrim-flag]
+description = "Run the integration spec of the flag that gates the fstrim drop-ins on kore-agent-runner: its catalog entry for prod, its false value in the prod overlay, the play's default-false read, the flag-off skip of every new task, and the flag-off restore of both units. It reads files only: no playbook, no host, no cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim-flag.spec.ts"
+
 [tasks.test-integration-secrets-api-flag]
 description = "Run the integration spec of the secrets-api flag alone: its catalog entry, and its off value in each overlay it applies to. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-flag.spec.ts"
@@ -437,6 +445,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 [tasks.test-integration-vps-host-update-removal]
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"
+
+[tasks.test-integration-vps-k3s-epyc-vms]
+description = "Run the integration spec of the kore-prod and kore-nonprod play alone: the k3s maintenance window is held weekly on Sunday at 03:00 UTC and marked confirmed, and the upgrade window stays off. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-epyc-vms.spec.ts"
+
+[tasks.test-integration-vps-k3s-upgrade-window]
+description = "Run the integration spec of the k3s upgrade window alone: the window refusals name the VM play of epyc.yaml, the window is read only while k3s_upgrade_window is true, and an upgrade outside the window is refused. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-upgrade-window.spec.ts"
 
 [tasks.test-integration-app-subjects]
 description = "Run the integration specs of the app workflow subjects: the nonprod and prod image-policy lists, and the subjects that verify-release checks. No cluster and no Docker"

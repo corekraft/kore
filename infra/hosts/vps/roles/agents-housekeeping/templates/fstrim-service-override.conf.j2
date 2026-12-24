@@ -1,0 +1,5 @@
+[Service]
+ExecStart=
+ExecStart=/sbin/fstrim --verbose --quiet-unsupported /
+Nice=19
+IOSchedulingClass=idle
