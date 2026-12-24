@@ -164,6 +164,12 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "argocd-registry-trust",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "suborg-tenancy",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -549,6 +555,11 @@
         "name": "platform-keycloak-wait",
         "kind": "feature",
         "applies": ["local"]
+      },
+      {
+        "name": "backstage-startup-probe",
+        "kind": "feature",
+        "applies": ["local", "vps", "nonprod", "prod"]
       },
       {
         "name": "platform-keycloak-realm-wait",
@@ -1221,6 +1232,16 @@
       },
       {
         "name": "local-up-skip-without-identity",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "lanes-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "lanes-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }
