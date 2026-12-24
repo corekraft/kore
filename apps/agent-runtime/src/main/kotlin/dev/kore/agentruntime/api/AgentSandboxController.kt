@@ -4,6 +4,7 @@ import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.Notice
@@ -13,6 +14,7 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -52,12 +54,34 @@ data class SandboxRunState(val id: String, val runState: String)
 
 class NotTheHolder(id: String) :
     RuntimeException(
-        "Only the holder of the agent sandbox $id runs commands in it. " +
-            "Ask the holder to run the command, or start an agent sandbox that you hold.",
+        "Only the holder of the agent sandbox $id runs commands and opens terminals in it. " +
+            "Ask the holder, or start an agent sandbox that you hold.",
     )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
+private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
+private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
+private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
+
+private fun HttpServletRequest.lists(header: String, token: String) =
+    getHeaders(header).asSequence().flatMap { it.split(',') }.any { it.trim().equals(token, ignoreCase = true) }
+
+private fun requireWebSocket(request: HttpServletRequest, key: String?): String {
+    val wrong = when {
+        !request.lists("Upgrade", "websocket") -> "Upgrade"
+        !request.lists("Connection", "upgrade") -> "Connection"
+        request.getHeader("Sec-WebSocket-Version") != "13" -> "Sec-WebSocket-Version"
+        key == null || !SOCKET_KEY.matches(key) -> SOCKET_KEY_HEADER
+        else -> return requireNotNull(key)
+    }
+    throw FieldInvalid(
+        wrong,
+        "This path opens a terminal over a websocket, and the header $wrong is missing or wrong. Send a " +
+            "websocket upgrade request: Upgrade: websocket, Connection: Upgrade, Sec-WebSocket-Version: 13 " +
+            "and $SOCKET_KEY_HEADER.",
+    )
+}
 
 @RestController
 @RequestMapping("/api/v1/agent-sandboxes")
@@ -112,16 +136,49 @@ class AgentSandboxController(
         @RequestBody body: CommandRequest,
         request: HttpServletRequest,
     ): CommandResult {
+        requireHolder(id, request)
+        if (body.command.isBlank()) {
+            throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
+        }
+        return service.runCommand(id, body.command)
+    }
+
+    @GetMapping("/{id}/terminal")
+    fun terminal(
+        @PathVariable id: String,
+        @RequestParam(defaultValue = "main") name: String,
+        @RequestParam(defaultValue = "24") rows: Int,
+        @RequestParam(defaultValue = "80") cols: Int,
+        @RequestHeader(SOCKET_KEY_HEADER, required = false) key: String?,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        requireHolder(id, request)
+        val socketKey = requireWebSocket(request, key)
+        if (!TERMINAL_NAME.matches(name)) {
+            throw FieldInvalid(
+                "name",
+                "The query parameter name is not valid. Send a name of 1 to 63 letters, digits, - and _ " +
+                    "that starts with a letter or a digit.",
+            )
+        }
+        val terminal = service.openTerminal(id, name, socketKey, rows, cols)
+        runCatching {
+            response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
+            response.setHeader("Upgrade", "websocket")
+            response.setHeader("Connection", "Upgrade")
+            response.setHeader("Sec-WebSocket-Accept", terminal.accept)
+            request.upgrade(TerminalUpgrade::class.java).carry(terminal, "terminal $name of the agent sandbox $id")
+        }.onFailure { terminal.close() }.getOrThrow()
+    }
+
+    private fun requireHolder(id: String, request: HttpServletRequest) {
         val caller = callers.resolve(request)
         val sandbox = visible(id, caller)
         if (sandbox.holder != caller.id) {
             service.requireUnmarked(sandbox)
             throw NotTheHolder(id)
         }
-        if (body.command.isBlank()) {
-            throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
-        }
-        return service.runCommand(id, body.command)
     }
 
     @PostMapping
@@ -173,7 +230,16 @@ class AgentSandboxController(
                 body.shape,
                 body.signIn,
             ),
-        ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
+        ) {
+            if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
+            if (!service.servesStarts) {
+                throw StartsOff(
+                    SUBSTRATE,
+                    "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
+                        "Ask the owner of agent-runtime to turn it on and restart the service.",
+                )
+            }
+        }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
     }

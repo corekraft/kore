@@ -8,15 +8,32 @@ import {
   callerText,
 } from "./images-caller-workflow-support.js";
 
-const PINNED_COMMIT = "b0cf702dce033b19dff40c4dfa73359fc1606c2c";
+const PINNED_COMMIT = "7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5";
 const CALLED = `uses: corekraft/kore/.github/workflows/app-images.yml@${PINNED_COMMIT}`;
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
 describe("the caller pins app-images.yml by its full commit, not by a branch", () => {
-  it("calls app-images.yml of corekraft/kore at the A2 merge commit", async () => {
+  it("calls app-images.yml of corekraft/kore at the commit that scans each public image before the push", async () => {
     const body = await callerText();
 
     expect(body).toContain(`    ${CALLED}\n`);
+  });
+
+  it("calls the commit that the image policy of nonprod and of prod trusts", () => {
+    for (const environment of ["nonprod", "prod"]) {
+      const values = readFileSync(
+        join(
+          repo,
+          "infra/environments",
+          environment,
+          "values/image-policy.yaml",
+        ),
+        "utf8",
+      );
+      expect(values, environment).toContain(
+        `app-images.yml@${PINNED_COMMIT}"`,
+      );
+    }
   });
 
   it("takes no branch or tag reference and no local path, on any uses line", async () => {

@@ -11,8 +11,11 @@ import { reconcileIfNeeded } from "./reconcile.js";
 
 const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 
+let local: ReturnType<typeof loadRepository> | undefined;
+const localRepository = () => (local ??= loadRepository("local"));
+
 async function policy() {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   return {
     repository,
     component: repository.catalog.components.find(
