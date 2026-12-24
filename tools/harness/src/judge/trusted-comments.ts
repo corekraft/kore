@@ -21,10 +21,7 @@ function shapeError(comments: readonly AuthoredBody[]): string | undefined {
     return "the comments carry no author field";
   }
   const withAccount = comments.filter((c) => c.author);
-  if (
-    withAccount.length > 0 &&
-    withAccount.some((c) => c.type === undefined)
-  ) {
+  if (withAccount.some((c) => c.type === undefined)) {
     return "the comments carry no type field";
   }
   return undefined;
