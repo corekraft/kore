@@ -87,6 +87,7 @@ class SandboxService(
         if (repeated != null) {
             if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
+            if (repeated.spec.signIn && repeated.state == SandboxState.GONE) throw StartEnded()
             return StartResult(view(repeated), true)
         }
         requireStartsOn()
@@ -614,6 +615,7 @@ class SandboxService(
         cluster.fault(id) == null && results.readLast(id)
     } catch (failed: RuntimeException) {
         log.warn("The last read of the agent sandbox {} failed: {}", id, withoutOutput(failed))
+        logDefect(id, failed)
         false
     }
 
@@ -657,7 +659,7 @@ class SandboxService(
             port.revoke(workerIdentityId)
             true
         } catch (failed: RuntimeException) {
-            log.warn("The worker identity of {} is not revoked yet: {}", id, withoutOutput(failed))
+            log.warn("The worker identity of {} is not revoked yet: {}", id, withoutOutput(failed), Trace(failed))
             false
         }
     }
@@ -710,6 +712,7 @@ class SandboxService(
             history.provenSignOut(id, false)
             signOutFailed += id
             log.warn("The sign-out of the agent sandbox {} failed: {}", id, withoutOutput(failed))
+            logDefect(id, failed)
             if (signIn == null) signInUnchecked += id else signInUnchecked -= id
             tell(record, if (signIn == null) NoticeKind.SignInUnchecked else NoticeKind.SignOutFailed)
         }
@@ -727,7 +730,18 @@ class SandboxService(
             id,
             withoutOutput(unknown),
         )
+        logDefect(id, unknown)
         null
+    }
+
+    private fun logDefect(id: String, failed: RuntimeException) {
+        if (!isDefect(failed)) return
+        log.error(
+            "A defect in the service, at the agent sandbox {}. The step counts as failed. Correct the code at " +
+                "the stack below.",
+            id,
+            Trace(failed),
+        )
     }
 
     private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =
