@@ -52,6 +52,7 @@ class SandboxService(
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
+    private val waitingMarks = ConcurrentHashMap<String, Boolean>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
 
@@ -65,7 +66,12 @@ class SandboxService(
         val repeated = request.requestKey?.let { key ->
             (gone() + existing).firstOrNull { it.spec.suborg == request.suborg && it.spec.requestKey == key }
         }
-        if (repeated != null) return StartResult(view(repeated), true)
+        if (repeated != null) {
+            if (repeated.spec.signIn != request.signIn) throw SignInChanged()
+            return StartResult(view(repeated), true)
+        }
+        val asked = request.requestKey?.let { "${request.suborg}/$it" }
+        if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
         requireStartsOn()
         val services = knownServices(request.services)
         val size = sizeOf(request)
@@ -85,8 +91,16 @@ class SandboxService(
             size,
             request.requestKey,
             services,
+            signIn = request.signIn,
         )
-        return StartResult(view(createAdmitted(spec, request.holder)), false)
+        val created = try {
+            createAdmitted(spec, request.holder)
+        } catch (waiting: SandboxWaiting) {
+            asked?.let { waitingMarks[it] = request.signIn }
+            throw waiting
+        }
+        asked?.let(waitingMarks::remove)
+        return StartResult(view(created), false)
     }
 
     private fun createAdmitted(spec: SandboxSpec, holder: String, attempt: Int = 1): SandboxRecord {
@@ -119,7 +133,7 @@ class SandboxService(
     }
 
     private fun identify(spec: SandboxSpec, holder: String): SandboxSpec {
-        val port = identity ?: return spec
+        val port = identity?.takeUnless { spec.signIn } ?: return spec
         val hours = minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong()
         val answer = port.issue(
             IdentityRequest(
@@ -242,12 +256,16 @@ class SandboxService(
     fun stop(id: String): SandboxView = view(end(id, null))
 
     fun suspend(id: String) = locked(sandboxLocks, id) {
-        val actions = acting(id)
+        val actions = held(find(id))
         if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
         actions.suspend(id)
     }
 
-    fun resume(id: String) = locked(sandboxLocks, id) { acting(id).resume(id) }
+    fun resume(id: String) = locked(sandboxLocks, id) { held(find(id)).resume(id) }
+
+    fun requireUnmarked(sandbox: SandboxView) {
+        if (sandbox.signIn) throw SandboxMarked(sandbox.id)
+    }
 
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) { acting(id) { SandboxActionUnavailable(NO_COMMANDS) } }
@@ -260,12 +278,16 @@ class SandboxService(
         return result
     }
 
-    private fun acting(
-        id: String,
+    private fun acting(id: String, unavailable: () -> SandboxActionUnavailable): SandboxActions {
+        val record = find(id)
+        return held(record, unavailable).also { requireUnmarked(view(record)) }
+    }
+
+    private fun held(
+        record: SandboxRecord,
         unavailable: () -> SandboxActionUnavailable = { SandboxActionUnavailable() },
     ): SandboxActions {
-        val state = find(id).state
-        if (state != SandboxState.HELD) throw SandboxNotHeld(id, state)
+        if (record.state != SandboxState.HELD) throw SandboxNotHeld(record.spec.id, record.state)
         return cluster as? SandboxActions ?: throw unavailable()
     }
 
@@ -358,6 +380,7 @@ class SandboxService(
         size = record.spec.size,
         startedAt = record.startedAt,
         links = linksOf(record.spec),
+        signIn = record.spec.signIn,
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(

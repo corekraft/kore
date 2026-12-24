@@ -10,10 +10,14 @@ import urllib.request
 RELEASES = "https://downloads.claude.ai/claude-code-releases"
 CHUNK = 1 << 20
 ANSWER_SECONDS = 60
+TRY_AGAIN = 1
+WILL_NOT_CHANGE = 3
 
 
 class Refused(Exception):
-    pass
+    def __init__(self, message, exit_code=TRY_AGAIN):
+        super().__init__(message)
+        self.exit_code = exit_code
 
 
 def digest(path):
@@ -47,7 +51,8 @@ def download(url):
                 "Start a new agent sandbox later."
                 if later
                 else "Check version and platform in claude-release.json against the releases of Claude Code.",
-            )
+            ),
+            TRY_AGAIN if later else WILL_NOT_CHANGE,
         ) from None
     except (OSError, http.client.HTTPException) as failure:
         raise Refused(
@@ -68,7 +73,8 @@ def place(url, sha256, target):
             raise Refused(
                 "The download from %s is not the pinned one: its sha256 is %s and git holds %s. "
                 "Nothing is installed. Do not start this agent sandbox; ask the owner of agent-runtime."
-                % (url, hashed.hexdigest(), sha256)
+                % (url, hashed.hexdigest(), sha256),
+                WILL_NOT_CHANGE,
             )
         os.chmod(partial, 0o755)
         os.replace(partial, target)
@@ -92,14 +98,15 @@ def install(pin, target, releases=RELEASES):
         ) from None
 
 
-def main():
+def main(releases=RELEASES):
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "claude-release.json")) as file:
         pin = json.load(file)
     target = os.path.join(os.path.expanduser("~"), ".local", "bin", "claude")
     try:
-        install(pin, target)
+        install(pin, target, releases)
     except Refused as refused:
-        sys.exit(str(refused))
+        print(refused, file=sys.stderr)
+        sys.exit(refused.exit_code)
     print("Claude Code %s is at %s." % (pin["version"], target))
 
 
