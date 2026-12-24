@@ -167,6 +167,29 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `refuses a blank sandbox id without repeating it`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service().issue(request(sandboxId = "   "))
+        }
+
+        assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
+        assertFalse(refusal.message.orEmpty().contains("   "), refusal.message)
+    }
+
+    @Test
+    fun `refuses a sandbox id with a control character and keeps it out of the message and the log`() {
+        val service = service()
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request(sandboxId = "sandbox-1\nworker identity issued forged"))
+        }
+
+        assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
+        assertFalse(refusal.message.orEmpty().any { it.isISOControl() }, refusal.message)
+        assertFalse(logLines.any { line -> line.any { it.isISOControl() } }, logLines.toString())
+    }
+
+    @Test
     fun `each issue, refusal and revoke writes one log line with its sandbox id`() {
         val service = service()
         val identity = service.issue(request()).identity.workerIdentityId

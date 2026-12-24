@@ -119,9 +119,12 @@ class WorkerIdentityLauncherTest {
 
     @Test
     fun `leaves the role out of an identity whose body names none`() = withLauncher { base ->
-        post(base, body("sandbox-3"))
+        val issued = post(base, body("sandbox-3"))
+        val found = get("$base?sandboxId=sandbox-3")
 
-        assertFalse(json.readTree(get("$base?sandboxId=sandbox-3").body()).has("role"))
+        assertEquals(201, issued.statusCode(), issued.body())
+        assertEquals(200, found.statusCode(), found.body())
+        assertFalse(json.readTree(found.body()).has("role"), found.body())
     }
 
     private fun JsonNode.text(field: String): String = get(field)?.asString() ?: ""
