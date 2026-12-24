@@ -113,7 +113,7 @@ test("with both flags on, the watcher is handed the names of the databases the d
   expect(JSON.parse(variable!.value!)).toEqual(databaseNamesOfDailyJob(docs));
 });
 
-test("with database-backups on and backup-request-hook off, the watcher pod renders with KORE_WATCH_REQUESTS off", async () => {
+test("with database-backups on and backup-request-hook absent, the watcher pod renders with KORE_WATCH_REQUESTS off", async () => {
   const base = await vpsRepository(true, copyFacts);
   const docs = documentsOf(renderChart(base));
   const variable = watcherPod(docs)[0]!.env!.find(
@@ -126,7 +126,7 @@ test("with database-backups on and backup-request-hook off, the watcher pod rend
 test("with database-backups on and no backupJob handed in, the watcher Deployment refuses, naming the field and the fix", async () => {
   const base = await vpsRepository(true);
   expect(() => renderChart(base)).toThrow(
-    /backupJob must be handed in by kore while database-backups is on/,
+    /backupJob must be handed in by kore while database-backups is on: declare backup\.target and the backed-up databases in the environment overlay, or turn database-backups off/,
   );
 });
 

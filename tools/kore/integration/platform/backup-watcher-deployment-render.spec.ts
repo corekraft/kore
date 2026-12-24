@@ -291,8 +291,11 @@ test("with backup-request-hook on and database-backups off, the render equals th
   expectBaseline([false, true], [false, false]));
 
 const overlays = ["local", "vps", "managed-example", "nonprod", "prod"];
-const digestsOfImagesWithoutHeartbeat = [
+const digestsOfImagesWithoutTheWatcher = [
   "sha256:f14a740bf3c4a4e461bd8fcbf73ecb7c6cd6318c55497a02d0522fbfe17fe448",
+  "sha256:8d3d4d49997fc11eb042c4b7a927d7aa28f12d4f4ee508f1c0129b5dc79bc4ed",
+  "sha256:59b009c6e05e48b05d85a044bc8fb7753b057a9cdaf91c2e1be2506aa4e9efcd",
+  "sha256:de7dc3e24a27785392c72a8e75391f3efc74600fc95a7efb448fcbe0581a1d20",
 ];
 
 async function approvedBackupImage(): Promise<string> {
@@ -307,20 +310,20 @@ async function approvedBackupImage(): Promise<string> {
 
 test("the approved kore-backup digest is still the v0.26.0 digest", async () => {
   expect(await approvedBackupImage()).toMatch(
-    new RegExp(`@${digestsOfImagesWithoutHeartbeat[0]}$`),
+    new RegExp(`@${digestsOfImagesWithoutTheWatcher[0]}$`),
   );
 });
 
-test("no overlay turns database-backups on while the approved kore-backup digest has no heartbeat, because the watcher pod renders with it alone", async () => {
+test("no overlay turns database-backups on while the approved kore-backup digest lacks the watcher's heartbeat, KORE_WATCH_REQUESTS switch and /metrics, because the watcher pod renders with it alone", async () => {
   const image = await approvedBackupImage();
-  const without = digestsOfImagesWithoutHeartbeat.some((d) =>
+  const without = digestsOfImagesWithoutTheWatcher.some((d) =>
     image.endsWith(`@${d}`),
   );
   for (const name of overlays) {
     const { features } = (await loadRepository(name)).environment;
     expect(
       without && features?.["database-backups"] === true,
-      `${name} turns database-backups on. Add a digest to this list only if its image has no heartbeat.`,
+      `${name} turns database-backups on while the approved kore-backup digest lacks the watcher. Approve a digest whose image has the heartbeat, reads KORE_WATCH_REQUESTS and serves /metrics, or turn database-backups off. Add a digest to this list only if its image lacks one of those three.`,
     ).toBe(false);
   }
 });
