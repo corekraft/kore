@@ -36,7 +36,7 @@ describe("readExpandStep reads the expand PR and the idea's comments through gh"
     vi.mocked(parseExpandPr).mockReturnValue({ mergedAt: EXPAND_MERGED });
     vi.mocked(parseIssueComments).mockReturnValue(COMMENTS);
     vi.mocked(expandStepCheck).mockReturnValue({ result: "pass" });
-    await readExpandStep(api, STEP);
+    await readExpandStep(api, STEP, api);
     expect(api).toHaveBeenNthCalledWith(1, PR_VIEW_ARGS);
     expect(api).toHaveBeenNthCalledWith(2, ISSUE_ARGS);
     expect(parseExpandPr).toHaveBeenCalledExactlyOnceWith("merged-json");
@@ -47,7 +47,7 @@ describe("readExpandStep reads the expand PR and the idea's comments through gh"
     const api = vi.fn<Api>().mockResolvedValueOnce("merged-json");
     vi.mocked(parseExpandPr).mockReturnValue({ mergedAt: EXPAND_MERGED });
     vi.mocked(expandStepCheck).mockReturnValue({ result: "missing" });
-    await readExpandStep(api, { ...STEP, idea: "slug-only" });
+    await readExpandStep(api, { ...STEP, idea: "slug-only" }, api);
     expect(api).toHaveBeenCalledExactlyOnceWith(PR_VIEW_ARGS);
     expect(parseIssueComments).not.toHaveBeenCalled();
     expect(expandStepCheck).toHaveBeenCalledExactlyOnceWith(
@@ -58,7 +58,7 @@ describe("readExpandStep reads the expand PR and the idea's comments through gh"
   it("is missing, naming the PR, when the expand PR's output cannot be read, and runs no check", async () => {
     const api = vi.fn<Api>().mockResolvedValueOnce("not json");
     vi.mocked(parseExpandPr).mockReturnValue(undefined);
-    await expect(readExpandStep(api, STEP)).resolves.toEqual({
+    await expect(readExpandStep(api, STEP, api)).resolves.toEqual({
       result: "missing",
       detail: "gh returned unreadable output for expand step #547",
     });
@@ -73,7 +73,7 @@ describe("readExpandStep reads the expand PR and the idea's comments through gh"
       .mockResolvedValueOnce("not json");
     vi.mocked(parseExpandPr).mockReturnValue({ mergedAt: EXPAND_MERGED });
     vi.mocked(parseIssueComments).mockReturnValue(undefined);
-    await expect(readExpandStep(api, STEP)).resolves.toEqual({
+    await expect(readExpandStep(api, STEP, api)).resolves.toEqual({
       result: "missing",
       detail: "gh returned unreadable comments for issue #502",
     });
@@ -86,7 +86,11 @@ describe("readExpandStep hands what it read to the check and returns the check's
     vi.mocked(parseExpandPr).mockReturnValue({ mergedAt: EXPAND_MERGED });
     vi.mocked(parseIssueComments).mockReturnValue(COMMENTS);
     vi.mocked(expandStepCheck).mockReturnValue({ result: "pass" });
-    await readExpandStep(vi.fn<Api>().mockResolvedValue("x"), STEP);
+    await readExpandStep(
+      vi.fn<Api>().mockResolvedValue("x"),
+      STEP,
+      vi.fn<Api>(),
+    );
     expect(expandStepCheck).toHaveBeenCalledExactlyOnceWith({
       pr: 584,
       expandPr: 547,
@@ -106,7 +110,7 @@ describe("readExpandStep hands what it read to the check and returns the check's
       detail: "expand step #547 is not merged",
     });
     await expect(
-      readExpandStep(vi.fn<Api>().mockResolvedValue("x"), STEP),
+      readExpandStep(vi.fn<Api>().mockResolvedValue("x"), STEP, vi.fn<Api>()),
     ).resolves.toEqual({
       result: "pending",
       detail: "expand step #547 is not merged",

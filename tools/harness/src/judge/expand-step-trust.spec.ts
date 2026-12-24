@@ -56,7 +56,7 @@ function apiWith(rest: string): Api {
 describe("readExpandStep reads the idea's comments with account types while trust is on", () => {
   it("reads the idea's comments from REST, with their account types", async () => {
     const api = apiWith(userRow("User"));
-    await readExpandStep(api, { ...FACTS, trust: { owner: OWNER } });
+    await readExpandStep(api, { ...FACTS, trust: { owner: OWNER } }, api);
     expect(api).toHaveBeenCalledWith(REST_ARGS);
     expect(api).not.toHaveBeenCalledWith(ISSUE_ARGS);
   });
@@ -64,14 +64,14 @@ describe("readExpandStep reads the idea's comments with account types while trus
   it("counts an expand proof from the owner's user account", async () => {
     const api = apiWith(userRow("User"));
     await expect(
-      readExpandStep(api, { ...FACTS, trust: { owner: OWNER } }),
+      readExpandStep(api, { ...FACTS, trust: { owner: OWNER } }, api),
     ).resolves.toEqual({ result: "pass" });
   });
 
   it("refuses an expand proof from a bot account named as the owner", async () => {
     const api = apiWith(userRow("Bot"));
     await expect(
-      readExpandStep(api, { ...FACTS, trust: { owner: OWNER } }),
+      readExpandStep(api, { ...FACTS, trust: { owner: OWNER } }, api),
     ).resolves.toMatchObject({
       result: "missing",
       detail: expect.stringContaining('no "Expand proof: #547" comment'),
@@ -81,7 +81,7 @@ describe("readExpandStep reads the idea's comments with account types while trus
   it("is missing, naming the issue, when the REST comments cannot be read", async () => {
     const api = apiWith("not json");
     await expect(
-      readExpandStep(api, { ...FACTS, trust: { owner: OWNER } }),
+      readExpandStep(api, { ...FACTS, trust: { owner: OWNER } }, api),
     ).resolves.toEqual({
       result: "missing",
       detail: "gh returned unreadable comments for issue #502",
@@ -93,7 +93,7 @@ describe("readExpandStep keeps the issue view read while trust is off", () => {
   it("reads the issue view and counts every comment, as before", async () => {
     const api = apiWith(userRow("Bot"));
     await expect(
-      readExpandStep(api, { ...FACTS, trust: undefined }),
+      readExpandStep(api, { ...FACTS, trust: undefined }, api),
     ).resolves.toEqual({ result: "pass" });
     expect(api).toHaveBeenCalledWith(ISSUE_ARGS);
     expect(api).not.toHaveBeenCalledWith(REST_ARGS);

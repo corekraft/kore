@@ -19,6 +19,7 @@ export interface ExpandRead extends Omit<ExpandFacts, "mergedAt" | "comments"> {
 
 async function commentsOf(
   api: Api,
+  rest: Api,
   read: ExpandRead,
   issue: string,
 ): Promise<ExpandComment[] | undefined> {
@@ -28,7 +29,7 @@ async function commentsOf(
     );
   }
   const rows = parsePrComments(
-    await api([
+    await rest([
       "api",
       `repos/${read.repo}/issues/${issue}/comments`,
       "--paginate",
@@ -47,6 +48,7 @@ async function commentsOf(
 export async function readExpandStep(
   api: Api,
   read: ExpandRead,
+  rest: Api,
 ): Promise<ExpandCheck> {
   const { pr, expandPr, idea, headCommittedAt, reviewers } = read;
   const merged = parseExpandPr(
@@ -61,7 +63,7 @@ export async function readExpandStep(
   const issue = ISSUE.exec(idea ?? "")?.[1];
   let comments: ExpandComment[] = [];
   if (issue !== undefined) {
-    const parsed = await commentsOf(api, read, issue);
+    const parsed = await commentsOf(api, rest, read, issue);
     if (parsed === undefined) {
       return {
         result: "missing",

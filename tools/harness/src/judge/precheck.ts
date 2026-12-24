@@ -118,6 +118,7 @@ const readExpandStep = async (read: {
     : gatherExpandStep({
         api: (ghArgs) =>
           gh(read.context, read.root, read.repo, ghArgs, read.pr),
+        rest: apiFor(read.context, read.root, read.repo, read.pr, false),
         pr: read.pr,
         repo: read.repo,
         view: read.view,

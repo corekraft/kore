@@ -20,11 +20,13 @@ const READ = {
 };
 
 describe("gatherExpandStep hands a contract's declared expand step to the reader", () => {
-  it("reads the declared expand PR and idea, with the head commit time and reviewers, through the caller's gh api", async () => {
+  it("reads the declared expand PR and idea, with the head commit time and reviewers, through the caller's gh api and its REST read", async () => {
     const api = vi.fn<Api>();
+    const rest = vi.fn<Api>();
     vi.mocked(readExpandStep).mockResolvedValue({ result: "pass" });
     await gatherExpandStep({
       api,
+      rest,
       pr: 584,
       view: { headCommittedAt: HEAD_COMMITTED },
       reviewers: [OWNER],
@@ -32,7 +34,7 @@ describe("gatherExpandStep hands a contract's declared expand step to the reader
       trust: undefined,
       declared: DECLARED,
     });
-    expect(readExpandStep).toHaveBeenCalledExactlyOnceWith(api, READ);
+    expect(readExpandStep).toHaveBeenCalledExactlyOnceWith(api, READ, rest);
   });
 
   it("returns the reader's check as it is, with its detail", async () => {
@@ -43,6 +45,7 @@ describe("gatherExpandStep hands a contract's declared expand step to the reader
     await expect(
       gatherExpandStep({
         api: vi.fn<Api>(),
+        rest: vi.fn<Api>(),
         pr: 584,
         view: { headCommittedAt: HEAD_COMMITTED },
         reviewers: [OWNER],
@@ -57,6 +60,7 @@ describe("gatherExpandStep hands a contract's declared expand step to the reader
     vi.mocked(readExpandStep).mockResolvedValue({ result: "missing" });
     await gatherExpandStep({
       api: vi.fn<Api>(),
+      rest: vi.fn<Api>(),
       pr: 584,
       view: { headCommittedAt: undefined },
       reviewers: [OWNER],
@@ -67,14 +71,17 @@ describe("gatherExpandStep hands a contract's declared expand step to the reader
     expect(readExpandStep).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       expect.objectContaining({ headCommittedAt: undefined }),
+      expect.anything(),
     );
   });
 
   it("reads gh only through the reader, never with its own call", async () => {
     const api = vi.fn<Api>();
+    const rest = vi.fn<Api>();
     vi.mocked(readExpandStep).mockResolvedValue({ result: "pass" });
     await gatherExpandStep({
       api,
+      rest,
       pr: 584,
       view: { headCommittedAt: HEAD_COMMITTED },
       reviewers: [OWNER],
