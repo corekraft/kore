@@ -463,20 +463,59 @@ class ReadWorkTest(WorkCase):
             return stored.getvalue()
 
         file, folder, link, hard = tarfile.REGTYPE, tarfile.DIRTYPE, tarfile.SYMTYPE, tarfile.LNKTYPE
+        no_plain_file = "is no plain file and no folder"
         cases = (
-            ("'l' is a link to an absolute path", members(("l", link, "/etc/passwd"))),
-            ("'l' would link to", members(("l", link, "../../x"))),
-            ("'p' is a special file", members(("p", tarfile.FIFOTYPE, ""))),
-            ("'top/none' not found", members(("h", hard, "top/none"))),
-            ("null", members(("a\0b", file, ""))),
+            ("'l' " + no_plain_file, members(("l", link, "/etc/passwd"))),
+            ("'l' " + no_plain_file, members(("kept", file, ""), ("l", link, "kept"))),
+            ("'h' " + no_plain_file, members(("kept", file, ""), ("h", hard, "top/kept"))),
+            ("'p' " + no_plain_file, members(("p", tarfile.FIFOTYPE, ""))),
+            ("is not a plain name", members(("a\0b", file, ""))),
+            ("is not a plain name", members(("caf\u00e9", file, ""))),
+            ("is not a plain name", members(("made\nup", file, ""))),
+            ("is not a plain name", members(("a//b", file, ""))),
+            ("is not a plain name", members(("a/./b", file, ""))),
+            ("is not a plain name", members(("a/../b", file, ""))),
+            ("is not a plain name", members((".git/made-up", file, ""))),
+            ("is not a plain name", members(("sub/.GIT/made-up", file, ""))),
+            ("is not a plain name", members((".git", folder, ""))),
             ("File name too long", members(("n" * 300, file, ""))),
             ("'a': Not a directory", members(("a", file, ""), ("a/b", file, ""))),
             ("'a': Is a directory", members(("a", folder, ""), ("a", file, ""))),
-            ("Too many levels", members(("s", link, "s"), ("s/f", file, ""))),
         )
         for cause, source in cases:
             with self.subTest(cause=cause):
                 self.assert_refused(work.BadSource, source, cause, "change it in the repository", "same source fails again")
+
+    def test_takes_no_source_over_the_limits_of_a_result(self):
+        mebibyte = 1024 * 1024
+        sources = (
+            ({"file%d" % index: "" for index in range(201)}, "more than 200 files"),
+            ({"made-up": "x" * (mebibyte + 1)}, "'made-up' is over the limit of 1 MiB"),
+            ({"file%d" % index: "x" * mebibyte for index in range(6)}, "over the limit of 5 MiB in total"),
+        )
+        for files, cause in sources:
+            with self.subTest(cause=cause):
+                self.assert_refused(work.BadSource, archive(files), cause, "same source fails again")
+
+    def test_takes_a_source_at_the_limits_of_a_result(self):
+        mebibyte = 1024 * 1024
+        files = {"file%d" % index: "x" * mebibyte for index in range(5)}
+        files.update({"empty%d" % index: "" for index in range(195)})
+        self.end()
+
+        self.assertEqual({"state": "working"}, self.work.start(8520, "next", archive(files)))
+
+    def test_takes_no_number_that_is_not_higher_than_each_one_before(self):
+        self.end()
+        for restarted in (False, True):
+            with self.subTest(restarted=restarted):
+                if restarted:
+                    self.restart()
+                with self.assertRaises(work.Busy) as refused:
+                    self.work.start(8000, "made-up", SOURCE)
+                self.assertIn("higher than 8519", str(refused.exception))
+        self.assertEqual(TICKET, self.read("ticket.md"))
+        self.assertEqual(1, len(self.claude.said))
 
     def test_asks_for_the_archive_again_only_when_it_is_broken(self):
         for broken in (b"not a tar", SOURCE[:40]):
