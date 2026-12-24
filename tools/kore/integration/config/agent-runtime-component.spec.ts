@@ -68,9 +68,11 @@ test.each(await environments())(
     expect(enabledComponents(repository).map(({ name }) => name)).not.toContain(
       release,
     );
-    expect(await rendered(repository, "kore-image-policy")).toEqual(
-      await rendered(absent, "kore-image-policy"),
+    const policies = await rendered(repository, "kore-image-policy");
+    expect(policies.map(({ metadata }) => metadata.name)).not.toContain(
+      "kore-app-agent-runtime",
     );
+    expect(policies).toEqual(await rendered(absent, "kore-image-policy"));
   },
 );
 
@@ -151,7 +153,7 @@ async function nonprodWithService(substrate: boolean) {
   };
 }
 
-test("platform up installs the service after agent substrate, whose setup it reads at install", async () => {
+test("platform up installs the service after agent substrate", async () => {
   const repository = await nonprodWithService(true);
   const order = enabledComponents(repository).map(({ name }) => name);
 
@@ -184,14 +186,6 @@ test("refuses the service where agent substrate is off", async () => {
   ).rejects.toThrow(
     "kore-agent-runtime: depends on kore-agent-substrate, which feature agent-substrate gates off",
   );
-});
-
-test("the chart says that only kore platform up installs it", async () => {
-  const chart = parse(
-    await repositoryFile("apps/agent-runtime/charts/workload/Chart.yaml"),
-  ) as { description?: string };
-
-  expect(chart.description).toContain("Install it with kore platform up only.");
 });
 
 test.each(["local", "vps", "managed-example", "prod"])(

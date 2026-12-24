@@ -1,8 +1,5 @@
 apiVersion: v2
 name: agent-runtime-workload
-description: >-
-  The service of agent-runtime. Install it with kore platform up only. At install it reads the setup of agent
-  substrate from the cluster, which helm template, an offline render and Argo CD cannot do.
 type: application
 version: 0.1.0
 appVersion: 0.1.0

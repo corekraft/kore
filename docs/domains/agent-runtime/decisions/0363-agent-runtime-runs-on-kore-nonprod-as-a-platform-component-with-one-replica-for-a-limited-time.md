@@ -34,8 +34,8 @@ adds them.
 
 - The platform component installs the chart of agent-runtime. Its flag is off.
 - The component has its own namespace, `agent-runtime--nonprod`.
-- The chart renders nothing while the image has no digest. The signature policy
-  of kore-nonprod refuses an agent-runtime image with no signature of the app
+- The render of the component fails while the image has no sha256 digest. The
+  signature policy of kore-nonprod refuses an agent-runtime image with no signature of the app
   image workflow.
 - The chart creates no namespace `agent-sandboxes` and grants no right on pods
   or Secrets. Its one network policy is for the pod of the service.
