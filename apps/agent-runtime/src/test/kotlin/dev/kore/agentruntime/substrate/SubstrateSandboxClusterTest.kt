@@ -176,12 +176,13 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `the installer runs only after the policy of the running actor is set and read back`() {
+    fun `the installer runs after the policy of the running actor is read back, and the start waits for it`() {
         cluster.create(spec("7"), "session-1", started)
 
         val before = ate.calls.takeWhile { it != install }
         assertTrue(before.containsAll(confined), before.toString())
         assertEquals(confined.last(), before.last())
+        assertEquals(install, ate.calls.last())
     }
 
     @Test
@@ -213,13 +214,6 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `a start returns only after the installer ran`() {
-        cluster.create(spec("7"), "session-1", started)
-
-        assertEquals(install, ate.calls.last())
-    }
-
-    @Test
     fun `the installer command takes no input from the caller of the start`() {
         val hostile = SandboxSpec("7", "a; id", "\$(id)", "`id`", "| id", SandboxSize("standard", 4, 4), "&& id")
 
@@ -229,67 +223,22 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `a start whose installer refuses or cannot download fails with its reason, and the actor is deleted`() {
-        val reasons = listOf(
-            "The download from https://downloads.claude.ai/claude-code-releases/2.1.357/linux-x64/claude is not the " +
-                "pinned one: its sha256 is ${"a".repeat(64)} and git holds ${"b".repeat(64)}. Nothing is installed. " +
-                "Do not start this agent sandbox; ask the owner of agent-runtime.",
-            "The download host answered 503. Nothing is installed. Start a new agent sandbox later.",
-        )
-        for (reason in reasons) {
-            installed = CommandResult("", "$reason\n", 1)
+    fun `a start whose install gets no answer says if to send it again, for its own actor and for a kept one`() {
+        for ((kept, again) in listOf(false to true, true to true, false to false)) {
+            ate.actors.clear()
+            if (kept) ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+            val channel = ActorChannel { _, _ -> throw SubstrateFailed("No answer.", again, mayHaveRun = true) }
+            val settings = AgentRuntimeSettings.Substrate(atespace = "trial-space")
+            val lost = SubstrateSandboxCluster(ate, settings, records, channel)
 
-            val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+            val failed = assertThrows(SubstrateFailed::class.java) { lost.create(spec("7"), "s-1", started) }
 
             val message = failed.message.orEmpty()
-            assertTrue("Claude Code is not installed in the actor sandbox-7" in message, message)
-            assertTrue(reason in message, message)
-            assertTrue(ate.actors.isEmpty(), message)
-            assertNull(cluster.find("7"))
-            ate.policies.clear()
+            assertTrue("No answer." in message && "sandbox-7" !in message, message)
+            assertEquals(again, "Send the start again." in message, message)
+            assertTrue(failed.retry == again && !failed.mayHaveRun, message)
+            assertEquals(kept, "sandbox-7" in ate.actors)
         }
-    }
-
-    @Test
-    fun `an installer refusal that a new start cannot change says not to send the start again`() {
-        for ((exit, again) in listOf(1 to true, 2 to false, 3 to false, 127 to false)) {
-            installed = CommandResult("", "the reason\n", exit)
-
-            val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
-
-            assertEquals(again, failed.retry, "exit $exit")
-        }
-    }
-
-    private fun startPastTheInstallLimit(): SubstrateFailed {
-        val channel = ActorChannel { _, _ ->
-            throw SubstrateFailed("Raise agent-runtime.substrate.install-timeout-seconds.", mayHaveRun = true)
-        }
-        val settings = AgentRuntimeSettings.Substrate(atespace = "trial-space")
-        val limited = SubstrateSandboxCluster(ate, settings, records, channel)
-        return assertThrows(SubstrateFailed::class.java) { limited.create(spec("7"), "session-1", started) }
-    }
-
-    @Test
-    fun `a start whose install passes its time limit deletes the actor and says to send the start again`() {
-        val failed = startPastTheInstallLimit()
-
-        val message = failed.message.orEmpty()
-        assertTrue("install-timeout-seconds" in message, message)
-        assertTrue("send the start again" in message, message)
-        assertTrue(failed.retry)
-        assertFalse(failed.mayHaveRun)
-        assertTrue(ate.actors.isEmpty())
-    }
-
-    @Test
-    fun `an install past its limit on an actor the start did not make keeps it, and says it may have run`() {
-        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
-
-        val failed = startPastTheInstallLimit()
-
-        assertTrue(failed.mayHaveRun)
-        assertTrue("sandbox-7" in ate.actors)
     }
 
     @Test
@@ -305,34 +254,40 @@ class SubstrateSandboxClusterTest {
         assertEquals(install, ate.calls.last())
     }
 
+    private data class Ending(val exit: Int, val printed: String, val again: Boolean, val wanted: String)
+
     @Test
-    fun `a missing installer or python points at the image of the actor template, with the line that was said`() {
-        for ((exit, printed) in listOf(2 to "python3: cannot open the file\n", 127 to "")) {
+    fun `each way the installer can end names no actor, says what to do and if a new start can help`() {
+        val image = "Check that the image of the actor template shell-template holds"
+        val signal = "Try again. If a signal ends it again, check that an agent sandbox of the actor template " +
+            "shell-template has enough free memory."
+        val pinned = "The download is not the pinned one. Do not start this agent sandbox; ask the owner."
+        val later = "The download host answered 503. Nothing is installed. Start a new agent sandbox later."
+        val endings = listOf(
+            Ending(1, later, true, later),
+            Ending(3, pinned, false, pinned),
+            Ending(3, "", false, "gave no reason. Ask the owner of agent-runtime."),
+            Ending(2, "python3: cannot open the file", false, image),
+            Ending(126, "", false, image),
+            Ending(127, "", false, image),
+            Ending(137, "", true, "(exit code 137). $signal"),
+            Ending(-9, "", true, "(exit code -9). $signal"),
+            Ending(1, "Traceback (most recent call last):\nKeyError: 'pin'", true, "KeyError: 'pin'. Try again."),
+            Ending(5, "", true, "exit code 5. It said: nothing."),
+            Ending(1, "lost\n[relay: the output is cut at 1 bytes. Write it to a file.]", true, "start fails. lost"),
+        )
+        for ((exit, printed, again, wanted) in endings) {
             installed = CommandResult("", printed, exit)
 
             val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
 
             val message = failed.message.orEmpty()
-            assertTrue(printed.trim() in message, message)
-            assertTrue("Check that the image of the actor template shell-template holds" in message, message)
-            assertTrue(ate.actors.isEmpty())
+            assertTrue(wanted in message && "sandbox-7" !in message && "[relay" !in message, message)
+            assertEquals(again, failed.retry, message)
+            assertTrue(ate.actors.isEmpty(), message)
+            assertNull(cluster.find("7"))
+            ate.policies.clear()
         }
-    }
-
-    @Test
-    fun `a signal says to try again and when to check the memory, and a crash is named`() {
-        fun failure(exit: Int, printed: String = ""): String {
-            installed = CommandResult("", printed, exit)
-            return assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }.message!!
-        }
-        for (exit in listOf(137, -9)) {
-            val message = failure(exit)
-            val sentence = "A signal ended the installer (exit code $exit). Try again. If a signal ends it again, " +
-                "check that an agent sandbox of the actor template shell-template has enough free memory."
-            assertTrue(message.endsWith(sentence), message)
-        }
-        val crash = failure(1, "Traceback (most recent call last):\nKeyError: 'version'\n")
-        assertTrue("exit code 1" in crash && "KeyError: 'version'" in crash && "owner of agent-runtime" in crash, crash)
     }
 
     @Test
@@ -659,6 +614,8 @@ class SubstrateSandboxClusterTest {
         )
         assertEquals("session-1", cluster.find("7")?.holder)
         assertTrue(ate.calls.none { it.startsWith("delete") })
+        assertThrows(SandboxActionUnavailable::class.java) { routeless.create(spec("8"), "session-1", started) }
+        assertTrue("sandbox-8" !in ate.actors)
     }
 
     companion object {

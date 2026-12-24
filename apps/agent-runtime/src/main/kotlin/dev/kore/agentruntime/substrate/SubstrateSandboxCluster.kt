@@ -50,11 +50,12 @@ private const val INSTALL_DETAIL_LIMIT = 600
 private const val INSTALLER_REFUSES_FOR_NOW = 1
 private const val NO_INSTALLER_FILE = 2
 private const val INSTALLER_REFUSES_FOR_GOOD = 3
+private const val NOT_RUNNABLE = 126
 private const val NO_PYTHON = 127
-private val LASTING_INSTALL_EXITS = listOf(NO_INSTALLER_FILE, INSTALLER_REFUSES_FOR_GOOD, NO_PYTHON)
-private val IMAGE_EXITS = listOf(NO_INSTALLER_FILE, NO_PYTHON)
-private val REFUSAL_EXITS = listOf(INSTALLER_REFUSES_FOR_NOW, INSTALLER_REFUSES_FOR_GOOD)
+private val IMAGE_EXITS = listOf(NO_INSTALLER_FILE, NOT_RUNNABLE, NO_PYTHON)
+private val LASTING_INSTALL_EXITS = IMAGE_EXITS + INSTALLER_REFUSES_FOR_GOOD
 private val SIGNAL_EXITS = 129..192
+private const val NOT_INSTALLED = "Claude Code is not installed in the new agent sandbox, so the start fails."
 private const val NO_ROUTE =
     "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime"
 private const val NOT_FOUND = "code = NotFound"
@@ -138,13 +139,12 @@ class SubstrateSandboxCluster(
         val done = try {
             channel.install(actorOf(id), INSTALL)
         } catch (lost: SubstrateFailed) {
-            if (kept) throw lost
-            val again = "${lost.message} The service deletes the actor, so send the start again."
-            throw SubstrateFailed(again).apply { addSuppressed(lost) }
+            val again = if (lost.retry) " Send the start again." else ""
+            throw SubstrateFailed("$NOT_INSTALLED ${lost.message}$again", lost.retry).apply { addSuppressed(lost) }
         }
         if (done.exitCode == 0) return
-        val last = done.stderr.ifBlank { done.stdout }.lines().lastOrNull { it.isNotBlank() }
-        val said = last?.take(INSTALL_DETAIL_LIMIT)
+        val printed = done.stderr.ifBlank { done.stdout }.lines()
+        val said = printed.lastOrNull { it.isNotBlank() && !it.startsWith("[relay:") }?.take(INSTALL_DETAIL_LIMIT)
         val reason = when {
             done.exitCode < 0 || done.exitCode in SIGNAL_EXITS ->
                 "A signal ended the installer (exit code ${done.exitCode}). Try again. If a signal ends it again, " +
@@ -152,16 +152,15 @@ class SubstrateSandboxCluster(
             done.exitCode in IMAGE_EXITS ->
                 "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
                     "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
-            said != null && done.exitCode in REFUSAL_EXITS && "Traceback (" !in done.stderr -> said
+            done.exitCode == INSTALLER_REFUSES_FOR_GOOD ->
+                said ?: "The installer gave no reason. Ask the owner of agent-runtime."
+            said != null && done.exitCode == INSTALLER_REFUSES_FOR_NOW && "Traceback (" !in done.stderr -> said
             else ->
                 "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. Try again. If " +
                     "the same exit code comes back, check the installer in the image of the actor template " +
                     "${settings.template}, or ask the owner of agent-runtime."
         }
-        throw SubstrateFailed(
-            "Claude Code is not installed in the actor ${actorOf(id)}, so the start fails. $reason",
-            retry = done.exitCode !in LASTING_INSTALL_EXITS,
-        )
+        throw SubstrateFailed("$NOT_INSTALLED $reason", retry = done.exitCode !in LASTING_INSTALL_EXITS)
     }
 
     private fun confine(name: String, kept: Boolean = true) {

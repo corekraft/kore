@@ -177,6 +177,29 @@ class RouterChannelTest {
 
         val message = failed.message.orEmpty()
         assertTrue("raise agent-runtime.substrate.install-timeout-seconds" in message, message)
+        assertTrue("sandbox-7" !in message && failed.retry && !failed.mayHaveRun, message)
+    }
+
+    private fun lostInstall(channel: RouterChannel, again: Boolean) {
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.install("sandbox-7", "install") }
+        val message = failed.message.orEmpty().take(2000)
+        assertTrue("sandbox-7" !in message && "kubectl" !in message && "of the command" !in message, message)
+        assertTrue(failed.retry == again && !failed.mayHaveRun, message)
+    }
+
+    @Test
+    fun `a failed install names no actor and no command of a caller, and says if a new start can help`() {
+        lostInstall(channel(answer("503 Service Unavailable", "no actor sandbox-7 yet")), again = true)
+        lostInstall(channel(answer("403 Forbidden", "denied")), again = false)
+        lostInstall(channel(answer("200 OK", "{}")), again = false)
+        lostInstall(channel(answer("200 OK", "", "transfer-encoding: chunked\r\n")), again = false)
+        lostInstall(channel(answer("200 OK", "a".repeat(8 * 1024 * 1024 + 1))), again = false)
+        lostInstall(channel(answer("200 OK", "not json")), again = true)
+        lostInstall(channel(""), again = true)
+        lostInstall(RouterChannel({ throw IOException("refused") }, "router.invalid", slowInstall), again = true)
+        Thread.currentThread().interrupt()
+        lostInstall(channel(""), again = true)
+        assertTrue(Thread.interrupted())
     }
 
     @Test
