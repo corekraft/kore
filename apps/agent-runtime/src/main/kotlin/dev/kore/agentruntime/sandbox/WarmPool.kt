@@ -20,7 +20,7 @@ class WarmPool(
         if (!startsOn()) return emptyList()
         val quota = settings.quotaOf(suborg)
         val own = cluster.list(suborg).filter { it.spec.suborg == suborg }
-        val counted = own.count { it.state != SandboxState.GONE }
+        val counted = own.count { it.state != SandboxState.GONE } + cluster.unreadable().size
         val warm = own.count { it.state == SandboxState.WARM }
         val missing = minOf(settings.warmPool - warm, quota - counted)
         return (0 until maxOf(missing, 0)).mapNotNull { startWarm(suborg) }
