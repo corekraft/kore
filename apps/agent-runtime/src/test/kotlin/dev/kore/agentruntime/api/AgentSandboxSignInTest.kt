@@ -17,12 +17,14 @@ import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import java.nio.file.Path
 import java.time.Instant
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -72,6 +74,13 @@ class AgentSandboxSignInTest {
             mvc.perform(get("/api/v1/agent-sandboxes").param("suborg", "factory"))
                 .andExpect(jsonPath("$.archiveNote").value(note))
         }
+
+    @Test
+    fun `with nothing unsaved, the list answer has no field for a history note`() = withApi(cluster = cluster()) {
+        mvc.perform(get("/api/v1/agent-sandboxes").param("suborg", "factory"))
+            .andExpect(status().isOk)
+            .andExpect(content().string(not(containsString("historyNote"))))
+    }
 
     private fun repeatIsRefused(first: Boolean, second: Boolean) = withApi(cluster = cluster()) {
         start(startBody().dropLast(1) + ""","signIn":$first}""", "key-a").andExpect(status().isCreated)
