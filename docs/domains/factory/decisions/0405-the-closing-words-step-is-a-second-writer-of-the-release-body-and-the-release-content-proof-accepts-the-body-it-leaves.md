@@ -23,10 +23,12 @@ Rule 18 of the release content proof compared the body with the header, the chan
 2. **Between the two writes, the body holds the closing words.** The window is the time between the action's write and the step's write, inside one run of the job. The judge cannot merge in that window, because rule 18 refuses a body with a closing word. A merge made by hand in that window can still close tickets. The job's concurrency group runs one release-please run at a time, so no second run writes in between.
 3. **One function makes the rewrite, and loading it acts on nothing.** It is `withoutClosingWords` in `tools/harness/src/judge/release-closing-words.ts`, a library with no action at import. The mise task `release-closing-words` runs `tools/harness/src/judge/release-closing-words-main.ts`, the only file that reads the release pull requests and edits them. Nothing imports that file. The proof imports the library. A harness bundle that loads the proof runs no step and reads no release body.
 4. **The proof expects the rewritten section.** Rule 18 accepts a body equal to the header, the changelog section with each closing word before a ticket replaced by `refs`, and the footer. It refuses a body that keeps a closing word, and it refuses any other edit. The changelog keeps the closing words, because the commits carry them. The notes rule reads the section as the changelog holds it.
-5. **Both parts land together.** The step and the proof change must be on main in the same merge. A harness bundle built before this change expects the section as it is, and it refuses every edited release body.
+5. **A failed step holds up no release.** The dispatch job runs when the release-please job created a release, even if that job failed at the closing-words step, and the release-please job stays red.
+6. **Both parts land together.** The step and the proof change must be on main in the same merge. A harness bundle built before this change expects the section as it is, and it refuses every edited release body.
 
 ## Consequences
 
 - The GitHub release notes of a release say `refs` where release-please wrote `closes`. The ticket links stay.
 - A harness bundle from before this change refuses an edited release body. The bundle is a build output, so the fix is to rebuild it from main after the merge.
 - The window in decision 2 is as long as the release-please job takes after its action. A manual merge in that window can still close tickets. Nothing in the repository stops it.
+- Before a merge by hand, a person reads the body of that moment and sees no closing word.

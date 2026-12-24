@@ -31,7 +31,10 @@ test("the closing-words step reads the job token and no other secret", async () 
   const steps = await releasePleaseSteps();
   const step = steps.find((s) => s.includes("release-closing-words")) ?? "";
   assert.ok(step.includes("GH_TOKEN: ${{ github.token }}"), "the job token");
-  assert.ok(step.includes('MISE_TASK_RUN_AUTO_INSTALL: "false"'), "no tool install");
+  assert.ok(
+    step.includes('MISE_TASK_RUN_AUTO_INSTALL: "false"'),
+    "no tool install",
+  );
   assert.ok(!step.includes("secrets."), "no other secret");
 });
 
@@ -50,6 +53,42 @@ test("mise installs node before the task runs, and the task runs the closing-wor
       'run = "node tools/harness/src/judge/release-closing-words-main.ts"',
     ),
   );
+});
+
+async function dispatchJob(): Promise<string> {
+  const workflow = await readRepoFile(".github/workflows/release.yaml");
+  return workflow.split("\n  dispatch:\n")[1]?.split("\n  guard:\n")[0] ?? "";
+}
+
+test("the dispatch job runs after a failed release-please job, when that job created a release", async () => {
+  const dispatch = await dispatchJob();
+  assert.ok(
+    dispatch.includes(
+      "\n    if: ${{ !cancelled() && needs.release-please.outputs.release_created == 'true' }}\n",
+    ),
+    "a failed closing-words step does not hold up the new tag",
+  );
+});
+
+test("the release-please job keeps the outputs of its release step, which runs before the closing-words step", async () => {
+  const workflow = await readRepoFile(".github/workflows/release.yaml");
+  assert.ok(
+    workflow.includes(
+      "    outputs:\n      release_created: ${{ steps.release.outputs.release_created }}\n      tag_name: ${{ steps.release.outputs.tag_name }}\n",
+    ),
+  );
+});
+
+test("the closing-words step does not continue on error, so the release-please job stays red when it fails", async () => {
+  const steps = await releasePleaseSteps();
+  const step = steps.find((s) => s.includes("release-closing-words")) ?? "";
+  assert.ok(!step.includes("continue-on-error"));
+});
+
+test("no job needs the dispatch job, so its result reaches no other job", async () => {
+  const workflow = await readRepoFile(".github/workflows/release.yaml");
+  assert.ok(!/\bneeds:[^\n]*\bdispatch\b/.test(workflow));
+  assert.ok(!/^\s+- dispatch\s*$/m.test(workflow));
 });
 
 test("the release-please job keeps its three permissions, so the step adds no right", async () => {
