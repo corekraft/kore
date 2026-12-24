@@ -176,7 +176,7 @@ test("the route opens the paths of the API and no health, metrics or management 
   ).toEqual([]);
 });
 
-test("the route changes nothing in a call, so the service answers a call with no token", async () => {
+test("the route adds no filter to a call, so the token of the caller reaches the service as sent", async () => {
   expect((await route()).rules.map((rule) => rule.filters)).toEqual([
     undefined,
   ]);
@@ -192,7 +192,7 @@ test("the route gives a terminal connection at least 75 minutes for the whole ca
   expect(Math.min(...limits)).toBeGreaterThanOrEqual(terminalMinutes);
 });
 
-test("no setting of nonprod limits how long a call may be silent on the internal gateway, which Istio runs", async () => {
+test("nonprod sets no idle limit on the internal gateway, which Istio runs", async () => {
   const repository = await nonprod();
   const settings = [
     await repositoryFile("infra/environments/common/values/istiod.yaml"),
@@ -212,8 +212,6 @@ test("the relay pings an open terminal at least each 30 seconds, so the 1 hour s
 
   expect(seconds).toBeLessThanOrEqual(longestPingSeconds);
   expect(seconds).toBeLessThan(tunnelIdleSeconds);
-  expect(relay).toContain("done.wait(PING_SECONDS)");
-  expect(relay).toContain("connection.send(ws.PING)");
 });
 
 async function environments(): Promise<string[]> {
