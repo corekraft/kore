@@ -33,7 +33,8 @@ def digest(path):
 
 def download(url):
     try:
-        with urllib.request.urlopen(url, timeout=ANSWER_SECONDS) as answer:
+        direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with direct.open(url, timeout=ANSWER_SECONDS) as answer:
             while chunk := answer.read(CHUNK):
                 yield chunk
             if answer.length:
