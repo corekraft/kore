@@ -17,7 +17,8 @@ import {
 
 const flag = "agent-runtime-service";
 const release = "kore-agent-runtime";
-const callerNamespace = /"kubernetes\.io\/metadata\.name":"agent-runtime(--[a-z]+)?"/g;
+const callerNamespace =
+  /"kubernetes\.io\/metadata\.name":"agent-runtime(--[a-z]+)?"/g;
 
 async function repositoryFile(path: string): Promise<string> {
   return readFile(join(await findRoot(), path), "utf8");
@@ -170,7 +171,14 @@ test("agent substrate takes calls from the namespace that the service installs i
   const repository = await nonprodWithService(true);
   const { namespace } = component(repository, release);
 
-  const callers = (await rendered(repository, "kore-agent-substrate"))
+  const sandboxImage = `sandbox.image=ghcr.io/corekraft/agent-runtime/agent-sandbox@${digest}`;
+  const substrate = await rendered(
+    repository,
+    "kore-agent-substrate",
+    "--set",
+    sandboxImage,
+  );
+  const callers = substrate
     .filter(({ kind }) => kind === "NetworkPolicy")
     .flatMap((policy) => JSON.stringify(policy.spec).match(callerNamespace))
     .filter((match) => match !== null);
