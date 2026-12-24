@@ -158,6 +158,7 @@ describe("formRefusal: the heavy run is the program of its own command", () => {
   const launch = ["harness", "harness", "heavy-run", "--", "rm", "x"];
   const PROGRAM =
     "Start the heavy run itself, without another program in front. " +
+    "The one form is `<the heavy run command in full> -- <command>`, with redirects only after the command. " +
     "Put a text that only names this command in quotes.";
 
   it.each([

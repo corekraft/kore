@@ -111,6 +111,7 @@ const FIND_RUNS_OR_WRITES = new Set([...FIND_RUNS_OR_DELETES, ...FIND_WRITES]);
 
 const PROGRAM_IN_FRONT =
   "Start the heavy run itself, without another program in front. " +
+  "The one form is `<the heavy run command in full> -- <command>`, with redirects only after the command. " +
   "Put a text that only names this command in quotes.";
 
 const instead = (program: string): string =>
