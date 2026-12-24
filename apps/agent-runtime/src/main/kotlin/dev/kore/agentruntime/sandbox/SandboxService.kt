@@ -345,7 +345,7 @@ class SandboxService(
     private fun timeNotStored(id: String, failed: RuntimeException) {
         log.warn(
             "Work in the agent sandbox {}: its time of use is not stored. Its idle end counts from " +
-                "earlier work: {}",
+                "earlier work. To move that end, correct that cause, then use the agent sandbox again. Cause: {}",
             id,
             withoutOutput(failed),
         )

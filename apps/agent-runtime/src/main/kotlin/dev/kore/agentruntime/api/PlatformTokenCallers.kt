@@ -62,8 +62,14 @@ class PlatformTokenCallers(
         return true
     }
 
-    override fun isFromPersonClient(request: HttpServletRequest): Boolean =
-        person.clientId.isNotBlank() && bearer(request)?.let(::validOrNull)?.isOfThePersonClient() == true
+    override fun isFromPersonClient(request: HttpServletRequest): Boolean {
+        val token = bearer(request)?.takeIf { person.clientId.isNotBlank() } ?: return false
+        return try {
+            decoder.decode(token).isOfThePersonClient()
+        } catch (refused: BadJwtException) {
+            false
+        }
+    }
 
     private fun <T : Throwable> refused(request: HttpServletRequest, cause: String, refusal: T): T {
         request.nameRefusal(cause)

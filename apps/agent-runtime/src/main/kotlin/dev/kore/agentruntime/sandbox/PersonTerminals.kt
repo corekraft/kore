@@ -101,7 +101,15 @@ class PersonTerminals(
     ) {
         if (!open.remove(sandboxId, place)) return
         runCatching { audit.record("close", sandboxId) }
-            .onFailure { log.warn("The audit line of the closed terminal of {} is not written.", sandboxId, it) }
+            .onFailure {
+                log.warn(
+                    "The audit line of the closed terminal of {} is not written. " +
+                        "Check the log setup of agent-runtime: set the logger {} to INFO.",
+                    sandboxId,
+                    AUDIT_LOGGER,
+                    it,
+                )
+            }
     }
 
     private class Place(val since: Instant) {

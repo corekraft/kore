@@ -22,7 +22,16 @@ class PersonRefusalAudit(private val callers: CallerResolver) : OncePerRequestFi
         response: HttpServletResponse,
         filterChain: FilterChain,
     ) {
-        val person = runCatching { callers.isFromPersonClient(request) }.getOrDefault(false)
+        val person = runCatching { callers.isFromPersonClient(request) }
+            .onFailure {
+                log.warn(
+                    "The check of who calls failed: {}. The call goes on, and a refusal of it has no audit line. " +
+                        "Check that the service reaches agent-runtime.caller-tokens.jwk-set-uri. If it does, " +
+                        "report this error type to the owner of agent-runtime.",
+                    it.javaClass.simpleName,
+                )
+            }
+            .getOrDefault(false)
         runCatching { filterChain.doFilter(request, response) }
             .onFailure { if (person) record(request, HttpServletResponse.SC_INTERNAL_SERVER_ERROR) }
             .getOrThrow()
@@ -38,7 +47,7 @@ class PersonRefusalAudit(private val callers: CallerResolver) : OncePerRequestFi
             .onFailure {
                 log.warn(
                     "The audit line of a refused call of the person is not written: {}. " +
-                        "Check the log setup of agent-runtime.",
+                        "Check the log setup of agent-runtime: set the logger dev.kore.agentruntime.audit to INFO.",
                     it.javaClass.simpleName,
                 )
             }
