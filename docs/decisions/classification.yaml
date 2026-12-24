@@ -1547,4 +1547,9 @@
       "home": "catalog-engine",
       "why": "The portability check skips YAML comments only in upstream copies of platform charts, and a projected token audience is lower-case words joined by hyphens.",
     },
+  "0409":
+    {
+      "home": "agent-runtime",
+      "why": "Makes the list of refused files of a result stricter, which the agent runtime service checks.",
+    },
 }
