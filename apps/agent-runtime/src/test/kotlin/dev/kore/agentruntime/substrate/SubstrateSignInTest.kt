@@ -30,7 +30,7 @@ class SubstrateSignInTest {
 
     private fun cluster() = SubstrateSandboxCluster(
         ate,
-        AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+        AgentRuntimeSettings.Substrate(atespace = "trial-space", template = "sandbox-template"),
         SandboxRecordFiles(directory),
     ) { _, _ -> CommandResult("", "", 0) }
 

@@ -186,6 +186,8 @@ class AgentSandboxStartTest {
     @Test
     fun `with Substrate off, a start for a caller that has the flag answers STARTS_OFF and creates no pod`() {
         val kubernetes = RecordingKubernetesApi()
+        val pods = "/api/v1/namespaces/agent-sandboxes/pods?labelSelector=kore.dev%2Fsuborg%3Dfactory"
+        kubernetes.answers["GET $pods"] = mapOf("items" to emptyList<Any>())
 
         withApi(cluster = KubernetesSandboxCluster(kubernetes, settings(false))) {
             start().refuses(

@@ -65,7 +65,7 @@ class OpenApiFileTest {
         val description = start().path("responses").path("404").path("description").asString()
 
         assertTrue("STARTS_OFF" in description)
-        assertTrue("agent-runtime.substrate was off when the service started" in description, description)
+        assertTrue("the service started with starts off" in description, description)
     }
 
     @Test
