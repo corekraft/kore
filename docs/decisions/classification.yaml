@@ -1507,6 +1507,11 @@
       "home": "identity",
       "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
     },
+  "0397":
+    {
+      "home": "data-protection",
+      "why": "Records the backup write key that the database backup job and the snapshot job use, a key that the secrets store does not yet serve.",
+    },
   "0403":
     {
       "home": "agent-runtime",

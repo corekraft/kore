@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The off-host backup target is three Cloudflare R2 buckets, kore-backups for the database backups, kore-stage-ledger for the stage-ledger copy and kore-flagger-backups for the Flagger backups, made by a person-applied OpenTofu stack with no backend; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
+summary: The off-host backup target is Cloudflare R2 buckets from a person-applied OpenTofu stack with no backend: kore-backups for the prod database backups, including the prod Flagger backups, kore-stage-ledger for the stage-ledger copy, and kore-flagger-backups, which the OpenTofu code still declares until a later change removes it; a required later change adds kore-backups-nonprod for the nonprod database backups, locked for 2 days and expired at 3, and the stack does not declare it yet; prod objects are locked for 13 days and expired at 14; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
 date: 2026-12-08
 last-verified: 2026-12-08
 ---
@@ -144,3 +144,23 @@ path and an own bucket always go together.
   applies the Secret of the entry from stdin.
 
 No environment declares an entry yet, and `database-backups` is off.
+
+## Refinement, 2026-12-24: Flagger has no own backup bucket
+
+On 2026-12-24 the owner answered that Flagger backups go into `kore-backups`, at the usual path. Flagger gets no own bucket, no own path and no own key. This replaces the Flagger part of the refinement of 2026-12-23. That part named the bucket `kore-flagger-backups`, its own key and the service path of the Flagger database.
+
+The reason is that an own key is one more key outside the secrets store, and an own path needs code. The usual path needs neither.
+
+A later change takes the bucket `kore-flagger-backups` out of the OpenTofu code. This refinement does not make that change.
+
+## Refinement, 2026-12-24: kore-nonprod has its own bucket
+
+On 2026-12-24 the owner answered that kore-nonprod gets its own bucket, `kore-backups-nonprod`. The reason is that an own bucket stops a nonprod key from reaching a prod copy. The owner chose 3 days on 2026-12-24. The owner gave no reason for the number. Once it is on main, the bucket will keep the newest 3 daily copies, with a 2-day lock and a 3-day expiry. Prod stays on `kore-backups`, with 14 daily copies, a 13-day lock and a 14-day expiry.
+
+The cost is this. After 3 days without a backup, no copy of a kore-nonprod database stays. The alarm will be in [An alarm speaks when a database backup is missing, within 1.5 days on kore-nonprod](https://github.com/corekraft/kore/issues/8983).
+
+Record [`Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller`](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) keeps the newest 14 daily backups. That count is per database and per snapshot. For nonprod, this record keeps the newest 3, in a bucket of its own. Nonprod Flagger backups will go into `kore-backups-nonprod` at the usual path, once that bucket is on main.
+
+Each key covers only its own bucket. The key of kore-prod will cover `kore-backups`. The key of kore-nonprod will cover `kore-backups-nonprod` once a required later change is on main. Once that bucket is on main, a nonprod key can delete or overwrite a nonprod object after 2 days.
+
+The decision names four buckets. A required later change adds `kore-backups-nonprod`, with a 2-day lock and a 3-day expiry. Until that change is on main, the OpenTofu code does not declare it, and the nonprod environment file names `kore-backups`.
