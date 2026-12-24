@@ -16,6 +16,7 @@ const DOC_HINT =
   ' as docs/operations/hc-pin.md describes, then confirm with "hc --version"';
 
 const CANNOT_START = 127;
+const TIMED_OUT = 124;
 
 let check: Promise<TerminalError | undefined> | undefined;
 
@@ -28,6 +29,14 @@ export function checkHcVersion(
 
 async function compare(runner: Runner): Promise<TerminalError | undefined> {
   const result = await runner.run("hc", ["--version"]);
+  if (result.code === TIMED_OUT) {
+    check = undefined;
+    return terminalError(
+      "timeout",
+      "hc --version did not answer in time",
+      'run "hc --version" to see why it does not return, then run the command again',
+    );
+  }
   if (result.code === CANNOT_START) {
     return terminalError(
       "unavailable",

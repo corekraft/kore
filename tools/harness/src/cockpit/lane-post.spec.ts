@@ -18,6 +18,7 @@ const MAIN_READ = [
     "-H",
     "Accept: application/vnd.github.raw+json",
   ],
+  { timeoutMs: 60_000 },
 ];
 const flags = (value: unknown) =>
   JSON.stringify({ flags: { "undercurrent.cockpit-lane-publish": value } });
@@ -29,6 +30,7 @@ interface Fake {
   flagFile?: string | null;
   main?: string;
   mainError?: string;
+  mainSilent?: boolean;
   lastActivityAt?: string;
   staleMs?: number;
 }
@@ -51,9 +53,14 @@ function posting(fake: Fake = {}) {
   if (flagFile !== null) {
     files.set(FLAGS, flagFile);
   }
-  const run = vi.fn(async (_command: string, args: readonly string[]) =>
-    args[0] === "api" ? answer(main, fake.mainError) : answer("", fake.gh),
-  );
+  const run = vi.fn(async (_command: string, args: readonly string[]) => {
+    if (args[0] !== "api") {
+      return answer("", fake.gh);
+    }
+    return fake.mainSilent === true
+      ? { code: 124, stdout: "", stderr: "timed out" }
+      : answer(main, fake.mainError);
+  });
   const sleep = vi.fn(async () => undefined);
   const input = {
     fs: {
@@ -260,5 +267,19 @@ describe("the flag on main", () => {
       ],
     });
     expect(lane.dispatches()).toEqual([]);
+  });
+});
+
+describe("a read of the flag on main that does not answer", () => {
+  it("is named with its fix, and nothing is dispatched", async () => {
+    const lane = posting({ mainSilent: true });
+
+    expect(await lane.publish()).toEqual({
+      ok: false,
+      stderr: [
+        `Nothing is dispatched: gh did not answer in 60 seconds, so ${FLAG_PATH} on main is not read. Run \`gh auth status\`, then run the command again.\n`,
+      ],
+    });
+    expect(lane.run.mock.calls).toHaveLength(1);
   });
 });

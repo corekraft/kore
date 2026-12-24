@@ -5,6 +5,7 @@ import {
   dryRunUptimeOf,
   factoryPublishOf,
   lanePublishOf,
+  limitedRunner,
   mandatesRunOf,
   postUptimeOf,
   publishInputOf,
@@ -213,13 +214,15 @@ const watch: Command = {
     }
     const lanesDir = typeof named === "string" ? named : join(home!, "lanes");
     const root = await deps.root();
+    const runner = limitedRunner(deps.runner);
+    const terminals = terminalsFor({ runner, env: deps.env });
     const lane = {
       fs: deps.fs,
-      runner: deps.runner,
+      runner,
       clock: deps.clock,
-      terminals: terminalsFor(deps),
+      terminals,
       sessionOf: async (name: string) =>
-        (await SessionRegistry.open(deps)).read(name),
+        (await SessionRegistry.open({ ...deps, runner })).read(name),
       root,
       env: deps.env,
       lanesDir,
@@ -228,15 +231,15 @@ const watch: Command = {
       pid: process.pid,
       lanesDir,
       fs: deps.fs,
-      runner: deps.runner,
+      runner,
       clock: deps.clock,
       publish: {
         factory: () =>
           factoryPublishOf({
             fs: deps.fs,
-            runner: deps.runner,
+            runner,
             clock: deps.clock,
-            terminals: terminalsFor(deps),
+            terminals,
             fetch: globalThis.fetch,
             localHost: hostname(),
             root,

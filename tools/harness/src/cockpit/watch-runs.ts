@@ -1,11 +1,10 @@
 import type { Clock, Runner } from "../runtime/index.js";
+import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
 
 const REPO = "corekraft/kore";
 const LIVE = ["queued", "in_progress"];
-const CALL_LIMIT_MS = 60_000;
-const TIMED_OUT = 124;
 const POLL_MS = 10_000;
-const POLLS = 60;
+const WAIT_MS = 600_000;
 
 export interface Run {
   databaseId: number;
@@ -16,7 +15,7 @@ export interface Run {
 
 export interface RunsInput {
   runner: Runner;
-  clock: Pick<Clock, "sleep">;
+  clock: Pick<Clock, "now" | "sleep">;
   stderr(text: string): void;
 }
 
@@ -74,13 +73,17 @@ async function finishedRunOf(
   workflow: string,
   before: number | undefined,
 ): Promise<Run | string> {
+  const deadline = input.clock.now().getTime() + WAIT_MS;
   let appeared = false;
-  for (let poll = 0; poll < POLLS; poll += 1) {
+  let unread: string | undefined;
+  while (input.clock.now().getTime() < deadline) {
     await input.clock.sleep(POLL_MS);
     const runs = await runsOf(input.runner, workflow);
     if (typeof runs === "string") {
-      return runs;
+      unread = runs;
+      continue;
     }
+    unread = undefined;
     const [newest] = runs;
     if (newest !== undefined && newest.databaseId !== before) {
       appeared = true;
@@ -88,6 +91,9 @@ async function finishedRunOf(
         return newest;
       }
     }
+  }
+  if (unread !== undefined) {
+    return `${unread} The answer of the dispatched ${workflow} run was not read. Find the run with gh run list --workflow ${workflow}, then read its answer with gh run view <run-id> --log. The watch goes on.`;
   }
   return appeared
     ? `The ${workflow} run did not finish in 10 minutes. Read its status with gh run list --workflow ${workflow}. No post starts while it is queued or in progress.`
@@ -104,6 +110,19 @@ export async function answerOf(
     input.stderr(`${run}\n`);
     return undefined;
   }
+  if (run.conclusion === "skipped") {
+    input.stderr(
+      `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo ${REPO}\`. When posts must run, set it to true, then start the watch again. The watch stops.\n`,
+    );
+    return 1;
+  }
+  return ingestAnswerOf(input, run);
+}
+
+async function ingestAnswerOf(
+  input: RunsInput,
+  run: Run,
+): Promise<number | undefined> {
   const log = await input.runner.run(
     "gh",
     ["run", "view", String(run.databaseId), "--repo", REPO, "--log"],

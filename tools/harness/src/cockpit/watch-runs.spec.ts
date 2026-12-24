@@ -17,17 +17,25 @@ const run = (
 function fake(options: {
   snapshots?: Run[][];
   listFails?: boolean;
+  failedLists?: number;
+  listCode?: number;
+  listMs?: number;
   log?: { code: number; stdout: string; stderr: string };
 }) {
   const snapshots = options.snapshots ?? [[]];
   let listed = 0;
+  let asked = 0;
+  let now = 0;
   const runner = {
     run: vi.fn(async (_command: string, args: readonly string[]) => {
       if (args[1] === "view") {
         return options.log ?? { code: 0, stdout: "", stderr: "" };
       }
-      if (options.listFails === true) {
-        return { code: 1, stdout: "", stderr: "not signed in" };
+      asked += 1;
+      now += options.listMs ?? 0;
+      if (options.listFails === true || asked <= (options.failedLists ?? 0)) {
+        const code = options.listCode ?? 1;
+        return { code, stdout: "", stderr: "not signed in" };
       }
       const next = snapshots[Math.min(listed, snapshots.length - 1)]!;
       listed += 1;
@@ -38,7 +46,13 @@ function fake(options: {
   let sleeps = 0;
   const input = {
     runner,
-    clock: { sleep: async () => void (sleeps += 1) },
+    clock: {
+      now: () => new Date(now),
+      sleep: async (ms: number) => {
+        sleeps += 1;
+        now += ms;
+      },
+    },
     stderr: (text: string) => void stderr.push(text),
   };
   return { input, runner, stderr, sleeps: () => sleeps };
@@ -221,5 +235,57 @@ describe("a run that cannot be read cleanly", () => {
     expect(reader.stderr.join("")).toContain(
       "gh could not read the log of the run https://github.com/corekraft/kore/actions/runs/6: not signed in.",
     );
+  });
+});
+
+const unread = (cause: string) =>
+  `${cause} The answer of the dispatched ${LANE} run was not read. Find the run with gh run list --workflow ${LANE}, then read its answer with gh run view <run-id> --log. The watch goes on.\n`;
+
+describe("a post job that GitHub skipped", () => {
+  it("names the job condition and its fix, reads no log, and stops", async () => {
+    const reader = fake({ snapshots: [[run(6, "completed", "skipped")]] });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBe(1);
+    expect(reader.stderr).toEqual([
+      `The run https://github.com/corekraft/kore/actions/runs/6 was skipped, so nothing was posted. The post job of ${LANE} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo corekraft/kore\`. When posts must run, set it to true, then start the watch again. The watch stops.\n`,
+    ]);
+    expect(reader.runner.run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a list of the runs that fails while the watch waits", () => {
+  it("is asked again, so a later answer other than 202 still stops", async () => {
+    const reader = fake({
+      failedLists: 2,
+      snapshots: [[run(6, "completed")]],
+      log: ACCEPTED("500"),
+    });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBe(1);
+    expect(reader.stderr.join("")).toContain("status 500");
+  });
+
+  it("says after 10 minutes that the answer was not read, and how to read it", async () => {
+    const reader = fake({ listFails: true });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.sleeps()).toBe(60);
+    expect(reader.stderr).toEqual([
+      unread(
+        `gh could not list the runs of ${LANE}: not signed in. Run \`gh auth status\`.`,
+      ),
+    ]);
+  });
+
+  it("keeps to 10 minutes when each call hangs", async () => {
+    const reader = fake({ listFails: true, listCode: 124, listMs: 60_000 });
+
+    expect(await answerOf(reader.input, LANE, 5)).toBeUndefined();
+    expect(reader.sleeps()).toBe(9);
+    expect(reader.stderr).toEqual([
+      unread(
+        `gh did not answer in 60 seconds, so the runs of ${LANE} are not known. Run \`gh auth status\`.`,
+      ),
+    ]);
   });
 });
