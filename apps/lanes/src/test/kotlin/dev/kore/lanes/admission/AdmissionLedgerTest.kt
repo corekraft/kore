@@ -188,6 +188,23 @@ class AdmissionLedgerTest {
     }
 
     @Test
+    fun `refuses a late put of a shape it refused once the held attempt is released, and holds no capacity`() {
+        ledger.admit("filler", 1, "lanes", 16000, 1024)
+        ledger.admit("a", 1, "lanes", 1000, 1024)
+        assertThatThrownBy { ledger.admit("a", 2, "kore", 1000, 1024) }
+            .isInstanceOf(ShapeConflict::class.java)
+
+        ledger.release("a", 1)
+
+        assertThatThrownBy { ledger.admit("a", 2, "kore", 1000, 1024) }
+            .isInstanceOf(StaleAttempt::class.java)
+            .hasMessageContaining("already saw attempt 2")
+        assertThat(ledger.get("a")).isNull()
+        ledger.release("filler", 1)
+        assertThat(ledger.admit("b", 1, "lanes", 16000, 1024)).isEqualTo(Admission.Start)
+    }
+
+    @Test
     fun `records no attempt for a shape it refuses`() {
         assertThatThrownBy { ledger.admit("a", 1, "lanes", 16001, 1024) }
             .isInstanceOf(ShapeTooLarge::class.java)
