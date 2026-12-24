@@ -94,7 +94,7 @@ capabilities:
     },
     {
       id: k3s-upgrade-window,
-      title: "A k3s upgrade runs only inside the maintenance window, one minor version at a time, after a datastore snapshot, restarting k3s in place and never draining, unless the run names the override it prints; no inventory has held the window since the kore-vps entry was removed on 2026-12-22",
+      title: "A k3s upgrade runs only inside the maintenance window, one minor version at a time, after a datastore snapshot, restarting k3s in place and never draining, unless the run names the override it prints; the window is held in the VM play of epyc.yaml for kore-prod and kore-nonprod, marked confirmed as the owner answered, since the kore-vps entry was removed on 2026-12-22",
       status: decided,
       flag: k3s-upgrade-window,
       products: [host-node, host-maintenance],
@@ -355,8 +355,9 @@ A k3s upgrade runs only inside the maintenance window, one minor version at a
 time, after a datastore snapshot, restarting k3s in place and never draining,
 unless the run names the override it prints. The window was every Sunday at
 03:00 UTC, confirmed on [#2594](https://github.com/corekraft/kore/issues/2594). It
-was held in the kore-vps inventory entry, which was removed on 2026-12-22, so no
-inventory holds it now.
+was held in the kore-vps inventory entry, which was removed on 2026-12-22. It is
+held now in the VM play of `epyc.yaml` for kore-prod and kore-nonprod, marked
+`confirmed: true`.
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)

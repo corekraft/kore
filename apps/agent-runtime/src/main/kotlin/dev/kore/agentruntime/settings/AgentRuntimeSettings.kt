@@ -21,6 +21,7 @@ class AgentRuntimeSettings(
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
     val flagger: Flagger = Flagger(),
     val substrate: Substrate = Substrate(),
+    val suspendEnabled: Boolean = false,
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {
@@ -53,11 +54,15 @@ class AgentRuntimeSettings(
         val router: String = "",
         val routerCredentials: String = "",
         val routerCa: String = "",
+        val records: String = "",
         val atespace: String = "ate-demo-sandbox",
         val template: String = "sandbox-template",
         val vcpu: Int = 2,
         val memoryGiB: Int = 1,
         val timeoutSeconds: Long = 120,
+        val installTimeoutSeconds: Long = 270,
+        val terminalIdleSeconds: Long = 900,
+        val terminalSessions: Int = 8,
     )
 
     data class Bounds(val min: Int, val max: Int)

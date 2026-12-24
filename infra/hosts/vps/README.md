@@ -101,9 +101,9 @@ prod included.
 
 | VM                  | vCPU | Memory | Disk    | CPU weight | Bridge            |
 | ------------------- | ---- | ------ | ------- | ---------- | ----------------- |
-| `kore-prod`         | 12   | 32 GiB | 100 GiB | 1000       | `incusbr-prod`    |
-| `kore-nonprod`      | 12   | 24 GiB | 60 GiB  | 300        | `incusbr-nonprod` |
-| `kore-agent-runner` | 24   | 60 GiB | 220 GiB | 50         | `incusbr-agents`  |
+| `kore-prod`         | 12   | 24 GiB | 100 GiB | 1000       | `incusbr-prod`    |
+| `kore-nonprod`      | 12   | 32 GiB | 60 GiB  | 300        | `incusbr-nonprod` |
+| `kore-agent-runner` | 32   | 60 GiB | 220 GiB | 50         | `incusbr-agents`  |
 
 Incus sets no CPU weight on a VM and runs every QEMU process in the one cgroup
 of `incus.service`. So every minute the timer `kore-vm-cpu-weight.timer` moves
@@ -112,8 +112,13 @@ each VM's QEMU process into its own scope, `kore-vm-<name>.scope` in
 in `incus.service` until the next tick. The
 firewall drops forwarded traffic between the bridges, except from the agent
 runner to `kore-nonprod` and to TCP 5000 on `kore-prod`, the registry. In the
-agent runner, `fstrim.timer` gives freed blocks back to the thin pool, and
-`kore-worktree-prune.timer` runs `harness session prune --apply` every 6 hours.
+agent runner, drop-ins on `fstrim.timer` and `fstrim.service` give freed blocks back to the thin pool
+every four hours, at 00, 04, 08, 12, 16 and 20 UTC, with no random delay and no catch-up run at boot. The
+service drop-in trims the root filesystem only, at nice 19 and idle I/O priority. The drop-ins and their tasks run only while the flag
+`agent-runner-fstrim-four-hours` is on in `infra/environments/prod/environment.yaml`. It is off
+until owner-main's live run, and the overlay turns it on only after that run. With the flag
+off, the role removes both drop-ins and restarts the timer, so the stock weekly schedule and the stock service return. The prod and nonprod VMs keep the weekly timer. `kore-worktree-prune.timer`
+runs `harness session prune --apply` every 6 hours.
 The agent runner sets `agents_loop_host: false`, so the delivery loop's timers
 (triage, decision schedule, ledger copy, delivery, scorecard) stay on
 `kore-agents`. The `hc` role installs hc for `debian` on the host, the two
@@ -127,6 +132,50 @@ firewall accepts them only from `tailscale0`. The `epyc-guest-keys` role
 authorizes each `~/.config/kore/epyc-guest-keys/*.pub` on the controller in the
 VMs, for a client that cannot use `ProxyJump`, such as a phone.
 k3s in the two cluster VMs is not built yet.
+
+### The filesystem for the state of Agent Substrate actors
+
+`atelet` keeps the state of each actor, its memory included, in `/var/lib/ate`.
+The `ate-state` role runs before the `k3s` role on the two cluster VMs. With
+`ate_state_volume` false, the default, it makes `/var/lib/ate` empty and
+immutable, so that nothing writes there, root included. `atelet` then stops at
+its start. So Agent Substrate does not run on a VM without its own filesystem.
+
+With `ate_state_volume` true, as for `kore-nonprod` only, the role also mounts
+an ext4 filesystem on that directory, before k3s at each start. The filesystem
+is on a second virtual disk, so no loop file is on the root disk. The disk is a
+30 GiB block volume of the thin pool, `kore-nonprod-atestate`. The `epyc-vms`
+role makes and attaches it, with the size `state_disk` of its VM list.
+
+- `ate_state_device` is the path of the disk in the VM. The inventory sets it.
+- The role formats only an empty disk. It refuses a disk that holds other data.
+- Without the disk, the run stops and the directory stays immutable.
+- A first run needs no restart of k3s.
+
+Run `ansible-playbook --diff epyc.yaml --limit kore-epyc` first, to attach the
+disk. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod`.
+
+To undo it, first stop `atelet` and each worker pod, because the unmount fails
+while they use the files. Before `atelet` ran for the first time, nothing must
+stop. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod` with
+`-e ate_state_volume=false -e ate_state_remove=true`. The undo unmounts the
+filesystem and removes the mount unit. It keeps the disk and its data, and the
+directory stays immutable.
+
+The next normal run of the play mounts the disk again, because the inventory sets
+`ate_state_volume` to true. To keep the undo, merge a change that sets it to
+false.
+
+To free the space after the undo, run these two commands on `kore-epyc`. The
+second command removes the data of the disk.
+
+1. `incus config device remove kore-nonprod atestate`
+2. `incus storage volume delete default kore-nonprod-atestate`
+
+While `kore-nonprod` has `state_disk`, the next run of the play makes the volume
+again. To keep the space free, the same change must also remove `state_disk`.
+
+A run on a real VM needs an approval of owner-main.
 
 ## Published ports
 
@@ -187,13 +236,13 @@ changed. A run with the flag off changes nothing here.
 
 ### Upgrading k3s
 
-The window is checked only while the overlay's `k3s-upgrade-window` flag is on, and
-the flag is off until a check-mode run on kore-vps is recorded. With the flag off a run is today's run: it neither reads the window nor
-refuses a pin change.
+The window is checked only while `k3s_upgrade_window` is true in the VM play of `epyc.yaml`.
+That play sets it false, so the overlay's `k3s-upgrade-window` flag does not reach it, and
+no run of that play reads the window nor refuses a pin change.
 
-With the flag on, a run that changes the `k3s_version` pin upgrades k3s only inside
+With `k3s_upgrade_window` true, a run that changes the `k3s_version` pin upgrades k3s only inside
 the maintenance window, a weekday and an hour in UTC that recur every week. The window was
-every Sunday at 03:00 UTC, as [the owner's decision on the maintenance window](https://github.com/corekraft/kore/issues/2594) recorded. It was the `k3s_maintenance_window` of the kore-vps entry, which was removed with the kore-vps target. No inventory names the window now, so with the flag on every run stops before any host change until a window is set again. A k3s that is installed but
+every Sunday at 03:00 UTC, as [the owner's decision on the maintenance window](https://github.com/corekraft/kore/issues/2594) recorded. It was the `k3s_maintenance_window` of the kore-vps entry, which was removed with the kore-vps target. The window now sits in the VM play of `epyc.yaml`, for kore-prod and kore-nonprod, marked `confirmed: true`, as the owner answered. Their `k3s_upgrade_window` stays false, so no run reads the window yet. A k3s that is installed but
 prints a version the role cannot read (`vX.Y.Z+k3sN`) stops the run before any host
 change, and says what to check, rather than skipping the window. Outside the window the run
 stops before it changes the host, and names the window and the override. A run

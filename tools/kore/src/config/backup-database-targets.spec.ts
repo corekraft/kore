@@ -102,14 +102,16 @@ test("a target that repeats the shared bucket or the shared credential is refuse
   ]);
 });
 
-test("a credential Secret with the name of the database's password copy is refused, since the two would overwrite each other", () => {
-  expect(
-    databaseTargetErrors(
-      declaring([
-        { ...flagger, credentials: { secret: "flag-service-db-backup" } },
-      ]),
-    ).join(),
-  ).toContain("is the name of the password copy of flag-service-db");
+test("a credential Secret with the name of a password copy is refused for every database, since the key would overwrite that password", () => {
+  for (const secret of ["flag-service-db-backup", "leads-db-backup"]) {
+    expect(
+      databaseTargetErrors(
+        declaring([{ ...flagger, credentials: { secret } }]),
+      ),
+    ).toEqual([
+      "backup.databaseTargets[0].credentials.secret ends in -backup, the name of the password copy of a database in the backup namespace, so the key could overwrite a password: use another name, for example flag-service-db-backup-write",
+    ]);
+  }
 });
 
 test("two targets that name one credential Secret are refused, since each bucket has a key of its own", () => {
