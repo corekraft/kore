@@ -18,6 +18,7 @@ class WeightBoard(
     private val store: WeightStore,
     private val claims: OpenClaimCounter,
 ) {
+    @Synchronized
     fun setWeight(product: String, weight: Long, reason: String) {
         store.append(WeightEntry(product, weight, reason))
     }

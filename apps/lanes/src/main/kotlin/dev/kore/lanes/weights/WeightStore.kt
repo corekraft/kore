@@ -16,7 +16,7 @@ interface WeightStore {
 
     fun entries(): List<WeightEntry>
 
-    fun currentWeights(): Map<String, Long> = entries().associate { it.product to it.weight }
+    fun currentWeights(): Map<String, Long> = entries().filter { it.changed }.associate { it.product to it.weight }
 }
 
 class InMemoryWeightStore : WeightStore {
