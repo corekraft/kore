@@ -35,10 +35,8 @@ data for every lane and every plan.
   github.com owner out.
 - **The harness check is stricter than the ingest check.** The harness refuses a
   word that starts with `/`. It also refuses a web address with `://` that is
-  outside `https://github.com/corekraft/`. The ingest check has no general rule
-  for such a word or address. It refuses only some of them, for example a word
-  that holds `/home/`. A step link of another `github.com` owner follows the
-  bullet above.
+  outside `https://github.com/corekraft/`. A step link of another `github.com`
+  owner follows the bullet above.
 - **The harness refusal starts at the merge, with no observe stage.** A check
   that only reports would let the text leave the host.
 
