@@ -476,8 +476,7 @@ names, run `queue merge` on the approved pull request. Only the judge merges
 - Start when: each verdict says two-way.
 - Do: start an advisor on the brief with the command below. The advisor
   records the decision with `decision make`.
-  `decision-default-on-silence` is on in local. Thus `decision default` closes
-  a due two-way decision on its recommendation after 24 hours of owner silence.
+  `decision-default-on-silence` is off in local until `marker-known-authors` is on, so `decision default` only audits and closes no due two-way decision.
 
   ```sh
   node skills/bin/harness.mjs session spawn --role advisor --name <word>-advisor --idea <brief> --brief 'Decide brief #<brief>. Record the decision with decision make.'

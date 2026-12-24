@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The judge commands and queue merge check the role of their session; with the flag off the check only reports.
+summary: The judge commands and queue merge check the role of their session; with the flag off the check reports, and refuses in two cases.
 date: 2026-12-24
 last-verified: 2026-12-24
 ---
@@ -27,9 +27,9 @@ A judge merges, approves and sends back a pull request. The product lead lands p
 
 The check guards against a session that uses the wrong role by mistake; it is not a protection against one that sets out to avoid it.
 
-The check is behind the harness flag `judge-role-check`. With the flag off, the check refuses no role. It writes one line to stderr and one `judge.role-check` event to the ledger of the main checkout. The event names the act, the role or the cause, and the answer to the question "would the check refuse?". An error of the check does not stop the command.
+The check is behind the harness flag `judge-role-check`. With the flag off, the check refuses no role. It writes one line to stderr and one `judge.role-check` event to the ledger of the main checkout. The event names the act, the role or the cause, and the answer to the question "would the check refuse?". Outside the two cases below, an error of the check does not stop the command.
 
-One case refuses with the flag on or off. The check finds no main checkout, so nobody can tell whether the flag is on.
+Two cases refuse with the flag on or off. In the first case, the check finds no main checkout. In the second case, the check cannot read the local flag overlay of the main checkout. In both cases, nobody can tell whether the flag is on. While that file is broken, a repair in a worktree cannot merge: put the last readable version back in the main checkout first.
 
 ## Consequences
 

@@ -8,10 +8,12 @@ import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -62,6 +64,8 @@ fun withApi(
     identity: WorkerIdentityPort? = null,
     cluster: SandboxCluster = FakeSandboxCluster(),
     clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
+    notices: ServiceHistory = ServiceHistory(),
+    callers: CallerResolver = CallerResolver { caller },
     suspendEnabled: Boolean = false,
     check: Api.() -> Unit,
 ) {
@@ -70,7 +74,9 @@ fun withApi(
         override fun next() = "sbx-${++issued}"
     }
     val configured = settings(suspendEnabled)
-    val service = SandboxService(cluster, configured, clock, ids, archive, admission = admission, identity = identity)
+    val service = SandboxService(
+        cluster, configured, clock, ids, archive, admission = admission, identity = identity, history = notices,
+    )
     WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(
@@ -80,7 +86,7 @@ fun withApi(
             ),
         )
         .withBean(SandboxService::class.java, Supplier { service })
-        .withBean(CallerResolver::class.java, Supplier { CallerResolver { caller } })
+        .withBean(CallerResolver::class.java, Supplier { callers })
         .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
         .run { context -> Api(MockMvcBuilders.webAppContextSetup(context).build(), service).check() }
@@ -152,6 +158,12 @@ class AgentSandboxStartTest {
         object : SandboxCluster by FakeSandboxCluster() {
             override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
                 throw SandboxActionFailed("Run kubectl-ate get actor.", retry, leftBehind)
+        }
+
+    @Test
+    fun `with the flag off and no archive adapter, a start still answers 404 STARTS_OFF`() =
+        withApi(flags = off, archive = NoArchiveAdapter) {
+            start().andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("STARTS_OFF"))
         }
 
     @Test
@@ -248,8 +260,8 @@ class AgentSandboxStartTest {
                 400,
                 "FIELD_INVALID",
                 "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
-                    "idea and holder, and the boolean live. The list services, the string preset and the object " +
-                    "shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
+                    "idea and holder, and the boolean live. The boolean signIn, the list services, the string preset " +
+                    "and the object shape are optional. A shape has vcpu, memoryGiB, egress, secrets and timeLimitHours. No list holds a null.",
             )
         val rule = "Send 1 to 63 characters of letters, digits, -, _ and ., that start and end with a letter or a digit."
         start(requestKey = "-bad")
