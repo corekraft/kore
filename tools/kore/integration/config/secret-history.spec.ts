@@ -106,6 +106,7 @@ test("a pull request scans only the commits between its merge base and its head"
       fx.feature,
       "--since-commit",
       fx.mergeBase,
+      "--no-verification",
       "--fail",
       "",
     ].join("\n"),
@@ -119,7 +120,15 @@ test("a push to main scans the full history of main and no other branch", async 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(
     result.stdout,
-    ["git", "file://.", "--branch", fx.main, "--fail", ""].join("\n"),
+    [
+      "git",
+      "file://.",
+      "--branch",
+      fx.main,
+      "--no-verification",
+      "--fail",
+      "",
+    ].join("\n"),
   );
   assert.ok(
     !result.stdout.includes("--since-commit"),

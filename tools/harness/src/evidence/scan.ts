@@ -3,6 +3,7 @@ export const SCAN_ARGS = [
   "--results=verified,unknown,unverified",
   "--no-update",
   "--no-verification",
+  "--no-ignore-tag",
   "--fail",
   "--no-color",
   "--json",

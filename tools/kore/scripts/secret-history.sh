@@ -7,7 +7,7 @@ head="${SCAN_PR_HEAD_SHA:-}"
 if [ -z "$base" ] && [ -z "$head" ]; then
   checked_out="$(git rev-parse HEAD)"
   echo "secret-history: full history of $checked_out" >&2
-  exec trufflehog git file://. --branch "$checked_out" "$@"
+  exec trufflehog git file://. --branch "$checked_out" --no-verification "$@"
 fi
 
 if [ -z "$base" ] || [ -z "$head" ]; then
@@ -21,4 +21,4 @@ if ! merge_base="$(git merge-base "$base" "$head")"; then
 fi
 
 echo "secret-history: pull request commits $merge_base..$head" >&2
-exec trufflehog git file://. --branch "$head" --since-commit "$merge_base" "$@"
+exec trufflehog git file://. --branch "$head" --since-commit "$merge_base" --no-verification "$@"
