@@ -137,8 +137,8 @@ The limits of this route:
 - A cluster administrator still reaches each agent sandbox.
 - No test showed the reach between actors with an egress policy.
 - The trial had one fixed local caller. The route for commands has a test that
-  refuses a caller who is not the holder. The route for the terminal is not in
-  agent-runtime yet. It must have such a test before a person uses it.
+  refuses a caller who is not the holder. The route for the terminal is in
+  agent-runtime, and a test refuses a caller who is not the holder.
 
 ## The flag for the adapter
 

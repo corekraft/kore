@@ -49,6 +49,13 @@ val programVersion = extra["kubectlAteVersion"] as String
 val programSource = extra["kubectlAteSource"] as String
 val programSha256 = extra["kubectlAteSha256"] as String
 val programDirectory = extra["kubectlAteDirectory"] as File
+apply(from = "kubectl-ate-licences.gradle.kts")
+val licenceSource = extra["kubectlAteSourceArchive"] as String
+val licenceDirectory = extra["kubectlAteLicenceDirectory"] as File
+val goLicenceDirectory = extra["kubectlAteGoLicenceDirectory"] as File
+val licenceSha256 = extra["kubectlAteLicencesSha256"] as String
+val programGoVersion = extra["kubectlAteGoVersion"] as String
+tasks.named("checkKubectlAteLicences") { mustRunAfter("fetchKubectlAte") }
 
 tasks.test {
     useJUnitPlatform()
@@ -159,10 +166,12 @@ val aotVerify by tasks.registering(Exec::class) {
 
 val programPath = "/app/bin/kubectl-ate"
 val programCommandVariable = "AGENTRUNTIME_SUBSTRATE_COMMAND"
+val licencePath = "/app/licenses/kubectl-ate"
 
 val extraStage = layout.buildDirectory.dir("extra")
 val stageExtras by tasks.registering(Copy::class) {
-    dependsOn(aotVerify, "fetchKubectlAte")
+    dependsOn(aotVerify, "fetchKubectlAte", "fetchKubectlAteGoLicence")
+    dependsOn("stageKubectlAteLicences", "checkKubectlAteLicences")
     into(extraStage)
     from(imageStage.map { it.file("app/app.jar") })
     from(imageStage.map { it.dir("app/otel") }) { into("otel") }
@@ -199,6 +208,14 @@ jib {
                 setFrom(programDirectory)
                 into = "/app/bin"
             }
+            path {
+                setFrom(licenceDirectory)
+                into = licencePath
+            }
+            path {
+                setFrom(goLicenceDirectory)
+                into = "$licencePath/go"
+            }
         }
         permissions.set(mapOf(programPath to "755"))
     }
@@ -216,6 +233,14 @@ tasks.test {
         "programSha256" to programSha256,
         "programFile" to program.absolutePath,
         "programLayer" to layer.toString(),
+        "licenceSource" to licenceSource,
+        "licenceDirectory" to licenceDirectory.absolutePath,
+        "licenceLayer" to jib.extraDirectories.paths.single { it.into == licencePath }.from.toString(),
+        "licenceSha256" to licenceSha256,
+        "goLicenceFile" to tasks.named("fetchKubectlAteGoLicence").get().outputs.files.singleFile.absolutePath,
+        "goLicenceLayer" to
+            jib.extraDirectories.paths.singleOrNull { it.into == "$licencePath/go" }?.from?.toString().orEmpty(),
+        "goVersion" to programGoVersion,
         "programPermissions" to jib.extraDirectories.permissions.get()[programPath],
         "user" to jib.container.user,
         "commandVariable" to programCommandVariable,
