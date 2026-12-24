@@ -212,7 +212,7 @@ async function squashMerge(
   }
 }
 
-async function mergeAs(
+async function runMerge(
   context: CommandContext,
   act: "merge" | "land",
 ): Promise<number> {
@@ -276,11 +276,11 @@ export const mergeCommand: Command = {
   operand: "pr",
   options: { reviewer: "string", ...REPOSITORY_OPTIONS },
   help: mergeHelp,
-  run: (context) => mergeAs(context, "merge"),
+  run: (context) => runMerge(context, "merge"),
 };
 
 export const landMerge = (context: CommandContext): Promise<number> =>
-  mergeAs(context, "land");
+  runMerge(context, "land");
 
 export const mergeCommands: Record<string, Command> = {
   merge: mergeCommand,

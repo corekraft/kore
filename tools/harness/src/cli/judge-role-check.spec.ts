@@ -279,6 +279,21 @@ describe("the judge commands check the role of their session", () => {
   });
 });
 
+describe("the judge commands say why they cannot read their session", () => {
+  it.each(COMMANDS)(
+    "%s refuses with the cause when a process cannot be read",
+    async (_name, command, options) => {
+      const { context, run, stderr } = session("judge", options);
+      (context.deps.processes as ProcessTable).entry = () =>
+        Promise.reject(new Error("Reading /proc/3/status failed: EMFILE."));
+
+      expect(await command?.run(context)).toBe(1);
+      expect(stderr.mock.calls.join()).toContain("EMFILE");
+      expect(writes(run)).toEqual([]);
+    },
+  );
+});
+
 describe("queue merge lands only for the product lead", () => {
   it("lands for a product-lead session", async () => {
     const { context, run } = session("product-lead");

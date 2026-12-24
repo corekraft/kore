@@ -23,12 +23,14 @@ const ghCalls = (h: Harness) =>
   h.runner.calls.filter((c) => c.command === "gh").map((c) => c.args.join(" "));
 const comments = (h: Harness) =>
   ghCalls(h).filter((c) => c.startsWith("pr comment"));
-const events = (h: Harness) =>
+const logged = (h: Harness) =>
   (h.files.get(LEDGER) ?? "")
     .trim()
     .split("\n")
     .filter((l) => l !== "")
     .map((l) => JSON.parse(l) as Record<string, unknown>);
+const events = (h: Harness) =>
+  logged(h).filter((e) => e["kind"] !== "judge.role-check");
 
 describe("judge send-back posts the reason on the queue and the ledger", () => {
   it("comments the reason on the named repository's PR and records it", async () => {
@@ -45,6 +47,9 @@ describe("judge send-back posts the reason on the queue and the ledger", () => {
         label: "diff touches a chart @abc1234",
       },
     ]);
+    expect(logged(h)).toContainEqual(
+      expect.objectContaining({ kind: "judge.role-check", act: "send back" }),
+    );
   });
 });
 
@@ -119,7 +124,7 @@ describe("judge send-back names its category", () => {
     });
     expect(await sendBack(h, "--reason", "no pattern")).toBe(1);
     expect(h.err()).toContain("not found");
-    expect(h.files.has(LEDGER)).toBe(false);
+    expect(events(h)).toEqual([]);
   });
 });
 
