@@ -2,6 +2,15 @@ import { basename } from "node:path";
 
 const OPERATORS = new Set([";", "&&", "||", "|", "&", "\n"]);
 
+const isLineJoin = (command: string, i: number): boolean =>
+  command[i] === "\\" && command[i + 1] === "\n";
+
+const charBefore = (command: string, i: number): string | undefined =>
+  isLineJoin(command, i - 2) ? charBefore(command, i - 2) : command[i - 1];
+
+const charAfter = (command: string, i: number): string | undefined =>
+  isLineJoin(command, i + 1) ? charAfter(command, i + 2) : command[i + 1];
+
 class Splitter {
   readonly segments: string[][] = [];
   private tokens: string[] = [];
@@ -49,6 +58,8 @@ class Splitter {
     if (char === "'" || char === '"') {
       this.quote = char;
       this.inWord = true;
+    } else if (isLineJoin(this.command, i)) {
+      return i + 1;
     } else if (char === "\\" && next !== undefined) {
       this.append(next);
       return i + 1;
@@ -78,14 +89,16 @@ class Splitter {
     return (
       (char === "|" && !(this.inWord && this.word.endsWith(">"))) ||
       (char === "&" &&
-        this.command[i + 1] !== ">" &&
-        this.command[i - 1] !== ">")
+        charAfter(this.command, i) !== ">" &&
+        charBefore(this.command, i) !== ">")
     );
   }
 
   private quoted(i: number, char: string): number {
     if (char === this.quote) {
       this.quote = null;
+    } else if (this.quote === '"' && isLineJoin(this.command, i)) {
+      return i + 1;
     } else if (
       char === "\\" &&
       this.quote === '"' &&
@@ -228,6 +241,8 @@ class WordScanner {
       this.quote = "'";
       this.ansi = true;
       return i + 1;
+    } else if (isLineJoin(this.command, i)) {
+      return i + 1;
     } else if (char === "\\") {
       this.start().text += next ?? "";
       return i + 1;
@@ -248,7 +263,13 @@ class WordScanner {
   private inQuote(i: number, char: string): number {
     if (char === this.quote) {
       this.quote = null;
-    } else if (char === "\\" && (this.quote === '"' || this.ansi)) {
+    } else if (this.quote === '"' && isLineJoin(this.command, i)) {
+      return i + 1;
+    } else if (
+      char === "\\" &&
+      (this.quote === '"' || this.ansi) &&
+      !isLineJoin(this.command, i)
+    ) {
       this.start().text += this.command[i + 1] ?? "";
       return i + 1;
     } else {
