@@ -51,7 +51,8 @@ Permit one exception to the rule that no token enters an agent sandbox.
 These can read it:
 
 - the agent in that sandbox
-- the holder of its command and terminal routes
+- the person of
+  [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md)
 - root on the node
 - a cluster administrator
 - each identity that can open the shell, or can get one that can.
@@ -168,8 +169,9 @@ the owner each time.
 Owner-main ruled these end rules on 2026-12-23. Each agent sandbox without the
 mark keeps the end after 2 hours idle.
 
-1. The sandbox ends after 24 hours with no work. Work is a command or a model
-   call of its lane. An open terminal is not work.
+1. The sandbox ends after 24 hours with no work. Work is a command, an opening
+   of the terminal, or a model call of its lane. A terminal that stays open is not
+   work, and typing in it is not work.
 2. The sandbox ends at most 7 days after its start, with work or without work.
 3. A marked agent sandbox that waits for its first sign-in ends after 24 hours.
 4. The owner can end the sandbox at any time. The list of agent sandboxes warns
@@ -214,9 +216,8 @@ new key. The next sweep deletes that agent sandbox.
 
 The record
 [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
-refines this section. It names the ends with no archive. Until a person can open
-the terminal of a marked agent sandbox through the service, that sandbox ends 24
-hours after its start.
+refines this section. It names the ends with no archive. A command and an opening
+of a terminal count as work until the service sees a model call.
 
 No sign-out can run at these two ends, and rule 5 does not apply to them.
 
