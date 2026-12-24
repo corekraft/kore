@@ -28,8 +28,9 @@ class GitHubHosts(
                         },
                 )
 
+            val hosts = GitHubHosts(origin("api."), origin("codeload."))
             check(names.size == 2) { "The file $LIST holds the API host and the source host. Remove each other line." }
-            return GitHubHosts(origin("api."), origin("codeload."))
+            return hosts
         }
     }
 }

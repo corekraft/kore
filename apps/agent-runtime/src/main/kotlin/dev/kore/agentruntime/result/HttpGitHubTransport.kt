@@ -62,29 +62,40 @@ class HttpGitHubTransport(
         return try {
             val answer = client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray())
             GitHubResponse(answer.statusCode(), answer.body())
-        } catch (_: ConnectException) {
-            throw unreachable()
-        } catch (_: HttpConnectTimeoutException) {
-            throw unreachable()
-        } catch (_: SSLHandshakeException) {
-            throw handshakeFailed()
+        } catch (failure: ConnectException) {
+            throw unreachable(failure)
+        } catch (failure: HttpConnectTimeoutException) {
+            throw unreachable(failure)
+        } catch (failure: SSLHandshakeException) {
+            throw handshakeFailed(failure)
         } catch (failure: IOException) {
             GitHubResponse(NO_ANSWER, ByteArray(0), failure)
         }
     }
 
-    private fun unreachable() =
-        GitHubUnreachable(
+    private fun unreachable(failure: IOException): GitHubUnreachable {
+        if (address() == null) {
+            return GitHubUnreachable(
+                "The service finds no address for ${origin.host}, so it sent nothing. Ask the owner of " +
+                    "agent-runtime to check the DNS of the pod and the DNS rule of its network policy. " +
+                    "Then send the call again.",
+                failure,
+            )
+        }
+        return GitHubUnreachable(
             "The service cannot connect to ${target()}. Ask the owner of agent-runtime to check that egressAllow in " +
                 "apps/agent-runtime/charts/workload/values.yaml allows this host and port, for the GitHub IPv4 " +
                 "ranges $RANGES and no other range. Then send the call again.",
+            failure,
         )
+    }
 
-    private fun handshakeFailed() =
+    private fun handshakeFailed(failure: IOException) =
         GitHubUnreachable(
             "The TLS handshake with ${target()} failed, so the service sent nothing. Ask the owner of " +
-                "agent-runtime to check the certificate at that address and the trust store of the image. " +
-                "Then send the call again.",
+                "agent-runtime to read the cause of this error, then to check the certificate at that address " +
+                "and the trust store of the image. Then send the call again.",
+            failure,
         )
 
     private fun target(): String {
@@ -92,11 +103,11 @@ class HttpGitHubTransport(
         return "${origin.host} port $port at ${address()}"
     }
 
-    private fun address(): String =
+    private fun address(): String? =
         try {
             InetAddress.getAllByName(origin.host).joinToString(" and ") { it.hostAddress }
         } catch (_: UnknownHostException) {
-            "no address"
+            null
         }
 
     private companion object {
