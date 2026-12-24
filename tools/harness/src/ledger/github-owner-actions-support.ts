@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import type { CommentFilter } from "./github-owner-actions.js";
 import {
   asRecord,
   count,
@@ -10,6 +11,7 @@ import {
 
 export const REPO = "corekraft/kore";
 export const OWNER = "junners";
+export const KEEP_ALL: CommentFilter = (comments) => comments;
 
 const isRaw = (value: unknown): value is Raw =>
   typeof value === "object" && value !== null;

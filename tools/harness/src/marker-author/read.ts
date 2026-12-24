@@ -1,6 +1,7 @@
-import type { MarkerAuthor } from "./trust.js";
+import { trustedAuthor, type AuthorTrust, type MarkerAuthor } from "./trust.js";
 
 type Obj = Record<string, unknown>;
+type Trusted<T> = { readonly rows: T[] } | { readonly error: string };
 const isObj = (value: unknown): value is Obj =>
   typeof value === "object" && value !== null;
 
@@ -32,4 +33,25 @@ export function authorShapeError(rows: readonly unknown[]): string | undefined {
     return "the comments carry no type field";
   }
   return undefined;
+}
+
+export function trustedRows<T extends Obj>(
+  rows: T[],
+  trust: AuthorTrust | undefined,
+  what: string,
+): Trusted<T> {
+  if (trust === undefined) {
+    return { rows };
+  }
+  const shape = authorShapeError(rows);
+  if (shape !== undefined) {
+    return {
+      error: `gh api read ${what}, but ${shape}, so no comment's author can be checked. Check gh auth status, then rerun.`,
+    };
+  }
+  return {
+    rows: rows.filter((row) =>
+      trustedAuthor(authorOf(row["user"]), trust.owner),
+    ),
+  };
 }

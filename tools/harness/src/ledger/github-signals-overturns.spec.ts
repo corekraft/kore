@@ -86,6 +86,7 @@ function setup(
       clock,
       fs,
       repo: REPO,
+      keep: (rows) => rows,
       owner: OWNER,
       ...(budget === undefined ? {} : { budget }),
     });

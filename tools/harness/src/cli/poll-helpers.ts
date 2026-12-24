@@ -4,11 +4,16 @@ import {
   COMMAND_OWNED_KINDS,
   POLLER_KINDS,
   pollSignals,
+  type CommentFilter,
   type Kind,
   type Ledger,
   type PollBudget,
 } from "../ledger/index.js";
-import type { AuthorTrust } from "../marker-author/index.js";
+import {
+  markerAuthorsOn,
+  trustedRows,
+  type AuthorTrust,
+} from "../marker-author/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
 type TrustRead =
@@ -62,6 +67,16 @@ export async function ownerLogin(
   return repo.split("/")[0] ?? repo;
 }
 
+export function commentFilterOf(trust: AuthorTrust | undefined): CommentFilter {
+  return (comments, what) => {
+    if (trust === undefined) {
+      return comments;
+    }
+    const kept = trustedRows(comments, trust, what);
+    return "error" in kept ? kept.error : kept.rows;
+  };
+}
+
 export async function pollOutcomeSignals(
   context: CommandContext,
   ledger: Ledger,
@@ -73,6 +88,11 @@ export async function pollOutcomeSignals(
     return { ok: false as const, message: owner.error, field: "config" };
   }
   const { runner, clock, fs } = context.deps;
+  const on = (await markerAuthorsOn(fs, await context.deps.root())) === true;
+  const trust = await markerTrustOf(context, on);
+  if ("error" in trust) {
+    return { ok: false as const, message: trust.error, field: "config" };
+  }
   const since = context.options["since"];
   const polled = await pollSignals({
     ledger,
@@ -81,6 +101,7 @@ export async function pollOutcomeSignals(
     fs,
     repo,
     owner,
+    keep: commentFilterOf(trust.value),
     ...(typeof since === "string" ? { since } : {}),
     ...(budget === undefined ? {} : { budget }),
   });

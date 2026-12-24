@@ -68,6 +68,7 @@ export function setup(answers: Record<string, Answer>, code = 0) {
       clock,
       fs,
       repo: "corekraft/kore",
+      keep: (rows) => rows,
       owner: "junners",
       ...(since === undefined ? {} : { since }),
     });

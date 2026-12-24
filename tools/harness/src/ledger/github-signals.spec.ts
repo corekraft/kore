@@ -68,6 +68,7 @@ function setup(
       clock,
       fs,
       repo: REPO,
+      keep: (rows) => rows,
       owner: OWNER,
       ...extra,
     });
@@ -125,6 +126,7 @@ describe("pollSignals: what it reads", () => {
         runner,
         clock,
         repo: REPO,
+        keep: expect.any(Function),
         owner: OWNER,
         since: "2026-01-01T00:00:00Z",
       },
