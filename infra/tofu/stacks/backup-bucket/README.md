@@ -10,9 +10,10 @@ The decision names four buckets. The stack declares three of them today:
 - `kore-stage-ledger` holds the copy of the stage ledger. Its key scope is this
   bucket only.
 - This stack declares `kore-flagger-backups`, but no Flagger backup goes into it.
-  Flagger backups go into `kore-backups` (prod) and `kore-backups-nonprod`
-  (nonprod) at the usual path. A person makes no key for this bucket. This stack
-  declares the bucket until a later change removes it.
+  Flagger backups of prod go into `kore-backups`. Flagger backups of nonprod go
+  into `kore-backups-nonprod` at the usual path, once a later change declares
+  that bucket. A person makes no key for this bucket. This stack declares the
+  bucket until a later change removes it.
 
 The fourth bucket, `kore-backups-nonprod`, holds the nonprod database backups and
 the nonprod Flagger backups. The stack does not declare it yet. A later change
@@ -77,14 +78,14 @@ bucket needs its own key.
 The write keys of kore-nonprod and kore-prod take the 12-month TTL. A person
 still replaces and revokes each of them every 90 days. Source: [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
-| Key                 | Bucket               | Permission          | Where it is kept                                |
-| ------------------- | -------------------- | ------------------- | ----------------------------------------------- |
-| Box                 | kore-backups         | Object Read & Write | sops, applied through stdin                     |
-| Controller read     | kore-backups         | Object Read only    | the controller's keychain, and the recovery kit |
-| Stage-ledger copy   | kore-stage-ledger    | Object Read & Write | the stage-ledger copy's own change sets it      |
-| Write, kore-prod    | kore-backups         | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
-| Write, kore-nonprod | kore-backups-nonprod | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
-| Flagger backup      | kore-backups         | none                | none; each environment's backup key writes them |
+| Key                 | Bucket                                                  | Permission          | Where it is kept                                |
+| ------------------- | ------------------------------------------------------- | ------------------- | ----------------------------------------------- |
+| Box                 | kore-backups                                            | Object Read & Write | sops, applied through stdin                     |
+| Controller read     | kore-backups                                            | Object Read only    | the controller's keychain, and the recovery kit |
+| Stage-ledger copy   | kore-stage-ledger                                       | Object Read & Write | the stage-ledger copy's own change sets it      |
+| Write, kore-prod    | kore-backups                                            | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
+| Write, kore-nonprod | kore-backups-nonprod                                    | Object Read & Write | Secret `backup-write`, rotated every 90 days    |
+| Flagger backup      | kore-backups for prod, kore-backups-nonprod for nonprod | none                | none; each environment's backup key writes them |
 
 R2 has no write-only permission. So the box key can also read and list. The
 objects are age-encrypted to public recipients only. A read gives no plaintext.
