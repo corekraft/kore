@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >>"$STUB_LOG_DIR/curl.log"
+if [[ "${STUB_REGISTRY_DOWN:-}" == 1 ]]; then
+  exit 7
+fi
+exit 0

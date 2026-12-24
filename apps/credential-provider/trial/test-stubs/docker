@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+printf 'docker %s\n' "$*" >>"$STUB_LOG_DIR/docker.log"
+if [[ "${1:-}" == push ]]; then
+  printf 'latest: digest: sha256:%064d size: 1\n' 0
+fi
+exit 0

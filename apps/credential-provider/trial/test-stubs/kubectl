@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$STUB_LOG_DIR/$(basename "$0").log"
+while [[ "${1:-}" == --* ]]; do
+  case "$1" in
+    --kubeconfig|--context) shift 2 ;;
+    *) shift ;;
+  esac
+done
+if [[ "${1:-}" == config && "${2:-}" == current-context ]]; then
+  printf '%s\n' "$STUB_CURRENT_CONTEXT"
+  exit 0
+fi
+if [[ "${1:-}" == apply && "${2:-}" == -f && "${STUB_CAT_APPLY:-}" == 1 ]]; then
+  cat "$3" >>"$STUB_LOG_DIR/$(basename "$0").log"
+fi
+exit 0

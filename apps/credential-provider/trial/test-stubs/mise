@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+printf 'mise %s\n' "$*" >>"$STUB_LOG_DIR/mise.log"
+exit 1
