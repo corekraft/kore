@@ -1,9 +1,12 @@
 package dev.kore.lanes.github
 
 class FakeGitHubPort : GitHubPort {
-    private class Held(var view: IssueView, val parent: Int?)
+    private class Held(var view: IssueView, val parent: Int?, val title: String)
+
+    private class HeldPullRequest(val number: Int, val title: String, val linkedIssues: List<Int>)
 
     private val held = mutableMapOf<Int, Held>()
+    private val heldPullRequests = mutableListOf<HeldPullRequest>()
     private val recorded = mutableListOf<GitHubCall>()
 
     val calls: List<GitHubCall>
@@ -17,9 +20,29 @@ class FakeGitHubPort : GitHubPort {
         subIssueCount: Int = 0,
         openBlockers: List<Int> = emptyList(),
         parent: Int? = null,
+        title: String = "Issue $number",
     ) {
-        held[number] = Held(IssueView(number, state, labels, assignees, subIssueCount, openBlockers), parent)
+        held[number] = Held(IssueView(number, state, labels, assignees, subIssueCount, openBlockers), parent, title)
     }
+
+    fun holdPullRequest(number: Int, title: String, linkedIssues: List<Int>) {
+        heldPullRequests += HeldPullRequest(number, title, linkedIssues)
+    }
+
+    override fun openPullRequests(): GitHubResult<List<PullRequestView>> =
+        GitHubResult.Done(
+            heldPullRequests.map { pullRequest ->
+                PullRequestView(
+                    number = pullRequest.number,
+                    title = pullRequest.title,
+                    link = "https://github.com/corekraft/kore/pull/${pullRequest.number}",
+                    issues = pullRequest.linkedIssues.mapNotNull { linkedIssue(it) },
+                )
+            },
+        )
+
+    private fun linkedIssue(number: Int): LinkedIssue? =
+        held[number]?.let { LinkedIssue(number, it.title, "https://github.com/corekraft/kore/issues/$number", it.view.labels) }
 
     override fun issue(number: Int): GitHubResult<IssueView> =
         held[number]?.let { GitHubResult.Done(it.view) } ?: notHeld(number)
