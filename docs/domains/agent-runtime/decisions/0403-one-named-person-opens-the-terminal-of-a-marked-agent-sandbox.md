@@ -18,7 +18,9 @@ Refines:
 
 The owner signs in to Claude Code through the terminal of a marked agent
 sandbox. No agent client gets that terminal. The owner decided on 2026-12-23 to
-sign in to each agent sandbox in person. The right is for one named person only.
+sign in to each agent sandbox in person. That decision came relayed by a session
+on the Mac of the owner. The right is for one named person only.
+[Owner-main ruled this right on 2026-12-24](https://github.com/corekraft/kore/issues/8478#issuecomment-8030649550).
 
 These two tickets hold the decision:
 
