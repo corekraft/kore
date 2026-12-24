@@ -280,7 +280,7 @@ test("with database-backups off, a database and a non-vps environment get the fl
 });
 
 test.each(["nonprod", "prod"])(
-  "refuses the main target in %s, naming the ticket that refuses an own backup target, before stdin is read or kubectl runs: only vps may write its credential",
+  "refuses the main target in %s, naming docs/operations/backups.md, before stdin is read or kubectl runs: only vps may write its credential",
   async (name) => {
     const { runner, run } = kubectl();
     const stdin = vi.fn(async () => document);

@@ -70,7 +70,7 @@ test.each(["vps", "nonprod"])(
 );
 
 test.each(["nonprod", "prod"])(
-  "write-credential of the main target in %s refuses, naming the ticket that refuses an own backup target, and applies nothing",
+  "write-credential of the main target in %s refuses, naming docs/operations/backups.md, and applies nothing",
   async (name) => {
     await expect(writeWith(repositoryNamed(name), new Map())).rejects.toThrow(
       `kore backup write-credential refuses ${name}. It read and applied nothing. Do not pipe this key. This command applies the write key only for a vps target of kind interim. No command applies it for ${name} yet. See docs/operations/backups.md.`,
