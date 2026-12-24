@@ -1,4 +1,5 @@
 import type { Terminal } from "../terminal/index.js";
+import { holdsPathStart, outsideAllowedAddresses } from "./redaction.js";
 
 export const LANE = "undercurrent";
 export const LEAD = "undercurrent-lead";
@@ -12,8 +13,7 @@ const LANE_NAME = /^[a-z0-9-]{1,40}$/;
 const LINE_HELP =
   "is not a Cockpit line. Write `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` or `Pull #<n> waits on <lane>`.";
 
-const PRIVATE_PATH =
-  /(^|[\s"'`(=:])(~|\.{0,2})\/[\w.-]|[\w.-]+\/[\w.-]+\/|[\w-]+\/[\w-]+\.[a-z]{1,5}\b/;
+const RELATIVE_PATH = /[\w.-]+\/[\w.-]+\/|[\w-]+\/[\w-]+\.[a-z]{1,5}\b/;
 
 export interface Cockpit {
   goal: string;
@@ -293,5 +293,9 @@ export function freeTextsOf({
 }
 
 export function holdsPathOrAddress(text: string): boolean {
-  return text.includes("@") || PRIVATE_PATH.test(text);
+  return (
+    text.includes("@") ||
+    holdsPathStart(text) ||
+    RELATIVE_PATH.test(outsideAllowedAddresses(text))
+  );
 }

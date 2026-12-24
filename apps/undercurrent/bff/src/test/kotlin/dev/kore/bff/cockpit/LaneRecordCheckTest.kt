@@ -183,6 +183,15 @@ class LaneRecordCheckTest :
                 LaneRecordCheck.check(record) shouldContainExactly listOf("/bench/0/outcome")
             }
 
+            it("refuses a path in a text wherever it starts") {
+                textsWithAPathStart.forEach { text ->
+                    val record = lane("lane-minimal")
+                    record.put("now", text)
+
+                    LaneRecordCheck.check(record) shouldContainExactly listOf("/now")
+                }
+            }
+
             it("refuses a home path in a field that is not a text field, through Redaction") {
                 val record = lane("lane-minimal")
                 record.put("name", "/Users/someone")

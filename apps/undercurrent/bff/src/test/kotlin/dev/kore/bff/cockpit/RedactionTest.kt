@@ -4,6 +4,9 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import tools.jackson.databind.json.JsonMapper
 
+internal val textsWithAPathStart =
+    listOf("read [/invented]", "read </invented>", "read first,/invented")
+
 class RedactionTest :
     DescribeSpec({
         val mapper = JsonMapper.builder().build()
@@ -37,12 +40,40 @@ class RedactionTest :
                 }
             }
 
+            it("refuses a path wherever it starts") {
+                val others =
+                    listOf(
+                        "/invented",
+                        "https://example.test/invented",
+                        "https://github.com/corekraft,/invented",
+                    )
+                for (text in textsWithAPathStart + others) {
+                    val post = mapper.readTree("""{"note":"$text"}""")
+
+                    findSecrets(post) shouldBe listOf("/note")
+                }
+            }
+
+            it("passes a slash after a letter or a digit, and an allowed https address") {
+                for (text in
+                    listOf(
+                        "and/or 24/7",
+                        "infra/plans/invented.md",
+                        "https://github.com/corekraft/kore/pull/1",
+                        "see (https://github.com/corekraft/kore), then stop",
+                    )) {
+                    val post = mapper.readTree("""{"note":"$text"}""")
+
+                    findSecrets(post) shouldBe emptyList()
+                }
+            }
+
             it("passes a clean post") {
                 val post =
                     mapper.readTree(
                         """
                         {"services":[{"name":"undercurrent","repo":"https://github.com/corekraft/undercurrent",
-                          "note":"a homepage at /homepage and a ghp without underscore",
+                          "note":"a link start/homepage and a ghp without underscore",
                           "ideas":[{"title":"Show the cockpit","flag":null,"stage":"building"}]}]}
                         """
                             .trimIndent()

@@ -59,6 +59,16 @@ class LaneSubjectCheckTest :
                 refused.toString() shouldNotContain "/home/"
             }
 
+            it("refuses a path in a title wherever it starts") {
+                textsWithAPathStart.forEach { text ->
+                    val body = undercurrent()
+                    body.firstRequest().put("title", text)
+                    val expected = SubjectRefusal("/requests/0/title", "redaction")
+
+                    refusals(body).shouldContainExactly(expected)
+                }
+            }
+
             it("refuses a title of 121 characters with the rule maxLength") {
                 val refused = refusals(subject("refused-subject-long-title"))
                 val expected = SubjectRefusal("/requests/0/title", "maxLength")

@@ -337,6 +337,17 @@ class FactoryRecordCheckTest :
                 FactoryRecordCheck.check(record) shouldContainExactly listOf("/release")
             }
 
+            it("refuses a path in a text wherever it starts") {
+                textsWithAPathStart.forEach { text ->
+                    val record = factory("factory-all-well")
+                    record.firstOwner().put("text", text)
+                    record.put("release", text)
+
+                    FactoryRecordCheck.check(record) shouldContainExactly
+                        listOf("/release", "/owner/0/text")
+                }
+            }
+
             it("refuses a home path in a field that is not a text field, through Redaction") {
                 val record = factory("factory-minimal")
                 (record.section("totals").get("terminals") as ArrayNode).add(

@@ -93,6 +93,23 @@ describe("findSecrets refuses a secret wherever it sits", () => {
   });
 });
 
+describe("findSecrets judges a path by where it starts", () => {
+  it.each([
+    "read [/invented-notes]",
+    "read </invented-notes>",
+    "read first,/invented-notes",
+  ])("refuses %j", (title) => {
+    expect(findSecrets({ title })).toEqual(["$.title"]);
+  });
+
+  it.each([
+    "infra/plans/invented.md",
+    "https://github.com/corekraft/kore/pull/11",
+  ])("passes %j", (title) => {
+    expect(findSecrets({ title })).toEqual([]);
+  });
+});
+
 describe("findSecrets passes what holds no secret", () => {
   it("passes a clean snapshot", () => {
     expect(
@@ -110,7 +127,7 @@ describe("findSecrets passes what holds no secret", () => {
 
   it("passes text that only looks like a rejected pattern", () => {
     expect(
-      scan('{"name":"github-sync","note":"the home page at /homepage"}'),
+      scan('{"name":"github-sync","note":"the link start/homepage"}'),
     ).toEqual([]);
   });
 });

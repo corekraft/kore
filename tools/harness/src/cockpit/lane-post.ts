@@ -76,7 +76,7 @@ function setsFlagOn(text: string, flag: string): boolean {
 
 async function offRefusal(
   input: PostInput,
-  { flag }: PostTarget,
+  { flag, command, workflow }: PostTarget,
 ): Promise<Outcome | undefined> {
   const path = join(input.root, FLAG_FILE);
   const here =
@@ -84,7 +84,7 @@ async function offRefusal(
     setsFlagOn(await input.fs.readFile(path), flag);
   if (!here) {
     return refused(
-      `Nothing is dispatched: ${path} does not set ${flag} to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.`,
+      `Nothing is dispatched: ${path} does not set ${flag} to true, or the file is missing or is not JSON. To prove the post while the flag is off, run \`harness cockpit ${command} --dry-run > record.json\`, then \`gh workflow run ${workflow} --repo ${REPO} --ref main -F record=@record.json\`, and record the workflow run that the BFF accepted. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml.`,
     );
   }
   const main = await input.runner.run("gh", [
@@ -151,7 +151,7 @@ async function posted(
   }
   if (run.code !== 0) {
     return refused(
-      `gh did not dispatch ${workflow}: ${run.stderr.trim()}. Run \`gh auth status\`, then run the command again.`,
+      `gh did not dispatch ${workflow}: ${run.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`,
     );
   }
   await input.fs.writeFile(stamp, now.toISOString());

@@ -6,6 +6,16 @@ const REJECTED_PATTERNS = [
   "/Users/",
   "~/",
 ];
+const ALLOWED_ADDRESS = /https:\/\/github\.com(?:\/[\w./-]*|(?![\w-]|\.\w))/g;
+const PATH_START = /(?<![\p{L}\p{Nd}])\/[\w.-]/u;
+
+export function outsideAllowedAddresses(text: string): string {
+  return text.replace(ALLOWED_ADDRESS, " ");
+}
+
+export function holdsPathStart(text: string): boolean {
+  return PATH_START.test(outsideAllowedAddresses(text));
+}
 
 export function findSecrets(snapshot: unknown): string[] {
   const found: string[] = [];
@@ -15,7 +25,10 @@ export function findSecrets(snapshot: unknown): string[] {
 
 function collectRejected(node: unknown, path: string, found: string[]): void {
   if (typeof node === "string") {
-    if (REJECTED_PATTERNS.some((pattern) => node.includes(pattern))) {
+    if (
+      REJECTED_PATTERNS.some((pattern) => node.includes(pattern)) ||
+      holdsPathStart(node)
+    ) {
       found.push(path);
     }
     return;
