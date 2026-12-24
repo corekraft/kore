@@ -17,7 +17,7 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    ServiceAccount and NetworkPolicy of the cluster.
 2. patches/sandboxconfig-finalizer.yaml puts the protection finalizer of ate-controller on the
    sandbox configuration. Reason: ate-controller then has no write of this cluster object. To
-   remove the component, remove the finalizer by hand.
+   remove the component, follow the removal steps at the end of this file.
 3. patches/worker-namespace.yaml makes the namespace agent-sandbox-workers and holds its network
    policies in git. ate-controller logs a refused write of its own policy. The policy of Kore
    admits DNS only to kube-dns, where upstream admits port 53 of each address.
@@ -98,6 +98,10 @@ decision goes by the way of the record "The owner keeps only money": the advisor
 challenger. Go on only when no source of the list shows a sandbox. The step is in decision 13 of
 the record "Kore installs Agent Substrate from unchanged copies of its upstream files", in
 docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
+
+If a command fails or a check is not true, stop at that step. The deletion of the pools does not go
+back. To install again, turn the flag agent-substrate on and run
+`kore platform up --environment <environment>`. The sandboxes do not come back.
 
 First delete each WorkerPool while ate-controller still runs. This command returns when they are
 gone:

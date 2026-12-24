@@ -101,13 +101,27 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     The golden tags are in this database. After its loss, the golden snapshots in
     the store are orphans. So rebuild the store and the database together.
 
+    Before step 1, turn `agent-runtime.sandbox-api` off, and see that the
+    environment applied it. Keep it off until step 9 shows a closed store and no
+    setup account.
+
+    Then make the list of the agent sandboxes as step 1 of the image change in
+    decision 13 says, with its stop rules. The list of a holder needs the
+    database, so do not use it here. Tell the holder of each signed-in agent
+    sandbox first, because the rebuild ends the sign-in.
+
     On a cluster that holds a signed-in agent sandbox or stored data, the
-    rebuild needs a recorded yes before it starts, from the one whom
-    [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
-    names for destruction of data. The holder of each signed-in agent sandbox is
-    told first, because the rebuild ends the sign-in. An agent or a person then
-    runs it, with the access that the environment gives, and a second one checks
-    that no actor state is left. On a throwaway local cluster no yes is needed.
+    rebuild starts only after a recorded decision on this exact list. The
+    decision goes by the way of
+    [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
+    the advisor, or a brief with a challenger. On a throwaway local cluster no
+    decision is necessary.
+
+    An agent or a person then runs the rebuild, with the access that the
+    environment gives. A second one looks for actor state and must find none. If
+    a command fails, or a check is not true, stop at that step. If you stop after
+    step 4, do step 9 before you leave, because the store writes and the setup
+    account are open.
 
     In the commands, `<environment>` is the environment of the cluster, and
     `<context>` is its `kubeContext` in
@@ -117,10 +131,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     1. Delete each worker pod and the actor state.
 
-       First see that no marked agent sandbox runs. No command here shows the
-       mark, so treat each agent sandbox as a marked one. Run
-       `ls -A /var/lib/ate/actors` on each node. If a list is not empty, an agent
-       sandbox can run there, and the rebuild needs the yes above.
+       This step deletes the actor state, and that does not go back. The records
+       show the mark in `spec.signIn`. Treat a sandbox with no record as a
+       marked one. Run `ls -A /var/lib/ate/actors` on each node. If a list is
+       not empty, an agent sandbox can run there. Then go on only with the
+       decision above.
 
        Then save each worker pool, because step 7 makes it again:
        `kubectl --context <context> get workerpools.ate.dev --all-namespaces -o yaml > <pools-file>.new && mv <pools-file>.new <pools-file>`.
@@ -150,13 +165,16 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `setup.image` to the image of the service with its digest. With the setup
        account in the list, the chart also renders the setup Job. List that file under
        `componentValues` for `kore-agent-substrate` in the `environment.yaml` of
-       the environment.
-    3. Delete the database and the store with their data:
+       the environment. To go back before step 3, take these values out again.
+    3. Delete the database and the store with their data. This step does not go
+       back:
        `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store --ignore-not-found`
        and then
        `kubectl --context <context> --namespace ate-system delete persistentvolumeclaim data-postgres-0 data-ate-golden-store-0 --ignore-not-found`.
-    4. Run `kore platform up --env <environment>`. It makes an empty database and
-       an empty store. The start of the database makes the roles and the schema.
+    4. Run `kore platform up --environment <environment>`. It makes an empty
+       database and an empty store. The start of the database makes the roles and
+       the schema. It also opens the store writes and the setup account, until
+       step 9.
     5. Act as the setup account. Without `--token-file`, `kubectl ate` acts as a
        shared fallback account, which has no right here. Make the account. If the
        namespace or the account is there already, skip its command.
@@ -198,8 +216,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     9. If step 5 made the namespace, delete it:
        `kubectl --context <context> delete namespace agent-runtime-substrate-setup`.
        Then take the values of step 2 out again, and run
-       `kore platform up --env <environment>`. The store is then closed, and the
-       list of owners is `kore-no-bootstrap-owner` again.
+       `kore platform up --environment <environment>`. The store is then closed,
+       and the list of owners is `kore-no-bootstrap-owner` again.
+
+       Show this as steps 4 and 5 of the image change in decision 13 say. Only
+       after that, turn `agent-runtime.sandbox-api` on again.
 
     A run that stopped can go on. In steps 6 to 8, skip each atespace, access
     policy, actor template and actor that is there already. Do not do step 3
@@ -221,7 +242,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     owner while it is there. An environment names the setup account only for a
     first setup, a rebuild or a new sandbox image. The next change takes it out.
 
-    A change of the sandbox image has these steps, in this order:
+    A change of the sandbox image has these steps, in this order. `<environment>`
+    and `<context>` are as decision 11 says. Keep `agent-runtime.sandbox-api`
+    off from step 1 until step 7. If a command fails, or a check is not true,
+    stop at that step. If you stop after step 2, do step 4 before you leave,
+    because the store writes can be open.
 
     1. This step has a condition: the rules by which a delete ends a marked
        sandbox are on `main`. With them, a delete also frees the place of the
@@ -274,8 +299,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
        Read the three sources again directly before the delete. If they differ
        from the request, stop. Then each holder deletes its own sandboxes with
-       `DELETE /api/v1/agent-sandboxes/{id}` and its own token. The calls need
-       the caller check of the service, which the flag
+       `DELETE /api/v1/agent-sandboxes/{id}` and its own token. A delete does not
+       go back. The calls need the caller check of the service, which the flag
        `agent-runtime.caller-tokens` turns on.
 
        Or wait until the service ends each sandbox, at most 7 days. From the
@@ -303,10 +328,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        No source shows a sandbox. The pull request holds, with its full head, a
        recorded decision on this exact list. The decision goes by the way of
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
-       the advisor, or a brief with a challenger. If a source shows a sandbox, do
-       not merge. Stop and ask the one whom
+       the advisor, or a brief with a challenger.
+
+       If a source shows a sandbox, do not merge. Stop and ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
-       names for destruction of data.
+       names for destruction of data. To go back, close the pull request.
 
     2. Read the three sources of step 1 again, directly before this command.
        This command opens the writes, and the merge does not. If a source shows
@@ -316,7 +342,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `kore platform up --environment <environment>`.
 
        The setup Job makes the template. It looks for actors immediately before,
-       and it stops while an actor is in the atespace.
+       and it stops while an actor is in the atespace. The decision on the pull
+       request of step 1 allows this command. If the command or the Job fails, do
+       step 4. Step 4 closes the writes again.
 
        You see: `made actor template sandbox-<12 hex>` in the output of
        `kubectl --context <context> --namespace agent-runtime-substrate-setup logs job/substrate-setup`.
@@ -361,7 +389,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        Then run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 10m | kubectl ate get atespace agent-runtime --context <context> --token-file -`.
 
-       You see: the command fails with `PermissionDenied`. After each result, run
+       You see: the command fails with `PermissionDenied`. If it succeeds, the
+       account is still an owner, so do step 4 again. After each result, run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup delete serviceaccount substrate-setup`.
        A ServiceAccount that a person made stops the next install of the chart
        that lists the account.
@@ -377,7 +406,7 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        marked agent sandbox starts before steps 4, 5 and 6 show their results.
 
        You see: the spec `agent-substrate-sandbox-api-off` passes on that pull
-       request.
+       request. If it fails, do not merge. To go back, turn the flag off again.
 
     No live run has tried these steps. The golden digest Jobs are not on `main`
     yet, so no change of the image runs before them.

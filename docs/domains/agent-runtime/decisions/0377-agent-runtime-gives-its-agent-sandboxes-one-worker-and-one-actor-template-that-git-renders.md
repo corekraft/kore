@@ -63,11 +63,15 @@ who writes the template or who can use the atespace.
 ## Consequences
 
 - One agent sandbox runs at a time. A second sandbox needs a new decision.
-- A change of the image needs a golden build, and the sandbox must stop first.
+- A change of the image needs a golden build. First delete each sandbox, only
+  as step 1 of the image change in
+  [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
+  says.
 - Only the setup Job brings a later change of the image to Substrate. For each
   change, the environment names the setup account for one day. Decision 13 of
   [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
   gives the steps. Its conditions are:
+  - The flag `agent-runtime.sandbox-api` is off.
   - No actor is in the atespace, checked immediately before.
   - One pull request names the account and the image together. It holds, with
     its full head, a recorded decision on the exact list of agent sandboxes. The
