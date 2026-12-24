@@ -1487,6 +1487,11 @@
       "home": "agent-runtime",
       "why": "Sets the hosts that an agent sandbox may reach, a policy that only the agent runtime service writes.",
     },
+  "0375":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how an agent sandbox ends and starts while the agent runtime has no archive adapter.",
+    },
   "0378":
     {
       "home": "agent-runtime",

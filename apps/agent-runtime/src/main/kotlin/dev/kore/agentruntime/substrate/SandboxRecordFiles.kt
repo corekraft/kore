@@ -8,6 +8,7 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.SYNC
 import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
+import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import tools.jackson.module.kotlin.readValue
@@ -17,13 +18,18 @@ private const val SUFFIX = ".json"
 
 class SandboxRecordFiles(private val directory: Path) {
     private val json = jacksonObjectMapper()
+    private val log = LoggerFactory.getLogger(SandboxRecordFiles::class.java)
+    private val logged = mutableSetOf<Path>()
 
     @Synchronized
-    fun get(id: String): SandboxRecord? = fileOf(id)?.takeIf { Files.exists(it) }?.let(::read)
+    fun get(id: String): SandboxRecord? = fileOf(id)?.takeUnless { Files.notExists(it) }?.let(::read)
 
     @Synchronized
-    fun all(): List<SandboxRecord> =
-        io(directory) { Files.newDirectoryStream(directory, "*$SUFFIX").use { it.toList() } }.map(::read)
+    fun all(): List<SandboxRecord> = files().mapNotNull(::readable)
+
+    @Synchronized
+    fun unreadable(): List<String> =
+        files().filter { readable(it) == null }.map { it.fileName.toString().removeSuffix(SUFFIX) }
 
     @Synchronized
     fun put(record: SandboxRecord) {
@@ -41,6 +47,9 @@ class SandboxRecordFiles(private val directory: Path) {
         get(id)?.let(change)?.also(::put)
 
     @Synchronized
+    fun write(id: String, next: (SandboxRecord?) -> SandboxRecord): SandboxRecord = next(get(id)).also(::put)
+
+    @Synchronized
     fun remove(id: String) {
         val file = fileOf(id) ?: return
         io(file) { Files.deleteIfExists(file) }
@@ -48,15 +57,25 @@ class SandboxRecordFiles(private val directory: Path) {
 
     private fun fileOf(id: String): Path? = id.takeIf { FILE_ID.matches(it) }?.let { directory.resolve("$it$SUFFIX") }
 
+    private fun files(): List<Path> =
+        io(directory) { Files.newDirectoryStream(directory, "*$SUFFIX").use { it.toList() } }
+
+    private fun readable(file: Path): SandboxRecord? = try {
+        read(file).also { logged.remove(file) }
+    } catch (failure: SubstrateFailed) {
+        if (logged.add(file)) log.warn("{}", failure.message)
+        null
+    }
+
     private fun read(file: Path): SandboxRecord =
         try {
             io(file) { json.readValue<SandboxRecord>(Files.readString(file)) }
-        } catch (_: JacksonException) {
+        } catch (unparsed: JacksonException) {
             throw SubstrateFailed(
                 "The record file $file is not a record of an agent sandbox. Restore the file, or delete it " +
-                    "and delete its actor with kubectl-ate.",
+                    "and delete its actor with kubectl-ate. The parser says: ${unparsed.originalMessage}",
                 retry = false,
-            )
+            ).apply { initCause(unparsed) }
         }
 
     private fun <T> io(path: Path, block: () -> T): T =
