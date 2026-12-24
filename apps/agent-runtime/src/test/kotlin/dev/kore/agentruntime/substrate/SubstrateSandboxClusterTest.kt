@@ -6,6 +6,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
@@ -318,6 +319,45 @@ class SubstrateSandboxClusterTest {
             assertThrows(SubstrateFailed::class.java, { talking.run("7", "uname -a") }, live)
         }
         assertEquals(emptyList<String>(), asked)
+    }
+
+    private fun attaching(asked: MutableList<String>) = SubstrateSandboxCluster(
+        ate,
+        AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+        records,
+        object : ActorChannel {
+            override fun run(actor: String, command: String) = CommandResult("", "", 0)
+
+            override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+                asked += actor
+                throw SandboxActionUnavailable()
+            }
+        },
+    )
+
+    @Test
+    fun `no terminal opens in an actor whose policy is absent, empty or different`() {
+        val asked = mutableListOf<String>()
+        val talking = attaching(asked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_RUNNING"
+
+        for (live in others) {
+            ate.livePolicy = live
+
+            assertThrows(SubstrateFailed::class.java, { talking.terminal("7", "main", "k", 24, 80) }, live)
+        }
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test
+    fun `a terminal goes to an actor that has the listed policy`() {
+        val asked = mutableListOf<String>()
+        val talking = attaching(asked)
+        talking.create(spec("7"), "session-1", started)
+
+        assertThrows(SandboxActionUnavailable::class.java) { talking.terminal("7", "main", "k", 24, 80) }
+
+        assertEquals(listOf("sandbox-7"), asked)
     }
 
     @Test
