@@ -7,7 +7,7 @@ import { SESSION_END_FLAG } from './flags';
 
 const CSRF = { header: 'X-CSRF-TOKEN', token: crypto.randomUUID() };
 const OPEN = { signedIn: true, secondsLeft: 8 * 60 * 60, csrf: CSRF };
-const NOT_CONFIRMED = 'This app signed you out, but the sign-in service did not confirm the end of your sign-in. Your sign-in can still be there. It ends by itself within 10 hours.';
+const NOT_CONFIRMED = 'This app signed you out, but the sign-in service did not confirm the end of your sign-in. Your sign-in can still be there. It ends by itself within 10 hours. To try again, select Sign in again, then Sign out.';
 
 interface Post {
   method: string | undefined;

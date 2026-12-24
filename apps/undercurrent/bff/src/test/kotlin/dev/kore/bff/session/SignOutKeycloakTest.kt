@@ -9,6 +9,7 @@ import dev.kore.bff.signedInTo
 import dev.kore.bff.startAppWith
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -82,6 +83,21 @@ class SignOutKeycloakTest :
 
                 refused.statusCode() shouldBe 403
                 browser.whoami(app, session).statusCode() shouldBe 200
+                browser.signIn(app).askedForPassword shouldBe false
+            }
+
+            it("keeps a newer sign-in when an old sign-out request arrives after it") {
+                val browser = KeycloakBrowser()
+                val person = KeycloakForTests.person()
+                val older = browser.signedInTo(app, person)
+                val olderHeader = browser.csrfHeader(app, older)
+                app.signOut(older, olderHeader).statusCode() shouldBe 204
+                val newer = browser.signedInTo(app, person)
+
+                val replayed = app.signOut(older, olderHeader)
+
+                replayed.statusCode() shouldNotBe 204
+                browser.whoami(app, newer).statusCode() shouldBe 200
                 browser.signIn(app).askedForPassword shouldBe false
             }
         }

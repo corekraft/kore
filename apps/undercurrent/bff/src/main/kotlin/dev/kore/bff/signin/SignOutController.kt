@@ -14,7 +14,8 @@ import org.springframework.web.bind.annotation.RestController
 
 private const val NOT_CONFIRMED =
     "This app signed you out, but the sign-in service did not confirm the end of your sign-in. " +
-        "Your sign-in can still be there. It ends by itself within 10 hours."
+        "Your sign-in can still be there. It ends by itself within 10 hours. " +
+        "To try again, select Sign in again, then Sign out."
 
 data class SignOutRefusal(val message: String)
 
