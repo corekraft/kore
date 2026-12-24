@@ -164,6 +164,21 @@ class BuildSubjectTest {
     }
 
     @Test
+    fun `names no title that holds a token when the key is too long and the link is invalid`() {
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val title = "Fix $token"
+        val longKey = "k".repeat(61)
+        val refusal = refusedOf(listOf(request(longKey, Station.LIVE, title = title, link = "https://example.com/issues/8")))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message)
+            .contains("a request with an invalid link")
+            .doesNotContain(title)
+            .doesNotContain(token)
+            .doesNotContain(longKey)
+    }
+
+    @Test
     fun `stamps the subject with the time it was built, in UTC`() {
         val subject = builtOf(emptyList())
 
