@@ -10,7 +10,7 @@ import java.net.http.HttpConnectTimeoutException
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
-import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
 
 class GitHubUnreachable(message: String) : RuntimeException(message)
 
@@ -60,23 +60,33 @@ class HttpGitHubTransport(
             val answer = client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray())
             GitHubResponse(answer.statusCode(), answer.body())
         } catch (_: ConnectException) {
-            throw unreachable("")
+            throw unreachable()
         } catch (_: HttpConnectTimeoutException) {
-            throw unreachable("")
-        } catch (_: SSLException) {
-            throw unreachable(", because the TLS check of its certificate failed")
-        } catch (_: IOException) {
-            GitHubResponse(NO_ANSWER, ByteArray(0))
+            throw unreachable()
+        } catch (_: SSLHandshakeException) {
+            throw handshakeFailed()
+        } catch (failure: IOException) {
+            GitHubResponse(NO_ANSWER, ByteArray(0), failure)
         }
     }
 
-    private fun unreachable(cause: String): GitHubUnreachable {
-        val port = if (origin.port < 0) TLS_PORT else origin.port
-        return GitHubUnreachable(
-            "The service cannot connect to ${origin.host} port $port at ${address()}$cause. " +
-                "Its network allows only the GitHub IPv4 ranges $RANGES. " +
-                "Ask the owner of agent-runtime to check the address against them, then send the call again.",
+    private fun unreachable() =
+        GitHubUnreachable(
+            "The service cannot connect to ${target()}. Ask the owner of agent-runtime to check that egressAllow in " +
+                "apps/agent-runtime/charts/workload/values.yaml allows this host and port, for the GitHub IPv4 " +
+                "ranges $RANGES and no other range. Then send the call again.",
         )
+
+    private fun handshakeFailed() =
+        GitHubUnreachable(
+            "The TLS handshake with ${target()} failed, so the service sent nothing. Ask the owner of " +
+                "agent-runtime to check the certificate at that address and the trust store of the image. " +
+                "Then send the call again.",
+        )
+
+    private fun target(): String {
+        val port = if (origin.port < 0) TLS_PORT else origin.port
+        return "${origin.host} port $port at ${address()}"
     }
 
     private fun address(): String =
