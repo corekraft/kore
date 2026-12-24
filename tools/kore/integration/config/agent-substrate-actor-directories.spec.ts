@@ -236,7 +236,7 @@ test("the chart NOTICE points to the list-and-delete step before any delete or w
   );
 });
 
-test("the chart NOTICE copies no delete rule, so the rules live in one place", async () => {
+test("the chart NOTICE copies no rule for work or for an end by the service", async () => {
   const chart = await part(notice, "While ", "A second run can follow");
 
   expect([...withWork, ...serviceEnds].filter((sentence) => chart.includes(sentence))).toEqual([]);
