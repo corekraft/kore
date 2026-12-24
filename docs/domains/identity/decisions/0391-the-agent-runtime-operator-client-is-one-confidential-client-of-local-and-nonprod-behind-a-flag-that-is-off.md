@@ -40,8 +40,14 @@ The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded e
 - Only the Mac session reads the secret, through one shell pipe. The pipe writes no file and prints nothing.
 - The cluster keeps the secret the same way as the other client secrets of the realm on nonprod.
 - The secret does not rotate on its own. How a renewal rotates it is not decided yet. A renewal needs a new decision record that names the rotation.
-- The exception ends when the client goes off after the sign-in proof, or on 2027-01-31 if the client is not renewed by then. Nothing else ends it.
-- The chart does not delete the Secret. Its objects orphan on delete, so `disabled: true` leaves the Secret in place. Removing the Secret is a step that nothing in this repository performs yet. Who removes it, how, and by what date is an open decision for the identity lead. This record does not settle it.
+- The exception ends when the Secret and the five objects are confirmed absent under the removal below, and in every case by 2027-01-31. A renewal needs a new decision record, accepted by 2027-01-31.
+- The removal is decided by [the advisor's decision on the secret lifecycle](https://github.com/corekraft/kore/issues/8776#issuecomment-8014163533), and its ticket is [chore(identity): remove the agent-runtime-operator client and its Secret from nonprod by 2027-01-31](https://github.com/corekraft/kore/issues/8915).
+  - Who: identity-lead owns the removal and files its ticket. Only the Mac session runs the steps on kore-nonprod, each after the approval of owner-main.
+  - Step 1: a pull request sets `agentRuntimeOperatorClient.disabled` to true on nonprod. After the sync, confirm that the live Client has `enabled` false and is Synced and Ready, and that Keycloak holds the client as disabled. Do not go on before this.
+  - Step 2: a second pull request removes the declaration from nonprod. It leaves both switches off: the flag `agent-runtime-operator-client` false and `disabled` false or absent. Confirm that nonprod has synced it.
+  - Step 3: the Mac session deletes all five orphaned objects, in this order: ClientOptionalScopes `agent-runtime-operator-optional-scopes`, ClientDefaultScopes `agent-runtime-operator-default-scopes`, HardcodedClaimProtocolMapper `agent-runtime-operator-suborg`, AudienceProtocolMapper `agent-runtime-operator-audience`, then Client `agent-runtime-operator`. Confirm `deletionPolicy: Orphan` on each live object first. Do not use `--cascade=orphan`.
+  - Step 4: check the Secret `keycloak/agent-runtime-operator-oidc`. Delete it if it is still there. Confirm that the Secret and all five objects are absent, and that they stay absent after a later sync. Never print the Secret value.
+  - Date: the removal ends within 7 days after the client goes off, and in every case by 2027-01-31. On 2027-01-24, if the client is still on and no renewal record is accepted, identity-lead raises it with owner-main and starts step 1.
 
 ## Consequences
 
