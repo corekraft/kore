@@ -85,7 +85,8 @@ class HttpGitHubTransport(
         return GitHubUnreachable(
             "The service cannot connect to ${target()}. A possible cause is the network policy: egressAllow in " +
                 "apps/agent-runtime/charts/workload/values.yaml must allow this port for the GitHub IPv4 ranges " +
-                "$RANGES and no other range. Report that address to the owner of agent-runtime, then send the call again.",
+                "$RANGES and no other range. Report that address to the owner of agent-runtime, " +
+                "then send the call again.",
             failure,
         )
     }
