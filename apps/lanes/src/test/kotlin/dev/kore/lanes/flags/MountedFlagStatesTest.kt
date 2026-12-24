@@ -34,7 +34,8 @@ class MountedFlagStatesTest {
         assertThat(logLines.single()).contains(
             "lanes.flags.state-file",
             "Permission denied",
-            "`harness flag activate <flag> --environment <env>`",
+            "Only the activation path of the platform writes the state file of the app.",
+            "Do not write it by hand on a platform.",
             "`/etc/kore/flags`",
             "On a local run only, make the file readable at its path.",
             "Then wait 30 seconds for the next read.",
@@ -50,7 +51,8 @@ class MountedFlagStatesTest {
         assertThat(logLines.single()).contains(
             "lanes.flags.state-file",
             "JSON object",
-            "`harness flag activate <flag> --environment <env>`",
+            "Only the activation path of the platform writes the state file of the app.",
+            "Do not write it by hand on a platform.",
             "`/etc/kore/flags`",
             "On a local run only, write one JSON object, such as {\"lanes-view\": true}, at its path.",
             "Then wait 30 seconds for the next read.",
@@ -81,7 +83,8 @@ class MountedFlagStatesTest {
         assertThat(logLines.single()).contains(
             STATE_FILE,
             "missing",
-            "`harness flag activate <flag> --environment <env>`",
+            "Only the activation path of the platform writes the state file of the app.",
+            "Do not write it by hand on a platform.",
             "`/etc/kore/flags`",
             "On a local run only, write the file at its path.",
             "Then wait 30 seconds for the next read.",
@@ -97,7 +100,8 @@ class MountedFlagStatesTest {
         assertThat(logLines.single()).contains(
             "lanes.flags.state-file",
             "Unexpected character",
-            "`harness flag activate <flag> --environment <env>`",
+            "Only the activation path of the platform writes the state file of the app.",
+            "Do not write it by hand on a platform.",
             "`/etc/kore/flags`",
             "On a local run only, write one JSON object, such as {\"lanes-view\": true}, at its path.",
             "Then wait 30 seconds for the next read.",
@@ -114,7 +118,8 @@ class MountedFlagStatesTest {
         assertThat(logLines.single()).contains(
             "lanes-view",
             "The flag lanes-view in $STATE_FILE holds",
-            "`harness flag activate <flag> --environment <env>`",
+            "Only the activation path of the platform writes the state file of the app.",
+            "Do not write it by hand on a platform.",
             "`/etc/kore/flags`",
             "On a local run only, set it to true or false at its path.",
             "Then wait 30 seconds for the next read.",
