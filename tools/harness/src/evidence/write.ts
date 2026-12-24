@@ -25,11 +25,8 @@ import {
   findingMessage,
   findingsOf,
 } from "./scan.js";
-import {
-  runsOf,
-  type EvidenceInput,
-  type EvidenceResult,
-} from "./write-runs.js";
+import { runsOf } from "./write-runs.js";
+import type { EvidenceInput, EvidenceResult } from "./write-runs.js";
 
 export type { EvidenceInput, EvidenceResult } from "./write-runs.js";
 
@@ -177,9 +174,6 @@ function proofPartOf(
 const failingTests = (input: EvidenceInput, proof?: Proof) =>
   input.noTestFails === true ? (proof?.runs ?? []) : undefined;
 
-const withRule = <T>(input: EvidenceInput, part: T) =>
-  input.noTestFails === true ? { ...part, noTestFails: true } : part;
-
 async function proofOf(
   runner: Runner,
   input: EvidenceInput,
@@ -261,7 +255,8 @@ export async function writeEvidence(
     ...(diagram === undefined ? {} : { diagram }),
     ...(proof === undefined ? {} : { proof }),
     ...(live?.ok === true ? { outcome: live.outcome } : {}),
-    ...withRule(input, proofPartOf(profile, view.body)),
+    ...proofPartOf(profile, view.body),
+    noTestFails: input.noTestFails,
   });
   const spliced = spliceSection(view.body, section);
   if ("error" in spliced) {
@@ -288,9 +283,8 @@ export async function writeEvidence(
     );
   }
   await postEvidenceStatus(runner, {
-    pr: input.pr,
+    ...site,
     repo: input.repo,
-    root: input.root,
     head: view.headRefOid,
     state: stateOf(runs, failingTests(input, proof)),
     digest: digestOf(section),

@@ -123,7 +123,7 @@ export interface Parts {
   brief?: number;
   outcome?: RecordedOutcome;
   proofSkip?: string;
-  noTestFails?: boolean;
+  noTestFails?: boolean | undefined;
 }
 
 export function renderSection({
