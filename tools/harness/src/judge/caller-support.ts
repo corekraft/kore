@@ -9,9 +9,9 @@ export const ACTS: JudgeAct[] = ["merge", "approve", "send back"];
 export const OVERLAY = "/repo/infra/environments/local/environment.yaml";
 export const LEDGER = "/repo/.kore/state/ledger.jsonl";
 export const JUDGE_START =
-  "harness session spawn --role judge --name <name> --pr <n> --brief-file <file>";
+  "The product lead starts a judge with `harness session spawn --role judge --name <name> --pr <n> --brief-file <file>`. If you are another session, report to your lead.";
 export const LEAD_START =
-  "harness session spawn --role product-lead --name <name> --brief-file <file>";
+  "Run it in the product-lead session. If you are another session, report to your lead.";
 
 interface Fake {
   name: string;

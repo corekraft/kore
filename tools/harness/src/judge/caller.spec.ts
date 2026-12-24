@@ -151,9 +151,8 @@ describe("the role the landing asks for", () => {
     expect(message).toContain("Not allowed to land this pull request");
     expect(message).toContain(reason);
     expect(message).toContain("Only a session with the role product-lead may");
-    expect(message).toContain("Run `harness queue merge` in the product-lead");
     expect(message).toContain(LEAD_START);
-    expect(message).not.toContain("--role judge");
+    expect(message).not.toContain("session spawn");
   });
 
   it.each(ACTS)("refuses to %s for product-lead", async (act) => {
