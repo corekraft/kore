@@ -310,10 +310,16 @@ describe("the launch record the role check matches", () => {
     expect(message).toContain('the role "writer"');
   });
 
-  it("refuses when the ledger cannot be read", async () => {
+  const access = `Give this user read access to \`${LEDGER}\`, then rerun the command.`;
+
+  it.each([
+    ["EACCES", access],
+    ["EPERM", access],
+    ["EIO", "Remove that cause, then run again."],
+  ])("says what to do when the ledger fails with %s", async (code, fix) => {
     const deps = await depsOf();
     deps.fs.readLines = () => {
-      throw new Error("EACCES: ledger");
+      throw Object.assign(new Error(`${code}: ledger`), { code });
     };
 
     const message = String(
@@ -321,9 +327,9 @@ describe("the launch record the role check matches", () => {
     );
 
     expect(message).toContain(
-      "the launch records cannot be read (EACCES: ledger)",
+      `the launch records cannot be read (${code}: ledger).`,
     );
-    expect(message).toContain(`Give this user read access to \`${LEDGER}\``);
+    expect(message).toContain(`may. ${fix}`);
     expect(message).not.toContain("session spawn");
   });
 

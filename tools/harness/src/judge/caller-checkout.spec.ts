@@ -5,8 +5,13 @@ import { JudgeError } from "./errors.js";
 
 vi.mock("../runtime/index.js", () => ({}));
 
-function files(entries: Record<string, string>): FileSystem {
-  const missing = Object.assign(new Error("missing"), { code: "ENOENT" });
+const failure = (code: string) =>
+  Object.assign(new Error(`${code}: failed`), { code });
+
+function files(
+  entries: Record<string, string>,
+  missing = failure("ENOENT"),
+): FileSystem {
   return {
     isDirectory: (path: string) =>
       Promise.resolve(
@@ -46,6 +51,26 @@ describe("the main checkout the role check reads", () => {
     await expect(mainCheckoutOf(deps, "land")).rejects.toThrow(
       new JudgeError(
         "Not allowed to land this pull request: no main checkout holds /x or /outside. Run it from the main checkout.",
+      ),
+    );
+  });
+
+  const whole =
+    "Run the command and the harness bundle from a whole git checkout, then rerun.";
+  const remove = "Remove that cause, then run again.";
+
+  it.each([
+    ["ENOENT", whole],
+    ["ENOTDIR", whole],
+    ["EACCES", remove],
+    ["EIO", remove],
+  ])("says what to do when the lookup fails with %s", async (code, next) => {
+    const pointer = { "/tree/.git": "gitdir: /gone\n" };
+    const deps = { fs: files(pointer, failure(code)), cwd: "/tree" };
+
+    await expect(mainCheckoutOf(deps, "merge")).rejects.toThrow(
+      new JudgeError(
+        `The role of this session cannot be checked: the main checkout cannot be found from /tree or /tree (${code}: failed). ${next}`,
       ),
     );
   });
