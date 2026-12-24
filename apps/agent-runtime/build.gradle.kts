@@ -52,6 +52,7 @@ val programDirectory = extra["kubectlAteDirectory"] as File
 apply(from = "kubectl-ate-licences.gradle.kts")
 val licenceSource = extra["kubectlAteSourceArchive"] as String
 val licenceDirectory = extra["kubectlAteLicenceDirectory"] as File
+val goLicenceDirectory = extra["kubectlAteGoLicenceDirectory"] as File
 val licenceSha256 = extra["kubectlAteLicencesSha256"] as String
 val programGoVersion = extra["kubectlAteGoVersion"] as String
 tasks.named("checkKubectlAteLicences") { mustRunAfter("fetchKubectlAte") }
@@ -169,7 +170,8 @@ val licencePath = "/app/licenses/kubectl-ate"
 
 val extraStage = layout.buildDirectory.dir("extra")
 val stageExtras by tasks.registering(Copy::class) {
-    dependsOn(aotVerify, "fetchKubectlAte", "stageKubectlAteLicences", "checkKubectlAteLicences")
+    dependsOn(aotVerify, "fetchKubectlAte", "fetchKubectlAteGoLicence")
+    dependsOn("stageKubectlAteLicences", "checkKubectlAteLicences")
     into(extraStage)
     from(imageStage.map { it.file("app/app.jar") })
     from(imageStage.map { it.dir("app/otel") }) { into("otel") }
@@ -209,6 +211,10 @@ jib {
             path {
                 setFrom(licenceDirectory)
                 into = licencePath
+            }
+            path {
+                setFrom(goLicenceDirectory)
+                into = "$licencePath/go"
             }
         }
         permissions.set(mapOf(programPath to "755"))

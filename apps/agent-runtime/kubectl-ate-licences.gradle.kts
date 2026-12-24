@@ -19,6 +19,7 @@ val linkedProgram = layout.buildDirectory.file("kubectl-ate/kubectl-ate").get().
 
 extra["kubectlAteSourceArchive"] = kubectlAteSourceArchive
 extra["kubectlAteLicenceDirectory"] = licenceDirectory
+extra["kubectlAteGoLicenceDirectory"] = goLicenceFile.parentFile
 extra["kubectlAteLicencesSha256"] = kubectlAteLicencesSha256
 extra["kubectlAteGoVersion"] = kubectlAteGoVersion
 
@@ -66,10 +67,8 @@ tasks.register("fetchKubectlAteGoLicence") {
 }
 
 tasks.register("stageKubectlAteLicences") {
-    dependsOn("fetchKubectlAteGoLicence")
     inputs.property("source", kubectlAteSourceArchive)
     inputs.property("sha256", kubectlAteLicencesSha256)
-    inputs.files(goLicenceFile)
     outputs.dir(licenceDirectory)
     doLast {
         delete(licenceDirectory)
@@ -89,7 +88,6 @@ tasks.register("stageKubectlAteLicences") {
                 "kubectlAteCommit in kubectl-ate-licences.gradle.kts, read the new files and set " +
                 "kubectlAteLicencesSha256 to their digest."
         }
-        goLicenceFile.copyTo(licenceDirectory.resolve("go/LICENSE"))
     }
 }
 

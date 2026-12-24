@@ -131,8 +131,7 @@ class ImageProgramTest {
 
         val (exit, output) = gradle(
             project, "kubectl-ate-licences.gradle.kts",
-            "stageKubectlAteLicences", "-x", "fetchKubectlAteGoLicence",
-            "-PkubectlAteSourceArchive=${archive.toUri()}",
+            "stageKubectlAteLicences", "-PkubectlAteSourceArchive=${archive.toUri()}",
         )
 
         assertEquals(1, exit, output)
