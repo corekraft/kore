@@ -19,13 +19,13 @@ export type JudgeAct = "merge" | "approve" | "send back" | "land";
 const JUDGE = {
   roles: ["judge"],
   start:
-    "Start one with `harness session spawn --role judge --name <name> --pr <n> --brief-file <file>` and run the command in that session.",
+    "The product lead starts a judge with `harness session spawn --role judge --name <name> --pr <n> --brief-file <file>`. If you are another session, report to your lead.",
 };
 
 const LEAD = {
   roles: ["product-lead"],
   start:
-    "Run `harness queue merge` in the product-lead session, or start one with `harness session spawn --role product-lead --name <name> --brief-file <file>`.",
+    "Run it in the product-lead session. If you are another session, report to your lead.",
 };
 
 const RULES: Readonly<Record<JudgeAct, typeof JUDGE>> = {
