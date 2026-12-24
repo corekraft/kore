@@ -36,25 +36,21 @@ function renderWrapper(
     .replaceAll(HOST_PLACEHOLDER, host);
 }
 
-const INCUS_STUB = [
-  "#!/usr/bin/env bash",
-  "printf 'CALL\\0' >> \"$KORE_STUB_LOG\"",
-  'printf \'%s\\0\' "$@" >> "$KORE_STUB_LOG"',
-  'if [ "$*" = "exec $KORE_STUB_HOST -- true" ]; then',
-  '  left="$(cat "$KORE_STUB_PROBE" 2>/dev/null || echo 0)"',
-  '  if [ "$left" -gt 0 ]; then',
-  '    echo $((left - 1)) > "$KORE_STUB_PROBE"',
-  "    exit 1",
-  "  fi",
-  "fi",
-  "",
-].join("\n");
+const INCUS_STUB = `#!/usr/bin/env bash
+printf 'CALL\\0' >> "$KORE_STUB_LOG"
+printf '%s\\0' "$@" >> "$KORE_STUB_LOG"
+if [ "$*" = "exec $KORE_STUB_HOST -- true" ]; then
+  left="$(cat "$KORE_STUB_PROBE" 2>/dev/null || echo 0)"
+  if [ "$left" -gt 0 ]; then
+    echo $((left - 1)) > "$KORE_STUB_PROBE"
+    exit 1
+  fi
+fi
+`;
 
-const SLEEP_STUB = [
-  "#!/usr/bin/env bash",
-  "printf 'SLEEP\\0' >> \"$KORE_STUB_LOG\"",
-  "",
-].join("\n");
+const SLEEP_STUB = `#!/usr/bin/env bash
+printf 'SLEEP\\0' >> "$KORE_STUB_LOG"
+`;
 
 interface Sandbox {
   readonly script: string;
