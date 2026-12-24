@@ -50,3 +50,7 @@ Two delivery methods fail the route:
 - Whether a reseal may run as a named recovery step, although the owner direction allows one hand step only. The advisor decides, or a challenged brief.
 - Whether nonprod and prod keep the vps sops sources or take their own. The advisor decides, or a challenged brief.
 - Acceptance. This ADR stays proposed until the advisor accepts it. [The owner keeps only money](../decisions/0222-the-owner-keeps-only-money.md) gives the owner only spend, buy and account items.
+
+## Refinement, 2026-12-24: the backup write key of nonprod and prod is not sealed into git
+
+While the exception holds, the backup write key of kore-nonprod and kore-prod is not sealed into git. The exception is in [The backup write key is a recorded exception to secrets living only in the store](../domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md). The owner answered on 2026-12-24 that each key is never in git. The DNS-01 part of this record stays.
