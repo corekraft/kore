@@ -133,6 +133,10 @@ run = "KORE_CHECK_GITHUB_RANGES=1 npm --prefix tools/kore run test:integration -
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
 
+[tasks.test-integration-app-images-proof]
+description = "Run the specs of the app images proof script: the digest folder that download_digests removes on every exit, and the build-only and run paths. gh, git, crane and docker are stubs on the PATH, so no GitHub, no registry and no cluster are touched"
+run = "npm --prefix tools/kore run test:integration -- integration/delivery/app-images-build-only-digests.spec.ts integration/delivery/app-images-build-only.spec.ts integration/delivery/app-images-proof.spec.ts"
+
 [tasks.test-integration-agent-substrate-pools]
 description = "Run the spec of the scripts that make the signing key pools of Agent Substrate, and of the chart that carries them. Helm only, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate-pools.spec.ts"
@@ -349,6 +353,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the integration spec of the flag that gates the fstrim drop-ins on kore-agent-runner: its catalog entry for prod, its false value in the prod overlay, the play's default-false read, the flag-off skip of every new task, and the flag-off restore of both units. It reads files only: no playbook, no host, no cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim-flag.spec.ts"
 
+[tasks.test-integration-vps-agents-housekeeping-prune]
+description = "Run the integration spec of the worktree prune service of the agent runner: its PATH holds the folder where the agents role links hc, and keeps the mise shims and the system folders. It renders a template to a temporary file, with no host, cluster or Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-prune.spec.ts"
+
 [tasks.test-integration-secrets-api-flag]
 description = "Run the integration spec of the secrets-api flag alone: its catalog entry, and its off value in each overlay it applies to. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-flag.spec.ts"
@@ -474,9 +482,21 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Drive the max-pods option of the role agent-runner-spike with ansible-playbook on a scratch folder: off by default, one k3s restart for each change, and an undo that removes the kubelet argument. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agent-runner-spike-max-pods.spec.ts"
 
+[tasks.test-integration-vps-epyc-vms-check-mode]
+description = "Drive the role epyc-vms with ansible-playbook against a fake incus on localhost: a check-mode run prints the wanted and the present size of each VM, names each difference and calls no writing Incus command, and a normal run acts as before. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-epyc-vms-check-mode.spec.ts"
+
 [tasks.test-integration-vps-host-update-removal]
 description = "Run the integration spec of the host-update removal alone: the task that removes the applied record reports no change, and the removal never removes the git package. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-update-removal.spec.ts"
+
+[tasks.test-integration-vps-incus-removal]
+description = "Run the config spec of the incus role removal alone: the vps host holds no incus role directory, and the kore-epyc playbook names no incus role and keeps its epyc roles. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-incus-removal.spec.ts"
+
+[tasks.test-integration-vps-judge-vm]
+description = "Run the config spec of the judge VM alone: its size, bridge and cloud-init template, that no task deletes it, that its start waits for the agent, and that the root apply holds no judge file. Reads the role files, no cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-judge-vm.spec.ts"
 
 [tasks.test-integration-vps-k3s-epyc-vms]
 description = "Run the integration spec of the kore-prod and kore-nonprod play alone: the k3s maintenance window is held weekly on Sunday at 03:00 UTC and marked confirmed, and the upgrade window stays off. No cluster and no host"
