@@ -503,6 +503,17 @@
         "gates": ["apps/flagger/**"]
       },
       {
+        "name": "flag-service-gateway-route",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": [
+          "flag-service",
+          "external-gateway",
+          "external-gateway-static-listener",
+          "platform-shared-gateway"
+        ]
+      },
+      {
         "name": "grants-service",
         "kind": "feature",
         "applies": ["local", "vps", "nonprod", "prod"],
