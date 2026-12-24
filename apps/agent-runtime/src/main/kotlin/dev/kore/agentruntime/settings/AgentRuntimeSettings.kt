@@ -41,7 +41,15 @@ class AgentRuntimeSettings(
         val aliveHours: Int,
         val signInIdleHours: Int = 24,
         val signInAliveHours: Int = 168,
-    )
+        val sweepSeconds: String = "60",
+    ) {
+        fun outsideItsLimit(): String? = listOf(
+            Triple("sign-in-idle-hours", signInIdleHours.toString(), 24),
+            Triple("sign-in-alive-hours", signInAliveHours.toString(), 168),
+            Triple("sweep-seconds", sweepSeconds, 60),
+        ).firstOrNull { (_, value, most) -> value.toIntOrNull() !in 1..most }
+            ?.let { (name, value, most) -> "agent-runtime.expiry.$name is $value. Set it from 1 to $most" }
+    }
 
     class Links(val telemetryBase: String, val transcriptBase: String)
 
