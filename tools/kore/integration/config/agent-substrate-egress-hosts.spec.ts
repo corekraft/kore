@@ -11,7 +11,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
 import { parse } from "yaml";
-import { findRoot, loadRepository } from "../../src/config/index.js";
+import {
+  findRoot,
+  loadRepository,
+  type Repository,
+} from "../../src/config/index.js";
 import { platformRender } from "../../src/platform/index.js";
 import { ProcessRunner } from "../../src/runtime/index.js";
 import {
@@ -23,43 +27,11 @@ import {
 
 const component = "kore-agent-substrate";
 const list = "apps/agent-runtime/src/main/resources/sandbox-egress-hosts.txt";
-const overlay = "infra/environments/nonprod/environment.yaml";
 const catalogFlags = "infra/catalog/flags.yaml";
 const root = await findRoot();
 const made: string[] = [];
 
 type Changes = Record<string, string | null>;
-
-async function json<T>(path: string): Promise<T> {
-  return parse(await readFile(join(root, path), "utf8")) as T;
-}
-
-async function serviceFeature(on: boolean): Promise<Changes> {
-  const features = {
-    "agent-runtime-service": on,
-    "agent-substrate": true,
-  };
-  const environment = await json<{ features: object }>(overlay);
-  const manifest = await json<{ flags: { name: string }[] }>(catalogFlags);
-  const declared = Object.keys(features).map((name) => ({
-    name,
-    kind: "feature",
-    applies: ["local", "vps", "managed-example", "nonprod", "prod"],
-  }));
-  return {
-    [overlay]: JSON.stringify({
-      ...environment,
-      features: { ...environment.features, ...features },
-    }),
-    [catalogFlags]: JSON.stringify({
-      ...manifest,
-      flags: [
-        ...manifest.flags.filter(({ name }) => !(name in features)),
-        ...declared,
-      ],
-    }),
-  };
-}
 
 async function temporary(): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "egress-hosts-"));
@@ -83,10 +55,24 @@ async function link(from: string, to: string, changes: Changes) {
   }
 }
 
-async function repositoryWith(changes: Changes) {
+async function switchedOn(changes: Changes = {}) {
+  const manifest = parse(await readFile(join(root, catalogFlags), "utf8")) as {
+    flags: { name: string; notApplicable?: string[] }[];
+  };
+  const substrate = manifest.flags.find(
+    ({ name }) => name === "agent-substrate",
+  )!;
+  substrate.notApplicable = substrate.notApplicable!.filter(
+    (name) => name !== "nonprod",
+  );
   const shadow = await temporary();
-  await link(root, shadow, changes);
-  return loadRepository("nonprod", shadow);
+  await link(root, shadow, {
+    ...changes,
+    [catalogFlags]: JSON.stringify(manifest),
+  });
+  return loadRepository("nonprod", shadow, {
+    features: { "agent-runtime-service": true, "agent-substrate": true },
+  });
 }
 
 function namesListed(node: unknown): string[] {
@@ -102,11 +88,11 @@ function namesListed(node: unknown): string[] {
     : Object.values(node).flatMap(namesListed);
 }
 
-async function renderedHosts(changes: Changes): Promise<string[]> {
-  const repository = await repositoryWith(changes);
-  const substrate = repository.catalog.components.find(
-    ({ name }) => name === component,
-  )!;
+async function renderedHosts(repository: Repository): Promise<string[]> {
+  const substrate = structuredClone(
+    repository.catalog.components.find(({ name }) => name === component)!,
+  );
+  delete substrate.featureFlag;
   const output = await temporary();
   await platformRender(
     {
@@ -136,21 +122,22 @@ afterAll(async () => {
   }
 });
 
-async function serviceOnWithList(content: string | null) {
-  return { ...(await serviceFeature(true)), [list]: content };
-}
+test("renders no host for the egress gateway from the nonprod overlay as it is, with the service feature off", async () => {
+  const repository = await loadRepository("nonprod");
 
-test("renders no host for the egress gateway while the service feature is off", async () => {
-  expect(await renderedHosts(await serviceFeature(false))).toEqual([]);
+  expect(repository.environment.features).toMatchObject({
+    "agent-runtime-service": false,
+  });
+  expect(await renderedHosts(repository)).toEqual([]);
 });
 
-test("renders exactly the hosts of the service's list while the service feature is on", async () => {
+test("renders exactly the hosts of the service's list from the nonprod overlay with the service feature on", async () => {
   const lines = (await readFile(join(root, list), "utf8"))
     .split("\n")
     .filter(Boolean);
 
-  expect(lines.length).toBeGreaterThan(0);
-  const hosts = await renderedHosts(await serviceFeature(true));
+  expect(lines).toHaveLength(4);
+  const hosts = await renderedHosts(await switchedOn());
   expect(hosts.sort()).toEqual(lines.sort());
 });
 
@@ -160,18 +147,16 @@ test.each([
 ])(
   "stops at load, before any install, and names the list, when the list %s",
   async (_, content) => {
-    await expect(
-      repositoryWith(await serviceOnWithList(content)),
-    ).rejects.toThrow(list);
+    await expect(switchedOn({ [list]: content })).rejects.toThrow(list);
   },
 );
 
 test.each(["*.example.test", "203.0.113.7", "example.test:443"])(
   "refuses the line %s both at load and in the chart",
   async (line) => {
-    await expect(
-      repositoryWith(await serviceOnWithList(`${line}\n`)),
-    ).rejects.toThrow(`holds "${line}"`);
+    await expect(switchedOn({ [list]: `${line}\n` })).rejects.toThrow(
+      `holds "${line}"`,
+    );
     await expect(rendered(hostList([line]))).rejects.toThrow(
       "egress.hosts holds",
     );
