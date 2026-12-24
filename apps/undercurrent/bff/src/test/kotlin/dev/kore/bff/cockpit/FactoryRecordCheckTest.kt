@@ -58,10 +58,10 @@ class FactoryRecordCheckTest :
                     listOf("/owner/0/text")
             }
 
-            it("names the field colour when the record carries an unknown field") {
+            it("gives the place of an unknown field and not its name") {
                 FactoryRecordCheck.check(
                     factory("refused-factory-unknown-field")
-                ) shouldContainExactly listOf("/colour")
+                ) shouldContainExactly listOf("/<unknown-field>")
             }
 
             it("names the field release when its text is one character over the limit") {
@@ -303,7 +303,7 @@ class FactoryRecordCheckTest :
                 record.firstOwner().put("colour", "red")
 
                 FactoryRecordCheck.check(record) shouldContainExactly
-                    listOf("/main/colour", "/owner/0/colour")
+                    listOf("/main/<unknown-field>", "/owner/0/<unknown-field>")
             }
 
             it("refuses a record over 16 KiB with the empty pointer") {

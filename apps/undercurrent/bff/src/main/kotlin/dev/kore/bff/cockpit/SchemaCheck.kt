@@ -281,14 +281,11 @@ private class Layout(val runAddressFields: List<String>) {
                 errors += "$path is missing the required field `$it`."
             }
         val names = known + optional
-        node
-            .properties()
-            .map { it.key }
-            .filterNot { it in names }
-            .forEach {
-                errors +=
-                    "$path has an unknown field `$it`. The layout allows: ${names.joinToString()}."
-            }
+        if (node.properties().any { it.key !in names }) {
+            errors +=
+                "$path has an unknown field. Remove each field that the layout does not name. " +
+                    "The layout allows: ${names.joinToString()}."
+        }
         return true
     }
 
@@ -315,7 +312,10 @@ private class Layout(val runAddressFields: List<String>) {
             errors += "$path must be an object keyed by environment."
             return
         }
-        node.properties().forEach { (env, value) -> check(value, "$path.$env") }
+        node.properties().forEachIndexed { index, (env, value) ->
+            val shown = if (TextRules.isSlug(env)) env else "<key ${index + 1}>"
+            check(value, "$path.$shown")
+        }
     }
 
     fun word(

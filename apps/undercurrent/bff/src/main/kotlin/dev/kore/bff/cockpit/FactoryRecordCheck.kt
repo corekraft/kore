@@ -5,10 +5,7 @@ import tools.jackson.databind.JsonNode
 object FactoryRecordCheck {
     fun check(json: JsonNode): List<String> {
         if (json.toString().toByteArray(Charsets.UTF_8).size > MAX_BYTES) return listOf("")
-        return Walk(::hidesFactoryName)
-            .apply { record(json, "", factoryFields()) }
-            .pointers
-            .toList()
+        return Walk().apply { record(json, "", factoryFields()) }.pointers.toList()
     }
 }
 
@@ -28,8 +25,6 @@ private val mainOptionalFields = setOf("fullRunCompletedAt", "pushRunCompletedAt
 
 private val mainStateWords = setOf("green", "red", "unknown")
 private val envStateWords = setOf("up", "down", "unknown")
-
-private fun hidesFactoryName(name: String): Boolean = containsRedaction(name) || AT_SIGN in name
 
 private fun Walk.text(): Rule = shaped(TEXT_MAX, minLength = 1) { AT_SIGN !in it }
 

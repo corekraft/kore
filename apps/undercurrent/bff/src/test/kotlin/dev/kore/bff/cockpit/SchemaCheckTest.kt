@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -19,10 +20,11 @@ private fun ObjectNode.firstIdea(): ObjectNode =
 class SchemaCheckTest :
     DescribeSpec({
         describe("SchemaCheck.check") {
-            it("refuses a snapshot with an unknown field and names that field") {
+            it("refuses a snapshot with an unknown field and gives only its place") {
                 val errors = SchemaCheck.check(fixture("refused-unknown-field"))
 
-                errors.single() shouldContain "colour"
+                errors.single() shouldContain "has an unknown field"
+                errors.single() shouldNotContain "colour"
             }
 
             it("refuses a snapshot whose idea stage is not allowed and names the value") {
@@ -58,13 +60,14 @@ class SchemaCheckTest :
                 SchemaCheck.check(fixture("all-well")).shouldBeEmpty()
             }
 
-            it("refuses a mandate with a field the layout does not name, and names that field") {
+            it("refuses a mandate with an unknown field and gives only its place") {
                 val section = mandateSection()
                 (section.get(0) as ObjectNode).put("colour", "red")
 
                 val errors = SchemaCheck.check(withMandates(section))
 
-                errors.single() shouldContain "colour"
+                errors.single() shouldContain "has an unknown field"
+                errors.single() shouldNotContain "colour"
             }
 
             it("refuses a mandates section that is not a list of mandates") {
@@ -77,14 +80,15 @@ class SchemaCheckTest :
                 SchemaCheck.check(fixture("products")).shouldBeEmpty()
             }
 
-            it("refuses a product with a field the layout does not name, and names that field") {
+            it("refuses a product with an unknown field and gives only its place") {
                 val snapshot = fixture("products")
                 (snapshot.get("products").get(0) as ObjectNode).put("colour", "red")
 
                 val errors = SchemaCheck.check(snapshot)
 
                 errors.single() shouldBe
-                    "snapshot.products[0] has an unknown field `colour`. The layout allows: slug, name, domains, lane."
+                    "snapshot.products[0] has an unknown field. Remove each field that the " +
+                        "layout does not name. The layout allows: slug, name, domains, lane."
             }
 
             it("refuses a product that lacks the lane field and names that field") {
@@ -109,12 +113,12 @@ class SchemaCheckTest :
                     .shouldBeEmpty()
             }
 
-            it("refuses a lane with a field the layout does not name, and names that field") {
+            it("refuses a lane with an unknown field and gives only its place") {
                 val snapshot = fixture("snapshot-with-lanes")
                 (snapshot.get("lanes").get(0) as ObjectNode).put("colour", "red")
 
                 SchemaCheck.check(snapshot).single() shouldContain
-                    "snapshot.lanes[0] has an unknown field `colour`."
+                    "snapshot.lanes[0] has an unknown field."
             }
 
             it("refuses a lane that lacks asOf or silent, and names that field") {
@@ -127,13 +131,13 @@ class SchemaCheckTest :
                 }
             }
 
-            it("refuses an unknown field in each list of a lane, and names its path") {
+            it("refuses an unknown field in each list of a lane, and gives its place") {
                 for (list in listOf("blockers", "asks", "pulls", "writers", "bench")) {
                     val snapshot = fixture("snapshot-with-lanes")
                     (snapshot.get("lanes").get(0).get(list).get(0) as ObjectNode).put("colour", "x")
 
                     SchemaCheck.check(snapshot).single() shouldContain
-                        "snapshot.lanes[0].$list[0] has an unknown field `colour`."
+                        "snapshot.lanes[0].$list[0] has an unknown field."
                 }
             }
 
@@ -202,10 +206,10 @@ class SchemaCheckTest :
                 SchemaCheck.check(snapshot).shouldBeEmpty()
 
                 main.put("completedAt", "2026-12-18T09:40:00Z")
-                SchemaCheck.check(snapshot).single() shouldContain "unknown field `completedAt`"
+                SchemaCheck.check(snapshot).single() shouldContain "has an unknown field"
             }
 
-            it("refuses an unknown field in each object of a factory block, and names its path") {
+            it("refuses an unknown field in each factory object, and gives its place") {
                 for ((pointer, path) in
                     listOf(
                         "" to "",
@@ -220,7 +224,7 @@ class SchemaCheckTest :
                     (snapshot.at("/factory$pointer") as ObjectNode).put("colour", "x")
 
                     SchemaCheck.check(snapshot).single() shouldContain
-                        "snapshot.factory$path has an unknown field `colour`."
+                        "snapshot.factory$path has an unknown field."
                 }
             }
 

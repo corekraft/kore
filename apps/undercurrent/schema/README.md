@@ -4,7 +4,7 @@
 
 ## Texts and links
 
-`text-rules.json` is the one list of rules for the texts and links of the cockpit records, and `text-examples.json` holds its examples. The harness applies the list, and `text-rules.spec.ts` of the harness tests it on the examples. A test here, `text-rules.test.mjs`, holds the slug patterns of the schemas equal to the list.
+`text-rules.json` is the one list of rules for the texts and links of the cockpit records, and `text-examples.json` holds its examples. The harness applies the list, and `text-rules.spec.ts` of the harness tests it on the examples. The ingest of the BFF applies the same list behind the flag `undercurrent.cockpit-text-check`, and `TextRulesTest` tests it on the same examples. A test here, `text-rules.test.mjs`, holds the slug patterns of the schemas equal to the list.
 
 A sender does not put a commit into a text. It puts the commit into the link, as an address such as `https://github.com/corekraft/kore/commit/` and the commit. The rules refuse a long run of letters and digits in a text.
 

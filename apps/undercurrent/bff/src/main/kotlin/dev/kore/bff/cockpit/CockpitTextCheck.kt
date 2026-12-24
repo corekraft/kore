@@ -6,8 +6,11 @@ import tools.jackson.databind.JsonNode
 internal const val TEXT_CHECK_FLAG = "undercurrent.cockpit-text-check"
 
 private const val STRICTER_CHECK_FIX =
-    "Reword a word that starts with / or a web address outside https://github.com/corekraft/, " +
-        "then send the record again."
+    "Remove each path, network address, local name, e-mail sign, token, owner name and long " +
+        "run of letters and digits. Reword a word that starts with /, and use only an allowed " +
+        "link of https://github.com/corekraft/kore/. A name holds no run of 20 or more hex " +
+        "characters. The rules are in apps/undercurrent/schema/text-rules.json. Then send the " +
+        "record again."
 
 private val organisationAddress = Regex("""https://github\.com/corekraft/[\w./-]*""")
 private val pathStart = Regex("""(?<![\p{L}\p{Nd}])/[\w.-]""")
@@ -34,12 +37,26 @@ class CockpitTextCheck(
         record: String,
         json: JsonNode,
     ): List<String> {
-        val found = findSecrets(json, ::failsStricterCheck)
-        if (found.isEmpty() || TEXT_CHECK_FLAG in onNames()) return found
-        found.groupingBy(::fieldOf).eachCount().forEach { (field, count) ->
-            report("Stricter text check, report only: $record, field $field, count $count.")
+        val findings = findingsIn(json, record.substringBefore(' '))
+        if (findings.isEmpty() || TEXT_CHECK_FLAG in onNames()) {
+            return findings.map { it.pointer }.distinct()
         }
+        val lead = "Stricter text check, report only: ${labelOf(record)}"
+        findings
+            .groupingBy { fieldOf(it.pointer) to it.rule }
+            .eachCount()
+            .forEach { (place, count) ->
+                val (field, rule) = place
+                report("$lead, field $field, rule $rule, count $count.")
+            }
         return emptyList()
+    }
+
+    private fun labelOf(record: String): String {
+        val kind = record.substringBefore(' ')
+        val name = record.removePrefix("$kind ")
+        val shown = TextRules.isSlug(name) && TextRules.brokenRulesOf(name, kind).isEmpty()
+        return if (kind == "lane" && !shown) kind else record
     }
 
     private fun fieldOf(pointer: String): String = pointer.substringAfter('/').substringBefore('/')

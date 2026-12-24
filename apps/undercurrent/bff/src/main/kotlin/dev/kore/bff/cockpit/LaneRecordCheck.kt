@@ -38,7 +38,7 @@ private val outcomeWords = setOf("none", "merged", "sent-back", "failed")
 
 internal typealias Rule = (JsonNode, String) -> Unit
 
-internal class Walk(private val hidesName: (String) -> Boolean = ::containsRedaction) {
+internal class Walk {
     val pointers = linkedSetOf<String>()
 
     fun record(
@@ -57,7 +57,7 @@ internal class Walk(private val hidesName: (String) -> Boolean = ::containsRedac
         node.properties().forEach { (name, value) ->
             val rule = rules[name]
             if (rule == null) {
-                pointers += if (hidesName(name)) pointer else child(pointer, name)
+                pointers += "$pointer/<unknown-field>"
             } else {
                 rule(value, child(pointer, name))
             }

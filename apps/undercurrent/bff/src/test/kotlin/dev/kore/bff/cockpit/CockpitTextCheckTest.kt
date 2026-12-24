@@ -9,8 +9,11 @@ internal val textsWithAPathStart =
     listOf("read [/invented]", "read </invented>", "read first,/invented")
 
 internal const val REWORD_ANSWER =
-    "Reword a word that starts with / or a web address outside https://github.com/corekraft/, " +
-        "then send the record again."
+    "Remove each path, network address, local name, e-mail sign, token, owner name and long " +
+        "run of letters and digits. Reword a word that starts with /, and use only an allowed " +
+        "link of https://github.com/corekraft/kore/. A name holds no run of 20 or more hex " +
+        "characters. The rules are in apps/undercurrent/schema/text-rules.json. Then send the " +
+        "record again."
 
 private val otherTextsWithAPathStart =
     listOf(
@@ -26,8 +29,10 @@ private val plainTexts =
         "and/or 24/7",
         "infra/plans/invented.md",
         "https://github.com/corekraft/kore/pull/1",
-        "see (https://github.com/corekraft/kore), then stop",
+        "see (https://github.com/corekraft/kore/issues/1), then stop",
     )
+
+private const val HEX_RUN_NAME = "lane-0123456789abcdef0123"
 
 private fun post(json: String) = JsonMapper.builder().build().readTree(json)
 
@@ -51,6 +56,26 @@ class CockpitTextCheckTest :
                     check.refusals("snapshot", record).shouldBeEmpty()
                 }
             }
+
+            it("refuses a key that a rule finds and gives its place, not the key") {
+                val record = post("""{"uptime":{"10.20.30.40":1}}""")
+
+                check.refusals("snapshot", record) shouldContainExactly listOf("/uptime/<key 1>")
+            }
+
+            it("takes a commit in the commit field and refuses it in a text") {
+                val commit = "0123456789abcdef0123456789abcdef01234567"
+                val record = post("""{"release":{"commit":"$commit"},"note":"$commit"}""")
+
+                check.refusals("snapshot", record) shouldContainExactly listOf("/note")
+            }
+
+            it("refuses a name with a long run of hex characters") {
+                val record = post("""{"asks":[{"to":"$HEX_RUN_NAME"}]}""")
+
+                check.refusals("lane agent-runtime", record) shouldContainExactly
+                    listOf("/asks/0/to")
+            }
         }
 
         describe("the stricter text check with its flag off") {
@@ -66,7 +91,25 @@ class CockpitTextCheckTest :
                 check.refusals("lane agent-runtime", record).shouldBeEmpty()
 
                 val lead = "Stricter text check, report only: lane agent-runtime, field"
-                lines shouldContainExactly listOf("$lead now, count 1.", "$lead pulls, count 2.")
+                lines shouldContainExactly
+                    listOf(
+                        "$lead now, rule path-start, count 1.",
+                        "$lead pulls, rule path-start, count 2.",
+                    )
+            }
+
+            it("leaves a lane name that a rule refuses out of the report") {
+                val lines = mutableListOf<String>()
+                val check = CockpitTextCheck({ emptySet() }) { lines += it }
+                val record = post("""{"now":"read /invented"}""")
+
+                check.refusals("lane $HEX_RUN_NAME", record).shouldBeEmpty()
+
+                lines shouldContainExactly
+                    listOf(
+                        "Stricter text check, report only: lane, field now, " +
+                            "rule path-start, count 1."
+                    )
             }
 
             it("names the top-level field only, and never a key below it") {
@@ -77,7 +120,10 @@ class CockpitTextCheckTest :
                 check.refusals("snapshot", record).shouldBeEmpty()
 
                 lines shouldContainExactly
-                    listOf("Stricter text check, report only: snapshot, field services, count 1.")
+                    listOf(
+                        "Stricter text check, report only: snapshot, field services, " +
+                            "rule path-start, count 1."
+                    )
             }
 
             it("reports nothing when each text passes") {

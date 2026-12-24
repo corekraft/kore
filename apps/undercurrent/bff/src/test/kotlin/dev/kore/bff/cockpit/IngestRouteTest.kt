@@ -62,7 +62,7 @@ class IngestRouteTest :
                 val result = IngestRoute(appender).post(snapshot)
 
                 result.httpStatus shouldBe 422
-                (result as IngestResult.Invalid).errors.single() shouldContain "colour"
+                (result as IngestResult.Invalid).errors.single() shouldContain "unknown field"
                 appender.posts.shouldBeEmpty()
             }
 

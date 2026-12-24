@@ -256,7 +256,7 @@ class LaneRouteTest :
                         .postLane("Bearer ${laneToken()}", laneText { put("colour", "red") })
 
                 result.response.status shouldBe 422
-                result.response.contentAsString shouldBe """{"pointers":["/colour"]}"""
+                result.response.contentAsString shouldBe """{"pointers":["/<unknown-field>"]}"""
                 recorder.posts.isEmpty() shouldBe true
             }
 
