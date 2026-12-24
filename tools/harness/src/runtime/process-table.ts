@@ -22,8 +22,8 @@ export interface ProcessSources {
   readonly platform: NodeJS.Platform;
   readonly pid: number;
   readonly runner: Runner;
-  readFile(path: string): Promise<string>;
-  readlink(path: string): Promise<string>;
+  readonly readFile: (path: string) => Promise<string>;
+  readonly readlink: (path: string) => Promise<string>;
 }
 
 type Reader = Pick<ProcessTable, "entry" | "startValues">;
