@@ -127,8 +127,10 @@ is the SSH name of its node.
 
 Before step 2, use the list-and-delete step of the record "Kore installs Agent Substrate from
 unchanged copies of its upstream files" to turn the sandbox API off, to make the list, to write the
-request and to get each yes. Use its sources, its stop rules and its rules for a delete. Do not use
-its delete or wait, or its pull request, because step 4 here deletes the actor state. The request
+request and to get each yes. Before the step turns the sandbox API off, write in a ticket whether
+it was on. That ticket gets the request. A second run keeps that line. Use its sources, its stop
+rules and its rules for a delete. Do not use its delete or wait, or its pull request, because
+step 4 here deletes the actor state. The request
 gives each record and each name that you found in the directories. Each yes stands before step 2.
 Read the sources again directly before step 2. If they show a sandbox or a name that the request
 does not give, stop.
@@ -149,7 +151,7 @@ does not give, stop.
 7. Set each pool back to its count in that file, then delete the file:
     kubectl --context <context> -n agent-sandbox-workers scale workerpool <pool> --replicas=<count>
 
-Then turn the sandbox API on again, if it was on before.
+Then turn the sandbox API on again, only if that ticket says that it was on.
 
 To rebuild after the loss of the database, do the rebuild steps of the record
 "Kore installs Agent Substrate from unchanged copies of its upstream files". Rebuild the store and

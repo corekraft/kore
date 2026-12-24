@@ -377,7 +377,8 @@ permits: an agent can make the limit stricter.
 
        No source shows whether a sandbox holds work, so a missing sign-in mark
        does not show that a sandbox is free. Each agent sandbox counts as one
-       with work until its holder confirms in writing that it has none.
+       with work until its holder confirms in a comment on the ticket of the
+       request that it has none.
 
        Work is one of these three things:
 
@@ -400,11 +401,16 @@ permits: an agent can make the limit stricter.
        - A sandbox with a sign-in mark always needs the owner's yes, also when its
          holder says that it has no work. A record or a mark that you cannot read
          counts as a sign-in mark.
+       - The holder writes the confirmation as a comment on the ticket of the
+         request. The comment names the session that writes it. A message, or a
+         copy of it by another session, is no confirmation.
 
-       Then write a request with the list in a ticket. It gives each sandbox by its id, with
-       its holder, what is in it and the confirmation of its holder, if there is
-       one. It gives the time of the list.
-       It gives no private content, because the repository is public.
+       Then write a request with the list in a ticket, before you ask the
+       holders. It gives each sandbox by its id, with its holder and what you
+       know is in it. It gives the time of the list. Each holder confirms in a
+       comment there. The request and its comments give no private content,
+       because the repository is public.
+
        A delete ends the sign-in, and it loses
        the work in the sandbox. The person signs in again after the change.
 
@@ -457,7 +463,8 @@ permits: an agent can make the limit stricter.
        Nobody uses an end by the service to get round the rules for a delete.
        You can wait for the time end of a sandbox with work only if its holder
        knows the end time. The holder must also have the result outside the
-       sandbox, or give it up in writing. As a step of this procedure, you can
+       sandbox, or give it up in a comment on that ticket. As a step of this
+       procedure, you can
        wait for the time end of a sandbox with a sign-in or work, or in doubt,
        only after the owner's yes that names that sandbox, through owner-main.
        The service itself ends a sandbox at its time and asks nobody.

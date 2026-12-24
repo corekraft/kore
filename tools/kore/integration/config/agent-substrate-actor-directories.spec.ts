@@ -11,7 +11,8 @@ const notice = "infra/charts/platform-substrate/NOTICE";
 const ownerYes = "only after the owner's yes that names that sandbox, through owner-main";
 const withWork = [
   "No source shows whether a sandbox holds work, so a missing sign-in mark does not show that a sandbox is free.",
-  "Each agent sandbox counts as one with work until its holder confirms in writing that it has none.",
+  "Each agent sandbox counts as one with work until its holder confirms in a comment on the ticket of the request that it has none.",
+  "The holder writes the confirmation as a comment on the ticket of the request. The comment names the session that writes it. A message, or a copy of it by another session, is no confirmation.",
   "Work is one of these three things:",
   "a ticket that runs",
   "a result that the relay has not yet taken and stored outside the sandbox",
@@ -42,7 +43,7 @@ const serviceEnds = [
   "It does the same with a marked one that crashed or that Substrate suspended.",
   "Nobody uses an end by the service to get round the rules for a delete.",
   "You can wait for the time end of a sandbox with work only if its holder knows the end time.",
-  "The holder must also have the result outside the sandbox, or give it up in writing.",
+  "The holder must also have the result outside the sandbox, or give it up in a comment on that ticket.",
 ];
 
 async function part(file: string, from: string, to: string): Promise<string> {
@@ -126,7 +127,7 @@ test("the template record names the same consenter for that list", async () => {
   expect(conditions).toContain("For each sandbox with a sign-in or work on that list, the decision is the owner's yes that names it, through owner-main.");
 });
 
-test("no source shows work, so a sandbox is free only after its holder confirms it in writing", async () => {
+test("no source shows work, so a sandbox is free only after its holder confirms it on the ticket", async () => {
   const step = await listStep();
 
   expect(withWork.filter((sentence) => !step.includes(sentence))).toEqual([]);
@@ -197,10 +198,9 @@ test("the list of principles names the stricter exception beside the money limit
 });
 
 test("the yes has a request in a ticket to stand on, with no private content", async () => {
-  const noPrivateContent = "It gives no private content, because the repository is public.";
-
-  expect(await listStep()).toContain("Then write a request with the list in a ticket.");
-  expect(await listStep()).toContain(`It gives the time of the list. ${noPrivateContent}`);
+  expect(await listStep()).toContain(
+    "Then write a request with the list in a ticket, before you ask the holders. It gives each sandbox by its id, with its holder and what you know is in it. It gives the time of the list. Each holder confirms in a comment there. The request and its comments give no private content, because the repository is public. A delete ends the sign-in,",
+  );
 });
 
 test("the idle end of a marked sandbox is 24 hours with no work, as its record counts work", async () => {
@@ -245,12 +245,12 @@ test("the chart NOTICE copies no rule for work or for an end by the service", as
 
 test("before the disk is freed, the record's list, request and yes come before the pools go to 0", async () => {
   expect(await freeSpace()).toContain(
-    `Before step 2, use the list-and-delete step of the record "${recordTitle}" to turn the sandbox API off, to make the list, to write the request and to get each yes. Use its sources, its stop rules and its rules for a delete. Do not use its delete or wait, or its pull request, because step 4 here deletes the actor state. The request gives each record and each name that you found in the directories. Each yes stands before step 2. Read the sources again directly before step 2. If they show a sandbox or a name that the request does not give, stop. 1. Save the replica counts.`,
+    `Before step 2, use the list-and-delete step of the record "${recordTitle}" to turn the sandbox API off, to make the list, to write the request and to get each yes. Before the step turns the sandbox API off, write in a ticket whether it was on. That ticket gets the request. A second run keeps that line. Use its sources, its stop rules and its rules for a delete. Do not use its delete or wait, or its pull request, because step 4 here deletes the actor state. The request gives each record and each name that you found in the directories. Each yes stands before step 2. Read the sources again directly before step 2. If they show a sandbox or a name that the request does not give, stop. 1. Save the replica counts.`,
   );
 });
 
-test("after the disk is freed, the sandbox API goes on again only if it was on before", async () => {
-  expect(await freeSpace()).toContain("--replicas=<count> Then turn the sandbox API on again, if it was on before.");
+test("after the disk is freed, the sandbox API goes on again only if the ticket says that it was on", async () => {
+  expect(await freeSpace()).toContain("--replicas=<count> Then turn the sandbox API on again, only if that ticket says that it was on.");
 });
 
 test("the removal of the component names the step of the record", async () => {
