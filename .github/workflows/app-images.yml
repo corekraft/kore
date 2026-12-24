@@ -123,11 +123,11 @@ jobs:
           set -euo pipefail
           file="$RUNNER_TEMP/java-jdk.tar.gz"
           if ! curl --fail --location --retry 5 --retry-all-errors --output "$file" "$JAVA_RELEASE_URL"; then
-            echo "the Java release file cannot be downloaded from $JAVA_RELEASE_URL, so no JDK is set up and nothing is built. Check that the address answers, then rerun the workflow." >&2
+            echo "the Java release file cannot be downloaded from $JAVA_RELEASE_URL, so no JDK is set up, no Jib image is built and nothing is signed. Check that the address answers, then rerun the workflow." >&2
             exit 1
           fi
           if ! printf '%s  %s\n' "$JAVA_RELEASE_SHA256" "$file" | sha256sum --check --strict; then
-            echo "the Java release file from $JAVA_RELEASE_URL does not match the pinned sha256 $JAVA_RELEASE_SHA256, so no JDK is set up and nothing is built. The download was altered or the release changed. Rerun the workflow once. If it fails again, check the release at that address, then set JAVA_RELEASE_SHA256 in the top-level env of .github/workflows/app-images.yml to the sha256 of the file you verified, then rerun the workflow." >&2
+            echo "the Java release file from $JAVA_RELEASE_URL does not match the pinned sha256 $JAVA_RELEASE_SHA256, so no JDK is set up, no Jib image is built and nothing is signed. The download was altered or the release changed. Rerun the workflow once. If it fails again, check the release at that address, then set JAVA_RELEASE_SHA256 in the top-level env of .github/workflows/app-images.yml to the sha256 of the file you verified, then rerun the workflow." >&2
             exit 1
           fi
       - name: Set up Java for the Jib builds
@@ -660,11 +660,11 @@ jobs:
           set -euo pipefail
           file="$RUNNER_TEMP/java-jdk.tar.gz"
           if ! curl --fail --location --retry 5 --retry-all-errors --output "$file" "$JAVA_RELEASE_URL"; then
-            echo "the Java release file cannot be downloaded from $JAVA_RELEASE_URL, so no JDK is set up and nothing is built. Check that the address answers, then rerun the workflow." >&2
+            echo "the Java release file cannot be downloaded from $JAVA_RELEASE_URL, so no JDK is set up, the N-1 check cannot run and nothing is signed. Check that the address answers, then rerun the workflow." >&2
             exit 1
           fi
           if ! printf '%s  %s\n' "$JAVA_RELEASE_SHA256" "$file" | sha256sum --check --strict; then
-            echo "the Java release file from $JAVA_RELEASE_URL does not match the pinned sha256 $JAVA_RELEASE_SHA256, so no JDK is set up and nothing is built. The download was altered or the release changed. Rerun the workflow once. If it fails again, check the release at that address, then set JAVA_RELEASE_SHA256 in the top-level env of .github/workflows/app-images.yml to the sha256 of the file you verified, then rerun the workflow." >&2
+            echo "the Java release file from $JAVA_RELEASE_URL does not match the pinned sha256 $JAVA_RELEASE_SHA256, so no JDK is set up, the N-1 check cannot run and nothing is signed. The download was altered or the release changed. Rerun the workflow once. If it fails again, check the release at that address, then set JAVA_RELEASE_SHA256 in the top-level env of .github/workflows/app-images.yml to the sha256 of the file you verified, then rerun the workflow." >&2
             exit 1
           fi
       - name: Set up Java for the application's N-1 scripts
