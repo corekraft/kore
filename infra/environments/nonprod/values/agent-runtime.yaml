@@ -11,3 +11,12 @@ egressAllow:
     ports:
       - protocol: TCP
         port: 443
+github:
+  holdingRepository: corekraft/agent-runtime-holding
+person:
+  clientId: kore-terminal
+serviceLimits:
+  warm-pool: 0
+  quotas:
+    factory: 1
+  quotas-default: 0

@@ -195,7 +195,7 @@ test("takes the limit of a range from the settings", async () => {
       "--set",
       "egressAllowMinPrefix.ipv4=24",
     ),
-  ).rejects.toThrow(/wider than \/24/);
+  ).rejects.toThrow(/in the values file of the environment .* wider than \/24/);
 });
 
 test("refuses each range when the settings hold no limit", async () => {

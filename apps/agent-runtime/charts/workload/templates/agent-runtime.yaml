@@ -57,6 +57,20 @@ spec:
             - name: AGENTRUNTIME_CALLERTOKENS_JWKSETURI
               value: {{ . | quote }}
             {{- end }}
+            - name: AGENTRUNTIME_GITHUB_APPID
+              valueFrom:
+                configMapKeyRef: {name: agent-runtime-github-app, key: app-id, optional: true}
+            - name: AGENTRUNTIME_GITHUB_INSTALLATIONID
+              valueFrom:
+                configMapKeyRef: {name: agent-runtime-github-app, key: installation-id, optional: true}
+            {{- with .Values.github.holdingRepository }}
+            - name: AGENTRUNTIME_GITHUB_HOLDINGREPOSITORY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.person.clientId }}
+            - name: AGENTRUNTIME_PERSON_CLIENTID
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.serviceLimits }}
             {{- range $name, $limit := . }}
             {{- if not (has $name (list "sizes" "shape-limits" "warm-pool" "quotas" "quotas-default" "expiry")) }}
@@ -81,6 +95,8 @@ spec:
             {{- if kindIs "map" .Values.flags }}
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
             {{- end }}
+            - {name: github-app, mountPath: /var/run/secrets/agent-runtime-github-app, readOnly: true}
+            - {name: person, mountPath: /etc/agent-runtime/person, readOnly: true}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -97,6 +113,10 @@ spec:
           configMap:
             name: agent-runtime-flags
         {{- end }}
+        - name: github-app
+          secret: {secretName: agent-runtime-github-app, optional: true}
+        - name: person
+          configMap: {name: agent-runtime-person, optional: true}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
