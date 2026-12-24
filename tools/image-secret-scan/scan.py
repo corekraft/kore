@@ -22,13 +22,17 @@ PEM = re.compile(
 )
 WRAPPED = re.compile(rb"LS0tLS1CRUdJTi(?:[A-Za-z0-9+/\s]|\\+[rn])*")
 BREAKS = re.compile(rb"\s|\\+[rn]")
+ADDRESS_END = rb"(?:\Z|\x00|\r?\n|[\x01\x03-\x0c\x0f-\x14][\x00-\x08])"
+PLAIN_LOCAL_DATABASE = re.compile(
+    rb"jdbc:(?=postgresql://(?:localhost|127\.0\.0\.1)(?::[0-9]+)?(?:/[A-Za-z0-9_-]+)?" + ADDRESS_END + rb")"
+)
 FOUND = 183
 RULES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules.yaml")
 
 
 def view(data):
     wide = [match.replace(b"\x00", b"") for pattern in WIDE for match in pattern.findall(data)]
-    text = b"\n".join([data.translate(PRINTABLE), *wide])
+    text = b"\n".join([PLAIN_LOCAL_DATABASE.sub(b"jdbc_", data).translate(PRINTABLE), *wide])
     return TEXT_HEAD + text.replace(b"trufflehog:ignore", b"trufflehog_ignore")
 
 
@@ -155,7 +159,7 @@ class Batch:
 
 
 def scanner_process(command):
-    done = subprocess.run(command, capture_output=True, timeout=3600)
+    done = subprocess.run(command, capture_output=True, timeout=1200)
     return done.returncode, done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")
 
 
