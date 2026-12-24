@@ -115,6 +115,20 @@ class AgentRuntimeWiringTest {
     }
 
     @Test
+    fun `with Substrate off, the warm pool starts no agent sandbox`() {
+        val pool = AgentRuntimeConfiguration().warmPool(
+            KubernetesSandboxCluster(RecordingKubernetesApi(), settings),
+            settings,
+            Clock.systemUTC(),
+            AgentRuntimeConfiguration().sandboxIds(),
+            LocalAdmission(),
+            FlagSource { flag, subject -> flag == SANDBOX_API && subject == "warm-pool" },
+        )
+
+        assertEquals(0, pool.refill("factory").size)
+    }
+
+    @Test
     fun `the service uses KubernetesSandboxCluster over RestKubernetesApi`() =
         started(TestArchiveConfig::class.java) {
             assertInstanceOf(KubernetesSandboxCluster::class.java, getBean(SandboxCluster::class.java))

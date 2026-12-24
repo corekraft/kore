@@ -84,7 +84,7 @@ export const uptimeHelp: CommandHelp = {
 
 export const lanePublishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit record of the lane undercurrent and posts it with the workflow cockpit-lane-post.yml. The text comes from the `## Cockpit` section of handoff/undercurrent-lead.md, with the lines `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` and `Pull #<n> waits on <lane>`. No other line of a lane file leaves the host. The pulls come from one GitHub query. The writers are the writer sessions under the undercurrent-lead terminal and each live terminal that a `Writer` line names. Before it prints or posts, it runs the redaction checks and the lane record schema check.",
+    "Builds the cockpit record of the lane undercurrent and posts it with the workflow cockpit-lane-post.yml. The text comes from the `## Cockpit` section of handoff/undercurrent-lead.md, with the lines `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` and `Pull #<n> waits on <lane>`. No other line of a lane file leaves the host. The pulls come from one GitHub query. The writers are the writer sessions under the undercurrent-lead terminal and each live terminal that a `Writer` line names. Before it prints or posts, it runs the redaction checks and the lane record schema check. A pull title that a redaction check refuses does not stop the command: the record holds `#<number>: title not shown` in its place, and stderr names the pull request.",
   when: "To show the goal, the blockers, the open asks, the pulls and the writers of the lane undercurrent on the Undercurrent screen.",
   whenNot:
     "To post another lane: the lane name is fixed. A second post within 4 minutes is refused.",
@@ -104,7 +104,7 @@ export const lanePublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a lane file or its Cockpit section is missing or unreadable, a field holds a path, an address, an owner name or a token, the record fails the schema or is above 6144 bytes, the GitHub query, hc or the dispatch fails, the flag is not true on main and in this checkout, another lane post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
+        "a lane file or its Cockpit section is missing or unreadable, a field other than a pull title holds a path, an address, an owner name or a token, the record fails the schema or is above 6144 bytes, the GitHub query, hc or the dispatch fails, the flag is not true on main and in this checkout, another lane post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {
@@ -153,7 +153,7 @@ export const watchHelp: CommandHelp = {
 
 export const factoryPublishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run. The state of main is red when the merge gate's reading of main (readMainRed) holds a run, or when a required check of the head commit of main failed, timed out, was cancelled, did not start or needs an action. Else it is unknown when the gate cannot be read, when the rules of main cannot be read or name no required check, when the push runs of the head commit cannot be read, or when a required check is missing, still runs, is stale, is only skipped, is only neutral or cannot be read. Else it is also unknown while the push workflow with the name of a required check runs, and when that run ended without success, because such a run may not have posted its checks, and another workflow can post a passed check of the same name. Else it is green, so it is never green without both readings clear. An unknown state prints its causes on stderr, each with a next step.",
+    "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. A title of a waiting item that the redaction check refuses does not stop the command: the record holds `#<number>: title not shown` in its place, and stderr names the item. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run. The state of main is red when the merge gate's reading of main (readMainRed) holds a run, or when a required check of the head commit of main failed, timed out, was cancelled, did not start or needs an action. Else it is unknown when the gate cannot be read, when the rules of main cannot be read or name no required check, when the push runs of the head commit cannot be read, or when a required check is missing, still runs, is stale, is only skipped, is only neutral or cannot be read. Else it is also unknown while the push workflow with the name of a required check runs, and when that run ended without success, because such a run may not have posted its checks, and another workflow can post a passed check of the same name. Else it is green, so it is never green without both readings clear. An unknown state prints its causes on stderr, each with a next step.",
   when: "To show main, the environments, the release, the wait on the owner and the totals on the Undercurrent screen.",
   whenNot:
     "To post on a schedule: use cockpit watch. A second post within 4 minutes is refused.",
@@ -175,7 +175,7 @@ export const factoryPublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the GitHub query, a gh run list call, hc or the dispatch fails, a free text holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
+        "the GitHub query, a gh run list call, hc or the dispatch fails, a free text other than a title holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {

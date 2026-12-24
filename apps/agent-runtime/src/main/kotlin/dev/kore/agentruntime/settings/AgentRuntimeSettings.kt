@@ -20,6 +20,7 @@ class AgentRuntimeSettings(
     val shapeLimits: ShapeLimits = ShapeLimits(),
     val serviceImageRepository: String = "ghcr.io/cloudnative-pg",
     val flagger: Flagger = Flagger(),
+    val flagsFile: String = "",
     val substrate: Substrate = Substrate(),
     val suspendEnabled: Boolean = false,
 ) {
@@ -36,7 +37,20 @@ class AgentRuntimeSettings(
 
     class Dimensions(val vcpu: Int, val memoryGiB: Int)
 
-    class Expiry(val idleHours: Int, val aliveHours: Int)
+    class Expiry(
+        val idleHours: Int,
+        val aliveHours: Int,
+        val signInIdleHours: Int = 24,
+        val signInAliveHours: Int = 168,
+        val sweepSeconds: String = "60",
+    ) {
+        fun outsideItsLimit(): String? = listOf(
+            Triple("sign-in-idle-hours", signInIdleHours.toString(), 24),
+            Triple("sign-in-alive-hours", signInAliveHours.toString(), 168),
+            Triple("sweep-seconds", sweepSeconds, 60),
+        ).firstOrNull { (_, value, most) -> value.toIntOrNull() !in 1..most }
+            ?.let { (name, value, most) -> "agent-runtime.expiry.$name is $value. Set it from 1 to $most" }
+    }
 
     class Links(val telemetryBase: String, val transcriptBase: String)
 
@@ -55,11 +69,12 @@ class AgentRuntimeSettings(
         val routerCredentials: String = "",
         val routerCa: String = "",
         val records: String = "",
-        val atespace: String = "ate-demo-sandbox",
-        val template: String = "sandbox-template",
+        val atespace: String = "",
+        val template: String = "",
         val vcpu: Int = 2,
         val memoryGiB: Int = 1,
         val timeoutSeconds: Long = 120,
+        val installTimeoutSeconds: Long = 270,
         val terminalIdleSeconds: Long = 900,
         val terminalSessions: Int = 8,
     )

@@ -6,6 +6,7 @@ import {
   type FileSystem,
 } from "../runtime/index.js";
 import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
+import { withNotices } from "./held-titles.js";
 import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
 import type { Outcome } from "./publish.js";
 
@@ -265,12 +266,10 @@ export async function lanePublishOf(input: LanePublishInput): Promise<Outcome> {
   if (!checked.ok) {
     return checked;
   }
-  if (input.dryRun) {
-    return { ok: true, stdout: `${JSON.stringify(checked.record, null, 2)}\n` };
-  }
-  return (
-    staleRefusal(input, checked.record.lastActivityAt) ??
-    sizeRefusal(checked.record) ??
-    dispatchedOf(input, checked.record, LANE_POST)
-  );
+  const outcome: Outcome = input.dryRun
+    ? { ok: true, stdout: `${JSON.stringify(checked.record, null, 2)}\n` }
+    : (staleRefusal(input, checked.record.lastActivityAt) ??
+      sizeRefusal(checked.record) ??
+      (await dispatchedOf(input, checked.record, LANE_POST)));
+  return withNotices(outcome, checked.notices);
 }

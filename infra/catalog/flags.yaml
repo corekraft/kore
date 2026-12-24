@@ -790,6 +790,11 @@
         "pending": true,
         "reason": "The temporary sign-in test user chart is not delivered until its nonprod proof has run."
       },
+      {
+        "name": "agent-runtime-owner-client",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
@@ -1109,7 +1114,11 @@
         "applies": ["local"]
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
-      { "name": "runtime-proof-checks", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "runtime-proof-checks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
       {
         "name": "nonprod-clears-prod",

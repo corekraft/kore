@@ -49,6 +49,7 @@ function posting(fake: Fake = {}) {
       (fake.lastActivityAt === undefined
         ? RECORD
         : { ...RECORD, lastActivityAt: fake.lastActivityAt })) as never,
+    notices: [],
   });
   const { flagFile = flags(true), main = flags(true) } = fake;
   const files = new Map(fake.last === undefined ? [] : [[STAMP, fake.last]]);
@@ -103,6 +104,22 @@ describe("posting the lane record", () => {
       stdout: `${JSON.stringify(RECORD, null, 2)}\n`,
     });
     expect(lane.run).not.toHaveBeenCalled();
+  });
+
+  it("says which title it replaced, on a dry run and on a post", async () => {
+    for (const dryRun of [true, false]) {
+      const lane = posting({ dryRun });
+      vi.mocked(checkedLaneRecordOf).mockResolvedValue({
+        ok: true,
+        record: RECORD as never,
+        notices: ["replaced\n"],
+      });
+
+      expect(await lane.publish()).toMatchObject({
+        ok: true,
+        stderr: ["replaced\n"],
+      });
+    }
   });
 
   it("posts nothing when the record is refused", async () => {

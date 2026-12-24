@@ -21,7 +21,7 @@ beforeEach(() => {
   vi.mocked(checkedFactoryRecordOf).mockResolvedValue({
     ok: true,
     record: RECORD as never,
-    stderr: [],
+    notices: [],
   });
   vi.mocked(dispatchedOf).mockResolvedValue(SENT);
   vi.mocked(factoryDryRunOf).mockResolvedValue({ ok: true, stdout: "dry\n" });
@@ -31,7 +31,7 @@ describe("the publish of the factory record", () => {
   it("sends the checked record under the rules of the factory post", async () => {
     const input = inputOf(false);
 
-    expect(await factoryPublishOf(input)).toEqual({ ...SENT, stderr: [] });
+    expect(await factoryPublishOf(input)).toEqual(SENT);
     expect(dispatchedOf).toHaveBeenCalledWith(input, RECORD, FACTORY_POST);
   });
 
@@ -39,13 +39,26 @@ describe("the publish of the factory record", () => {
     vi.mocked(checkedFactoryRecordOf).mockResolvedValue({
       ok: true,
       record: RECORD as never,
-      stderr: ["not known\n"],
+      notices: ["not known\n"],
     });
     vi.mocked(dispatchedOf).mockResolvedValue({ ...SENT, stderr: ["run 7\n"] });
 
     expect(await factoryPublishOf(inputOf(false))).toEqual({
       ...SENT,
       stderr: ["not known\n", "run 7\n"],
+    });
+  });
+
+  it("says which title it replaced in the record that it sent", async () => {
+    vi.mocked(checkedFactoryRecordOf).mockResolvedValue({
+      ok: true,
+      record: RECORD as never,
+      notices: ["replaced\n"],
+    });
+
+    expect(await factoryPublishOf(inputOf(false))).toEqual({
+      ...SENT,
+      stderr: ["replaced\n"],
     });
   });
 
