@@ -27,6 +27,8 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 
 data class ApiError(val code: String, val message: String?, val retry: Boolean, val detail: Map<String, Any?>)
@@ -214,5 +216,8 @@ class ApiErrors {
         error: RuntimeException,
         detail: Map<String, Any?>,
         retry: Boolean = false,
-    ): ResponseEntity<ApiError> = ResponseEntity.status(status).body(ApiError(code, error.message, retry, detail))
+    ): ResponseEntity<ApiError> {
+        (RequestContextHolder.getRequestAttributes() as? ServletRequestAttributes)?.request?.nameRefusal(code)
+        return ResponseEntity.status(status).body(ApiError(code, error.message, retry, detail))
+    }
 }

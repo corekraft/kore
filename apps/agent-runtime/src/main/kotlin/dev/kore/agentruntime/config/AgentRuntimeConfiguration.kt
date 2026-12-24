@@ -206,6 +206,8 @@ class AgentRuntimeConfiguration {
             override fun resolve(request: HttpServletRequest) = tokens.resolve(request).also { admit(it.id) }
 
             override fun isPerson(request: HttpServletRequest) = tokens.isPerson(request)
+
+            override fun isFromPersonClient(request: HttpServletRequest) = tokens.isFromPersonClient(request)
         }
     }
 }

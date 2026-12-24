@@ -3,12 +3,44 @@ package dev.kore.agentruntime.api
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import org.slf4j.LoggerFactory
 import org.springframework.web.filter.OncePerRequestFilter
 
+private const val CAUSE = "dev.kore.agentruntime.api.refusalCause"
+private const val REFUSED = "caller=person refused call={} {} cause={}"
+
+internal fun HttpServletRequest.nameRefusal(cause: String) {
+    if (getAttribute(CAUSE) == null) setAttribute(CAUSE, cause)
+}
+
 class PersonRefusalAudit(private val callers: CallerResolver) : OncePerRequestFilter() {
+    private val audit = LoggerFactory.getLogger("dev.kore.agentruntime.audit")
+    private val log = LoggerFactory.getLogger(PersonRefusalAudit::class.java)
+
     override fun doFilterInternal(
         request: HttpServletRequest,
         response: HttpServletResponse,
         filterChain: FilterChain,
-    ) = filterChain.doFilter(request, response)
+    ) {
+        val person = runCatching { callers.isFromPersonClient(request) }.getOrDefault(false)
+        runCatching { filterChain.doFilter(request, response) }
+            .onFailure { if (person) record(request, HttpServletResponse.SC_INTERNAL_SERVER_ERROR) }
+            .getOrThrow()
+        if (person && response.status >= HttpServletResponse.SC_BAD_REQUEST) record(request, response.status)
+    }
+
+    private fun record(
+        request: HttpServletRequest,
+        status: Int,
+    ) {
+        val cause = request.getAttribute(CAUSE) ?: "HTTP_$status"
+        runCatching { audit.info(REFUSED, request.method, request.requestURI, cause) }
+            .onFailure {
+                log.warn(
+                    "The audit line of a refused call of the person is not written: {}. " +
+                        "Check the log setup of agent-runtime.",
+                    it.javaClass.simpleName,
+                )
+            }
+    }
 }

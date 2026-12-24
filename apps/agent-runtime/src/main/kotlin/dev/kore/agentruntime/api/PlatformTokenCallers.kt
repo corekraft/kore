@@ -62,8 +62,11 @@ class PlatformTokenCallers(
         return true
     }
 
+    override fun isFromPersonClient(request: HttpServletRequest): Boolean =
+        person.clientId.isNotBlank() && bearer(request)?.let(::validOrNull)?.isOfThePersonClient() == true
+
     private fun <T : Throwable> refused(request: HttpServletRequest, cause: String, refusal: T): T {
-        audit.info("caller=person refused call={} {} cause={}", request.method, request.requestURI, cause)
+        request.nameRefusal(cause)
         return refusal
     }
 
