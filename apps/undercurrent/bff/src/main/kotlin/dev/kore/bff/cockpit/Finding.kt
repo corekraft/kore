@@ -2,10 +2,7 @@ package dev.kore.bff.cockpit
 
 import tools.jackson.databind.JsonNode
 
-private const val COMMIT_FIELD = "commit"
 private const val SLUG_RULE = "slug"
-
-private val commitShape = Regex("[0-9a-f]{40}")
 
 internal data class Finding(
     val pointer: String,
@@ -29,8 +26,7 @@ private class TextScan(private val record: String) {
     ) {
         when {
             node.isString -> {
-                val commit = field == COMMIT_FIELD && commitShape.matches(node.asString())
-                if (!commit) {
+                if (!TextRules.isCommitValue(node.asString(), field)) {
                     findings += rulesOf(node.asString(), place).map { Finding(pointer, it) }
                 }
             }

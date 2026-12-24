@@ -7,6 +7,7 @@ private const val LIST_RESOURCE = "/text-rules.json"
 
 private val encodedSlash = Regex("%2f|%5c", RegexOption.IGNORE_CASE)
 private val ticketLink = Regex("""https://github\.com/([^/\s]+/[^/\s]+)/(?:issues|pull)/[0-9]+""")
+private val commitShape = Regex("[0-9a-f]{40}")
 
 private class TextRule(
     val name: String,
@@ -25,11 +26,17 @@ internal object TextRules {
     private val repositories: List<String> = textsOf(list.get("allowedRepositories"))
     private val link = Regex(list.get("linkPattern").stringValue())
     private val slug = Regex(list.get("slugPattern").stringValue())
+    private val commitFields: List<String> = textsOf(list.get("commitFields"))
 
     fun isSlug(value: String): Boolean = slug.matches(value)
 
     fun isTicketLink(value: String): Boolean =
         ticketLink.matchEntire(value)?.groupValues?.get(1) in repositories
+
+    fun isCommitValue(
+        value: String,
+        field: String,
+    ): Boolean = field in commitFields && commitShape.matches(value)
 
     fun slugPlaces(record: String): List<String> = textsOf(list.get("slugPlaces").get(record))
 

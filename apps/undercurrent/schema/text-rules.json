@@ -1,6 +1,7 @@
 {
   "description": "The one list of rules for the texts and links of the cockpit records. The harness and the ingest read this list, and both are tested on text-examples.json. A rule without records applies to each record. A rule with inLinkPath also applies to the file path of an allowed blob/main link.",
   "allowedRepositories": ["corekraft/kore"],
+  "commitFields": ["nonprodCommit", "mainHead"],
   "linkPattern": "https://github\\.com/(?<repository>[\\w.-]+/[\\w.-]+)/(?:(?:issues|pull|actions/runs)/[0-9]+|commit/[0-9a-f]{7,40}|blob/main/(?<path>[\\w.-]+(?:/[\\w.-]+)*))(?:#issuecomment-[0-9]+)?(?![\\w/\\\\#?%&=@+~-])(?!\\.\\w)",
   "slugPattern": "^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$",
   "slugPlaces": {
