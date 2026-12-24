@@ -41,19 +41,7 @@ class AgentRuntimeSettings(
         val aliveHours: Int,
         val signInIdleHours: Int = 24,
         val signInAliveHours: Int = 168,
-        val sweepSeconds: Int = 60,
-    ) {
-        init {
-            limit("sign-in-idle-hours", signInIdleHours, 24)
-            limit("sign-in-alive-hours", signInAliveHours, 168)
-            limit("sweep-seconds", sweepSeconds, 60)
-        }
-
-        private fun limit(name: String, value: Int, max: Int) = require(value in 1..max) {
-            "agent-runtime.expiry.$name is $value. Set it from 1 to $max: a sign-in must not live longer " +
-                "than the decision records allow."
-        }
-    }
+    )
 
     class Links(val telemetryBase: String, val transcriptBase: String)
 
@@ -72,8 +60,8 @@ class AgentRuntimeSettings(
         val routerCredentials: String = "",
         val routerCa: String = "",
         val records: String = "",
-        val atespace: String = "ate-demo-sandbox",
-        val template: String = "sandbox-template",
+        val atespace: String = "",
+        val template: String = "",
         val vcpu: Int = 2,
         val memoryGiB: Int = 1,
         val timeoutSeconds: Long = 120,

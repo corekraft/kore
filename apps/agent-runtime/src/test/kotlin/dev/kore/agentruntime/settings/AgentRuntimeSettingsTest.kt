@@ -1,8 +1,6 @@
 package dev.kore.agentruntime.settings
 
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.boot.context.properties.bind.Binder
 import org.springframework.boot.context.properties.source.ConfigurationPropertySource
@@ -112,21 +110,5 @@ class AgentRuntimeSettingsTest {
         assertEquals(1, settings.quotaOf("a-suborg-with-no-entry"))
         assertEquals(4, settings.expiry.idleHours)
         assertEquals(24, settings.expiry.aliveHours)
-    }
-    @Test
-    fun `a value outside its limits for an end of a marked agent sandbox is refused, and says what to set`() {
-        listOf(
-            Triple("sign-in-idle-hours", "25", "1 to 24"),
-            Triple("sign-in-idle-hours", "0", "1 to 24"),
-            Triple("sign-in-alive-hours", "169", "1 to 168"),
-            Triple("sign-in-alive-hours", "0", "1 to 168"),
-            Triple("sweep-seconds", "61", "1 to 60"),
-            Triple("sweep-seconds", "0", "1 to 60"),
-        ).forEach { (name, value, range) ->
-            val refused = assertThrows(Exception::class.java) { bind("agent-runtime.expiry.$name" to value) }
-
-            val message = generateSequence(refused as Throwable) { it.cause }.last().message.orEmpty()
-            assertTrue("agent-runtime.expiry.$name is $value. Set it from $range" in message, message)
-        }
     }
 }

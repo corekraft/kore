@@ -4,6 +4,7 @@ import dev.kore.agentruntime.Application
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -30,6 +31,12 @@ class SubstrateOn {
     @Bean
     @Primary
     fun substrateOnFlags(): FlagSource = FlagSource { flag, _ -> flag == SUBSTRATE }
+}
+
+class SandboxApiOnAlone {
+    @Bean
+    @Primary
+    fun sandboxApiOnFlags(): FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API }
 }
 
 class SubstrateCounted {
@@ -81,11 +88,24 @@ class SubstrateWiringTest {
     }
 
     @Test
+    fun `with the sandbox API on and Substrate off, the service does not start and names both flags`() {
+        val refused = assertThrows(Exception::class.java) { started(SandboxApiOnAlone::class.java).close() }
+
+        val cause = generateSequence(refused as Throwable) { it.cause }.last()
+        assertTrue("agent-runtime.sandbox-api is on" in cause.message.orEmpty(), cause.message)
+        assertTrue("agent-runtime.substrate is off" in cause.message.orEmpty(), cause.message)
+    }
+
+    @Test
     fun `with the flag on, the agent sandboxes are actors`() {
         val settings = listOf(
             "--agent-runtime.substrate.kubeconfig=/nonexistent/kubeconfig",
             "--agent-runtime.substrate.command=/nonexistent/kubectl-ate",
             "--agent-runtime.substrate.router=router.invalid:443",
+            "--agent-runtime.substrate.endpoint=api.invalid:443",
+            "--agent-runtime.substrate.token-file=build.gradle.kts",
+            "--agent-runtime.substrate.atespace=trial-space",
+            "--agent-runtime.substrate.template=shell-template",
             "--agent-runtime.substrate.router-credentials=build.gradle.kts",
             "--agent-runtime.substrate.router-ca=build.gradle.kts",
             "--agent-runtime.substrate.records=$directory",
@@ -123,10 +143,20 @@ class SubstrateWiringTest {
             "router-credentials" to "" to "agent-runtime.substrate.router-credentials names no readable file",
             "records" to "" to "agent-runtime.substrate.records names no writable directory",
             "records" to "build.gradle.kts" to "agent-runtime.substrate.records names no writable directory",
+            "endpoint" to "" to "agent-runtime.substrate.endpoint is not set to host:port",
+            "endpoint" to "api.invalid" to "agent-runtime.substrate.endpoint is not set to host:port",
+            "token-file" to "" to "agent-runtime.substrate.token-file names no readable file",
+            "token-file" to "src" to "agent-runtime.substrate.token-file names no readable file",
+            "atespace" to "" to "agent-runtime.substrate.atespace is not set",
+            "atespace" to "" to "an atespace that exists in Substrate",
+            "template" to "" to "agent-runtime.substrate.template is not set",
+            "template" to "" to "an actor template that exists in Substrate",
         ).forEach { (bad, named) ->
             val good = mapOf("router" to "router.invalid:443", "router-credentials" to "build.gradle.kts")
             val others = mapOf("router-ca" to "build.gradle.kts", "records" to "$directory")
-            val values = good + others + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
+            val api = mapOf("endpoint" to "api.invalid:443", "token-file" to "build.gradle.kts")
+            val setup = mapOf("atespace" to "trial-space", "template" to "shell-template")
+            val values = good + others + api + setup + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
             val settings = values.map { (name, value) -> "--agent-runtime.substrate.$name=$value" }
 
             val refused = assertThrows(Exception::class.java) {
