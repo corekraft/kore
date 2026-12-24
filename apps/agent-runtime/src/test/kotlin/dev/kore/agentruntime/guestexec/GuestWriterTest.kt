@@ -311,6 +311,7 @@ class GuestWriterTest {
             GuestWriter(guest, settings()).write("/tmp/target", payload(1))
         }
 
+        assertTrue("guest-check-unreadable" in failure.message.orEmpty(), failure.message)
         assertFalse("made-up-guest-output" in failure.message.orEmpty(), failure.message)
     }
 

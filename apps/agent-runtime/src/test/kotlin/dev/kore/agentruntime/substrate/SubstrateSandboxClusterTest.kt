@@ -819,6 +819,7 @@ class SubstrateSandboxClusterTest {
 
         val message = failed.message.orEmpty()
         assertTrue("holds /usr/local/lib/kore/install_claude.py and python3" in message, message)
+        assertTrue("installer-cannot-run" in message, message)
         assertFalse("Try again" in message, message)
         assertFalse(failed.retry, message)
     }
@@ -833,6 +834,7 @@ class SubstrateSandboxClusterTest {
 
         val message = failed.message.orEmpty()
         assertTrue("Ask the owner of agent-runtime" in message, message)
+        assertTrue("installer-refused" in message, message)
         assertFalse("Try again" in message, message)
         assertFalse(failed.retry, message)
     }
@@ -849,6 +851,7 @@ class SubstrateSandboxClusterTest {
 
         assertFalse("code = Unavailable" in failed.message.orEmpty(), failed.message)
         assertTrue("is not a record of an agent sandbox" in output.out, output.out)
+        assertTrue("record-unreadable" in output.out, output.out)
     }
 
     @Test
