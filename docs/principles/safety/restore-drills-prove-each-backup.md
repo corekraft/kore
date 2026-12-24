@@ -16,4 +16,7 @@ to each Kore platform component and to each app that Kore hosts.
   restorable. If it is, the agent continues on its own. If it is not, the gate
   refuses the action.
 
+One exception, for a limited time, is
+[agent-runtime on kore-nonprod](../../domains/agent-runtime/decisions/0363-agent-runtime-runs-on-kore-nonprod-as-a-platform-component-with-one-replica-for-a-limited-time.md).
+
 Part of the [Safety principles](README.md).

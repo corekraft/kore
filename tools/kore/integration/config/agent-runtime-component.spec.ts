@@ -191,6 +191,11 @@ test("the recovery of the records on kore-nonprod says that no backup covers the
   expect(objective?.reason).toMatch(
     /No backup covers the claim\..*new install with the same release name and namespace takes it over.*only a person deletes it/,
   );
+  expect(objective?.schedule).toMatchObject({
+    trigger: expect.stringMatching(
+      /Nobody deletes or overwrites the claim while an actor lives\..*on the same day.*ask its owner first.*egress gateway at 0.*No new sandbox starts before this is done/,
+    ),
+  });
 });
 
 test("refuses the service where agent substrate is off", async () => {
