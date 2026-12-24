@@ -626,12 +626,27 @@ class UnreadableRecordTest(WorkCase):
             self.work.read(8519)
         self.assertIn("Permission denied", str(refused.exception))
 
-    def test_lets_the_relay_start(self):
-        with open(self.record, "w") as file:
-            file.write("{")
+    def start_the_relay(self):
         with mock.patch.dict(os.environ, {"HOME": self.home.name}):
             server = relay.server(("127.0.0.1", 0), "hc")
         server.server_close()
+
+    def test_lets_the_relay_start(self):
+        for text, mode in (("{", 0o600), ("5", 0o600), ("[" * 100000, 0o600), ("{}", 0)):
+            with self.subTest(text=text[:2], mode=mode):
+                self.stored(text)
+                os.chmod(self.record, mode)
+                self.addCleanup(os.chmod, self.record, 0o600)
+                self.start_the_relay()
+                self.restart()
+                with self.assertRaises(work.Damaged):
+                    self.work.read(8519)
+                os.chmod(self.record, 0o600)
+
+    def test_calls_no_defect_of_its_own_an_unreadable_record(self):
+        with mock.patch.object(work.json, "load", side_effect=AttributeError("a defect")):
+            with self.assertRaisesRegex(AttributeError, "a defect"):
+                self.restart()
 
 
 class Started:
