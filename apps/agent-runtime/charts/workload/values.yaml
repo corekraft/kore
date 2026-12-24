@@ -3,6 +3,7 @@ image:
   tag: 0.1.0
   digest: ""
   pullPolicy: IfNotPresent
+requireImageDigest: false
 resources:
   requests: { cpu: 25m, memory: 256Mi }
   limits: { cpu: 500m, memory: 512Mi }
