@@ -42,7 +42,19 @@ const rerunWith = (answer: RerunAnswer): World => ({
 
 const vitestReport = (fullName: string, duration: number, status = "passed") =>
   JSON.stringify({
-    testResults: [{ assertionResults: [{ fullName, status, duration }] }],
+    testResults: [
+      {
+        assertionResults: [
+          {
+            ancestorTitles: [],
+            title: fullName,
+            fullName,
+            status,
+            duration,
+          },
+        ],
+      },
+    ],
   });
 
 describe("harness hook test-budget: rerun", () => {
@@ -174,5 +186,63 @@ describe("harness hook test-budget: rerun limits", () => {
     expect(err).toBe(
       `test-budget: ${SPEC} > t1 took 101 ms, 1 ms over the 100 ms test budget; not rerun, because only the five slowest slow tests are rerun; mock what it imports and drop real timers and processes, so it tests one unit alone (ADR 0098)\n`,
     );
+  });
+});
+
+const NESTED = "outer block > inner block > slow case";
+const nestedReport = (duration: number, status = "passed") =>
+  JSON.stringify({
+    testResults: [
+      {
+        assertionResults: [
+          {
+            ancestorTitles: ["outer block", "inner block"],
+            title: "slow case",
+            fullName: "outer block inner block slow case",
+            status,
+            duration,
+          },
+        ],
+      },
+    ],
+  });
+const nestedRerun = [
+  "npx",
+  [
+    "vitest",
+    "run",
+    "src/security/scan.spec.ts",
+    "-t",
+    NESTED,
+    "--reporter=json",
+    OUTPUT,
+  ],
+  { cwd: `${ROOT}/tools/kore` },
+];
+
+describe("harness hook test-budget: rerun of a test in a describe block", () => {
+  it("passes a slow nested test whose rerun is inside the budget, reading its time from the rerun's report", async () => {
+    const { code, err, out, calls } = await runHook(
+      handler,
+      rerunWith({ code: 0, json: nestedReport(60) }),
+      [one("security/scan.spec.ts", NESTED, 104)],
+    );
+    expect(code).toBe(0);
+    expect(err).toBe("");
+    expect(out).toContain(
+      `${SPEC} > ${NESTED} took 104 ms, 4 ms over the 100 ms test budget, but its rerun took 60 ms, so it passes on rerun`,
+    );
+    expect(calls).toContainEqual(nestedRerun);
+  });
+
+  it("still fails a slow nested test whose rerun is also over the budget, naming the rerun time", async () => {
+    const { code, err } = await runHook(
+      handler,
+      rerunWith({ code: 1, json: nestedReport(110) }),
+      [one("security/scan.spec.ts", NESTED, 104)],
+    );
+    expect(code).toBe(1);
+    expect(err).toContain(`${SPEC} > ${NESTED} took 104 ms`);
+    expect(err).toContain("its rerun took 110 ms");
   });
 });
