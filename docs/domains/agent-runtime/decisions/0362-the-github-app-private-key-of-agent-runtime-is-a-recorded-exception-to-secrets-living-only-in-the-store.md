@@ -128,8 +128,9 @@ session prepares the command again, and the owner starts the script with the sam
 file. At step 5 the fingerprints are equal, so the script finishes the entry. No
 person deletes the Secret, and a new key is not necessary.
 
-When the script stops at step 5, the Secret does not match the file. Then follow
-the [Rotate](#rotate) steps. Their step 6 removes the unused file and its key.
+When the script stops at step 5, the Secret or its fingerprint annotation does
+not match the file. Then follow the [Rotate](#rotate) steps. Their step 6 removes
+the unused file and its key.
 
 The owner makes the App and the repository only after this record is on `main`.
 
