@@ -224,6 +224,39 @@ test_takes_kubectl_ate_from_path() {
   fi
 }
 
+expect_verdict() {
+  local name="$1" body="$2" pass_expected="$3" words="$4"
+  new_case "verdict-$(printf '%s' "$name" | tr -cd 'a-z0-9' | cut -c1-40)"
+  sourced "$body"
+  if [[ "$pass_expected" == pass && $RC -eq 0 ]] || [[ "$pass_expected" == fail && $RC -ne 0 && $(grep -cF "$words" <<<"$OUT") -ge 1 ]]; then
+    pass "$name"
+  else
+    fail "$name" "exit $RC: $OUT"
+  fi
+}
+
+test_verdicts_of_the_direct_call() {
+  expect_verdict "the provider's refusal of a call with no client certificate passes" \
+    "direct_verdict 'refused: Received fatal alert: certificate_required, peer DNS names credential-provider.kore-credential-provider.svc'" pass ""
+  expect_verdict "a direct call that the provider accepts fails" \
+    "direct_verdict 'accepted: the handshake completed with no client certificate'" fail "accepted"
+  expect_verdict "an unreachable provider fails and names the network policy" \
+    "direct_verdict 'unreachable SocketTimeoutException'" fail "NetworkPolicy"
+  expect_verdict "a refusal from a peer that does not name the provider fails" \
+    "direct_verdict 'refused: Received fatal alert: certificate_required, peer DNS names gateway.example'" fail "does not name"
+}
+
+test_verdicts_of_the_forged_request() {
+  expect_verdict "a forged request that gets no other actor's credential passes" \
+    "forged_verdict 'status 403' no 0 3 4" pass ""
+  expect_verdict "a forged request that leaks the other actor's credential fails" \
+    "forged_verdict 'status 200' yes 0 3 4" fail "credential of the second actor"
+  expect_verdict "a forged request that the provider decides for the other actor fails" \
+    "forged_verdict 'status 200' no 1 3 4" fail "decision"
+  expect_verdict "a forged request that never reached the provider fails" \
+    "forged_verdict 'status 403' no 0 3 3" fail "did not reach the provider"
+}
+
 test_refuses_without_kubeconfig
 test_refuses_unreadable_kubeconfig
 test_refuses_install_under_other_context
@@ -238,6 +271,8 @@ test_refuses_push_when_registry_is_down
 test_prints_no_token_for_openbao_root
 test_takes_kubectl_from_path
 test_takes_kubectl_ate_from_path
+test_verdicts_of_the_direct_call
+test_verdicts_of_the_forged_request
 
 echo "refusals: $PASSED passed, $FAILED failed"
 [[ $FAILED -eq 0 ]]
