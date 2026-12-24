@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.mocked(checkedFactoryRecordOf).mockResolvedValue({
     ok: true,
     record: RECORD as never,
+    notices: [],
   });
   vi.mocked(dispatchedOf).mockResolvedValue(SENT);
   vi.mocked(factoryDryRunOf).mockResolvedValue({ ok: true, stdout: "dry\n" });
@@ -32,6 +33,19 @@ describe("the publish of the factory record", () => {
 
     expect(await factoryPublishOf(input)).toEqual(SENT);
     expect(dispatchedOf).toHaveBeenCalledWith(input, RECORD, FACTORY_POST);
+  });
+
+  it("says which title it replaced in the record that it sent", async () => {
+    vi.mocked(checkedFactoryRecordOf).mockResolvedValue({
+      ok: true,
+      record: RECORD as never,
+      notices: ["replaced\n"],
+    });
+
+    expect(await factoryPublishOf(inputOf(false))).toEqual({
+      ...SENT,
+      stderr: ["replaced\n"],
+    });
   });
 
   it("sends nothing when a check refuses the record", async () => {
