@@ -69,12 +69,7 @@ fun buildSubject(product: String, requests: List<SourceRequest>, now: Instant): 
 
 private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
     val source = candidate.line.request
-    val named =
-        when {
-            isValidLink(source.link) -> "the request at ${source.link}"
-            isNameableByTitle(source.title) -> "the request titled ${quoted(source.title)}"
-            else -> "a request with an invalid link"
-        }
+    val named = nameOf(source)
     if (source.key.isEmpty() || source.key.length > MAX_KEY_CHARACTERS || problemIn(source.key) != null) {
         return refused(
             "$named has a key that is empty, longer than $MAX_KEY_CHARACTERS characters, or holds text that the subject refuses. " +
@@ -100,6 +95,17 @@ private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
         )
     }
     return null
+}
+
+private fun nameOf(source: SourceRequest): String {
+    val byTitle = isNameableByTitle(source.title)
+    val byLink = isValidLink(source.link)
+    return when {
+        byTitle && byLink -> "the request titled ${quoted(source.title)} at ${source.link}"
+        byTitle -> "the request titled ${quoted(source.title)}"
+        byLink -> "the request at ${source.link}"
+        else -> "a request with an invalid link"
+    }
 }
 
 private fun ownerOf(source: SourceRequest): String =
