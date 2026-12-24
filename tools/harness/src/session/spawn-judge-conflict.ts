@@ -149,8 +149,12 @@ async function restCommentsOf(
   );
   const comments = done.code === 0 ? parsePrComments(done.stdout) : undefined;
   if (comments === undefined) {
+    const cause =
+      done.code === 0
+        ? "gh printed output that is not a comment list"
+        : done.stderr.trim() || "gh printed no error text";
     throw new JudgeError(
-      `gh could not read the comments on the pull request given to --pr ${target.pr}, so no comment's author can be checked. Check \`gh auth status\` and the number given to --pr, then rerun \`${RERUN}\`.`,
+      `gh could not read the comments on the pull request given to --pr ${target.pr}: ${cause}. Check \`gh auth status\` and the number given to --pr, then rerun \`${RERUN}\`.`,
     );
   }
   return comments;
