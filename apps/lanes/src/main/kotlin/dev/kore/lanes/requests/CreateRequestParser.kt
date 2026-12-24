@@ -29,7 +29,7 @@ fun parseCreateRequest(body: String?): CreateRequestDraft {
         )
     }
     val title = node.textOf("title")
-    if (title == null || title.length !in 1..200) {
+    if (title == null || title.codePointCount(0, title.length) !in 1..200) {
         badRequest(
             "The title is not a text of 1 to 200 characters.",
             "Send the request again with a title of 1 to 200 characters that names the idea.",
