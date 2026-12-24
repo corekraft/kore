@@ -5,7 +5,13 @@ import {
 } from "../marker-author/index.js";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { LanesError } from "./lanes-error.js";
-import type { BdItem, LanesSyncInput, PlanIssue, PlanPr } from "./plan.js";
+import {
+  IDEA_MARKER,
+  type BdItem,
+  type LanesSyncInput,
+  type PlanIssue,
+  type PlanPr,
+} from "./plan.js";
 import {
   enumOf,
   fieldOf,
@@ -125,7 +131,7 @@ async function authorsOf(
   const found = issueAuthorsOf(
     await read(runner, root, [
       "api",
-      `repos/${repo}/issues?state=all&per_page=100`,
+      `repos/${repo}/issues?state=open&per_page=100`,
       "--paginate",
       "--slurp",
     ]),
@@ -176,10 +182,24 @@ async function readIssues(
   return listed.map((issue) => ({
     ...issue,
     blockedBy: blockers.get(issue.number) ?? [],
-    ...(authors === undefined
-      ? {}
-      : { author: authors.get(issue.number) ?? null }),
+    ...(authors === undefined ? {} : { author: authorOf(issue, authors) }),
   }));
+}
+
+function authorOf(
+  issue: { number: number; state: string; body: string },
+  authors: ReadonlyMap<number, MarkerAuthor | null>,
+): MarkerAuthor | null {
+  const found = authors.get(issue.number);
+  if (found !== undefined) {
+    return found;
+  }
+  if (issue.state === "OPEN" && issue.body.startsWith(IDEA_MARKER)) {
+    throw new LanesError(
+      `Issue #${issue.number} changed during the read, so its author cannot be checked. Rerun the sync.`,
+    );
+  }
+  return null;
 }
 
 async function readPrs(runner: Runner, root: string): Promise<PlanPr[]> {
