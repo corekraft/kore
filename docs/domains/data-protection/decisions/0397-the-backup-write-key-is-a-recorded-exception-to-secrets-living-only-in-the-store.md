@@ -11,9 +11,9 @@ The owner said yes to this exception on 2026-12-24. Owner-main passed the answer
 
 Source: [`docs/domains/data-protection/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 
-Request: [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927). The research of that ticket names the key source. This record is the last way that the research names. The owner decided it.
+Request: [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927). Its research names the key source. This record is the last way that this research names. The owner decided it.
 
-Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). The principle allows a secret outside the store only when a recorded exception names it. This record is that exception.
+Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) allows a secret outside the store only when a recorded exception names it. This record is that exception.
 
 Refines: [The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](../../../decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md). While this exception holds, the backup write key of kore-nonprod and kore-prod is not sealed into git. The reason is that the owner answered on 2026-12-24 that each key is never in git. The DNS-01 part of that record stays.
 
@@ -37,8 +37,8 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 
 - The database backup job uses its key.
 - The daily snapshot of the secrets store on prod uses its key, from its first run. The snapshot job reads this one Secret and makes no copy of it.
-- This exception gives no database its own bucket, path or key. The refusals of the ticket record the general refusal of an own target. Backups of Flagger go into `kore-backups` at the usual path. The reason is that an own key is one more key outside the secrets store, and an own path needs code. The usual path needs neither.
-- This replaces the Flagger part of the refinement of 2026-12-23. That refinement is in [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-23-flagger-has-its-own-backup-bucket). Its refinement of 2026-12-24 states the change.
+- This exception gives no database its own bucket, path or key. [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927) refuses own targets. Backups of Flagger go into `kore-backups` at the usual path. The reason is that an own key is one more key outside the secrets store, and an own path needs code. The usual path needs neither.
+- This replaces the Flagger part of [Flagger has its own backup bucket](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-23-flagger-has-its-own-backup-bucket). That refinement is part of [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md). The refinement [Flagger has no own backup bucket](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-24-flagger-has-no-own-backup-bucket) states the change.
 - This record covers no read key. A restore reads its read key from standard input, as [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935) sets.
 
 ### Limits
@@ -53,7 +53,7 @@ Before a person makes a key, each of these must be on main:
 
 - this record;
 - [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927);
-- the ticket's refusals of the write command and of the restore for a database with its own target, and its documents that say why;
+- the refusals and the documents of the same ticket, which say why;
 - [A restore proves that a dump is ours before it uses it](https://github.com/corekraft/kore/issues/8933);
 - [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934), which warns at 4 GB for all backups together;
 - [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935);
@@ -99,7 +99,7 @@ When it ends, a person revokes each key and deletes each `backup-write` Secret.
 
 ## Consequences
 
-- The principle and [AGENTS.md](../../../../AGENTS.md) name this record as an exception.
+- [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) and [AGENTS.md](../../../../AGENTS.md) name this record as an exception.
 - This record turns on no flag, makes no key and changes no cluster.
 - A person who reads a write key can write to `kore-backups` until a person revokes that key. That person can also read the address of the backup target.
 - Git does not show every subject that holds a binding in a cluster. The list above shows only what the sources show.
