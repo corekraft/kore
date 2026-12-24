@@ -28,7 +28,7 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 - One write key for kore-nonprod. One write key for kore-prod. No other write key serves these jobs.
 - Each key has the level Object Read and Write. Each key covers the bucket `kore-backups` only.
 - Each key lives in one Kubernetes Secret, named `backup-write`, in the namespace `kore-backup`, on its own cluster.
-- The same Secret also holds the address of the backup target. The command writes the key and the address in one step. The ticket [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950) sets this. Today the command does not do this. This record does not write that address.
+- The same Secret also holds the address of the backup target. The command must write the key and the address in one step. Today it writes only the key. The ticket [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950) sets this requirement. This record does not write that address.
 - A person writes each Secret with `kore backup write-credential`, which reads the key from standard input. No key enters git. No file holds a key.
 - A person makes a new key every 90 days. A person also makes a new key at once after a suspected exposure.
 - After the new key works, a person revokes the old key. After a suspected exposure, a person revokes the old key at once.
@@ -36,15 +36,15 @@ The database backup job writes its backups to the bucket `kore-backups`. The dai
 ### Uses
 
 - The database backup job uses its key.
-- The daily snapshot of the secrets store on prod uses its key, from its first run. The snapshot job reads this one Secret and makes no copy of it.
-- This exception gives no database its own bucket, path or key. [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927) refuses own targets. Backups of Flagger go into `kore-backups` at the usual path. The reason is that an own key is one more key outside the secrets store, and an own path needs code. The usual path needs neither.
+- The daily snapshot of the secrets store on prod will use its key from its first run. The snapshot job will read this one Secret and will make no copy of it.
+- This exception gives no database its own bucket, path or key. [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927) will refuse them. Backups of Flagger go into `kore-backups` at the usual path. The reason is that an own key is one more key outside the secrets store, and an own path needs code. The usual path needs neither.
 - This replaces the Flagger part of [Flagger has its own backup bucket](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-23-flagger-has-its-own-backup-bucket). That refinement is part of [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md). The refinement [Flagger has no own backup bucket](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md#refinement-2026-12-24-flagger-has-no-own-backup-bucket) states the change.
-- This record covers no read key. A restore reads its read key from standard input, as [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935) sets.
+- This record covers no read key. A restore must read its read key from standard input, as [A restore reads the read key from stdin, with no file in git](https://github.com/corekraft/kore/issues/8935) sets.
 
 ### Limits
 
 - The cost limit is 1 US dollar each month for the whole R2 account, not for each key.
-- A warning comes at 4 GB for all backups together. The warning is [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934).
+- A warning must come at 4 GB for all backups together. The ticket [A warning when a backup bucket grows faster than expected](https://github.com/corekraft/kore/issues/8934) builds it.
 - When the measured size goes above 5 GB, a person asks the owner again.
 
 ### Order of entry
@@ -60,7 +60,7 @@ Before a person makes a key, each of these must be on main:
 - [The backup job reads the address of the backup target from its Secret](https://github.com/corekraft/kore/issues/8950);
 - the change that opens `kore backup write-credential` on kore-nonprod and kore-prod. Until that change, the command does not open for these two clusters.
 
-Then kore-nonprod gets its key, the `database-backups` flag, and one full restore test. Prod comes after that.
+After that, kore-nonprod must get its key, the `database-backups` flag, and one full restore test. Prod must come after that.
 
 ### Who can read the key
 

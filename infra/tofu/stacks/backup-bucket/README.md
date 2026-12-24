@@ -9,8 +9,8 @@ The stack holds three buckets:
 - `kore-backups` holds the database backups.
 - `kore-stage-ledger` holds the copy of the stage ledger. Its key scope is this
   bucket only.
-- `kore-flagger-backups` is declared here, but no Flagger backup goes into it.
-  Flagger backups go into `kore-backups` at the usual path, and no key is made
+- This stack declares `kore-flagger-backups`, but no Flagger backup goes into it.
+  Flagger backups go into `kore-backups` at the usual path. A person makes no key
   for this bucket. This stack declares the bucket until a later change removes it.
 
 OpenTofu owns each bucket, its lock rule and its lifecycle rule. OpenTofu owns
@@ -65,8 +65,8 @@ only** to the one bucket that the key serves, and set a 12-month TTL. The
 dashboard shows the Secret Access Key once. A token scope is per bucket, so each
 bucket needs its own key.
 
-The write keys of kore-nonprod and kore-prod are the exception to the 12-month
-TTL. They rotate every 90 days, as [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md) sets.
+The write keys of kore-nonprod and kore-prod take the 12-month TTL. A person
+still replaces and revokes each of them every 90 days. Source: [The backup write key is a recorded exception to secrets living only in the store](../../../../docs/domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
 | Key                               | Bucket            | Permission          | Where it is kept                                |
 | --------------------------------- | ----------------- | ------------------- | ----------------------------------------------- |
