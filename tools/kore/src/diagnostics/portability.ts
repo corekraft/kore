@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseAllDocuments, stringify } from "yaml";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
@@ -17,6 +18,7 @@ const environmentOverlay =
 const platformChartFlag = "platform-chart-portability";
 
 interface PlatformChart {
+  group: string;
   name: string;
   directory: string;
 }
@@ -72,7 +74,7 @@ async function platformCharts(root: string): Promise<PlatformChart[]> {
         }
         throw error;
       }
-      charts.push({ name, directory });
+      charts.push({ group, name, directory });
     }
   }
   return charts;
@@ -82,13 +84,32 @@ function withoutDeclaredGroups(contents: string, groups: string[]): string {
   return groups.reduce((text, group) => text.split(group).join(""), contents);
 }
 
+function isUpstreamYaml(chart: PlatformChart, path: string): boolean {
+  return (
+    chart.group === "charts" &&
+    path.startsWith(`${join(chart.directory, "upstream")}/`) &&
+    (path.endsWith(".yaml") || path.endsWith(".yml"))
+  );
+}
+
+function withoutYamlComments(contents: string): string {
+  const documents = parseAllDocuments(contents);
+  if (documents.some((document) => document.errors.length > 0)) {
+    return contents;
+  }
+  return documents
+    .map((document) => stringify(document.toJS(), { lineWidth: 0 }))
+    .join("---\n");
+}
+
 async function scanPlatformChart(
   chart: PlatformChart,
   declaredGroups: string[],
 ): Promise<void> {
   for (const path of await filesIn(chart.directory)) {
+    const raw = await readFile(path, "utf8");
     const contents = withoutDeclaredGroups(
-      await readFile(path, "utf8"),
+      isUpstreamYaml(chart, path) ? withoutYamlComments(raw) : raw,
       declaredGroups,
     );
     const match = contents.match(providerSpecific);

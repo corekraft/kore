@@ -55,3 +55,97 @@ test("portability names the file and the fix for a vendor name in a platform cha
     await rm(root, { recursive: true, force: true });
   }
 });
+
+async function validatePlatformChartFiles(
+  files: Record<string, string>,
+): Promise<void> {
+  const root = await mkdtemp(join(tmpdir(), "portability-"));
+  try {
+    await writeFiles(root, {
+      "apps/example/charts/resources/Chart.yaml": "name: resources\n",
+      "apps/example/charts/resources/templates/configmap.yaml":
+        "kind: ConfigMap\n",
+      "apps/example/charts/workload/Chart.yaml": "name: workload\n",
+      "apps/example/charts/workload/templates/deployment.yaml":
+        "kind: Deployment\n",
+      "infra/charts/platform-substrate/Chart.yaml":
+        "name: platform-substrate\n",
+      ...files,
+    });
+    const repository: Repository = {
+      ...(await loadRepository("local", undefined, flagOn)),
+      root,
+    };
+    await validatePortability(repository, rendersNothing);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test("portability passes a comment in a .yaml file below a chart's upstream folder while the flag is on", async () => {
+  await assert.doesNotReject(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/atelet.yaml":
+        "# GKE taints the nodes it creates\nkind: DaemonSet\n",
+    }),
+  );
+});
+
+test("portability refuses a vendor name in a value of a .yaml file below a chart's upstream folder while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/atelet.yaml":
+        "image: rancher/k3s:v1\n",
+    }),
+    /platform-substrate: provider-specific reference k3s in .*platform-substrate\/upstream\/manifests\/atelet\.yaml; move provider names into the environment overlay/,
+  );
+});
+
+test("portability refuses a storage class named local-path in a value of a .yaml file below a chart's upstream folder while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/claim.yaml":
+        "kind: PersistentVolumeClaim\nspec:\n  storageClassName: local-path\n",
+    }),
+    /platform-substrate: provider-specific reference storageClassName: local-path in .*platform-substrate\/upstream\/manifests\/claim\.yaml/,
+  );
+});
+
+test("portability refuses a vendor name on a # line inside a block text of a .yaml file below a chart's upstream folder while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/atelet.yaml":
+        "data:\n  script: |\n    # GKE note\n    echo ready\n",
+    }),
+    /platform-substrate: provider-specific reference GKE in .*platform-substrate\/upstream\/manifests\/atelet\.yaml/,
+  );
+});
+
+test("portability refuses a comment in a file below a chart's upstream folder that is not a .yaml or .yml file while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/README.md": "# GKE notes\n",
+    }),
+    /platform-substrate: provider-specific reference GKE in .*platform-substrate\/upstream\/README\.md/,
+  );
+});
+
+test("portability scans a .yaml file below a chart's upstream folder whole when it does not parse, so its comment is refused while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/broken.yaml":
+        "# GKE\nkey: [unclosed\n",
+    }),
+    /platform-substrate: provider-specific reference GKE in .*platform-substrate\/upstream\/manifests\/broken\.yaml/,
+  );
+});
+
+test("portability refuses a vendor name in a comment of a template of a Kore chart while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/templates/crd.yaml":
+        "# runs on GKE\nkind: ConfigMap\n",
+    }),
+    /platform-substrate: provider-specific reference GKE in .*platform-substrate\/templates\/crd\.yaml; move provider names into the environment overlay/,
+  );
+});
