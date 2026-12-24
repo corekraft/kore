@@ -144,7 +144,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     1. Delete each worker pod and the actor state.
 
-       This step deletes the actor state, and that does not go back. The records
+       From here on there is no way back for the sandboxes; step 3 deletes the
+       database, too. The records
        show the mark in `spec.signIn`. Treat a sandbox with no record as a
        marked one. Run `ls -A /var/lib/ate/actors` on each node. If a list is
        not empty, an agent sandbox can run there. Then go on only with the
@@ -180,8 +181,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `setup.image` to the image of the service with its digest. With the setup
        account in the list, the chart also renders the setup Job. List that file under
        `componentValues` for `kore-agent-substrate` in the `environment.yaml` of
-       the environment. To go back before step 3, the delete of the database, take
-       these values out again.
+       the environment. Until step 3 deletes the database, taking these values out
+       again takes back the values only, not the deleted sandboxes.
     3. Delete the database and the store with their data. This step does not go
        back:
        `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store --ignore-not-found`
@@ -205,13 +206,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 10m |`
 
-       There is no way back from here. Before step 6, the check of the setup Job, read the
-       recorded list and the decision on it again. On a cluster that needs a decision, go on only
-       if the decision names this exact list. If not, do step 9, the close, and stop.
-
     6. Step 4, the platform up, also ran the setup Job. The Job makes the atespace `agent-runtime`,
        its access policy and its actor template from git. Go on only if the
-       platform up ended with no error. Git declares no other atespace. For
+       platform up ended with no error. If it fails, do step 9, the close, and
+       stop. Git declares no other atespace. For
        another atespace, this step does not cover it: stop.
     7. The platform up made the pool `agent-runtime` from git. Take that pool out of
        `<pools-file>`, so that `kubectl` does not write it too. Then make each
@@ -219,7 +217,7 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `kubectl --context <context> apply -f <pools-file>`. If the file holds no
        other pool, skip this command. Wait until each pod of
        `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
-       is ready.
+       is ready. If it fails, do step 9, the close, and stop.
     8. Check that an agent sandbox starts.
 
        An earlier run can leave its test actor. Then first run the suspend and the
