@@ -54,7 +54,7 @@ class SubstrateCannotCheckTest {
             AgentRuntimeSettings.Substrate(atespace = "trial-space"),
             SandboxRecordFiles(directory),
         ) { actor, _ ->
-            check(actor in ate.actors) { "no route to $actor" }
+            if (actor !in ate.actors) throw SubstrateFailed("atenet-router answered 404 for the actor $actor")
             routerFailure?.let { throw it }
             CommandResult("", "", checkExit)
         }
