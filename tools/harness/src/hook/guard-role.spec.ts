@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heavyRunTail, joinWords } from "../heavy/index.js";
 import { heavyScanSegments } from "./guard-heavy-form.js";
 import { checkDelivery } from "./guard-role-delivery.js";
+import { heavyFolders } from "./guard-role-folders.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { READ_ONLY_ROLES } from "./guard-roles.js";
 import { checkRole } from "./guard-role.js";
@@ -18,6 +19,9 @@ vi.mock("../heavy/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../heavy/index.js")>()),
   heavyRunTail: vi.fn(),
   joinWords: vi.fn(),
+}));
+vi.mock("./guard-role-folders.js", () => ({
+  heavyFolders: vi.fn(),
 }));
 vi.mock("./guard-role-protected.js");
 vi.mock("./guard-verdict.js", async (importOriginal) => ({
@@ -57,6 +61,10 @@ beforeEach(() => {
   vi.mocked(checkDelivery).mockReturnValue(null);
   vi.mocked(heavyScanSegments).mockImplementation(segmentsOf);
   vi.mocked(joinWords).mockImplementation((words) => words.join(" "));
+  vi.mocked(heavyRunTail).mockImplementation((segment) => {
+    const at = segment.indexOf("heavy-run");
+    return at < 0 ? undefined : segment.slice(segment.indexOf("--") + 1);
+  });
   vi.mocked(weigh).mockClear();
   vi.mocked(weigh).mockReturnValue({ action: "allow" });
 });
@@ -262,18 +270,12 @@ describe("checkRole: the audit role warns on a bound block, and the writer and t
 });
 
 describe("checkRole: a heavy run's command is judged per heavy run", () => {
-  beforeEach(() => {
-    vi.mocked(heavyRunTail).mockImplementation((segment) => {
-      const at = segment.indexOf("heavy-run");
-      return at < 0 ? undefined : segment.slice(segment.indexOf("--") + 1);
-    });
-  });
-
   afterEach(() => {
-    vi.mocked(heavyRunTail).mockReset();
+    vi.mocked(heavyFolders).mockReset();
   });
 
   it("judges the command after the separator in the folder that an earlier cd leaves", () => {
+    vi.mocked(heavyFolders).mockReturnValue([[], [`${ROOT}/tools/harness`]]);
     call("writer", "Bash", {
       command: "cd tools/harness && harness harness heavy-run -- cp ../x y",
     });
@@ -288,6 +290,7 @@ describe("checkRole: a heavy run's command is judged per heavy run", () => {
   });
 
   it("judges a heavy run after a && cd only in the folder that cd leaves", () => {
+    vi.mocked(heavyFolders).mockReturnValue([[], [`${ROOT}/tools/harness`]]);
     call("writer", "Bash", {
       command: "cd tools/harness && harness harness heavy-run -- cp ../x y",
     });
@@ -302,6 +305,7 @@ describe("checkRole: a heavy run's command is judged per heavy run", () => {
   });
 
   it("weighs the finding of each heavy run in one command, not only the first", () => {
+    vi.mocked(heavyFolders).mockReturnValue([[ROOT], [ROOT]]);
     vi.mocked(checkDelivery).mockImplementation(
       (_role, _reporting, _tool, input) => {
         if (input["command"] === "rm x") {
@@ -323,6 +327,20 @@ describe("checkRole: a heavy run's command is judged per heavy run", () => {
       expect.arrayContaining([
         expect.objectContaining({ rule: "role-worktree" }),
         expect.objectContaining({ rule: "role-no-merge" }),
+      ]),
+    );
+  });
+
+  it("refuses a heavy run whose folders heavyFolders cannot read", () => {
+    vi.mocked(heavyFolders).mockReturnValue(undefined);
+
+    call("writer", "Bash", {
+      command: "cd tools && harness harness heavy-run -- ls ; cd .",
+    });
+
+    expect(weigh).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
       ]),
     );
   });
