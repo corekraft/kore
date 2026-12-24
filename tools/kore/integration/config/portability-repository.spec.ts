@@ -150,6 +150,46 @@ test("portability scans a .yaml file below a chart's upstream folder whole when 
   );
 });
 
+test("portability refuses a vendor name in a value whose keys 1 and \"1\" would merge, below a chart's upstream folder while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/keys.yaml":
+        '# note\n1: gke\n"1": ok\n',
+    }),
+    /platform-substrate: provider-specific reference gke in .*platform-substrate\/upstream\/manifests\/keys\.yaml/,
+  );
+});
+
+test("portability refuses a vendor name behind an unknown tag, below a chart's upstream folder while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/tag.yaml":
+        "# note\na: !gke x\n",
+    }),
+    /platform-substrate: provider-specific reference gke in .*platform-substrate\/upstream\/manifests\/tag\.yaml/,
+  );
+});
+
+test("portability refuses a vendor name in an anchor name, below a chart's upstream folder while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/anchor.yaml":
+        "# note\na: &gke x\nb: *gke\n",
+    }),
+    /platform-substrate: provider-specific reference gke in .*platform-substrate\/upstream\/manifests\/anchor\.yaml/,
+  );
+});
+
+test("portability refuses a vendor name in a quoted value that starts with #, below a chart's upstream folder while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/upstream/manifests/quoted.yaml":
+        '# note\na: "# gke"\n',
+    }),
+    /platform-substrate: provider-specific reference gke in .*platform-substrate\/upstream\/manifests\/quoted\.yaml/,
+  );
+});
+
 test("portability refuses a vendor name in a comment of a template of a Kore chart while the flag is on", async () => {
   await assert.rejects(
     validatePlatformChartFiles({

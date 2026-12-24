@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseAllDocuments, stringify } from "yaml";
+import { parseAllDocuments, visit } from "yaml";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
@@ -95,14 +95,35 @@ function isUpstreamYaml(chart: PlatformChart, path: string): boolean {
 function withoutYamlComments(contents: string): string {
   try {
     const documents = parseAllDocuments(contents);
-    if (documents.some((document) => document.errors.length > 0)) {
+    const clean = documents.every(
+      (document) =>
+        document.errors.length === 0 && document.warnings.length === 0,
+    );
+    if (!clean) {
       return contents;
     }
+    for (const document of documents) {
+      document.comment = null;
+      document.commentBefore = null;
+      visit(document, (_key, node) => {
+        const commented = node as {
+          comment?: unknown;
+          commentBefore?: unknown;
+        };
+        if (node !== null && typeof node === "object") {
+          commented.comment = null;
+          commented.commentBefore = null;
+        }
+      });
+    }
     return documents
-      .map((document) => stringify(document.toJS(), { lineWidth: 0 }))
+      .map((document) => document.toString({ lineWidth: 0 }))
       .join("---\n");
   } catch (error) {
-    if (error instanceof ReferenceError) {
+    if (
+      error instanceof ReferenceError ||
+      (error instanceof Error && error.message.startsWith("Unresolved alias"))
+    ) {
       return contents;
     }
     throw error;
