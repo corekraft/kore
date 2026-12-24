@@ -121,6 +121,8 @@
       "kore-cockpit-mandates": true,
       "local-up-skip-without-identity": false,
       "undercurrent-images": true,
+      "lanes-images": false,
+      "lanes-delivery": false,
       "signin-test-user-proof": false,
       "golden-path-databases": true,
       "in-cluster-ca": true,
