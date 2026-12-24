@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { commandOf, type OpenSegment } from "./guard-shell.js";
-import { commandWord, heavyFolders } from "./guard-role-folders.js";
+import { commandAt } from "../heavy/index.js";
+import type { OpenSegment } from "./guard-shell.js";
+import { heavyFolders } from "./guard-role-folders.js";
 
-vi.mock("./guard-shell.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./guard-shell.js")>()),
-  commandOf: vi.fn(),
+vi.mock("../heavy/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../heavy/index.js")>()),
+  commandAt: vi.fn(),
 }));
 
 const START = "/repo";
@@ -18,30 +19,7 @@ const segment = (words: string[], andFollows?: boolean): OpenSegment => ({
 });
 
 beforeEach(() => {
-  vi.mocked(commandOf).mockReturnValue({ name: "harness", args: [] });
-});
-
-describe("commandWord: the word that runs, past its prefixes", () => {
-  it.each([
-    [["git", "add", "."], "git"],
-    [["X=1", ".", "tools"], "."],
-    [["if", ".", "tools"], "."],
-    [["{", ".", "tools"], "."],
-    [["(", "."], "."],
-    [["!", "."], "."],
-    [["builtin", "."], "."],
-    [["command", "."], "."],
-    [[">/dev/null", "."], "."],
-    [[">", "/dev/null", "."], "."],
-    [["2>&1", "."], "."],
-    [["-p", "."], "."],
-  ])("reads %j as the command %s", (words, command) => {
-    expect(commandWord(words)).toBe(command);
-  });
-
-  it("reads nothing from words that are all prefixes", () => {
-    expect(commandWord(["X=1", ">", "/dev/null"])).toBeUndefined();
-  });
+  vi.mocked(commandAt).mockReturnValue(0);
 });
 
 describe("heavyFolders: the folders a heavy run is judged in", () => {
@@ -50,8 +28,6 @@ describe("heavyFolders: the folders a heavy run is judged in", () => {
   });
 
   it("judges a heavy run after one cd in the folder that cd reaches", () => {
-    vi.mocked(commandOf).mockReturnValue({ name: "cd", args: ["tools"] });
-
     expect(
       heavyFolders(
         START,
@@ -62,8 +38,6 @@ describe("heavyFolders: the folders a heavy run is judged in", () => {
   });
 
   it("judges a heavy run after a chain in both folders once a ; ends the chain", () => {
-    vi.mocked(commandOf).mockReturnValue({ name: "cd", args: ["tools"] });
-
     expect(
       heavyFolders(
         START,
@@ -74,8 +48,6 @@ describe("heavyFolders: the folders a heavy run is judged in", () => {
   });
 
   it("refuses a cd joined by ; to the heavy run", () => {
-    vi.mocked(commandOf).mockReturnValue({ name: "cd", args: ["tools"] });
-
     expect(
       heavyFolders(
         START,
@@ -99,7 +71,7 @@ describe("heavyFolders: the folders a heavy run is judged in", () => {
     expect(
       heavyFolders(
         START,
-        [segment(["X=1", ".", "tools"], true), segment(HEAVY)],
+        [segment([".", "tools"], true), segment(HEAVY)],
         [false, true],
       ),
     ).toBeUndefined();

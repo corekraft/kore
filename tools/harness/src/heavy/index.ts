@@ -1,3 +1,4 @@
+export { commandAt } from "./command-word.js";
 export {
   heavyRunTail,
   joinWords,

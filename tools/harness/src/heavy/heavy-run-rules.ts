@@ -1,19 +1,7 @@
 import { basename } from "node:path";
+import { commandAt } from "./command-word.js";
 
 const HARNESS_SCRIPT = /(^|\/)harness(\.mjs|\.sh)?$/;
-
-const ASSIGNMENT = /^[A-Za-z_]\w*=/;
-const SHELL_KEYWORDS = new Set([
-  "then",
-  "do",
-  "else",
-  "elif",
-  "if",
-  "while",
-  "until",
-  "!",
-  "{",
-]);
 
 function launchesHere(segment: readonly string[], at: number): boolean {
   return (
@@ -34,11 +22,12 @@ function runsAProgram(word: string): boolean {
 }
 
 export function launchAt(segment: readonly string[]): number | undefined {
-  const headAt = segment.findIndex(
-    (word) => !ASSIGNMENT.test(word) && !SHELL_KEYWORDS.has(word),
-  );
+  const headAt = commandAt(segment);
+  if (headAt === undefined) {
+    return undefined;
+  }
   const head = basename(segment[headAt] ?? "");
-  if (headAt < 0 || !(runsAProgram(head) || launchesHere(segment, headAt))) {
+  if (!(runsAProgram(head) || launchesHere(segment, headAt))) {
     return undefined;
   }
   const at = segment.findIndex((_, index) => launchesHere(segment, index));
@@ -122,8 +111,8 @@ function packageRunnerRefusal(
 }
 
 export function wrapperRefusal(words: readonly string[]): string | undefined {
-  const start = words.findIndex((word) => !ASSIGNMENT.test(word));
-  const argv = start < 0 ? [] : words.slice(start);
+  const start = commandAt(words);
+  const argv = start === undefined ? [] : words.slice(start);
   const name = basename(argv[0] ?? "");
   if (RUNS_OTHER_PROGRAMS.has(name)) {
     return instead(name);

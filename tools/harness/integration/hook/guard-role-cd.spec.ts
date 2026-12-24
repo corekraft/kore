@@ -1,15 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { checkDelivery } from "./guard-role-delivery.js";
-import { checkProtected } from "./guard-role-protected.js";
-import { checkRole } from "./guard-role.js";
+import { describe, expect, it } from "vitest";
+import { evaluate, type GuardContext } from "../../src/hook/index.js";
 
-vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
-  checkDelivery: vi.fn(),
-}));
-vi.mock("./guard-role-protected.js");
-
-const ROOT = "/repo";
+const writer = {
+  root: "/repo",
+  cwd: "/repo",
+  home: "/home/test",
+  role: "writer",
+  globMatches: () => Promise.resolve(false),
+  modeOf: () => "enforce",
+  denyRules: [],
+  readFile: () =>
+    Promise.reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" })),
+} as unknown as GuardContext;
 
 const ALLOWED: string[] = [
   "harness harness heavy-run -- ls",
@@ -55,22 +57,18 @@ const REFUSED: string[] = [
   "eval '. tools' && harness harness heavy-run -- ls",
 ];
 
-beforeEach(() => {
-  vi.mocked(checkProtected).mockReturnValue(null);
-  vi.mocked(checkDelivery).mockReturnValue(null);
-});
-
 const verdictOf = (command: string) =>
-  checkRole("writer", "Bash", { command }, ROOT, { cwd: ROOT });
+  evaluate({ tool_name: "Bash", tool_input: { command } }, writer);
 
 describe("a heavy run takes one form of cd", () => {
-  it.each(ALLOWED)("allows %s, a cd form the guard reads", (command) => {
-    expect(verdictOf(command)).toBeNull();
+  it.each(ALLOWED)("allows %s, a cd form the guard reads", async (command) => {
+    expect((await verdictOf(command)).action).not.toBe("block");
   });
 
-  it.each(REFUSED)("refuses %s with heavy-run-form", (command) => {
-    expect(verdictOf(command)).toEqual(
-      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
-    );
+  it.each(REFUSED)("refuses %s with heavy-run-form", async (command) => {
+    expect(await verdictOf(command)).toMatchObject({
+      action: "block",
+      rule: "heavy-run-form",
+    });
   });
 });

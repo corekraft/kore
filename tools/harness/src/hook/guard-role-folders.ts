@@ -1,53 +1,22 @@
 import { resolve } from "node:path";
-import { commandOf, type OpenSegment } from "./guard-shell.js";
-
-const ASSIGNMENT = /^[A-Za-z_]\w*=/;
-const PREFIX_WORDS = new Set([
-  "then",
-  "do",
-  "else",
-  "elif",
-  "if",
-  "while",
-  "until",
-  "!",
-  "{",
-  "}",
-  "(",
-  ")",
-  "builtin",
-  "command",
-  "time",
-]);
-const REDIRECT = /^\d*(>>?|<<?|>&|<&|&>>?|>\|)/;
-
-export function commandWord(words: readonly string[]): string | undefined {
-  let at = 0;
-  while (at < words.length) {
-    const word = words[at] ?? "";
-    const redirect = REDIRECT.exec(word);
-    if (redirect !== null) {
-      at += redirect[0] === word ? 2 : 1;
-    } else if (
-      ASSIGNMENT.test(word) ||
-      PREFIX_WORDS.has(word) ||
-      word.startsWith("-")
-    ) {
-      at += 1;
-    } else {
-      return word.replace(/^[(){}!]+/, "");
-    }
-  }
-  return undefined;
-}
+import { commandAt } from "../heavy/index.js";
+import type { OpenSegment } from "./guard-shell.js";
 
 const FOLDER_WORDS = new Set(["cd", "pushd", "popd", "source"]);
 const GROUPING = /[(){}!]+/;
+
+function commandName(words: readonly string[]): string | undefined {
+  const at = commandAt(words);
+  return at === undefined
+    ? undefined
+    : (words[at] ?? "").replace(/^[(){}!]+/, "");
+}
+
 function readsFolder(words: readonly string[]): boolean {
   const changes =
     words.some((word) =>
       word.split(GROUPING).some((piece) => FOLDER_WORDS.has(piece)),
-    ) || commandWord(words) === ".";
+    ) || commandName(words) === ".";
   const envChdir =
     words.some((word) => /(^|\/)env$/.test(word)) &&
     words.some(
@@ -68,9 +37,10 @@ function plainFolder(segment: OpenSegment | undefined): string | undefined {
   if (segment === undefined || segment.grouped === true) {
     return undefined;
   }
-  const { name, args } = commandOf(segment.words);
+  const at = commandAt(segment.words);
+  const args = at === undefined ? [] : segment.words.slice(at + 1);
   const path = args[0];
-  return name === "cd" &&
+  return commandName(segment.words) === "cd" &&
     args.length === 1 &&
     path !== undefined &&
     !path.startsWith("-") &&

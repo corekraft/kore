@@ -2,9 +2,43 @@ import { describe, expect, it } from "vitest";
 import {
   heavyRunTail,
   joinWords,
+  launchAt,
   openExpansionRefusal,
   wrapperRefusal,
 } from "./heavy-run-rules.js";
+
+const PREFIXES = [
+  "FOO=1",
+  ">/dev/null",
+  "> /dev/null",
+  "2>/dev/null",
+  "2>&1",
+  "then",
+  "!",
+  "{",
+  "(",
+  "builtin",
+  "command",
+  "time",
+  "time -p",
+];
+const LAUNCH = ["harness", "harness", "heavy-run"];
+
+describe("launchAt reads the launch behind each prefix kind", () => {
+  it.each(PREFIXES)("finds the launch behind %s", (prefix) => {
+    const prefixWords = prefix.split(" ");
+    const words = [...prefixWords, ...LAUNCH, "--", "ls"];
+
+    expect(launchAt(words)).toBe(prefixWords.length);
+    expect(heavyRunTail(words)).toEqual(["ls"]);
+  });
+
+  it.each(PREFIXES)("refuses a wrapper behind %s", (prefix) => {
+    const words = [...prefix.split(" "), "nohup", "x"];
+
+    expect(wrapperRefusal(words)).toMatch(/Instead/);
+  });
+});
 
 describe("heavyRunTail", () => {
   it("reads the words after the separator of a heavy run", () => {
