@@ -284,15 +284,7 @@ private class Layout(
             .forEach {
                 errors += "$path is missing the required field `$it`."
             }
-        refuseUnknown(node, path, known + optional)
-        return true
-    }
-
-    private fun refuseUnknown(
-        node: JsonNode,
-        path: String,
-        names: List<String>,
-    ) {
+        val names = known + optional
         val unknown = node.properties().map { it.key }.filterNot { it in names }
         val allowed = "The layout allows: ${names.joinToString()}."
         if (!placesOnly) {
@@ -302,6 +294,7 @@ private class Layout(
                 "$path has an unknown field. Remove each field that the layout does not name. " +
                     allowed
         }
+        return true
     }
 
     fun each(
