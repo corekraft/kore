@@ -3,9 +3,12 @@ import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
 import { LANE } from "./lane-record.js";
 
 const REPO = "corekraft/kore";
-const LIVE = ["queued", "in_progress"];
 const POLL_MS = 10_000;
 const WAIT_MS = 600_000;
+const COMMANDS: Record<string, string> = {
+  "cockpit-factory-post.yml": "factory-publish",
+  "cockpit-lane-post.yml": "lane-publish",
+};
 const RUN_NAMES: Record<string, string> = {
   "cockpit-lane-post.yml": `cockpit-lane-post ${LANE}`,
 };
@@ -31,6 +34,11 @@ export interface RunsInput {
   stderr(text: string): void;
 }
 
+const finished = (run: Run) => run.status === "completed";
+
+export const handPostOf = (workflow: string) =>
+  `post once by hand with \`harness cockpit ${COMMANDS[workflow]}\``;
+
 async function runsOf(
   runner: Runner,
   workflow: string,
@@ -54,9 +62,14 @@ async function runsOf(
   if (run.code === TIMED_OUT) {
     return `gh did not answer in 60 seconds, so the runs of ${workflow} are not known. Run \`gh auth status\`.`;
   }
-  return run.code === 0
-    ? (JSON.parse(run.stdout) as Run[])
-    : `gh could not list the runs of ${workflow}: ${run.stderr.trim()}. Run \`gh auth status\`.`;
+  if (run.code !== 0) {
+    return `gh could not list the runs of ${workflow}: ${run.stderr.trim()}. Run \`gh auth status\`.`;
+  }
+  try {
+    return JSON.parse(run.stdout) as Run[];
+  } catch {
+    return `gh printed no JSON for the runs of ${workflow}. Run \`gh run list --workflow ${workflow} --json status\` to see what it prints.`;
+  }
 }
 
 export async function listingsOf(
@@ -77,12 +90,12 @@ export async function listingsOf(
 export function liveRunsOf(listed: Record<string, Run[]>): Run[] {
   return Object.values(listed)
     .flat()
-    .filter((run) => LIVE.includes(run.status));
+    .filter((run) => !finished(run));
 }
 
 const listOf = (workflow: string) => `gh run list --workflow ${workflow}`;
 
-function ownRunsOf(
+export function ownRunsOf(
   runs: Run[],
   workflow: string,
   before: number | undefined,
@@ -99,8 +112,6 @@ function nameOf(workflow: string): string {
   const name = RUN_NAMES[workflow];
   return name === undefined ? workflow : `${workflow} named \`${name}\``;
 }
-
-const finished = (run: Run) => run.status === "completed";
 
 function unlisted(cause: string, workflow: string): Unread {
   return { unread: cause, command: listOf(workflow) };
@@ -142,18 +153,18 @@ async function finishedRunsOf(
       };
 }
 
-async function verdictOf(
+export async function verdictOf(
   input: RunsInput,
   workflow: string,
   run: Run,
 ): Promise<Answer> {
   if (run.conclusion === "skipped") {
     input.stderr(
-      `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo ${REPO}\`. When posts must run, set it to true, then start the watch again. The watch stops.\n`,
+      `The run ${run.url} was skipped, so nothing was posted. The post job of ${workflow} runs only on main while the repository variable COCKPIT_PUBLISH is 'true'. Read it with \`gh variable get COCKPIT_PUBLISH --repo ${REPO}\`. When posts must run, set it to true, ${handPostOf(workflow)}, then start the watch again. The watch stops.\n`,
     );
     return 1;
   }
-  return ingestAnswerOf(input, run);
+  return ingestAnswerOf(input, workflow, run);
 }
 
 async function verdictsOf(
@@ -203,7 +214,11 @@ export async function rereadOf(
       };
 }
 
-async function ingestAnswerOf(input: RunsInput, run: Run): Promise<Answer> {
+async function ingestAnswerOf(
+  input: RunsInput,
+  workflow: string,
+  run: Run,
+): Promise<Answer> {
   const view = `gh run view ${run.databaseId}`;
   const unread = (cause: string, flag: string): Unread => ({
     unread: cause,
@@ -238,14 +253,14 @@ async function ingestAnswerOf(input: RunsInput, run: Run): Promise<Answer> {
   if (answer === "202") {
     if (run.conclusion !== "success") {
       input.stderr(
-        `The ingest API answered 202 in ${run.url}, but the run ended with conclusion ${run.conclusion}. Read the failed steps with ${view} --log-failed. The watch stops.\n`,
+        `The ingest API answered 202 in ${run.url}, but the run ended with conclusion ${run.conclusion}. Read the failed steps with ${view} --log-failed. After the fix, ${handPostOf(workflow)}, then start the watch again. The watch stops.\n`,
       );
       return 1;
     }
     return undefined;
   }
   input.stderr(
-    `The ingest API answered with status ${answer} in ${run.url}. The watch stops. Read the run log with ${view} --log, fix the cause, then start the watch again.\n`,
+    `The ingest API answered with status ${answer} in ${run.url}. The watch stops. Read the run log with ${view} --log and fix the cause. Then ${handPostOf(workflow)} and start the watch again: a start reads the newest run, and stops while that run did not answer 202.\n`,
   );
   return 1;
 }

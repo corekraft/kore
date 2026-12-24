@@ -237,11 +237,14 @@ describe("the checks before a lane record leaves the host", () => {
   it("refuses when the owner-name and token check fails and names no field", async () => {
     const outcome = await reading({ redaction: "node: not found" }).run();
 
-    expect(outcome).toEqual(
-      refusal(
-        "check-factory-redaction.mjs exited 1 and named no field, so nothing is posted. Run `node apps/undercurrent/schema/check-factory-redaction.mjs --host-rules <record-file>` in this checkout to see why.",
-      ),
-    );
+    expect(outcome).toEqual({
+      ok: false,
+      stderr: [
+        expect.stringMatching(
+          /^check-factory-redaction\.mjs exited 1 and named no field, so nothing is posted\. /,
+        ),
+      ],
+    });
   });
 
   it("gives each run its own check files, so that two runs in one checkout share none", async () => {
@@ -282,9 +285,6 @@ describe("the rules that refuse a free text", () => {
   });
 });
 
-const unchecked = (script: string) =>
-  `node apps/undercurrent/schema/${script} did not answer in 60 seconds, so nothing is posted. Run it on the record in this checkout to see why, then run the command again.`;
-
 describe("a command of the lane record that does not answer", () => {
   it("has 60 seconds, for the pull query and for each check", async () => {
     const reader = reading();
@@ -294,17 +294,48 @@ describe("a command of the lane record that does not answer", () => {
     expect(reader.limits).toEqual([60_000, 60_000, 60_000]);
   });
 
-  it.each([
-    [
-      "api" as const,
-      "gh did not answer in 60 seconds, so the pull requests of the lane are not read. Run `gh auth status`, then run the command again.",
-    ],
-    [
-      "check-factory-redaction.mjs" as const,
-      unchecked("check-factory-redaction.mjs"),
-    ],
-    ["check-cli.mjs" as const, unchecked("check-cli.mjs")],
-  ])("is named with its fix: %s", async (silent, line) => {
-    expect(await reading({ silent }).run()).toEqual(refusal(line));
+  it("is named with its fix when it is the pull query", async () => {
+    expect(await reading({ silent: "api" }).run()).toEqual(
+      refusal(
+        "gh did not answer in 60 seconds, so the pull requests of the lane are not read. Run `gh auth status`, then run the command again.",
+      ),
+    );
   });
+
+  const REDACTION = "check-factory-redaction.mjs";
+  const silentIn = (script: string) =>
+    `node apps/undercurrent/schema/${script} did not answer in 60 seconds`;
+
+  it.each([
+    [REDACTION, { silent: REDACTION }, silentIn(REDACTION)],
+    ["check-cli.mjs", { silent: "check-cli.mjs" }, silentIn("check-cli.mjs")],
+    [
+      REDACTION,
+      { redaction: "node: not found" },
+      `${REDACTION} exited 1 and named no field`,
+    ],
+    [
+      "check-cli.mjs",
+      { schema: "node: not found" },
+      "check-cli.mjs exited 1 and named no field",
+    ],
+  ] as const)(
+    "keeps the file it checked and names the whole command: %s",
+    async (script, fake, cause) => {
+      const reader = reading(fake);
+
+      const outcome = await reader.run();
+
+      const [kept] = [...reader.files.keys()].filter((path) =>
+        path.startsWith("/repo/.kore/cockpit/"),
+      );
+      const said = outcome.ok ? "" : outcome.stderr.join("");
+      expect(said).toContain(
+        `${cause}, so nothing is posted. The file it checked is kept. Run \`node /repo/apps/undercurrent/schema/${script} `,
+      );
+      expect(said).toContain(
+        `${kept}\` to see why, delete ${kept}, then run the command again.`,
+      );
+    },
+  );
 });

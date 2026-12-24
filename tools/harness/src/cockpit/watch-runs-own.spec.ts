@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { answerOf, rereadOf, type Run } from "./watch-runs.js";
+import {
+  answerOf,
+  listingsOf,
+  liveRunsOf,
+  rereadOf,
+  type Run,
+} from "./watch-runs.js";
 
 const FACTORY = "cockpit-factory-post.yml";
 const LANE = "cockpit-lane-post.yml";
@@ -73,5 +79,28 @@ describe("whose run the watch reads", () => {
     expect(await rereadOf(reader.input, LANE, 5)).toBe(1);
     expect(reader.stderr.join("")).toContain(`status 500 in ${done.url}.`);
     expect(reader.sleeps()).toBe(0);
+  });
+});
+
+describe("a run that is not finished", () => {
+  it.each(["queued", "in_progress", "pending", "waiting", "requested"])(
+    "is live while GitHub calls it %s",
+    (status) => {
+      const listed = { [LANE]: [{ ...done, status }, run(5)] };
+
+      expect(liveRunsOf(listed).map((each) => each.status)).toEqual([status]);
+    },
+  );
+});
+
+describe("a list of runs that is not JSON", () => {
+  it("names the command that shows what gh prints", async () => {
+    const runner = {
+      run: async () => ({ code: 0, stdout: "<html>", stderr: "" }),
+    };
+
+    expect(await listingsOf(runner, [LANE])).toBe(
+      `gh printed no JSON for the runs of ${LANE}. Run \`gh run list --workflow ${LANE} --json status\` to see what it prints. The post is tried again at its next turn.`,
+    );
   });
 });

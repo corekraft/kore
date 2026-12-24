@@ -212,7 +212,7 @@ describe("an answer that the watch did not read", () => {
     expect(watch.stderr).toEqual([
       holds(1),
       holds(2),
-      `${cause} The answer was not read in 3 reads, so the watch stops. Read it with \`gh run view 100 --log-failed\`, fix the cause, then start the watch again.\n`,
+      `${cause} The answer was not read in 3 reads, so the watch stops. Read it with \`gh run view 100 --log-failed\` and fix the cause. When that run did not answer 202, or its answer stays unreadable, post once by hand with \`harness cockpit factory-publish\`. Then start the watch again.\n`,
     ]);
   });
 

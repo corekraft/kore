@@ -168,13 +168,19 @@ export async function checkedFile(
   const result = await input.runner.run("node", command, {
     timeoutMs: CALL_LIMIT_MS,
   });
-  await input.fs.remove(path);
-  return result.code === TIMED_OUT
-    ? {
-        ...result,
-        stderr: `node ${SCHEMA_DIR}/${basename(command[0]!)} did not answer in 60 seconds, so nothing is posted. Run it on the record in this checkout to see why, then run the command again.\n`,
-      }
-    : result;
+  if (result.code === 0 || /^\$/m.test(result.stderr)) {
+    await input.fs.remove(path);
+    return result;
+  }
+  const script = basename(command[0]!);
+  const cause =
+    result.code === TIMED_OUT
+      ? `node ${SCHEMA_DIR}/${script} did not answer in 60 seconds`
+      : `${script} exited ${result.code} and named no field`;
+  return {
+    ...result,
+    stderr: `${cause}, so nothing is posted. The file it checked is kept. Run \`node ${command.join(" ")}\` to see why, delete ${path}, then run the command again.\n`,
+  };
 }
 
 export async function unsafeTextsOf(
@@ -201,7 +207,7 @@ export async function unsafeTextsOf(
     ),
   );
   if (check.code !== 0 && named.size === 0) {
-    return `check-factory-redaction.mjs exited ${check.code} and named no field, so nothing is posted. Run \`node ${SCHEMA_DIR}/check-factory-redaction.mjs --host-rules <record-file>\` in this checkout to see why.`;
+    return check.stderr.trim();
   }
   return texts.flatMap(([pointer, text], index) => [
     ...(holdsPathOrAddress(text) ? [{ pointer, rule: "path or address" }] : []),
