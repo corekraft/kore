@@ -42,6 +42,8 @@ adds them.
   or Secrets. Its one network policy is for the pod of the service.
 - The image will come by digest. The signature check of each other app image
   will apply to its namespace.
+- Before the first install the operator verifies the signature of the image
+  digest.
 - The exception ends when the golden path can deploy a service component. The
   ticket is [feat(app-release): the golden path deploys a service component with its own chart values, off](https://github.com/corekraft/kore/issues/8569).
 
@@ -105,14 +107,14 @@ record never ends by itself, and its sign-in stays alive.
 
 Nobody deletes or overwrites the claim while an actor lives. After a loss, a
 person ends each actor without a record on the same day. For an actor with a
-sign-in, the person asks its owner first. Until the owner answers, the egress
-gateway stays at 0, so the actor reaches nothing outside. No new agent
-sandbox starts before a person completes these steps.
+sign-in, the person asks its owner first. Where the cluster has an egress
+gateway, it stays at 0 until the owner answers. No new agent sandbox starts
+before a person completes these steps.
 
 To see a loss, the operator compares the actor list of `kubectl-ate` with the
-list of the service. The operator does this after each start of the service on
-kore-nonprod, and after each restore or change of the volume. This is a manual
-step and an exception to
+record files, as steps 2 to 4 below do. The operator does this after each start
+of the service on kore-nonprod, and after each restore or change of the volume.
+This is a manual step and an exception to
 [It just works](../../../principles/platform/it-just-works.md), because no check
 does it yet. This exception ends when
 [feat(agent-runtime): a check finds an agent sandbox that has no record](https://github.com/corekraft/kore/issues/8918)
@@ -157,8 +159,9 @@ to a file.
    `<id>.json` is there.
 5. Where the cluster has an egress gateway, set it to 0. No chart installs one
    today, so this step has no command yet.
-6. For each actor without a record, ask its owner. Wait for the yes. Without
-   that yes, do not suspend it and do not delete it.
+6. For each actor without a record, ask for a yes. Without a record the holder
+   is not known. On kore-nonprod one named person signs in: ask that person.
+   Wait for the yes. Without that yes, do not suspend it and do not delete it.
 7. Suspend each actor without a record:
    `<token-pipe> kubectl ate suspend actor <name> -a agent-runtime --context kore-nonprod --token-file -`.
 8. Delete it. Do this also when the suspend fails:
@@ -167,7 +170,7 @@ to a file.
    a record.
 
 [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
-tells how to close the writes, and its step 8 has the form of steps 7 and 8.
+tells how to close the writes. Its step 8 has the form of steps 7 and 8.
 
 ## The service reaches GitHub by address
 

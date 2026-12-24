@@ -113,7 +113,7 @@ test.each(["", "latest", "sha256:abc"])(
   },
 );
 
-test("admission refuses an image digest with no signature of the app image workflow in that namespace", async () => {
+test("the policy names our image and the signer that must sign it", async () => {
   const repository = withService(await loadRepository("nonprod"));
   const trust = repository.imageTrustValues!.trust as { appSubjects: string[] };
 
