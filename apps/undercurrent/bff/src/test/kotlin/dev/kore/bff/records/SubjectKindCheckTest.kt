@@ -23,6 +23,9 @@ private val closedListWires =
         "database",
         "backup",
         "drill",
+        "product",
+        "domain",
+        "capability",
     )
 
 private fun fixtureKind(wire: String): String =
@@ -31,7 +34,12 @@ private fun fixtureKind(wire: String): String =
 class SubjectKindCheckTest :
     DescribeSpec({
         describe("SubjectKindCheck.kindOf on the fixtures of the closed list") {
-            it("has one fixture for each of the ten kinds and no other") {
+            it("lists the thirteen kinds of the closed list in this order") {
+                SubjectKind.entries.filter { it.onClosedList }.map { it.wire } shouldBe
+                    closedListWires
+            }
+
+            it("has one fixture for each of the thirteen kinds and no other") {
                 fixtureFolder
                     .listFiles { file -> file.extension == "json" }!!
                     .map { it.nameWithoutExtension }
@@ -47,13 +55,13 @@ class SubjectKindCheckTest :
         }
 
         describe("SubjectKindCheck.kindOf on a kind outside the closed list") {
-            it("refuses an unknown kind and its message names the ten kinds") {
+            it("refuses an unknown kind and its message names the thirteen kinds") {
                 val error =
                     shouldThrow<IllegalArgumentException> { SubjectKindCheck.kindOf("colour") }
 
                 error.message shouldBe
                     "No subject kind named `colour`. Use one of: service, agent, lane, feature, " +
-                        "idea, plan, step, database, backup, drill."
+                        "idea, plan, step, database, backup, drill, product, domain, capability."
             }
 
             it("refuses a kind that stored records use but the closed list leaves out") {
