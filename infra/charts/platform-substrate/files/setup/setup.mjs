@@ -89,7 +89,7 @@ async function refuseBesideSandbox({ ate, atespace }) {
   if (actors.length === 0) return;
   const names = actors.map((actor) => actor.metadata.name).join(", ");
   throw new Error(
-    `Atespace ${atespace} holds the sandbox ${names}, and a golden build must not run beside a sandbox. A stop does not remove a sandbox from this list. Delete each one only as step 1 of the image change says, after its recorded decision. That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream files". Then run \`kore platform up --environment <environment>\` again.`,
+    `Atespace ${atespace} holds the sandbox ${names}, and a golden build must not run beside a sandbox. A stop does not remove a sandbox from this list. Delete each one only as the step of the image change that lists and deletes each agent sandbox says, after its recorded decision. That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream files". Then run \`kore platform up --environment <environment>\` again.`,
   );
 }
 
