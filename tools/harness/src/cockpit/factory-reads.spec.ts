@@ -272,3 +272,15 @@ describe("a gh call of the factory record that does not answer", () => {
     expect(await reading({ silent }).run()).toBe(line);
   });
 });
+
+describe("the reading of main", () => {
+  it("runs its commands, those of the merge gate too, with 60 seconds each", async () => {
+    const reader = reading();
+
+    await reader.run();
+    const [main] = vi.mocked(mainStateOf).mock.calls[0]!;
+    await main.runner.run("gh", ["api", "graphql"]);
+
+    expect(reader.timeouts.at(-1)).toBe(60_000);
+  });
+});

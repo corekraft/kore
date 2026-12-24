@@ -1,6 +1,6 @@
 import type { Clock, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
-import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
+import { CALL_LIMIT_MS, limitedRunner, TIMED_OUT } from "./call-limit.js";
 import {
   hasVerdict,
   type EnvState,
@@ -175,7 +175,8 @@ export async function factoryPartsOf(
   if (typeof pushRuns === "string") {
     return pushRuns;
   }
-  const read = await mainStateOf(input, REPO, headSha);
+  const runner = limitedRunner(input.runner);
+  const read = await mainStateOf({ ...input, runner }, REPO, headSha);
   const terminals = await input.terminals.list({ withoutLabels: true });
   if ("error" in terminals) {
     return hcFailure("list the terminals", terminals);
