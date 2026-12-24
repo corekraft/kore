@@ -578,6 +578,18 @@ class SignInEndRulesTest {
     }
 
     @Test
+    fun `the notice of an idle end says that no work was in the agent sandbox`() {
+        val service = service()
+        val id = service.started()
+
+        service.stateAt(24)
+
+        val deleted = "The agent sandbox $id is deleted, because no work in it before its idle end. " +
+            "End its session in the account settings."
+        assertTrue(deleted in service.told(), service.told().toString())
+    }
+
+    @Test
     fun `a repeat of a marked start that has ended is refused, also before a restart`() {
         val service = service()
         service.stop(service.start(keyed).id)
