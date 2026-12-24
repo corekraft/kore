@@ -221,11 +221,13 @@ These rules apply to each change that reaches kore-vps:
   Then the live runner moves to kore-vps runs from merged commits.
 - **The owner** decides only the items in "Owner Items" and `hold all`.
 
-Start the lead from the Mac. Its goal is in a file, so a `pkill -f` cannot
-match its launch text. The auto-compact window of the lead is 250000 tokens.
+Start the lead from the main checkout on kore-agents, in an hc terminal. The
+command writes the launch record of the lead. Its goal is in a file, so a
+`pkill -f` cannot match its launch text. The auto-compact window of the lead is
+250000 tokens.
 
 ```sh
-hc run --bg --on kore-agents --no-parent --name undercurrent-lead --label herdr.space=<space> --cwd /home/agent/development/corekraft/kore env KORE_ROLE=product-lead KORE_AGENT=undercurrent-lead KORE_MODEL=claude-sonnet-5-5 CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000 claude --agent product-lead --model claude-sonnet-5-5 --effort high 'Read ~/lanes/undercurrent-lead.goal and do it.'
+env CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000 node skills/bin/harness.mjs session spawn --role product-lead --name undercurrent-lead --model claude-sonnet-5-5 --effort high --brief 'Read ~/lanes/undercurrent-lead.goal and do it.'
 ```
 
 ## The Work Loop

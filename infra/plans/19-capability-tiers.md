@@ -40,10 +40,11 @@ The owner agreed the tiering on 2026-12-01.
 - `.claude/agents/challenger.md`, rule 1, defines a one-way door and a two-way
   door.
 
-Start the lead from the repository root with this command.
+Start the lead from the repository root, in an hc terminal, with this command.
+The command writes the launch record of the lead.
 
 ```sh
-hc run --bg --name plan19-lead --cwd "$PWD" env KORE_ROLE=product-lead KORE_AGENT=plan19-lead KORE_MODEL=claude-sonnet-5-5 CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000 claude --agent product-lead --model claude-sonnet-5-5 --effort high 'Work plan 19 (infra/plans/19-capability-tiers.md) across all products.'
+env CLAUDE_CODE_AUTO_COMPACT_WINDOW=150000 node skills/bin/harness.mjs session spawn --role product-lead --name plan19-lead --model claude-sonnet-5-5 --effort high --brief 'Work plan 19 (infra/plans/19-capability-tiers.md) across all products.'
 ```
 
 The start command sets the auto-compact window to 150000 tokens. The value
