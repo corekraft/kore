@@ -61,7 +61,7 @@ class SandboxRecordFiles(private val directory: Path) {
         io(directory) { Files.newDirectoryStream(directory, "*$SUFFIX").use { it.toList() } }
 
     private fun readable(file: Path): SandboxRecord? = try {
-        read(file)
+        read(file).also { logged.remove(file) }
     } catch (failure: SubstrateFailed) {
         if (logged.add(file)) log.warn("{}", failure.message)
         null

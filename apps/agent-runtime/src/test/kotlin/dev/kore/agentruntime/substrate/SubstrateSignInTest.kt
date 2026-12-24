@@ -5,6 +5,7 @@ import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.EndReason
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
@@ -75,7 +76,7 @@ class SubstrateSignInTest {
         command,
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    )
+    ) { _, _ -> CommandResult("", "", 0) }
 
     private fun service(
         command: AteCommand = ate,
@@ -297,8 +298,8 @@ class SubstrateSignInTest {
         cluster.runEnded("7")
         cluster.delete("7")
 
-        assertEquals(setOf("get", "create", "resume", "delete"), ate.calls.map { it.substringBefore(' ') }.toSet())
-        assertEquals(setOf("actor"), ate.calls.map { it.split(' ')[1] }.toSet())
+        val allowed = "get actor,create actor,resume actor,delete actor,create egress-policy,get egress-policy"
+        assertEquals(allowed.split(',').toSet(), ate.calls.map { it.split(' ').take(2).joinToString(" ") }.toSet())
         assertEquals(1, ate.calls.count { it.endsWith("--template sandbox-template") })
     }
 

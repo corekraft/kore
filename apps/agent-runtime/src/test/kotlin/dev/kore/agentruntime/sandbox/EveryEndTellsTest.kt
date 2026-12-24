@@ -13,7 +13,7 @@ private enum class SignIn { YES, NO, UNKNOWN }
 
 private enum class End(val why: String) {
     STOPPED("stopped"),
-    IDLE("no command ran"),
+    IDLE("there was no work in it"),
     NO_SIGN_IN("no sign-in"),
     LAST_END("last end"),
     CRASHED("crashed"),
@@ -57,12 +57,12 @@ class EveryEndTellsTest {
 
     private fun signIns(signIn: SignIn) = object : SignInPort {
         override fun hasSignedIn(id: String): Boolean {
-            check(signIn != SignIn.UNKNOWN) { "no answer" }
+            if (signIn == SignIn.UNKNOWN) throw SandboxSignInFailed("no answer")
             return signIn == SignIn.YES
         }
 
         override fun signOut(id: String): Boolean {
-            check(signIn != SignIn.UNKNOWN) { "no answer" }
+            if (signIn == SignIn.UNKNOWN) throw SandboxSignInFailed("no answer")
             return signIn == SignIn.YES
         }
     }

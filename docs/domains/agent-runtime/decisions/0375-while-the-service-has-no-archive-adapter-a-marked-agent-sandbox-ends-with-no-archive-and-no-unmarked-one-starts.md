@@ -20,7 +20,7 @@ Refines:
 No archive adapter exists. So a stop signed a marked agent sandbox out, but the
 delete waited for the 7 day limit. An agent sandbox with no mark never ended.
 Owner-main decided this on 2026-12-23, on
-[the sign-in from the terminal of an agent sandbox](https://github.com/corekraft/kore/issues/8474).
+[`feat(agent-runtime): a person signs in to Claude Code from the terminal of an agent sandbox, and a list shows each sandbox that waits for it`](https://github.com/corekraft/kore/issues/8474).
 
 ## Decision
 
@@ -71,4 +71,4 @@ first and the sign-out rule of the sign-in record stay.
 - An agent sandbox with no mark waits for the archive adapter.
 - An agent sandbox cannot give a runtime proof by an archive link until the
   adapter exists. See
-  [A runtime proof from an agent sandbox proves each change](../../../decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md).
+  [`A runtime proof from an agent sandbox proves each change and each activation stage, and a stage advances on it with no wait and no comparison`](../../../decisions/0319-a-runtime-proof-from-an-agent-sandbox-proves-each-change-and-each-activation-stage-and-a-stage-advances-on-it-with-no-wait-and-no-comparison.md).
