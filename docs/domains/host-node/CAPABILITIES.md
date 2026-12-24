@@ -145,10 +145,10 @@ capabilities:
     },
     {
       id: agent-sandbox-node,
-      title: "Removed by refactor(host-node): remove the unused Kata agent sandbox node role: the node role that joined kore-agent-runner to kore-nonprod with a taint, a kubelet reservation and default-deny networking. No code on main makes this node.",
+      title: "Removed by refactor(host-node): remove the unused Kata agent sandbox node role: the node role for the join of kore-agent-runner to kore-nonprod with a taint, a kubelet reservation and default-deny networking. The join never ran. No code on main makes this node.",
       status: decided,
       flag: none,
-      flag-reason: "Removed by refactor(host-node): remove the unused Kata agent sandbox node role, which deleted the role, its entry and its specs. The role carried no switch of its own, so it never needed a flag.",
+      flag-reason: "Removed by refactor(host-node): remove the unused Kata agent sandbox node role, which deleted the role, its entry and its specs. The role had two switches, agent_sandbox_node_join and agent_sandbox_node_remove, and both defaulted to false, so it needed no flag.",
       products: [host-node, agent-runtime],
       items: [],
       decided-by: [317],
