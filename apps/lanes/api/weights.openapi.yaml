@@ -18,6 +18,14 @@ paths:
           description: The slug of the product.
           schema:
             type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A new key for each new change, and the same key on each retry of that change. Lanes keeps the key of each change that it answered with 204.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
       requestBody:
         required: true
         content:
@@ -26,9 +34,9 @@ paths:
               $ref: '#/components/schemas/SetWeightRequest'
       responses:
         '204':
-          description: The server sets the weight and writes an audit entry. It returns no body.
+          description: The server sets the weight and returns no body. A repeat of an Idempotency-Key that completed with the same product, weight, reason and version gets this answer too, and writes nothing.
         '400':
-          description: The weight is not a whole number of zero or more. The code is weight-invalid. Any other invalid body has the code bad-request.
+          description: The weight is not a whole number of zero or more. The code is weight-invalid. A missing or invalid Idempotency-Key header, a missing or invalid version, or any other invalid body has the code bad-request. An Idempotency-Key that completed for another change has the code bad-request too.
           content:
             application/json:
               schema:
@@ -41,6 +49,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: The token lacks the set-weight scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The version is not the current version of the product, and the Idempotency-Key is new. The code is version-stale. No weight is stored. Read GET /weights and decide again.
           content:
             application/json:
               schema:
@@ -128,6 +142,7 @@ components:
       required:
         - weight
         - reason
+        - version
       properties:
         weight:
           type: integer
@@ -136,6 +151,10 @@ components:
         reason:
           type: string
           description: Why the owner changes the weight. The audit entry keeps it.
+        version:
+          type: integer
+          minimum: 0
+          description: The version of the product's weight that this change starts from. GET /weights returns it. It is 0 for a product that never had a weight, and it grows by 1 with each stored change.
     SetSlotsRequest:
       type: object
       required:
@@ -156,6 +175,7 @@ components:
         - weight
         - share
         - realShare
+        - version
       properties:
         product:
           type: string
@@ -163,6 +183,10 @@ components:
         weight:
           type: integer
           minimum: 0
+        version:
+          type: integer
+          minimum: 0
+          description: The version of the product's weight. It is 0 for a product that never had a weight, and it grows by 1 with each stored change.
         share:
           type: number
           minimum: 0
@@ -211,6 +235,7 @@ components:
             - forbidden
             - bad-request
             - weight-invalid
+            - version-stale
         message:
           type: string
           description: What went wrong.

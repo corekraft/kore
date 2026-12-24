@@ -4,11 +4,33 @@ import dev.kore.lanes.api.ErrorBody
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
 
-data class SetWeightRequest(val weight: Long, val reason: String)
+data class SetWeightRequest(val weight: Long, val reason: String, val version: Long)
 
 class WeightRefused(val error: ErrorBody) : RuntimeException(error.message)
 
+const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
+
+private const val MAX_KEY_CHARACTERS = 64
+
 private val json = JsonMapper.builder().build()
+
+fun parseIdempotencyKey(header: String?): String {
+    if (header.isNullOrEmpty()) {
+        refuse(
+            "bad-request",
+            "The call has no Idempotency-Key header. Send the header Idempotency-Key with a new key of 1 to 64 characters for each new change.",
+            "Send the request again with an Idempotency-Key header of 1 to 64 characters, and the same key on each retry of the same change.",
+        )
+    }
+    if (header.length > MAX_KEY_CHARACTERS) {
+        refuse(
+            "bad-request",
+            "The Idempotency-Key is longer than $MAX_KEY_CHARACTERS characters. Send a key of 1 to $MAX_KEY_CHARACTERS characters.",
+            "Send the request again with a shorter Idempotency-Key of 1 to $MAX_KEY_CHARACTERS characters.",
+        )
+    }
+    return header
+}
 
 fun parseSetWeight(body: String?): SetWeightRequest {
     if (body.isNullOrBlank()) {
@@ -50,7 +72,15 @@ fun parseSetWeight(body: String?): SetWeightRequest {
             "Send the request again with a reason that says why the weight changes.",
         )
     }
-    return SetWeightRequest(weight = weight.asLong(), reason = reason.asString())
+    val version = node.get("version")
+    if (version == null || !version.isIntegralNumber || !version.canConvertToLong() || version.asLong() < 0) {
+        refuse(
+            "bad-request",
+            "The version is missing or is not a whole number of zero or more. Send the field version as a JSON integer, the version that GET /weights shows for the product.",
+            "Read GET /weights, then send the request again with the version of the product in the field version.",
+        )
+    }
+    return SetWeightRequest(weight = weight.asLong(), reason = reason.asString(), version = version.asLong())
 }
 
 private fun refuse(code: String, message: String, next: String): Nothing =
