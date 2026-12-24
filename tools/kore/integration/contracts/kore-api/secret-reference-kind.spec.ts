@@ -12,8 +12,9 @@ import {
 } from "./secret-reference-kind-support.js";
 
 const providerKindModule = "../../../src/security/secret-reference-kind.js";
+const providerKindSource = "../../../src/security/secret-reference-kind.ts";
 const providerKindPresent = existsSync(
-  new URL(providerKindModule, import.meta.url),
+  new URL(providerKindSource, import.meta.url),
 );
 const providerKindTest = providerKindPresent ? test : test.skip;
 

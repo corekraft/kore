@@ -14,8 +14,9 @@ import {
 } from "./suborg-api-token-store-support.js";
 
 const providerStoreModule = "../../../src/security/suborg-api-token-store.js";
+const providerStoreSource = "../../../src/security/suborg-api-token-store.ts";
 const providerStorePresent = existsSync(
-  new URL(providerStoreModule, import.meta.url),
+  new URL(providerStoreSource, import.meta.url),
 );
 const providerStoreTest = providerStorePresent ? test : test.skip;
 
