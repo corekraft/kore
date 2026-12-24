@@ -1,0 +1,40 @@
+---
+status: accepted
+summary: The judge commands and queue merge check the role of their session; with the flag off the check reports, and refuses in two cases.
+date: 2026-12-24
+last-verified: 2026-12-24
+---
+
+# ADR 0402: The judge commands and queue merge check the role of their session
+
+Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
+
+Refines: [A merge waits while main is red, and only a rerun or a repair pull request clears the red state](0267-a-merge-waits-while-main-is-red-and-only-a-rerun-or-a-repair-pull-request-clears-the-red-state.md)
+
+## Context
+
+A judge merges, approves and sends back a pull request. The product lead lands pull requests with `harness queue merge`. Each of these commands can change a pull request. A session with another role must not run them.
+
+The check goes into the three landing paths that the record above names, so that no session with a wrong role lands a pull request. Before the squash or the release merge, `judge merge` asks for a judge and `queue merge` asks for the product lead. The check and its calls are two changes. The check comes first, and [the judge commands check the role of their session](https://github.com/corekraft/kore/pull/9017) adds the calls.
+
+## Decision
+
+`harness judge merge`, `harness judge approve`, `harness judge send-back` and `harness queue merge` check the role of their session.
+
+1. The check looks at each claude process above the command. It reads the role and the name from the start environment of that process. The newest launch record of that name must have the same role.
+2. `judge merge`, `judge approve` and `judge send-back` need the role `judge`. `queue merge` needs the role `product-lead`. It checks before it changes anything and again before the merge. A dry run needs no role.
+3. `judge send-back` also runs when no claude process is above it.
+4. A fact that the check cannot read, or that is missing, refuses the command.
+5. The check refuses macOS.
+
+The check guards against a session that uses the wrong role by mistake; it is not a protection against one that sets out to avoid it.
+
+The check is behind the harness flag `judge-role-check`. With the flag off, the check refuses no role. It writes one line to stderr and one `judge.role-check` event to the ledger of the main checkout. The event names the act, the role or the cause, and the answer to the question "would the check refuse?". Outside the two cases below, an error of the check does not stop the command.
+
+Two cases refuse with the flag on or off. In the first case, the check finds no main checkout. In the second case, the check cannot read the local flag overlay of the main checkout. In both cases, nobody can tell whether the flag is on. While that file is broken, a repair in a worktree cannot merge: put the last readable version back in the main checkout first.
+
+## Consequences
+
+- Run these commands from the main checkout or from a worktree of it.
+- A session with no launch record cannot run these commands with the flag on.
+- Before the flag turns on, [the lead documents name who lands and who merges when judge-role-check is on](https://github.com/corekraft/kore/issues/9020).
