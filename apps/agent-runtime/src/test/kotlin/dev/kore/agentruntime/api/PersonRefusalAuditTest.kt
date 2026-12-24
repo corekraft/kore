@@ -5,11 +5,10 @@ import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletResponse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.mock.web.MockHttpServletRequest
@@ -28,26 +27,24 @@ class PersonRefusalAuditTest {
     private fun filter(failure: RuntimeException) =
         PersonRefusalAudit(PlatformTokenCallers({ throw failure }, person))
 
-    @ParameterizedTest(name = "a check of who calls that fails with {0} leaves the answer and logs the type and the fix")
-    @ValueSource(strings = ["an unreadable key set", "an unexpected error"])
-    fun failedCheck(
-        case: String,
-        output: CapturedOutput,
-    ) {
-        val failure = if (case == "an unreadable key set") {
-            JwtException("made-up-cause")
-        } else {
-            IllegalStateException("made-up-cause")
-        }
-
-        filter(failure).doFilter(request, response, refuses)
+    @Test
+    fun `an unreadable key set leaves the answer and logs the type and the fix`(output: CapturedOutput) {
+        filter(JwtException("made-up-cause")).doFilter(request, response, refuses)
 
         assertEquals(403, response.status)
-        val type = failure.javaClass.simpleName
-        assertTrue("The check of who calls failed: $type." in output.all, output.all)
+        assertTrue("The check of who calls failed: JwtException." in output.all, output.all)
         assertTrue("agent-runtime.caller-tokens.jwk-set-uri" in output.all, output.all)
         assertFalse("made-up-cause" in output.all, output.all)
         assertFalse("made-up-token" in output.all, output.all)
+    }
+
+    @Test
+    fun `an unexpected error of the check of who calls passes on, and nothing runs`() {
+        assertThrows(IllegalStateException::class.java) {
+            filter(IllegalStateException("made-up-cause")).doFilter(request, response, refuses)
+        }
+
+        assertEquals(200, response.status)
     }
 
     @Test
