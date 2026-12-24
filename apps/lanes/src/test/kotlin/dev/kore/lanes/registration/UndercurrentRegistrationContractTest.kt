@@ -10,7 +10,7 @@ class UndercurrentRegistrationContractTest {
         val baseUrl = RegistrationTarget.baseAddressOf(environment)
         assumeTrue(baseUrl != null, RegistrationTarget.skipMessage())
         RegistrationKeys(
-            advertisedHost = RegistrationTarget.keySetHostOf(environment),
+            host = RegistrationTarget.keySetHostOf(environment),
             port = RegistrationTarget.keySetPortOf(environment),
         ).use { keys ->
             println(keys.settingsForOperator())

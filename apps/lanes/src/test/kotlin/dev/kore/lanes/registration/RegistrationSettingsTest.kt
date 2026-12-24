@@ -11,11 +11,11 @@ class RegistrationSettingsTest {
     }
 
     @Test
-    fun `prints the advertised host and the given port in the settings for the operator`() {
+    fun `prints the host and the given port in the settings for the operator`() {
         val port = java.net.ServerSocket(0).use { it.localPort }
-        RegistrationKeys(advertisedHost = "lanes-contract.example", port = port).use { keys ->
-            assertThat(keys.issuer).isEqualTo("http://lanes-contract.example:$port")
-            assertThat(keys.keySetAddress).isEqualTo("http://lanes-contract.example:$port/.well-known/jwks.json")
+        RegistrationKeys(host = "127.0.0.1", port = port).use { keys ->
+            assertThat(keys.issuer).isEqualTo("http://127.0.0.1:$port")
+            assertThat(keys.keySetAddress).isEqualTo("http://127.0.0.1:$port/.well-known/jwks.json")
             assertThat(keys.settingsForOperator()).contains(keys.keySetAddress)
         }
     }
@@ -77,4 +77,65 @@ class RegistrationSettingsTest {
             .hasMessageContaining("undercurrent.example")
             .hasMessageContaining("https://")
     }
+
+    @Test
+    fun `listens on loopback when no key set host is given`() {
+        RegistrationKeys().use { keys -> assertThat(keys.listensOn.isLoopbackAddress).isTrue() }
+    }
+
+    @Test
+    fun `listens on the key set host that the environment names`() {
+        val host = RegistrationTarget.keySetHostOf(mapOf(RegistrationTarget.KEY_SET_HOST_VARIABLE to "127.0.0.1"))
+        RegistrationKeys(host = host).use { keys -> assertThat(keys.listensOn.hostAddress).isEqualTo("127.0.0.1") }
+    }
+
+    @Test
+    fun `prints no token in the settings for the operator`() {
+        RegistrationKeys().use { keys -> assertThat(keys.settingsForOperator()).doesNotContain("eyJ") }
+    }
+
+    @Test
+    fun `reads no base address when the variable is unset`() {
+        assertThat(baseAddress(value = null)).isNull()
+    }
+
+    @Test
+    fun `allows a loopback base address with no nonprod host named`() {
+        assertThat(baseAddress("http://127.0.0.1:8080")).isEqualTo("http://127.0.0.1:8080")
+    }
+
+    @Test
+    fun `refuses a host that no variable names, naming the nonprod host variable and the fix`() {
+        assertThatThrownBy { baseAddress("https://undercurrent.platform.example") }
+            .hasMessageContaining(RegistrationTarget.NONPROD_HOST_VARIABLE)
+            .hasMessageContaining("undercurrent.platform.example")
+    }
+
+    @Test
+    fun `allows the host that the nonprod host variable names exactly`() {
+        assertThat(baseAddress("https://undercurrent-nonprod.example", "undercurrent-nonprod.example"))
+            .isEqualTo("https://undercurrent-nonprod.example")
+    }
+
+    @Test
+    fun `refuses another host than the one the nonprod host variable names`() {
+        assertThatThrownBy { baseAddress("https://other.example", "undercurrent-nonprod.example") }
+            .hasMessageContaining(RegistrationTarget.NONPROD_HOST_VARIABLE)
+            .hasMessageContaining("undercurrent-nonprod.example")
+    }
+
+    @Test
+    fun `refuses a host that holds prod, even when the nonprod host variable names it`() {
+        assertThatThrownBy { baseAddress("https://undercurrent-prod.example", "undercurrent-prod.example") }
+            .hasMessageContaining("holds prod")
+            .hasMessageContaining(RegistrationTarget.VARIABLE)
+    }
+
+    private fun baseAddress(value: String?, nonprodHost: String? = null): String? =
+        RegistrationTarget.baseAddressOf(
+            listOfNotNull(
+                value?.let { RegistrationTarget.VARIABLE to it },
+                nonprodHost?.let { RegistrationTarget.NONPROD_HOST_VARIABLE to it },
+            ).toMap(),
+        )
 }

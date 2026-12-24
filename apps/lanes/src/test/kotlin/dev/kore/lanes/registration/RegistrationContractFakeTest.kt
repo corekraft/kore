@@ -50,6 +50,14 @@ class RegistrationContractFakeTest {
         }
     }
 
+    @Test
+    fun `prints no token when an assertion fails`() {
+        withFake(FakeMode.DROPS_SPEND_CENTS) { keys, api ->
+            assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
+                .hasMessageNotContaining("eyJ")
+        }
+    }
+
     private fun withFake(mode: FakeMode, check: (RegistrationKeys, FakeRegistrationApi) -> Unit) {
         RegistrationKeys().use { keys ->
             FakeRegistrationApi(mode, keys).use { api -> check(keys, api) }

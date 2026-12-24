@@ -7,6 +7,8 @@ object RegistrationTarget {
     const val VARIABLE = "LANES_UNDERCURRENT_REGISTRATION_BASE_URL"
     const val KEY_SET_HOST_VARIABLE = "LANES_UNDERCURRENT_KEY_SET_HOST"
     const val KEY_SET_PORT_VARIABLE = "LANES_UNDERCURRENT_KEY_SET_PORT"
+    const val NONPROD_HOST_VARIABLE = "LANES_UNDERCURRENT_NONPROD_HOST"
+    private val LOOPBACK_HOSTS = setOf("localhost", "127.0.0.1", "[::1]")
 
     fun baseAddressOf(environment: Map<String, String>): String? {
         val value = environment[VARIABLE]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -16,8 +18,34 @@ object RegistrationTarget {
             } catch (failure: URISyntaxException) {
                 throw IllegalArgumentException(notABaseAddress(value), failure)
             }
-        require(uri.scheme in listOf("http", "https") && uri.host != null) { notABaseAddress(value) }
+        val host = uri.host
+        require(uri.scheme in listOf("http", "https") && host != null) { notABaseAddress(value) }
+        require(host in LOOPBACK_HOSTS || host == nonprodHostOf(environment)) { notAllowedHost(value, host, environment) }
+        require(!holdsProd(host)) { notAllowedHost(value, host, environment) }
         return value
+    }
+
+    private fun nonprodHostOf(environment: Map<String, String>): String? =
+        environment[NONPROD_HOST_VARIABLE]?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun holdsProd(host: String): Boolean {
+        val lowered = host.lowercase()
+        return lowered.contains("prod") && !lowered.contains("nonprod")
+    }
+
+    private fun notAllowedHost(value: String, host: String, environment: Map<String, String>): String {
+        val named = nonprodHostOf(environment)
+        val fix =
+            if (holdsProd(host)) {
+                "The host $host holds prod, so the contract refuses it. Set $VARIABLE to a nonprod address, or to a loopback address."
+            } else if (named == null) {
+                "The host $host is not loopback, and $NONPROD_HOST_VARIABLE names no host. " +
+                    "Set $NONPROD_HOST_VARIABLE=$host to allow it, or set $VARIABLE to a loopback address."
+            } else {
+                "The host $host is not loopback, and $NONPROD_HOST_VARIABLE names $named. " +
+                    "Set $NONPROD_HOST_VARIABLE=$host to allow $host, or set $VARIABLE to $named."
+            }
+        return "$VARIABLE is \"$value\", which the contract refuses before it sends a request. $fix"
     }
 
     private fun notABaseAddress(value: String): String =
