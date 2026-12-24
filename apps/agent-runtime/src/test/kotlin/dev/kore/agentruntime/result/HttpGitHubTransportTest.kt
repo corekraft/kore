@@ -116,6 +116,23 @@ class HttpGitHubTransportTest {
     }
 
     @Test
+    fun `refuses an origin that only looks like a listed one, before it asks for the token`() {
+        val lookalikes =
+            listOf(
+                "https://api.github.com:8443",
+                "http://api.github.com",
+                "https://api.github.com.invalid",
+                "https://lookalike-api.github.com",
+                "https://api.github.com@elsewhere.invalid",
+            )
+        for (other in lookalikes) {
+            val github = HttpGitHubTransport(URI.create(other)) { error("no token is asked for") }
+
+            assertThrows(IllegalArgumentException::class.java, { github.send("GET", "/x", null) }, other)
+        }
+    }
+
+    @Test
     fun `refuses a path that would change the host of the request`() {
         assertThrows(IllegalArgumentException::class.java) {
             HttpGitHubTransport(origin) { "made-up" }.send("GET", "@elsewhere.invalid/x", null)
