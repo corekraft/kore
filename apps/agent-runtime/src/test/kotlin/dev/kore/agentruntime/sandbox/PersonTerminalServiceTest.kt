@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.sandbox
 
+import dev.kore.agentruntime.flags.CALLER_TOKENS
+import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.IOException
 import java.io.InputStream
@@ -109,7 +111,14 @@ class PersonTerminalServiceTest {
         override fun next() = "sbx-${++last}"
     }
     private val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
-    private val service = SandboxService(cluster, settings, clock, ids, confirming)
+    private var personAdmitted = true
+    private var flagsUnreadable = false
+    private val flags = FlagSource { flag, subject ->
+        if (flagsUnreadable) error("made-up flag failure")
+        personAdmitted && flag == CALLER_TOKENS && subject == "kore-terminal"
+    }
+    private val service =
+        SandboxService(cluster, settings, clock, ids, confirming, flags = flags, personClientId = "kore-terminal")
 
     private fun sandbox(signIn: Boolean = true) = service
         .start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "lane-writer", false, signIn = signIn))
@@ -330,6 +339,32 @@ class PersonTerminalServiceTest {
         assertTrue("IllegalStateException" in output.all, output.all)
         assertFalse("made-up cluster failure" in output.all, output.all)
         assertTrue("could not read the agent sandbox $id" in output.all, output.all)
+    }
+
+    @Test
+    fun `the sweep closes the terminal when the flag of the person's client is off`(output: CapturedOutput) {
+        val id = sandbox()
+        attach(id)
+        personAdmitted = false
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(listOf("closed $id"), closed())
+        assertTrue("$id: the flag agent-runtime.caller-tokens is off" in output.all, output.all)
+        assertTrue("Turn the flag on" in output.all, output.all)
+    }
+
+    @Test
+    fun `the sweep closes the terminal when the flag of the person's client cannot be read`(output: CapturedOutput) {
+        val id = sandbox()
+        attach(id)
+        flagsUnreadable = true
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(listOf("closed $id"), closed())
+        assertTrue("$id: the service could not read the flag agent-runtime.caller-tokens" in output.all, output.all)
+        assertFalse("made-up flag failure" in output.all, output.all)
     }
 
     @Test

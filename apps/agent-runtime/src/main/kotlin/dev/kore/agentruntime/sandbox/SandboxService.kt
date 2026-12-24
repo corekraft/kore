@@ -3,6 +3,7 @@ package dev.kore.agentruntime.sandbox
 import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.SHAPE_CONFLICT
+import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.SANDBOX_CONFLICT
@@ -54,6 +55,8 @@ class SandboxService(
     private val history: ServiceHistory = ServiceHistory(),
     private val results: ResultsPort = ResultsPort { false },
     private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
+    private val flags: FlagSource = FlagSource { _, _ -> false },
+    private val personClientId: String = "",
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
