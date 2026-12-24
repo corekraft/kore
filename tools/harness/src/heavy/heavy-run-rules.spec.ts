@@ -161,6 +161,12 @@ describe("wrapperRefusal", () => {
     ["npm x after a flag", ["npm", "--silent", "x", "--", "rm", "x"]],
     ["pnpm dlx", ["pnpm", "dlx", "rm", "x"]],
     ["yarn dlx", ["yarn", "dlx", "rm", "x"]],
+    [
+      "npm exec after a flag with a value",
+      ["npm", "--prefix", "tools/kore", "exec", "--", "rm", "x"],
+    ],
+    ["pnpm dlx after a flag with a value", ["pnpm", "-C", "dir", "dlx", "x"]],
+    ["yarn dlx after a flag with a value", ["yarn", "--cwd", "d", "dlx", "x"]],
     ["bash behind an assignment", ["FOO=1", "bash", "-c", "rm -f x"]],
     ["npx behind an assignment", ["FOO=1", "npx", "rm", "x"]],
   ])(

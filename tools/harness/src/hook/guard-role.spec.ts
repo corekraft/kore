@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { heavyRunTail } from "../heavy/index.js";
-import { checkDelivery } from "./guard-role-delivery.js";
+import { heavyRunTail, joinWords } from "../heavy/index.js";
+import { heavySegments } from "./guard-heavy-form.js";
+import { shellOutsideBodies } from "./guard-heredoc.js";
+import { checkDelivery, segmentFolders } from "./guard-role-delivery.js";
+import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { READ_ONLY_ROLES } from "./guard-roles.js";
 import { checkRole } from "./guard-role.js";
@@ -9,10 +12,21 @@ import { weigh } from "./guard-verdict.js";
 vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
   checkDelivery: vi.fn(),
+  segmentFolders: vi.fn(),
+}));
+vi.mock("./guard-heavy-form.js", () => ({
+  heavySegments: vi.fn(),
+}));
+vi.mock("./guard-heredoc.js", () => ({
+  shellOutsideBodies: vi.fn(),
+}));
+vi.mock("./guard-role-heredoc.js", () => ({
+  withoutDataHeredocs: vi.fn(),
 }));
 vi.mock("../heavy/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../heavy/index.js")>()),
   heavyRunTail: vi.fn(),
+  joinWords: vi.fn(),
 }));
 vi.mock("./guard-role-protected.js");
 vi.mock("./guard-verdict.js", async (importOriginal) => ({
@@ -35,9 +49,35 @@ const call = (
   cwd?: string,
 ) => checkRole(role, tool, input, ROOT, { cwd: cwd ?? ROOT });
 
+function segmentsOf(command: string) {
+  return command.split(" && ").map((segment) => {
+    const words = segment.split(" ");
+    return { words, open: words.map(() => false) };
+  });
+}
+
+function foldersAfterCd(
+  segments: readonly (readonly string[])[],
+  _root: string,
+  cwd: string,
+): string[] {
+  let dir = cwd;
+  return segments.map((segment) => {
+    if (segment[0] === "cd" && segment[1] !== undefined) {
+      dir = `${dir}/${segment[1]}`;
+    }
+    return dir;
+  });
+}
+
 beforeEach(() => {
   vi.mocked(checkProtected).mockReturnValue(null);
   vi.mocked(checkDelivery).mockReturnValue(null);
+  vi.mocked(shellOutsideBodies).mockImplementation((command) => command);
+  vi.mocked(withoutDataHeredocs).mockImplementation((command) => command);
+  vi.mocked(heavySegments).mockImplementation(segmentsOf);
+  vi.mocked(segmentFolders).mockImplementation(foldersAfterCd);
+  vi.mocked(joinWords).mockImplementation((words) => words.join(" "));
   vi.mocked(weigh).mockClear();
   vi.mocked(weigh).mockReturnValue({ action: "allow" });
 });
@@ -265,21 +305,6 @@ describe("checkRole: a heavy run's command is judged per heavy run", () => {
       "Bash",
       { command: "cp ../x y" },
       { root: ROOT, cwd: `${ROOT}/tools/harness` },
-    );
-  });
-
-  it("does not judge a heavy run that is only text in a session report body", () => {
-    call("writer", "Bash", {
-      command:
-        "node skills/bin/harness.mjs session report --outcome done --summary s <<'REPORT'\nharness harness heavy-run -- rm x\nREPORT",
-    });
-
-    expect(checkDelivery).not.toHaveBeenCalledWith(
-      "writer",
-      false,
-      "Bash",
-      { command: "rm x" },
-      expect.anything(),
     );
   });
 

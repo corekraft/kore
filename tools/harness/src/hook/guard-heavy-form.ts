@@ -6,8 +6,13 @@ import {
   wrapperRefusal,
 } from "../heavy/index.js";
 import { shellOutsideBodies } from "./guard-heredoc.js";
+import { substituted } from "./guard-role-merge.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
-import { splitOpenSegments } from "./guard-shell.js";
+import {
+  type OpenSegment,
+  scriptOf,
+  splitOpenSegments,
+} from "./guard-shell.js";
 import {
   block,
   type Finding,
@@ -28,13 +33,27 @@ function asksForHelp(segment: readonly string[], at: number): boolean {
   );
 }
 
+export function heavySegments(command: string): OpenSegment[] {
+  return [command, ...substituted(command)].flatMap((text) =>
+    splitOpenSegments(text).flatMap((segment) => [
+      segment,
+      ...scriptSegments(segment.words),
+    ]),
+  );
+}
+
+function scriptSegments(words: readonly string[]): OpenSegment[] {
+  const script = scriptOf(words);
+  return script === undefined ? [] : heavySegments(script);
+}
+
 export async function heavyRunFindings(
   command: string,
   ctx: GuardContext,
   judge: (command: string, ctx: GuardContext) => Promise<Verdict>,
 ): Promise<Finding[]> {
   const found: Finding[] = [];
-  for (const { words, open } of splitOpenSegments(
+  for (const { words, open } of heavySegments(
     withoutDataHeredocs(shellOutsideBodies(command)),
   )) {
     found.push(...(await segmentFindings(words, open, ctx, judge)));

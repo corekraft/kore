@@ -8,7 +8,7 @@ import {
 } from "../heavy/index.js";
 import { shellOutsideBodies } from "./guard-heredoc.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
-import { splitOpenSegments } from "./guard-shell.js";
+import { scriptOf, splitOpenSegments } from "./guard-shell.js";
 import { heavyRunFindings } from "./guard-heavy-form.js";
 import type { GuardContext, Verdict } from "./guard-verdict.js";
 
@@ -26,6 +26,7 @@ vi.mock("./guard-role-heredoc.js", () => ({
   withoutDataHeredocs: vi.fn(),
 }));
 vi.mock("./guard-shell.js", () => ({
+  scriptOf: vi.fn(),
   splitOpenSegments: vi.fn(),
 }));
 vi.mock("./guard-verdict.js", () => ({
@@ -67,6 +68,7 @@ function launchOf(segment: readonly string[]): number | undefined {
 function setUp(): Mock<Judge> {
   vi.clearAllMocks();
   vi.mocked(shellOutsideBodies).mockImplementation((command) => command);
+  vi.mocked(scriptOf).mockReturnValue(undefined);
   vi.mocked(withoutDataHeredocs).mockImplementation((command) => command);
   vi.mocked(launchAt).mockImplementation(launchOf);
   vi.mocked(splitOpenSegments).mockImplementation((command) =>

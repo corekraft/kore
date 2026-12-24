@@ -72,6 +72,46 @@ describe("heavyRunFindings reads a launch behind each program prefix", () => {
       expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
     ]);
   });
+});
+
+describe("heavyRunFindings reads a heavy run inside a script or a substitution", () => {
+  it("refuses a heavy run written inside a shell script with no separator", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    const found = await heavyRunFindings(
+      "bash -c 'harness harness heavy-run make'",
+      ctx,
+      judge,
+    );
+
+    expect(found).toEqual([
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    ]);
+  });
+
+  it("judges the command of a heavy run written inside eval", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    await heavyRunFindings(
+      "eval 'harness harness heavy-run -- cp a b'",
+      ctx,
+      judge,
+    );
+
+    expect(judge).toHaveBeenCalledWith("cp a b", ctx);
+  });
+
+  it("judges the command of a heavy run inside a command substitution", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    await heavyRunFindings(
+      "echo $(harness harness heavy-run -- cp a b)",
+      ctx,
+      judge,
+    );
+
+    expect(judge).toHaveBeenCalledWith("cp a b", ctx);
+  });
 
   it("allows the help request of a heavy run behind a prefix", async () => {
     const judge = vi.fn().mockResolvedValue(allow);

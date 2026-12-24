@@ -2,7 +2,7 @@ import { shellOutsideBodies } from "./guard-heredoc.js";
 import { checkDelivery, segmentFolders } from "./guard-role-delivery.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import { heavyRunTail, joinWords } from "../heavy/index.js";
-import { splitSegments } from "./guard-shell.js";
+import { heavySegments } from "./guard-heavy-form.js";
 import {
   AUDIT_ROLES,
   DELIVERY_ROLES,
@@ -105,12 +105,16 @@ function heavyFinding(
   if (tool !== "Bash" || typeof input["command"] !== "string") {
     return null;
   }
-  const segments = splitSegments(
+  const segments = heavySegments(
     withoutDataHeredocs(shellOutsideBodies(input["command"])),
   );
-  const folders = segmentFolders(segments, place.root, place.cwd);
+  const folders = segmentFolders(
+    segments.map((segment) => segment.words),
+    place.root,
+    place.cwd,
+  );
   const found: Finding[] = [];
-  segments.forEach((segment, at) => {
+  segments.forEach(({ words: segment }, at) => {
     const tail = heavyRunTail(segment);
     if (tail !== undefined) {
       const inner = { command: joinWords(tail) };

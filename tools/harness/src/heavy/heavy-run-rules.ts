@@ -119,8 +119,10 @@ function packageRunnerRefusal(
   if (PACKAGE_RUNNER_ALONE.has(name)) {
     return instead(name);
   }
-  const sub = argv.slice(1).find((word) => !word.startsWith("-"));
-  if (PACKAGE_RUNNERS.has(name) && PACKAGE_RUNS_PROGRAM.has(sub ?? "")) {
+  const stop = argv.indexOf("--");
+  const options = argv.slice(1, stop < 0 ? argv.length : stop);
+  const sub = options.find((word) => PACKAGE_RUNS_PROGRAM.has(word));
+  if (PACKAGE_RUNNERS.has(name) && sub !== undefined) {
     return instead(`${name} ${sub}`);
   }
   return undefined;
