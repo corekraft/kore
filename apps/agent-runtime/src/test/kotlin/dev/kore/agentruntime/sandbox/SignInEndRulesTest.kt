@@ -138,6 +138,7 @@ class SignInEndRulesTest {
     private val done = mutableListOf<String>()
     private var signedIn = true
     private var signOutFails = false
+    private var signOutRefused = false
     private var stopsInSignOut = false
     private var archives = true
     private var deleteFails = false
@@ -156,6 +157,7 @@ class SignInEndRulesTest {
                 signedIn = false
                 throw Error("the service stops here")
             }
+            if (signOutRefused) throw SandboxSignInFailed("the sign-out ended with exit code 1")
             check(!signOutFails) { "no answer" }
             return signedIn
         }
@@ -573,6 +575,67 @@ class SignInEndRulesTest {
                 "at the next sweep; then start a new one with a new key.",
             refused.message,
         )
+    }
+
+    @Test
+    fun `the notice of an idle end says that no work was in the agent sandbox`() {
+        val service = service()
+        val id = service.started()
+
+        service.stateAt(24)
+
+        val deleted = "The agent sandbox $id is deleted, because no work in it before its idle end. " +
+            "End its session in the account settings."
+        assertTrue(deleted in service.told(), service.told().toString())
+    }
+
+    @Test
+    fun `a repeat of a marked start that has ended is refused, also before a restart`() {
+        val service = service()
+        service.stop(service.start(keyed).id)
+
+        assertThrows(StartEnded::class.java) { service.start(keyed) }
+    }
+
+    @Test
+    fun `a defect in the sign-out is an error line with its stack and no message, and the delete still happens`(
+        output: CapturedOutput,
+    ) {
+        signOutFails = true
+        val service = service()
+        val id = service.started()
+
+        service.stop(id)
+
+        assertTrue("A defect in the service, at the agent sandbox $id" in output.out, output.out)
+        assertTrue("java.lang.IllegalStateException" in output.out, output.out)
+        assertTrue("at dev.kore.agentruntime" in output.out, output.out)
+        assertFalse("no answer" in output.out, output.out)
+        assertEquals(emptyList<SandboxView>(), service.list("factory"))
+    }
+
+    @Test
+    fun `a defect in the check for a sign-in is an error line, and counts as signed in`(output: CapturedOutput) {
+        signInUnknown = true
+        val service = service()
+        val id = service.started()
+
+        service.stop(id)
+
+        assertTrue("A defect in the service, at the agent sandbox $id" in output.out, output.out)
+        assertFalse("no answer" in output.out, output.out)
+        assertTrue(service.told().any { "End its session" in it }, service.told().toString())
+    }
+
+    @Test
+    fun `a sign-out that the port refuses is no defect in the log`(output: CapturedOutput) {
+        signOutRefused = true
+        val service = service()
+        val id = service.started()
+
+        service.stop(id)
+
+        assertFalse("A defect in the service" in output.out, output.out)
     }
 
     @Test

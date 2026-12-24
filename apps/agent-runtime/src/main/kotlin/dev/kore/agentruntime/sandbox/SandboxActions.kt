@@ -33,6 +33,17 @@ interface SandboxActions {
         throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
+internal fun isDefect(failed: RuntimeException): Boolean = when (failed) {
+    is SandboxActionFailed, is NoSignOutAdapter, is SandboxSignInFailed, is WorkerNotRevoked, is SandboxNotFound -> false
+    else -> true
+}
+
+internal class Trace(failed: Throwable) : RuntimeException(failed.javaClass.name, failed.cause?.let(::Trace)) {
+    init {
+        stackTrace = failed.stackTrace
+    }
+}
+
 internal fun withoutOutput(failed: RuntimeException): String? = when (failed) {
     is SandboxActionFailed -> failed.withoutOutput
     is NoSignOutAdapter, is SandboxSignInFailed, is WorkerNotRevoked, is SandboxNotFound -> failed.message
