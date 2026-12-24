@@ -1,0 +1,32 @@
+---
+status: accepted
+summary: The closing-words step is a second writer of the release pull request body, and the release content proof accepts the body that the step leaves, with each closing word before a ticket replaced by refs.
+date: 2026-12-24
+last-verified: 2026-12-24
+---
+
+# ADR 0405: The closing-words step is a second writer of the release body, and the release content proof accepts the body it leaves
+
+Source: [release pull request closes no ticket through its body](https://github.com/corekraft/kore/issues/9044)
+
+Refines: [A release pull request lands through the judge on a release content proof](0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md). Rule 18 of the proof no longer expects the changelog section as it is. It expects the section with each closing word before a ticket replaced by `refs`, and it refuses any other body.
+
+## Context
+
+release-please writes the body of the release pull request at each push to main. GitHub reads the closing words in that body when the pull request merges, and each closing word before a ticket closes that ticket. The merge of release 0.85.0 closed 51 tickets that were open on purpose.
+
+Rule 18 of the release content proof compared the body with the header, the changelog section and the footer. The body that release-please writes is that text. A body that the closing-words step edited was refused, so the judge refused every edited release.
+
+## Decision
+
+1. **The closing-words step is a second writer of the body.** It runs in the release-please job after the release-please action, with `if: always()`. Each write by release-please is followed by a write by the step, in the same job. The step runs as soon as the action returns, so the body is cleaned before the job ends.
+2. **Between the two writes, the body holds the closing words.** The window is the time between the action's write and the step's write, inside one run of the job. The judge cannot merge in that window, because rule 18 refuses a body with a closing word. A merge made by hand in that window can still close tickets. The job's concurrency group runs one release-please run at a time, so no second run writes in between.
+3. **One function makes the rewrite.** It is `withoutClosingWords` in `tools/harness/src/judge/release-closing-words.ts`. The workflow step runs that file as a script through the mise task `release-closing-words`. The proof imports the same function. There is no second copy.
+4. **The proof expects the rewritten section.** Rule 18 accepts a body equal to the header, the changelog section with each closing word before a ticket replaced by `refs`, and the footer. It refuses a body that keeps a closing word, and it refuses any other edit. The changelog keeps the closing words, because the commits carry them. The notes rule reads the section as the changelog holds it.
+5. **Both parts land together.** The step and the proof change must be on main in the same merge. A harness bundle built before this change expects the section as it is, and it refuses every edited release body.
+
+## Consequences
+
+- The GitHub release notes of a release say `refs` where release-please wrote `closes`. The ticket links stay.
+- A harness bundle from before this change refuses an edited release body. The bundle is a build output, so the fix is to rebuild it from main after the merge.
+- The window in decision 2 is as long as the release-please job takes after its action. A manual merge in that window can still close tickets. Nothing in the repository stops it.
