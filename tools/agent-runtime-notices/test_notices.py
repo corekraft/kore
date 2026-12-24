@@ -14,11 +14,15 @@ def sandbox(name, sign_in=True):
     return {"id": name, "signIn": sign_in}
 
 
+def notice(sandbox_id, message, notice_id="notice-1"):
+    return {"id": notice_id, "sandboxId": sandbox_id, "message": message}
+
+
 def listing(sandboxes=(), told=(), ended=()):
     return json.dumps(
         {
             "sandboxes": list(sandboxes),
-            "notices": [{"sandboxId": name, "message": message} for name, message in told],
+            "notices": [notice(*one) for one in told],
             "ended": [{"id": name, "signedOut": signed_out} for name, signed_out in ended],
         }
     )
@@ -84,6 +88,22 @@ class WatcherTest(unittest.TestCase):
         self.check(listing(told=told, ended=[("sbx-1", False)]))
 
         self.assertEqual([f"2026-12-23T10:00:00Z agent sandbox sbx-1: {FAILED}"], self.inbox)
+
+    def test_a_notice_that_the_service_raises_again_is_sent_again(self):
+        first = ("sbx-1", FAILED, "notice-1")
+        again = ("sbx-1", FAILED, "notice-2")
+
+        self.check(listing(told=[first]))
+        self.check(listing(told=[first, again]))
+        self.check()
+
+        self.assertEqual(
+            [
+                f"2026-12-23T10:00:00Z agent sandbox sbx-1: {FAILED}",
+                f"2026-12-23T10:05:00Z agent sandbox sbx-1: {FAILED}",
+            ],
+            self.inbox,
+        )
 
     def test_each_entry_goes_to_each_sink_on_one_line(self):
         self.check(listing(told=[("sbx-1", "Two\nlines.")]))
