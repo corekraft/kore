@@ -656,12 +656,14 @@
           [
             "infra/environments/common/values/prometheus.yaml",
             "infra/environments/common/values/prometheus-collector-health-reload.yaml",
-            "infra/environments/common/values/prometheus-event-push-reload.yaml"
+            "infra/environments/common/values/prometheus-event-push-reload.yaml",
+            "infra/environments/common/values/prometheus-query-data.yaml"
           ],
         "valuesFlags":
           {
             "infra/environments/common/values/prometheus-collector-health-reload.yaml": "collector-health-alerts",
             "infra/environments/common/values/prometheus-event-push-reload.yaml": "event-push-target",
+            "infra/environments/common/values/prometheus-query-data.yaml": "observability-query-data",
             "infra/environments/local/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-disk-reload.yaml": "prometheus-disk-alerts",
@@ -721,7 +723,15 @@
           ],
         "timeout": "10m",
         "readiness": ["deployment/grafana"],
-        "values": ["infra/environments/common/values/grafana.yaml"]
+        "values":
+          [
+            "infra/environments/common/values/grafana.yaml",
+            "infra/environments/common/values/grafana-query-data.yaml"
+          ],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/grafana-query-data.yaml": "observability-query-data"
+          }
       },
       {
         "name": "otel-collector",
@@ -775,6 +785,86 @@
         "dependencies": ["crossplane", "cloudnative-pg"],
         "timeout": "2m",
         "readiness": ["clusterrole/crossplane-postgresql-composition"]
+      },
+      {
+        "name": "kore-agent-substrate-pools",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-pools",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "5m",
+        "readiness": ["configmap/substrate-pools-script"]
+      },
+      {
+        "name": "kore-agent-substrate-signer",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-signer",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
+        "ownsCRDs": [],
+        "dependencies": ["kore-agent-substrate-pools"],
+        "timeout": "5m",
+        "readiness": ["deployment/podcertificate-controller"]
+      },
+      {
+        "name": "kore-agent-substrate-crds",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-crds",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": ["sandboxconfigs.ate.dev", "workerpools.ate.dev"],
+        "dependencies": ["kore-agent-substrate-pools"],
+        "timeout": "5m",
+        "readiness": ["crd/workerpools.ate.dev", "crd/sandboxconfigs.ate.dev"]
+      },
+      {
+        "name": "kore-agent-substrate",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
+        "ownsCRDs": [],
+        "dependencies":
+          [
+            "kore-agent-substrate-crds",
+            "kore-agent-substrate-signer",
+            "kore-storage"
+          ],
+        "timeout": "5m",
+        "readiness":
+          [
+            "sandboxconfig/gvisor-default",
+            "deployment/ate-api-server",
+            "deployment/ate-controller",
+            "daemonset/atelet",
+            "statefulset/ate-golden-store",
+            "statefulset/postgres"
+          ]
       },
       {
         "name": "kore-crossplane-functions",
@@ -1292,10 +1382,11 @@
         "repository": "oci://registry-1.docker.io/bitnamicharts/sealed-secrets",
         "chart": "sealed-secrets",
         "version": "sealed-secrets",
-        "archive": {
-          "path": "infra/catalog/charts/sealed-secrets-2.22.0.tgz",
-          "sha256": "500d28a71d372a1a91ca3d4d66336f702129807bb377c39f67335579411fb5c8"
-        },
+        "archive":
+          {
+            "path": "infra/catalog/charts/sealed-secrets-2.22.0.tgz",
+            "sha256": "500d28a71d372a1a91ca3d4d66336f702129807bb377c39f67335579411fb5c8"
+          },
         "featureFlag": "sealed-secrets",
         "ownsCRDs": [],
         "dependencies": [],

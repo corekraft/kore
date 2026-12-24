@@ -99,6 +99,8 @@ jobs:
           SCAN_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: mise run scan
+      - name: Test the image secret scan
+        run: mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan
 
   changes:
     runs-on: ubuntu-latest
