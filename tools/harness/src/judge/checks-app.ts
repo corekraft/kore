@@ -45,6 +45,7 @@ export async function gatherAppChecks(
     view,
     reviewers,
     target.carry,
+    target.trust,
   );
   if (!present) {
     return {

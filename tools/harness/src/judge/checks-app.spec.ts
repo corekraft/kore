@@ -133,6 +133,7 @@ describe("gatherAppChecks when full.yml is on the default branch", () => {
       PR,
       REVIEWERS,
       undefined,
+      undefined,
     );
     expect(result.checks.principlesReview).toEqual(missing);
   });
@@ -146,6 +147,22 @@ describe("gatherAppChecks when full.yml is on the default branch", () => {
       PR,
       REVIEWERS,
       carry,
+      undefined,
+    );
+  });
+});
+
+describe("gatherAppChecks passes the trust the target names to the principles review", () => {
+  it("takes the principles review with the trust the target names, so an outside verdict is refused", async () => {
+    const trust = { owner: "junners" };
+    runner.run.mockResolvedValueOnce(PRESENT);
+    await gatherAppChecks(runner, ROOT, { ...TARGET, trust }, PR, REVIEWERS);
+    expect(principlesCheck).toHaveBeenCalledWith(
+      expect.anything(),
+      PR,
+      REVIEWERS,
+      undefined,
+      trust,
     );
   });
 });

@@ -53,7 +53,7 @@ export function current(view: ReviewView, comment: ReviewComment): boolean {
 export function earlierHeadsOf(
   view: ReviewView,
   reviewers: readonly string[],
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): string[] {
   const named = trustedPrComments(view.comments, trust)
     .filter((comment) => isListedReviewer(comment, reviewers))
@@ -97,7 +97,7 @@ export function reviewCheck(
   view: ReviewView,
   reviewers: readonly string[],
   heads: readonly string[] = [view.headSha],
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): ReviewVerdict {
   const reviews = trustedPrComments(view.comments, trust)
     .map((c) => ({ ...c, body: withoutSender(c.body) }))
@@ -131,8 +131,8 @@ export async function principlesCheck(
   scope: CarryScope,
   view: ReviewView,
   reviewers: readonly string[],
-  carry?: CarryOption,
-  trust?: AuthorTrust,
+  carry: CarryOption | undefined,
+  trust: AuthorTrust | undefined,
 ): Promise<ReviewVerdict> {
   const heads = await carriedHeads(
     scope,

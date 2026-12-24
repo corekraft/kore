@@ -16,22 +16,37 @@ const viewWith = (body: string, headSha = HEAD): PrView => ({
 
 describe("a posted principles-review verdict reads back through the precheck", () => {
   it("passes for a clean review on the head it names", () => {
-    expect(reviewCheck(viewWith(reviewBody(HEAD, [])), [REVIEWER])).toEqual({
+    expect(
+      reviewCheck(
+        viewWith(reviewBody(HEAD, [])),
+        [REVIEWER],
+        undefined,
+        undefined,
+      ),
+    ).toEqual({
       result: "pass",
     });
   });
 
   it("fails with the verdict as its detail when findings were posted", () => {
     expect(
-      reviewCheck(viewWith(reviewBody(HEAD, ["a.ts:1 | rule | wrong", "b"])), [
-        REVIEWER,
-      ]),
+      reviewCheck(
+        viewWith(reviewBody(HEAD, ["a.ts:1 | rule | wrong", "b"])),
+        [REVIEWER],
+        undefined,
+        undefined,
+      ),
     ).toEqual({ result: "fail", detail: "2 violations" });
   });
 
   it("is not trusted for a head it does not name, so a later push makes it stale", () => {
     expect(
-      reviewCheck(viewWith(reviewBody(OLD_HEAD, [])), [REVIEWER]).result,
+      reviewCheck(
+        viewWith(reviewBody(OLD_HEAD, [])),
+        [REVIEWER],
+        undefined,
+        undefined,
+      ).result,
     ).toBe("unverified");
   });
 });

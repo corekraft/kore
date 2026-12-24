@@ -21,7 +21,7 @@ function verdictOf(body: string): string {
 export function lightReview(
   view: PrView,
   heads: readonly string[],
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): Check {
   const failed = trustedPrComments(view.comments, trust)
     .map((c) => ({ ...c, body: withoutSender(c.body) }))
@@ -38,7 +38,7 @@ export function lightHeadsOf(
   view: PrView,
   reviewers: readonly string[],
   carry: CarryOption | undefined,
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): Promise<string[]> {
   return carriedHeads(
     scope,
@@ -53,7 +53,7 @@ export function withLightReview(
   view: PrView,
   light: boolean,
   heads: readonly string[],
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): Checks {
   return light
     ? { ...checks, principlesReview: lightReview(view, heads, trust) }

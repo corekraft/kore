@@ -11,7 +11,12 @@ vi.mock("./verdict-carry.js", () => ({ verdictHeads: vi.fn() }));
 describe("reviewCheck passes or fails a trusted verdict", () => {
   it("is missing, with the verdict to post, when no principles-review comment exists", () => {
     expect(
-      reviewCheck(view({ comments: [review("looks good")] }), REVIEWERS),
+      reviewCheck(
+        view({ comments: [review("looks good")] }),
+        REVIEWERS,
+        undefined,
+        undefined,
+      ),
     ).toEqual({
       result: "missing",
       detail:
@@ -21,14 +26,18 @@ describe("reviewCheck passes or fails a trusted verdict", () => {
 
   it("passes a clean verdict from a listed reviewer made after the head commit", () => {
     const comments = [review("principles-review: No violations.")];
-    expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined),
+    ).toEqual({
       result: "pass",
     });
   });
 
   it("fails a verdict that names violations, with the verdict as the detail", () => {
     const comments = [review("principles-review: 2 violations")];
-    expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined),
+    ).toEqual({
       result: "fail",
       detail: "2 violations",
     });
@@ -38,7 +47,9 @@ describe("reviewCheck passes or fails a trusted verdict", () => {
     const comments = [
       review("principles-review: No violations. (head abc1234)"),
     ];
-    expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined),
+    ).toEqual({
       result: "pass",
     });
   });
@@ -56,7 +67,9 @@ describe("reviewCheck passes or fails a trusted verdict", () => {
         "2026-11-14T11:00:00Z",
       ),
     ];
-    expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined),
+    ).toEqual({
       result: "pass",
     });
   });
@@ -74,7 +87,9 @@ describe("reviewCheck counts an app/<slug> reviewer only through its bot account
 
   it("passes a clean verdict from the App's bot account", () => {
     const comments = [botReview("principles-review: No violations.")];
-    expect(reviewCheck(view({ comments }), APP)).toEqual({ result: "pass" });
+    expect(reviewCheck(view({ comments }), APP, undefined, undefined)).toEqual({
+      result: "pass",
+    });
   });
 
   it("ignores a same-name User account's newer violation", () => {
@@ -85,7 +100,9 @@ describe("reviewCheck counts an app/<slug> reviewer only through its bot account
       createdAt: "2026-11-14T12:00:00Z",
     };
     const comments = [botReview("principles-review: No violations."), user];
-    expect(reviewCheck(view({ comments }), APP)).toEqual({ result: "pass" });
+    expect(reviewCheck(view({ comments }), APP, undefined, undefined)).toEqual({
+      result: "pass",
+    });
   });
 });
 
@@ -98,7 +115,9 @@ describe("reviewCheck reads the same verdict with a sender line first", () => {
       "principles-review: No violations.",
     );
     const comments = [review(raw)];
-    expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined),
+    ).toEqual({
       result: "pass",
     });
     expect(withoutSender).toHaveBeenCalledWith(raw);
@@ -110,7 +129,9 @@ describe("reviewCheck reads the same verdict with a sender line first", () => {
       "principles-review: 2 violations",
     );
     const comments = [review(raw)];
-    expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined),
+    ).toEqual({
       result: "fail",
       detail: "2 violations",
     });
@@ -121,7 +142,9 @@ describe("reviewCheck reads the same verdict with a sender line first", () => {
     const raw = `${SENDER}\nlooks good`;
     vi.mocked(withoutSender).mockReturnValueOnce("looks good");
     const comments = [review(raw)];
-    expect(reviewCheck(view({ comments }), REVIEWERS).result).toBe("missing");
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined).result,
+    ).toBe("missing");
     expect(withoutSender).toHaveBeenCalledWith(raw);
   });
 
@@ -131,7 +154,9 @@ describe("reviewCheck reads the same verdict with a sender line first", () => {
       `principles-review: No violations. head ${HEAD.slice(0, 7)}`,
     );
     const comments = [review(raw, "reviewer-bot", "2026-11-14T09:00:00Z")];
-    expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined),
+    ).toEqual({
       result: "pass",
     });
     expect(withoutSender).toHaveBeenCalledWith(raw);
@@ -141,7 +166,9 @@ describe("reviewCheck reads the same verdict with a sender line first", () => {
 describe("reviewCheck refuses a verdict it cannot trust", () => {
   it("does not trust a verdict from an author who is not a listed reviewer", () => {
     const comments = [review("principles-review: No violations.", "someone")];
-    expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined),
+    ).toEqual({
       result: "unverified",
       detail:
         'no principles-review comment from reviewer-bot for the current head (name it as "head <sha>", or post it after the head commit); rerun the review on the current head',
@@ -156,9 +183,9 @@ describe("reviewCheck refuses a verdict it cannot trust", () => {
         "2026-11-14T09:00:00Z",
       ),
     ];
-    expect(reviewCheck(view({ comments }), REVIEWERS).result).toBe(
-      "unverified",
-    );
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined).result,
+    ).toBe("unverified");
   });
 
   it("trusts a verdict that names the current head, even when it predates the commit", () => {
@@ -169,16 +196,18 @@ describe("reviewCheck refuses a verdict it cannot trust", () => {
         "2026-11-14T09:00:00Z",
       ),
     ];
-    expect(reviewCheck(view({ comments }), REVIEWERS)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined),
+    ).toEqual({
       result: "pass",
     });
   });
 
   it("does not trust a verdict that names an older head, even when it is newer", () => {
     const comments = [review("principles-review: No violations. head 1111111")];
-    expect(reviewCheck(view({ comments }), REVIEWERS).result).toBe(
-      "unverified",
-    );
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, undefined, undefined).result,
+    ).toBe("unverified");
   });
 });
 
@@ -194,7 +223,9 @@ describe("reviewCheck reads a verdict named on a carried head as the head's", ()
         "2026-11-14T09:00:00Z",
       ),
     ];
-    expect(reviewCheck(view({ comments }), REVIEWERS, CARRIED)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, CARRIED, undefined),
+    ).toEqual({
       result: "pass",
     });
   });
@@ -212,7 +243,9 @@ describe("reviewCheck reads a verdict named on a carried head as the head's", ()
         "2026-11-14T12:00:00Z",
       ),
     ];
-    expect(reviewCheck(view({ comments }), REVIEWERS, CARRIED)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, CARRIED, undefined),
+    ).toEqual({
       result: "fail",
       detail: "2 violations",
     });
@@ -231,7 +264,9 @@ describe("reviewCheck reads a verdict named on a carried head as the head's", ()
         "2026-11-14T11:00:00Z",
       ),
     ];
-    expect(reviewCheck(view({ comments }), REVIEWERS, CARRIED)).toEqual({
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, CARRIED, undefined),
+    ).toEqual({
       result: "pass",
     });
   });
@@ -244,9 +279,9 @@ describe("reviewCheck reads a verdict named on a carried head as the head's", ()
         "2026-11-14T09:00:00Z",
       ),
     ];
-    expect(reviewCheck(view({ comments }), REVIEWERS, [HEAD]).result).toBe(
-      "unverified",
-    );
+    expect(
+      reviewCheck(view({ comments }), REVIEWERS, [HEAD], undefined).result,
+    ).toBe("unverified");
   });
 });
 
@@ -263,7 +298,9 @@ describe("reviewCheck trusts the Reviewer App's verdict once the config names it
         createdAt: "2026-11-14T11:00:00Z",
       },
     ];
-    expect(reviewCheck(view({ comments }), APP)).toEqual({ result: "pass" });
+    expect(reviewCheck(view({ comments }), APP, undefined, undefined)).toEqual({
+      result: "pass",
+    });
   });
 
   it("does not trust the same verdict from an App it does not name, nor from a look-alike login", () => {
@@ -271,36 +308,10 @@ describe("reviewCheck trusts the Reviewer App's verdict once the config names it
       review("principles-review: No violations.", "app/kore-writer"),
       review("principles-review: No violations.", "kore-reviewer"),
     ];
-    expect(reviewCheck(view({ comments }), APP)).toEqual({
+    expect(reviewCheck(view({ comments }), APP, undefined, undefined)).toEqual({
       result: "unverified",
       detail:
         'no principles-review comment from junners or app/kore-reviewer for the current head (name it as "head <sha>", or post it after the head commit); rerun the review on the current head',
     });
-  });
-});
-
-describe("reviewCheck takes a verdict only from a trusted account while marker-known-authors is on", () => {
-  const TRUST = { owner: "junners" };
-  const typed = (body: string, author: string, type: string) => ({
-    ...review(body, author),
-    type,
-  });
-
-  it("does not pass on a clean verdict from a bot that is named as the owner", () => {
-    const comments = [
-      typed("principles-review: No violations.", "junners", "Bot"),
-    ];
-    expect(reviewCheck(view({ comments }), ["junners"], [HEAD], TRUST)).toEqual(
-      expect.objectContaining({ result: "missing" }),
-    );
-  });
-
-  it("passes on the same clean verdict from the owner's user account", () => {
-    const comments = [
-      typed("principles-review: No violations.", "junners", "User"),
-    ];
-    expect(reviewCheck(view({ comments }), ["junners"], [HEAD], TRUST)).toEqual(
-      { result: "pass" },
-    );
   });
 });

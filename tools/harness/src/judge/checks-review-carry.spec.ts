@@ -24,6 +24,7 @@ function gather(
     view({ commitShas, comments }),
     REVIEWERS,
     carry,
+    undefined,
   );
 }
 
