@@ -42,7 +42,7 @@ function targetOf(from: string, databaseTargets?: unknown[]) {
   }).target;
 }
 
-test("a backup under a service path is refused, naming the ticket about the missing key source for an own backup target, when its database has an own target", () => {
+test("a backup under a service path is refused, naming the ticket that refuses an own backup target, when its database has an own target", () => {
   expect(() =>
     targetOf(`corekraft/platform/svc/flagger/${PARTITIONS}`, [FLAGGER]),
   ).toThrow("ticket 8927");
@@ -76,7 +76,7 @@ test("a backup under the shared path is read from the shared bucket, also when i
   ).toEqual(TARGET);
 });
 
-test("a service path is refused, naming the ticket about the missing key source for an own backup target, whether or not a database target declares it, and the shared target never holds it", () => {
+test("a service path is refused, naming the ticket that refuses an own backup target, whether or not a database target declares it, and the shared target never holds it", () => {
   for (const from of [
     `corekraft/platform/svc/other/${PARTITIONS}`,
     `corekraft/platform/svc/flagger/${PARTITIONS.replace("flag-service-db", "other-db")}`,

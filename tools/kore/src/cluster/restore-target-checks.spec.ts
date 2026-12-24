@@ -222,7 +222,7 @@ test("a manifest of another database beside a service path is refused", () => {
   );
 });
 
-test("a service path is refused, naming the ticket about the missing key source for an own backup target, even when --into names its cluster, before any identity is read", () => {
+test("a service path is refused, naming the ticket that refuses an own backup target, even when --into names its cluster, before any identity is read", () => {
   enabled();
   vi.mocked(parseBackupObject).mockReturnValue(SERVICE_OBJECT);
   const declaring = {

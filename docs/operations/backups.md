@@ -96,11 +96,10 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   restore of a backup under a service path refuses before it reads any
   identity. Each refusal names
   [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927).
-  The reason: no allowed key
-  source exists yet. The candidate that the review found, a second S3 write
-  identity for one database in a Secret on the box, sits outside the secrets
-  store, and no recorded exception names it. The refusals stay until an allowed
-  key source exists. No overlay declares an entry, and nobody makes a
+  The refusal is final: no database gets its own backup target, bucket, path or
+  key. The candidate that the review found, a second S3 write identity for one
+  database in a Secret on the box, sits outside the secrets store, and no
+  recorded exception names it. No overlay declares an entry, and nobody makes a
   `<Secret>-read` file.
   The main target's write command applies only in the `vps` environment, where
   the SeaweedFS write identity is covered by
@@ -163,9 +162,8 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   It runs only while `database-backups` is on.
   A backup under a database's own backup target refuses, naming
   [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927), before it reads
-  any identity or credential. It refuses for the same reason as the write
-  command above: no allowed key source exists yet. The restore of the shared
-  target is unchanged.
+  any identity or credential. The refusal is final, as for the write command
+  above. The restore of the shared target is unchanged.
 - **Status.** The `backups` row for vps (**planned**) is audit-only: it warns but
   does not close admission or change the exit status.
 - **Manual copy.** `kore data export --environment <name>` stays a manual extra

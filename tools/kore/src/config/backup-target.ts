@@ -243,7 +243,7 @@ function ownTargetErrors(environment: Environment, listed: unknown): string[] {
       typeof entry.database === "string"
         ? entry.database
         : "a database";
-    return `backup.databaseTargets[${index}] names ${name}, which database-backups refuses: no database may have its own backup target until ${OWN_TARGET_TICKET} names an allowed key source; remove the entry until then; ${OWN_TARGET_DOCUMENT} says why`;
+    return `backup.databaseTargets[${index}] names ${name}, which database-backups refuses: no database may have its own backup target, since that path is refused for good; ${OWN_TARGET_TICKET} names the ticket that refuses it; remove the entry; ${OWN_TARGET_DOCUMENT} says why`;
   });
 }
 

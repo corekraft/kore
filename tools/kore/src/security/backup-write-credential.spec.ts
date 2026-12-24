@@ -181,7 +181,7 @@ test("redacts a value that kubectl echoes in its error", async () => {
 });
 
 test.each(["vps", "nonprod"])(
-  "refuses --database in %s, naming the ticket about the missing key source for an own backup target, before stdin is read or kubectl runs, so no database key replaces a shared one",
+  "refuses --database in %s, naming the ticket that refuses an own backup target, before stdin is read or kubectl runs, so no database key replaces a shared one",
   async (name) => {
     const { runner, run } = kubectl();
     const stdin = vi.fn(async () => document);
@@ -201,7 +201,7 @@ test.each(["vps", "nonprod"])(
 );
 
 test.each(["nonprod", "prod"])(
-  "refuses the main target in %s, naming the ticket about the missing key source for an own backup target, before stdin is read or kubectl runs: only vps may write its credential",
+  "refuses the main target in %s, naming the ticket that refuses an own backup target, before stdin is read or kubectl runs: only vps may write its credential",
   async (name) => {
     const { runner, run } = kubectl();
     const stdin = vi.fn(async () => document);

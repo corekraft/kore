@@ -276,7 +276,7 @@ const OWN_ENTRY = {
   },
 };
 
-test("with database-backups on, validate refuses each backup.databaseTargets entry, naming the database and the missing key source", () => {
+test("with database-backups on, validate refuses each backup.databaseTargets entry, naming the database and the ticket that refuses it", () => {
   const errors = backupTargetErrors(
     vpsRepository(
       malformed<BackupDeclaration>({

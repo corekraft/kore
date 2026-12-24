@@ -55,7 +55,7 @@ async function writeWith(
 }
 
 test.each(["vps", "nonprod"])(
-  "write-credential --database in %s refuses, naming the ticket about the missing key source for an own backup target, and applies nothing",
+  "write-credential --database in %s refuses, naming the ticket that refuses an own backup target, and applies nothing",
   async (name) => {
     await expect(
       writeWith(
@@ -68,7 +68,7 @@ test.each(["vps", "nonprod"])(
 );
 
 test.each(["nonprod", "prod"])(
-  "write-credential of the main target in %s refuses, naming the ticket about the missing key source for an own backup target, and applies nothing",
+  "write-credential of the main target in %s refuses, naming the ticket that refuses an own backup target, and applies nothing",
   async (name) => {
     await expect(writeWith(repositoryNamed(name), new Map())).rejects.toThrow(
       "ticket 8927",
