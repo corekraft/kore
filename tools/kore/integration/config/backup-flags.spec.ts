@@ -129,16 +129,19 @@ test("the backup retention is the newest 14 daily backups, or 3 in the nonprod o
   );
 });
 
-test("the environment schema admits 3 daily copies beside 14, so the nonprod overlay is valid against the schema it names", async () => {
+test("the nonprod overlay as written keeps a daily count that the environment schema admits, and passes the config check", async () => {
+  const nonprod = await loadRepository("nonprod");
+  const daily = nonprod.environment.backup?.retention.daily;
   const schema = JSON.parse(
     await readFile(
       join(await findRoot(), "infra/environments/schema.json"),
       "utf8",
     ),
   );
-  const daily = schema.properties.backup.properties.retention.properties.daily;
-  assert.deepEqual(daily.enum, [14, 3]);
-  assert.equal(daily.const, undefined);
+  const admitted: unknown[] =
+    schema.properties.backup.properties.retention.properties.daily.enum;
+  assert.ok(admitted.includes(daily), `schema admits ${admitted.join(", ")}`);
+  assert.doesNotMatch(await rejectionOf(nonprod), /retention/);
 });
 
 test("3 daily backups are accepted in the nonprod overlay, where the retention is judged to be valid", async () => {

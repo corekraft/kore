@@ -74,13 +74,14 @@ only** to the one bucket that the key serves, and set a 12-month TTL. The
 dashboard shows the Secret Access Key once. A token scope is per bucket, so each
 bucket needs its own key.
 
-| Key               | Bucket               | Permission          | Where it is kept                                    |
-| ----------------- | -------------------- | ------------------- | --------------------------------------------------- |
-| Box               | kore-backups         | Object Read & Write | sops, applied through stdin                         |
-| Nonprod box       | kore-backups-nonprod | Object Read & Write | the nonprod secret `backup-write`, once made        |
-| Controller read   | kore-backups         | Object Read only    | the controller's keychain, and the recovery kit     |
-| Stage-ledger copy | kore-stage-ledger    | Object Read & Write | the stage-ledger copy's own change sets it          |
-| Flagger backup    | kore-flagger-backups | Object Read & Write | the change that turns on the Flagger backup sets it |
+| Key                     | Bucket               | Permission          | Where it is kept                                    |
+| ----------------------- | -------------------- | ------------------- | --------------------------------------------------- |
+| Box                     | kore-backups         | Object Read & Write | sops, applied through stdin                         |
+| Nonprod box             | kore-backups-nonprod | Object Read & Write | the nonprod secret `backup-write`, once made        |
+| Controller read         | kore-backups         | Object Read only    | the controller's keychain, and the recovery kit     |
+| Nonprod controller read | kore-backups-nonprod | Object Read only    | the controller's keychain, and the recovery kit     |
+| Stage-ledger copy       | kore-stage-ledger    | Object Read & Write | the stage-ledger copy's own change sets it          |
+| Flagger backup          | kore-flagger-backups | Object Read & Write | the change that turns on the Flagger backup sets it |
 
 R2 has no write-only permission. So the box key can also read and list. The
 objects are age-encrypted to public recipients only. A read gives no plaintext.
