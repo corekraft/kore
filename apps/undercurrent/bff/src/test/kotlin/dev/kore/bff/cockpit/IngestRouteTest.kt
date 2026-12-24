@@ -142,7 +142,9 @@ class IngestRouteTest :
                 lines.single() shouldEndWith "snapshot, field services, count 1."
             }
 
-            it("answers a body that the schema check refuses with its errors, and reports nothing") {
+            it(
+                "answers a body that the schema check refuses with its errors, and reports nothing"
+            ) {
                 val lines = mutableListOf<String>()
                 val check = CockpitTextCheck({ emptySet() }) { lines += it }
 
