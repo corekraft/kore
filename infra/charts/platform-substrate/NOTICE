@@ -147,8 +147,10 @@ files". Its file is
 docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
 
 Step 2 ends each sandbox and its sign-in, and atelet then removes the actor state. So first tell
-the owner of each signed-in sandbox. A sandbox with a sign-in or work goes only after the owner's
-yes for this exact list, through owner-main. Record that yes before step 2.
+the holder of each sandbox with a sign-in or work. The rules above for work, for the holder's
+confirmation and for the sign-in mark apply here. A sandbox with a sign-in or work, or in doubt,
+goes only after the owner's yes that names that sandbox, through owner-main. Record each yes
+before step 2.
 
 Read the sources again directly before step 2. If they show a sandbox that the recorded list does
 not name, stop.

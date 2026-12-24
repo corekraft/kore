@@ -29,7 +29,8 @@ test("the free-disk steps turn the sandbox API off and get the owner's yes befor
   order(await freeDiskSteps(), [
     "turn agent-runtime.sandbox-api off, and see that the environment applied it",
     "make the list of the agent sandboxes",
-    "only after the owner's yes for this exact list, through owner-main",
+    "The rules above for work, for the holder's confirmation and for the sign-in mark apply here.",
+    "only after the owner's yes that names that sandbox, through owner-main",
     "Read the sources again directly before step 2",
     "1. Save the replica counts",
     "--replicas=0",
