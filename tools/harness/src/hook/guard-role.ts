@@ -116,7 +116,7 @@ function heavyFinding(
   const start = isAbsolute(place.cwd) ? place.cwd : place.root;
   const folders = reachableFolders(start, segments);
   if (folders === undefined) {
-    return block("heavy-run", TOO_MANY_FOLDERS);
+    return block("heavy-run-form", TOO_MANY_FOLDERS);
   }
   const found = tails.flatMap((tail, at) =>
     tail === undefined

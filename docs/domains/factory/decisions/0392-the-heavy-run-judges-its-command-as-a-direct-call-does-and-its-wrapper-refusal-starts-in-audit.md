@@ -19,15 +19,15 @@ A run under the lock starts a second program, so the guard cannot read what that
 
 ## Decision
 
-The heavy run takes the shared lock, then runs its command in the caller's folder, inside the worktree. The guard judges the command after the separator with the same rules that it applies to a direct call, from the caller's folder. A refusal that a direct call would receive is a refusal of the heavy run.
+The heavy run takes the shared lock, then runs its command in the caller's folder, inside the worktree. The heavy run and its command land in a later change. This change holds only the guard side. The guard judges the command after the separator with the same rules that it applies to a direct call, from the caller's folder. A refusal that a direct call would receive is a refusal of the heavy run.
 
 The guard adds two rules. It refuses a command after the separator that runs another program, or that contains a shell expansion, because the guard cannot see what that command does. Its refusal names the plain form of the command to run instead.
 
-The rule `heavy-run-form` refuses a heavy run with no command, that is one with no `--` before its command or with nothing after the `--`. The guard cannot judge what such a run would do. It starts in enforce, so the refusal stops that one command before it runs, and it gives no warning that would let the command run. A help request is not a heavy run with no command, so the guard allows it.
+The rule `heavy-run-form` refuses a heavy run with no command, that is one with no `--` before its command or with nothing after the `--`. The guard cannot judge what such a run would do. It starts in enforce, so the refusal stops that one command before it runs, and it gives no warning that would let the command run. A help request is not a heavy run with no command, so the guard allows it. The same rule also refuses a heavy run when its cd commands leave the folder of the command unknown, because too many folders could be reached. That case stays a refusal and does not start in audit: the guard cannot judge the command, and a warning would let it run.
 
 The rule `heavy-run` starts in audit. In audit, the rule gives a warning and the command still runs, as [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) says for a changed guardrail. Each rule that judges the command keeps its own mode. The rules that already apply to a direct call are not in audit because of this decision.
 
-The heavy run also refuses a command that names the heavy lock folder, because a writer must not be able to name, move or delete the lock. This refusal starts in enforce and is not a rule of the guard: it is the run's own check, and it stops that one command before it runs.
+The heavy run also refuses a command that names the heavy lock folder, because a writer must not be able to name, move or delete the lock. This refusal starts in enforce and is not a rule of the guard: it is the run's own check, and it stops that one command before it runs. It lands with the heavy run in the later change, so this change adds no code for it.
 
 The audit window ends when the audit shows no false refusal, and the loop moves the rule to enforce by its own pull request, as rule 5 of [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) allows, under [A change activates in stages, each on proof](../../../principles/platform/change-activates-in-stages.md).
 

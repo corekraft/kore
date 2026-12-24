@@ -44,6 +44,16 @@ describe("the guard judges a heavy run in every folder a cd of the command can r
     expect(verdict.action).toBe("block");
   });
 
+  it("refuses a heavy run with the enforced heavy-run-form rule when too many cds leave its folder unknown", async () => {
+    const verdict = await bash(
+      `cd a; cd b; cd c; cd d; cd e; cd f; ${outside}`,
+    );
+
+    expect(verdict).toEqual(
+      expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+    );
+  });
+
   it("refuses a heavy run after a cd that ; joins, since that cd may not run", async () => {
     const verdict = await bash(`cd tools/harness; ${outside}`);
 
