@@ -19,7 +19,7 @@ rescue mode is the way back in.
 
 No play converges kore-agents now, so the steps in this section are historical. They describe the removed site playbook and the VM that expired on 2026-12-20.
 
-The `incus` role creates `kore-agents` (an Incus VM on the private bridge
+The removed `incus` role created `kore-agents` (an Incus VM on the private bridge
 `incusbr0`), and the removed site playbook's second play converged it through the host. The VM runs
 herdr-core (`hc`), bd (beads, with its usage metrics kept off), Claude Code, gh, mise and tmux as the `agent` account,
 which has Docker and no sudo. The `agents` role gives it a local mkcert CA in its
@@ -118,7 +118,7 @@ service drop-in trims the root filesystem only, at nice 19 and idle I/O priority
 `agent-runner-fstrim-four-hours` is on in `infra/environments/prod/environment.yaml`. It is off
 until owner-main's live run, and the overlay turns it on only after that run. With the flag
 off, the role removes both drop-ins and restarts the timer, so the stock weekly schedule and the stock service return. The prod and nonprod VMs keep the weekly timer. `kore-worktree-prune.timer`
-runs `harness session prune --apply` every 6 hours.
+runs `harness session prune --apply` every 6 hours. The flag `agent-runner-prune-finds-hc` is off by default, in `infra/environments/prod/environment.yaml`. When it is on, the unit's `PATH` holds `~/.local/bin`, where `hc` is, and the unit passes `--require-check`, so a pass that can check no worktree fails instead of keeping every worktree.
 The agent runner sets `agents_loop_host: false`, so the delivery loop's timers
 (triage, decision schedule, ledger copy, delivery, scorecard) stay on
 `kore-agents`. The `hc` role installs hc for `debian` on the host, the two
@@ -154,6 +154,14 @@ role makes and attaches it, with the size `state_disk` of its VM list.
 
 Run `ansible-playbook --diff epyc.yaml --limit kore-epyc` first, to attach the
 disk. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod`.
+
+The run on `kore-epyc` does more than attach the disk. It converges the whole
+host, and it sets the CPU and memory limits of each VM to the values of the VM
+list of `epyc-vms`. A run with `--check` skips each `incus` command that changes
+something. So it shows neither the new disk nor a new limit. Before the run, on
+`kore-epyc`, read `incus config get <vm> limits.cpu` and
+`incus config get <vm> limits.memory` for each VM, and compare them with the
+list.
 
 To undo it, first stop `atelet` and each worker pod, because the unmount fails
 while they use the files. Before `atelet` ran for the first time, nothing must

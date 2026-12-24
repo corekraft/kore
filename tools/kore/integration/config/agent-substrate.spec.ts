@@ -86,6 +86,8 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
     },
     { id: "DaemonSet/atelet/objectstore-plugin", memory: "512Mi" },
     { id: "DaemonSet/atelet/atelet", memory: "512Mi" },
+    { id: "Deployment/atenet-router/atenet-router", memory: "256Mi" },
+    { id: "Deployment/atenet-router/envoy", memory: "512Mi" },
     {
       id: "Deployment/ate-api-server/objectstore-plugin",
       memory: "256Mi",
@@ -123,6 +125,8 @@ test("an environment can point each image at its mirror with no chart change", a
       "images.ateapi",
       "images.atecontroller",
       "images.atelet",
+      "images.atenet",
+      "images.envoy-dataplane",
       "images.objectstore-plugin",
       "images.seaweedfs",
       "images.postgres",

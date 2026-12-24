@@ -21,7 +21,7 @@ The platform bump of an app record merges dark under [The platform bumps the app
 ## Decision
 
 1. **A diff fits staged-release when it bumps one file.** The file is a release file under `infra/environments/nonprod/services/`, and it exists at the merge base. A diff that adds, deletes or renames the file fits no pattern here, because it has no previous file to revert to. A diff that holds any other path, or a second release file, does not fit.
-2. **The body shows the prod render and the revert.** It holds one line `Prod render: byte-identical`, and one line `Revert: <path of the release file>`. `pr open` and the judge refuse the pattern without both lines.
+2. **The body shows the prod render and the revert.** It holds one line `Prod render: byte-identical`, and one line `Revert: <path of the release file>`. The judge refuses the pattern without both lines. `pr open` refuses it too when it reads the diff itself and the pattern check is in enforce.
 3. **The render line is the writer's own.** The judge does not rerun the render, and its verdict says so.
 4. **The pattern adds one value to the pattern list.** Each earlier pattern keeps its match rule.
 

@@ -76,7 +76,7 @@ function context() {
   return contextWith({ runner: { run: vi.fn() }, env: { KORE_ROLE: "lead" } });
 }
 
-function decide(flags: { trust?: typeof TRUST }) {
+function decide(flags: { trust: typeof TRUST | undefined }) {
   return decideOne(context(), SCOPE, [DECISION], DECISION, {
     twoWayOn: true,
     readingOn: false,
@@ -170,7 +170,7 @@ describe("decideOne with marker-known-authors off", () => {
       ],
     });
 
-    await decide({});
+    await decide({ trust: undefined });
 
     expect(trustedIssueComments).not.toHaveBeenCalled();
     expect(decideAnswer).toHaveBeenCalledWith(
