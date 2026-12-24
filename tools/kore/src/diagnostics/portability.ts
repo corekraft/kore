@@ -101,8 +101,11 @@ function withoutYamlComments(contents: string): string {
     return documents
       .map((document) => stringify(document.toJS(), { lineWidth: 0 }))
       .join("---\n");
-  } catch {
-    return contents;
+  } catch (error) {
+    if (error instanceof ReferenceError) {
+      return contents;
+    }
+    throw error;
   }
 }
 

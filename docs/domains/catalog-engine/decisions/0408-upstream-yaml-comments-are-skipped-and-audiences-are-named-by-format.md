@@ -7,7 +7,7 @@ last-verified: 2026-12-24
 
 # ADR 0408: Upstream YAML comments are skipped and audiences are named by format
 
-Source: [`infra/plans/2-implementation.md` § Step 14](../../../../infra/plans/2-implementation.md#step-14-portability-and-resilience-validation)
+Source: [`infra/plans/2-implementation.md` § Step 14: Portability and Resilience Validation](../../../../infra/plans/2-implementation.md#step-14-portability-and-resilience-validation)
 
 Refines: [Render for portability and redact rendered output](0021-render-redaction-and-portability-rendering.md)
 
