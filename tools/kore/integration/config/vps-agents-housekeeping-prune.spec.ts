@@ -16,7 +16,7 @@ const prodOverlayPath = "infra/environments/prod/environment.yaml";
 const flagName = "agent-runner-prune-finds-hc";
 const hcFolder = "/home/agent/.local/bin";
 const requireCheck = "--require-check";
-type Play = { hosts: string; vars?: Record<string, unknown> };
+type Play = { hosts: string; vars?: Record<string, string> };
 const flagOffUnit = [
   "[Unit]",
   "Description=Remove merged, clean agent worktrees from /home/agent/development/corekraft/kore",
@@ -74,7 +74,7 @@ test("the play reads the prune flag from the prod overlay, with a default of off
   const play = plays.find(
     (candidate) => candidate.hosts === "kore-agent-runner",
   );
-  const source = String(play?.vars?.agents_housekeeping_prune_flag ?? "");
+  const source = play?.vars?.agents_housekeeping_prune_flag ?? "";
   assert.match(
     source,
     new RegExp(`features\\['${flagName}'\\] \\| default\\(false\\)`),
