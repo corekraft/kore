@@ -142,6 +142,35 @@ describe("guardrail activate comments with marker-known-authors on", () => {
     );
   });
 
+  it("exits 1 at the command, naming the comments read to check and no gh login", async () => {
+    run.mockResolvedValue({
+      code: 0,
+      stdout: JSON.stringify([[{ id: 1, body: "x" }]]),
+      stderr: "",
+    });
+    vi.mocked(GuardrailActivate).mockImplementation(function (given) {
+      return {
+        activate: async () => {
+          await given.comments?.("224");
+          return {};
+        },
+      } as unknown as GuardrailActivate;
+    });
+
+    expect(await activate.run(ctx())).toBe(1);
+    expect(stderr).toHaveBeenLastCalledWith(
+      expect.stringContaining(
+        "gh api read the comments on #224, but the comments carry no author field",
+      ),
+    );
+    expect(stderr).toHaveBeenLastCalledWith(
+      expect.stringContaining("Run `gh api repos/o/r/issues/224/comments`"),
+    );
+    expect(stderr).not.toHaveBeenLastCalledWith(
+      expect.stringContaining("Check gh auth status"),
+    );
+  });
+
   it("refuses before the approval is read when the trust has no ownerLogin", async () => {
     vi.mocked(markerTrustFor).mockResolvedValue({ error: "NO_OWNER" });
     expect(await activate.run(ctx())).toBe(1);

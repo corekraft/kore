@@ -9,6 +9,7 @@ import {
 import type { CommandContext } from "../runtime/index.js";
 
 export type { AuthorTrust } from "../marker-author/index.js";
+export { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
 
 type Result<T> = { readonly value: T } | { readonly error: string };
 
@@ -54,7 +55,7 @@ export async function issueCommentsRead(
   const shape = authorShapeError(rows);
   if (shape !== undefined) {
     return {
-      error: `gh api read the comments on #${issue}, but ${shape}, so no comment's author can be checked. Check gh auth status, then rerun.`,
+      error: `gh api read the comments on #${issue}, but ${shape}, so no comment's author can be checked. Run \`gh api repos/${repo}/issues/${issue}/comments\` and check that each comment has a user with a login and a type, then rerun.`,
     };
   }
   return {

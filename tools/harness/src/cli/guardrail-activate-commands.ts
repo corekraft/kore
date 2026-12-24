@@ -12,7 +12,10 @@ import {
 import { IdeaError, IdeaRepository } from "../idea/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
-import { trustedIssueComments } from "./marker-author-reads.js";
+import {
+  MARKER_AUTHORS_HELP,
+  trustedIssueComments,
+} from "./marker-author-reads.js";
 import { repoOf } from "./judge-shared.js";
 import { openLedger, type Opened } from "./ledger-commands.js";
 import { markerTrustFor, ownerLogin } from "./poll-helpers.js";
@@ -237,7 +240,8 @@ function report({ deps, json }: CommandContext, done: ActivateResult): number {
 
 const activateHelp: CommandHelp = {
   purpose:
-    "Changes a guardrail's mode, or removes it, only when a person has approved that change on the idea's issue. The approval is a comment from the owner login, made after the request, with the line approve <rule>:<from>><to>. The owner login is ownerLogin in .claude/harness.json, else the repository's owner. On approval it rewrites the rule in .claude/guardrails.yaml, regenerates the settings deny list for a deny rule, and records a guardrail.activated event. An approving comment that carries a sender line still approves, but the change warns on stderr and in the JSON warning field, and also records a guardrail.approval-warned event.",
+    "Changes a guardrail's mode, or removes it, only when a person has approved that change on the idea's issue. The approval is a comment from the owner login, made after the request, with the line approve <rule>:<from>><to>. The owner login is ownerLogin in .claude/harness.json, else the repository's owner. On approval it rewrites the rule in .claude/guardrails.yaml, regenerates the settings deny list for a deny rule, and records a guardrail.activated event. An approving comment that carries a sender line still approves, but the change warns on stderr and in the JSON warning field, and also records a guardrail.approval-warned event. " +
+    MARKER_AUTHORS_HELP,
   when: "After guardrail request has posted the request and the owner has commented the approval line on the idea's issue, to apply exactly that change.",
   whenNot:
     "Before the approval is on the issue: the command refuses and posts a refusal comment instead, and an agent-applied label never counts as approval. To ask for the change, run guardrail request first.",
@@ -271,7 +275,7 @@ const activateHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused and the mode is unchanged: no request on record, no approval comment from the owner (a label does not count), an unknown --to, the rule already in that mode, or an idea with no issue; also a gh call that failed, or a ledger event rejected after the change, which stays in place and whose message names the command to record it",
+        "refused and the mode is unchanged: no request on record, no approval comment from the owner (a label does not count), an unknown --to, the rule already in that mode, or an idea with no issue; also a gh call that failed, or a ledger event rejected after the change, which stays in place and whose message names the command to record it. With marker-known-authors on, a missing ownerLogin refuses before the approval is read, and a comment whose author cannot be read refuses with that reason on stderr",
     },
     {
       code: 2,

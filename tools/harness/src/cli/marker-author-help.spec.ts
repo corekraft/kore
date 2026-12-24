@@ -6,6 +6,8 @@ import { decisionDefaultHelp } from "./decision-default-help.js";
 import { decisionInboxHelp } from "./decision-inbox-help.js";
 import { askHelp } from "./decision-help.js";
 import { postHelp } from "./decision-post-help.js";
+import { activate } from "./guardrail-activate-commands.js";
+import { promote } from "./guardrail-promote-commands.js";
 import { flagAppHelp } from "./flag-app-help.js";
 import { guardrailLedgerCommands } from "./guardrail-request-commands.js";
 import { outcomeCommands } from "./outcome-commands.js";
@@ -18,6 +20,8 @@ const AFFECTED: ReadonlyArray<readonly [string, { readonly purpose: string }]> =
   [
     ["decision answer", decisionAnswerHelp],
     ["flag app", flagAppHelp],
+    ["guardrail activate", activate.help],
+    ["guardrail promote", promote.help],
     ["decision default", decisionDefaultHelp],
     ["decision inbox", decisionInboxHelp],
     ["decision approve-all", decisionApproveAllHelp],
@@ -50,7 +54,10 @@ vi.mock("./approve-gh.js", async () => ({
 }));
 vi.mock("./judge-shared.js", () => ({}));
 vi.mock("./ledger-commands.js", () => ({}));
-vi.mock("./marker-author-reads.js", () => ({}));
+vi.mock("./marker-author-reads.js", async () => ({
+  MARKER_AUTHORS_HELP: (await import("../marker-author/index.js"))
+    .MARKER_AUTHORS_HELP,
+}));
 vi.mock("./outcome-provenance.js", () => ({}));
 vi.mock("./poll-helpers.js", () => ({}));
 vi.mock("./flow-commands.js", () => ({}));
