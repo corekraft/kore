@@ -36,6 +36,7 @@ import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import dev.kore.agentruntime.substrate.withTemplateFile
 import java.io.File
 import java.nio.file.Path
 import java.time.Clock
@@ -89,7 +90,7 @@ class AgentRuntimeConfiguration {
             }
             return KubernetesSandboxCluster(api, settings)
         }
-        val substrate = settings.substrate
+        val substrate = settings.substrate.withTemplateFile()
         check(substrate.kubeconfig.isNotBlank()) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +
                 "Set it to a kubeconfig of the cluster that runs Substrate; the default kubeconfig is never used."

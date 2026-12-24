@@ -43,7 +43,7 @@ class SubstrateTemplateFileTest {
 
     private fun refusal(vararg settings: String): String {
         val refused = assertThrows(Exception::class.java) { started(*settings).close() }
-        return generateSequence(refused as Throwable) { it.cause }.last().message.orEmpty()
+        return generateSequence(refused as Throwable) { it.cause }.mapNotNull { it.message }.joinToString(" ")
     }
 
     private fun assertNames(message: String, vararg named: String) =
@@ -131,6 +131,6 @@ class SubstrateTemplateFileTest {
 
         SpringApplicationBuilder(Application::class.java, TestArchiveConfig::class.java)
             .run("--server.port=0", "--agent-runtime.substrate.template-file=$absent")
-            .use { assertTrue(it.isRunning) }
+            .use { assertTrue(it.isActive) }
     }
 }
