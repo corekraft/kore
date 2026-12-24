@@ -73,7 +73,8 @@ Before a person makes the kore-nonprod key, each of these must be on main:
 
 - the OpenTofu bucket `kore-backups-nonprod`, with a 2-day lock and a 3-day end;
 - the nonprod environment file, which names `kore-backups-nonprod` in place of `kore-backups`;
-- a retention schema that permits 3 daily copies for nonprod, in place of the fixed 14.
+- a retention schema that permits 3 daily copies for nonprod, in place of the fixed 14;
+- [An alarm speaks when a database backup is missing, within 1.5 days on kore-nonprod](https://github.com/corekraft/kore/issues/8983).
 
 [A restore of the secrets store proves that a snapshot is ours before it uses it](https://github.com/corekraft/kore/issues/8970) must be on main before prod writes a snapshot.
 

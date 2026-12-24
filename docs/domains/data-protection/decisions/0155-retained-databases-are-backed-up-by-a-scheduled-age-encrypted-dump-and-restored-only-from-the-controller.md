@@ -104,3 +104,5 @@ The owner has no off-host storage yet. Decision 4 asks the mechanics to be built
 - The dump passes through a pod rather than the controller, which [Local export and restore of retained data](0029-local-export-and-restore.md) said was acceptable locally and not for a managed environment.
 - The off-host bucket is still to be chosen (an S3-compatible provider outside the box's failure domain, with object lock); until it is, every report, drill record and status row says "mechanics proven, not off-host".
 - The recovery kit and the second recovery identity are the owner's to hold; the repository lists only where each item is held, never a value.
+
+Dated note, 2026-12-24: kore-nonprod keeps 3 days, not 14. Its copies will sit in `kore-backups-nonprod`, a required later change, with a 2-day lock and a 3-day end. Prod keeps the newest 14 daily backups, with a 13-day lock and a 14-day end. The rule for nonprod is in [`The backup write key is a recorded exception to secrets living only in the store`](0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
