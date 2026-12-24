@@ -1,7 +1,5 @@
 import type { Runner } from "../runtime/index.js";
 import type { Check, GatherTarget, PrView } from "./checks.js";
-
-export type FullRunTarget = Omit<GatherTarget, "trust">;
 import {
   FULL_JOB,
   FULL_WORKFLOW,
@@ -12,6 +10,8 @@ import {
   viewArgs,
 } from "./full-run-args.js";
 import { arrayOf, isRow, recordOf, text, type Row } from "./json-rows.js";
+
+export type FullRunTarget = Omit<GatherTarget, "trust">;
 
 export interface FullRun {
   check: Check;
