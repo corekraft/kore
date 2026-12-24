@@ -243,6 +243,7 @@
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
+      "agent-runtime-operator-client": false,
       "agent-runtime-owner-client": false,
       "proof-run-gate": true,
       "verdict-carry": true,
@@ -288,6 +289,8 @@
   "componentValues":
     {
       "istio-cni": ["infra/environments/local/values/istio-cni.yaml"],
+      "kore-platform-keycloak":
+        ["infra/environments/local/values/platform-keycloak.yaml"],
       "prometheus":
         [
           "infra/environments/local/values/prometheus.yaml",

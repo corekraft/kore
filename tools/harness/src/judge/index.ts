@@ -86,6 +86,10 @@ export {
   type ReleasePull,
 } from "./release-gate.js";
 export { RELEASE_BRANCH } from "./release-origin.js";
+export {
+  closingReferencesIn,
+  withoutClosingWords,
+} from "./release-closing-words.js";
 export { releaseProofOn } from "./release-proof-flag.js";
 export {
   UPSTREAM_RULE,

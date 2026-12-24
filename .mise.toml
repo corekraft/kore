@@ -74,7 +74,7 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 
 [tasks.test-agent-runtime]
 description = "Run the tests of the Agent runtime app under pinned Gradle and Java. The app has no database, so the task needs no Docker"
-run = ["mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image", "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"]
+run = ["mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image", "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/agent-runtime-notices", "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"]
 
 [tasks.test-credential-provider]
 description = "Run the tests of the credential provider in apps/credential-provider under pinned Gradle and Java. It starts no server and needs no Docker or network store"
@@ -144,6 +144,9 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 [tasks.test-integration-platform-keycloak-flag-service-clients]
 description = "Run the config spec of the flag service clients in the platform Keycloak chart, rendered by helm alone: each Crossplane client orphans on delete and is never pruned, the chart's list of the four clients is the namedClients output, and a credential mode or role the chart does not map fails the render. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-flag-service-clients.spec.ts"
+[tasks.test-integration-agent-runtime-operator-client]
+description = "Run the config spec of the agent-runtime-operator client in the platform Keycloak chart, rendered by helm alone: the flag is off in local and nonprod and in no other overlay, the client takes the client credentials grant with a 300-second token, the audience of agent-runtime and the suborg factory, the default scope basic only, no optional scope, and its secret written to agent-runtime-operator-oidc. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-operator-client.spec.ts integration/config/agent-runtime-operator-client-switch.spec.ts"
 
 [tasks.test-integration-agent-runtime-owner-client]
 description = "Run the config spec of the kore-terminal client in the platform Keycloak chart, rendered by helm alone: the device grant only, an access token of five minutes with refresh tokens on, one audience mapper for agent-runtime, the default scopes of basic only, optional scopes without offline_access, and nothing rendered with the flag off. No cluster"
@@ -776,6 +779,14 @@ run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
 [tasks.test-integration-signin-test-user-sweeper]
 description = "Run the sign-in test user sweeper spec that spawns the sweeper script under stub commands. It starts a process, so it belongs to the integration tier, not the unit tier"
 run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-sweeper-run.spec.ts"
+
+[tasks.release-closing-words]
+description = "Remove the closing words from the body of each open release pull request, so a merge of it closes no ticket. The release-please job runs it after each release-please run. Needs GITHUB_REPOSITORY and a GH_TOKEN that can read and edit pull requests"
+run = "node tools/harness/src/judge/release-closing-words-main.ts"
+
+[tasks.test-integration-release-closing-words]
+description = "Run the config spec of the release-please job alone: the closing-words step runs after the release-please step, even after a failed one, reads the job token and adds no permission, and its mise task runs the closing-words module. Reads release.yaml and .mise.toml, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/release-closing-words.spec.ts"
 
 [tasks.epyc-lint]
 description = "Lint the kore-epyc playbook epyc.yaml in infra/hosts/vps with ansible-lint --strict. Touches no host"

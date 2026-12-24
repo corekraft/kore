@@ -813,6 +813,11 @@
         "reason": "this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542) and The object store keys that a Job makes for Agent Substrate in kore-nonprod (https://github.com/corekraft/kore/pull/8591) cover only kore-nonprod and one local proof cluster"
       },
       {
+        "name": "agent-runtime-operator-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
         "applies": ["nonprod"],

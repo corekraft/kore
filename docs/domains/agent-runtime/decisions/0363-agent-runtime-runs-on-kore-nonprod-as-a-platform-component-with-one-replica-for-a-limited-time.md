@@ -155,14 +155,25 @@ to a file.
 2. List the actors:
    `<token-pipe> kubectl ate get actors -a agent-runtime --context kore-nonprod --token-file -`.
 3. Read the ids of the records. The API of the service shows each caller only
-   its own sandboxes, so the record files are the full list. The operator runs
-   this one command, which reads file names only:
+   its own sandboxes, so the record files are the full list. The route of the
+   owner notices is the one exception, and it shows marked agent sandboxes only.
+   The operator runs this one command, which reads file names only:
    `kubectl --context kore-nonprod --namespace agent-runtime--nonprod exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
    Do not put the content of a record file in a message.
 4. Compare the two lists. The actor `sandbox-<id>` has a record when the file
    `<id>.json` is there.
-5. Where the cluster has an egress gateway, set it to 0. No chart installs one
-   today, so this step has no command yet.
+5. Where the cluster has an egress gateway, set it to 0:
+   `kubectl --context kore-nonprod --namespace ate-system scale deployment/atenet-egress --replicas=0`.
+   Then show that no pod of the gateway runs:
+   `kubectl --context kore-nonprod --namespace ate-system get pods -l app=atenet-egress`.
+   It shows `No resources found in ate-system namespace.` A pod can take one
+   minute to stop. Until it shows this, run the command again.
+
+   While the count is 0, no sandbox that stays has a way out. After step 9, run
+   the `scale` command of this step with `--replicas=1`. If the service stays
+   off, say so on the ticket instead. An install of `kore-agent-substrate` also
+   sets the count to 1 again. So from the scale to 0, run no `platform up` on
+   kore-nonprod until you finish step 9 and the ticket holds the answer.
 6. For each actor without a record, ask for a yes with the request on the
    ticket. Without a record the holder is not known. On kore-nonprod one named
    person signs in: ask that person. Wait until the ticket records the yes.
