@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test
 
 class UndercurrentRegistrationContractTest {
     @Test
-    fun `checks a lane subject against the Undercurrent registration API that the variable names`() {
+    fun `the Undercurrent registration API hands back every station count and request field of a lane subject as sent`() {
         val environment = System.getenv()
         val baseUrl = RegistrationTarget.requireBaseAddress(environment)
         RegistrationKeys(

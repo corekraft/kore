@@ -35,6 +35,8 @@ class RegistrationContractFakeTest {
                     .hasMessageContaining("401")
                     .hasMessageContaining(foreign.issuer)
                     .hasMessageContaining(foreign.keySetAddress)
+                    .hasMessageContaining("subject ${RegistrationKeys.SUBJECT} in UNDERCURRENT_REGISTRATION_SUBJECTS")
+                    .hasMessageContaining("127.0.0.1, localhost and [::1]")
                     .hasMessageContaining("10 seconds")
             }
         }
@@ -47,6 +49,27 @@ class RegistrationContractFakeTest {
                 .hasMessageContaining("is not JSON")
                 .hasMessageContaining("${api.baseUrl}/api/registration/subjects/lane/pilot-product")
                 .hasMessageContaining(RegistrationTarget.VARIABLE)
+        }
+    }
+
+    @Test
+    fun `names the refused body and the Undercurrent log when the registration API refuses the body`() {
+        withFake(FakeMode.REFUSES_THE_BODY) { keys, api ->
+            assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
+                .hasMessageContaining("422")
+                .hasMessageContaining("refused the body")
+                .hasMessageContaining("Undercurrent log")
+                .hasMessageNotContaining("base address")
+        }
+    }
+
+    @Test
+    fun `names the Undercurrent log for a server error, not the base address`() {
+        withFake(FakeMode.FAILS_ON_SERVER) { keys, api ->
+            assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
+                .hasMessageContaining("500")
+                .hasMessageContaining("Undercurrent log")
+                .hasMessageNotContaining("base address")
         }
     }
 

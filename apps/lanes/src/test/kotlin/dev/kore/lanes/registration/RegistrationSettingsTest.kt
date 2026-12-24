@@ -68,7 +68,9 @@ class RegistrationSettingsTest {
     fun `tells the operator which variable to set and which test to run when no base address is given`() {
         assertThat(RegistrationTarget.skipMessage())
             .contains(RegistrationTarget.VARIABLE)
+            .contains(RegistrationTarget.NONPROD_HOST_VARIABLE)
             .contains("UndercurrentRegistrationContractTest")
+            .doesNotContain("https://undercurrent.example")
     }
 
     @Test
@@ -76,7 +78,8 @@ class RegistrationSettingsTest {
         assertThatThrownBy { RegistrationTarget.baseAddressOf(mapOf(RegistrationTarget.VARIABLE to "undercurrent.example")) }
             .hasMessageContaining(RegistrationTarget.VARIABLE)
             .hasMessageContaining("undercurrent.example")
-            .hasMessageContaining("https://")
+            .hasMessageContaining("http://127.0.0.1")
+            .hasMessageContaining(RegistrationTarget.NONPROD_HOST_VARIABLE)
     }
 
     @Test
