@@ -10,12 +10,15 @@ import {
   type IssueComment,
 } from "../guardrail/index.js";
 import { IdeaError, IdeaRepository } from "../idea/index.js";
-import type { Ledger } from "../ledger/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import { trustedIssueComments } from "./marker-author-reads.js";
 import { repoOf } from "./judge-shared.js";
-import { openLedger } from "./ledger-commands.js";
-import { ownerLogin } from "./poll-helpers.js";
+import { openLedger, type Opened } from "./ledger-commands.js";
+import { markerTrustFor, ownerLogin } from "./poll-helpers.js";
+
+type Ledger = Extract<Opened, { ledger: unknown }>["ledger"];
+type Trust = Parameters<typeof trustedIssueComments>[3];
 
 const FAILED = 1;
 const USAGE = 2;
@@ -56,6 +59,30 @@ interface View {
     url?: string;
   }[];
   labels?: { name?: string }[];
+}
+
+function trustedCommentsOf(
+  context: CommandContext,
+  repo: string,
+  trust: Trust,
+) {
+  return async (issue: string): Promise<IssueComment[]> => {
+    const read = await trustedIssueComments(
+      context,
+      repo,
+      Number(issue),
+      trust,
+    );
+    if ("error" in read) {
+      throw new GuardrailError(read.error);
+    }
+    return read.value.map((c) => ({
+      body: c.body,
+      createdAt: c.createdAt,
+      author: c.login,
+      url: c.url,
+    }));
+  };
 }
 
 function ghPorts({ deps }: CommandContext, root: string, repo: string) {
@@ -162,6 +189,10 @@ async function activateMode(context: CommandContext): Promise<number> {
   if (typeof owner !== "string") {
     return fail(context, owner.error, FAILED);
   }
+  const trust = await markerTrustFor(context);
+  if ("error" in trust) {
+    return fail(context, trust.error, FAILED);
+  }
   const inventoryText = await deps.fs.readFile(`${root}/${INVENTORY_PATH}`);
   const ports: ActivatePorts = {
     inventory: parseInventory(inventoryText),
@@ -174,6 +205,9 @@ async function activateMode(context: CommandContext): Promise<number> {
       (await ledger.list({ kind: "guardrail.requested" })).events,
     ...filePorts(context, root, ledger),
     ...ghPorts(context, root, repo),
+    ...(trust.value === undefined
+      ? {}
+      : { comments: trustedCommentsOf(context, repo, trust.value) }),
   };
   const done = await new GuardrailActivate(ports).activate({
     rule: operand ?? "",

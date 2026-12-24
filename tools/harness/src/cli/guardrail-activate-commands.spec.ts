@@ -12,7 +12,7 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { activate } from "./guardrail-activate-commands.js";
 import { repoOf } from "./judge-shared.js";
 import { openLedger } from "./ledger-commands.js";
-import { ownerLogin } from "./poll-helpers.js";
+import { markerTrustFor, ownerLogin } from "./poll-helpers.js";
 
 vi.mock("../guardrail/index.js", () => ({
   GuardrailActivate: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock("../idea/index.js", () => ({
 }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+vi.mock("./poll-helpers.js");
 
 const INVENTORY: Inventory = { guardrails: [] };
 const IDEA = { number: "0224", title: "t", path: "p", issue: "224" };
@@ -90,6 +90,7 @@ beforeEach(() => {
   vi.mocked(parseInventory).mockReturnValue(INVENTORY);
   vi.mocked(repoOf).mockResolvedValue("o/r");
   vi.mocked(ownerLogin).mockResolvedValue("junners");
+  vi.mocked(markerTrustFor).mockResolvedValue({ value: undefined });
   vi.mocked(IdeaRepository).mockImplementation(function () {
     return { get } as unknown as IdeaRepository;
   });

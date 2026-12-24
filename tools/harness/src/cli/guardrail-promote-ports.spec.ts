@@ -12,7 +12,7 @@ import {
   refuseUnderOwnerStop,
 } from "./guardrail-promote-ports.js";
 import { ownerStopOf } from "./owner-stop-gate.js";
-import { ownerLogin } from "./poll-helpers.js";
+import { markerTrustFor, ownerLogin } from "./poll-helpers.js";
 
 vi.mock("../guardrail/index.js", () => ({
   GuardrailError: class extends Error {},
@@ -23,7 +23,10 @@ vi.mock("../guardrail/index.js", () => ({
 }));
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./owner-stop-gate.js", () => ({ ownerStopOf: vi.fn() }));
-vi.mock("./poll-helpers.js", () => ({ ownerLogin: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({
+  ownerLogin: vi.fn(),
+  markerTrustFor: vi.fn(),
+}));
 
 const run = vi.fn();
 const readFile = vi.fn();
@@ -55,7 +58,65 @@ beforeEach(() => {
   record.mockResolvedValue({ ok: true });
   run.mockResolvedValue({ code: 0, stdout: "{}", stderr: "" });
   vi.mocked(ownerLogin).mockResolvedValue("owner");
+  vi.mocked(markerTrustFor).mockResolvedValue({ value: undefined });
   vi.mocked(ownerStopOf).mockResolvedValue({ stopped: false });
+});
+
+describe("guardrail promote commented with marker-known-authors on", () => {
+  const PAGES = [
+    [
+      {
+        body: "<!-- m -->",
+        created_at: "t",
+        html_url: "u1",
+        user: { login: "stranger", type: "User" },
+      },
+      {
+        body: "<!-- n -->",
+        created_at: "t",
+        html_url: "u2",
+        user: { login: "owner", type: "User" },
+      },
+    ],
+  ];
+
+  beforeEach(() => {
+    vi.mocked(markerTrustFor).mockResolvedValue({ value: { owner: "owner" } });
+    run.mockResolvedValue({
+      code: 0,
+      stdout: JSON.stringify(PAGES),
+      stderr: "",
+    });
+  });
+
+  it("counts a marker only from a trusted comment, read through the REST comments read", async () => {
+    const made = await ports();
+    expect(await made.commented("224", "<!-- m -->")).toBe(false);
+    expect(await made.commented("224", "<!-- n -->")).toBe(true);
+    expect(run.mock.calls[0]).toEqual([
+      "gh",
+      ["api", "repos/o/r/issues/224/comments", "--paginate", "--slurp"],
+    ]);
+  });
+
+  it("refuses with the reason when a comment carries no author", async () => {
+    run.mockResolvedValue({
+      code: 0,
+      stdout: JSON.stringify([[{ body: "<!-- m -->" }]]),
+      stderr: "",
+    });
+    await expect(
+      (await ports()).commented("224", "<!-- m -->"),
+    ).rejects.toThrow("the comments carry no author field");
+  });
+
+  it("refuses with the trust's reason when no ownerLogin is set", async () => {
+    vi.mocked(markerTrustFor).mockResolvedValue({ error: "NO_OWNER" });
+    await expect((await ports()).commented("224", "m")).rejects.toThrow(
+      "NO_OWNER",
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
 });
 
 describe("the owner stop before a promotion", () => {

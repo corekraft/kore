@@ -10,8 +10,9 @@ import {
 import { IdeaRepository } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { trustedIssueComments } from "./marker-author-reads.js";
 import { ownerStopOf } from "./owner-stop-gate.js";
-import { ownerLogin } from "./poll-helpers.js";
+import { markerTrustFor, ownerLogin } from "./poll-helpers.js";
 
 const SETTINGS_PATH = ".claude/settings.json";
 
@@ -56,10 +57,50 @@ export async function readScan(
   }
 }
 
+async function commentedOn(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  issue: string,
+  marker: string,
+): Promise<boolean> {
+  const trust = await markerTrustFor(context);
+  if ("error" in trust) {
+    throw new GuardrailError(trust.error);
+  }
+  if (trust.value !== undefined) {
+    const read = await trustedIssueComments(
+      context,
+      repo,
+      Number(issue),
+      trust.value,
+    );
+    if ("error" in read) {
+      throw new GuardrailError(read.error);
+    }
+    return read.value.some((c) => c.body.includes(marker));
+  }
+  const view = await context.deps.runner.run(
+    "gh",
+    ["issue", "view", issue, "--repo", repo, "--json", "comments"],
+    { cwd: root },
+  );
+  if (view.code !== 0) {
+    throw new GuardrailError(
+      `gh issue view failed for issue #${issue}: ${view.stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`,
+    );
+  }
+  const { comments } = JSON.parse(view.stdout) as {
+    comments?: { body?: string }[];
+  };
+  return (comments ?? []).some((c) => c.body?.includes(marker) === true);
+}
+
 export async function promotePorts(
-  { deps }: CommandContext,
+  context: CommandContext,
   { repo, ledger, idea }: { repo: string; ledger: Ledger; idea: string },
 ): Promise<PromotePorts> {
+  const { deps } = context;
   const root = await deps.root();
   const inventoryText = await deps.fs.readFile(`${root}/${INVENTORY_PATH}`);
   return {
@@ -76,22 +117,8 @@ export async function promotePorts(
         settingsWithDeny(await deps.fs.readFile(path), denyList(inventory)),
       );
     },
-    commented: async (issue, marker) => {
-      const view = await deps.runner.run(
-        "gh",
-        ["issue", "view", issue, "--repo", repo, "--json", "comments"],
-        { cwd: root },
-      );
-      if (view.code !== 0) {
-        throw new GuardrailError(
-          `gh issue view failed for issue #${issue}: ${view.stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`,
-        );
-      }
-      const { comments } = JSON.parse(view.stdout) as {
-        comments?: { body?: string }[];
-      };
-      return (comments ?? []).some((c) => c.body?.includes(marker) === true);
-    },
+    commented: (issue, marker) =>
+      commentedOn(context, root, repo, issue, marker),
     activations: async () =>
       (await ledger.list({ kind: "guardrail.activated" })).events.flatMap(
         (e) => (e.label === undefined ? [] : [e.label]),
