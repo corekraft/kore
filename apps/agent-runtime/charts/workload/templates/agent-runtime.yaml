@@ -18,6 +18,7 @@ metadata:
     app.kubernetes.io/part-of: agent-runtime
 spec:
   replicas: 1
+  strategy: {type: Recreate}
   selector: {matchLabels: {app.kubernetes.io/name: agent-runtime}}
   template:
     metadata:

@@ -17,6 +17,7 @@ interface Manifest {
   subjects?: { kind: string; name: string; namespace: string }[];
   spec?: {
     replicas?: number;
+    strategy?: { type: string; rollingUpdate?: unknown };
     template?: { spec: PodSpec };
   };
 }
@@ -126,6 +127,11 @@ test("the chart value substrate.installTimeoutSeconds sets the time limit of the
 
   expect(await limit()).toBe("270");
   expect(await limit("substrate.installTimeoutSeconds=200")).toBe("200");
+});
+
+test("an update stops the old pod before the new pod starts", async () => {
+  const deployment = only(await render(), "Deployment");
+  expect(deployment.spec?.strategy).toEqual({ type: "Recreate" });
 });
 
 test("the ServiceAccount token is mounted into the service pod only", async () => {

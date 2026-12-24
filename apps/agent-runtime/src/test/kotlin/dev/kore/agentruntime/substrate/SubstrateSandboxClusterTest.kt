@@ -348,7 +348,6 @@ class SubstrateSandboxClusterTest {
             CommandResult("", "", 0)
         }
         ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
-
         for (live in others) {
             ate.livePolicy = live
 
