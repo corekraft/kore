@@ -115,6 +115,21 @@ class RequestsContractTest {
     }
 
     @Test
+    fun `refuses a request key of 33 characters and accepts a request key of 32 characters`() {
+        val schema = dig("components", "schemas", "RequestKey").asMap()
+        val pattern = Regex(schema["pattern"].toString())
+        val maxLength = schema["maxLength"] as? Int
+            ?: error("RequestKey has no maxLength. Add maxLength: 32 to RequestKey in $CONTRACT_PATH.")
+        fun passes(key: String): Boolean = pattern.matches(key) && key.length <= maxLength
+        val thirtyTwo = "a".repeat(20) + "-" + "1".repeat(11)
+        val thirtyThree = "a".repeat(20) + "-" + "1".repeat(12)
+        assertThat(thirtyTwo).hasSize(32)
+        assertThat(thirtyThree).hasSize(33)
+        assertThat(passes(thirtyTwo)).describedAs("a key of 32 characters").isTrue()
+        assertThat(passes(thirtyThree)).describedAs("a key of 33 characters").isFalse()
+    }
+
+    @Test
     fun `takes the body fields that each call names, and closes only with an end reason`() {
         assertRequired("post /requests", "CreateRequest", "title", "product", "sourceLink")
         assertRequired("post /requests/{key}/specced", "SpecRequest", "briefLink", "specIssue")
@@ -122,6 +137,12 @@ class RequestsContractTest {
         assertThat(dig("components", "schemas", "CloseRequest", "properties", "reason", "\$ref").toString())
             .isEqualTo("#/components/schemas/EndReason")
         assertThat(operationFor("post /requests/{key}/grilling").body["requestBody"]).isNull()
+    }
+
+    @Test
+    fun `limits the title of a request to 1 to 200 characters`() {
+        val title = dig("components", "schemas", "CreateRequest", "properties", "title").toString()
+        assertThat(title).contains("minLength=1", "maxLength=200")
     }
 
     @Test

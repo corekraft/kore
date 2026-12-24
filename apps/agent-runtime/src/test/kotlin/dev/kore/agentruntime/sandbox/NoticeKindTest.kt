@@ -26,8 +26,8 @@ class NoticeKindTest {
                     "End its session in the account settings.",
             NoticeKind.UnreadableRecord to "The service could not read the record of the agent sandbox sbx-1, " +
                 "so it did not end it. End its session in the account settings. Then restore sbx-1.json in the " +
-                "directory of agent-runtime.substrate.records; the service log names the cause. Only if the file " +
-                "does not parse, delete it and its actor with kubectl-ate.",
+                "directory of agent-runtime.substrate.records; the service log names the cause. If you cannot restore the " +
+                "file, stop and ask agent-runtime.",
             NoticeKind.Deleted(EndCause.LOST) to "The agent sandbox sbx-1 is deleted, because it was not found. " +
                 "End its session in the account settings.",
             NoticeKind.DeletedUnarchived(resultsRead = true, signedOut = true, cause = EndCause.STOPPED) to

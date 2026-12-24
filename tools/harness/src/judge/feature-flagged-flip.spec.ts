@@ -92,3 +92,42 @@ describe("hintsFor feature-flagged accepts a flip of one declared flag in one ov
     ).toMatchObject({ flagPresentAndOff: false });
   });
 });
+
+describe("hintsFor feature-flagged refuses a turn-on in an environment whose overlay is production", () => {
+  const PRODUCTION = "infra/environments/prod/environment.yaml";
+  const WITH_PROD: BaseOverlay[] = [
+    ...DECLARED,
+    { environment: "prod", features: { [FLAG]: false }, production: true },
+  ];
+  const prodFlip = file(PRODUCTION, [
+    [
+      ctx('  "features": {'),
+      del(`    "${FLAG}": false,`),
+      add(`    "${FLAG}": true,`),
+      ctx("  }"),
+    ],
+  ]);
+
+  it("refuses the turn-on even when the diff adds its activation entry", () => {
+    expect(
+      hintsFor(
+        "feature-flagged",
+        [prodFlip, records([FLAG, "prod"])],
+        WITH_PROD,
+      ),
+    ).toMatchObject({
+      flagPresentAndOff: false,
+      productionTurnOns: [{ flag: FLAG, environment: "prod" }],
+    });
+  });
+
+  it("still accepts the same turn-on in a nonproduction environment", () => {
+    expect(
+      hintsFor(
+        "feature-flagged",
+        [flip(FLAG), records([FLAG, "nonprod"])],
+        [...DECLARED, { environment: "prod", features: {}, production: true }],
+      ),
+    ).toMatchObject({ flagPresentAndOff: true });
+  });
+});

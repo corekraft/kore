@@ -56,3 +56,15 @@ describe("harness pr open is declared as a mutating command", () => {
     expect(open?.help?.flags.idea).toContain("records none on the link");
   });
 });
+
+describe("harness pr open says what it does with a run that ran no test", () => {
+  it("names the warning, and the flag that decides the status, in its exit code 0 and its effects", () => {
+    const help = prCommands["open"]?.help;
+    const warned = "a --run command that ran no test";
+    expect(help?.exits[0]?.meaning).toContain(warned);
+    expect(help?.effects.detail).toContain(warned);
+    expect(help?.effects.detail).toContain(
+      "the evidence-no-test-fails flag decides whether the status is then failure",
+    );
+  });
+});
