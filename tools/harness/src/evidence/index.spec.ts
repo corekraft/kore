@@ -11,6 +11,7 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
       "MISSING_ITEM",
       "NO_THROWAWAY_NOTE",
       "SCAN_ARGS",
+      "SecretScanError",
       "THROWAWAY_FLAG",
       "changeOf",
       "evidenceArguments",
