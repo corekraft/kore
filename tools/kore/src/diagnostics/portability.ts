@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { isPair, isScalar, parseAllDocuments, visit } from "yaml";
-import type { Repository } from "../config/index.js";
+import type * as Yaml from "yaml";
+import { loadYaml, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
 export interface PortabilityReport {
@@ -94,8 +94,15 @@ function isUpstreamYaml(chart: PlatformChart, path: string): boolean {
   );
 }
 
-function takeYamlText(node: unknown): string | undefined {
-  if (!isPair(node) || !isScalar(node.key) || !isScalar(node.value)) {
+const yamlRefusal =
+  "Cannot check portability of an upstream chart file: the package yaml is not installed. Run npm ci in tools/kore, then run the command again.";
+
+function takeYamlText(yaml: typeof Yaml, node: unknown): string | undefined {
+  if (
+    !yaml.isPair(node) ||
+    !yaml.isScalar(node.key) ||
+    !yaml.isScalar(node.value)
+  ) {
     return undefined;
   }
   const { key, value } = node;
@@ -107,23 +114,27 @@ function takeYamlText(node: unknown): string | undefined {
   return text;
 }
 
-function withoutCommentsOneLevelDeep(contents: string): string {
+async function withoutCommentsOneLevelDeep(contents: string): Promise<string> {
+  const yaml = await loadYaml(yamlRefusal);
   const texts: string[] = [];
-  const file = withoutYamlComments(contents, (node) => {
-    const text = takeYamlText(node);
+  const file = withoutYamlComments(yaml, contents, (node) => {
+    const text = takeYamlText(yaml, node);
     if (text !== undefined) {
       texts.push(text);
     }
   });
-  return [file, ...texts.map((text) => withoutYamlComments(text))].join("\n");
+  return [file, ...texts.map((text) => withoutYamlComments(yaml, text))].join(
+    "\n",
+  );
 }
 
 function withoutYamlComments(
+  yaml: typeof Yaml,
   contents: string,
   onNode: (node: unknown) => void = () => undefined,
 ): string {
   try {
-    const documents = parseAllDocuments(contents);
+    const documents = yaml.parseAllDocuments(contents);
     const clean = documents.every(
       (document) =>
         document.errors.length === 0 && document.warnings.length === 0,
@@ -134,7 +145,7 @@ function withoutYamlComments(
     for (const document of documents) {
       document.comment = null;
       document.commentBefore = null;
-      visit(document, (_key, node) => {
+      yaml.visit(document, (_key, node) => {
         const commented = node as {
           comment?: unknown;
           commentBefore?: unknown;
@@ -166,10 +177,10 @@ async function scanPlatformChart(
 ): Promise<void> {
   for (const path of await filesIn(chart.directory)) {
     const raw = await readFile(path, "utf8");
-    const contents = withoutDeclaredGroups(
-      isUpstreamYaml(chart, path) ? withoutCommentsOneLevelDeep(raw) : raw,
-      declaredGroups,
-    );
+    const uncommented = isUpstreamYaml(chart, path)
+      ? await withoutCommentsOneLevelDeep(raw)
+      : raw;
+    const contents = withoutDeclaredGroups(uncommented, declaredGroups);
     const match = contents.match(providerSpecific);
     if (match) {
       throw new Error(
