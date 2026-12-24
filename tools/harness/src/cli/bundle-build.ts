@@ -182,7 +182,7 @@ async function run(context: CommandContext): Promise<number> {
       runner: deps.runner,
       env: deps.env,
       scratch: () => mkdtemp(join(tmpdir(), "harness-bundle-")),
-      stdout: deps.stdout,
+      stdout: (text) => deps.stdout(text),
     }).run(resolve(deps.cwd, worktree));
     return 0;
   } catch (error) {
