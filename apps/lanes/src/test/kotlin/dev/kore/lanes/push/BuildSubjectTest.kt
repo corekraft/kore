@@ -144,6 +144,26 @@ class BuildSubjectTest {
     }
 
     @Test
+    fun `names the request by its key and its title when its link is invalid`() {
+        val refusal = refusedOf(listOf(request("8", Station.LIVE, title = "Show the run age", link = "https://example.com/issues/8")))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message).contains("`8`").contains("Show the run age")
+    }
+
+    @Test
+    fun `names the request by its title when its key and its link are both invalid, without echoing the key`() {
+        val longKey = "k".repeat(61)
+        val refusal = refusedOf(listOf(request(longKey, Station.LIVE, title = "Show the run age", link = "https://example.com/issues/8")))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message)
+            .contains("\"Show the run age\"")
+            .doesNotContain("a request with an invalid link")
+            .doesNotContain(longKey)
+    }
+
+    @Test
     fun `stamps the subject with the time it was built, in UTC`() {
         val subject = builtOf(emptyList())
 
