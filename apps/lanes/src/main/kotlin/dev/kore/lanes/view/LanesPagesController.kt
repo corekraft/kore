@@ -55,7 +55,7 @@ class LanesPagesController(
         ResponseEntity.status(HttpStatus.FOUND).location(URI.create(SecurityConfiguration.SIGN_IN_PATH)).build()
 
     private fun page(title: String, items: List<String>): ResponseEntity<String> {
-        val body = "<!doctype html><html><head><title>$title</title></head>" +
+        val body = "<!doctype html><html><head><title>$title</title><style>${LineStyle.css}</style></head>" +
             "<body><h1>$title</h1><ul>${items.joinToString("")}</ul></body></html>"
         return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(body)
     }

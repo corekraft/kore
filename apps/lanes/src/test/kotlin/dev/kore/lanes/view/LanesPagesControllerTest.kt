@@ -1,7 +1,10 @@
 package dev.kore.lanes.view
 
+import dev.kore.lanes.line.Colour
 import dev.kore.lanes.line.FakeRequestSource
+import dev.kore.lanes.line.Ring
 import dev.kore.lanes.line.SourceRequest
+import dev.kore.lanes.line.Size
 import dev.kore.lanes.line.Station
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -36,6 +39,18 @@ class LanesPagesControllerTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FOUND)
         assertThat(response.headers.location).hasToString("/login")
+    }
+
+    @Test
+    fun `gives every size, colour and ring that dotOf can give a visible rule on the index`() {
+        catalog.hold("alpha")
+
+        val body = controller.index(signedIn).body as String
+
+        val classes = Size.entries.map { "size-${it.name.lowercase()}" } +
+            Colour.entries.map { "colour-${it.name.lowercase()}" } +
+            Ring.entries.map { "ring-${it.name.lowercase()}" }
+        classes.forEach { assertThat(body).`as`("a rule for .$it").contains(".$it {") }
     }
 
     @Test
