@@ -79,7 +79,7 @@ private const val SUSPENDING = "ACTOR_STATE_SUSPENDING"
 private const val SUSPENDED = "ACTOR_STATE_SUSPENDED"
 private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgument", "FailedPrecondition", "NotFound")
 
-class SubstrateSandboxCluster(
+open class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
     private val records: SandboxRecordFiles,
@@ -186,10 +186,7 @@ class SubstrateSandboxCluster(
             done.exitCode < 0 || done.exitCode in SIGNAL_EXITS ->
                 "A signal ended the installer (exit code ${done.exitCode}). Try again. If a signal ends it again, " +
                     "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
-            hidesOutputOf(id) ->
-                "The installer ended with exit code ${done.exitCode}. Its output is not shown for a marked agent " +
-                    "sandbox (error $INSTALLER_ERROR). Try again. If the same exit code comes back, ask the owner " +
-                    "of agent-runtime with that error."
+            hidesOutputOf(id) -> hiddenInstallerReason(done.exitCode)
             done.exitCode in IMAGE_EXITS ->
                 "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
                     "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
@@ -202,6 +199,20 @@ class SubstrateSandboxCluster(
                     "${settings.template}, or ask the owner of agent-runtime."
         }
         throw SubstrateFailed("$NOT_INSTALLED $reason", retry = done.exitCode !in LASTING_INSTALL_EXITS)
+    }
+
+    private fun hiddenInstallerReason(exit: Int): String {
+        val hidden = "Its output is not shown for a marked agent sandbox (error $INSTALLER_ERROR)."
+        return when (exit) {
+            in IMAGE_EXITS ->
+                "The installer could not run (exit code $exit). Check that the image of the actor template " +
+                    "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3. $hidden"
+            INSTALLER_REFUSES_FOR_GOOD ->
+                "The installer refused (exit code $exit). $hidden Ask the owner of agent-runtime."
+            else ->
+                "The installer ended with exit code $exit. $hidden Try again. If the same exit code comes back, " +
+                    "ask the owner of agent-runtime."
+        }
     }
 
     private fun confine(name: String, kept: Boolean = true) {
@@ -397,10 +408,13 @@ class SubstrateSandboxCluster(
 
     private fun hidesOutputOf(id: String): Boolean =
         try {
-            records.get(id)?.spec?.signIn != false
-        } catch (_: RuntimeException) {
+            readRecord(id)?.spec?.signIn != false
+        } catch (unreadable: SubstrateFailed) {
+            log.warn("{}", unreadable.withoutOutput)
             true
         }
+
+    internal open fun readRecord(id: String): SandboxRecord? = records.get(id)
 
     private fun lookAt(name: String): String {
         val target = if (name.startsWith("sandbox-")) " $name" else ""

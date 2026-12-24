@@ -6,6 +6,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
@@ -729,7 +730,7 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `the installer output of a marked agent sandbox is in no error and no audit line`() {
+    fun `the installer output of a marked agent sandbox is in no error and no audit line`(output: CapturedOutput) {
         installed = CommandResult("", "made-up-installer-output\n", 1)
 
         val failed = assertThrows(SubstrateFailed::class.java) {
@@ -738,6 +739,60 @@ class SubstrateSandboxClusterTest {
 
         assertFalse("made-up-installer-output" in failed.message.orEmpty(), failed.message)
         assertFalse("made-up-installer-output" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-installer-output" in output.out, output.out)
+    }
+
+    @Test
+    fun `a marked installer that cannot run names the image check and no retry`() {
+        installed = CommandResult("", "made-up-installer-output\n", 2)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("holds /usr/local/lib/kore/install_claude.py and python3" in message, message)
+        assertFalse("Try again" in message, message)
+        assertFalse(failed.retry, message)
+    }
+
+    @Test
+    fun `a marked installer that refuses for good asks the owner and says no try again`() {
+        installed = CommandResult("", "made-up-installer-output\n", 3)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("Ask the owner of agent-runtime" in message, message)
+        assertFalse("Try again" in message, message)
+        assertFalse(failed.retry, message)
+    }
+
+    @Test
+    fun `an unreadable record of a marked agent sandbox names no answer and logs the record problem`(output: CapturedOutput) {
+        val dir = Files.createTempDirectory(shared, "unreadable")
+        Files.writeString(dir.resolve("7.json"), "not a record")
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += "delete"
+        val unreadable = SubstrateSandboxCluster(ate, settings, SandboxRecordFiles(dir))
+
+        val failed = assertThrows(SubstrateFailed::class.java) { unreadable.delete("7") }
+
+        assertFalse("code = Unavailable" in failed.message.orEmpty(), failed.message)
+        assertTrue("is not a record of an agent sandbox" in output.out, output.out)
+    }
+
+    @Test
+    fun `a read of a record that fails for another reason propagates from a failed call`() {
+        val defective = object : SubstrateSandboxCluster(ate, settings, records) {
+            override fun readRecord(id: String): SandboxRecord? = throw IllegalStateException("made-up defect")
+        }
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += "delete"
+
+        assertThrows(IllegalStateException::class.java) { defective.delete("7") }
     }
 
     @Test
