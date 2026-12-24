@@ -9,8 +9,10 @@ val goLicenceSha256 =
 val kubectlAteSourceArchive = providers.gradleProperty("kubectlAteSourceArchive").getOrElse(
     "https://codeload.github.com/agent-substrate/substrate/tar.gz/$kubectlAteCommit",
 )
-val goLicenceSource =
-    "https://raw.githubusercontent.com/golang/go/$kubectlAteGoVersion/LICENSE"
+val goLicenceSource = providers.gradleProperty("goLicenceSource").getOrElse(
+    "https://raw.githubusercontent.com/golang/go/$kubectlAteGoVersion/LICENSE",
+)
+val goLicenceFile = layout.buildDirectory.file("kubectl-ate-go-licence/LICENSE").get().asFile
 val licenceDirectory = layout.buildDirectory.dir("kubectl-ate-licences").get().asFile
 val sourceArchive = layout.buildDirectory.file("kubectl-ate-source/source.tar.gz").get().asFile
 val linkedProgram = layout.buildDirectory.file("kubectl-ate/kubectl-ate").get().asFile
@@ -46,11 +48,28 @@ fun hasLicenceFile(root: File, module: String, linked: Set<String>): Boolean {
         .any { it.isFile && Regex("(?i)licen[cs]e|copying").containsMatchIn(it.name) }
 }
 
+tasks.register("fetchKubectlAteGoLicence") {
+    inputs.property("source", goLicenceSource)
+    inputs.property("sha256", goLicenceSha256)
+    outputs.file(goLicenceFile)
+    doLast {
+        delete(goLicenceFile)
+        download(goLicenceSource, goLicenceFile)
+        val actual = sha256(goLicenceFile.readBytes())
+        check(actual == goLicenceSha256) {
+            delete(goLicenceFile)
+            "$goLicenceSource has SHA-256 $actual, expected $goLicenceSha256. Rerun the build to " +
+                "download it again. If you changed kubectlAteGoVersion in kubectl-ate-licences.gradle.kts, " +
+                "set goLicenceSha256 to the digest of that file."
+        }
+    }
+}
+
 tasks.register("stageKubectlAteLicences") {
+    dependsOn("fetchKubectlAteGoLicence")
     inputs.property("source", kubectlAteSourceArchive)
     inputs.property("sha256", kubectlAteLicencesSha256)
-    inputs.property("goSource", goLicenceSource)
-    inputs.property("goSha256", goLicenceSha256)
+    inputs.files(goLicenceFile)
     outputs.dir(licenceDirectory)
     doLast {
         delete(licenceDirectory)
@@ -70,15 +89,7 @@ tasks.register("stageKubectlAteLicences") {
                 "kubectlAteCommit in kubectl-ate-licences.gradle.kts, read the new files and set " +
                 "kubectlAteLicencesSha256 to their digest."
         }
-        val goLicence = licenceDirectory.resolve("go/LICENSE")
-        download(goLicenceSource, goLicence)
-        val goActual = sha256(goLicence.readBytes())
-        check(goActual == goLicenceSha256) {
-            delete(licenceDirectory)
-            "$goLicenceSource has SHA-256 $goActual, expected $goLicenceSha256. Rerun the build to " +
-                "download it again. If you changed kubectlAteGoVersion in kubectl-ate-licences.gradle.kts, " +
-                "set goLicenceSha256 to the digest of that file."
-        }
+        goLicenceFile.copyTo(licenceDirectory.resolve("go/LICENSE"))
     }
 }
 
