@@ -124,35 +124,59 @@ function escapes(
 
 const FOLDER_LIMIT = 32;
 
+function isUnreadFolderChange(segment: OpenSegment): boolean {
+  const { name, args } = commandOf(segment.words);
+  if (name === "pushd" || name === "popd") {
+    return true;
+  }
+  const target = args[0];
+  return (
+    name === "cd" &&
+    (target === undefined ||
+      target.startsWith("-") ||
+      segment.open[segment.words.length - args.length] === true)
+  );
+}
+
 function changedFolder(segment: OpenSegment): string | undefined {
   const { name, args } = commandOf(segment.words);
-  const target = args[0];
-  return name === "cd" && target !== undefined && target !== "-"
-    ? target
-    : undefined;
+  return name === "cd" ? args[0] : undefined;
+}
+
+function movedFrom(dirs: Iterable<string>, target: string): Set<string> {
+  return new Set([...dirs].map((dir) => resolve(dir, target)));
+}
+
+function addScopedMove(everywhere: Set<string>, target: string): void {
+  const known = [...everywhere];
+  for (const dir of known) {
+    everywhere.add(resolve(dir, target));
+  }
 }
 
 export function reachableFolders(
   start: string,
   segments: readonly OpenSegment[],
 ): string[][] | undefined {
+  if (segments.some(isUnreadFolderChange)) {
+    return undefined;
+  }
   let here = new Set([start]);
+  let chain = new Set([start]);
+  let joined = false;
   const everywhere = new Set([start]);
   const outer: (string[] | undefined)[] = [];
   for (const segment of segments) {
+    if (!joined) {
+      chain = new Set(here);
+    }
     const target = changedFolder(segment);
     if (target !== undefined && segment.scoped === true) {
-      const known = [...everywhere];
-      for (const dir of known) {
-        everywhere.add(resolve(dir, target));
-      }
+      addScopedMove(everywhere, target);
     } else if (target !== undefined) {
-      const moved = [...here].map((dir) => resolve(dir, target));
-      here =
-        segment.andFollows === true
-          ? new Set(moved)
-          : new Set([...here, ...moved]);
-      for (const dir of moved) {
+      here = movedFrom(here, target);
+      for (const dir of here) {
+        chain.add(dir);
         everywhere.add(dir);
       }
     }
@@ -160,6 +184,10 @@ export function reachableFolders(
       return undefined;
     }
     outer.push(segment.scoped === true ? undefined : [...here]);
+    joined = segment.andFollows === true;
+    if (!joined) {
+      here = new Set(chain);
+    }
   }
   return outer.map((folders) => folders ?? [...everywhere]);
 }

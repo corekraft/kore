@@ -13,8 +13,8 @@ import { block, type Finding, weigh } from "./guard-verdict.js";
 
 const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
 
-const TOO_MANY_FOLDERS =
-  "This command has too many cd commands for the guard to tell which folder a heavy run starts in. " +
+const UNREADABLE_FOLDERS =
+  "The guard cannot tell which folder a heavy run starts in, because a cd, pushd or popd in this command has no folder it can read, or the folders reach too many. " +
   "Instead, run the heavy run in its own command, after one cd to the folder it needs.";
 
 type Place = { root: string; cwd: string };
@@ -116,7 +116,7 @@ function heavyFinding(
   const start = isAbsolute(place.cwd) ? place.cwd : place.root;
   const folders = reachableFolders(start, segments);
   if (folders === undefined) {
-    return block("heavy-run-form", TOO_MANY_FOLDERS);
+    return block("heavy-run-form", UNREADABLE_FOLDERS);
   }
   const found = tails.flatMap((tail, at) =>
     tail === undefined

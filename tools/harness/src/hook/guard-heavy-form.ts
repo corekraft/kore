@@ -41,20 +41,31 @@ function unwrapSubshell(segment: OpenSegment): OpenSegment {
     const text = at === last ? leading.replace(/\)+$/, "") : leading;
     return text === "" ? [] : [{ text, open: open[at] ?? false }];
   });
-  const wrapped =
-    words[0]?.startsWith("(") === true || words[last]?.endsWith(")") === true;
   return {
     ...segment,
     words: kept.map((item) => item.text),
     open: kept.map((item) => item.open),
-    ...(wrapped ? { scoped: true } : {}),
   };
 }
 
+function leadingParens(words: readonly string[]): number {
+  return (words[0] ?? "").match(/^\(*/)?.[0].length ?? 0;
+}
+
+function trailingParens(words: readonly string[]): number {
+  return (words.at(-1) ?? "").match(/\)*$/)?.[0].length ?? 0;
+}
+
 function textSegments(text: string, scoped: boolean): OpenSegment[] {
+  let depth = 0;
   return splitOpenSegments(text).flatMap((segment) => {
+    const inside = scoped || depth > 0 || leadingParens(segment.words) > 0;
+    depth = Math.max(
+      0,
+      depth + leadingParens(segment.words) - trailingParens(segment.words),
+    );
     const plain = unwrapSubshell(segment);
-    const here = scoped ? { ...plain, scoped } : plain;
+    const here = inside ? { ...plain, scoped: true } : plain;
     return [here, ...scriptSegments(here.words)];
   });
 }

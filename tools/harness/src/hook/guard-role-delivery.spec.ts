@@ -251,7 +251,7 @@ describe("reachableFolders: the folders each segment of a command can run in", (
 
   it("keeps the start folder for a command that ; or | follows a cd, since the cd may not run", () => {
     expect(reachableFolders(ROOT, [cdTo("tools"), cmd("ls")])).toEqual([
-      [ROOT, `${ROOT}/tools`],
+      [`${ROOT}/tools`],
       [ROOT, `${ROOT}/tools`],
     ]);
   });
@@ -272,11 +272,55 @@ describe("reachableFolders: the folders each segment of a command can run in", (
     ).toEqual([[ROOT, `${ROOT}/tools`], [ROOT]]);
   });
 
-  it("ignores cd -, which names no folder the command can judge", () => {
-    expect(reachableFolders(ROOT, [cdTo("-"), cmd("ls")])).toEqual([
-      [ROOT],
-      [ROOT],
+  it("judges a command after a && chain in the folder of the chain and in the folder before it", () => {
+    expect(
+      reachableFolders(ROOT, [
+        cdTo("a", { andFollows: true }),
+        cmd("run1"),
+        cmd("run2"),
+      ]),
+    ).toEqual([[`${ROOT}/a`], [`${ROOT}/a`], [ROOT, `${ROOT}/a`]]);
+  });
+
+  it("judges a command after a && chain in each folder the chain can stop in", () => {
+    expect(
+      reachableFolders(ROOT, [
+        cdTo("a", { andFollows: true }),
+        cdTo("b"),
+        cmd("ls"),
+      ]),
+    ).toEqual([
+      [`${ROOT}/a`],
+      [`${ROOT}/a/b`],
+      [ROOT, `${ROOT}/a`, `${ROOT}/a/b`],
     ]);
+  });
+});
+
+describe("reachableFolders: a folder the guard cannot read, or too many folders", () => {
+  it.each([
+    ["a cd with no folder", ["cd"]],
+    ["cd -", ["cd", "-"]],
+    ["a cd with an option before its folder", ["cd", "-P", "tools"]],
+    ["a cd with -- before its folder", ["cd", "--", "tools"]],
+    ["pushd", ["pushd", "tools"]],
+    ["popd", ["popd"]],
+  ])(
+    "refuses a command with %s, whose folder the guard does not read",
+    (_label, parts) => {
+      expect(
+        reachableFolders(ROOT, [cmd(...parts), cmd("ls")]),
+      ).toBeUndefined();
+    },
+  );
+
+  it("refuses a cd whose folder has an expansion, which the guard does not read", () => {
+    expect(
+      reachableFolders(ROOT, [
+        { words: ["cd", "$HOME"], open: [false, true] },
+        cmd("ls"),
+      ]),
+    ).toBeUndefined();
   });
 
   it("gives up with no list when the folders grow past the limit", () => {
