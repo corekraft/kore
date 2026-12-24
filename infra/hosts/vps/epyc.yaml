@@ -69,9 +69,6 @@
     - hc
     - agents
     - agents-housekeeping
-    - role: agent-sandbox-node
-      vars:
-        agent_sandbox_node_join: false
     - role: epyc-guest-keys
       vars:
         epyc_guest_keys_users: [debian, agent]
