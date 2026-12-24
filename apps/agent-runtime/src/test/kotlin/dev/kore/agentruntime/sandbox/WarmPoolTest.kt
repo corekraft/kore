@@ -111,6 +111,18 @@ class WarmPoolTest {
     }
 
     @Test
+    fun `refill counts a record that cannot be read against the quota`() {
+        val setup = setup(mapOf("factory" to 2))
+        val cluster = object : SandboxCluster by setup.cluster {
+            override fun unreadable(): List<String> = listOf("bad")
+        }
+
+        val started = WarmPool(cluster, settings(mapOf("factory" to 2)), clock, setup.ids).refill("factory")
+
+        assertEquals(1, started.size)
+    }
+
+    @Test
     fun `a suborg with quota 0 gets no warm pool`() {
         val setup = setup(mapOf("factory" to 8, "frozen" to 0))
 

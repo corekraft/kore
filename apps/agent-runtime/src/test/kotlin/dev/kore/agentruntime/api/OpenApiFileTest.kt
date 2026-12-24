@@ -43,11 +43,11 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the start route lists the answers 201, 202, 400, 404, 410, 422 and 429`() {
+    fun `the start route lists the answers 201, 202, 400, 404, 409, 410, 422 and 429`() {
         val answers = start().path("responses").propertyNames()
 
         assertTrue(
-            answers.containsAll(listOf("201", "202", "400", "404", "410", "422", "429")),
+            answers.containsAll(listOf("201", "202", "400", "404", "409", "410", "422", "429")),
             "The route lists only $answers.",
         )
     }
@@ -61,8 +61,25 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the view says that signInEnd can be null, as an unmarked agent sandbox has none`() {
+        val signInEnd = schema("AgentSandbox").path("properties").path("signInEnd")
+
+        assertEquals(listOf("string", "null"), names(signInEnd.path("type")))
+    }
+
+    @Test
     fun `the answer 404 of a start names the code STARTS_OFF`() {
-        assertTrue("STARTS_OFF" in start().path("responses").path("404").path("description").asString())
+        val description = start().path("responses").path("404").path("description").asString()
+
+        assertTrue("STARTS_OFF" in description)
+        assertTrue("the service started with starts off" in description, description)
+    }
+
+    @Test
+    fun `the answer 422 of a suspend says that suspend can be off`() {
+        val suspend = file.path("paths").path("/api/v1/agent-sandboxes/{id}/suspend").path("post")
+
+        assertTrue("suspend is off" in suspend.path("responses").path("422").path("description").asString())
     }
 
     @Test
@@ -113,20 +130,42 @@ class OpenApiFileTest {
                 "post $one/suspend",
                 "post $one/resume",
                 "post $one/commands",
+                "get $one/terminal",
             ),
             answers.keys,
         )
-        assertEquals(listOf("200", "400", "401", "502"), answers["get /api/v1/agent-sandboxes"])
-        assertEquals(listOf("200", "401", "404", "410", "502"), answers["get $one"])
-        assertEquals(listOf("200", "401", "404", "409", "410", "502"), answers["delete $one"])
+        assertEquals(listOf("200", "400", "401", "403", "502"), answers["get /api/v1/agent-sandboxes"])
+        assertEquals(listOf("200", "401", "403", "404", "410", "502"), answers["get $one"])
+        assertEquals(listOf("200", "401", "403", "404", "409", "410", "502"), answers["delete $one"])
         assertTrue("502" in answers.getValue("post /api/v1/agent-sandboxes"))
         listOf("suspend", "resume").forEach {
-            assertEquals(listOf("200", "401", "404", "409", "410", "422", "502"), answers["post $one/$it"])
+            assertEquals(listOf("200", "401", "403", "404", "409", "410", "422", "502"), answers["post $one/$it"])
         }
         assertEquals(
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
             answers["post $one/commands"],
         )
+        assertEquals(
+            listOf("101", "400", "401", "403", "404", "409", "410", "422", "429", "502", "503"),
+            answers["get $one/terminal"],
+        )
+    }
+
+    @Test
+    fun `the terminal route names the codes of the person`() {
+        val terminal = file.path("paths").path("/api/v1/agent-sandboxes/{id}/terminal").path("get")
+        val codes = mapOf(
+            "403" to listOf("NOT_THE_HOLDER", "SANDBOX_MARKED", "SANDBOX_NOT_MARKED", "PERSON_REFUSED"),
+            "409" to listOf("SANDBOX_NOT_HELD", "PERSON_TERMINAL_OPEN"),
+            "503" to listOf("AUDIT_NOT_WRITTEN"),
+        )
+
+        val missing = codes.flatMap { (status, names) ->
+            val text = terminal.path("responses").path(status).path("description").asString("")
+            names.filterNot { it in text }.map { "$status $it" }
+        }
+
+        assertEquals(emptyList<String>(), missing)
     }
 
     @Test
@@ -140,7 +179,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(7, routes.size)
+        assertEquals(8, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")

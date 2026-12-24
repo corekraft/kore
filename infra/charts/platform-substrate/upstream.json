@@ -1,0 +1,18 @@
+{
+  "repository": "https://github.com/agent-substrate/substrate",
+  "tag": "v1.1.0",
+  "commit": "16a64bfcacc70d0c151d3a4be810fe87632f34a5",
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "manifests/ate-install/ate-api-server.yaml": "c920c3b4829c3684a68779ed5f9f397d8679d07c04e2940e4c05d005e1e5ac08",
+    "manifests/ate-install/ate-controller.yaml": "80c03ae632af320b6b9e3b367fba7b23f246d5c20c007232c8a4a08d9508a9ce",
+    "manifests/ate-install/ate-system-networkpolicies.yaml": "ef33361f8a56da4730cc7ed659884ca6ad34abde65bad3a62bda14c6b5c4ceaa",
+    "manifests/ate-install/atelet.yaml": "91aeb1cd59300027393b824a267083ca623429ae9f051628ae82529be1b328ec",
+    "manifests/ate-install/atenet-router.yaml": "0049433aea430bb1d1e6e22ab1a8f16cfafd4ed48a4c100091e3d543790c8b2a",
+    "manifests/ate-install/generated/role.yaml": "9b5dea9833b0f4e15f85e0f9822cf4f32baa598ff8633d62f4d79f2d1bc4592c",
+    "manifests/ate-install/sandboxconfig-gvisor.yaml": "b843b1ca3d761d7f8411546a1120e71dea7f2d0ab3213b89aa5160fec458bbed",
+    "manifests/ate-install/sandboxconfig-validation.yaml": "7e3968b4a28583883a84edc42f731bcc16f5f8261d65f7ca0ae36d20d1fe208e",
+    "manifests/ate-install/postgres/postgres.yaml": "de2ab36faeb4396de49cf569e5acbd0f6208db7bec86d788d06e962a9813e33b",
+    "pkg/postgressetup/setup.sql": "609aa9900dcee152a9e8cc75b9fd6ec57f37e70ed9dfd73c820cf2e2bf310a09"
+  }
+}

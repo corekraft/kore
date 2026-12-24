@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "agent-runtime-images": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
@@ -175,6 +176,8 @@
       "postgresql-image-mirror": true,
       "canary-prober": false,
       "agent-sandbox-runtime-classes": false,
+      "agent-substrate": false,
+      "agent-runtime-owner-client": false,
       "judge-host": false,
       "host-update-shadow": true,
       "local-up-skip-without-identity": false,
