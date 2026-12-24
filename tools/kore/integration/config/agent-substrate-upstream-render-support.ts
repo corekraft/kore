@@ -16,8 +16,10 @@ export const copies: Record<string, string[]> = {
     `${installs}/atelet.yaml`,
     `${installs}/atenet-router.yaml`,
     `${installs}/generated/role.yaml`,
+    `${installs}/postgres/postgres.yaml`,
     `${installs}/sandboxconfig-gvisor.yaml`,
     `${installs}/sandboxconfig-validation.yaml`,
+    "pkg/postgressetup/setup.sql",
   ],
   "platform-substrate-crds": [
     "LICENSE",
@@ -39,7 +41,9 @@ export interface Manifest {
   rules?: Rule[];
   roleRef?: { kind: string; name: string };
   subjects?: { kind: string; name: string; namespace?: string }[];
-  spec?: Record<string, unknown> & { ingress?: { from?: unknown[] }[] };
+  spec?: Record<string, unknown> & {
+    ingress?: { from?: unknown[]; ports?: unknown[] }[];
+  };
 }
 
 export async function chartPath(chart: string): Promise<string> {
@@ -52,13 +56,17 @@ export function documents(source: string): Manifest[] {
     .filter((manifest): manifest is Manifest => manifest !== null);
 }
 
-export async function rendered(chart: string): Promise<Manifest[]> {
+export async function rendered(
+  chart: string,
+  values: string[] = [],
+): Promise<Manifest[]> {
   const { stdout } = await run("helm", [
     "template",
     chart,
     await chartPath(chart),
     "--namespace",
     "ate-system",
+    ...values.flatMap((value) => ["--set", value]),
   ]);
   return byName(documents(stdout));
 }
