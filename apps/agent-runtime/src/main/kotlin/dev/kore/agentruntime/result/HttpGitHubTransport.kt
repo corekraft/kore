@@ -12,7 +12,10 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import javax.net.ssl.SSLHandshakeException
 
-class GitHubUnreachable(message: String) : RuntimeException(message)
+class GitHubUnreachable(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
 
 class GitHubResponse(
     val status: Int,

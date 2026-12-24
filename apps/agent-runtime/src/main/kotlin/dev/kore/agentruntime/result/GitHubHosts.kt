@@ -16,8 +16,10 @@ class GitHubHosts(
                 checkNotNull(GitHubHosts::class.java.getResource(LIST)) {
                     "The service holds no file $LIST. Build it with the GitHub hosts in that file."
                 }
-            val names = list.readText().lines().filter(String::isNotBlank)
+            return of(list.readText().lines().filter(String::isNotBlank))
+        }
 
+        fun of(names: List<String>): GitHubHosts {
             fun origin(first: String) =
                 URI.create(
                     "https://" +

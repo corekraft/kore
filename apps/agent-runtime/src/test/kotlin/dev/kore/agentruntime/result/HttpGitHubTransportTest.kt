@@ -87,6 +87,13 @@ class HttpGitHubTransportTest {
     }
 
     @Test
+    fun `a host list with a missing host says which one to add`() {
+        val refused = assertThrows(IllegalStateException::class.java) { GitHubHosts.of(listOf("api.github.com")) }
+
+        assertTrue("starts with codeload." in refused.message.orEmpty(), refused.message)
+    }
+
+    @Test
     fun `reads with no token and gives the status and the body of the answer`() {
         val github = reaching(origin)
 
@@ -157,17 +164,19 @@ class HttpGitHubTransportTest {
         assertTrue("localhost port $port at 127.0.0.1" in message, message)
         assertTrue(RANGES in message, message)
         assertTrue("egressAllow in apps/agent-runtime/charts/workload/values.yaml" in message, message)
+        assertNotNull(failed.cause)
     }
 
     @Test
-    fun `a name with no address says so, with the four ranges`() {
+    fun `a name with no address names the DNS failure, not the egress setting`() {
         val github = reaching(URI.create("https://github.invalid"))
 
         val failed = assertThrows(GitHubUnreachable::class.java) { github.send("GET", "/x", null) }
 
         val message = failed.message.orEmpty()
-        assertTrue("github.invalid port 443 at no address" in message, message)
-        assertTrue(RANGES in message, message)
+        assertTrue("no address for github.invalid" in message, message)
+        assertTrue("DNS" in message, message)
+        assertTrue("egressAllow" !in message, message)
     }
 
     @Test
@@ -186,6 +195,7 @@ class HttpGitHubTransportTest {
             assertTrue("TLS handshake" in failed.message.orEmpty(), failed.message)
             assertTrue("certificate" in failed.message.orEmpty(), failed.message)
             assertTrue("egressAllow" !in failed.message.orEmpty(), failed.message)
+            assertNotNull(failed.cause)
             assertEquals(false, handshake.get())
         }
     }
