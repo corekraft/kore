@@ -6,16 +6,25 @@ import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.boot.context.properties.bind.Binder
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
+import org.springframework.core.env.SystemEnvironmentPropertySource
 
 class SubstrateOn {
     @Bean
@@ -23,7 +32,35 @@ class SubstrateOn {
     fun substrateOnFlags(): FlagSource = FlagSource { flag, _ -> flag == SUBSTRATE }
 }
 
+class SubstrateCounted {
+    @Bean
+    @Primary
+    fun countedFlags(): FlagSource = FlagSource { flag, _ ->
+        if (flag == SUBSTRATE) reads.incrementAndGet()
+        false
+    }
+
+    companion object {
+        val reads = AtomicInteger()
+    }
+}
+
 class SubstrateWiringTest {
+    @TempDir
+    lateinit var directory: Path
+
+    @Test
+    fun `the variable that the chart sets is the time limit of the install step`() {
+        val variables = mapOf<String, Any>("AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS" to "200")
+        val environment = SystemEnvironmentPropertySource("systemEnvironment", variables)
+
+        val bound = Binder(ConfigurationPropertySources.from(environment).filterNotNull())
+            .bind("agent-runtime.substrate", AgentRuntimeSettings.Substrate::class.java)
+            .get()
+
+        assertEquals(200L, bound.installTimeoutSeconds)
+    }
+
     private fun started(vararg sources: Class<*>, settings: List<String> = emptyList()): ConfigurableApplicationContext =
         SpringApplicationBuilder(Application::class.java, TestArchiveConfig::class.java, *sources)
             .run("--server.port=0", *settings.toTypedArray())
@@ -51,11 +88,19 @@ class SubstrateWiringTest {
             "--agent-runtime.substrate.router=router.invalid:443",
             "--agent-runtime.substrate.router-credentials=build.gradle.kts",
             "--agent-runtime.substrate.router-ca=build.gradle.kts",
+            "--agent-runtime.substrate.records=$directory",
         )
 
         started(SubstrateOn::class.java, settings = settings).use {
             assertInstanceOf(SubstrateSandboxCluster::class.java, it.getBean(SandboxCluster::class.java))
         }
+    }
+
+    @Test
+    fun `the service reads the flag of Substrate one time`() {
+        SubstrateCounted.reads.set(0)
+
+        started(SubstrateCounted::class.java).use { assertEquals(1, SubstrateCounted.reads.get()) }
     }
 
     @Test
@@ -71,14 +116,17 @@ class SubstrateWiringTest {
     }
 
     @Test
-    fun `with a bad router address, authority or credentials, the service does not start`() {
+    fun `with a bad router setting or records directory, the service does not start`() {
         listOf(
             "router" to "router.invalid" to "agent-runtime.substrate.router is not set to host:port",
             "router-ca" to "src" to "agent-runtime.substrate.router-ca names no readable file",
             "router-credentials" to "" to "agent-runtime.substrate.router-credentials names no readable file",
+            "records" to "" to "agent-runtime.substrate.records names no writable directory",
+            "records" to "build.gradle.kts" to "agent-runtime.substrate.records names no writable directory",
         ).forEach { (bad, named) ->
             val good = mapOf("router" to "router.invalid:443", "router-credentials" to "build.gradle.kts")
-            val values = good + ("router-ca" to "build.gradle.kts") + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
+            val others = mapOf("router-ca" to "build.gradle.kts", "records" to "$directory")
+            val values = good + others + bad + ("kubeconfig" to "/nonexistent/kubeconfig")
             val settings = values.map { (name, value) -> "--agent-runtime.substrate.$name=$value" }
 
             val refused = assertThrows(Exception::class.java) {
