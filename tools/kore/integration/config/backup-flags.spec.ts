@@ -54,7 +54,7 @@ test("the prod overlay keeps the off-host backup target of vps, with the retenti
   assert.deepEqual(prod.environment.backup, expected, "prod");
 });
 
-test("the nonprod overlay names its own backup bucket, and keeps the off-host target, retention and schedule of vps and nothing else", async () => {
+test("the nonprod overlay names its own backup bucket and keeps 3 daily copies, since nonprod backups last 3 days, and keeps the off-host target and schedule of vps", async () => {
   const vps = await loadRepository("vps");
   const vpsBackup = vps.environment.backup;
   assert.ok(vpsBackup);
@@ -66,6 +66,7 @@ test("the nonprod overlay names its own backup bucket, and keeps the off-host ta
       kind: "off-host",
       bucket: "kore-backups-nonprod",
     },
+    retention: { daily: 3 },
   });
 });
 
@@ -118,10 +119,31 @@ test("the backup target endpoint is an https origin, and a plain http one is ref
   );
 });
 
-test("the backup retention is fixed at the newest 14 daily backups", async () => {
+test("the backup retention is the newest 14 daily backups, or 3 in the nonprod overlay only", async () => {
   assert.equal(
     await rejectionOf(await vpsWithTarget({}, { daily: 7 })),
-    "backup.retention.daily must be 14",
+    "backup.retention.daily must be 14, or 3 in the nonprod overlay only; got 7 in vps; set it to 14",
+  );
+});
+
+test("3 daily backups are accepted in the nonprod overlay, where the retention is judged to be valid", async () => {
+  const nonprod = await loadRepository("nonprod");
+  const backup = nonprod.environment.backup;
+  assert.ok(backup);
+  const message = await rejectionOf({
+    ...nonprod,
+    environment: {
+      ...nonprod.environment,
+      backup: { ...backup, retention: { daily: 3 } },
+    },
+  });
+  assert.doesNotMatch(message, /retention/);
+});
+
+test("3 daily backups are refused outside the nonprod overlay, so prod and vps keep 14 copies", async () => {
+  assert.match(
+    await rejectionOf(await vpsWithTarget({}, { daily: 3 })),
+    /backup\.retention\.daily must be 14, or 3 in the nonprod overlay only; got 3 in vps; set it to 14/,
   );
 });
 

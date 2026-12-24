@@ -65,12 +65,12 @@ resource "cloudflare_r2_bucket_lock" "nonprod_backups" {
   bucket_name = cloudflare_r2_bucket.nonprod_backups.name
   rules = [
     {
-      id      = "keep-every-object-13-days"
+      id      = "keep-every-object-2-days"
       enabled = true
       prefix  = ""
       condition = {
         type            = "Age"
-        max_age_seconds = 1123200
+        max_age_seconds = 172800
       }
     }
   ]
@@ -81,7 +81,7 @@ resource "cloudflare_r2_bucket_lifecycle" "nonprod_backups" {
   bucket_name = cloudflare_r2_bucket.nonprod_backups.name
   rules = [
     {
-      id      = "expire-after-14-days"
+      id      = "expire-after-3-days"
       enabled = true
       conditions = {
         prefix = ""
@@ -89,7 +89,7 @@ resource "cloudflare_r2_bucket_lifecycle" "nonprod_backups" {
       delete_objects_transition = {
         condition = {
           type    = "Age"
-          max_age = 1209600
+          max_age = 259200
         }
       }
       abort_multipart_uploads_transition = {

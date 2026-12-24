@@ -146,7 +146,7 @@
           "pathStyle": true,
           "credentials": { "secret": "backup-write" }
         },
-      "retention": { "daily": 14 },
+      "retention": { "daily": 3 },
       "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
