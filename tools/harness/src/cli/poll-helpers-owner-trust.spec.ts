@@ -3,6 +3,7 @@ import { FlagError } from "../flag/index.js";
 import { parseHarnessConfig } from "../flow/index.js";
 import { pollSignals } from "../ledger/index.js";
 import { markerAuthorsOn } from "../marker-author/index.js";
+import { CommandError } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { pollOutcomeSignals } from "./poll-helpers.js";
 
@@ -81,7 +82,7 @@ describe("pollOutcomeSignals: the comment filter that the signals read with", ()
   it("refuses the poll, naming the fix, when the repo root cannot be found", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(true);
     const noRoot = contextWith({
-      root: () => Promise.reject(new Error("no root")),
+      root: () => Promise.reject(new CommandError("no root")),
     });
 
     expect(await pollOutcomeSignals(noRoot, fakeLedger().ledger, REPO)).toEqual(
@@ -99,7 +100,7 @@ describe("pollOutcomeSignals: a refusal before any signal is read", () => {
   it("refuses the poll when the repo root cannot be found, with the flag off too", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(false);
     const noRoot = contextWith({
-      root: () => Promise.reject(new Error("no root")),
+      root: () => Promise.reject(new CommandError("no root")),
     });
 
     expect(await pollOutcomeSignals(noRoot, fakeLedger().ledger, REPO)).toEqual(
