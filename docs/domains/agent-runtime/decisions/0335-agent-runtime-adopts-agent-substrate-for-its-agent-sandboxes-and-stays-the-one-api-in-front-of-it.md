@@ -120,7 +120,9 @@ commands and for the terminal.
   close to root on the node.
 - The router has one list of allowed SPIFFE IDs for all actors. It holds only the
   ID of agent-runtime. So agent-runtime checks the caller: only the holder of an
-  agent sandbox runs a command in it or opens its terminal.
+  agent sandbox without the mark runs a command in it or opens its terminal. For
+  the terminal of a marked agent sandbox, see
+  [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md).
 
 A trial of 2026-12-22 showed this route. The router admitted the ID of
 agent-runtime and refused another ServiceAccount and `kubectl ate proxy actor`.
@@ -137,8 +139,8 @@ The limits of this route:
 - A cluster administrator still reaches each agent sandbox.
 - No test showed the reach between actors with an egress policy.
 - The trial had one fixed local caller. The route for commands has a test that
-  refuses a caller who is not the holder. The route for the terminal is not in
-  agent-runtime yet. It must have such a test before a person uses it.
+  refuses a caller who is not the holder. The route for the terminal is in
+  agent-runtime, and a test refuses a caller who is not the holder.
 
 ## The flag for the adapter
 
@@ -150,6 +152,13 @@ sandboxes behind in the other adapter.
 A switch at a start of the service does the same. The new adapter does not list,
 stop or expire the agent sandboxes of the other one. So switch the flag only when
 no agent sandbox runs in the adapter that the switch leaves.
+
+The service starts agent sandboxes only on Substrate. With the flag off, the
+service starts no agent sandbox for a caller or for the warm pool, and the expiry
+sweep does not run. The service does not start when the flag
+`agent-runtime.sandbox-api` reads on at start for the subject `cluster`. The
+reason is that the pod adapter is not the isolation that this record selects, and
+no environment has run it.
 
 ## The store of the records
 
@@ -181,7 +190,9 @@ No agent client runs a command in a marked agent sandbox or opens its terminal.
 The sessions on one host share one agent client. So without this rule, each
 session can read the sign-in. The rule refines
 [The route for commands and the terminal](#the-route-for-commands-and-the-terminal):
-the holder of a marked agent sandbox gets a refusal too.
+the holder of a marked agent sandbox gets a refusal too. The record
+[One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md)
+gives the one right to that terminal.
 
 A marked agent sandbox needs the adapter for Substrate, because only that
 adapter keeps records through a restart. So without it the service refuses the
@@ -239,10 +250,11 @@ The rules are in
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
 
-Until a person can open the terminal of a marked agent sandbox through the
-service, nothing in it counts as work. So it ends 24 hours after its start. This
-refines the first end rule of that record, which counts a command and a model
-call of its lane as work.
+The service does not see a model call yet. So it counts a command and an opening of
+a terminal as work. An opening counts from its start, also when the terminal then
+does not open. Typing in a terminal does not count. No agent client runs a command
+in a marked agent sandbox, so there only an opening of its terminal is work.
+This refines the first end rule of that record, which also counts a model call.
 
 A worker identity ends at most 24 hours after the service asks for it. The record
 [A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)
