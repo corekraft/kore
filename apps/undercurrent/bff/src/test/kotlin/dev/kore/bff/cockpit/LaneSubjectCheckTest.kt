@@ -13,7 +13,9 @@ private val mapper = ObjectMapper()
 
 private const val REDACTION_FIX =
     "Remove the path, the token, the email, the owner name, the tailnet address " +
-        "or a run of 32 or more letters, digits, +, _ or = with no break."
+        "or a run of 32 or more letters, digits, +, _ or = with no break. " +
+        "Reword a word that starts with / or a web address outside " +
+        "https://github.com/corekraft/."
 private const val HIDDEN_FIX =
     "Remove each field that the layout does not name. A name that holds a path, a token, " +
         "an email or an owner name is not shown: check each field of this object."
