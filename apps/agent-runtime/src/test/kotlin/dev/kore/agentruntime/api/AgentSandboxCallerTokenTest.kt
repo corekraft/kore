@@ -1,0 +1,205 @@
+package dev.kore.agentruntime.api
+
+import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.RSASSASigner
+import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.RSAKey
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
+import com.nimbusds.jwt.JWTClaimsSet
+import com.nimbusds.jwt.SignedJWT
+import com.sun.net.httpserver.HttpServer
+import dev.kore.agentruntime.config.AgentRuntimeConfiguration
+import dev.kore.agentruntime.flags.CALLER_TOKENS
+import dev.kore.agentruntime.flags.FlagSource
+import java.net.InetSocketAddress
+import java.time.Instant
+import java.util.Date
+import java.util.UUID
+import org.hamcrest.Matchers.containsString
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+private const val ISSUER = "https://keycloak.invalid/realms/platform"
+private const val SANDBOXES = "/api/v1/agent-sandboxes"
+private const val NO_TOKEN = "The call has no token. Send the header Authorization: Bearer <token>, " +
+    "with a token of the realm platform for the audience agent-runtime."
+private const val NOT_VALID = "The token is not valid for agent-runtime: its signature, issuer, audience " +
+    "or expiry fails. Ask the realm platform for a new token for the audience agent-runtime."
+
+private val realmKey: RSAKey = RSAKeyGenerator(2048).keyID("realm").generate()
+private val otherKey: RSAKey = RSAKeyGenerator(2048).keyID("realm").generate()
+
+private fun token(key: RSAKey = realmKey, change: JWTClaimsSet.Builder.() -> Unit = {}): String {
+    val claims = JWTClaimsSet.Builder()
+        .issuer(ISSUER)
+        .audience("agent-runtime")
+        .expirationTime(Date.from(Instant.now().plusSeconds(300)))
+        .claim("azp", "lane-writer")
+        .claim("kore_suborg", "factory")
+        .apply(change)
+        .build()
+    return SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build(), claims)
+        .apply { sign(RSASSASigner(key)) }
+        .serialize()
+}
+
+private fun withRealm(onlyFor: String? = null, keysStatus: Int = 200, check: Api.() -> Unit) {
+    val keys = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    keys.createContext("/certs") { exchange ->
+        val body = JWKSet(realmKey.toPublicJWK()).toString().toByteArray()
+        exchange.sendResponseHeaders(keysStatus, body.size.toLong())
+        exchange.responseBody.use { it.write(body) }
+    }
+    keys.start()
+    try {
+        val flags = FlagSource { flag, subject -> flag == CALLER_TOKENS && (onlyFor == null || subject == onlyFor) }
+        val url = "http://127.0.0.1:${keys.address.port}/certs"
+        withApi(callers = AgentRuntimeConfiguration().callerResolver(flags, ISSUER, url), check = check)
+    } finally {
+        keys.stop(0)
+    }
+}
+
+private fun Api.send(token: String?, request: MockHttpServletRequestBuilder): ResultActions {
+    if (token != null) request.header("Authorization", "Bearer $token")
+    return mvc.perform(request)
+}
+
+private fun list() = get(SANDBOXES).param("suborg", "factory")
+
+private fun Api.startAs(token: String, holder: String = "lane-writer", suborg: String = "factory") = send(
+    token,
+    post(SANDBOXES).contentType(MediaType.APPLICATION_JSON).content(startBody(suborg, holder))
+        .header("Idempotency-Key", UUID.randomUUID().toString()),
+)
+
+@ExtendWith(OutputCaptureExtension::class)
+class AgentSandboxCallerTokenTest {
+    @Test
+    fun `a valid token gives the caller id of azp and the suborg of kore_suborg`() = withRealm {
+        startAs(token())
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.holder").value("lane-writer"))
+            .andExpect(jsonPath("$.suborg").value("factory"))
+        startAs(token(), suborg = "elsewhere").refuses(
+            400,
+            "FIELD_INVALID",
+            "The caller is in the suborg factory, not elsewhere. Send factory as suborg.",
+        )
+    }
+
+    @Test
+    fun `the session claim goes to the audit and is no part of the caller id`(output: CapturedOutput) = withRealm {
+        val first = token { claim("kore_session", "writer-first") }
+        startAs(first).andExpect(status().isCreated)
+
+        send(token { claim("kore_session", "writer-second") }, get("$SANDBOXES/sbx-1")).andExpect(status().isOk)
+
+        assertTrue("writer-first" in output.all && "writer-second" in output.all)
+        assertFalse(first in output.all)
+    }
+
+    @ParameterizedTest(name = "refuses a call with {0}")
+    @ValueSource(
+        strings = [
+            "no token", "a wrong issuer", "a wrong audience", "an expired token", "no expiry",
+            "a wrong signature", "no azp", "no kore_suborg",
+        ],
+    )
+    fun refusedCalls(case: String, output: CapturedOutput) = withRealm {
+        val sent = when (case) {
+            "no token" -> null
+            "a wrong issuer" -> token { issuer("https://keycloak.invalid/realms/other") }
+            "a wrong audience" -> token { audience("flagger") }
+            "an expired token" -> token { expirationTime(Date.from(Instant.now().minusSeconds(120))) }
+            "no expiry" -> token { expirationTime(null) }
+            "a wrong signature" -> token(otherKey)
+            "no azp" -> token { claim("azp", null) }
+            else -> token { claim("kore_suborg", null) }
+        }
+        val message = when (case) {
+            "no token" -> NO_TOKEN
+            "no azp", "no kore_suborg" -> "The token has no claim ${case.removePrefix("no ")}. " +
+                "Ask identity-lead to add the claim to the client of this caller in the realm platform."
+            else -> NOT_VALID
+        }
+
+        val answer = send(sent, list()).refuses(401, "CALLER_UNKNOWN", message)
+
+        if (sent != null) {
+            assertFalse(sent in answer.andReturn().response.contentAsString)
+            assertFalse(sent in output.all)
+        }
+    }
+
+    @ParameterizedTest(name = "a second role of the suborg gets a refusal to {0} a sandbox of the first")
+    @ValueSource(strings = ["read", "stop", "suspend", "resume", "run a command in"])
+    fun secondRole(action: String) = withRealm {
+        startAs(token()).andExpect(status().isCreated)
+        val one = "$SANDBOXES/sbx-1"
+        val request = when (action) {
+            "read" -> get(one)
+            "stop" -> delete(one)
+            "suspend" -> post("$one/suspend")
+            "resume" -> post("$one/resume")
+            else -> post("$one/commands").contentType(MediaType.APPLICATION_JSON).content("""{"command": "id"}""")
+        }
+        val judge = token { claim("azp", "judge") }
+
+        send(judge, request).andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("SANDBOX_NOT_FOUND"))
+
+        send(judge, list()).andExpect(jsonPath("$.sandboxes").isEmpty)
+        send(token(), get(one)).andExpect(status().isOk)
+    }
+
+    @Test
+    fun `the flag admits one caller and refuses each other one`() = withRealm(onlyFor = "lane-writer") {
+        send(token(), list()).andExpect(status().isOk)
+
+        send(token { claim("azp", "judge") }, list())
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.message", containsString("its caller check is off")))
+    }
+
+    @Test
+    fun `a key set that cannot be read refuses the call, and the call may be sent again`() =
+        withRealm(keysStatus = 503) {
+            send(token(), list()).refuses(
+                401,
+                "CALLER_UNKNOWN",
+                "The service could not read the key set of the realm, so it cannot check the token. " +
+                    "Send the call again. If it fails again, ask the owner of agent-runtime.",
+                retry = true,
+            )
+        }
+
+    @ParameterizedTest(name = "with one realm setting and no {0}, the service does not start")
+    @ValueSource(strings = ["issuer", "jwk-set-uri"])
+    fun missingSetting(setting: String) {
+        val failure = assertThrows(IllegalStateException::class.java) {
+            AgentRuntimeConfiguration().callerResolver(
+                FlagSource { _, _ -> true },
+                if (setting == "issuer") "" else ISSUER,
+                if (setting == "jwk-set-uri") "" else "https://keycloak.invalid/certs",
+            )
+        }
+
+        assertTrue("Set both agent-runtime.caller-tokens.issuer" in failure.message.orEmpty())
+    }
+}

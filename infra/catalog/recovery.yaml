@@ -223,11 +223,11 @@
         "schedule":
           {
             "kind": "on-demand",
-            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace> --context <context>, then kubectl ate create actor-template -f <manifest> --context <context>, where <context> is the kubeContext in infra/environments/local/environment.yaml (behind agent-substrate, off)"
+            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace> --context <context>, then kubectl ate create actor-template -f <manifest> --context <context>; change no worker pool, worker image or actor template while a marked agent sandbox runs; where <context> is the kubeContext in infra/environments/local/environment.yaml (behind agent-substrate, off)"
           },
         "rpoMinutes": null,
         "rtoMinutes": 60,
-        "reason": "No backup covers the claim. A golden build makes each golden snapshot again from the declared templates, and actor snapshots are off. Turning actor snapshots on, or adding the database of Agent Substrate, needs its own recovery objective first. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; the full run of 2026-12-24 measures a golden build and corrects it."
+        "reason": "No backup covers the claim. A golden build makes each golden snapshot again from the declared templates, and actor snapshots are off. Turning actor snapshots on needs its own recovery objective first. A loss of the database of Agent Substrate also rebuilds this store, as the objective agent-substrate-database says. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; the full run of 2026-12-24 measures a golden build and corrects it."
       },
       {
         "name": "vps-agent-substrate-golden-snapshots",
@@ -239,11 +239,42 @@
         "schedule":
           {
             "kind": "on-demand",
-            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace> --context <context>, then kubectl ate create actor-template -f <manifest> --context <context>, where <context> is the kubeContext in infra/environments/vps/environment.yaml (behind agent-substrate, off)"
+            "trigger": "with store.substrateWrites true, for each actor template: kubectl ate delete actor-template <name> -a <atespace> --context <context>, then kubectl ate create actor-template -f <manifest> --context <context>; change no worker pool, worker image or actor template while a marked agent sandbox runs; where <context> is the kubeContext in infra/environments/vps/environment.yaml (behind agent-substrate, off)"
           },
         "rpoMinutes": null,
         "rtoMinutes": 60,
-        "reason": "No backup covers the claim. A golden build makes each golden snapshot again from the declared templates, and actor snapshots are off. Turning actor snapshots on, or adding the database of Agent Substrate, needs its own recovery objective first. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; the full run of 2026-12-24 measures a golden build and corrects it."
+        "reason": "No backup covers the claim. A golden build makes each golden snapshot again from the declared templates, and actor snapshots are off. Turning actor snapshots on needs its own recovery objective first. A loss of the database of Agent Substrate also rebuilds this store, as the objective vps-agent-substrate-database says. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; the full run of 2026-12-24 measures a golden build and corrects it."
+      },
+      {
+        "name": "agent-substrate-database",
+        "components": ["kore-agent-substrate"],
+        "data": "The atespaces, actor templates, actors, golden tags and access policies of Agent Substrate in its PostgreSQL database",
+        "environment": "local",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "do the rebuild steps of decision 11 of the record Kore installs Agent Substrate from unchanged copies of its upstream files (docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md), with --context <context>, the kubeContext in infra/environments/local/environment.yaml (behind agent-substrate, off)"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 60,
+        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the worker pools, access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; a live spec will measure it."
+      },
+      {
+        "name": "vps-agent-substrate-database",
+        "components": ["kore-agent-substrate"],
+        "data": "The atespaces, actor templates, actors, golden tags and access policies of Agent Substrate in its PostgreSQL database",
+        "environment": "vps",
+        "status": "planned",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "do the rebuild steps of decision 11 of the record Kore installs Agent Substrate from unchanged copies of its upstream files (docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md), with --context <context>, the kubeContext in infra/environments/vps/environment.yaml (behind agent-substrate, off)"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 60,
+        "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put the worker pools, access policies, atespaces and actor templates back, and each golden build runs again. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; a live spec will measure it."
       }
     ]
 }

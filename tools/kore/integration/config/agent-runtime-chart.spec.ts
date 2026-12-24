@@ -10,7 +10,12 @@ const serviceNamespace = "agent-runtime";
 
 interface Manifest {
   kind: string;
-  metadata: { name: string; namespace?: string };
+  metadata: {
+    name: string;
+    namespace?: string;
+    labels?: Record<string, string>;
+    annotations?: Record<string, string>;
+  };
   automountServiceAccountToken?: boolean;
   rules?: Rule[];
   roleRef?: { kind: string; name: string };
@@ -19,6 +24,8 @@ interface Manifest {
     replicas?: number;
     strategy?: { type: string; rollingUpdate?: unknown };
     template?: { spec: PodSpec };
+    accessModes?: string[];
+    storageClassName?: string;
   };
 }
 
@@ -32,7 +39,12 @@ interface Rule {
 interface PodSpec {
   serviceAccountName: string;
   automountServiceAccountToken: boolean;
-  containers: { env: { name: string; value?: string }[] }[];
+  securityContext?: { fsGroup?: number };
+  containers: {
+    env: { name: string; value?: string }[];
+    volumeMounts: { name: string; mountPath: string }[];
+  }[];
+  volumes: { name: string; persistentVolumeClaim?: { claimName: string } }[];
 }
 
 async function render(): Promise<Manifest[]> {
@@ -59,51 +71,22 @@ function only(manifests: Manifest[], kind: string): Manifest {
   return found[0]!;
 }
 
-test("the chart renders a Namespace named agent-sandboxes", async () => {
-  expect(only(await render(), "Namespace").metadata.name).toBe(
-    "agent-sandboxes",
-  );
-});
-
-test("the Role grants create, get, list, patch and delete on pods in the namespace agent-sandboxes and nothing else", async () => {
-  const manifests = await render();
-  const role = only(manifests, "Role");
-  expect(role.metadata.namespace).toBe("agent-sandboxes");
-  expect(role.rules).toEqual([
-    {
-      apiGroups: [""],
-      resources: ["pods"],
-      verbs: ["create", "get", "list", "patch", "delete"],
-    },
-  ]);
-  const binding = only(manifests, "RoleBinding");
-  expect(binding.metadata.namespace).toBe("agent-sandboxes");
-  expect(binding.roleRef).toMatchObject({
-    kind: "Role",
-    name: role.metadata.name,
-  });
-  expect(binding.subjects).toEqual([
-    {
-      kind: "ServiceAccount",
-      name: only(manifests, "ServiceAccount").metadata.name,
-      namespace: serviceNamespace,
-    },
-  ]);
-  expect(ofKind(manifests, "ClusterRole")).toEqual([]);
-  expect(ofKind(manifests, "ClusterRoleBinding")).toEqual([]);
-});
-
-test("no rule uses a wildcard and no rule names a Secret", async () => {
+test("the chart grants no right on pods or Secrets", async () => {
   const rules = (await render()).flatMap((manifest) => manifest.rules ?? []);
-  expect(rules).not.toEqual([]);
-  const words = rules.flatMap((rule) => [
-    ...rule.apiGroups,
-    ...rule.resources,
-    ...rule.verbs,
-    ...(rule.resourceNames ?? []),
-  ]);
-  expect(words.filter((word) => word.includes("*"))).toEqual([]);
-  expect(words.filter((word) => /secret/i.test(word))).toEqual([]);
+  const resources = rules.flatMap((rule) => rule.resources);
+  expect(resources.filter((name) => /pods|secrets|\*/i.test(name))).toEqual([]);
+});
+
+test("the chart renders no Namespace and binds no role", async () => {
+  const manifests = await render();
+  const kinds = [
+    "Namespace",
+    "Role",
+    "RoleBinding",
+    "ClusterRole",
+    "ClusterRoleBinding",
+  ];
+  expect(kinds.flatMap((kind) => ofKind(manifests, kind))).toEqual([]);
 });
 
 test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false", async () => {
@@ -118,6 +101,37 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
 test("an update stops the old pod before the new pod starts", async () => {
   const deployment = only(await render(), "Deployment");
   expect(deployment.spec?.strategy).toEqual({ type: "Recreate" });
+});
+
+test("the records of the agent sandboxes are on a retained volume that the service can write", async () => {
+  const manifests = await render();
+  const claim = only(manifests, "PersistentVolumeClaim");
+  expect(claim.metadata.labels).toMatchObject({
+    "platform.kore.dev/retention": "Retain",
+  });
+  expect(claim.spec).toMatchObject({
+    accessModes: ["ReadWriteOnce"],
+    storageClassName: "kore-retained",
+  });
+  const pod = only(manifests, "Deployment").spec!.template!.spec;
+  const volume = pod.volumes.find(
+    (entry) => entry.persistentVolumeClaim?.claimName === claim.metadata.name,
+  );
+  const mount = pod.containers[0]!.volumeMounts.find(
+    (entry) => entry.name === volume?.name,
+  );
+  expect(pod.containers[0]!.env).toContainEqual({
+    name: "AGENTRUNTIME_SUBSTRATE_RECORDS",
+    value: mount?.mountPath,
+  });
+  expect(pod.securityContext?.fsGroup).toBe(1000);
+});
+
+test("a removal of the release keeps the claim of the records", async () => {
+  const claim = only(await render(), "PersistentVolumeClaim");
+  expect(claim.metadata.annotations).toEqual({
+    "helm.sh/resource-policy": "keep",
+  });
 });
 
 test("the ServiceAccount token is mounted into the service pod only", async () => {
