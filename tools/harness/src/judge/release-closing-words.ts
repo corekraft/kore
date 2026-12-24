@@ -1,7 +1,3 @@
-import { execFile } from "node:child_process";
-import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
-
 export interface ReleasePullRequest {
   number: number;
   title: string;
@@ -103,45 +99,4 @@ export function githubReleasePullRequests(
       return (JSON.parse(stored) as { body: string }).body;
     },
   };
-}
-
-const execFileAsync = promisify(execFile);
-
-async function runGh(args: string[]): Promise<string> {
-  try {
-    const { stdout } = await execFileAsync("gh", args, {
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    return String(stdout);
-  } catch (error) {
-    const failure = error as { stderr?: string; message: string };
-    throw new Error(
-      `gh ${args[0]} failed: ${failure.stderr?.trim() || failure.message}`,
-    );
-  }
-}
-
-async function main(): Promise<void> {
-  const repository = process.env.GITHUB_REPOSITORY;
-  if (!repository) {
-    throw new ReleaseClosingWordsError(
-      "GITHUB_REPOSITORY is not set. GitHub Actions sets it to owner/repo; run this step there.",
-    );
-  }
-  const edited = await removeClosingWords(
-    githubReleasePullRequests(repository, runGh),
-  );
-  console.log(
-    `Removed the closing words from ${edited.length} release pull request(s).`,
-  );
-}
-
-if (
-  process.argv[1] !== undefined &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
-  });
 }

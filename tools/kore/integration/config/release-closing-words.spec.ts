@@ -47,7 +47,7 @@ test("mise installs node before the task runs, and the task runs the closing-wor
   const mise = await readRepoFile(".mise.toml");
   assert.ok(
     mise.includes(
-      'run = "node tools/harness/src/judge/release-closing-words.ts"',
+      'run = "node tools/harness/src/judge/release-closing-words-main.ts"',
     ),
   );
 });
