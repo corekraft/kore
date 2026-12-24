@@ -88,12 +88,12 @@ export async function pollOutcomeSignals(
     return { ok: false as const, message: owner.error, field: "config" };
   }
   const { runner, clock, fs } = context.deps;
-  const root = await context.deps.root().catch(() => undefined);
-  if (root === undefined) {
+  const root = await context.deps.root().catch((error: unknown) => error);
+  if (typeof root !== "string") {
+    const reason = root instanceof Error ? root.message : String(root);
     return {
       ok: false as const,
-      message:
-        "Cannot find the repo root, so the marker-known-authors flag cannot be read. Run the harness from inside the repository, or set CLAUDE_PROJECT_DIR to its root, then rerun.",
+      message: `The repo root cannot be found (${reason}), so the marker-known-authors flag cannot be read. Run the harness from inside the repository, or set CLAUDE_PROJECT_DIR to its root, then rerun.`,
       field: "config",
     };
   }
