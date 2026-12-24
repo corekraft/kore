@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
@@ -70,11 +71,8 @@ class AgentSandboxController(
     }
 
     @GetMapping("/{id}")
-    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView {
-        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
-        val caller = callers.resolve(request)
-        return service.get(id) { Visibility.require(caller, it) }
-    }
+    fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView =
+        visible(id, callers.resolve(request))
 
     @DeleteMapping("/{id}")
     fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
@@ -102,7 +100,12 @@ class AgentSandboxController(
         @RequestBody body: CommandRequest,
         request: HttpServletRequest,
     ): CommandResult {
-        if (get(id, request).holder != callers.resolve(request).id) throw NotTheHolder(id)
+        val caller = callers.resolve(request)
+        val sandbox = visible(id, caller)
+        if (sandbox.holder != caller.id) {
+            service.requireUnmarked(sandbox)
+            throw NotTheHolder(id)
+        }
         if (body.command.isBlank()) {
             throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
         }
@@ -161,6 +164,11 @@ class AgentSandboxController(
         ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
+    }
+
+    private fun visible(id: String, caller: Caller): SandboxView {
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
+        return service.get(id) { Visibility.require(caller, it) }
     }
 
     private fun requireLabelValue(field: String, value: String) {
