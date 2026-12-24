@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heavyRunTail, joinWords } from "../heavy/index.js";
-import { heavySegments } from "./guard-heavy-form.js";
-import { shellOutsideBodies } from "./guard-heredoc.js";
-import { checkDelivery, segmentFolders } from "./guard-role-delivery.js";
-import { withoutDataHeredocs } from "./guard-role-heredoc.js";
+import { heavyScanSegments } from "./guard-heavy-form.js";
+import { checkDelivery } from "./guard-role-delivery.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { READ_ONLY_ROLES } from "./guard-roles.js";
 import { checkRole } from "./guard-role.js";
@@ -12,16 +10,9 @@ import { weigh } from "./guard-verdict.js";
 vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
   checkDelivery: vi.fn(),
-  segmentFolders: vi.fn(),
 }));
 vi.mock("./guard-heavy-form.js", () => ({
-  heavySegments: vi.fn(),
-}));
-vi.mock("./guard-heredoc.js", () => ({
-  shellOutsideBodies: vi.fn(),
-}));
-vi.mock("./guard-role-heredoc.js", () => ({
-  withoutDataHeredocs: vi.fn(),
+  heavyScanSegments: vi.fn(),
 }));
 vi.mock("../heavy/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../heavy/index.js")>()),
@@ -50,33 +41,21 @@ const call = (
 ) => checkRole(role, tool, input, ROOT, { cwd: cwd ?? ROOT });
 
 function segmentsOf(command: string) {
-  return command.split(" && ").map((segment) => {
+  const parts = command.split(" && ");
+  return parts.map((segment, at) => {
     const words = segment.split(" ");
-    return { words, open: words.map(() => false) };
-  });
-}
-
-function foldersAfterCd(
-  segments: readonly (readonly string[])[],
-  _root: string,
-  cwd: string,
-): string[] {
-  let dir = cwd;
-  return segments.map((segment) => {
-    if (segment[0] === "cd" && segment[1] !== undefined) {
-      dir = `${dir}/${segment[1]}`;
-    }
-    return dir;
+    return {
+      words,
+      open: words.map(() => false),
+      andFollows: at < parts.length - 1,
+    };
   });
 }
 
 beforeEach(() => {
   vi.mocked(checkProtected).mockReturnValue(null);
   vi.mocked(checkDelivery).mockReturnValue(null);
-  vi.mocked(shellOutsideBodies).mockImplementation((command) => command);
-  vi.mocked(withoutDataHeredocs).mockImplementation((command) => command);
-  vi.mocked(heavySegments).mockImplementation(segmentsOf);
-  vi.mocked(segmentFolders).mockImplementation(foldersAfterCd);
+  vi.mocked(heavyScanSegments).mockImplementation(segmentsOf);
   vi.mocked(joinWords).mockImplementation((words) => words.join(" "));
   vi.mocked(weigh).mockClear();
   vi.mocked(weigh).mockReturnValue({ action: "allow" });
@@ -305,6 +284,20 @@ describe("checkRole: a heavy run's command is judged per heavy run", () => {
       "Bash",
       { command: "cp ../x y" },
       { root: ROOT, cwd: `${ROOT}/tools/harness` },
+    );
+  });
+
+  it("judges a heavy run after a && cd only in the folder that cd leaves", () => {
+    call("writer", "Bash", {
+      command: "cd tools/harness && harness harness heavy-run -- cp ../x y",
+    });
+
+    expect(checkDelivery).not.toHaveBeenCalledWith(
+      "writer",
+      false,
+      "Bash",
+      { command: "cp ../x y" },
+      { root: ROOT, cwd: ROOT },
     );
   });
 

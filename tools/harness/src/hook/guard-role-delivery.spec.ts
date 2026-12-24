@@ -12,8 +12,8 @@ import { harnessAllowed, writes } from "./guard-role-writes.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import {
   checkDeliveryBash,
+  reachableFolders,
   runsInline,
-  segmentFolders,
 } from "./guard-role-delivery.js";
 import { isAbsolute, relative, resolve } from "node:path";
 import { block } from "./guard-verdict.js";
@@ -233,22 +233,55 @@ describe("checkDeliveryBash: a writer's shell and the worktree", () => {
   });
 });
 
-describe("segmentFolders: each segment gets the folder that the segments before it leave", () => {
-  it("moves with each cd, ignores cd -, and starts from the root for a relative cwd", () => {
+const cdTo = (
+  dir: string,
+  flags: { andFollows?: boolean; scoped?: boolean } = {},
+) => ({ words: ["cd", dir], open: [false, false], ...flags });
+const cmd = (...parts: string[]) => ({
+  words: parts,
+  open: parts.map(() => false),
+});
+
+describe("reachableFolders: the folders each segment of a command can run in", () => {
+  it("runs a command that && joins to a cd only in the folder the cd leaves", () => {
     expect(
-      segmentFolders(
-        [["cd", "tools"], ["ls"], ["cd", "-"], ["ls"], ["cd", "sub"], ["ls"]],
-        ROOT,
-        ROOT,
-      ),
-    ).toEqual([
-      ROOT,
-      `${ROOT}/tools`,
-      `${ROOT}/tools`,
-      `${ROOT}/tools`,
-      `${ROOT}/tools`,
-      `${ROOT}/tools/sub`,
+      reachableFolders(ROOT, [cdTo("tools", { andFollows: true }), cmd("ls")]),
+    ).toEqual([[`${ROOT}/tools`], [`${ROOT}/tools`]]);
+  });
+
+  it("keeps the start folder for a command that ; or | follows a cd, since the cd may not run", () => {
+    expect(reachableFolders(ROOT, [cdTo("tools"), cmd("ls")])).toEqual([
+      [ROOT, `${ROOT}/tools`],
+      [ROOT, `${ROOT}/tools`],
     ]);
-    expect(segmentFolders([["ls"]], ROOT, "tools")).toEqual([ROOT]);
+  });
+
+  it("chains each && cd, so a command after two of them runs in the innermost folder", () => {
+    expect(
+      reachableFolders(ROOT, [
+        cdTo("a", { andFollows: true }),
+        cdTo("b", { andFollows: true }),
+        cmd("ls"),
+      ]),
+    ).toEqual([[`${ROOT}/a`], [`${ROOT}/a/b`], [`${ROOT}/a/b`]]);
+  });
+
+  it("moves no folder of the command for a cd inside a script, subshell or substitution", () => {
+    expect(
+      reachableFolders(ROOT, [cdTo("tools", { scoped: true }), cmd("ls")]),
+    ).toEqual([[ROOT, `${ROOT}/tools`], [ROOT]]);
+  });
+
+  it("ignores cd -, which names no folder the command can judge", () => {
+    expect(reachableFolders(ROOT, [cdTo("-"), cmd("ls")])).toEqual([
+      [ROOT],
+      [ROOT],
+    ]);
+  });
+
+  it("gives up with no list when the folders grow past the limit", () => {
+    const many = ["a", "b", "c", "d", "e", "f"].map((dir) => cdTo(dir));
+
+    expect(reachableFolders(ROOT, many)).toBeUndefined();
   });
 });

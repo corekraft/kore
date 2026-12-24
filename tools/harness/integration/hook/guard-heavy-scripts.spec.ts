@@ -35,6 +35,52 @@ describe("the guard judges a heavy run that a shell script or a substitution hol
   });
 });
 
+describe("the guard judges a heavy run in every folder a cd of the command can reach", () => {
+  const outside = "harness harness heavy-run -- rm -f ../x";
+
+  it("refuses a heavy run after a cd inside bash -c, which leaves no folder change behind", async () => {
+    const verdict = await bash(`bash -c 'cd tools/harness'; ${outside}`);
+
+    expect(verdict.action).toBe("block");
+  });
+
+  it("refuses a heavy run after a cd that ; joins, since that cd may not run", async () => {
+    const verdict = await bash(`cd tools/harness; ${outside}`);
+
+    expect(verdict.action).toBe("block");
+  });
+
+  it("refuses a heavy run in a command substitution, where a later cd does not apply", async () => {
+    const verdict = await bash(`echo $(${outside}); cd tools/harness`);
+
+    expect(verdict.action).toBe("block");
+  });
+
+  it("refuses a heavy run after a cd inside a subshell", async () => {
+    const verdict = await bash(`( cd tools/harness ) && ${outside}`);
+
+    expect(verdict.action).toBe("block");
+  });
+
+  it("refuses a heavy run after a cd in a pipeline part", async () => {
+    const verdict = await bash(`cd tools/harness | ${outside}`);
+
+    expect(verdict.action).toBe("block");
+  });
+
+  it("refuses a heavy run after a cd in a background part", async () => {
+    const verdict = await bash(`cd tools/harness & ${outside}`);
+
+    expect(verdict.action).toBe("block");
+  });
+
+  it("refuses a heavy run written inside a subshell", async () => {
+    const verdict = await bash(`(${outside})`);
+
+    expect(verdict.action).toBe("block");
+  });
+});
+
 describe("the guard reads a session report body as text, not as a heavy run", () => {
   it("allows a session report whose body quotes a heavy run that would be refused", async () => {
     const verdict = await bash(

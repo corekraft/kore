@@ -3,7 +3,7 @@ import { writes, WRITE_TOOLS } from "./guard-role-writes.js";
 import { reportShell, unquotedReport } from "./guard-role-allow.js";
 import { judgingSegment, mergingSegment } from "./guard-role-merging.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
-import { commandOf, splitSegments } from "./guard-shell.js";
+import { commandOf, type OpenSegment, splitSegments } from "./guard-shell.js";
 import {
   endsWithUrl,
   isScriptWord,
@@ -122,20 +122,46 @@ function escapes(
     .find((path) => outside(root, path, dir));
 }
 
-export function segmentFolders(
-  segments: readonly (readonly string[])[],
-  root: string,
-  cwd: string,
-): string[] {
-  let dir = isAbsolute(cwd) ? cwd : root;
-  return segments.map((segment) => {
-    const folder = dir;
-    const { name, args } = commandOf(segment);
-    if (name === "cd" && args[0] !== undefined && args[0] !== "-") {
-      dir = resolve(dir, args[0]);
+const FOLDER_LIMIT = 32;
+
+function changedFolder(segment: OpenSegment): string | undefined {
+  const { name, args } = commandOf(segment.words);
+  const target = args[0];
+  return name === "cd" && target !== undefined && target !== "-"
+    ? target
+    : undefined;
+}
+
+export function reachableFolders(
+  start: string,
+  segments: readonly OpenSegment[],
+): string[][] | undefined {
+  let here = new Set([start]);
+  const everywhere = new Set([start]);
+  const outer: (string[] | undefined)[] = [];
+  for (const segment of segments) {
+    const target = changedFolder(segment);
+    if (target !== undefined && segment.scoped === true) {
+      const known = [...everywhere];
+      for (const dir of known) {
+        everywhere.add(resolve(dir, target));
+      }
+    } else if (target !== undefined) {
+      const moved = [...here].map((dir) => resolve(dir, target));
+      here =
+        segment.andFollows === true
+          ? new Set(moved)
+          : new Set([...here, ...moved]);
+      for (const dir of moved) {
+        everywhere.add(dir);
+      }
     }
-    return folder;
-  });
+    if (everywhere.size > FOLDER_LIMIT) {
+      return undefined;
+    }
+    outer.push(segment.scoped === true ? undefined : [...here]);
+  }
+  return outer.map((folders) => folders ?? [...everywhere]);
 }
 
 function leavesWorktree(

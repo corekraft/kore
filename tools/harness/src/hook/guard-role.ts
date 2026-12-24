@@ -1,8 +1,7 @@
-import { shellOutsideBodies } from "./guard-heredoc.js";
-import { checkDelivery, segmentFolders } from "./guard-role-delivery.js";
-import { withoutDataHeredocs } from "./guard-role-heredoc.js";
+import { isAbsolute } from "node:path";
+import { checkDelivery, reachableFolders } from "./guard-role-delivery.js";
 import { heavyRunTail, joinWords } from "../heavy/index.js";
-import { heavySegments } from "./guard-heavy-form.js";
+import { heavyScanSegments } from "./guard-heavy-form.js";
 import {
   AUDIT_ROLES,
   DELIVERY_ROLES,
@@ -10,9 +9,13 @@ import {
   REPORTING_ROLES,
 } from "./guard-roles.js";
 import { checkProtected } from "./guard-role-protected.js";
-import { type Finding, weigh } from "./guard-verdict.js";
+import { block, type Finding, weigh } from "./guard-verdict.js";
 
 const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
+
+const TOO_MANY_FOLDERS =
+  "This command has too many cd commands for the guard to tell which folder a heavy run starts in. " +
+  "Instead, run the heavy run in its own command, after one cd to the folder it needs.";
 
 type Place = { root: string; cwd: string };
 
@@ -105,33 +108,29 @@ function heavyFinding(
   if (tool !== "Bash" || typeof input["command"] !== "string") {
     return null;
   }
-  const segments = heavySegments(
-    withoutDataHeredocs(shellOutsideBodies(input["command"])),
-  );
-  const folders = segmentFolders(
-    segments.map((segment) => segment.words),
-    place.root,
-    place.cwd,
-  );
-  const found: Finding[] = [];
-  segments.forEach(({ words: segment }, at) => {
-    const tail = heavyRunTail(segment);
-    if (tail !== undefined) {
-      const inner = { command: joinWords(tail) };
-      found.push(
-        roleFinding(
-          role,
-          "Bash",
-          inner,
-          { root: place.root, cwd: folders[at] ?? place.root },
-          false,
-        ),
-      );
-    }
-  });
-  if (found.length === 0) {
+  const segments = heavyScanSegments(input["command"]);
+  const tails = segments.map((segment) => heavyRunTail(segment.words));
+  if (tails.every((tail) => tail === undefined)) {
     return null;
   }
+  const start = isAbsolute(place.cwd) ? place.cwd : place.root;
+  const folders = reachableFolders(start, segments);
+  if (folders === undefined) {
+    return block("heavy-run", TOO_MANY_FOLDERS);
+  }
+  const found = tails.flatMap((tail, at) =>
+    tail === undefined
+      ? []
+      : (folders[at] ?? []).map((cwd) =>
+          roleFinding(
+            role,
+            "Bash",
+            { command: joinWords(tail) },
+            { root: place.root, cwd },
+            false,
+          ),
+        ),
+  );
   const verdict = weigh(found);
   return verdict.action === "allow" ? null : verdict;
 }

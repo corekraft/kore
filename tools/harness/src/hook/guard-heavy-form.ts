@@ -33,18 +33,46 @@ function asksForHelp(segment: readonly string[], at: number): boolean {
   );
 }
 
-export function heavySegments(command: string): OpenSegment[] {
-  return [command, ...substituted(command)].flatMap((text) =>
-    splitOpenSegments(text).flatMap((segment) => [
-      segment,
-      ...scriptSegments(segment.words),
-    ]),
-  );
+function unwrapSubshell(segment: OpenSegment): OpenSegment {
+  const { words, open } = segment;
+  const last = words.length - 1;
+  const kept = words.flatMap((word, at) => {
+    const leading = at === 0 ? word.replace(/^\(+/, "") : word;
+    const text = at === last ? leading.replace(/\)+$/, "") : leading;
+    return text === "" ? [] : [{ text, open: open[at] ?? false }];
+  });
+  const wrapped =
+    words[0]?.startsWith("(") === true || words[last]?.endsWith(")") === true;
+  return {
+    ...segment,
+    words: kept.map((item) => item.text),
+    open: kept.map((item) => item.open),
+    ...(wrapped ? { scoped: true } : {}),
+  };
+}
+
+function textSegments(text: string, scoped: boolean): OpenSegment[] {
+  return splitOpenSegments(text).flatMap((segment) => {
+    const plain = unwrapSubshell(segment);
+    const here = scoped ? { ...plain, scoped } : plain;
+    return [here, ...scriptSegments(here.words)];
+  });
+}
+
+function heavySegments(command: string, scoped = false): OpenSegment[] {
+  return [
+    ...textSegments(command, scoped),
+    ...substituted(command).flatMap((text) => textSegments(text, true)),
+  ];
+}
+
+export function heavyScanSegments(command: string): OpenSegment[] {
+  return heavySegments(withoutDataHeredocs(shellOutsideBodies(command)));
 }
 
 function scriptSegments(words: readonly string[]): OpenSegment[] {
   const script = scriptOf(words);
-  return script === undefined ? [] : heavySegments(script);
+  return script === undefined ? [] : heavySegments(script, true);
 }
 
 export async function heavyRunFindings(
@@ -53,9 +81,7 @@ export async function heavyRunFindings(
   judge: (command: string, ctx: GuardContext) => Promise<Verdict>,
 ): Promise<Finding[]> {
   const found: Finding[] = [];
-  for (const { words, open } of heavySegments(
-    withoutDataHeredocs(shellOutsideBodies(command)),
-  )) {
+  for (const { words, open } of heavyScanSegments(command)) {
     found.push(...(await segmentFindings(words, open, ctx, judge)));
   }
   return found;

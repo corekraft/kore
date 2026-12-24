@@ -7,6 +7,7 @@ import {
   wrapperRefusal,
 } from "../heavy/index.js";
 import { shellOutsideBodies } from "./guard-heredoc.js";
+import { substituted } from "./guard-role-merge.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import { scriptOf, splitOpenSegments } from "./guard-shell.js";
 import { heavyRunFindings } from "./guard-heavy-form.js";
@@ -21,6 +22,9 @@ vi.mock("../heavy/index.js", () => ({
 }));
 vi.mock("./guard-heredoc.js", () => ({
   shellOutsideBodies: vi.fn(),
+}));
+vi.mock("./guard-role-merge.js", () => ({
+  substituted: vi.fn(),
 }));
 vi.mock("./guard-role-heredoc.js", () => ({
   withoutDataHeredocs: vi.fn(),
@@ -69,6 +73,7 @@ function setUp(): Mock<Judge> {
   vi.clearAllMocks();
   vi.mocked(shellOutsideBodies).mockImplementation((command) => command);
   vi.mocked(scriptOf).mockReturnValue(undefined);
+  vi.mocked(substituted).mockReturnValue([]);
   vi.mocked(withoutDataHeredocs).mockImplementation((command) => command);
   vi.mocked(launchAt).mockImplementation(launchOf);
   vi.mocked(splitOpenSegments).mockImplementation((command) =>
@@ -145,6 +150,37 @@ describe("heavyRunFindings: a heavy run's form and its help", () => {
   it("allows a line that names no heavy run", async () => {
     expect(await heavyRunFindings("ls -la", ctx, judge)).toEqual([]);
     expect(judge).not.toHaveBeenCalled();
+  });
+});
+
+describe("heavyRunFindings: a heavy run that a substitution holds", () => {
+  let judge: Mock<Judge>;
+
+  beforeEach(() => {
+    judge = setUp();
+  });
+
+  it("judges the segments of a substitution that the substitution finder returns", async () => {
+    vi.mocked(substituted).mockReturnValue([
+      "harness harness heavy-run -- cp a b",
+    ]);
+    vi.mocked(heavyRunTail).mockImplementation((segment) => {
+      const at = segment.indexOf("--");
+      return segment.includes("heavy-run") && at >= 0
+        ? segment.slice(at + 1)
+        : undefined;
+    });
+
+    await heavyRunFindings(
+      "echo $(harness harness heavy-run -- cp a b)",
+      ctx,
+      judge,
+    );
+
+    expect(substituted).toHaveBeenCalledWith(
+      "echo $(harness harness heavy-run -- cp a b)",
+    );
+    expect(judge).toHaveBeenCalledWith("cp a b", ctx);
   });
 });
 
