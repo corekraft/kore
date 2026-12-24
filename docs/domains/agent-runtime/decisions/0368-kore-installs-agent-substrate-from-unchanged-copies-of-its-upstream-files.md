@@ -525,6 +525,12 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     refuses each private, loopback and link-local address that a name resolves
     to. No identity holds the role that mints actor tokens and certificates.
 
+    No environment sets `egress.hosts`. While the flag `agent-runtime.substrate`
+    of the environment is on, `platform up` reads the hosts from
+    `sandbox-egress-hosts.txt` of agent-runtime. Otherwise the list is empty. A
+    change of the flag or of the file reaches the gateway at the next
+    `platform up`.
+
     Reason: a sandbox reaches only the hosts of a list in git, and no part of
     Kore reads its traffic. The gateway never opens the traffic of the sign-in
     and of the model, as this record says:
