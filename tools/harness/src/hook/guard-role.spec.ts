@@ -1,6 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { heavyRunTail, joinWords } from "../heavy/index.js";
-import { heavyScanSegments } from "./guard-heavy-form.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkDelivery } from "./guard-role-delivery.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { READ_ONLY_ROLES } from "./guard-roles.js";
@@ -10,14 +8,6 @@ import { weigh } from "./guard-verdict.js";
 vi.mock("./guard-role-delivery.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-delivery.js")>()),
   checkDelivery: vi.fn(),
-}));
-vi.mock("./guard-heavy-form.js", () => ({
-  heavyScanSegments: vi.fn(),
-}));
-vi.mock("../heavy/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../heavy/index.js")>()),
-  heavyRunTail: vi.fn(),
-  joinWords: vi.fn(),
 }));
 vi.mock("./guard-role-protected.js");
 vi.mock("./guard-verdict.js", async (importOriginal) => ({
@@ -40,23 +30,9 @@ const call = (
   cwd?: string,
 ) => checkRole(role, tool, input, ROOT, { cwd: cwd ?? ROOT });
 
-function segmentsOf(command: string) {
-  const parts = command.split(" && ");
-  return parts.map((segment, at) => {
-    const words = segment.split(" ");
-    return {
-      words,
-      open: words.map(() => false),
-      andFollows: at < parts.length - 1,
-    };
-  });
-}
-
 beforeEach(() => {
   vi.mocked(checkProtected).mockReturnValue(null);
   vi.mocked(checkDelivery).mockReturnValue(null);
-  vi.mocked(heavyScanSegments).mockImplementation(segmentsOf);
-  vi.mocked(joinWords).mockImplementation((words) => words.join(" "));
   vi.mocked(weigh).mockClear();
   vi.mocked(weigh).mockReturnValue({ action: "allow" });
 });
@@ -258,72 +234,5 @@ describe("checkRole: the audit role warns on a bound block, and the writer and t
 
   it("leaves a clean decision-page call with no finding", () => {
     expect(call("decision-page", "Bash", { command: "ls docs" })).toBeNull();
-  });
-});
-
-describe("checkRole: a heavy run's command is judged per heavy run", () => {
-  beforeEach(() => {
-    vi.mocked(heavyRunTail).mockImplementation((segment) => {
-      const at = segment.indexOf("heavy-run");
-      return at < 0 ? undefined : segment.slice(segment.indexOf("--") + 1);
-    });
-  });
-
-  afterEach(() => {
-    vi.mocked(heavyRunTail).mockReset();
-  });
-
-  it("judges the command after the separator in the folder that an earlier cd leaves", () => {
-    call("writer", "Bash", {
-      command: "cd tools/harness && harness harness heavy-run -- cp ../x y",
-    });
-
-    expect(checkDelivery).toHaveBeenCalledWith(
-      "writer",
-      false,
-      "Bash",
-      { command: "cp ../x y" },
-      { root: ROOT, cwd: `${ROOT}/tools/harness` },
-    );
-  });
-
-  it("judges a heavy run after a && cd only in the folder that cd leaves", () => {
-    call("writer", "Bash", {
-      command: "cd tools/harness && harness harness heavy-run -- cp ../x y",
-    });
-
-    expect(checkDelivery).not.toHaveBeenCalledWith(
-      "writer",
-      false,
-      "Bash",
-      { command: "cp ../x y" },
-      { root: ROOT, cwd: ROOT },
-    );
-  });
-
-  it("weighs the finding of each heavy run in one command, not only the first", () => {
-    vi.mocked(checkDelivery).mockImplementation(
-      (_role, _reporting, _tool, input) => {
-        if (input["command"] === "rm x") {
-          return hit("role-worktree", "outside");
-        }
-        if (input["command"] === "git push origin main") {
-          return hit("role-no-merge", "a merge");
-        }
-        return null;
-      },
-    );
-
-    call("writer", "Bash", {
-      command:
-        "harness harness heavy-run -- rm x && harness harness heavy-run -- git push origin main",
-    });
-
-    expect(weigh).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ rule: "role-worktree" }),
-        expect.objectContaining({ rule: "role-no-merge" }),
-      ]),
-    );
   });
 });

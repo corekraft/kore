@@ -164,6 +164,20 @@ export function reachableFolders(
   return outer.map((folders) => folders ?? [...everywhere]);
 }
 
+export function directFolders(
+  start: string,
+  segments: readonly OpenSegment[],
+): string[] {
+  let dir = start;
+  return segments.map((segment) => {
+    const target = changedFolder(segment);
+    if (target !== undefined && segment.scoped !== true) {
+      dir = resolve(dir, target);
+    }
+    return dir;
+  });
+}
+
 function leavesWorktree(
   segments: readonly (readonly string[])[],
   root: string,

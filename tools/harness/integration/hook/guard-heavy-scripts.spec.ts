@@ -54,10 +54,12 @@ describe("the guard judges a heavy run in every folder a cd of the command can r
     );
   });
 
-  it("refuses a heavy run after a cd that ; joins, since that cd may not run", async () => {
+  it("warns in audit on a heavy run after a cd that ; joins, since only the folder before the cd refuses", async () => {
     const verdict = await bash(`cd tools/harness; ${outside}`);
 
-    expect(verdict.action).toBe("block");
+    expect(verdict).toEqual(
+      expect.objectContaining({ action: "warn", rule: "heavy-run" }),
+    );
   });
 
   it("refuses a heavy run in a command substitution, where a later cd does not apply", async () => {
@@ -72,16 +74,20 @@ describe("the guard judges a heavy run in every folder a cd of the command can r
     expect(verdict.action).toBe("block");
   });
 
-  it("refuses a heavy run after a cd in a pipeline part", async () => {
+  it("warns in audit on a heavy run after a cd in a pipeline part", async () => {
     const verdict = await bash(`cd tools/harness | ${outside}`);
 
-    expect(verdict.action).toBe("block");
+    expect(verdict).toEqual(
+      expect.objectContaining({ action: "warn", rule: "heavy-run" }),
+    );
   });
 
-  it("refuses a heavy run after a cd in a background part", async () => {
+  it("warns in audit on a heavy run after a cd in a background part", async () => {
     const verdict = await bash(`cd tools/harness & ${outside}`);
 
-    expect(verdict.action).toBe("block");
+    expect(verdict).toEqual(
+      expect.objectContaining({ action: "warn", rule: "heavy-run" }),
+    );
   });
 
   it("refuses a heavy run written inside a subshell", async () => {

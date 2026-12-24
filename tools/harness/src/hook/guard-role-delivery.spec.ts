@@ -12,6 +12,7 @@ import { harnessAllowed, writes } from "./guard-role-writes.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import {
   checkDeliveryBash,
+  directFolders,
   reachableFolders,
   runsInline,
 } from "./guard-role-delivery.js";
@@ -283,5 +284,20 @@ describe("reachableFolders: the folders each segment of a command can run in", (
     const many = ["a", "b", "c", "d", "e", "f"].map((dir) => cdTo(dir));
 
     expect(reachableFolders(ROOT, many)).toBeUndefined();
+  });
+});
+
+describe("directFolders: the one folder a direct call judges each segment in", () => {
+  it("follows each cd, as a direct call does, and keeps no folder from before it", () => {
+    expect(directFolders(ROOT, [cdTo("tools"), cmd("ls")])).toEqual([
+      `${ROOT}/tools`,
+      `${ROOT}/tools`,
+    ]);
+  });
+
+  it("moves no folder for a cd inside a script, subshell or substitution", () => {
+    expect(
+      directFolders(ROOT, [cdTo("tools", { scoped: true }), cmd("ls")]),
+    ).toEqual([ROOT, ROOT]);
   });
 });
