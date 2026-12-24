@@ -6,12 +6,39 @@ import {
 } from "../marker-author/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import { JudgeError } from "./errors.js";
+import { parsePrComments } from "./pr-comments.js";
 import { trustedPrComments, trustOf } from "./trusted-comments.js";
 
 vi.mock("../marker-author/index.js");
 
 const TRUST = { owner: "junners" };
 const FS = {} as FileSystem;
+const USER_ROW = {
+  body: "looks good",
+  created_at: "2026-11-14T12:00:00Z",
+  user: { login: "junners", id: 6131635, type: "User" },
+  performed_via_github_app: null,
+};
+const NO_USER_KEY_ROW = { body: "x", created_at: "t" };
+const TYPELESS_ROW = {
+  body: "y",
+  created_at: "t",
+  user: { login: "junners" },
+  performed_via_github_app: null,
+};
+const DELETED_ACCOUNT_ROW = {
+  body: "looks good",
+  created_at: "2026-11-14T13:00:00Z",
+  user: null,
+  performed_via_github_app: null,
+};
+const parsedOf = (rows: unknown[]) => {
+  const parsed = parsePrComments(JSON.stringify([rows]));
+  if (parsed === undefined) {
+    throw new Error("the raw rows did not parse");
+  }
+  return parsed;
+};
 const from = (author: string | undefined, type: string | undefined) => ({
   body: "text",
   author,
@@ -70,6 +97,37 @@ describe("trustedPrComments refuses a comment list that carries no author type",
 describe("trustedPrComments reads the empty name as an account no list entry matches", () => {
   it("asks trustedAuthor about the empty name and keeps nothing it refuses, without refusing the list", () => {
     expect(trustedPrComments([from("", undefined)], TRUST)).toEqual([]);
+    expect(trustedAuthor).toHaveBeenCalledWith(
+      { login: "", type: "" },
+      "junners",
+    );
+  });
+});
+
+describe("trustedPrComments refuses rows as gh returns them, through the parser", () => {
+  it("refuses a list whose only row has no user key", () => {
+    expect(() => trustedPrComments(parsedOf([NO_USER_KEY_ROW]), TRUST)).toThrow(
+      /no author field/,
+    );
+  });
+
+  it("refuses a list where one row has no user key, beside a row with an account", () => {
+    expect(() =>
+      trustedPrComments(parsedOf([USER_ROW, NO_USER_KEY_ROW]), TRUST),
+    ).toThrow(/no author field/);
+  });
+
+  it("refuses a list where one row has an account but no type, beside a sound row", () => {
+    expect(() =>
+      trustedPrComments(parsedOf([USER_ROW, TYPELESS_ROW]), TRUST),
+    ).toThrow(/no type field/);
+  });
+});
+
+describe("trustedPrComments keeps none of a deleted account's row, and never refuses it, through the parser", () => {
+  it("keeps nothing from the row and does not refuse it", () => {
+    const parsed = parsedOf([DELETED_ACCOUNT_ROW]);
+    expect(trustedPrComments(parsed, TRUST)).toEqual([]);
     expect(trustedAuthor).toHaveBeenCalledWith(
       { login: "", type: "" },
       "junners",
