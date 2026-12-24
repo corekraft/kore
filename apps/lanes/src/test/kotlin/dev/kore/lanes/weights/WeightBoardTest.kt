@@ -93,6 +93,7 @@ class WeightBoardTest {
     @Test
     fun `keeps the key unrecorded when the weight write fails, so a retry with the same key stores the weight`() {
         doThrow(IllegalStateException("the weight store is down"))
+            .doNothing()
             .`when`(store).append(anyEntry())
 
         assertThatThrownBy { board.setWeight("key-5", "alpha", 3, "x", 0) }
