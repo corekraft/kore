@@ -146,6 +146,7 @@ class WorkerIdentityLauncher(
     }
 
     private fun fixFor(code: RefusalCode): String = when (code) {
+        RefusalCode.INVALID_SANDBOX_ID -> "Send a sandbox id with at least one visible character and no control character."
         RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours ahead."
         RefusalCode.SANDBOX_ENDED -> "Start a sandbox with a new sandbox id."
         RefusalCode.SANDBOX_CONFLICT -> "Send the same body as the first request, or use a new sandbox id."

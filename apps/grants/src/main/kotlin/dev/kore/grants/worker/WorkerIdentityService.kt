@@ -9,6 +9,7 @@ private val MAX_LIFETIME: Duration = Duration.ofHours(24)
 enum class WorkerIdentityState { ACTIVE, REVOKED, EXPIRED }
 
 enum class RefusalCode(val status: Int) {
+    INVALID_SANDBOX_ID(400),
     INVALID_EXPIRY(400),
     SANDBOX_ENDED(409),
     SANDBOX_CONFLICT(409),
@@ -54,6 +55,7 @@ class WorkerIdentityService(
 
     @Synchronized
     fun issue(request: WorkerIdentityRequest): IssueOutcome {
+        refuseBadSandboxId(request.sandboxId)
         val now = clock.instant()
         idsBySandbox[request.sandboxId]?.let { id ->
             val existing = identitiesById.getValue(id)
@@ -135,6 +137,18 @@ class WorkerIdentityService(
         request.egress.sorted().firstOrNull { it !in approval.egress }?.let { return "egress" to it }
         request.secrets.sorted().firstOrNull { it !in approval.secrets }?.let { return "secrets" to it }
         return null
+    }
+
+    private fun refuseBadSandboxId(sandboxId: String) {
+        val problem = when {
+            sandboxId.isBlank() -> "The sandbox id is blank. Send a sandbox id with at least one visible character."
+            sandboxId.any { it.isISOControl() } ->
+                "The sandbox id has a control character, and a line break in it would split a log line. " +
+                    "Send a sandbox id with visible characters only."
+            else -> return
+        }
+        log("worker identity refused code=${RefusalCode.INVALID_SANDBOX_ID.name}")
+        throw WorkerIdentityRefused(RefusalCode.INVALID_SANDBOX_ID, problem)
     }
 
     private fun refuse(sandboxId: String, code: RefusalCode, message: String): Nothing {
