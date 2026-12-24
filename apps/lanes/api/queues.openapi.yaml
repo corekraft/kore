@@ -148,7 +148,7 @@ paths:
         - name: Last-Event-ID
           in: header
           required: false
-          description: The id of the last event the caller received. The stream sends the events after that id.
+          description: The id of the last event the caller received, as a whole number of zero or more. The stream sends the events after that id.
           schema:
             type: string
       responses:
@@ -159,7 +159,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Event'
         '400':
-          description: The product is missing or is not a slug. The code is bad-request.
+          description: The product is missing or is not a slug, or the header Last-Event-ID is not a whole number of zero or more. The code is bad-request.
           content:
             application/json:
               schema:

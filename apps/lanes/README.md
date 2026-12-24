@@ -26,6 +26,7 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 |---|---|---|---|
 | GET | `/health` | none | 200 with the body `{"status":"ok"}` |
 | GET | `/probe/read` | bearer token with the scope `read` | 200 with the body `{"status":"ok"}`; 401 with the code `unauthorized` when the token is missing or unknown; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-claims` is off |
+| GET | `/events/stream?product=<slug>` | bearer token with the scope `read`; the header `Last-Event-ID` is optional | 200 as a stream of server-sent events, one per slot-free, wake or state-too-old event of the product after `Last-Event-ID`, each with its id; 400 with the code `bad-request` when the product is missing or not a slug, or `Last-Event-ID` is not a whole number of zero or more; 401 with the code `unauthorized`; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-weights` is off |
 
 ## GitHub credential
 

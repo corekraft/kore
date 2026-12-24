@@ -1,0 +1,102 @@
+package dev.kore.lanes.stream
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+class EventFeedTest {
+    private val store = ListEventStore()
+
+    private fun event(product: String = "alpha", kind: String = "slot-free") = NewEvent(kind, product, "2026-12-23T09:00:00Z", emptyMap())
+
+    @Test
+    fun `sends only the kinds that the queues contract names, and passes over claim-made`() {
+        store.add(event(kind = "claim-made"))
+        store.add(event(kind = "slot-free"))
+        store.add(event(kind = "wake"))
+        store.add(event(kind = "state-too-old"))
+        val sent = mutableListOf<String>()
+        val feed = EventFeed(store, "alpha", afterId = 0L) { sent += it.kind }
+
+        feed.start()
+
+        assertThat(sent).containsExactly("slot-free", "wake", "state-too-old")
+    }
+
+    @Test
+    fun `sends the events of the product after the id given, in id order, then each later event once`() {
+        store.add(event())
+        store.add(event(product = "beta"))
+        store.add(event())
+        val sent = mutableListOf<Long>()
+        val feed = EventFeed(store, "alpha", afterId = 0L) { sent += it.id }
+
+        feed.start()
+        store.add(event())
+        store.notifyWith(4L)
+
+        assertThat(sent).containsExactly(1L, 3L, 4L)
+    }
+
+    @Test
+    fun `sends an event once and in order when a notification arrives out of order`() {
+        val sent = mutableListOf<Long>()
+        val feed = EventFeed(store, "alpha", afterId = 0L) { sent += it.id }
+        feed.start()
+
+        store.add(event())
+        store.notifyWith(1L)
+        store.add(event())
+        store.add(event())
+        store.notifyWith(3L)
+        store.notifyWith(2L)
+
+        assertThat(sent).containsExactly(1L, 2L, 3L)
+    }
+
+    @Test
+    fun `stops sending and unsubscribes once a send fails, so the rest is not lost to a closed connection`() {
+        store.add(event())
+        store.add(event())
+        val sent = mutableListOf<Long>()
+        val feed = EventFeed(store, "alpha", afterId = 0L) {
+            sent += it.id
+            throw java.io.IOException("the connection is closed")
+        }
+
+        feed.start()
+        store.add(event())
+        store.notifyWith(3L)
+
+        assertThat(sent).containsExactly(1L)
+        assertThat(store.listenerCount()).isZero()
+    }
+}
+
+private class ListEventStore : EventStore {
+    private val events = mutableListOf<StoredEvent>()
+    private val listeners = mutableListOf<(StoredEvent) -> Unit>()
+
+    fun add(event: NewEvent) {
+        events += StoredEvent(events.size + 1L, event.kind, event.product, event.at, event.detail)
+    }
+
+    fun notifyWith(id: Long) {
+        val event = events.single { it.id == id }
+        listeners.toList().forEach { it(event) }
+    }
+
+    fun listenerCount(): Int = listeners.size
+
+    override fun append(event: NewEvent): StoredEvent {
+        add(event)
+        return events.last()
+    }
+
+    override fun after(product: String, afterId: Long): List<StoredEvent> =
+        events.filter { it.product == product && it.id > afterId }
+
+    override fun subscribe(listener: (StoredEvent) -> Unit): AutoCloseable {
+        listeners += listener
+        return AutoCloseable { listeners -= listener }
+    }
+}
