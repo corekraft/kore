@@ -30,7 +30,7 @@ const judgeRun = vi.hoisted(() =>
   vi.fn((_context: CommandContext) => Promise.resolve(0)),
 );
 vi.mock("./judge-merge-commands.js", () => ({
-  mergeCommand: { summary: "merge", run: judgeRun },
+  landMerge: judgeRun,
 }));
 
 const REPO = "corekraft/undercurrent";

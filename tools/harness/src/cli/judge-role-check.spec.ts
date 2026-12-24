@@ -28,7 +28,11 @@ import {
   repoOf,
   reviewersOf,
 } from "./judge-shared.js";
+import { repoName } from "./queue-gh.js";
+import { runFullSuites } from "./queue-merge-full.js";
 import { land } from "./queue-merge-land.js";
+import { readMergeQueue } from "./queue-merge-read.js";
+import { queueMergeCommand } from "./queue-merge.js";
 
 vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 vi.mock("./judge-approve-light.js", () => ({ assertLightJudge: vi.fn() }));
@@ -58,9 +62,12 @@ vi.mock("./judge-merge-tickets.js", () => ({
   closeTickets: vi.fn(),
 }));
 vi.mock("./queue-merge-full.js", () => ({
+  dispatchFull: vi.fn(),
   plannedHeadCurrent: vi.fn(),
   runFullSuites: vi.fn(async () => ({ ok: true })),
 }));
+vi.mock("./queue-merge-read.js", () => ({ readMergeQueue: vi.fn() }));
+vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
   checkedPrecheck: vi.fn(),
@@ -123,7 +130,7 @@ function session(role: string | undefined, options = {}) {
       "/repo/infra/environments/local/environment.yaml": overlay({
         "judge-role-check": true,
       }),
-      "/repo/.kore/state/ledger.jsonl": `${JSON.stringify(LAUNCH)}\n`,
+      "/repo/.kore/state/ledger.jsonl": `${JSON.stringify({ ...LAUNCH, role: role ?? "judge" })}\n`,
     },
   });
   const made = contextOf("42", options, false, {
@@ -144,7 +151,7 @@ const writes = (run: ReturnType<typeof session>["run"]) =>
   run.mock.calls.filter(
     ([command, args]) =>
       command === "gh" &&
-      ["merge", "review", "comment"].includes(String(args[1])),
+      ["merge", "review", "comment", "update-branch"].includes(String(args[1])),
   );
 
 beforeEach(() => {
@@ -164,6 +171,25 @@ beforeEach(() => {
   vi.mocked(readPr).mockResolvedValue(prView());
   vi.mocked(openJudgeLedger).mockResolvedValue({} as never);
   vi.mocked(assertLightJudge).mockReturnValue(undefined);
+  vi.mocked(repoName).mockResolvedValue(REPO);
+  vi.mocked(readMergeQueue).mockResolvedValue({
+    prs: [
+      {
+        number: 42,
+        head: "abc1234",
+        approved: true,
+        behindMain: false,
+        evidenceHead: "abc1234",
+        issue: 1,
+        readyExceptCoverage: false,
+        fullRunInFlight: false,
+      },
+    ],
+    priorities: new Map(),
+    ranked: false,
+  });
+  vi.mocked(runFullSuites).mockClear();
+  vi.mocked(readMergeQueue).mockClear();
 });
 
 const SEND_BACK = { reason: "red", category: "other" };
@@ -207,7 +233,29 @@ describe("the judge commands check the role of their session", () => {
     expect(mergeRelease).not.toHaveBeenCalled();
   });
 
-  it("stops queue merge at the landing for another role", async () => {
+  it.each(COMMANDS)(
+    "%s refuses a product-lead session and writes nothing",
+    async (_name, command, options, act) => {
+      const { context, run, stderr } = session("product-lead", options);
+
+      expect(await command?.run(context)).toBe(1);
+      expect(stderr.mock.calls.join()).toContain(`Not allowed to ${act}`);
+      expect(writes(run)).toEqual([]);
+    },
+  );
+
+  it("takes the act of judge merge from no option", async () => {
+    const { context, run, stderr } = session("product-lead", {
+      act: "land",
+      land: true,
+    });
+
+    expect(await mergeCommands["merge"]?.run(context)).toBe(1);
+    expect(stderr.mock.calls.join()).toContain("Not allowed to merge");
+    expect(writes(run)).toEqual([]);
+  });
+
+  it("refuses the landing itself for another role", async () => {
     const { context, run } = session("lead");
 
     const landed = await land(
@@ -228,5 +276,38 @@ describe("the judge commands check the role of their session", () => {
 
     expect(await mergeCommands["send-back"]?.run(context)).toBe(0);
     expect(writes(run)).toHaveLength(1);
+  });
+});
+
+describe("queue merge lands only for the product lead", () => {
+  it("lands for a product-lead session", async () => {
+    const { context, run } = session("product-lead");
+
+    expect(await queueMergeCommand.run(context)).toBe(0);
+    expect(writes(run).map(([, args]) => args[1])).toEqual(["merge"]);
+  });
+
+  it.each([
+    ["a writer", "writer"],
+    ["a judge", "judge"],
+    ["a session with no role", ""],
+    ["a command with no claude process", undefined],
+  ])("refuses %s before it reads or writes anything", async (_case, role) => {
+    const { context, run, stderr } = session(role);
+
+    expect(await queueMergeCommand.run(context)).toBe(1);
+    expect(stderr.mock.calls.join()).toContain(
+      "Only a session with the role product-lead may",
+    );
+    expect(writes(run)).toEqual([]);
+    expect(readMergeQueue).not.toHaveBeenCalled();
+    expect(runFullSuites).not.toHaveBeenCalled();
+  });
+
+  it("plans a dry run for any session", async () => {
+    const { context, run } = session("writer", { "dry-run": true });
+
+    expect(await queueMergeCommand.run(context)).toBe(0);
+    expect(writes(run)).toEqual([]);
   });
 });
