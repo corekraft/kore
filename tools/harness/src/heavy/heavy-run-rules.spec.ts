@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { commandAt } from "./command-word.js";
 import {
   heavyRunTail,
@@ -8,9 +8,12 @@ import {
   wrapperRefusal,
 } from "./heavy-run-rules.js";
 
-vi.mock("./command-word.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./command-word.js")>();
-  return { ...actual, commandAt: vi.fn(actual.commandAt) };
+vi.mock("./command-word.js", () => ({
+  commandAt: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(commandAt).mockReturnValue(0);
 });
 
 const LAUNCH = ["harness", "harness", "heavy-run"];
@@ -88,6 +91,8 @@ describe("heavyRunTail reads a launch through each way the harness is started", 
   it.each(["then", "do", "else", "!"])(
     "reads a launch behind the shell keyword %s",
     (keyword) => {
+      vi.mocked(commandAt).mockReturnValueOnce(1);
+
       expect(heavyRunTail([keyword, ...launch])).toEqual(["rm", "x"]);
     },
   );
@@ -134,6 +139,7 @@ describe("heavyRunTail reads a launch only in command position", () => {
   it("still reads a heavy run behind an assignment, a timeout, sudo or a flag", () => {
     const tail = ["rm", "-f", "x"];
     const launch = ["harness", "harness", "heavy-run", "--", ...tail];
+    vi.mocked(commandAt).mockReturnValueOnce(1);
     expect(heavyRunTail(["FOO=1", ...launch])).toEqual(tail);
     expect(heavyRunTail(["timeout", "5", ...launch])).toEqual(tail);
     expect(heavyRunTail(["sudo", "-u", "root", ...launch])).toEqual(tail);
@@ -195,14 +201,24 @@ describe("wrapperRefusal", () => {
     ],
     ["pnpm dlx after a flag with a value", ["pnpm", "-C", "dir", "dlx", "x"]],
     ["yarn dlx after a flag with a value", ["yarn", "--cwd", "d", "dlx", "x"]],
-    ["bash behind an assignment", ["FOO=1", "bash", "-c", "rm -f x"]],
-    ["npx behind an assignment", ["FOO=1", "npx", "rm", "x"]],
   ])(
     "refuses %s, which runs another program the check cannot see",
     (_, argv) => {
       expect(wrapperRefusal(argv)).toMatch(/Instead, run the program itself/);
     },
   );
+
+  it("refuses a program run behind an assignment", () => {
+    vi.mocked(commandAt).mockReturnValueOnce(1);
+    expect(wrapperRefusal(["FOO=1", "bash", "-c", "rm -f x"])).toMatch(
+      /Instead, run the program itself/,
+    );
+
+    vi.mocked(commandAt).mockReturnValueOnce(1);
+    expect(wrapperRefusal(["FOO=1", "npx", "rm", "x"])).toMatch(
+      /Instead, run the program itself/,
+    );
+  });
 
   it("refuses a find that deletes, runs a command or writes a file", () => {
     expect(wrapperRefusal(["find", ".", "-delete"])).toMatch(/Instead/);

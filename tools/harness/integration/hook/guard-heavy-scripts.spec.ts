@@ -91,6 +91,39 @@ describe("the guard judges a heavy run in every folder a cd of the command can r
   });
 });
 
+const SINGLE_QUOTED: string[] = [
+  "echo 'Run `harness harness heavy-run` to take the lock'",
+  "echo '$(harness harness heavy-run make)'",
+  "echo $'$(harness harness heavy-run make)'",
+];
+
+const SUBSTITUTED: string[] = [
+  `echo "it's $(harness harness heavy-run make)"`,
+  "echo \\'$(harness harness heavy-run make)",
+  "# it's\necho $(harness harness heavy-run make)",
+  "echo $'it\\'s' $(harness harness heavy-run make)",
+  "echo 'a' \"$(harness harness heavy-run make)\"",
+  "bash -c 'echo $(harness harness heavy-run make)'",
+  "eval 'echo $(harness harness heavy-run make)'",
+  "eval 'harness harness heavy-run make'",
+];
+
+describe("a substitution inside single quotes is text, and every other one is read", () => {
+  it.each(SINGLE_QUOTED)(
+    "allows %s, which runs no heavy run",
+    async (command) => {
+      expect((await bash(command)).action).not.toBe("block");
+    },
+  );
+
+  it.each(SUBSTITUTED)("refuses %s with heavy-run-form", async (command) => {
+    expect(await bash(command)).toMatchObject({
+      action: "block",
+      rule: "heavy-run-form",
+    });
+  });
+});
+
 describe("the guard reads a session report body as text, not as a heavy run", () => {
   it("allows a session report whose body quotes a heavy run that would be refused", async () => {
     const verdict = await bash(

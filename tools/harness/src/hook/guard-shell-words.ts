@@ -28,12 +28,21 @@ class WordScanner {
   private word: RawWord | null = null;
   private quote: string | null = null;
   private ansi = false;
+  readonly inSingleQuotes: boolean[] = [];
 
-  constructor(private readonly command: string) {}
+  constructor(
+    private readonly command: string,
+    private readonly comments = false,
+  ) {}
 
   run(): RawWord[] {
     for (let i = 0; i < this.command.length; i++) {
-      i = this.step(i);
+      const inside = this.quote === "'";
+      const last = this.step(i);
+      for (let at = i; at <= last; at++) {
+        this.inSingleQuotes[at] = inside && this.command[at] !== "'";
+      }
+      i = last;
     }
     this.end();
     this.breakSegment();
@@ -65,6 +74,9 @@ class WordScanner {
     if (this.quote) {
       return this.inQuote(i, char);
     }
+    if (this.comments && this.word === null && char === "#") {
+      return this.skipComment(i);
+    }
     if (char === "'" || char === '"') {
       this.start();
       this.quote = char;
@@ -89,6 +101,14 @@ class WordScanner {
       this.plain(char, next);
     }
     return i;
+  }
+
+  private skipComment(i: number): number {
+    let last = i;
+    while (last + 1 < this.command.length && this.command[last + 1] !== "\n") {
+      last++;
+    }
+    return last;
   }
 
   private inQuote(i: number, char: string): number {
@@ -123,6 +143,12 @@ export function rawSegments(command: string): RawWord[][] {
   const scanner = new WordScanner(command);
   scanner.run();
   return scanner.segments;
+}
+
+export function singleQuotedAt(command: string): boolean[] {
+  const scanner = new WordScanner(command, true);
+  scanner.run();
+  return scanner.inSingleQuotes;
 }
 
 export function execGlobQualifier(command: string): string | undefined {

@@ -61,7 +61,7 @@ function textSegments(text: string): OpenSegment[] {
 function heavySegments(command: string): OpenSegment[] {
   return [
     ...textSegments(command),
-    ...substituted(command).flatMap((text) => textSegments(text)),
+    ...substituted(command, true).flatMap((text) => textSegments(text)),
   ];
 }
 
