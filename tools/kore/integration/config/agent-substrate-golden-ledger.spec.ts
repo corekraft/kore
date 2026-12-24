@@ -33,7 +33,7 @@ async function ledger(...answers: Response[]) {
         url: asked,
         method: init.method!,
         ...(init.body !== undefined && {
-          body: JSON.parse(String(init.body)),
+          body: JSON.parse(init.body as string),
         }),
       });
       return answers.shift()!;
