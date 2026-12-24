@@ -133,6 +133,10 @@ run = "KORE_CHECK_GITHUB_RANGES=1 npm --prefix tools/kore run test:integration -
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
 
+[tasks.test-integration-app-images-proof]
+description = "Run the specs of the app images proof script: the digest folder that download_digests removes on every exit, and the build-only and run paths. gh, git, crane and docker are stubs on the PATH, so no GitHub, no registry and no cluster are touched"
+run = "npm --prefix tools/kore run test:integration -- integration/delivery/app-images-build-only-digests.spec.ts integration/delivery/app-images-build-only.spec.ts integration/delivery/app-images-proof.spec.ts"
+
 [tasks.test-integration-agent-substrate-pools]
 description = "Run the spec of the scripts that make the signing key pools of Agent Substrate, and of the chart that carries them. Helm only, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate-pools.spec.ts"
