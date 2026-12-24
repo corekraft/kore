@@ -54,7 +54,7 @@ export async function issueCommentsRead(
   const shape = authorShapeError(rows);
   if (shape !== undefined) {
     return {
-      error: `gh api read the comments on #${issue}, but ${shape}, so no comment's author can be checked. Check gh auth status, then rerun.`,
+      error: `gh api read the comments on #${issue}, but ${shape}, so no comment's author can be checked. Run \`gh api repos/${repo}/issues/${issue}/comments\` and check that each comment has a user with a login and a type, then rerun.`,
     };
   }
   return {

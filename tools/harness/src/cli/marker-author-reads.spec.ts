@@ -142,3 +142,23 @@ describe("trustedIssueComments", () => {
     expect(trustedComments).not.toHaveBeenCalled();
   });
 });
+
+describe("the fix for a comment with no author", () => {
+  it("tells the author check to run the comments read by hand, not a gh login check", async () => {
+    vi.mocked(ghJson).mockResolvedValue([[ROW]]);
+    vi.mocked(authorShapeError).mockReturnValue(
+      "the comments carry no author field",
+    );
+
+    const read = await issueCommentsRead(context(), REPO, 9);
+
+    expect(read).toMatchObject({
+      error: expect.stringContaining(
+        `Run \`gh api repos/${REPO}/issues/9/comments\``,
+      ),
+    });
+    expect(read).not.toMatchObject({
+      error: expect.stringContaining("Check gh auth status"),
+    });
+  });
+});
