@@ -138,7 +138,12 @@ function installedPolicyTests() {
   });
 
   test("changes no other network policy of upstream, and leaves out the two that it must not install", async () => {
-    const changed = ["ate-api-server", "atenet-router"];
+    const changed = ["ate-api-server", "atenet-router", "atenet-egress"];
+    const added = [
+      "ate-golden-store",
+      "atenet-egress-outbound",
+      "golden-digest",
+    ];
     const others = (all: Record<string, Manifest>) =>
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();
@@ -149,11 +154,10 @@ function installedPolicyTests() {
     } = await upstreamPolicies();
     expect(identity).toBeDefined();
     expect(open!.spec!.ingress![0]).not.toHaveProperty("from");
-    const ours = ["ate-golden-store", "golden-digest"];
     expect(Object.keys(installed).sort()).toEqual(
-      [...Object.keys(original), ...ours].sort(),
+      [...Object.keys(original), ...added].sort(),
     );
-    expect(others(installed).filter(([name]) => !ours.includes(name))).toEqual(
+    expect(others(installed).filter(([name]) => !added.includes(name))).toEqual(
       others(original),
     );
     expect(installed["ate-api-server"]!.spec!.ingress!.slice(1)).toEqual(

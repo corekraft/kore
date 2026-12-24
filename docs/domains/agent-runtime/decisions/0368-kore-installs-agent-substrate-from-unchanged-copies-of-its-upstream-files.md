@@ -54,13 +54,17 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
    each call of the code. Thus each worker pool is in that namespace, and the
    admission rules and the network policies close it. The upstream role could
    change each Deployment, ServiceAccount and NetworkPolicy of the cluster.
-9. Kore makes two network policies of upstream narrower. `ate-api-server` keeps
+9. Kore makes three network policies of upstream narrower. `ate-api-server` keeps
    its first upstream source. It admits the pods of `agent-runtime` in place of
    each labelled namespace. It admits the pods of the setup Job, with the label
    `app=substrate-setup` in `agent-runtime-substrate-setup`, only while the
    bootstrap list names that Job. The Job makes the atespace, the access policy
-   and the actor template, so it needs the API. `atenet-router` admits only the
-   pods of `agent-runtime`, in place of each source.
+   and the actor template, so it needs the API.
+
+   `atenet-router` admits only the pods of `agent-runtime`, in place of each
+   source. `atenet-egress` admits only the worker pods of
+   `agent-sandbox-workers`, in place of those of each namespace. A new policy
+   limits where the egress gateway connects.
 
    Kore installs no `ate-system-observability` of upstream, because each
    ingress rule of Kore names its sources. The metrics and health ports then
@@ -486,9 +490,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     - `controller`, for `ate-controller`: create, list, read, update, delete and
       drain workers.
-    - `egress_gateway`, for `atenet-egress`: list actors. In each atespace, read
-      an actor and its egress policy, and mint an actor token and an actor
-      certificate.
+    - `egress_gateway`: in this install no identity holds it, as item 16, the
+      egress gateway, says. `atenet-egress` has instead the role `viewer` of the
+      atespace `agent-runtime`, by its access policy. That role only reads. So
+      the gateway mints no actor token and no actor certificate.
     - `ingress_router`, for `atenet-router`: list actors. In each atespace,
       resume an actor.
     - `atelet`, for `atelet`: read the egress policy of an actor in each
@@ -515,6 +520,27 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     the steps in the `NOTICE` of the chart.
     Owner-main agreed on 2026-12-23.
 
+16. The egress gateway opens no TLS traffic and adds no credential. It passes a
+    connection on only for a name in `egress.hosts`, on port 443, over IPv4. It
+    refuses each private, loopback and link-local address that a name resolves
+    to. No identity holds the role that mints actor tokens and certificates.
+
+    Reason: a sandbox reaches only the hosts of a list in git, and no part of
+    Kore reads its traffic. The gateway never opens the traffic of the sign-in
+    and of the model, as this record says:
+
+    - [The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+
+    This refines the credential path of the record below. That path has the
+    gateway add a credential outside the sandbox. The gateway of this install
+    cannot do that. A credential at the gateway needs a new record.
+
+    - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
+
+    The one credential inside a sandbox stays the one of this record:
+
+    - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
+
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
 
@@ -535,3 +561,20 @@ The certificate signer chart came first. It edits one template, and its
 - To remove the component, a person removes the finalizer with one command.
 - A node drain evicts the one pod of the database and of the API server.
   Agent Substrate does not work until each pod is ready again.
+- The egress gateway trusts the server name of the TLS hello. It can reach
+  another site behind the same address of a provider.
+- Whatever a policy says, the gateway dials only IPv4. It dials no address of
+  its node, the local link, a metadata service or a private network. The nodes,
+  pods and services of the cluster have private addresses.
+- The gateway reads the address of its node from the pod status. An environment
+  gives each other address of a node in `egress.nodeRanges`.
+- The gateway starts only when the address of its node is an IPv4 address.
+- A listed host is still a way out for data. The list limits where a sandbox
+  sends data, not what it sends.
+- `atunnel` keeps the old policy of an actor while `atelet` does not answer. To
+  take a host away from a sandbox, change the list of the gateway or delete the
+  sandbox.
+- The router and the gateway run Envoy v1.40.0. The releases 1.40.1 and 1.40.2
+  only remove compromised root certificates. They change nothing here: the
+  gateway passes the traffic on and verifies no public certificate, and the
+  router verifies only certificates of the cluster.
