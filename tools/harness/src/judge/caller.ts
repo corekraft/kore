@@ -36,6 +36,8 @@ const RULES: Readonly<Record<JudgeAct, typeof JUDGE>> = {
   land: LEAD,
 };
 
+const DENIED = new Set(["EACCES", "EPERM"]);
+
 const NO_RECORD: Fault = {
   code: "no-launch-record",
   cause:
@@ -59,10 +61,13 @@ async function unrecorded(
     const { events } = await ledger.list({ kind: "session.launch" });
     recorded = events.filter((event) => event.agent === name).at(-1)?.role;
   } catch (error) {
+    const { code = "", message } = error as NodeJS.ErrnoException;
     return {
       code: "ledger-unreadable",
-      cause: `the launch records cannot be read (${(error as Error).message}).`,
-      fix: `Give this user read access to \`${path}\`, then rerun the command.`,
+      cause: `the launch records cannot be read (${message}).`,
+      fix: DENIED.has(code)
+        ? `Give this user read access to \`${path}\`, then rerun the command.`
+        : "Remove that cause, then run again.",
     };
   }
   if (recorded === undefined) {

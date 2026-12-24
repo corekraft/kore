@@ -15,6 +15,8 @@ Refines: [A merge waits while main is red, and only a rerun or a repair pull req
 
 A judge merges, approves and sends back a pull request. The product lead lands pull requests with `harness queue merge`. Each of these commands can change a pull request. A session with another role must not run them.
 
+The check goes into the three landing paths that the record above names, so that no session with a wrong role lands a pull request. Before the squash or the release merge, `judge merge` asks for a judge and `queue merge` asks for the product lead. The check and its calls are two changes. The check comes first, and [the judge commands check the role of their session](https://github.com/corekraft/kore/pull/9017) adds the calls.
+
 ## Decision
 
 `harness judge merge`, `harness judge approve`, `harness judge send-back` and `harness queue merge` check the role of their session.

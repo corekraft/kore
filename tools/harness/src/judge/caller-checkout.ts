@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import type { CliDeps, FileSystem } from "../runtime/index.js";
 import { JudgeError } from "./errors.js";
 
+const BROKEN_POINTER = new Set(["ENOENT", "ENOTDIR"]);
+
 async function commonCheckout(
   fs: FileSystem,
   checkout: string,
@@ -52,8 +54,12 @@ export async function mainCheckoutOf(
       (bundle === undefined ? undefined : await commonCheckout(fs, bundle)) ??
       (await checkoutHolding(fs, cwd));
   } catch (error) {
+    const { code = "", message } = error as NodeJS.ErrnoException;
+    const next = BROKEN_POINTER.has(code)
+      ? "Run the command and the harness bundle from a whole git checkout, then rerun."
+      : "Remove that cause, then run again.";
     throw new JudgeError(
-      `The role of this session cannot be checked: the main checkout cannot be found from ${bundle ?? cwd} or ${cwd} (${(error as Error).message}). Run the command and the harness bundle from a whole git checkout, then rerun.`,
+      `The role of this session cannot be checked: the main checkout cannot be found from ${bundle ?? cwd} or ${cwd} (${message}). ${next}`,
     );
   }
   if (main === undefined) {
