@@ -82,7 +82,7 @@ class Work:
             if os.path.lexists(self.folder):
                 self.__dict__.update(read_record(self.path(RECORD)))
             self.damage = None
-        except Exception as broken:
+        except (OSError, ValueError, TypeError, RecursionError) as broken:
             self.damage = UNREADABLE % broken
 
     def require_a_record(self):
