@@ -22,6 +22,7 @@ class AgentRuntimeSettings(
     val flagger: Flagger = Flagger(),
     val flagsFile: String = "",
     val substrate: Substrate = Substrate(),
+    val suspendEnabled: Boolean = false,
 ) {
     init {
         require(guestExecStdinChunkBytes in 1..65535) {
@@ -54,6 +55,7 @@ class AgentRuntimeSettings(
         val router: String = "",
         val routerCredentials: String = "",
         val routerCa: String = "",
+        val records: String = "",
         val atespace: String = "ate-demo-sandbox",
         val template: String = "sandbox-template",
         val vcpu: Int = 2,

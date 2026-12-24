@@ -18,6 +18,7 @@ interface Manifest {
   data?: Record<string, string>;
   spec?: {
     replicas?: number;
+    strategy?: { type: string; rollingUpdate?: unknown };
     template?: {
       metadata: { annotations?: Record<string, string> };
       spec: PodSpec;
@@ -67,51 +68,22 @@ function only(manifests: Manifest[], kind: string): Manifest {
   return found[0]!;
 }
 
-test("the chart renders a Namespace named agent-sandboxes", async () => {
-  expect(only(await render(), "Namespace").metadata.name).toBe(
-    "agent-sandboxes",
-  );
-});
-
-test("the Role grants create, get, list, patch and delete on pods in the namespace agent-sandboxes and nothing else", async () => {
-  const manifests = await render();
-  const role = only(manifests, "Role");
-  expect(role.metadata.namespace).toBe("agent-sandboxes");
-  expect(role.rules).toEqual([
-    {
-      apiGroups: [""],
-      resources: ["pods"],
-      verbs: ["create", "get", "list", "patch", "delete"],
-    },
-  ]);
-  const binding = only(manifests, "RoleBinding");
-  expect(binding.metadata.namespace).toBe("agent-sandboxes");
-  expect(binding.roleRef).toMatchObject({
-    kind: "Role",
-    name: role.metadata.name,
-  });
-  expect(binding.subjects).toEqual([
-    {
-      kind: "ServiceAccount",
-      name: only(manifests, "ServiceAccount").metadata.name,
-      namespace: serviceNamespace,
-    },
-  ]);
-  expect(ofKind(manifests, "ClusterRole")).toEqual([]);
-  expect(ofKind(manifests, "ClusterRoleBinding")).toEqual([]);
-});
-
-test("no rule uses a wildcard and no rule names a Secret", async () => {
+test("the chart grants no right on pods or Secrets", async () => {
   const rules = (await render()).flatMap((manifest) => manifest.rules ?? []);
-  expect(rules).not.toEqual([]);
-  const words = rules.flatMap((rule) => [
-    ...rule.apiGroups,
-    ...rule.resources,
-    ...rule.verbs,
-    ...(rule.resourceNames ?? []),
-  ]);
-  expect(words.filter((word) => word.includes("*"))).toEqual([]);
-  expect(words.filter((word) => /secret/i.test(word))).toEqual([]);
+  const resources = rules.flatMap((rule) => rule.resources);
+  expect(resources.filter((name) => /pods|secrets|\*/i.test(name))).toEqual([]);
+});
+
+test("the chart renders no Namespace and binds no role", async () => {
+  const manifests = await render();
+  const kinds = [
+    "Namespace",
+    "Role",
+    "RoleBinding",
+    "ClusterRole",
+    "ClusterRoleBinding",
+  ];
+  expect(kinds.flatMap((kind) => ofKind(manifests, kind))).toEqual([]);
 });
 
 test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false", async () => {
@@ -121,6 +93,11 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
     name: "AGENT_RUNTIME_API_ENABLED",
     value: "false",
   });
+});
+
+test("an update stops the old pod before the new pod starts", async () => {
+  const deployment = only(await render(), "Deployment");
+  expect(deployment.spec?.strategy).toEqual({ type: "Recreate" });
 });
 
 test("the ServiceAccount token is mounted into the service pod only", async () => {
