@@ -79,6 +79,7 @@
       "suborg-delivery-project": false,
       "suborg-secret-store": false,
       "suborg-image-policy": false,
+      "suborg-api-token-store": false,
       "service-namespace-move-guard": false,
       "record-organization-host": false,
       "platform-sync-window": false,
