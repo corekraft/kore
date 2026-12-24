@@ -172,7 +172,9 @@ function objectProblems(object: ManagedObject, fixture: Fixture): string[] {
   const name = `${object.kind} ${object.metadata.name}`;
   const schema = schemaOf(fixture, object);
   if (schema === undefined) {
-    return [`${name} has no schema of ${object.apiVersion} in the fixture.`];
+    return [
+      `${name} has no schema of ${object.apiVersion} in the fixture. Add the CRD of this kind from the pinned provider package to keycloak-provider-crds.jsonl.`,
+    ];
   }
   return problems(object, schema, name);
 }
