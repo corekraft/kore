@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
@@ -43,7 +44,7 @@ data class SandboxList(
     val notices: List<Notice>,
     val ended: List<EndedSandbox>,
     val archiveNote: String? = null,
-    val historyNote: String? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) val historyNote: String? = null,
 )
 
 data class CommandRequest(val command: String)
