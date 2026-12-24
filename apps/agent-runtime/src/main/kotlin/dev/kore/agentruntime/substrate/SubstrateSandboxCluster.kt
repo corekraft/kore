@@ -17,6 +17,7 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Files
 import java.time.Instant
 import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
@@ -32,6 +33,8 @@ fun interface AteCommand {
 fun interface ActorChannel {
     fun run(actor: String, command: String): CommandResult
 
+    fun install(actor: String, command: String): CommandResult = run(actor, command)
+
     fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
         throw SandboxActionUnavailable(NO_TERMINALS)
 }
@@ -45,6 +48,17 @@ class SubstrateFailed(
 ) : SandboxActionFailed(message, retry, leftBehind, mayHaveRun, withoutOutput)
 
 private const val DETAIL_LIMIT = 300
+private const val INSTALL = "/usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
+private const val INSTALL_DETAIL_LIMIT = 600
+private const val INSTALLER_REFUSES_FOR_NOW = 1
+private const val NO_INSTALLER_FILE = 2
+private const val INSTALLER_REFUSES_FOR_GOOD = 3
+private const val NOT_RUNNABLE = 126
+private const val NO_PYTHON = 127
+private val IMAGE_EXITS = listOf(NO_INSTALLER_FILE, NOT_RUNNABLE, NO_PYTHON)
+private val LASTING_INSTALL_EXITS = IMAGE_EXITS + INSTALLER_REFUSES_FOR_GOOD
+private val SIGNAL_EXITS = 129..192
+private const val NOT_INSTALLED = "Claude Code is not installed in the new agent sandbox, so the start fails."
 private const val NO_ROUTE =
     "blocked: no command route to an agent sandbox is set, so no command runs; ask the owner of agent-runtime"
 private const val NOT_FOUND = "code = NotFound"
@@ -73,9 +87,16 @@ class SubstrateSandboxCluster(
         change("suspend", "suspend the actor", id)
     }
 
-    override fun resume(id: String) = change("resume", "start the actor", id)
+    override fun resume(id: String) {
+        confine(actorOf(id))
+        change("resume", "start the actor", id)
+    }
 
-    override fun run(id: String, command: String): CommandResult = channel.run(actorOf(id), command)
+    override fun run(id: String, command: String): CommandResult {
+        val name = actorOf(id)
+        requirePolicy(name)
+        return channel.run(name, command)
+    }
 
     private fun change(verb: String, action: String, id: String) {
         val name = actorOf(id)
@@ -84,6 +105,7 @@ class SubstrateSandboxCluster(
     }
 
     private val json = JsonMapper.builder().build()
+    private val egress = EgressPolicy.listed()
 
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         requireSupported(spec)
@@ -106,8 +128,10 @@ class SubstrateSandboxCluster(
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
+            confine(name, kept = !ours)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
+            install(spec.id, kept = !ours)
             records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey), unfinished = false) }
                 ?: records.put(started)
         } catch (failure: RuntimeException) {
@@ -123,6 +147,75 @@ class SubstrateSandboxCluster(
         if (ALREADY_EXISTS in made.stderr) return false
         throw failed("create the actor", name, made)
     }
+
+    private fun install(id: String, kept: Boolean) {
+        requirePolicy(actorOf(id), kept)
+        val done = try {
+            channel.install(actorOf(id), INSTALL)
+        } catch (lost: SubstrateFailed) {
+            val again = if (lost.retry) " Send the start again." else ""
+            throw SubstrateFailed("$NOT_INSTALLED ${lost.message}$again", lost.retry).apply { addSuppressed(lost) }
+        }
+        if (done.exitCode == 0) return
+        val printed = done.stderr.ifBlank { done.stdout }.lines()
+        val said = printed.lastOrNull { it.isNotBlank() && !it.startsWith("[relay:") }?.take(INSTALL_DETAIL_LIMIT)
+        val reason = when {
+            done.exitCode < 0 || done.exitCode in SIGNAL_EXITS ->
+                "A signal ended the installer (exit code ${done.exitCode}). Try again. If a signal ends it again, " +
+                    "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
+            done.exitCode in IMAGE_EXITS ->
+                "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
+                    "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
+            done.exitCode == INSTALLER_REFUSES_FOR_GOOD ->
+                said ?: "The installer gave no reason. Ask the owner of agent-runtime."
+            said != null && done.exitCode == INSTALLER_REFUSES_FOR_NOW && "Traceback (" !in done.stderr -> said
+            else ->
+                "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. Try again. If " +
+                    "the same exit code comes back, check the installer in the image of the actor template " +
+                    "${settings.template}, or ask the owner of agent-runtime."
+        }
+        throw SubstrateFailed("$NOT_INSTALLED $reason", retry = done.exitCode !in LASTING_INSTALL_EXITS)
+    }
+
+    private fun confine(name: String, kept: Boolean = true) {
+        val manifest = Files.createTempFile("egress-", ".json")
+        try {
+            Files.writeString(manifest, egress.manifest(settings.atespace))
+            val made = askPolicy("create", name, "-f", manifest.toString())
+            if (made.exit != 0 && ALREADY_EXISTS !in made.stderr) {
+                throw failed("create the egress policy of the actor", name, made, afterFailedCall(name, kept))
+            }
+        } finally {
+            Files.deleteIfExists(manifest)
+        }
+        requirePolicy(name, kept)
+    }
+
+    private fun requirePolicy(name: String, kept: Boolean = true) {
+        val live = askPolicy("get", name, "-o", "json")
+        if (live.exit != 0) {
+            throw failed("report the egress policy of the actor", name, live, afterFailedCall(name, kept))
+        }
+        val wrong = when {
+            live.stdout.isBlank() -> "The actor $name has no egress policy"
+            egress.isHeldBy(parsed(live, name, afterFailedCall(name, kept))) -> return
+            else -> "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives"
+        }
+        throw SubstrateFailed("$wrong, so the service starts nothing in it. ${afterRefusal(name, kept)}", retry = false)
+    }
+
+    private fun afterRefusal(name: String, kept: Boolean): String =
+        if (kept) {
+            "Run kubectl-ate get egress-policy $name -a ${settings.atespace} to read it. " +
+                "Then stop the agent sandbox and start a new one."
+        } else {
+            "The service deletes the actor that this start made, so no command can read its policy after that. " +
+                "Check what else writes egress policies in the atespace ${settings.atespace}, and that " +
+                "sandbox-egress-hosts.txt of this service is current. Then send the start again."
+        }
+
+    private fun askPolicy(verb: String, name: String, vararg rest: String): AteResult =
+        ate.run(listOf(verb, "egress-policy", name, "-a", settings.atespace) + rest)
 
     private fun discard(id: String, failure: RuntimeException) {
         val name = actorOf(id)
@@ -243,17 +336,26 @@ class SubstrateSandboxCluster(
     private fun ask(verb: String, name: String?, vararg rest: String): AteResult =
         ate.run(listOfNotNull(verb, "actor", name) + listOf("-a", settings.atespace) + rest)
 
-    private fun parsed(answer: AteResult, name: String): JsonNode =
+    private fun parsed(answer: AteResult, name: String, next: String = lookAt(name)): JsonNode =
         try {
             json.readTree(answer.stdout)
         } catch (_: JacksonException) {
-            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. ${lookAt(name)}")
+            throw SubstrateFailed("kubectl-ate answered with text that is not JSON. $next")
         }
 
-    private fun failed(action: String, name: String, answer: AteResult): SubstrateFailed {
+    private fun afterFailedCall(name: String, kept: Boolean): String =
+        if (kept) {
+            "Run kubectl-ate get egress-policy $name -a ${settings.atespace}, and check that the service may " +
+                "create and get egress policies there."
+        } else {
+            "Check that the service may create and get egress policies in the atespace ${settings.atespace}, " +
+                "then send the start again."
+        }
+
+    private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
         val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
-        return SubstrateFailed("Substrate did not $action: $detail. ${lookAt(name)}", retry)
+        return SubstrateFailed("Substrate did not $action: $detail. $next", retry)
     }
 
     private fun lookAt(name: String): String {

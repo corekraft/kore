@@ -64,6 +64,7 @@ class SandboxService(
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val signInUnchecked = ConcurrentHashMap.newKeySet<String>()
+    private val defects = ConcurrentHashMap<String, RuntimeException>()
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
     private val noArchive = archive === NoArchiveAdapter
@@ -87,6 +88,7 @@ class SandboxService(
         if (repeated != null) {
             if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
+            if (repeated.spec.signIn && repeated.state == SandboxState.GONE) throw StartEnded()
             return StartResult(view(repeated), true)
         }
         requireStartsOn()
@@ -298,22 +300,24 @@ class SandboxService(
     fun stop(id: String): SandboxView = view(end(id, null))
 
     fun suspend(id: String) = locked(sandboxLocks, id) {
-        val actions = acting(id)
+        val actions = held(find(id))
         if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
         actions.suspend(id)
     }
 
     fun resume(id: String) = locked(sandboxLocks, id) {
         refuseFaulted(id)
-        acting(id).resume(id)
+        held(find(id)).resume(id)
+    }
+
+    fun requireUnmarked(sandbox: SandboxView) {
+        if (sandbox.signIn) throw SandboxMarked(sandbox.id, noArchive)
     }
 
     fun runCommand(id: String, command: String): CommandResult {
         val actions = locked(sandboxLocks, id) {
             refuseFaulted(id)
-            val actions = acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
-            if (find(id).spec.signIn) countAsWork(id)
-            actions
+            acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
         }
         val result = actions.run(id, command)
         countAsWork(id)
@@ -339,12 +343,16 @@ class SandboxService(
         )
     }
 
-    private fun acting(
-        id: String,
+    private fun acting(id: String, unavailable: () -> SandboxActionUnavailable): SandboxActions {
+        val record = find(id)
+        return held(record, unavailable).also { requireUnmarked(view(record)) }
+    }
+
+    private fun held(
+        record: SandboxRecord,
         unavailable: () -> SandboxActionUnavailable = { SandboxActionUnavailable() },
     ): SandboxActions {
-        val state = find(id).state
-        if (state != SandboxState.HELD) throw SandboxNotHeld(id, state)
+        if (record.state != SandboxState.HELD) throw SandboxNotHeld(record.spec.id, record.state)
         return cluster as? SandboxActions ?: throw unavailable()
     }
 
@@ -608,6 +616,7 @@ class SandboxService(
         cluster.fault(id) == null && results.readLast(id)
     } catch (failed: RuntimeException) {
         log.warn("The last read of the agent sandbox {} failed: {}", id, withoutOutput(failed))
+        logDefect(id, failed)
         false
     }
 
@@ -651,7 +660,7 @@ class SandboxService(
             port.revoke(workerIdentityId)
             true
         } catch (failed: RuntimeException) {
-            log.warn("The worker identity of {} is not revoked yet: {}", id, withoutOutput(failed))
+            log.warn("The worker identity of {} is not revoked yet: {}", id, withoutOutput(failed), Trace(failed))
             false
         }
     }
@@ -704,6 +713,7 @@ class SandboxService(
             history.provenSignOut(id, false)
             signOutFailed += id
             log.warn("The sign-out of the agent sandbox {} failed: {}", id, withoutOutput(failed))
+            logDefect(id, failed)
             if (signIn == null) signInUnchecked += id else signInUnchecked -= id
             tell(record, if (signIn == null) NoticeKind.SignInUnchecked else NoticeKind.SignOutFailed)
         }
@@ -721,8 +731,22 @@ class SandboxService(
             id,
             withoutOutput(unknown),
         )
+        logDefect(id, unknown)
         null
     }
+
+    private fun logDefect(id: String, failed: RuntimeException) {
+        if (!isDefect(failed)) return
+        log.error(
+            "A defect in the service, at the agent sandbox {}. The step counts as failed. Correct the code at " +
+                "the stack below.",
+            id,
+            Trace(failed),
+        )
+        defects[id] = failed
+    }
+
+    internal fun takeDefects(): List<RuntimeException> = defects.keys.toList().mapNotNull { defects.remove(it) }
 
     private fun lastEndOf(early: ArchiveResult.Confirmed?): LastEnd =
         if (early == null) LastEnd.NO_ARCHIVE else LastEnd.EARLY_ARCHIVE
@@ -788,12 +812,12 @@ class SandboxService(
                 "marked one. Ask the owner of the service to repair it; the service log names the file."
         const val NO_MARK =
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
-                "not keep records through a restart; turn on the flag agent-runtime.substrate"
+                "not keep records through a restart; ask the owner of agent-runtime to run it on Agent Substrate"
         const val NO_ARCHIVE_NOTE =
             "No archive adapter is set, so no transcript is kept, and an agent sandbox with no mark does not start."
         const val NO_UNMARKED =
-            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end. Start one with " +
-                "signIn true, or ask the owner of agent-runtime to set an archive adapter."
+            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end; ask the owner of " +
+                "agent-runtime to set an archive adapter."
         const val NO_COMMANDS =
             "blocked: this cluster runs no command in an agent sandbox; ask the owner of agent-runtime"
     }

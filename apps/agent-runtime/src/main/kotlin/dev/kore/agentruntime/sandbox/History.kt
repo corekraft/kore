@@ -8,7 +8,7 @@ enum class EndReason { CRASHED, SUSPENDED, LOST }
 
 enum class EndCause(val told: String) {
     STOPPED("it was stopped"),
-    IDLE("no command ran in it before its idle end"),
+    IDLE("there was no work in it before its idle end"),
     NO_SIGN_IN("no sign-in was made in it in time"),
     LAST_END("it reached its last end"),
     CRASHED("it crashed"),

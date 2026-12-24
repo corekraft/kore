@@ -177,6 +177,12 @@ A start with `signIn` true asks for no worker identity, so that agent sandbox
 gets no outbound credential. The sandbox holds the sign-in of the owner, so it
 gets no other credential.
 
+No agent client runs a command in a marked agent sandbox or opens its terminal.
+The sessions on one host share one agent client. So without this rule, each
+session can read the sign-in. The rule refines
+[The route for commands and the terminal](#the-route-for-commands-and-the-terminal):
+the holder of a marked agent sandbox gets a refusal too.
+
 A marked agent sandbox needs the adapter for Substrate, because only that
 adapter keeps records through a restart. So without it the service refuses the
 start of a marked agent sandbox.
@@ -227,14 +233,16 @@ sandbox in
 [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
 All other agent sandboxes keep 2 hours idle and 24 hours alive.
 The rules are in
-[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
+[`The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox`](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
 
-- A marked agent sandbox ends after 24 hours with no command.
+- A marked agent sandbox ends after 24 hours with no work.
 - It ends 7 days after its start.
 - With no sign-in, it ends 24 hours after its start.
 
-The service does not see a model call yet, so only a command counts as work.
-This refines the first end rule of that record, which also counts a model call.
+Until a person can open the terminal of a marked agent sandbox through the
+service, nothing in it counts as work. So it ends 24 hours after its start. This
+refines the first end rule of that record, which counts a command and a model
+call of its lane as work.
 
 A worker identity ends at most 24 hours after the service asks for it. The record
 [A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)

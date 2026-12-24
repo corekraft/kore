@@ -1,0 +1,6 @@
+- name: Set the state of the mount unit
+  ansible.builtin.systemd:
+    name: "{{ ate_state_unit }}"
+    state: "{{ ate_state_unit_state }}"
+    enabled: "{{ ate_state_unit_state == 'started' }}"
+  when: not ansible_check_mode
