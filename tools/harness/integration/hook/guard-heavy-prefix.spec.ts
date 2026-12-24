@@ -202,3 +202,72 @@ describe("heavyRunFindings refuses a command that names the launch words as unqu
     ).toEqual([]);
   });
 });
+
+const NAMES_NOTHING = [
+  "grep -rn heavy-run tools/harness",
+  "git log --grep heavy-run -- tools/harness",
+  'git commit -m "fix(harness): heavy-run and harness in one message"',
+  "cat tools/harness heavy-run",
+];
+
+const NAMES_THE_LAUNCH = [
+  "grep -rn harness harness heavy-run .",
+  "harness>/dev/null heavy-run -- rm -f x",
+  "grep harness heavy-run>/dev/null",
+];
+
+describe("heavyRunFindings names a launch by the word harness and a word that starts with heavy-run", () => {
+  it.each(NAMES_NOTHING)(
+    "allows %s, which names no launch",
+    async (command) => {
+      const judge = vi.fn().mockResolvedValue(allow);
+
+      expect(await heavyRunFindings(command, ctx, judge)).toEqual([]);
+      expect(judge).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(NAMES_THE_LAUNCH)(
+    "refuses %s, which names the launch with a word that is not one launch",
+    async (command) => {
+      const judge = vi.fn().mockResolvedValue(allow);
+
+      expect(await heavyRunFindings(command, ctx, judge)).toEqual([
+        expect.objectContaining({ action: "block", rule: "heavy-run-form" }),
+      ]);
+      expect(judge).not.toHaveBeenCalled();
+    },
+  );
+
+  it("still judges a launch by the short name", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    await heavyRunFindings(`${LAUNCH} -- rm -f x`, ctx, judge);
+
+    expect(judge).toHaveBeenCalledWith("rm -f x", ctx);
+  });
+
+  it("still judges a launch by a path to the program", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    await heavyRunFindings(
+      "/home/agent/skills/bin/harness.mjs harness heavy-run -- rm -f x",
+      ctx,
+      judge,
+    );
+
+    expect(judge).toHaveBeenCalledWith("rm -f x", ctx);
+  });
+
+  it("still judges a launch through node and the harness script", async () => {
+    const judge = vi.fn().mockResolvedValue(allow);
+
+    await heavyRunFindings(
+      "node skills/bin/harness.mjs harness heavy-run -- rm -f x",
+      ctx,
+      judge,
+    );
+
+    expect(judge).toHaveBeenCalledWith("rm -f x", ctx);
+  });
+});

@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import { commandAt, isLeadingPrefix } from "./command-word.js";
 
 const HARNESS_SCRIPT = /(^|\/)harness(\.mjs|\.sh)?$/;
+const NAMES_HARNESS = /^harness([<>&|]|$)/;
 const NAMES_HEAVY_RUN = /^heavy-run([<>&|]|$)/;
 
 function launchesHere(segment: readonly string[], at: number): boolean {
@@ -44,7 +45,7 @@ export function launchAt(segment: readonly string[]): number | undefined {
 function namesHeavyRun(segment: readonly string[]): boolean {
   return (
     segment.some((word) => NAMES_HEAVY_RUN.test(word)) &&
-    segment.some((word) => HARNESS_SCRIPT.test(word))
+    segment.some((word) => NAMES_HARNESS.test(word))
   );
 }
 
