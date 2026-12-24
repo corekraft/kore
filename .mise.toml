@@ -194,7 +194,7 @@ npm --prefix tools/kore run test:keycloak-image
 """
 
 [tasks.test-integration-scanner-options]
-description = "Run the plaintext scan's real-scanner spec with the pinned trufflehog 3.99.7 on PATH: a made-up secret is refused by file and line on any line, tagged or not, and a file of secret references passes. Sets KORE_CHECK_SCANNER_OPTIONS=1, so a missing scanner fails it. No cluster, no network"
+description = "Run the plaintext scan's real-scanner spec with the pinned trufflehog 3.99.7 on PATH: a made-up secret is refused by file and line on any line, whatever comment sits beside it, and a file of secret references passes. Sets KORE_CHECK_SCANNER_OPTIONS=1, so a missing scanner fails it. No cluster, no network"
 run = "npm --prefix tools/kore run test:scanner-options"
 
 [tasks.test-integration-keycloak-image-release]
