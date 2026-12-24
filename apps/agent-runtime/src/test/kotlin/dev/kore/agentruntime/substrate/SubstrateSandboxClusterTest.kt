@@ -696,15 +696,48 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `an actor that cannot be asked for is logged with the cause that kubectl-ate gave`(output: CapturedOutput) {
+    fun `a marked actor that cannot be asked for is logged with no answer of kubectl-ate`(output: CapturedOutput) {
         cluster.create(spec("7").copy(signIn = true), "session-1", started)
         ate.actors.clear()
         ate.unanswered += "sandbox-7"
 
         cluster.lost("factory")
 
-        assertTrue("Substrate did not report the actor: " in output.out, output.out)
-        assertTrue("code = Unavailable" in output.out, output.out)
+        assertTrue("Substrate did not report the actor" in output.out, output.out)
+        assertFalse("code = Unavailable" in output.out, output.out)
+    }
+
+    @Test
+    fun `a call that Substrate refuses for a marked agent sandbox names no answer of kubectl-ate`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        ate.unanswered += "sandbox-7"
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.find("7") }
+
+        assertFalse("code = Unavailable" in failed.message.orEmpty(), failed.message)
+        assertFalse("code = Unavailable" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a call that Substrate refuses for an unmarked agent sandbox names the cause in its error`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.unanswered += "sandbox-7"
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.find("7") }
+
+        assertTrue("code = Unavailable" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
+    fun `the installer output of a marked agent sandbox is in no error and no audit line`() {
+        installed = CommandResult("", "made-up-installer-output\n", 1)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        assertFalse("made-up-installer-output" in failed.message.orEmpty(), failed.message)
+        assertFalse("made-up-installer-output" in failed.withoutOutput, failed.withoutOutput)
     }
 
     @Test

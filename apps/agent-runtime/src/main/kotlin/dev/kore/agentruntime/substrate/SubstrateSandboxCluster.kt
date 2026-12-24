@@ -57,6 +57,9 @@ class SubstrateFailed(
 private const val DETAIL_LIMIT = 300
 private const val INSTALL = "/usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
 private const val INSTALL_DETAIL_LIMIT = 600
+private const val ACTOR_PREFIX = "sandbox-"
+private const val FAILED_ERROR = 4101
+private const val INSTALLER_ERROR = 4102
 private const val INSTALLER_REFUSES_FOR_NOW = 1
 private const val NO_INSTALLER_FILE = 2
 private const val INSTALLER_REFUSES_FOR_GOOD = 3
@@ -183,6 +186,10 @@ class SubstrateSandboxCluster(
             done.exitCode < 0 || done.exitCode in SIGNAL_EXITS ->
                 "A signal ended the installer (exit code ${done.exitCode}). Try again. If a signal ends it again, " +
                     "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
+            hidesOutputOf(id) ->
+                "The installer ended with exit code ${done.exitCode}. Its output is not shown for a marked agent " +
+                    "sandbox (error $INSTALLER_ERROR). Try again. If the same exit code comes back, ask the owner " +
+                    "of agent-runtime with that error."
             done.exitCode in IMAGE_EXITS ->
                 "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
                     "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
@@ -373,10 +380,27 @@ class SubstrateSandboxCluster(
         }
 
     private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
-        val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
+        if (hidesOutputOfActor(name)) {
+            return SubstrateFailed(
+                "Substrate did not $action. Its output is not shown for a marked agent sandbox " +
+                    "(error $FAILED_ERROR). $next",
+                retry,
+            )
+        }
+        val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         return SubstrateFailed("Substrate did not $action: $detail. $next", retry)
     }
+
+    private fun hidesOutputOfActor(name: String): Boolean =
+        name.startsWith(ACTOR_PREFIX) && hidesOutputOf(name.removePrefix(ACTOR_PREFIX))
+
+    private fun hidesOutputOf(id: String): Boolean =
+        try {
+            records.get(id)?.spec?.signIn != false
+        } catch (_: RuntimeException) {
+            true
+        }
 
     private fun lookAt(name: String): String {
         val target = if (name.startsWith("sandbox-")) " $name" else ""
