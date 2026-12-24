@@ -17,7 +17,10 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 internal class FakeAte : AteCommand {
     val actors = linkedMapOf<String, String>()
@@ -26,6 +29,7 @@ internal class FakeAte : AteCommand {
     val lostAnswers = mutableSetOf<String>()
     var garbled = false
     var refused = false
+    val unanswered = mutableSetOf<String>()
     val policies = linkedMapOf<String, String>()
     var livePolicy: String? = null
     var policyAfterResume: String? = null
@@ -39,6 +43,7 @@ internal class FakeAte : AteCommand {
         if (kind == "egress-policy") return policy(verb, checkNotNull(name), arguments)
         assertEquals("actor", kind)
         if (garbled && verb == "get") return AteResult(0, "not json", "")
+        if (verb == "get" && name in unanswered) return failed("failed to get actor: rpc error: code = Unavailable")
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
         if (verb == "create") {
             if (actors.containsKey(name)) {
@@ -85,6 +90,7 @@ internal class FakeAte : AteCommand {
         """{"metadata": {"name": "$name"}, "status": {"state": "${actors[name]}"}}"""
 }
 
+@ExtendWith(OutputCaptureExtension::class)
 class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
     private var installed = CommandResult("Claude Code 2.1.357 is at /home/agent/.local/bin/claude.\n", "", 0)
@@ -569,6 +575,27 @@ class SubstrateSandboxClusterTest {
         assertEquals("SERVICES_NOT_AVAILABLE", services.code)
         assertEquals("SHAPE_NOT_AVAILABLE", shape.code)
         assertTrue(ate.calls.isEmpty())
+    }
+
+    @Test
+    fun `one marked actor that cannot be asked for does not hide the other lost ones`() {
+        listOf("7", "8").forEach { cluster.create(spec(it).copy(signIn = true), "session-1", started) }
+        ate.actors.clear()
+        ate.unanswered += "sandbox-7"
+
+        assertEquals(listOf("8"), cluster.lost("factory").map { it.spec.id })
+    }
+
+    @Test
+    fun `an actor that cannot be asked for is logged with the cause that kubectl-ate gave`(output: CapturedOutput) {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        ate.actors.clear()
+        ate.unanswered += "sandbox-7"
+
+        cluster.lost("factory")
+
+        assertTrue("Substrate did not report the actor: " in output.out, output.out)
+        assertTrue("code = Unavailable" in output.out, output.out)
     }
 
     @Test
