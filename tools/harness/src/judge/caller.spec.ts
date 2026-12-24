@@ -19,29 +19,26 @@ import { requireJudge } from "./caller.js";
 
 vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
-const PROCESS_FIX = "where this user can read the processes above it";
+const PROCESS_FIX = "If it fails again, run it on the Linux host.";
+const NO_RECORD =
+  "This session has no launch record, so its role cannot be checked. Report to the one who started this session.";
+const OUTSIDE = "/outside";
+const BUNDLE_OUTSIDE = "file:///elsewhere/skills/bin/x.mjs";
 
 describe("where the role check applies", () => {
   it.each(ACTS)("lets a launched judge session %s", async (act) => {
     await expect(requireJudge(await depsOf(), act)).resolves.toBeUndefined();
   });
 
-  it("checks nothing while the flag is off", async () => {
-    const deps = await depsOf({ on: false, processes: table(writer) });
+  it("finds the checkout of the bundle when the command runs in none", async () => {
+    const message = await refusal({ cwd: OUTSIDE, processes: table(writer) });
 
-    await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
-  });
-
-  it("checks nothing with no bundle location", async () => {
-    const deps = await depsOf({ processes: table(writer) });
-    delete deps.bundleUrl;
-
-    await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
+    expect(message).toContain('the wrong role, "writer"');
   });
 
   it("reads the checkout the command runs in when the bundle is in none", async () => {
     const message = await refusal({
-      bundle: "file:///elsewhere/skills/bin/x.mjs",
+      bundle: BUNDLE_OUTSIDE,
       cwd: "/repo/tools/harness",
       processes: table(writer),
     });
@@ -49,13 +46,36 @@ describe("where the role check applies", () => {
     expect(message).toContain('the wrong role, "writer"');
   });
 
-  it("checks nothing when neither the bundle nor the command is in a checkout", async () => {
-    const deps = await depsOf({
-      bundle: "file:///elsewhere/skills/bin/x.mjs",
-      processes: table(writer),
+  it.each([
+    ["with the flag on", true],
+    ["with the flag off", false],
+  ])("refuses outside every checkout %s", async (_case, on) => {
+    const message = await refusal({
+      on,
+      bundle: BUNDLE_OUTSIDE,
+      cwd: OUTSIDE,
     });
 
-    await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
+    expect(message).toContain("no main checkout holds /elsewhere or /outside");
+    expect(message).toContain("Run it from the main checkout.");
+  });
+
+  it("refuses outside every checkout when the bundle path is not known", async () => {
+    const deps = await depsOf({ cwd: OUTSIDE });
+    delete deps.bundleUrl;
+
+    await expect(requireJudge(deps, "merge")).rejects.toThrow(
+      "the path of the harness bundle is not known, and /outside is in no main checkout. Run it from the main checkout.",
+    );
+  });
+
+  it("goes by the working folder when the bundle path is not known", async () => {
+    const deps = await depsOf({ cwd: "/repo/tools", processes: table(writer) });
+    delete deps.bundleUrl;
+
+    await expect(requireJudge(deps, "merge")).rejects.toThrow(
+      'the wrong role, "writer"',
+    );
   });
 
   it("reads the flag and the ledger of the main checkout from a worktree", async () => {
@@ -222,6 +242,26 @@ describe("the claude processes the role check reads", () => {
       );
     },
   );
+});
+
+describe("what the role check says when it cannot read", () => {
+  it.each([...ACTS, "land" as const])(
+    "refuses to %s with the cause when a process cannot be read",
+    async (act) => {
+      const broken = table(shell, judge);
+      broken.startValues = () =>
+        Promise.reject(new Error("Reading /proc/102/environ failed: EMFILE."));
+
+      const message = await refusal({ processes: broken }, act);
+
+      expect(message).toContain(`Not allowed to ${act} this pull request`);
+      expect(message).toContain(
+        "the processes above this command cannot be read",
+      );
+      expect(message).toContain("Reading /proc/102/environ failed: EMFILE.");
+      expect(message).not.toContain("no claude process");
+    },
+  );
 
   it.each([
     ["a process above", table(shell, undefined)],
@@ -238,12 +278,24 @@ describe("the claude processes the role check reads", () => {
 });
 
 describe("the launch record the role check matches", () => {
-  it("refuses a judge session with no launch record", async () => {
-    const message = await refusal({ launches: [["judge-b", "judge"]] });
+  it.each(ACTS)(
+    "refuses to %s for a judge session with no launch record",
+    async (act) => {
+      const message = await refusal({ launches: [["judge-b", "judge"]] }, act);
 
-    expect(message).toContain('there is no launch record for "judge-a"');
-    expect(message).not.toContain("wrong role");
-    expect(message).toContain(JUDGE_START);
+      expect(message).toBe(
+        `Not allowed to ${act} this pull request. ${NO_RECORD}`,
+      );
+    },
+  );
+
+  it("refuses to land for a product lead with no launch record", async () => {
+    const message = await refusal(
+      { launches: [], processes: table(lead) },
+      "land",
+    );
+
+    expect(message).toBe(`Not allowed to land this pull request. ${NO_RECORD}`);
   });
 
   it("goes by the newest launch record of the name", async () => {

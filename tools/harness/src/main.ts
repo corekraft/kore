@@ -101,7 +101,6 @@ async function coldRun(argv: string[]): Promise<void> {
     processes: processTable({
       platform: process.platform,
       pid: process.pid,
-      runner: new ProcessRunner(),
       readFile: (path) => readFile(path, "utf8"),
       readlink: (path) => readlink(path),
     }),

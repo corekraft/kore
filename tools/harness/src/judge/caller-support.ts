@@ -94,6 +94,17 @@ export async function depsOf(setup: Setup = {}): Promise<CliDeps> {
   } as CliDeps;
 }
 
+export async function reportsOf(deps: CliDeps) {
+  const ledger = new Ledger(deps.fs, deps.clock, deps.ids, LEDGER);
+  const { events } = await ledger.list({ kind: "judge.role-check" });
+  return events.map(({ act, cause, roleFound, wouldRefuse }) => ({
+    act,
+    cause,
+    roleFound,
+    wouldRefuse,
+  }));
+}
+
 export async function refusal(
   setup: Setup,
   act: JudgeAct = "merge",

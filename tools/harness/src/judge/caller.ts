@@ -1,20 +1,21 @@
-import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
-import type {
-  CliDeps,
-  FileSystem,
-  ProcessEntry,
-  ProcessTable,
-  StartValues,
-} from "../runtime/index.js";
-import { NAME_VARIABLE, ROLE_VARIABLE } from "../sender/index.js";
+import { resolve } from "node:path";
+import { DEFAULT_LEDGER, Ledger, type RoleCheckAct } from "../ledger/index.js";
+import type { CliDeps } from "../runtime/index.js";
+import { mainCheckoutOf } from "./caller-checkout.js";
+import { report } from "./caller-report.js";
+import {
+  claudeStartsAbove,
+  sessionAbove,
+  type Fault,
+  type Finding,
+  type Session,
+} from "./caller-sessions.js";
 import { JudgeError } from "./errors.js";
 import { localFlagOn } from "./self-change-flag.js";
 
 export const JUDGE_ROLE_FLAG = "judge-role-check";
 
-export type JudgeAct = "merge" | "approve" | "send back" | "land";
+export type JudgeAct = RoleCheckAct;
 
 const JUDGE = {
   roles: ["judge"],
@@ -35,98 +36,16 @@ const RULES: Readonly<Record<JudgeAct, typeof JUDGE>> = {
   land: LEAD,
 };
 
-const REREAD =
-  "Rerun the command. If it fails again, run it on a host where this user can read the processes above it: /proc on Linux, ps on macOS.";
-
-interface Fault {
-  cause: string;
-  fix?: string;
-}
+const NO_RECORD: Fault = {
+  code: "no-launch-record",
+  cause:
+    "This session has no launch record, so its role cannot be checked. Report to the one who started this session.",
+};
 
 type Deps = Pick<
   CliDeps,
-  "fs" | "clock" | "ids" | "bundleUrl" | "processes" | "cwd"
+  "fs" | "clock" | "ids" | "bundleUrl" | "processes" | "cwd" | "stderr"
 >;
-
-const CLAUDE = "claude";
-
-function isClaude({ name, program }: ProcessEntry): boolean {
-  const file = basename(program?.replace(/ \(deleted\)$/, "") ?? "");
-  return name === CLAUDE || file === CLAUDE;
-}
-
-async function claudeStartsAbove(
-  table: ProcessTable,
-): Promise<(StartValues | undefined)[] | undefined> {
-  const own = await table.entry(table.pid);
-  if (own === undefined) {
-    return undefined;
-  }
-  const starts: (StartValues | undefined)[] = [];
-  const seen = new Set<number>();
-  let pid = own.parent;
-  while (pid !== 0) {
-    const entry = seen.has(pid) ? undefined : await table.entry(pid);
-    if (entry === undefined) {
-      return undefined;
-    }
-    seen.add(pid);
-    if (isClaude(entry)) {
-      starts.push(await table.startValues(pid, [ROLE_VARIABLE, NAME_VARIABLE]));
-    }
-    pid = entry.parent;
-  }
-  return starts;
-}
-
-interface Session {
-  role: string;
-  name: string;
-}
-
-function sessionOf(start: StartValues | undefined): Session | Fault {
-  if (start === undefined) {
-    return {
-      cause:
-        "the start environment of a claude process above this command cannot be read.",
-      fix: REREAD,
-    };
-  }
-  const role = start.get(ROLE_VARIABLE);
-  if (!role) {
-    return {
-      cause: `a claude process above this command has no ${ROLE_VARIABLE}.`,
-    };
-  }
-  const name = start.get(NAME_VARIABLE);
-  return name
-    ? { role, name }
-    : { cause: `a claude process above this command has no ${NAME_VARIABLE}.` };
-}
-
-function claimed(
-  starts: (StartValues | undefined)[],
-  roles: readonly string[],
-): Session | Fault {
-  const sessions: Session[] = [];
-  for (const session of starts.map(sessionOf)) {
-    if ("cause" in session) {
-      return session;
-    }
-    sessions.push(session);
-  }
-  const [first, ...others] = sessions as [Session, ...Session[]];
-  if (others.some((s) => s.role !== first.role || s.name !== first.name)) {
-    return {
-      cause: "the claude processes above this command differ in role or name.",
-    };
-  }
-  return roles.includes(first.role)
-    ? first
-    : {
-        cause: `a claude process above this command has the wrong role, "${first.role}".`,
-      };
-}
 
 async function unrecorded(
   deps: Deps,
@@ -141,114 +60,85 @@ async function unrecorded(
     recorded = events.filter((event) => event.agent === name).at(-1)?.role;
   } catch (error) {
     return {
+      code: "ledger-unreadable",
       cause: `the launch records cannot be read (${(error as Error).message}).`,
       fix: `Give this user read access to \`${path}\`, then rerun the command.`,
     };
   }
   if (recorded === undefined) {
-    return {
-      cause: `there is no launch record for "${name}" in the ledger of the main checkout.`,
-    };
+    return NO_RECORD;
   }
   return recorded === role
     ? undefined
     : {
+        code: "record-differs",
         cause: `the newest launch record of "${name}" has the role "${recorded}", not "${role}".`,
       };
 }
 
-async function faultOf(
+async function findingOf(
   deps: Deps,
   main: string,
   act: JudgeAct,
-): Promise<Fault | undefined> {
-  const starts =
-    deps.processes === undefined
-      ? undefined
-      : await claudeStartsAbove(deps.processes);
-  if (starts === undefined) {
-    return {
-      cause: "the processes above this command cannot be read.",
-      fix: REREAD,
-    };
+): Promise<Finding> {
+  const starts = await claudeStartsAbove(deps.processes);
+  if (!Array.isArray(starts)) {
+    return { fault: starts };
   }
   if (starts.length === 0) {
     return act === "send back"
-      ? undefined
+      ? { note: "no-claude" }
       : {
-          cause:
-            "no claude process is above this command, so no session can be checked.",
+          fault: {
+            code: "no-claude",
+            cause:
+              "no claude process is above this command, so no session can be checked.",
+          },
         };
   }
-  const session = claimed(starts, RULES[act].roles);
-  return "cause" in session ? session : await unrecorded(deps, main, session);
+  const session = sessionAbove(starts);
+  if ("cause" in session) {
+    return { fault: session };
+  }
+  const { role } = session;
+  if (!RULES[act].roles.includes(role)) {
+    const cause = `a claude process above this command has the wrong role, "${role}".`;
+    return { role, fault: { code: "wrong-role", cause } };
+  }
+  const fault = await unrecorded(deps, main, session);
+  return fault === undefined ? { role } : { role, fault };
 }
 
-async function commonCheckout(
-  fs: FileSystem,
-  checkout: string,
-): Promise<string | undefined> {
-  const pointer = join(checkout, ".git");
-  if (await fs.isDirectory(pointer)) {
-    return checkout;
-  }
-  let link: string;
-  try {
-    link = await fs.readFile(pointer);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return undefined;
-    }
-    throw error;
-  }
-  const gitdir = resolve(checkout, /^gitdir: (.+)$/m.exec(link)?.[1] ?? ".");
-  const common = await fs.readFile(join(gitdir, "commondir"));
-  return dirname(resolve(gitdir, common.trim()));
+async function observe(deps: Deps, main: string, act: JudgeAct): Promise<void> {
+  const finding = await findingOf(deps, main, act).catch(
+    (error: unknown): Finding => ({
+      fault: {
+        code: "check-failed",
+        cause: `the check failed (${(error as Error).message}).`,
+      },
+    }),
+  );
+  await report(deps, main, act, finding);
 }
 
-async function checkoutHolding(
-  fs: FileSystem,
-  folder: string,
-): Promise<string | undefined> {
-  let at = resolve(folder);
-  let main = await commonCheckout(fs, at);
-  while (main === undefined && dirname(at) !== at) {
-    at = dirname(at);
-    main = await commonCheckout(fs, at);
+function refusal(act: JudgeAct, fault: Fault): string {
+  const head = `Not allowed to ${act} this pull request`;
+  if (fault.code === NO_RECORD.code) {
+    return `${head}. ${fault.cause}`;
   }
-  return main;
-}
-
-async function mainCheckoutOf(deps: Deps): Promise<string | undefined> {
-  if (deps.bundleUrl === undefined) {
-    return undefined;
-  }
-  const checkout = resolve(dirname(fileURLToPath(deps.bundleUrl)), "../..");
-  try {
-    return (
-      (await commonCheckout(deps.fs, checkout)) ??
-      (await checkoutHolding(deps.fs, deps.cwd))
-    );
-  } catch (error) {
-    throw new JudgeError(
-      `The role of this session cannot be checked: the main checkout cannot be found from ${checkout} or ${deps.cwd} (${(error as Error).message}). Run the command and the harness bundle from a whole git checkout, then rerun.`,
-    );
-  }
+  const { roles, start } = RULES[act];
+  const next = fault.detail ?? fault.fix ?? start;
+  return `${head}: ${fault.cause} Only a session with the role ${roles.join(" or ")} may. ${next}`;
 }
 
 export async function requireJudge(deps: Deps, act: JudgeAct): Promise<void> {
-  const main = await mainCheckoutOf(deps);
-  if (
-    main === undefined ||
-    !(await localFlagOn(deps.fs, main, JUDGE_ROLE_FLAG))
-  ) {
+  const main = await mainCheckoutOf(deps, act);
+  if (!(await localFlagOn(deps.fs, main, JUDGE_ROLE_FLAG))) {
+    await observe(deps, main, act);
     return;
   }
-  const fault = await faultOf(deps, main, act);
+  const { fault } = await findingOf(deps, main, act);
   if (fault !== undefined) {
-    const { roles, start } = RULES[act];
-    throw new JudgeError(
-      `Not allowed to ${act} this pull request: ${fault.cause} Only a session with the role ${roles.join(" or ")} may. ${fault.fix ?? start}`,
-    );
+    throw new JudgeError(refusal(act, fault));
   }
 }
