@@ -95,7 +95,9 @@ describe("readAppFlags counts nothing off that reaches past the app's flag file"
       );
     },
   );
+});
 
+describe("readAppFlags gives the next step with a refusal", () => {
   it.each([
     ["covers nonprod only", "local", {}],
     ["covers nonprod only", "vps", {}],
