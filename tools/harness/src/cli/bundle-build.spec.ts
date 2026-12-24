@@ -194,6 +194,31 @@ describe("BundleBuild names the fix when git cannot add or remove the scratch ch
     await expect(build().run(WT)).rejects.toThrow(
       `The harness bundle did not build in ${SCRATCH}: Could not resolve esbuild.`,
     );
+    expect(stdout).toHaveBeenCalledWith(
+      `git worktree failed in ${WT}: fatal: locked. Run \`git worktree prune\`, remove the scratch folder ${SCRATCH}, then rerun \`harness bundle build --worktree ${WT}\`.\n`,
+    );
+  });
+});
+
+describe("BundleBuild is safe to run again", () => {
+  it("gives the same result on a second run, and builds the scratch checkout again", async () => {
+    const first = await build().run(WT);
+    const second = await build().run(WT);
+
+    expect(second).toEqual(first);
+    expect(ran().filter((line) => line.startsWith("npm ci"))).toHaveLength(2);
+  });
+
+  it("builds again and succeeds when it is rerun after a build that failed", async () => {
+    const key = `node ${SCRATCH}/tools/harness/build.mjs ${OUTS}`;
+    fails(key, "Could not resolve esbuild");
+    await expect(build().run(WT)).rejects.toThrow("did not build");
+
+    failures.delete(key);
+    await expect(build().run(WT)).resolves.toEqual({
+      head: HEAD,
+      bundle: BASE,
+    });
   });
 });
 

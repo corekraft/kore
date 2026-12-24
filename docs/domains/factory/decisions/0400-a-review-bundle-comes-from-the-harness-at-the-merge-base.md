@@ -9,6 +9,8 @@ last-verified: 2026-12-24
 
 Source: [one command builds the harness bundle for a head, and the posted review shows which bundle made it](https://github.com/corekraft/kore/issues/8923)
 
+Refines: [The harness bundle is a build output, not a committed file](0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md). The bundle stays a build output; for a review, it is now built from the merge base's harness rather than the worktree's own, so that a head is never judged by the code it changes.
+
 ## Context
 
 A worktree's harness bundle was built from that worktree's own harness. A head that changed `tools/harness` was therefore reviewed by code it had just changed, and the review could pass a change against its own rules.

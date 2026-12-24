@@ -21,6 +21,10 @@ const BUNDLE_FILES = [
 const DEFINITIONS = [".claude", ".mcp.json"];
 const RULES = ["AGENTS.md", "CLAUDE.md"];
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function rerunFix(worktree: string): string {
   return `Check the worktree path and that origin/main is fetched, then rerun \`harness bundle build --worktree ${worktree}\`.`;
 }
@@ -105,7 +109,9 @@ export class BundleBuild {
     try {
       await this.compile(scratch, worktree);
     } catch (error) {
-      await this.remove(worktree, scratch, fix).catch(() => undefined);
+      await this.remove(worktree, scratch, fix).catch((cleanup: unknown) =>
+        this.ports.stdout(`${messageOf(cleanup)}\n`),
+      );
       throw error;
     }
     await this.remove(worktree, scratch, fix);
