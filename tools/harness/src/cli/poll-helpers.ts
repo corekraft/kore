@@ -15,7 +15,7 @@ import {
   trustedRows,
   type AuthorTrust,
 } from "../marker-author/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import { CommandError, type CommandContext } from "../runtime/index.js";
 
 type TrustRead =
   { readonly value: AuthorTrust | undefined } | { readonly error: string };
@@ -27,8 +27,14 @@ export async function markerTrustOf(
   if (!on) {
     return { value: undefined };
   }
+  return trustFromConfig(context, await context.deps.root());
+}
+
+async function trustFromConfig(
+  context: CommandContext,
+  root: string,
+): Promise<TrustRead> {
   const { fs } = context.deps;
-  const root = await context.deps.root();
   const file = join(root, HARNESS_CONFIG);
   if (!(await fs.exists(file))) {
     return {
@@ -45,6 +51,35 @@ export async function markerTrustOf(
     };
   }
   return { value: { owner: config.ownerLogin } };
+}
+
+export async function markerTrustFor(
+  context: CommandContext,
+): Promise<TrustRead> {
+  const { deps } = context;
+  let root: string;
+  try {
+    root = await deps.root();
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return {
+        error: `The repo root cannot be found (${error.message}), so the marker-known-authors flag cannot be read. Run the harness from inside the repository, or set CLAUDE_PROJECT_DIR to its root, then rerun.`,
+      };
+    }
+    throw error;
+  }
+  let on: boolean;
+  try {
+    on = await markerAuthorsOn(deps.fs, root);
+  } catch (error) {
+    if (error instanceof FlagError) {
+      return {
+        error: `The local overlay cannot be read, so the marker-known-authors flag cannot be read. ${error.message}`,
+      };
+    }
+    throw error;
+  }
+  return on ? trustFromConfig(context, root) : { value: undefined };
 }
 
 export async function ownerLogin(
@@ -81,23 +116,7 @@ export function commentFilterOf(trust: AuthorTrust | undefined): CommentFilter {
 export async function markerCommentFilter(
   context: CommandContext,
 ): Promise<CommentFilter | string> {
-  const root = await context.deps.root().catch((error: unknown) => error);
-  if (typeof root !== "string") {
-    const reason = root instanceof Error ? root.message : String(root);
-    return `The repo root cannot be found (${reason}), so the marker-known-authors flag cannot be read. Run the harness from inside the repository, or set CLAUDE_PROJECT_DIR to its root, then rerun.`;
-  }
-  const on = await markerAuthorsOn(context.deps.fs, root).catch(
-    (error: unknown) => {
-      if (error instanceof FlagError) {
-        return error;
-      }
-      throw error;
-    },
-  );
-  if (on instanceof FlagError) {
-    return `The local overlay cannot be read, so the marker-known-authors flag cannot be read. ${on.message}`;
-  }
-  const trust = await markerTrustOf(context, on === true);
+  const trust = await markerTrustFor(context);
   if ("error" in trust) {
     return trust.error;
   }
