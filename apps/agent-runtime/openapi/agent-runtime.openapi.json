@@ -1,6 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": { "title": "Agent runtime API", "version": "1.0.0" },
+  "security": [{ "platformToken": [] }],
   "paths": {
     "/api/v1/agent-sandboxes": {
       "get": {
@@ -13,7 +14,7 @@
           },
           "400": { "$ref": "#/components/responses/FieldInvalid" },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
@@ -53,7 +54,7 @@
             }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
@@ -61,7 +62,11 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
-            "description": "SANDBOX_NOT_FOUND: the request key belongs to an agent sandbox that the caller cannot see. STARTS_OFF: the flag agent-runtime.sandbox-api is off for the caller, and nothing is created.",
+            "description": "SANDBOX_NOT_FOUND: the request key belongs to an agent sandbox that the caller cannot see. STARTS_OFF: the flag agent-runtime.sandbox-api is off for the caller, or the service started with starts off, and nothing is created. detail.flag names the flag.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "SANDBOX_NOT_HELD: an earlier start with this Idempotency-Key left a stop that is not done. Send the stop of the agent sandbox again, then repeat the start. REQUEST_KEY_CONFLICT: the first start with this Idempotency-Key has another value of signIn, or its marked agent sandbox has ended, and nothing is created. Send a new Idempotency-Key.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -69,7 +74,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created.",
+            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -93,7 +98,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -115,11 +120,11 @@
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
         "responses": {
           "200": {
-            "description": "The agent sandbox in the state GONE, after its archive is confirmed.",
+            "description": "The agent sandbox in the state GONE, after its archive is confirmed. A marked agent sandbox also ends with no confirmed archive: while no archive adapter is set, and at its last end.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AgentSandbox" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -127,7 +132,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "ARCHIVE_NOT_CONFIRMED: the archive failed, and the agent sandbox stays. Fix the archive and send the request again. WORKER_NOT_REVOKED: Identity did not revoke the worker identity, and the agent sandbox stays. Send the request again.",
+            "description": "ARCHIVE_NOT_CONFIRMED: the archive failed, and the agent sandbox stays. Fix the archive and send the request again. WORKER_NOT_REVOKED: Identity did not revoke the worker identity, and an agent sandbox with no mark stays. Send the request again. A marked one is deleted all the same.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -151,7 +156,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -167,7 +172,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "ACTION_NOT_AVAILABLE: this cluster cannot do this call.",
+            "description": "ACTION_NOT_AVAILABLE: suspend is off on this service, this cluster cannot do this call, or the agent sandbox is marked for sign-in.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
@@ -187,7 +192,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -231,11 +236,11 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "401": {
-            "description": "CALLER_UNKNOWN: the service cannot tell who calls. Each route gives this answer until the caller check is set.",
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client runs a command in it.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -263,6 +268,9 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "platformToken": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT", "description": "A token of the realm platform for the audience agent-runtime." }
+    },
     "responses": {
       "FieldInvalid": {
         "description": "FIELD_INVALID: a field of the request is missing or not valid.",
@@ -302,6 +310,11 @@
           "live": {
             "type": "boolean",
             "description": "Selects the size only when the request has no preset and no shape."
+          },
+          "signIn": {
+            "type": "boolean",
+            "default": false,
+            "description": "Marks the agent sandbox for sign-in. No call removes the mark, and the service does not suspend a marked agent sandbox."
           },
           "preset": { "type": "string", "description": "The name of a tested shape: writer-4gi. Send preset or shape, not both." },
           "shape": { "$ref": "#/components/schemas/WorkloadShape", "description": "Send preset or shape, not both." },
@@ -353,6 +366,23 @@
           "product": { "type": "string" },
           "idea": { "type": "string" },
           "holder": { "type": ["string", "null"] },
+          "signIn": { "type": "boolean", "description": "True when the agent sandbox is marked for sign-in." },
+          "endWarning": {
+            "type": ["string", "null"],
+            "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start."
+          },
+          "signInEnd": {
+            "type": ["string", "null"],
+            "description": "Set for a marked agent sandbox: the last possible end, date and time, and the act of the owner."
+          },
+          "archiveNote": {
+            "type": ["string", "null"],
+            "description": "Set for a marked agent sandbox while no archive adapter is set: no transcript of it is kept."
+          },
+          "takesNewTickets": {
+            "type": "boolean",
+            "description": "False in the last 2 hours before the last end of a marked agent sandbox. Its lane then takes no new ticket."
+          },
           "state": { "type": "string", "enum": ["WARM", "HELD", "ARCHIVING", "GONE"] },
           "step": {
             "type": "string",
@@ -379,10 +409,48 @@
       },
       "AgentSandboxList": {
         "type": "object",
-        "required": ["suborg", "sandboxes"],
+        "required": ["suborg", "sandboxes", "notices", "ended"],
         "properties": {
           "suborg": { "type": "string" },
-          "sandboxes": { "type": "array", "items": { "$ref": "#/components/schemas/AgentSandbox" } }
+          "archiveNote": {
+            "type": ["string", "null"],
+            "description": "Set while no archive adapter is set: no transcript is kept, and no agent sandbox with no mark starts."
+          },
+          "sandboxes": { "type": "array", "items": { "$ref": "#/components/schemas/AgentSandbox" } },
+          "notices": {
+            "type": "array",
+            "description": "Messages to the owner about the end of a marked agent sandbox that this caller can see. A notice about a record that the service cannot read goes to each caller of the suborg. The service keeps them on disk when it has a records directory, so a restart keeps them.",
+            "items": {
+              "type": "object",
+              "required": ["id", "sandboxId", "message"],
+              "properties": {
+                "id": { "type": "string", "description": "The id of this notice. Each new notice has a new id." },
+                "sandboxId": { "type": "string" },
+                "message": { "type": "string", "description": "One of the fixed texts of the service, with the id of the agent sandbox." }
+              }
+            }
+          },
+          "ended": {
+            "type": "array",
+            "description": "Each ended marked agent sandbox that this caller can see, with the result of its sign-out.",
+            "items": {
+              "type": "object",
+              "required": ["id", "suborg", "lane", "endedAt", "signedOut"],
+              "properties": {
+                "id": { "type": "string" },
+                "suborg": { "type": "string" },
+                "holder": { "type": ["string", "null"] },
+                "lane": { "type": "string" },
+                "endedAt": { "type": "string", "format": "date-time" },
+                "signedOut": { "type": "boolean", "description": "False when the sign-out failed." },
+                "endedBecause": {
+                  "type": ["string", "null"],
+                  "enum": ["CRASHED", "SUSPENDED", "LOST", null],
+                  "description": "Set when the service ended the agent sandbox because it crashed, was suspended or was not found."
+                }
+              }
+            }
+          }
         }
       },
       "Refusal": {

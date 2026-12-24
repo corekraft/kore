@@ -3,6 +3,11 @@
   "flags":
     [
       {
+        "name": "agent-runtime-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-mesh-enrollment",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -799,6 +804,11 @@
         "applies": ["prod"]
       },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
+      {
+        "name": "agent-runner-fstrim-four-hours",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },

@@ -18,7 +18,22 @@ const NAMES = [
   ["a token shape", ["gh", "p_", "a".repeat(20)].join("")],
 ] as const;
 
-function posting(name: string, line = "Now: A step", more = {}) {
+const PULL = "https://github.com/corekraft/kore/pull/11";
+
+function githubAnswer(title: string) {
+  const pull = {
+    title,
+    url: PULL,
+    headRefName: "undercurrent-lead",
+    isCrossRepository: false,
+    commits: { nodes: [] },
+  };
+  const open = { nodes: title === "" ? [] : [pull] };
+  const data = { repository: { open, merged: { nodes: [] } } };
+  return { code: 0, stdout: JSON.stringify({ data }), stderr: "" };
+}
+
+function posting(name: string, line = "Now: A step", more = {}, title = "") {
   const files = new Map([
     ["/lanes/undercurrent-lead.state", ""],
     [
@@ -46,9 +61,7 @@ function posting(name: string, line = "Now: A step", more = {}) {
       return { code: 0, stdout: on, stderr: "" };
     }
     if (args[0] === "api") {
-      const empty = { nodes: [] };
-      const data = { repository: { open: empty, merged: empty } };
-      return { code: 0, stdout: JSON.stringify({ data }), stderr: "" };
+      return githubAnswer(title);
     }
     if (args[0] === "workflow") {
       dispatched.push(args.join(" "));
@@ -98,7 +111,7 @@ describe("the name of a writer session under the lead", () => {
       expect(await lane.publish()).toEqual({
         ok: false,
         stderr: [
-          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n$.writers[0].name\n",
+          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n$.writers[0].name\n",
         ],
       });
       expect(lane.dispatched).toEqual([]);
@@ -138,7 +151,7 @@ describe("the name of a terminal that a Writer line names and another lead start
       expect(await lane.publish()).toEqual({
         ok: false,
         stderr: [
-          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n$.writers[0].name\n",
+          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n$.writers[0].name\n",
         ],
       });
       expect(lane.dispatched).toEqual([]);
@@ -193,10 +206,46 @@ describe("a Cockpit line that holds a widened form", () => {
       expect(await lane.publish()).toEqual({
         ok: false,
         stderr: [
-          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n$.blockers[0].text\n",
+          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n$.blockers[0].text\n",
         ],
       });
       expect(lane.dispatched).toEqual([]);
     },
   );
+});
+
+describe("a pull title that a rule refuses", () => {
+  it.each([
+    ["fix: the /invented route", "path or address"],
+    ["see infra/plans/invented.md", "path or address"],
+    [`fix: a change for ${handle}`, "owner name or secret"],
+    [`chore: drop the ${["gh", "p_"].join("")} prefix`, "owner name or secret"],
+  ])(
+    "does not stop the post of %j, which holds its number instead",
+    async (title, rule) => {
+      const lane = posting("writer-one", "Now: A step", {}, title);
+
+      expect(await lane.publish()).toMatchObject({
+        ok: true,
+        stderr: [
+          `The title of ${PULL} breaks the ${rule} rule. The record holds \`#11: title not shown\` in its place. Change that title to show it.\n`,
+        ],
+      });
+      expect(lane.dispatched[0]).toContain('"title":"#11: title not shown"');
+      expect(lane.dispatched[0]).not.toContain(title);
+    },
+  );
+
+  it("does not let a refused line of the lane itself be posted", async () => {
+    const line = "Blocker: read /invented";
+    const lane = posting("writer-one", line, {}, "fix: the /invented route");
+
+    expect(await lane.publish()).toEqual({
+      ok: false,
+      stderr: [
+        "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n$.blockers[0].text\n",
+      ],
+    });
+    expect(lane.dispatched).toEqual([]);
+  });
 });

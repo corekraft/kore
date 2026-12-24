@@ -3,6 +3,8 @@ package dev.kore.agentruntime.sandbox
 import java.time.Instant
 
 class FakeSandboxCluster : SandboxCluster {
+    override val keepsRecords = true
+
     private val records = linkedMapOf<String, SandboxRecord>()
 
     private val ended = mutableSetOf<String>()

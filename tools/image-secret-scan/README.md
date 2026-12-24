@@ -3,8 +3,12 @@
 `cli.py` scans the file of a container image for secrets before the image is pushed. It uses the TruffleHog version that `.mise.toml` pins, and three rules of its own: an age secret key and a Claude token in [rules.yaml](rules.yaml), and a private key in PEM form in `scan.py`, because TruffleHog gives a rule of its own only 1000 bytes of text.
 
 ```
-python3 -B cli.py --scanner <trufflehog> --out <file> [--accepted <file>] [--known <name>] <name>=<image file>
+python3 -B cli.py --scanner <trufflehog> --out <file> [--accepted <file>] [--draft <new file>] [--known <name>] <name>=<image file>
 ```
+
+`public_images.py --app <images folder> [--jib <folder>] [--other <folder>] --scanner <trufflehog> --out <file>` reads `images.json` and gives `cli.py` each public image whose file is in the folder for its builder, with the accepted file of the application. `--all <file>` holds the full list of a run that leaves images out, so that an accepted entry of such an image stays valid.
+
+In `app-images.yml`, both build jobs run it before they upload the image files, and the `scan` job, which holds only `contents: read`, runs it again. The `sign` job pushes a public image file only with the sha256 that the `scan` job gave. In a public repository, the build jobs refuse an image that does not declare visibility `public`, before the build.
 
 The reasons are in [ADR 0370: The image workflow reads each file of an image for secrets before the push](../../docs/domains/images/decisions/0370-the-image-workflow-reads-each-file-of-an-image-for-secrets-before-the-push.md).
 
@@ -26,6 +30,10 @@ It gives TruffleHog the printable text of each file, also the text that a file h
 
 It stops when it cannot read a file: an archive that is broken, cut off, locked, too large or too deep, data after the end of an archive or of a packed stream, bytes of a zip archive that no entry of its directory accounts for, a tar entry of an unknown type, two members of the image file with one name, a key that stands twice in the manifest or the configuration, a format that it cannot open (`zstd`, `7z`, `rar`, `lz4`, `lzip`, `lzop`, `compress`, `cab`, `squashfs`, `cpio`, `rpm`, `xar`, framed `snappy`, a git pack file), or a skip that TruffleHog logs.
 
+## A local database address
+
+A local JDBC address without parameters is no finding of the `JDBC` rule of TruffleHog. Its scheme is `jdbc:postgresql:` and its host is `localhost` or `127.0.0.1`. Then come an optional port and an optional `/name` of letters, digits, `_` and `-`. The address must end there, in the bytes of the file: at the end of the file, at a line end, at a NUL byte, or at the next entry of a Java class file. The scan changes `jdbc:` of such an address before TruffleHog reads it, so the other rules still read the address. Every other byte after it keeps the finding, for example a space, a tab, a quote or a letter that is not ASCII. So a user, a password, a parameter and another host stay a finding. So does an address that the file holds as base64 or as UTF-16.
+
 ## What it cannot find
 
 - A secret with no known form, for example a password that a person chose.
@@ -37,6 +45,14 @@ It stops when it cannot read a file: an archive that is broken, cut off, locked,
 - A key that a file holds in base64 that does not start at the `BEGIN` line of the key.
 
 ## A false finding
+
+Run the scan on your computer, from a checkout of this repository:
+
+```
+mise exec python@3.13.5 -- python3 -B tools/image-secret-scan/cli.py --scanner "$(mise which trufflehog)" --out <file> --draft <new file> <name>=<image file>
+```
+
+It writes one entry for each finding to the new file, with an empty reason, and prints the name of that file. Write each reason: the scan refuses an empty one. The workflow never passes `--draft`.
 
 Write an entry in `image-secret-scan-accepted.json` in the folder of the application:
 

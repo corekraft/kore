@@ -43,11 +43,11 @@ class OpenApiFileTest {
     }
 
     @Test
-    fun `the start route lists the answers 201, 202, 400, 404, 410, 422 and 429`() {
+    fun `the start route lists the answers 201, 202, 400, 404, 409, 410, 422 and 429`() {
         val answers = start().path("responses").propertyNames()
 
         assertTrue(
-            answers.containsAll(listOf("201", "202", "400", "404", "410", "422", "429")),
+            answers.containsAll(listOf("201", "202", "400", "404", "409", "410", "422", "429")),
             "The route lists only $answers.",
         )
     }
@@ -61,8 +61,25 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the view says that signInEnd can be null, as an unmarked agent sandbox has none`() {
+        val signInEnd = schema("AgentSandbox").path("properties").path("signInEnd")
+
+        assertEquals(listOf("string", "null"), names(signInEnd.path("type")))
+    }
+
+    @Test
     fun `the answer 404 of a start names the code STARTS_OFF`() {
-        assertTrue("STARTS_OFF" in start().path("responses").path("404").path("description").asString())
+        val description = start().path("responses").path("404").path("description").asString()
+
+        assertTrue("STARTS_OFF" in description)
+        assertTrue("the service started with starts off" in description, description)
+    }
+
+    @Test
+    fun `the answer 422 of a suspend says that suspend can be off`() {
+        val suspend = file.path("paths").path("/api/v1/agent-sandboxes/{id}/suspend").path("post")
+
+        assertTrue("suspend is off" in suspend.path("responses").path("422").path("description").asString())
     }
 
     @Test
