@@ -34,13 +34,13 @@ class MountedFlagStates(
         try {
             val text = readStateFile()
             if (text == null) {
-                log("The flag state file $stateFile, set by $SETTING, is missing. Every flag reads off. Write the file at its path, then wait 30 seconds for the next read.")
+                log("The flag state file $stateFile, set by $SETTING, is missing. Every flag reads off. $PLATFORM_FIX On a local run only, write the file at its path. Then wait 30 seconds for the next read.")
                 emptySet()
             } else {
                 parseNamedOn(text)
             }
         } catch (failure: IOException) {
-            log("The flag state file $stateFile, set by $SETTING, cannot be read: ${failure.message}. Every flag reads off. Make the file readable at its path, then wait 30 seconds for the next read.")
+            log("The flag state file $stateFile, set by $SETTING, cannot be read: ${failure.message}. Every flag reads off. $PLATFORM_FIX On a local run only, make the file readable at its path. Then wait 30 seconds for the next read.")
             emptySet()
         }
 
@@ -49,17 +49,17 @@ class MountedFlagStates(
             try {
                 MAPPER.readTree(text)
             } catch (failure: JacksonException) {
-                log("The flag state file $stateFile, set by $SETTING, is not correct JSON: ${failure.message}. Every flag reads off. Write one JSON object, such as {\"lanes-view\": true}, then wait 30 seconds for the next read.")
+                log("The flag state file $stateFile, set by $SETTING, is not correct JSON: ${failure.message}. Every flag reads off. $PLATFORM_FIX On a local run only, write one JSON object, such as {\"lanes-view\": true}, at its path. Then wait 30 seconds for the next read.")
                 return emptySet()
             }
         if (!root.isObject) {
-            log("The flag state file $stateFile, set by $SETTING, is not a JSON object of flag names to booleans. Every flag reads off. Write one JSON object, such as {\"lanes-view\": true}, then wait 30 seconds for the next read.")
+            log("The flag state file $stateFile, set by $SETTING, is not a JSON object of flag names to booleans. Every flag reads off. $PLATFORM_FIX On a local run only, write one JSON object, such as {\"lanes-view\": true}, at its path. Then wait 30 seconds for the next read.")
             return emptySet()
         }
         val on = linkedSetOf<String>()
         for ((name, state) in root.properties()) {
             if (!state.isBoolean) {
-                log("The flag $name in $stateFile holds ${state.toString()}, which is not true or false. The flag reads off. Set it to true or false, then wait 30 seconds for the next read.")
+                log("The flag $name in $stateFile holds ${state.toString()}, which is not true or false. The flag reads off. $PLATFORM_FIX On a local run only, set it to true or false at its path. Then wait 30 seconds for the next read.")
             } else if (state.booleanValue()) {
                 on += name
             }
@@ -69,6 +69,8 @@ class MountedFlagStates(
 
     private companion object {
         const val SETTING = "lanes.flags.state-file"
+        const val PLATFORM_FIX =
+            "Set the flag with `harness flag activate <flag> --environment <env>`, which writes the state file of the platform. Check the `/etc/kore/flags` mount that holds the file."
         val REREAD_EVERY: Duration = Duration.ofSeconds(30)
         val MAPPER: JsonMapper = JsonMapper.builder().build()
     }
