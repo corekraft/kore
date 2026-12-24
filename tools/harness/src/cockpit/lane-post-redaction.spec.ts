@@ -237,7 +237,7 @@ describe("a pull title that a rule refuses", () => {
   );
 
   it("does not let a refused line of the lane itself be posted", async () => {
-    const line = "Blocker: read /invented";
+    const line = "Blocker: read [/invented]";
     const lane = posting("writer-one", line, {}, "fix: the /invented route");
 
     expect(await lane.publish()).toEqual({

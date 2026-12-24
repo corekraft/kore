@@ -159,7 +159,7 @@ describe("the flag that gates the lane post", () => {
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.\n`,
+        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. To prove the post while the flag is off, run \`harness cockpit lane-publish --dry-run > record.json\`, then \`gh workflow run cockpit-lane-post.yml --repo corekraft/kore --ref main -F record=@record.json\`, and record the workflow run that the BFF accepted. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml.\n`,
       ],
     });
     expect(lane.run).not.toHaveBeenCalled();
@@ -207,7 +207,7 @@ describe("a lane post that is refused", () => {
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        "gh did not dispatch cockpit-lane-post.yml: not signed in. Run `gh auth status`, then run the command again.\n",
+        "gh did not dispatch cockpit-lane-post.yml: not signed in. Run the command again after you fix that cause. If gh says that it is not signed in, run `gh auth status`.\n",
       ],
     });
     expect(lane.files.has(STAMP)).toBe(false);
