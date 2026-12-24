@@ -186,11 +186,11 @@ class WorkerIdentityTest {
 
         assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
         assertFalse(refusal.message.orEmpty().any { it.isISOControl() }, refusal.message)
-        assertFalse(logLines.any { line -> line.any { it.isISOControl() } }, logLines.toString())
+        assertEquals(listOf("worker identity refused code=INVALID_SANDBOX_ID"), logLines)
     }
 
     @Test
-    fun `each issue, refusal and revoke writes one log line with its sandbox id`() {
+    fun `each issue, refusal and revoke of a valid sandbox id writes one log line with its sandbox id`() {
         val service = service()
         val identity = service.issue(request()).identity.workerIdentityId
         assertThrows(WorkerIdentityRefused::class.java) {
