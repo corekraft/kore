@@ -211,8 +211,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `<token-pipe> kubectl ate create actor <name> --template <atespace>/<template> -a <atespace> --context <context> --token-file -`
        and then
        `<token-pipe> kubectl ate resume actor <name> -a <atespace> --context <context> --token-file -`.
-       After that, suspend and delete that actor. Put `<token-pipe>` in front of
-       each of these commands too, with `--token-file -`.
+       After that, suspend and delete that actor. Run
+       `<token-pipe> kubectl ate suspend actor <name> -a <atespace> --context <context> --token-file -`
+       and then
+       `<token-pipe> kubectl ate delete actor <name> -a <atespace> --context <context> --token-file -`.
     9. If step 5 made the namespace, delete it:
        `kubectl --context <context> delete namespace agent-runtime-substrate-setup`.
        Then take the values of step 2 out again, and run
