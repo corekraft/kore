@@ -117,7 +117,7 @@ export const lanePublishHelp: CommandHelp = {
 
 export const factoryPublishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run.",
+    "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run. The state of main is red when the merge gate's reading of main (readMainRed) holds a run, or when a required check of the head commit of main failed. It is unknown when the gate cannot be read, or a required check is missing, still runs or cannot be read. It is never green without both readings clear. An unknown state prints its causes on stderr, each with a fix.",
   when: "To show main, the environments, the release, the wait on the owner and the totals on the Undercurrent screen.",
   whenNot:
     "To post on a schedule: nothing calls this command by itself. A second post within 10 minutes is refused.",
@@ -141,7 +141,7 @@ export const factoryPublishHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "A post without --dry-run needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout. Then it dispatches one run of cockpit-factory-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 10 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes make one GitHub query and two gh run list calls, ask the two public names of Undercurrent, list the hc terminals, and write, then remove, scratch files under .kore/cockpit.",
+      "A post without --dry-run needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout. Then it dispatches one run of cockpit-factory-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 10 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes make one GitHub query and two gh run list calls, read main with readMainRed as the merge gate does, read the rules of main, the push runs of the head commit and its check runs through gh api, ask the two public names of Undercurrent, list the hc terminals, and write, then remove, scratch files under .kore/cockpit.",
   },
   seeAlso: ["cockpit lane-publish"],
 };

@@ -139,7 +139,7 @@ async function headChecksOf(
         (run) => run["name"] === name && run["status"] !== "completed",
       );
     const state = runs === undefined ? "unknown" : stateOf(runs, stillRuns);
-    if (runs !== undefined && state === "unknown") {
+    if (runs !== undefined && pushed !== undefined && state === "unknown") {
       note(
         `The required check \`${name}\` of commit ${head} has not passed: no run of it passed, or the workflow of that name still runs. ${look(`${path}&per_page=${PAGE}`)}, wait for a run that still goes or rerun one with no verdict, ${AGAIN}`,
       );

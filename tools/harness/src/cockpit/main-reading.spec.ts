@@ -202,6 +202,12 @@ describe("the cause of a main that is not known", () => {
     expect(await reading(fake).causes()).toContain(cause);
   });
 
+  it("gives only the failed read when gh cannot read the push runs", async () => {
+    expect(await reading({ failing: "/actions/runs?" }).causes()).toEqual([
+      `gh could not read repos/corekraft/kore/actions/runs?head_sha=${HEAD}&event=push&per_page=100: HTTP 502. Run \`gh auth status\`, then run the command again.`,
+    ]);
+  });
+
   it("carries the error of the merge gate", async () => {
     vi.mocked(readMainRed).mockResolvedValue(UNREADABLE);
 
