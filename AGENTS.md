@@ -27,7 +27,7 @@ Rules for working in this repository. Before a change, read the section index ea
   - [The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](docs/domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
   - [The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](docs/domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
   - [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](docs/domains/agent-runtime/decisions/0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
-  - [The agent-runtime-operator client secret is a recorded exception to secrets living only in the store](docs/domains/identity/decisions/0391-the-agent-runtime-operator-client-is-one-confidential-client-of-local-and-nonprod-behind-a-flag-that-is-off.md)
+  - [The agent-runtime operator client is one confidential client of local and nonprod, behind a flag that is off](docs/domains/identity/decisions/0391-the-agent-runtime-operator-client-is-one-confidential-client-of-local-and-nonprod-behind-a-flag-that-is-off.md) names its client secret as a recorded exception to secrets living only in the store
 
   Any other plaintext secret on disk, and any other identity on the box, is a violation.
 
