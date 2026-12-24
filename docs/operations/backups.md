@@ -87,8 +87,11 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   every overlay.
 - **A bucket for one database (refused).** An entry in
   `backup.databaseTargets` would send one database to its own bucket, with its
-  own credential Secret and service path. Both halves refuse, and nothing reads
-  or applies a key for that database. `kore backup write-credential
+  own credential Secret and service path. Both halves refuse: the write
+  command never applies a key for that database, and the restore never reads its
+  bucket. Validation still accepts an entry, and the backup job still mounts its
+  Secret, so no overlay may declare an entry until the owner decides whether
+  validation refuses one. `kore backup write-credential
 --environment <env> --database <claim name>` refuses for every database, and a
   restore of a backup under a service path refuses before it reads any
   identity. Each refusal names
