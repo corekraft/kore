@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { FlagError } from "../flag/index.js";
 import { HARNESS_CONFIG, parseHarnessConfig } from "../flow/index.js";
 import {
   COMMAND_OWNED_KINDS,
@@ -97,10 +98,20 @@ export async function pollOutcomeSignals(
       field: "config",
     };
   }
-  const trust = await markerTrustOf(
-    context,
-    (await markerAuthorsOn(fs, root)) === true,
-  );
+  const on = await markerAuthorsOn(fs, root).catch((error: unknown) => {
+    if (error instanceof FlagError) {
+      return error;
+    }
+    throw error;
+  });
+  if (on instanceof FlagError) {
+    return {
+      ok: false as const,
+      message: `The local overlay cannot be read, so the marker-known-authors flag cannot be read. ${on.message}`,
+      field: "config",
+    };
+  }
+  const trust = await markerTrustOf(context, on === true);
   if ("error" in trust) {
     return { ok: false as const, message: trust.error, field: "config" };
   }
