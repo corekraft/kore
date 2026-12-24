@@ -1,0 +1,86 @@
+The folder upstream/ holds files of https://github.com/agent-substrate/substrate
+at v1.1.0, commit 16a64bfcacc70d0c151d3a4be810fe87632f34a5, copied with no change. upstream.json gives the
+checksum of each file. upstream/LICENSE is the licence of these files.
+Copyright 2026 The Agent Substrate Authors. Licensed under the Apache License, Version 2.0.
+
+The chart renders the upstream bindings, the ClusterRole ate-api-server, each Role and the
+admission policy as upstream wrote them. It takes three workloads from these files: ate-api-server
+and ate-controller, with the changes of item 7, and postgres, with the changes of item 11.
+
+Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
+The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
+
+1. patches/narrowed-roles.yaml replaces the ClusterRoles ate-controller and atelet. Neither has a
+   verb that writes. Their writes are in Roles of the namespace agent-sandbox-workers, one verb for
+   each call of the code. ate-controller gets no write of a NetworkPolicy, a ClusterTrustBundle or
+   a SandboxConfig, and no signer. Reason: the upstream role could change each Deployment,
+   ServiceAccount and NetworkPolicy of the cluster.
+2. patches/sandboxconfig-finalizer.yaml puts the protection finalizer of ate-controller on the
+   sandbox configuration. Reason: ate-controller then has no write of this cluster object. To
+   remove the component, remove the finalizer by hand.
+3. patches/worker-namespace.yaml makes the namespace agent-sandbox-workers and holds its network
+   policies in git. ate-controller logs a refused write of its own policy. The policy of Kore
+   admits DNS only to kube-dns, where upstream admits port 53 of each address.
+4. templates/network-policies.yaml changes two upstream policies of ate-system:
+   ate-api-server admits the pods of agent-runtime and of the setup Job (app=substrate-setup in
+   the namespace agent-runtime-substrate-setup) in place of each namespace with the label
+   ate.dev/api-access=true, and atenet-router admits the pods of agent-runtime in place of each
+   source. values.yaml names agent-runtime and the setup pods.
+5. patches/admission.yaml is new. It admits in agent-sandbox-workers only the worker pod that
+   ate-controller makes: the pinned worker image, the ten capabilities, the host paths
+   /var/lib/ate and /dev/net/tun, the pod certificate, and no Secret, ConfigMap or token. In
+   each namespace, only atelet and the worker pods mount /var/lib/ate or a folder above it. A persistent volume of those paths is refused too.
+6. templates/sandbox-config.yaml puts assetBase from values.yaml in the place of
+   gs://gvisor/releases in each asset URL. The checksums stay.
+7. templates/servers.yaml renders the Deployments of ate-api-server and ate-controller, with their
+   ServiceAccounts, Services and disruption budget. It changes these fields of each Deployment: the
+   replica count, each image to a pinned one, and each memory request and limit, all from
+   values.yaml. It adds one owner argument for each bootstrap owner to ate-api-server.
+   The default owner is kore-no-bootstrap-owner, which names nobody, because upstream makes each
+   listed account a global owner. It gives
+   objectstore-plugin the s3 backend, the store endpoint and the writer keys of the store. Reason:
+   Kore installs from a release, with one store and a memory limit on each container. The flag
+   `agent-substrate` keeps these two servers off.
+8. patches/server-config.yaml is new. It holds the ConfigMaps of ate-api-server: the log level, the
+   trusted token issuer, the database connection, the schema and roles of upstream, the snapshot
+   location and the telemetry exporters. Reason: the setup program of upstream writes these, and
+   Kore does not run it. The database connection uses certificates and no password.
+9. templates/store.yaml is ours: the store of the golden snapshots, SeaweedFS, one replica on a
+   claim that no backup covers, because a golden build makes the snapshots again. It mounts one of
+   two identities files of the Secret ate-golden-store: the closed one with no write right, or the
+   open one while store.substrateWrites is true. It sends no usage report. The flag
+   `agent-substrate` keeps the store off.
+10. Each port of the store listens only on loopback, because SeaweedFS 4.58 opens its S3 gRPC
+   port, which asks for no right, on the same address as S3 and has no flag to turn it off. A
+   second container of the same image forwards only port 8333 of the pod address to S3, with a
+   limit on the number of connections and on the life of each one. Only ate-api-server and atelet
+   reach that port. Thus the log of the store cannot name the address of a caller: each request
+   comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
+   stays in the memory limit of the forwarder.
+11. templates/postgres.yaml renders the PostgreSQL of upstream from its unchanged manifest. It
+   changes these things. Both containers take the image, the memory request and limit and the CPU
+   request from values.yaml, with no CPU limit. The claim is 10 GiB of the class kore-standard, not
+   500 GiB, and no backup covers it. Both containers drop each capability, and the database adds
+   back the five that its image needs to start. The start of the database waits for the server on
+   TCP, because the temporary server of the image listens only on the socket. It then runs the
+   setup script of upstream, pkg/postgressetup/setup.sql, in one transaction. Reason: Kore does not
+   run the setup program of upstream.
+12. Kore installs no ate-idp-server, and templates/network-policies.yaml leaves out its network
+   policy. The issuer https://idp.ate-system.svc stays in the configuration of ate-api-server and
+   names no server.
+
+To rebuild after the loss of the database, do the steps of decision 11 of the record
+"Kore installs Agent Substrate from unchanged copies of its upstream files". Rebuild the store and
+the database together.
+
+Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
+it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
+default. local, vps, nonprod and prod turn it off. managed-example does not.
+
+To remove the component: first delete each WorkerPool while ate-controller still runs. Then
+remove the protection finalizer from the sandbox configuration by hand. <context> is the
+kubeContext of the environment, in infra/environments/<environment>/environment.yaml:
+
+    kubectl --context <context> patch sandboxconfig gvisor-default --type merge -p '{"metadata":{"finalizers":null}}'
+
+Without this step the sandbox configuration and its definition stay in Terminating.

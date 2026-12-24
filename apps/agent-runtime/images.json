@@ -1,0 +1,3 @@
+[
+  { "name": "service", "context": ".", "builder": "jib", "carriesPlan": false, "visibility": "public" }
+]

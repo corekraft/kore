@@ -226,3 +226,24 @@ test("a database with no target of its own is refused before stdin is read, so i
   expect(stdin).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
 });
+
+test("a target whose Secret has the name of another database's password copy is refused before stdin is read, so a key never replaces a password", async () => {
+  const { runner, run } = kubectl();
+  const stdin = vi.fn(async () => document);
+  const wrong = { ...flagger, credentials: { secret: "leads-db-backup" } };
+  expect(
+    await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({
+          ...environment,
+          backup: { ...backup, databaseTargets: [wrong] },
+        }),
+        runner,
+        stdin,
+        "flag-service-db",
+      ),
+    ),
+  ).toContain("ends in -backup");
+  expect(stdin).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+});
