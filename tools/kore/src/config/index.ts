@@ -147,6 +147,7 @@ export {
   databaseBackupsFlag,
   openbaoSnapshotsFlag,
   componentGatedOff,
+  namespacedEntry,
   readinessGatedOff,
   driftListingMappingsFlag,
   k3dSecretsEncryptionFlag,
