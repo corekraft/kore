@@ -54,3 +54,5 @@ Two delivery methods fail the route:
 ## Refinement, 2026-12-24: the backup write key of nonprod and prod is not sealed into git
 
 While the exception holds, the backup write key of kore-nonprod and kore-prod is not sealed into git. The exception is in [The backup write key is a recorded exception to secrets living only in the store](../domains/data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md). The owner answered on 2026-12-24 that each key is never in git. The DNS-01 part of this record stays.
+
+A person writes each Secret by hand on kore-nonprod and kore-prod. This is an exception to the owner direction of 2026-12-12. The direction is in [Decision: Which route carries a merge to main to kore-nonprod and kore-prod through Argo CD alone?](https://github.com/corekraft/kore/issues/5136). That direction says that no person converges these clusters by hand. The exception holds only while this key exception holds, because the secrets store cannot serve the key to these jobs yet.
