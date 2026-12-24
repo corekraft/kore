@@ -77,7 +77,7 @@ function setsFlagOn(text: string, flag: string): boolean {
 
 async function offRefusal(
   input: PostInput,
-  { flag, command, workflow }: PostTarget,
+  { flag }: PostTarget,
 ): Promise<Outcome | undefined> {
   const path = join(input.root, FLAG_FILE);
   const here =
@@ -85,7 +85,7 @@ async function offRefusal(
     setsFlagOn(await input.fs.readFile(path), flag);
   if (!here) {
     return refused(
-      `Nothing is dispatched: ${path} does not set ${flag} to true, or the file is missing or is not JSON. To prove the post while the flag is off, run \`harness cockpit ${command} --dry-run > record.json\`, then \`gh workflow run ${workflow} --repo ${REPO} --ref main -F record=@record.json\`, and record the workflow run that the BFF accepted. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml.`,
+      `Nothing is dispatched: ${path} does not set ${flag} to true, or the file is missing or is not JSON. Do not post while the flag is off or the file cannot be read. A flag goes on with a change that sets it to true in that file and adds its entry to infra/activations.yaml.`,
     );
   }
   const main = await input.runner.run("gh", [

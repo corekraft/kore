@@ -159,7 +159,7 @@ describe("the flag that gates the lane post", () => {
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. To prove the post while the flag is off, run \`harness cockpit lane-publish --dry-run > record.json\`, then \`gh workflow run cockpit-lane-post.yml --repo corekraft/kore --ref main -F record=@record.json\`, and record the workflow run that the BFF accepted. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml.\n`,
+        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. Do not post while the flag is off or the file cannot be read. A flag goes on with a change that sets it to true in that file and adds its entry to infra/activations.yaml.\n`,
       ],
     });
     expect(lane.run).not.toHaveBeenCalled();
