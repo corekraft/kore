@@ -2,6 +2,7 @@ import type { ApiRequest } from "./backup-freshness-store.js";
 import {
   freshnessConfigMap,
   freshnessNamespace,
+  isBackupRecord,
   lastSuccessTimestampMetric,
   type FreshnessRecord,
 } from "./backup-records.js";
@@ -80,12 +81,24 @@ export async function readFreshnessRecords(
   return new Map(
     Object.entries(configMap.data ?? {}).map(([database, value]) => [
       database,
-      parseJson<FreshnessRecord>(
-        value,
-        `the record of ${database} in ${where}`,
-      ),
+      parseRecord(database, value, where),
     ]),
   );
+}
+
+function parseRecord(
+  database: string,
+  text: string,
+  where: string,
+): FreshnessRecord {
+  const what = `the record of ${database} in ${where}`;
+  const parsed = parseJson<unknown>(text, what);
+  if (!isBackupRecord(parsed)) {
+    throw new Error(
+      `${what} is not a backup record: it must be a JSON object with database, manifestDigest, sizeBytes and time. Run a new backup, which writes the record again, or fix the ConfigMap by hand`,
+    );
+  }
+  return parsed;
 }
 
 function parseJson<T>(text: string, what: string): T {

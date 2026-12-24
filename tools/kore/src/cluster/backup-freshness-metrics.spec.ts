@@ -132,6 +132,28 @@ test("refuses a failed read that is not a permission, and names the API error to
   await expect(failure).rejects.not.toThrow(/must grant get/);
 });
 
+test("refuses a record that is null, and names the database, the ConfigMap and the fix", async () => {
+  const request: ApiRequest = async () => ({
+    status: 200,
+    body: JSON.stringify({ data: { leads: "null" } }),
+  });
+
+  await expect(readFreshnessRecords(request)).rejects.toThrow(
+    /the record of leads in the freshness record ConfigMap kore-backup-freshness in kore-backup-freshness is not a backup record.*Run a new backup/,
+  );
+});
+
+test("refuses a record that is an empty object, and names the database, the ConfigMap and the fix", async () => {
+  const request: ApiRequest = async () => ({
+    status: 200,
+    body: JSON.stringify({ data: { leads: "{}" } }),
+  });
+
+  await expect(readFreshnessRecords(request)).rejects.toThrow(
+    /the record of leads in the freshness record ConfigMap kore-backup-freshness in kore-backup-freshness is not a backup record.*Run a new backup/,
+  );
+});
+
 test("refuses a record that is not JSON, and names the database, the ConfigMap and the fix", async () => {
   const request: ApiRequest = async () => ({
     status: 200,
