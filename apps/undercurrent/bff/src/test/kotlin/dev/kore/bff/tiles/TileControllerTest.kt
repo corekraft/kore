@@ -1,10 +1,6 @@
 package dev.kore.bff.tiles
 
-import dev.kore.bff.cockpit.RateDecision
-import dev.kore.bff.cockpit.RateLimit
 import dev.kore.bff.events.EventRepository
-import dev.kore.bff.events.EventSettings
-import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.signin.SigninSettings
 import io.kotest.core.spec.style.DescribeSpec
@@ -25,7 +21,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
 
 private const val RED_TILE = """{"x":1,"y":2,"color":"#ff0000"}"""
-private const val PROBE_LIMIT_ON = """{"undercurrent.tile-probe-rate-limit":true}"""
+private val RED = Tile(x = 1, y = 2, color = "#ff0000")
+private val PROBE = Tile(x = -1, y = -1, color = "#ff0000")
 
 private fun cellBody(
     x: Int,
@@ -39,21 +36,21 @@ private val PROBER_CHECK =
 
 private fun bearer(token: String): String = "Bearer $token"
 
+private fun storeAnswering(seq: Long): TileStore = mockk { every { append(any()) } returns seq }
+
+private fun limitAnswering(admits: Boolean): ProbeWriteLimit = mockk {
+    every { admit() } returns admits
+}
+
 private fun mockMvcFor(
-    repository: EventRepository,
+    store: TileStore,
     signin: SigninSettings = SigninSettings.Disabled,
     prober: ProberCredentialCheck = ProberCredentialCheck(null),
-    probeLimit: ProbeWriteLimit = ProbeWriteLimit(FlagStates { null }, mockk<RateLimit>()),
+    probeLimit: ProbeWriteLimit = mockk(),
+    repository: EventRepository = mockk(),
 ): MockMvc {
-    val mapper = JsonMapper.builder().build()
-    val controller =
-        TileController(
-            TileStore(repository, EventSettings(10000L), mapper),
-            TileSnapshot(repository, mapper),
-            signin,
-            prober,
-            probeLimit,
-        )
+    val snapshot = TileSnapshot(repository, JsonMapper.builder().build())
+    val controller = TileController(store, snapshot, signin, prober, probeLimit)
     return MockMvcBuilders.standaloneSetup(controller).build()
 }
 
@@ -73,14 +70,14 @@ private fun MockMvc.writeTile(
 
 private fun warmUpTheRoutes() {
     val repository = mockk<EventRepository>()
-    every { repository.append(any(), any(), any()) } returns 1L
     every { repository.maxSeq() } returns 0L
     every { repository.readAfter(0L) } returns emptyList()
-    val routes = mockMvcFor(repository, SIGNIN_ON)
+    val store = storeAnswering(1L)
+    val routes = mockMvcFor(store, SIGNIN_ON, repository = repository)
     routes.writeTile(RED_TILE, writer = Principal { "warm-up" }, writeHeader = "1")
     routes.writeTile("{")
     routes.perform(get("/api/tiles"))
-    verify { repository.append(any(), any(), any()) }
+    verify { store.append(any()) }
 }
 
 class TileControllerTest :
@@ -89,129 +86,126 @@ class TileControllerTest :
 
         describe("the tile write route") {
             it("answers 201 with the seq of the stored tile event when the tile is valid") {
-                val repository = mockk<EventRepository>()
-                every { repository.append(any(), any(), any()) } returns 7L
-
-                val response = mockMvcFor(repository).writeTile(RED_TILE)
+                val response = mockMvcFor(storeAnswering(7L)).writeTile(RED_TILE)
 
                 response.status shouldBe 201
                 response.contentAsString shouldBe """{"seq":7}"""
             }
 
-            it("appends one tile event and passes the events retention setting as keepNewest") {
-                val repository = mockk<EventRepository>()
-                every { repository.append(any(), any(), any()) } returns 1L
+            it("gives the valid tile to the store once") {
+                val store = storeAnswering(1L)
 
-                mockMvcFor(repository).writeTile(RED_TILE)
+                mockMvcFor(store).writeTile(RED_TILE)
 
-                verify(exactly = 1) { repository.append("tile", RED_TILE, 10000L) }
+                verify(exactly = 1) { store.append(RED) }
+            }
+
+            it("stores a signed-out probe write that the probe limit admits") {
+                val store = storeAnswering(1L)
+                val limit = limitAnswering(true)
+
+                val response = mockMvcFor(store, probeLimit = limit).writeTile(cellBody(-1, -1))
+
+                response.status shouldBe 201
+                verify(exactly = 1) { limit.admit() }
+                verify(exactly = 1) { store.append(PROBE) }
             }
 
             it("answers 429 with Retry-After to a signed-out probe write past the limit") {
-                val repository = mockk<EventRepository>()
-                every { repository.append(any(), any(), any()) } returns 1L
-                val rateLimit = mockk<RateLimit>()
-                val decisions: List<RateDecision> =
-                    List(60) { RateDecision.Admitted } + RateDecision.Refused
-                every { rateLimit.admit(any()) } returnsMany decisions
-                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }, rateLimit)
-                val routes = mockMvcFor(repository, probeLimit = limit)
+                val store = mockk<TileStore>()
+                val limit = limitAnswering(false)
 
-                repeat(60) { routes.writeTile(cellBody(-1, -1)).status shouldBe 201 }
+                val refused = mockMvcFor(store, probeLimit = limit).writeTile(cellBody(-1, -1))
 
-                val refused = routes.writeTile(cellBody(-1, -1))
                 refused.status shouldBe 429
                 refused.getHeader("Retry-After") shouldBe "60"
                 refused.contentAsString shouldContain "limited per minute"
-                verify(exactly = 60) { repository.append(any(), any(), any()) }
+                verify(exactly = 1) { limit.admit() }
+                verify(exactly = 0) { store.append(any()) }
             }
 
-            it("leaves a signed-in probe write unlimited while the probe limit is on") {
-                val repository = mockk<EventRepository>()
-                every { repository.append(any(), any(), any()) } returns 1L
-                val rateLimit = mockk<RateLimit>()
-                every { rateLimit.admit(any()) } returns RateDecision.Refused
-                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }, rateLimit)
-                val routes = mockMvcFor(repository, SIGNIN_ON, probeLimit = limit)
+            it("leaves a signed-in probe write unlimited when the limit would refuse it") {
+                val store = storeAnswering(1L)
+                val limit = limitAnswering(false)
 
                 val response =
-                    routes.writeTile(
-                        cellBody(-1, -1),
-                        writer = Principal { "signed-in-writer" },
-                        writeHeader = "1",
-                    )
+                    mockMvcFor(store, SIGNIN_ON, probeLimit = limit)
+                        .writeTile(
+                            cellBody(-1, -1),
+                            writer = Principal { "signed-in-writer" },
+                            writeHeader = "1",
+                        )
 
                 response.status shouldBe 201
-                verify(exactly = 0) { rateLimit.admit(any()) }
+                verify(exactly = 0) { limit.admit() }
+                verify(exactly = 1) { store.append(PROBE) }
             }
 
-            it("leaves a signed-out board cell unlimited while the probe limit is on") {
-                val repository = mockk<EventRepository>()
-                every { repository.append(any(), any(), any()) } returns 1L
-                val rateLimit = mockk<RateLimit>()
-                val limit = ProbeWriteLimit(FlagStates { PROBE_LIMIT_ON }, rateLimit)
-                val routes = mockMvcFor(repository, probeLimit = limit)
+            it("leaves a signed-out board cell unlimited when the limit would refuse it") {
+                val store = storeAnswering(1L)
+                val limit = limitAnswering(false)
 
-                repeat(61) { routes.writeTile(cellBody(0, 0)).status shouldBe 201 }
+                val response = mockMvcFor(store, probeLimit = limit).writeTile(RED_TILE)
 
-                verify(exactly = 0) { rateLimit.admit(any()) }
+                response.status shouldBe 201
+                verify(exactly = 0) { limit.admit() }
+                verify(exactly = 1) { store.append(RED) }
             }
 
             it("answers 400 naming the color field and stores nothing when color is missing") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
-                val response = mockMvcFor(repository).writeTile("""{"x":1,"y":2}""")
+                val response = mockMvcFor(store).writeTile("""{"x":1,"y":2}""")
 
                 response.status shouldBe 400
                 response.contentAsString shouldContain "color is required"
-                verify(exactly = 0) { repository.append(any(), any(), any()) }
+                verify(exactly = 0) { store.append(any()) }
             }
 
             listOf(0 to 0, 15 to 15, -1 to -1).forEach { (x, y) ->
                 it("answers 201 when the cell is ($x,$y), on the board or the probe cell") {
-                    val repository = mockk<EventRepository>()
-                    every { repository.append(any(), any(), any()) } returns 4L
+                    val store = storeAnswering(4L)
+                    val routes = mockMvcFor(store, probeLimit = limitAnswering(true))
 
-                    val response = mockMvcFor(repository).writeTile(cellBody(x, y))
+                    val response = routes.writeTile(cellBody(x, y))
 
                     response.status shouldBe 201
-                    verify(exactly = 1) { repository.append("tile", cellBody(x, y), 10000L) }
+                    verify(exactly = 1) { store.append(Tile(x, y, "#ff0000")) }
                 }
             }
 
             listOf(16 to 0, 0 to 16, -1 to 0, 0 to -1, -2 to -2).forEach { (x, y) ->
                 it("answers 400 and stores nothing when the cell is ($x,$y), off the board") {
-                    val repository = mockk<EventRepository>()
+                    val store = mockk<TileStore>()
 
-                    val response = mockMvcFor(repository).writeTile(cellBody(x, y))
+                    val response = mockMvcFor(store).writeTile(cellBody(x, y))
 
                     response.status shouldBe 400
                     response.contentAsString shouldContain "x and y must be 0 to 15, or both -1"
-                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                    verify(exactly = 0) { store.append(any()) }
                 }
             }
 
             it("answers 400 naming the x field when x is not a whole number") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(repository).writeTile("""{"x":"one","y":2,"color":"#ff0000"}""")
+                    mockMvcFor(store).writeTile("""{"x":"one","y":2,"color":"#ff0000"}""")
 
                 response.status shouldBe 400
                 response.contentAsString shouldContain "x must be a whole number"
-                verify(exactly = 0) { repository.append(any(), any(), any()) }
+                verify(exactly = 0) { store.append(any()) }
             }
 
             listOf("#1f6feb", "#1F6FEB").forEach { colour ->
                 it("answers 201 and stores the colour as sent when the colour is $colour") {
-                    val repository = mockk<EventRepository>()
-                    every { repository.append(any(), any(), any()) } returns 2L
-                    val body = """{"x":1,"y":2,"color":"$colour"}"""
+                    val store = storeAnswering(2L)
 
-                    val response = mockMvcFor(repository).writeTile(body)
+                    val response =
+                        mockMvcFor(store).writeTile("""{"x":1,"y":2,"color":"$colour"}""")
 
                     response.status shouldBe 201
-                    verify(exactly = 1) { repository.append("tile", body, 10000L) }
+                    verify(exactly = 1) { store.append(Tile(1, 2, colour)) }
                 }
             }
 
@@ -219,26 +213,26 @@ class TileControllerTest :
                 it(
                     "answers 400 naming the color field and stores nothing when the colour is \"$colour\""
                 ) {
-                    val repository = mockk<EventRepository>()
+                    val store = mockk<TileStore>()
 
                     val response =
-                        mockMvcFor(repository).writeTile("""{"x":1,"y":2,"color":"$colour"}""")
+                        mockMvcFor(store).writeTile("""{"x":1,"y":2,"color":"$colour"}""")
 
                     response.status shouldBe 400
                     response.contentAsString shouldContain
                         "color must be # and 6 hexadecimal digits"
-                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                    verify(exactly = 0) { store.append(any()) }
                 }
             }
 
             it("answers 400 naming the color field and stores nothing when color is a number") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
-                val response = mockMvcFor(repository).writeTile("""{"x":1,"y":2,"color":5}""")
+                val response = mockMvcFor(store).writeTile("""{"x":1,"y":2,"color":5}""")
 
                 response.status shouldBe 400
                 response.contentAsString shouldContain "color must be # and 6 hexadecimal digits"
-                verify(exactly = 0) { repository.append(any(), any(), any()) }
+                verify(exactly = 0) { store.append(any()) }
             }
         }
 
@@ -246,47 +240,45 @@ class TileControllerTest :
             val someone = Principal { "probe-subject" }
 
             it("answers 401 with no body and stores nothing when no user is signed in") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
-                val response = mockMvcFor(repository, SIGNIN_ON).writeTile(RED_TILE)
+                val response = mockMvcFor(store, SIGNIN_ON).writeTile(RED_TILE)
 
                 response.status shouldBe 401
                 response.contentAsString shouldBe ""
-                verify(exactly = 0) { repository.append(any(), any(), any()) }
+                verify(exactly = 0) { store.append(any()) }
             }
 
             it("answers 403 and stores nothing when a signed-in user sends no write header") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
-                val response =
-                    mockMvcFor(repository, SIGNIN_ON).writeTile(RED_TILE, writer = someone)
+                val response = mockMvcFor(store, SIGNIN_ON).writeTile(RED_TILE, writer = someone)
 
                 response.status shouldBe 403
-                verify(exactly = 0) { repository.append(any(), any(), any()) }
+                verify(exactly = 0) { store.append(any()) }
             }
 
             it("stores the tile of a signed-in user who sends the write header") {
-                val repository = mockk<EventRepository>()
-                every { repository.append(any(), any(), any()) } returns 3L
+                val store = storeAnswering(3L)
 
                 val response =
-                    mockMvcFor(repository, SIGNIN_ON)
+                    mockMvcFor(store, SIGNIN_ON)
                         .writeTile(RED_TILE, writer = someone, writeHeader = "1")
 
                 response.status shouldBe 201
-                verify(exactly = 1) { repository.append("tile", RED_TILE, 10000L) }
+                verify(exactly = 1) { store.append(RED) }
             }
 
             it("answers 400 and stores nothing when a body with x twice keeps an off-board cell") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(repository, SIGNIN_ON)
+                    mockMvcFor(store, SIGNIN_ON)
                         .writeTile("""{"x":-1,"y":-1,"color":"#ff0000","x":1}""")
 
                 response.status shouldBe 400
                 response.contentAsString shouldContain "x and y must be 0 to 15, or both -1"
-                verify(exactly = 0) { repository.append(any(), any(), any()) }
+                verify(exactly = 0) { store.append(any()) }
             }
         }
 
@@ -300,32 +292,32 @@ class TileControllerTest :
 
             unreadable.forEach { (body, contentType, springStatus) ->
                 it("answers 400 naming the body for $contentType with sign-in on and no user") {
-                    val repository = mockk<EventRepository>()
+                    val store = mockk<TileStore>()
 
                     val response =
-                        mockMvcFor(repository, SIGNIN_ON).writeTile(body, contentType = contentType)
+                        mockMvcFor(store, SIGNIN_ON).writeTile(body, contentType = contentType)
 
                     response.status shouldBe 400
                     response.contentAsString shouldBe
                         """{"error":"the body must be a tile as a JSON object"}"""
-                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                    verify(exactly = 0) { store.append(any()) }
                 }
 
                 it("leaves Spring's $springStatus for $contentType with sign-in off") {
-                    val repository = mockk<EventRepository>()
+                    val store = mockk<TileStore>()
 
-                    val response = mockMvcFor(repository).writeTile(body, contentType = contentType)
+                    val response = mockMvcFor(store).writeTile(body, contentType = contentType)
 
                     response.status shouldBe springStatus
                     response.contentAsString shouldBe ""
-                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                    verify(exactly = 0) { store.append(any()) }
                 }
 
                 it("leaves Spring's $springStatus for $contentType from a user with the header") {
-                    val repository = mockk<EventRepository>()
+                    val store = mockk<TileStore>()
 
                     val response =
-                        mockMvcFor(repository, SIGNIN_ON)
+                        mockMvcFor(store, SIGNIN_ON)
                             .writeTile(
                                 body,
                                 writer = someone,
@@ -335,15 +327,15 @@ class TileControllerTest :
 
                     response.status shouldBe springStatus
                     response.contentAsString shouldBe ""
-                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                    verify(exactly = 0) { store.append(any()) }
                 }
 
                 listOf(null, "true").forEach { header ->
                     it("answers 403 for $contentType from a user with header $header") {
-                        val repository = mockk<EventRepository>()
+                        val store = mockk<TileStore>()
 
                         val response =
-                            mockMvcFor(repository, SIGNIN_ON)
+                            mockMvcFor(store, SIGNIN_ON)
                                 .writeTile(
                                     body,
                                     writer = someone,
@@ -353,21 +345,20 @@ class TileControllerTest :
 
                         response.status shouldBe 403
                         response.contentAsString shouldBe ""
-                        verify(exactly = 0) { repository.append(any(), any(), any()) }
+                        verify(exactly = 0) { store.append(any()) }
                     }
                 }
             }
 
             it("answers 403, not 400, to a bad field from a user with no write header") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(repository, SIGNIN_ON)
-                        .writeTile("""{"x":1,"y":2}""", writer = someone)
+                    mockMvcFor(store, SIGNIN_ON).writeTile("""{"x":1,"y":2}""", writer = someone)
 
                 response.status shouldBe 403
                 response.contentAsString shouldBe ""
-                verify(exactly = 0) { repository.append(any(), any(), any()) }
+                verify(exactly = 0) { store.append(any()) }
             }
         }
 
@@ -378,15 +369,14 @@ class TileControllerTest :
 
             it("answers 201 and stores the tile for the prober's token, with sign-in on or off") {
                 listOf(SIGNIN_ON, SigninSettings.Disabled).forEach { signin ->
-                    val repository = mockk<EventRepository>()
-                    every { repository.append(any(), any(), any()) } returns 5L
+                    val store = storeAnswering(5L)
 
                     val response =
-                        mockMvcFor(repository, signin, PROBER_CHECK)
+                        mockMvcFor(store, signin, PROBER_CHECK)
                             .writeTile(RED_TILE, authorization = bearer(FakeIssuer.signedToken()))
 
                     response.status shouldBe 201
-                    verify(exactly = 1) { repository.append("tile", RED_TILE, 10000L) }
+                    verify(exactly = 1) { store.append(RED) }
                 }
             }
 
@@ -397,23 +387,23 @@ class TileControllerTest :
                 )
                 .forEach { (name, token) ->
                     it("answers 401 with no body, and stores nothing, for $name") {
-                        val repository = mockk<EventRepository>()
+                        val store = mockk<TileStore>()
 
                         val response =
-                            mockMvcFor(repository, SIGNIN_ON, PROBER_CHECK)
+                            mockMvcFor(store, SIGNIN_ON, PROBER_CHECK)
                                 .writeTile(RED_TILE, authorization = bearer(token))
 
                         response.status shouldBe 401
                         response.contentAsString shouldBe ""
-                        verify(exactly = 0) { repository.append(any(), any(), any()) }
+                        verify(exactly = 0) { store.append(any()) }
                     }
                 }
 
             it("answers 401 to a bad token even from a signed-in user with the write header") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(repository, SIGNIN_ON, PROBER_CHECK)
+                    mockMvcFor(store, SIGNIN_ON, PROBER_CHECK)
                         .writeTile(
                             RED_TILE,
                             writer = someone,
@@ -422,25 +412,25 @@ class TileControllerTest :
                         )
 
                 response.status shouldBe 401
-                verify(exactly = 0) { repository.append(any(), any(), any()) }
+                verify(exactly = 0) { store.append(any()) }
             }
 
             it("answers 401, not 400, to a bad token sent with a body it cannot read") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(repository, SIGNIN_ON, PROBER_CHECK)
+                    mockMvcFor(store, SIGNIN_ON, PROBER_CHECK)
                         .writeTile("{", authorization = bearer(expired))
 
                 response.status shouldBe 401
-                verify(exactly = 0) { repository.append(any(), any(), any()) }
+                verify(exactly = 0) { store.append(any()) }
             }
 
             it("answers 400 naming the field for the prober's token with a bad field") {
-                val repository = mockk<EventRepository>()
+                val store = mockk<TileStore>()
 
                 val response =
-                    mockMvcFor(repository, SIGNIN_ON, PROBER_CHECK)
+                    mockMvcFor(store, SIGNIN_ON, PROBER_CHECK)
                         .writeTile(
                             """{"x":1,"y":2}""",
                             authorization = bearer(FakeIssuer.signedToken()),
@@ -457,8 +447,9 @@ class TileControllerTest :
                 every { repository.maxSeq() } returns 0L
                 every { repository.readAfter(0L) } returns emptyList()
 
-                val response =
-                    mockMvcFor(repository).perform(get("/api/tiles")).andReturn().response
+                val routes = mockMvcFor(mockk(), repository = repository)
+
+                val response = routes.perform(get("/api/tiles")).andReturn().response
 
                 response.status shouldBe 200
                 response.contentAsString shouldBe """{"seq":0,"tiles":[]}"""
