@@ -67,15 +67,18 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   cluster-generated keys are regenerated.
 - **Schedule and objective.** One daily job, outside any Sunday maintenance window.
   The recovery point is 24 hours. The newest 14 daily backups per database and per
-  snapshot are kept, then aged out by retention.
+  snapshot are kept, then aged out by retention. The nonprod overlay keeps the
+  newest 3 daily backups, in its own bucket.
 - **Target.** A typed `backup.target` in the vps overlay, of kind `interim` or
   `off-host`. The interim target is a pinned SeaweedFS on the box's own disks, so
   it does not survive the loss of the box. Every report names it "mechanics proven,
   not off-host". The off-host target is an S3-compatible bucket outside the box's
-  failure domain: the Cloudflare R2 buckets `kore-backups` for the database
-  backups, `kore-stage-ledger` for the stage-ledger copy and
-  `kore-flagger-backups` for the Flagger backups, made by
-  `infra/tofu/stacks/backup-bucket`, each locked for 13 days and expired at 14
+  failure domain: the Cloudflare R2 buckets `kore-backups` for the vps and prod
+  database backups, `kore-backups-nonprod` for the nonprod database backups,
+  `kore-stage-ledger` for the stage-ledger copy and `kore-flagger-backups` for
+  the Flagger backups, made by `infra/tofu/stacks/backup-bucket`. Each of the
+  first three locks its objects for 13 days and expires them at 14, except
+  `kore-backups-nonprod`, which locks for 2 days and expires at 3
   ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
   names the box or its cluster, a backup flag on without a target, and a target
@@ -98,20 +101,20 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   prune credentials. Every real-data backup is also encrypted to a second recovery
   recipient, whose identity is in the [recovery kit](recovery-kit.md).
   On the R2 target, which has no write-only key, the box holds an Object Read &
-  Write key limited to the bucket, and the bucket's 13-day lock is what refuses
-  a delete or an overwrite ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
+  Write key limited to the bucket, and the bucket's lock (13 days, or 2 days in
+  `kore-backups-nonprod`) is what refuses a delete or an overwrite ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
 - **Retention and prune (built, dark).** The newest 14 daily backups per database
-  are kept. Where the target cannot enforce that itself, `kore backup prune
+  are kept, or the newest 3 in nonprod. Prune keeps the count of its overlay. Where the target cannot enforce that itself, `kore backup prune
 --environment vps` removes the rest as the controller: it lists with the read
   credential, asks for consent on a terminal, and only then deletes with the
   delete credential, each backup's manifest first. It refuses in a job or a pod,
   and while `database-backups` is off. `kore backup policy --environment vps`
   prints the box's write-only policy: `s3:PutObject` alone, with an explicit deny
   on every delete and retention right. The R2 target expires every object at
-  14 days by itself, so it needs no prune credential, and R2 cannot apply that
-  S3 policy. On an R2 target, `kore backup policy --environment vps` prints the
-  bucket lock instead: the Object Read & Write key limited to the one bucket, the
-  13-day lock, the 14-day expiry, and the stack that makes them,
+  14 days (3 days in nonprod) by itself, so it needs no prune credential, and R2
+  cannot apply that S3 policy. On an R2 target, `kore backup policy --environment
+  vps` prints the bucket lock instead: the Object Read & Write key limited to the
+  one bucket, the lock, the expiry, and the stack that makes them,
   `infra/tofu/stacks/backup-bucket`. Its `--json` output names the type of the
   record, `s3` for an S3 policy or `r2-lock` for the R2 lock.
 - **Stage ledger copy.** `kore backup ledger-copy --environment vps` reads the
