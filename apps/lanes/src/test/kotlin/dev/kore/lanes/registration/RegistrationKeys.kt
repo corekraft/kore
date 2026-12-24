@@ -11,6 +11,7 @@ import com.sun.net.httpserver.HttpServer
 import java.net.BindException
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.UnknownHostException
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPublicKey
@@ -69,16 +70,25 @@ class RegistrationKeys(host: String = "127.0.0.1", port: Int = 0) : AutoCloseabl
         private const val KEY_SET_PATH = "/.well-known/jwks.json"
         private const val TOKEN_SECONDS = 300L
 
-        private fun bind(host: String, port: Int): HttpServer =
-            try {
-                HttpServer.create(InetSocketAddress(host, port), 0)
+        private fun bind(host: String, port: Int): HttpServer {
+            val address =
+                try {
+                    InetAddress.getByName(host)
+                } catch (failure: UnknownHostException) {
+                    throw IllegalStateException(listenFailure(host, port, failure), failure)
+                }
+            return try {
+                HttpServer.create(InetSocketAddress(address, port), 0)
             } catch (failure: BindException) {
-                throw IllegalStateException(
-                    "The registration key set cannot bind to port $port, which ${RegistrationTarget.KEY_SET_PORT_VARIABLE} selects. " +
-                        "The cause: ${failure.message}. " +
-                        "Set ${RegistrationTarget.KEY_SET_PORT_VARIABLE} to a free port, or unset it for a port that the system chooses.",
-                    failure,
-                )
+                throw IllegalStateException(listenFailure(host, port, failure), failure)
             }
+        }
+
+        private fun listenFailure(host: String, port: Int, failure: Exception): String =
+            "The registration key set cannot listen on $host port $port. " +
+                "${RegistrationTarget.KEY_SET_HOST_VARIABLE} is \"$host\" and ${RegistrationTarget.KEY_SET_PORT_VARIABLE} is \"$port\". " +
+                "The cause: ${failure.message}. " +
+                "Set ${RegistrationTarget.KEY_SET_HOST_VARIABLE} to an address this machine has, such as 127.0.0.1, or unset it. " +
+                "Set ${RegistrationTarget.KEY_SET_PORT_VARIABLE} to a free port, or unset it for a port that the system chooses."
     }
 }
