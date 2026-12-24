@@ -22,11 +22,13 @@ class EventFeed(
     fun catchUp() {
         if (closed) return
         for (event in store.after(product, sentUpTo)) {
-            try {
-                send(event)
-            } catch (failure: IOException) {
-                close()
-                return
+            if (event.kind in STREAMED_KINDS) {
+                try {
+                    send(event)
+                } catch (failure: IOException) {
+                    close()
+                    return
+                }
             }
             sentUpTo = event.id
         }
@@ -37,5 +39,9 @@ class EventFeed(
         if (closed) return
         closed = true
         subscription?.close()
+    }
+
+    private companion object {
+        val STREAMED_KINDS = setOf("slot-free", "wake", "state-too-old")
     }
 }

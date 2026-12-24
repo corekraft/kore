@@ -6,6 +6,7 @@ import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestHeader
@@ -28,12 +29,14 @@ class EventStreamController(
     ): ResponseEntity<*> {
         if (!isOn(FlagGatedEventStore.FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, READ_SCOPE)
-        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        if (verdict is GateVerdict.Refused) {
+            return ResponseEntity.status(verdict.status).contentType(MediaType.APPLICATION_JSON).body(verdict.error)
+        }
         val slug = product?.takeIf { SLUG.matches(it) }
-            ?: return ResponseEntity.badRequest().body(missingOrBadProduct(product))
+            ?: return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_JSON).body(missingOrBadProduct(product))
         val afterId =
             if (lastEventId == null) 0L else lastEventId.toLongOrNull()?.takeIf { it >= 0 }
-                ?: return ResponseEntity.badRequest().body(invalidLastEventId(lastEventId))
+                ?: return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_JSON).body(invalidLastEventId(lastEventId))
         return ResponseEntity.ok(streamOf(slug, afterId))
     }
 
