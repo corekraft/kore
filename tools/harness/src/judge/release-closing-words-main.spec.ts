@@ -139,6 +139,6 @@ test("the gh runner names the gh command and its stderr when gh fails", async ()
   const gh = vi.mocked(lib.githubReleasePullRequests).mock.calls[0]?.[1];
 
   await expect(gh?.(["pr", "list"])).rejects.toThrow(
-    "gh pr failed: HTTP 403: Resource not accessible",
+    "gh pr list failed: HTTP 403: Resource not accessible",
   );
 });

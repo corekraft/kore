@@ -30,7 +30,7 @@ Rule 18 of the release content proof compared the body with the header, the chan
 
 This record is a recorded exception to [One owner per resource](../../../principles/platform/one-owner-per-resource.md).
 
-1. The exception covers one resource only: the body of the open release pull request.
+1. The exception covers one resource only: the body of the open release pull request. The step reads only the open pull request from the release branch that carries the label `autorelease: pending`.
 2. Two writers write that body. Both belong to one owner: the release job of product-factory. They run in one job, one after the other. They never run at the same time.
 3. The second writer changes only the closing words before a ticket. Rule 18 of the release content proof refuses any other change. So neither writer can undo the other without notice.
 4. Reason: release-please has no setting that removes the closing words from the default notes. The pinned version is release-please 17.6.0, used by the release-please action at commit 45996ed1f6d02564a971a2fa1b5860e934307cf7. These files in that package were read:
@@ -38,7 +38,7 @@ This record is a recorded exception to [One owner per resource](../../../princip
    - `build/src/factory.js`, line 120, and `build/src/factories/changelog-notes-factory.js`, line 21: the value `github` selects `build/src/changelog-notes/github.js`.
    - `build/src/changelog-notes/default.js`, line 67: the default notes carry each commit's references, which give `closes [#n]`.
    - `build/src/strategies/go-yoshi.js`, line 158: replaces `closes` with `refs`, only for the go-yoshi strategy. Kore uses `release-type: simple`.
-   The value `github` changes all notes. The release content proof refuses them, because it builds the section from commit subjects. A pull request title in those notes can still hold a closing word.
+     The value `github` changes all notes. The release content proof refuses them, because it builds the section from commit subjects. A pull request title in those notes can still hold a closing word.
 5. The exception ends when release-please can write the body without closing words. A person looks at this exception with each change of the release-please pin. The latest look is due 2027-03-31. Decided by owner-main, 2026-12-24.
 
 ## Consequences

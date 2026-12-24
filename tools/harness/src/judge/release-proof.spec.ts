@@ -210,7 +210,7 @@ describe("rule 17, the title", () => {
 describe("rule 18, the body", () => {
   const refused = fails(
     18,
-    "the body is not the header, the changelog section and the footer",
+    "the body is not the header, the changelog section with each closing word before a ticket replaced by refs, and the footer; re-run the release-please job",
   );
 
   it("reads CRLF as LF and ignores space around the body", () => {
@@ -282,7 +282,7 @@ const withClosingSection = (): Partial<ReleaseFacts> => ({
 describe("rule 18 accepts the body that the closing-words step leaves", () => {
   const refused = fails(
     18,
-    "the body is not the header, the changelog section and the footer",
+    "the body is not the header, the changelog section with each closing word before a ticket replaced by refs, and the footer; re-run the release-please job",
   );
 
   it("proves a body whose section has each closing word, when the body holds the section with each closing word replaced", () => {

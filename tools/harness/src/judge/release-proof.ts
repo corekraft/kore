@@ -158,7 +158,7 @@ function proveText(
     (pull.body ?? "").replaceAll("\r\n", "\n").trim() ===
       `${header}\n---\n\n\n${withoutClosingWords(section)}\n\n---\n${footer}`,
     18,
-    "the body is not the header, the changelog section and the footer",
+    "the body is not the header, the changelog section with each closing word before a ticket replaced by refs, and the footer; re-run the release-please job",
   );
 }
 

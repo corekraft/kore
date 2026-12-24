@@ -17,7 +17,7 @@ async function runGh(args: string[]): Promise<string> {
   } catch (error) {
     const failure = error as { stderr?: string; message: string };
     throw new Error(
-      `gh ${args[0]} failed: ${failure.stderr?.trim() || failure.message}`,
+      `gh ${args.slice(0, 4).join(" ")} failed: ${failure.stderr?.trim() || failure.message}`,
     );
   }
 }
