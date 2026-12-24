@@ -104,7 +104,7 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   Write key limited to the bucket, and the bucket's lock (13 days, or 2 days in
   `kore-backups-nonprod`) is what refuses a delete or an overwrite ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
 - **Retention and prune (built, dark).** The newest 14 daily backups per database
-  are kept, or the newest 3 in nonprod. Prune keeps the count of its overlay. Where the target cannot enforce that itself, `kore backup prune
+  are kept, or the newest 3 in nonprod. Prune still keeps 14 in every overlay until it reads the overlay's count. Where the target cannot enforce that itself, `kore backup prune
 --environment vps` removes the rest as the controller: it lists with the read
   credential, asks for consent on a terminal, and only then deletes with the
   delete credential, each backup's manifest first. It refuses in a job or a pod,
