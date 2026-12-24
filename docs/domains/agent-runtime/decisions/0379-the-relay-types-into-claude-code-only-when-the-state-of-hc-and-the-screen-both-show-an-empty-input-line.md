@@ -53,8 +53,8 @@ The relay must type only when all of these are true:
 3. `hc send` runs without `--force`.
 
 The screen check can only refuse. It never permits a type by itself. An unknown
-screen refuses. The relay must then answer 409 to the call that starts the work of
-a ticket. That call does not exist yet.
+screen refuses. The relay must then answer 409 to `PUT /work/<number>`, the call
+that starts the work of a ticket.
 
 This rule holds for Claude Code 2.1.357 and `hc` 0.1.23, the versions of the
 screen probe. A pin of another version of either one needs the screens probed
@@ -62,8 +62,8 @@ again.
 
 The pull request
 [feat(agent-runtime): the relay types into Claude Code only when its input line waits and is empty](https://github.com/corekraft/kore/pull/8634)
-holds the check and its test. The relay does not call the check yet, and the agent
-sandbox image does not hold it yet. A test fails a changed pin until a new probe.
+holds the check and its test. The relay calls the check before it types, and the
+agent sandbox image holds the check. A test fails a changed pin until a new probe.
 
 ## Consequences
 
