@@ -133,7 +133,7 @@ test("refuses an empty list of bootstrap owners, and names the value to set and 
   await expect(
     rendered(["--set-json", "apiServer.bootstrapOwners=[]"]),
   ).rejects.toThrow(
-    "apiServer.bootstrapOwners is empty. ate-api-server does not start without an owner. Set it to [kore-no-bootstrap-owner], which names nobody. For a first setup, a rebuild or a new sandbox image only, name the setup ServiceAccount, as system:serviceaccount:<namespace>:<name>.",
+    "apiServer.bootstrapOwners is empty. ate-api-server does not start without an owner. Set it to [kore-no-bootstrap-owner], which names nobody. For a first setup, a rebuild or a new sandbox image only, name the setup ServiceAccount, as system:serviceaccount:<namespace>:<name>, with agent-runtime.sandbox-api off.",
   );
 });
 
