@@ -268,6 +268,21 @@ class GuestWriterTest {
     }
 
     @Test
+    fun `a failed write to a marked agent sandbox names the checks in the guest and no guest output`() {
+        val guest = object : GuestExec {
+            override fun run(command: List<String>, stdin: ByteArray) = GuestExecResult(1, "made-up-guest-output\n")
+        }
+
+        val failure =
+            assertThrows(GuestWriteFailed::class.java) { GuestWriter(guest, settings()).write("/tmp/target", payload(1)) }
+
+        val left = failure.suppressed.single() as GuestWriteLeftTemporaryFile
+        assertTrue("`sh`, `cp`, `cat`, `wc`, `sha256sum` and `mv`" in failure.message.orEmpty(), failure.message)
+        assertTrue("is writable" in left.message.orEmpty(), left.message)
+        assertFalse("made-up-guest-output" in left.message.orEmpty(), left.message)
+    }
+
+    @Test
     fun `a failed write to a marked agent sandbox names no guest output in its errors`() {
         val guest = object : GuestExec {
             override fun run(command: List<String>, stdin: ByteArray) = GuestExecResult(1, "made-up-guest-output\n")

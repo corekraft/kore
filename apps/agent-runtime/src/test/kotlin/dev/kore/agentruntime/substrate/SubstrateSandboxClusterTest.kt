@@ -730,7 +730,7 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `the installer output of a marked agent sandbox is in no error and no audit line`(output: CapturedOutput) {
+    fun `the installer output of a marked agent sandbox is in no error and no log line`(output: CapturedOutput) {
         installed = CommandResult("", "made-up-installer-output\n", 1)
 
         val failed = assertThrows(SubstrateFailed::class.java) {

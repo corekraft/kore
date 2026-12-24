@@ -35,7 +35,8 @@ class GuestWriteFailed(val target: String, val exitCode: Int, val output: String
     RuntimeException(
         if (marked) {
             "Write to $target in the guest failed with exit code $exitCode. $HIDDEN_OUTPUT (error $GUEST_FAILED). " +
-                "The target is not changed. Check the guest for the cause, then write again."
+                "The target is not changed. Make sure that the guest runs and has `sh`, `cp`, `cat`, `wc`, " +
+                "`sha256sum` and `mv`, and that the target directory is writable, then write again."
         } else {
             "Write to $target in the guest failed with exit code $exitCode${failureDetail(output)}"
         },
@@ -67,8 +68,8 @@ class GuestWriteLeftTemporaryFile(val temporaryFile: String, val exitCode: Int, 
     RuntimeException(
         if (marked) {
             "The temporary file $temporaryFile can still be in the guest: `rm` failed with exit code $exitCode. " +
-                "$HIDDEN_OUTPUT (error $GUEST_REMOVAL). Check the guest for the cause, then run `rm -f` on that " +
-                "file in the guest."
+                "$HIDDEN_OUTPUT (error $GUEST_REMOVAL). Make sure that the guest runs and that the directory of the " +
+                "file is writable, then run `rm -f` on that file in the guest."
         } else {
             "The temporary file $temporaryFile can still be in the guest: `rm` failed with exit code $exitCode. " +
                 "${shownOutput(output)} ${removalFix(output)}, then run `rm -f` on that file in the guest."
