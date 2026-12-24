@@ -883,7 +883,7 @@
           "expiresAt"
         ],
         "properties": {
-          "sandboxId": { "type": "string", "description": "At least one visible character and no control character." },
+          "sandboxId": { "type": "string", "description": "Not blank, and no control character." },
           "suborg": { "type": "string" },
           "product": { "type": "string" },
           "lane": { "type": "string" },

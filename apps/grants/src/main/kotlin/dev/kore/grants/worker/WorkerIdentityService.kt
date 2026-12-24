@@ -141,10 +141,10 @@ class WorkerIdentityService(
 
     private fun refuseBadSandboxId(sandboxId: String) {
         val problem = when {
-            sandboxId.isBlank() -> "The sandbox id is blank. Send a sandbox id with at least one visible character."
+            sandboxId.isBlank() -> "The sandbox id is blank. Send a sandbox id that is not blank."
             sandboxId.any { it.isISOControl() } ->
                 "The sandbox id has a control character, and a line break in it would split a log line. " +
-                    "Send a sandbox id with visible characters only."
+                    "Send a sandbox id with no control character."
             else -> return
         }
         log("worker identity refused code=${RefusalCode.INVALID_SANDBOX_ID.name}")
