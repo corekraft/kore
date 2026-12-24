@@ -30,6 +30,14 @@ class StateDamaged(Exception):
     pass
 
 
+class StateFailed(Exception):
+    def __init__(self, action, failure):
+        super().__init__(
+            f"The file of --state cannot be {action}: {failure}. "
+            "Give --state a file that this user can read and write, in a directory that exists, then run this again."
+        )
+
+
 class Watcher:
     def __init__(self, read, append, senders, state_path, clock):
         self.read = read
@@ -40,6 +48,7 @@ class Watcher:
 
     def check(self):
         state = self._load()
+        self._save(state)
         now = self.clock()
         failed = self._send_again(state)
         try:
@@ -116,6 +125,8 @@ class Watcher:
                 return {**empty, **json.load(state)}
         except FileNotFoundError:
             return empty
+        except OSError as failure:
+            raise StateFailed("read", failure) from failure
         except (ValueError, TypeError) as failure:
             raise StateDamaged(
                 f"The state file {self.state_path} is not valid: {failure}. "
@@ -124,10 +135,13 @@ class Watcher:
 
     def _save(self, state):
         partial = f"{self.state_path}.partial"
-        descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as written:
-            json.dump(state, written)
-        os.replace(partial, self.state_path)
+        try:
+            descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as written:
+                json.dump(state, written)
+            os.replace(partial, self.state_path)
+        except OSError as failure:
+            raise StateFailed("written", failure) from failure
 
 
 def _command(run, command, *arguments):
@@ -175,7 +189,7 @@ def main(argv, run=subprocess.run):
     while True:
         try:
             failed = watcher.check()
-        except (InboxFailed, StateDamaged) as failure:
+        except (InboxFailed, StateDamaged, StateFailed) as failure:
             print(failure, file=sys.stderr)
             return 1
         for one in failed:
