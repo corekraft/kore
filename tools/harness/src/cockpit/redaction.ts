@@ -1,6 +1,5 @@
-import { brokenRulesOf, isAllowedLink } from "./text-rules.js";
+import { brokenRulesOf, isAllowedLink, isCommitValue } from "./text-rules.js";
 
-const COMMIT = /^[0-9a-f]{40}$/;
 const TOKEN_RULES = ["token-fragment", "token-shape"];
 
 export const REWORD_FIX =
@@ -23,7 +22,7 @@ export function findSecrets(snapshot: unknown): string[] {
 }
 
 function isRefused(text: string, field: string): boolean {
-  if (field === "commit" && COMMIT.test(text)) {
+  if (isCommitValue(text, field)) {
     return false;
   }
   return brokenRulesOf(text, "snapshot").length > 0;

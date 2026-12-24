@@ -150,8 +150,10 @@ describe("findSecrets reads keys and values", () => {
     ]);
   });
 
-  it("passes a commit in the commit field", () => {
-    expect(findSecrets({ release: { commit } })).toEqual([]);
+  it("passes a commit in each commit field of the layout", () => {
+    const release = { nonprodCommit: commit, mainHead: commit };
+
+    expect(findSecrets({ release })).toEqual([]);
   });
 
   it("refuses a commit in a text", () => {
