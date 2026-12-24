@@ -121,8 +121,8 @@ function withoutYamlComments(contents: string): string {
       .join("---\n");
   } catch (error) {
     if (
-      error instanceof ReferenceError ||
-      (error instanceof Error && error.message.startsWith("Unresolved alias"))
+      error instanceof Error &&
+      error.message.startsWith("Unresolved alias")
     ) {
       return contents;
     }
