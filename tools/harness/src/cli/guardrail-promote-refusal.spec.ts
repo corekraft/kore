@@ -124,3 +124,33 @@ describe("harness guardrail promote with an unreadable comment author", () => {
     expect(stdout).not.toHaveBeenCalled();
   });
 });
+
+describe("harness guardrail promote reads the comments of the idea's issue as an address, a number, or text", () => {
+  function promoteWithIssue(issue: string) {
+    vi.mocked(IdeaRepository).mockImplementation(function () {
+      return {
+        get: async () => ({ number: "224", issue }),
+      } as unknown as IdeaRepository;
+    });
+    return promote.run(ctx());
+  }
+
+  it.each([
+    ["an address", "https://github.com/o/r/issues/224"],
+    ["a number", "224"],
+  ])("reads issue 224 when the idea's issue is %s", async (_name, issue) => {
+    await promoteWithIssue(issue);
+    expect(run.mock.calls[0]?.[1]).toEqual(READ_COMMENTS);
+  });
+
+  it("refuses with the reason when the idea's issue names no number, and posts and writes nothing", async () => {
+    expect(await promoteWithIssue("not yet linked")).toBe(1);
+    expect(stderr).toHaveBeenLastCalledWith(
+      expect.stringContaining(
+        '"not yet linked" names no issue number, so its comments cannot be read',
+      ),
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+});

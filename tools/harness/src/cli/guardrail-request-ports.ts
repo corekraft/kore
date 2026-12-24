@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { GuardrailError } from "../guardrail/index.js";
 import { markerAuthorsOn } from "../marker-author/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { trustedIssueComments } from "./marker-author-reads.js";
+import { issueNumberOf, trustedIssueComments } from "./marker-author-reads.js";
 import { markerTrustOf } from "./poll-helpers.js";
 
 export { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
@@ -32,10 +32,14 @@ async function commentBodies(
     throw new GuardrailError(trust.error);
   }
   if (trust.value !== undefined) {
+    const number = issueNumberOf(issue);
+    if ("error" in number) {
+      throw new GuardrailError(number.error);
+    }
     const read = await trustedIssueComments(
       context,
       repo,
-      Number(issue),
+      number.value,
       trust.value,
     );
     if ("error" in read) {

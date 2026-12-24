@@ -14,6 +14,7 @@ import { JudgeError } from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import {
   MARKER_AUTHORS_HELP,
+  issueNumberOf,
   trustedIssueComments,
 } from "./marker-author-reads.js";
 import { repoOf } from "./judge-shared.js";
@@ -69,12 +70,11 @@ function trustedCommentsOf(
   trust: Parameters<typeof trustedIssueComments>[3],
 ) {
   return async (issue: string): Promise<IssueComment[]> => {
-    const read = await trustedIssueComments(
-      context,
-      repo,
-      Number(issue),
-      trust,
-    );
+    const number = issueNumberOf(issue);
+    if ("error" in number) {
+      throw new GuardrailError(number.error);
+    }
+    const read = await trustedIssueComments(context, repo, number.value, trust);
     if ("error" in read) {
       throw new GuardrailError(read.error);
     }

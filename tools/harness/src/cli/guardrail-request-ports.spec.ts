@@ -9,7 +9,8 @@ import { markerTrustOf } from "./poll-helpers.js";
 vi.mock("../marker-author/index.js", () => ({
   markerAuthorsOn: vi.fn(),
 }));
-vi.mock("./marker-author-reads.js", () => ({
+vi.mock("./marker-author-reads.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   trustedIssueComments: vi.fn(),
 }));
 vi.mock("./poll-helpers.js", () => ({
@@ -145,5 +146,32 @@ describe("ghPorts with marker-known-authors off", () => {
     await expect(ports.comments("223")).rejects.toThrow(
       "gh issue view failed for issue #223: boom. Check `gh auth status` and the issue number, then rerun the same command.",
     );
+  });
+});
+
+describe("ghPorts reads the comments of the idea's issue as an address, a number, or text", () => {
+  beforeEach(() => {
+    vi.mocked(markerAuthorsOn).mockResolvedValue(true);
+    vi.mocked(markerTrustOf).mockResolvedValue({ value: TRUST });
+    vi.mocked(trustedIssueComments).mockResolvedValue({ value: [] });
+  });
+
+  it.each([
+    ["an address", "https://github.com/corekraft/kore/issues/12"],
+    ["a number", "12"],
+  ])("reads issue 12 when the idea's issue is %s", async (_name, issue) => {
+    const { context } = contextReturning();
+    await ghPorts(context, ROOT, REPO).comments(issue);
+    expect(trustedIssueComments).toHaveBeenCalledWith(context, REPO, 12, TRUST);
+  });
+
+  it("refuses with the reason when the idea's issue names no number, and reads nothing", async () => {
+    const { context } = contextReturning();
+    await expect(
+      ghPorts(context, ROOT, REPO).comments("not yet linked"),
+    ).rejects.toThrow(
+      '"not yet linked" names no issue number, so its comments cannot be read',
+    );
+    expect(trustedIssueComments).not.toHaveBeenCalled();
   });
 });

@@ -10,7 +10,7 @@ import {
 import { IdeaRepository } from "../idea/index.js";
 import type { Ledger } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { trustedIssueComments } from "./marker-author-reads.js";
+import { issueNumberOf, trustedIssueComments } from "./marker-author-reads.js";
 import { ownerStopOf } from "./owner-stop-gate.js";
 import { markerTrustFor, ownerLogin } from "./poll-helpers.js";
 
@@ -69,10 +69,14 @@ async function commentedOn(
     throw new GuardrailError(trust.error);
   }
   if (trust.value !== undefined) {
+    const number = issueNumberOf(issue);
+    if ("error" in number) {
+      throw new GuardrailError(number.error);
+    }
     const read = await trustedIssueComments(
       context,
       repo,
-      Number(issue),
+      number.value,
       trust.value,
     );
     if ("error" in read) {

@@ -7,7 +7,6 @@ import {
   type MarkerAuthor,
 } from "../marker-author/index.js";
 import type { CommandContext } from "../runtime/index.js";
-
 export type { AuthorTrust } from "../marker-author/index.js";
 export { MARKER_AUTHORS_HELP } from "../marker-author/index.js";
 
@@ -82,4 +81,14 @@ export async function trustedIssueComments(
 ): Promise<Result<readonly MarkerComment[]>> {
   const read = await issueCommentsRead(context, repo, issue);
   return "error" in read ? read : { value: trustedComments(read.value, trust) };
+}
+
+export function issueNumberOf(issue: string): Result<number> {
+  const found = /(\d+)\/?$/.exec(issue)?.[1];
+  if (found === undefined) {
+    return {
+      error: `"${issue}" names no issue number, so its comments cannot be read. Set the issue to its number or its address, e.g. 123 or https://github.com/<owner>/<repo>/issues/123, then rerun.`,
+    };
+  }
+  return { value: Number(found) };
 }

@@ -204,3 +204,35 @@ describe("guardrail activate comments with marker-known-authors off", () => {
     ]);
   });
 });
+
+describe("guardrail activate reads the comments of the idea's issue as an address, a number, or text", () => {
+  function readsIssue(issue: string) {
+    vi.mocked(GuardrailActivate).mockImplementation(function (given) {
+      return {
+        activate: async () => {
+          await given.comments?.(issue);
+          return {};
+        },
+      } as unknown as GuardrailActivate;
+    });
+    return activate.run(ctx());
+  }
+
+  it.each([
+    ["an address", "https://github.com/o/r/issues/224"],
+    ["a number", "224"],
+  ])("reads issue 224 when the idea's issue is %s", async (_name, issue) => {
+    await readsIssue(issue);
+    expect(run.mock.calls[0]?.[1]).toEqual(READ);
+  });
+
+  it("refuses with the reason when the idea's issue names no number, and reads nothing", async () => {
+    expect(await readsIssue("not yet linked")).toBe(1);
+    expect(stderr).toHaveBeenLastCalledWith(
+      expect.stringContaining(
+        '"not yet linked" names no issue number, so its comments cannot be read',
+      ),
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
+});
