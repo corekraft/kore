@@ -95,7 +95,7 @@ jobs:
   release:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -106,6 +106,8 @@ jobs:
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
       TAG: ${{ github.ref_name }}
+    outputs:
+      scan_database: ${{ steps.collect.outputs.scan_database }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -113,8 +115,30 @@ jobs:
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
-          install_args: cosign
+          install_args: cosign node npm
           cache: false
+      - name: Install the pinned Syft and Grype, each checked by its SHA-256
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/scan-tools"
+          mkdir -p "$tools"
+          install_tool() {
+            local name="$1" version="$2" sha256="$3"
+            curl --fail --silent --show-error --location --retry 3 \
+              --output "$tools/$name.tar.gz" \
+              "https://github.com/anchore/$name/releases/download/v$version/${name}_${version}_linux_amd64.tar.gz"
+            echo "$sha256  $tools/$name.tar.gz" | sha256sum --check --strict
+            tar -xzf "$tools/$name.tar.gz" -C "$tools" "$name"
+          }
+          install_tool syft 1.57.2 ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+          install_tool grype 0.122.1 f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
+          echo "$tools" >> "$GITHUB_PATH"
+          "$tools/syft" version
+          "$tools/grype" version
+      - name: Build the image scan
+        run: |
+          npm ci --prefix tools/kore
+          npm --prefix tools/kore run build
       - name: Install Gradle
         run: mise install gradle
       - name: Check the tag is a release version
@@ -128,6 +152,7 @@ jobs:
       - name: Build and push the reference image
         run: |
           docker build --tag "$IMAGE:$TAG" apps/reference
+          node tools/kore/dist/src/images/image-scan-run.js --target reference="$IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan"
           docker push "$IMAGE:$TAG"
           DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE:$TAG")"
           echo "DIGEST=${DIGEST##*@}" >> "$GITHUB_ENV"
@@ -155,6 +180,7 @@ jobs:
           TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/static-frontend
         run: |
           docker build --tag "$TEMPLATE_IMAGE:$TAG" templates/static-frontend
+          node tools/kore/dist/src/images/image-scan-run.js --target static-frontend="$TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan"
           docker push "$TEMPLATE_IMAGE:$TAG"
           TEMPLATE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$TEMPLATE_IMAGE:$TAG")"
           TEMPLATE_DIGEST="${TEMPLATE_DIGEST##*@}"
@@ -178,8 +204,12 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           java -version 2>&1 | grep -q '"21\.' || { echo "Gradle needs JDK 21, runner has another" >&2; exit 1; }
-          mise exec -- gradle --no-daemon jib --image="$BFF_TEMPLATE_IMAGE:$TAG"
-          BFF_TEMPLATE_DIGEST="$(cat build/jib-image.digest)"
+          mise exec -- gradle --no-daemon stageExtras jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG"
+          docker load --input build/jib-image.tar
+          node "$GITHUB_WORKSPACE/tools/kore/dist/src/images/image-scan-run.js" --target kotlin-bff="$BFF_TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan"
+          docker push "$BFF_TEMPLATE_IMAGE:$TAG"
+          BFF_TEMPLATE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$BFF_TEMPLATE_IMAGE:$TAG")"
+          BFF_TEMPLATE_DIGEST="${BFF_TEMPLATE_DIGEST##*@}"
           echo "BFF_TEMPLATE_IMAGE=$BFF_TEMPLATE_IMAGE" >> "$GITHUB_ENV"
           echo "BFF_TEMPLATE_DIGEST=$BFF_TEMPLATE_DIGEST" >> "$GITHUB_ENV"
           mise exec -- cosign sign --yes "${BFF_TEMPLATE_IMAGE}@${BFF_TEMPLATE_DIGEST}"
@@ -226,6 +256,7 @@ jobs:
           BACKSTAGE_IMAGE: ghcr.io/corekraft/kore/backstage
         run: |
           docker build --tag "$BACKSTAGE_IMAGE:$TAG" images/backstage
+          node tools/kore/dist/src/images/image-scan-run.js --target backstage="$BACKSTAGE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan"
           docker push "$BACKSTAGE_IMAGE:$TAG"
           BACKSTAGE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$BACKSTAGE_IMAGE:$TAG")"
           BACKSTAGE_DIGEST="${BACKSTAGE_DIGEST##*@}"
@@ -263,6 +294,7 @@ jobs:
           KORE_BACKUP_IMAGE: ghcr.io/corekraft/kore/kore-backup
         run: |
           docker build --file images/kore-backup/Dockerfile --tag "$KORE_BACKUP_IMAGE:$TAG" tools/kore
+          node tools/kore/dist/src/images/image-scan-run.js --target kore-backup="$KORE_BACKUP_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan"
           docker push "$KORE_BACKUP_IMAGE:$TAG"
           KORE_BACKUP_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KORE_BACKUP_IMAGE:$TAG")"
           KORE_BACKUP_DIGEST="${KORE_BACKUP_DIGEST##*@}"
@@ -311,6 +343,10 @@ jobs:
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
         run: bash images/keycloak/check-provider.sh "$KEYCLOAK_IMAGE:$TAG"
+      - name: Scan the Keycloak image before its push
+        env:
+          KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
+        run: node tools/kore/dist/src/images/image-scan-run.js --target keycloak="$KEYCLOAK_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan"
       - name: Push, sign and verify the Keycloak image
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
@@ -354,6 +390,7 @@ jobs:
           CANARY_PROBER_IMAGE: ghcr.io/corekraft/kore/canary-prober
         run: |
           docker build --file images/canary-prober/Dockerfile --tag "$CANARY_PROBER_IMAGE:$TAG" tools/kore
+          node tools/kore/dist/src/images/image-scan-run.js --target canary-prober="$CANARY_PROBER_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan"
           docker push "$CANARY_PROBER_IMAGE:$TAG"
           CANARY_PROBER_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$CANARY_PROBER_IMAGE:$TAG")"
           CANARY_PROBER_DIGEST="${CANARY_PROBER_DIGEST##*@}"
@@ -391,6 +428,7 @@ jobs:
           KORE_UPTIME_PUBLISHER_IMAGE: ghcr.io/corekraft/kore/kore-uptime-publisher
         run: |
           docker build --file images/uptime-publisher/Dockerfile --tag "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG" tools/harness
+          node tools/kore/dist/src/images/image-scan-run.js --target kore-uptime-publisher="$KORE_UPTIME_PUBLISHER_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan"
           docker push "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG"
           KORE_UPTIME_PUBLISHER_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG")"
           KORE_UPTIME_PUBLISHER_DIGEST="${KORE_UPTIME_PUBLISHER_DIGEST##*@}"
@@ -423,6 +461,11 @@ jobs:
           name: kore-uptime-publisher-image.lock.json
           path: kore-uptime-publisher-image.lock.json
           if-no-files-found: error
+      - id: collect
+        name: Collect the image scan database records
+        run: |
+          set -euo pipefail
+          echo "scan_database=$(jq -c -s '.' "$RUNNER_TEMP"/image-scan/*.json)" >> "$GITHUB_OUTPUT"
 
   mirror:
     if: github.ref_type == 'tag'
@@ -652,6 +695,15 @@ jobs:
           else
             gh release upload "$TAG" template-images.lock.json
           fi
+      - name: Attach the image scan database record to the release
+        env:
+          SCAN_DATABASE: ${{ needs.release.outputs.scan_database }}
+          RECORD: image-scan-database-${{ github.run_id }}-${{ github.run_attempt }}.json
+        run: |
+          set -euo pipefail
+          : "${SCAN_DATABASE:?the release job produced no image scan database records}"
+          printf '%s\n' "$SCAN_DATABASE" > "$RECORD"
+          gh release upload "$TAG" "$RECORD"
 
   attach-backstage-lock:
     needs: release
