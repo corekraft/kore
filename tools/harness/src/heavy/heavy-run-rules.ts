@@ -11,16 +11,6 @@ function launchesHere(segment: readonly string[], at: number): boolean {
   );
 }
 
-function runsAProgram(word: string): boolean {
-  return (
-    word === "mise" ||
-    word === "node" ||
-    RUNS_OTHER_PROGRAMS.has(word) ||
-    PACKAGE_RUNNERS.has(word) ||
-    PACKAGE_RUNNER_ALONE.has(word)
-  );
-}
-
 export function launchAt(segment: readonly string[]): number | undefined {
   const headAt = commandAt(segment);
   if (headAt === undefined) {
@@ -41,9 +31,8 @@ export function programRefusal(segment: readonly string[]): string | undefined {
   if (headAt === undefined || launchAt(segment) !== undefined) {
     return undefined;
   }
-  const head = basename(segment[headAt] ?? "");
   const launched = segment.some((_, index) => launchesHere(segment, index));
-  return runsAProgram(head) && launched ? PROGRAM_IN_FRONT : undefined;
+  return launched ? PROGRAM_IN_FRONT : undefined;
 }
 
 export function heavyRunTail(segment: readonly string[]): string[] | undefined {

@@ -28,6 +28,7 @@ const ALLOWED: string[] = [
   "bash -c 'harness harness heavy-run -- ls'",
   "eval 'harness harness heavy-run -- ls'",
   "harness harness heavy-run -- git -C tools status",
+  "echo 'harness harness heavy-run'",
 ];
 
 const REFUSED: string[] = [
@@ -64,6 +65,11 @@ const REFUSED: string[] = [
   "mise -C .. exec -- harness harness heavy-run -- ls",
   "pnpm -C .. exec harness harness heavy-run -- ls",
   "timeout 5 harness harness heavy-run -- ls",
+  "systemd-run --working-directory=.. harness harness heavy-run -- ls",
+  "strace harness harness heavy-run -- ls",
+  "chrt 1 harness harness heavy-run -- ls",
+  "uv run harness harness heavy-run -- ls",
+  "case x in x) harness harness heavy-run -- ls;; esac",
   "node --no-warnings skills/bin/harness.mjs harness heavy-run -- ls",
   "source ./x.sh && harness harness heavy-run -- ls",
   "X=1 . tools && harness harness heavy-run -- ls",

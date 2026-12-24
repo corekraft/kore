@@ -163,6 +163,7 @@ describe("programRefusal: the heavy run is the program of its own command", () =
     ["sudo with a folder option", ["sudo", "-D", "..", ...launch]],
     ["timeout", ["timeout", "5", ...launch]],
     ["npx", ["npx", ...launch]],
+    ["a program on no list", ["strace", ...launch]],
   ])("refuses a heavy run behind %s", (_, words) => {
     expect(programRefusal(words)).toBe(PROGRAM);
   });
@@ -183,10 +184,8 @@ describe("programRefusal: the heavy run is the program of its own command", () =
   });
 
   it("allows an assignment or a shell keyword before the heavy run", () => {
-    vi.mocked(commandAt).mockReturnValueOnce(1);
+    vi.mocked(commandAt).mockReturnValue(1);
     expect(programRefusal(["FOO=1", ...launch])).toBeUndefined();
-
-    vi.mocked(commandAt).mockReturnValueOnce(1);
     expect(programRefusal(["then", ...launch])).toBeUndefined();
   });
 });
