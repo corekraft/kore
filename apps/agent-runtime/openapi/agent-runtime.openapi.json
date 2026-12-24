@@ -74,7 +74,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the service keeps no records through a restart, or signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, and nothing is created.",
+            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
