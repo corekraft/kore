@@ -1,47 +1,24 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { featureEnabled } from "./features.js";
+import type { Environment } from "./types.js";
 
-const serviceFlag = "agent-runtime.substrate";
+const serviceFeature = "agent-runtime-service";
 const hostList =
   "apps/agent-runtime/src/main/resources/sandbox-egress-hosts.txt";
+const hostName = /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]+$/;
 
 export async function loadSandboxEgressHosts(
   root: string,
-  environmentName: string,
+  environment: Pick<Environment, "features">,
 ): Promise<string[] | undefined> {
-  const state = join(
-    root,
-    "infra/environments",
-    environmentName,
-    "flags/agent-runtime.json",
-  );
-  if (!(await serviceFlagOn(state))) {
+  if (!featureEnabled(environment, serviceFeature)) {
     return undefined;
   }
-  return await readHosts(join(root, hostList), state);
-}
-
-async function serviceFlagOn(state: string): Promise<boolean> {
-  try {
-    const { flags } = JSON.parse(await readFile(state, "utf8")) as {
-      flags?: Record<string, unknown>;
-    };
-    return flags?.[serviceFlag] === true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return false;
-    }
-    throw new Error(
-      `${state} does not tell whether ${serviceFlag} is on (${String(error)}), so kore does not know which hosts an agent sandbox may reach. To fix: make the file readable JSON with a "flags" object.`,
-      { cause: error },
-    );
-  }
-}
-
-async function readHosts(file: string, state: string): Promise<string[]> {
+  const file = join(root, hostList);
   const unusable = (problem: string, cause?: unknown) =>
     new Error(
-      `${file} ${problem}, and ${serviceFlag} is on in ${state}, so the egress gateway would let no host out. To fix: write each host that an agent sandbox needs on its own line, or turn ${serviceFlag} off.`,
+      `${file} ${problem}, and ${serviceFeature} is on, so kore does not know which hosts an agent sandbox may reach. To fix: write one full host name on each line, with no wildcard, address or port, or turn ${serviceFeature} off.`,
       { cause },
     );
   let text: string;
@@ -56,6 +33,10 @@ async function readHosts(file: string, state: string): Promise<string[]> {
     .filter((line) => line !== "");
   if (hosts.length === 0) {
     throw unusable("names no host");
+  }
+  const refused = hosts.find((host) => !hostName.test(host));
+  if (refused !== undefined) {
+    throw unusable(`holds "${refused}"`);
   }
   return hosts;
 }

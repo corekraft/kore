@@ -10,21 +10,56 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
+import { parse } from "yaml";
 import { findRoot, loadRepository } from "../../src/config/index.js";
 import { platformRender } from "../../src/platform/index.js";
 import { ProcessRunner } from "../../src/runtime/index.js";
-import { documents, id } from "./agent-substrate-egress-support.js";
+import {
+  documents,
+  hostList,
+  id,
+  rendered,
+} from "./agent-substrate-egress-support.js";
 
 const component = "kore-agent-substrate";
 const list = "apps/agent-runtime/src/main/resources/sandbox-egress-hosts.txt";
-const state = "infra/environments/nonprod/flags/agent-runtime.json";
+const overlay = "infra/environments/nonprod/environment.yaml";
+const catalogFlags = "infra/catalog/flags.yaml";
 const root = await findRoot();
 const made: string[] = [];
 
 type Changes = Record<string, string | null>;
 
-const flag = (on: boolean) =>
-  JSON.stringify({ flags: { "agent-runtime.substrate": on } });
+async function json<T>(path: string): Promise<T> {
+  return parse(await readFile(join(root, path), "utf8")) as T;
+}
+
+async function serviceFeature(on: boolean): Promise<Changes> {
+  const features = {
+    "agent-runtime-service": on,
+    "agent-substrate": true,
+  };
+  const environment = await json<{ features: object }>(overlay);
+  const manifest = await json<{ flags: { name: string }[] }>(catalogFlags);
+  const declared = Object.keys(features).map((name) => ({
+    name,
+    kind: "feature",
+    applies: ["local", "vps", "managed-example", "nonprod", "prod"],
+  }));
+  return {
+    [overlay]: JSON.stringify({
+      ...environment,
+      features: { ...environment.features, ...features },
+    }),
+    [catalogFlags]: JSON.stringify({
+      ...manifest,
+      flags: [
+        ...manifest.flags.filter(({ name }) => !(name in features)),
+        ...declared,
+      ],
+    }),
+  };
+}
 
 async function temporary(): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "egress-hosts-"));
@@ -69,10 +104,9 @@ function namesListed(node: unknown): string[] {
 
 async function renderedHosts(changes: Changes): Promise<string[]> {
   const repository = await repositoryWith(changes);
-  const substrate = structuredClone(
-    repository.catalog.components.find(({ name }) => name === component)!,
-  );
-  delete substrate.featureFlag;
+  const substrate = repository.catalog.components.find(
+    ({ name }) => name === component,
+  )!;
   const output = await temporary();
   await platformRender(
     {
@@ -102,37 +136,44 @@ afterAll(async () => {
   }
 });
 
-test("renders no host for the egress gateway while the service flag is off", async () => {
-  expect(await renderedHosts({ [state]: flag(false) })).toEqual([]);
+async function serviceOnWithList(content: string | null) {
+  return { ...(await serviceFeature(true)), [list]: content };
+}
+
+test("renders no host for the egress gateway while the service feature is off", async () => {
+  expect(await renderedHosts(await serviceFeature(false))).toEqual([]);
 });
 
-test("renders exactly the hosts of the service's list while the service flag is on", async () => {
+test("renders exactly the hosts of the service's list while the service feature is on", async () => {
   const lines = (await readFile(join(root, list), "utf8"))
     .split("\n")
     .filter(Boolean);
 
   expect(lines.length).toBeGreaterThan(0);
-  const rendered = await renderedHosts({ [state]: flag(true) });
-  expect(rendered.sort()).toEqual(lines.sort());
+  const hosts = await renderedHosts(await serviceFeature(true));
+  expect(hosts.sort()).toEqual(lines.sort());
 });
 
 test.each([
   ["is empty", ""],
   ["is missing", null],
 ])(
-  "stops before any install, and names the list, when the list %s",
+  "stops at load, before any install, and names the list, when the list %s",
   async (_, content) => {
     await expect(
-      repositoryWith({ [state]: flag(true), [list]: content }),
+      repositoryWith(await serviceOnWithList(content)),
     ).rejects.toThrow(list);
   },
 );
 
 test.each(["*.example.test", "203.0.113.7", "example.test:443"])(
-  "leaves the line %s of the list to the chart, which refuses it",
+  "refuses the line %s both at load and in the chart",
   async (line) => {
     await expect(
-      renderedHosts({ [state]: flag(true), [list]: `${line}\n` }),
-    ).rejects.toThrow("egress.hosts holds");
+      repositoryWith(await serviceOnWithList(`${line}\n`)),
+    ).rejects.toThrow(`holds "${line}"`);
+    await expect(rendered(hostList([line]))).rejects.toThrow(
+      "egress.hosts holds",
+    );
   },
 );

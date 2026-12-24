@@ -9,51 +9,47 @@ import { loadSandboxEgressHosts } from "./sandbox-egress-load.js";
 
 const list =
   "/repo/apps/agent-runtime/src/main/resources/sandbox-egress-hosts.txt";
-const state = "/repo/infra/environments/nonprod/flags/agent-runtime.json";
 
 const failure = (code: string) =>
   Object.assign(new Error(`${code}: cannot open`), { code });
 
-let files: Record<string, string | Error>;
+const listHolds = (content: string | Error) => {
+  fs.readFile.mockImplementation(async (file: string) => {
+    if (file !== list || content instanceof Error) {
+      throw content instanceof Error ? content : failure("ENOENT");
+    }
+    return content;
+  });
+};
 
-const flag = (on: boolean) =>
-  JSON.stringify({ flags: { "agent-runtime.substrate": on } });
-
-const load = () => loadSandboxEgressHosts("/repo", "nonprod");
+const load = (on: boolean) =>
+  loadSandboxEgressHosts("/repo", {
+    features: { "agent-runtime-service": on },
+  });
 
 beforeEach(() => {
   path.join.mockReset();
   path.join.mockImplementation((...parts: string[]) => parts.join("/"));
-  files = { [state]: flag(true), [list]: "one.test\ntwo.test\n" };
   fs.readFile.mockReset();
-  fs.readFile.mockImplementation(async (file: string) => {
-    const content = files[file] ?? failure("ENOENT");
-    if (content instanceof Error) {
-      throw content;
-    }
-    return content;
-  });
+  listHolds("one.test\ntwo.test\n");
 });
 
-test("gives each line of the service's list while the service flag is on", async () => {
-  files[list] = "one.test\n\n  two.test  \r\n";
+test("gives each line of the service's list while the service feature is on", async () => {
+  listHolds("one.test\n\n  two-b.example.test  \r\n");
 
-  expect(await load()).toEqual(["one.test", "two.test"]);
+  expect(await load(true)).toEqual(["one.test", "two-b.example.test"]);
 });
 
 test.each([
-  ["the flag is off", flag(false)],
-  ["the state does not name the flag", JSON.stringify({ flags: {} })],
-  ["the environment has no flag state", undefined],
-])("gives no host, and does not read the list, when %s", async (_, content) => {
-  delete files[state];
-  if (content !== undefined) {
-    files[state] = content;
-  }
-
-  expect(await load()).toBeUndefined();
-  expect(fs.readFile).not.toHaveBeenCalledWith(list, "utf8");
-});
+  ["is off", { features: { "agent-runtime-service": false } }],
+  ["is not declared", { features: {} }],
+])(
+  "gives no host, and reads no file, while the service feature %s",
+  async (_, environment) => {
+    expect(await loadSandboxEgressHosts("/repo", environment)).toBeUndefined();
+    expect(fs.readFile).not.toHaveBeenCalled();
+  },
+);
 
 test.each([
   ["is missing", failure("ENOENT")],
@@ -61,16 +57,20 @@ test.each([
   ["is empty", ""],
   ["holds only blank lines", "\n  \n"],
 ])("refuses a list that %s, and names the file", async (_, content) => {
-  files[list] = content;
+  listHolds(content);
 
-  await expect(load()).rejects.toThrow(list);
+  await expect(load(true)).rejects.toThrow(list);
 });
 
 test.each([
-  ["cannot be read", failure("EACCES")],
-  ["is not JSON", "{"],
-])("refuses a flag state that %s, and names the file", async (_, content) => {
-  files[state] = content;
+  "*.example.test",
+  "203.0.113.7",
+  "example.test:443",
+  "Example.test",
+  "example.test.",
+  "example",
+])("refuses the line %s, and names it and the file", async (line) => {
+  listHolds(`one.test\n${line}\n`);
 
-  await expect(load()).rejects.toThrow(state);
+  await expect(load(true)).rejects.toThrow(`${list} holds "${line}"`);
 });

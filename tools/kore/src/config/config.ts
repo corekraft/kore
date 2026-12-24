@@ -138,7 +138,7 @@ export async function loadRepository(
     foreignNames: await loadForeignNames(root, environment),
     backupFacts: await loadBackupFacts(root, environment),
     sopsRecipients: await loadSopsRecipients(root, environmentName),
-    sandboxEgressHosts: await loadSandboxEgressHosts(root, environmentName),
+    sandboxEgressHosts: await loadSandboxEgressHosts(root, environment),
     suborgs: await loadSuborgNames(
       root,
       environment,
