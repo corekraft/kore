@@ -41,7 +41,7 @@ The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded e
 - The cluster keeps the secret the same way as the other client secrets of the realm on nonprod.
 - The secret does not rotate on its own. How a renewal rotates it is not decided yet. A renewal needs a new decision record that names the rotation.
 - The exception ends when the client goes off after the sign-in proof, or on 2027-01-31 if the client is not renewed by then. Nothing else ends it.
-- The chart does not delete the Secret. Its objects orphan on delete, so `disabled: true` leaves the Secret in place. Removing the Secret is a step that nothing in this repository performs yet. Who removes it, and how, is an open decision for the identity lead, to be settled before 2027-01-31. Until it is settled, the Secret stays under this exception's end date.
+- The chart does not delete the Secret. Its objects orphan on delete, so `disabled: true` leaves the Secret in place. Removing the Secret is a step that nothing in this repository performs yet. Who removes it, how, and by what date is an open decision for the identity lead. This record does not settle it.
 
 ## Consequences
 
