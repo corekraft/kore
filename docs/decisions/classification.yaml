@@ -1497,4 +1497,9 @@
       "home": "agent-runtime",
       "why": "Sets when the relay of an agent sandbox types into Claude Code, which only the agent runtime owns.",
     },
+  "0404":
+    {
+      "home": "agent-runtime",
+      "why": "Lets the chart of the agent runtime state flags of that one service from a file, and sets the limits of it.",
+    },
 }
