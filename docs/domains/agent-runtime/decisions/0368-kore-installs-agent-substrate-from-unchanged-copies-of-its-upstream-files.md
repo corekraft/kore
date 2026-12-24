@@ -84,6 +84,13 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     actors, the golden tags and the access policies.
 
     This is an exception to
+    [Restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md)
+    for the store and the database, on kore-local and kore-nonprod only, until
+    2027-01-31. Before that date, a backup with a restore drill exists, or a drill
+    shows that the setup Job makes both again from git. Before prod, one of the two
+    exists in each case.
+
+    This is an exception to
     [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md).
     Thus Kore keeps no fact only in this database. The exception ends before
     actor snapshots are on, or before a second product uses the database.
