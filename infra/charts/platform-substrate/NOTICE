@@ -90,10 +90,13 @@ To remove the component, do these steps in this order. <context> is the kubeCont
 environment, in infra/environments/<environment>/environment.yaml.
 
 Before the first command, make sure that no agent sandbox runs. Do step 1 of the image change for
-this, but make no pull request. That step turns the sandbox API off, gets the yes of the owner,
-ends each sandbox and looks at each node. Go on only when each list is empty. The step is in
-decision 13 of the record
-"Kore installs Agent Substrate from unchanged copies of its upstream files", in
+this, but make no pull request. That step turns the sandbox API off, makes the list of the
+sandboxes, ends each one and looks again.
+
+Delete a sandbox with a sign-in or work only after a recorded decision on this exact list. The
+decision goes by the way of the record "The owner keeps only money": the advisor, or a brief with a
+challenger. Go on only when no source of the list shows a sandbox. The step is in decision 13 of
+the record "Kore installs Agent Substrate from unchanged copies of its upstream files", in
 docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
 
 First delete each WorkerPool while ate-controller still runs. This command returns when they are

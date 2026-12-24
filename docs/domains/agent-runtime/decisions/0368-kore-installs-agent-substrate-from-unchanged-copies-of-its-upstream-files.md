@@ -232,42 +232,66 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        environment applied it, before the first delete. Otherwise a new sandbox
        can start between two steps.
 
-       Then write a request that names each agent sandbox and what is in it. A
-       delete ends the sign-in, and it can lose work that nobody pushed. Delete a
-       sandbox with a sign-in or with work only after the yes of the owner. The
-       one whom
-       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
-       names for destruction of data gets that yes. The person signs in again
-       after the change.
+       Then make the list of the agent sandboxes. This list is valid only while
+       the environment has one agent sandbox and one user. Change this step
+       before there is a second of either. Read these three sources, and change
+       nothing:
 
-       Delete each agent sandbox of `<environment>`. The `agent-runtime` service
-       of `<environment>` shows each caller only the sandboxes that the caller
-       holds or steers, on purpose. So each holder deletes its own, with these
-       calls and its own token:
+       - The list of each holder. The `agent-runtime` service of `<environment>`
+         shows each caller only the sandboxes that the caller holds or steers, on
+         purpose. Each holder calls `GET /api/v1/agent-sandboxes?suborg=<name>`
+         with its own token.
+       - The directories of each node. As root on each node of
+         `kubectl --context <context> get nodes`, run
+         `ls -A /var/lib/ate/actors /var/lib/ate/snapshots`.
+       - The records of the service, on its retained volume. Run
+         `kubectl --context <context> --namespace agent-runtime exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
+         For each `<id>.json` file there, run
+         `kubectl --context <context> --namespace agent-runtime exec deployment/agent-runtime -- cat /var/lib/agent-runtime/records/<id>.json`.
+         Each record gives `spec.id`, `spec.suborg`, `holder`, `state`,
+         `spec.signIn` and `lastActiveAt`. The field `holder` can be null.
 
-       - `GET /api/v1/agent-sandboxes?suborg=<name>` lists the sandboxes of the
-         holder.
-       - `DELETE /api/v1/agent-sandboxes/{id}` ends one of them.
+       The records name each holder. So they also show a suspended sandbox of a
+       holder that does not answer. Stop the step if one of these is true:
 
-       Send the `DELETE` for a sandbox with a sign-in or with work only after the
-       yes of the owner. Then the list of each holder must be empty. One empty
-       list shows nothing about other holders, because no call shows the
-       sandboxes of all holders. The calls need the caller check of the service,
-       which the flag `agent-runtime.caller-tokens` turns on.
+       - A command fails.
+       - An id has no holder that you know.
+       - A name in a directory matches no record.
+       - The list of a holder and the records of that holder differ.
+
+       The list cannot show an actor that has no record and no file on a node. An
+       actor that a person made with `kubectl ate` can be such an actor.
+
+       Then write a request with the list. It gives each sandbox by its id, with
+       its holder and what is in it. It gives the time of the list. A delete ends
+       the sign-in, and it can lose work that nobody pushed. The person signs in
+       again after the change.
+
+       Delete a sandbox with a sign-in or work only after a recorded decision on
+       this exact list. The decision goes by the way of
+       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
+       the advisor, or a brief with a challenger.
+
+       Read the three sources again directly before the delete. If they differ
+       from the request, stop. Then each holder deletes its own sandboxes with
+       `DELETE /api/v1/agent-sandboxes/{id}` and its own token. The calls need
+       the caller check of the service, which the flag
+       `agent-runtime.caller-tokens` turns on.
 
        Or wait until the service ends each sandbox, at most 7 days. From the
        start of the wait, nobody starts a new agent sandbox. The wait replaces
-       the delete, not the look afterwards: the step goes on only when each list
-       below is empty. In each other case, stop and ask the one whom
+       the delete, not the look afterwards: the step goes on only when the list
+       is empty. In each other case, stop and ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
        names for destruction of data.
 
-       Then run
-       `ls -A /var/lib/ate/actors /var/lib/ate/snapshots` as root on each node of
-       `kubectl --context <context> get nodes`. The writes open only on three
-       conditions. No actor has a sign-in, no actor has the state suspended and
-       no local snapshot waits for an upload. The record of these conditions has
-       this title.
+       After the delete or the wait, read the three sources again. Go on only
+       when both directories are empty on each node and no other source shows a
+       sandbox. The writes open only on three conditions. No actor has a
+       sign-in, no actor has the state suspended and no local snapshot waits for
+       an upload.
+
+       The record of these conditions has this title.
        [The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
        Last, make one pull request with the new `sandbox.image`. In it, name the
@@ -276,26 +300,30 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        that account and with open writes.
 
        You see: a new start of a sandbox answers 404 with the code `STARTS_OFF`.
-       Each list is empty. The yes of the one whom
-       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
-       names for destruction of data is on the pull request with its full head.
-       If a list is not empty, do not merge. Stop and ask the one whom
+       No source shows a sandbox. The pull request holds, with its full head, a
+       recorded decision on this exact list. The decision goes by the way of
+       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
+       the advisor, or a brief with a challenger. If a source shows a sandbox, do
+       not merge. Stop and ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
        names for destruction of data.
 
-    2. Read the two lists of step 1 again, directly before this command. This
-       command opens the writes, and the merge does not. If a list is not empty,
-       stop. Ask the one whom
+    2. Read the three sources of step 1 again, directly before this command.
+       This command opens the writes, and the merge does not. If a source shows
+       a sandbox, stop. Ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
-       names for destruction of data. If each list is empty, run
-       `kore platform up --environment <environment>`. The setup Job makes the
-       template. It looks for actors immediately before, and it stops while an
-       actor is in the atespace.
+       names for destruction of data. If no source shows one, run
+       `kore platform up --environment <environment>`.
+
+       The setup Job makes the template. It looks for actors immediately before,
+       and it stops while an actor is in the atespace.
 
        You see: `made actor template sandbox-<12 hex>` in the output of
        `kubectl --context <context> --namespace agent-runtime-substrate-setup logs job/substrate-setup`.
-       If the output names a sandbox, end it only as step 1 says, with the yes of
-       the owner. Then run the command again.
+       If the output names a sandbox, end it only as step 1 says, after a
+       recorded decision on this exact list. The decision goes by the way of
+       [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
+       the advisor, or a brief with a challenger. Then run the command again.
 
     3. Record the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
