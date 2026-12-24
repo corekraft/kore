@@ -5,8 +5,26 @@ import { findRoot } from "../../src/config/index.js";
 
 const record =
   "docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md";
+const template =
+  "docs/domains/agent-runtime/decisions/0377-agent-runtime-gives-its-agent-sandboxes-one-worker-and-one-actor-template-that-git-renders.md";
 const notice = "infra/charts/platform-substrate/NOTICE";
-const ownerYes = "only after the owner's yes for this exact list, through owner-main";
+const ownerYes = "only after the owner's yes that names that sandbox, through owner-main";
+const withWork = [
+  "No source shows whether a sandbox holds work, so a missing sign-in mark does not show that a sandbox is free.",
+  "Each agent sandbox counts as one with work until its holder confirms in writing that it has none.",
+  "The record names the holder: the person or the session for whom somebody started the sandbox.",
+  "Nobody confirms for another holder.",
+  "A sandbox also counts as one with work when its record names no holder, its holder no longer exists or no answer comes.",
+  "The confirmation names the exact sandbox and the time.",
+  "It says that there is no commit that is not pushed, no file that is not committed and nothing else that somebody needs.",
+  "A holder that is a session looks first, with `git status` and a look for commits that it did not push.",
+  '"Probably empty" is no confirmation.',
+  "The confirmation counts only for the state at its time.",
+  "A sandbox that somebody used after that time needs a new one.",
+  "A sandbox with a sign-in mark always needs the owner's yes, also when its holder says that it has no work.",
+  "A record or a mark that you cannot read counts as a sign-in mark.",
+  'A yes for a group or for "all old ones" is no yes.',
+];
 
 async function part(file: string, from: string, to: string): Promise<string> {
   const text = (await readFile(join(await findRoot(), file), "utf8")).replace(/\s+/g, " ");
@@ -21,6 +39,7 @@ async function part(file: string, from: string, to: string): Promise<string> {
 const listStep = () => part(record, "A change of the sandbox image has these steps", "2. Read the three sources of step 1");
 const rebuild = () => part(record, "No command lists the atespaces before step 4", "2. In `infra/environments/<environment>/values/platform-substrate.yaml`");
 const removal = () => part(notice, "To remove the component, do these steps", "If a command fails or a check is not true, stop at that step. The deletion of the pools");
+const warning = () => part(notice, "While ", "To free the space of /var/lib/ate");
 
 test("the list step counts the names in the directories before the delete, and matches none", async () => {
   const step = await listStep();
@@ -52,18 +71,57 @@ test("the rebuild puts each directory name in its request, and the decision acce
 });
 
 test("a sandbox with a sign-in or with work goes only after the owner's yes, in all three cases", async () => {
-  expect(await listStep()).toContain(`Delete a sandbox with a sign-in or work ${ownerYes}`);
-  expect(await rebuild()).toContain(`A sandbox with a sign-in or work goes ${ownerYes}`);
-  expect(await removal()).toContain(`Delete a sandbox with a sign-in or work ${ownerYes}`);
+  expect(await listStep()).toContain(`Delete a sandbox with a sign-in or work, or in doubt, ${ownerYes}`);
+  expect(await rebuild()).toContain(`A sandbox with a sign-in or work, or in doubt, goes ${ownerYes}`);
+  expect(await removal()).toContain(`Delete a sandbox with a sign-in or work, or in doubt, ${ownerYes}`);
 });
 
 test("that yes stands before the first step that can remove actor state, the worker pools included", async () => {
   expect(await listStep()).toContain("It stands before the first command that can remove actor state, also before a worker pool goes.");
   expect(await rebuild()).toContain("That yes stands before you delete a worker pool in step 1");
   expect(await removal()).toContain("That yes stands before you delete a WorkerPool");
-  expect(await part(notice, "While a marked agent sandbox runs", "To free the space of /var/lib/ate")).toContain(
-    "That yes stands before a worker pool goes to 0 or away.",
-  );
+  expect(await warning()).toContain("That yes stands before a worker pool goes to 0 or away.");
+});
+
+test("a sandbox with work is guarded like one with a sign-in, a throwaway local cluster included", async () => {
+  const guard = await rebuild();
+
+  expect(guard).toContain("Tell the holder of each agent sandbox with a sign-in or work first.");
+  expect(guard).toContain("hold stored data, or an agent sandbox with a sign-in or work.");
+  expect(guard).toContain("On a throwaway local cluster with no agent sandbox that has a sign-in or work, no decision is necessary.");
+  expect(guard).toContain("Treat a sandbox with no record as one with a sign-in or work.");
+  expect(await warning()).toContain("While an agent sandbox with a sign-in or work runs, change no worker pool");
+});
+
+test("the record says that the owner's yes refines the money record, who decided it and why", async () => {
+  const head = await part(record, "Refines:", "## Decision");
+
+  expect(head).toContain("0222-the-owner-keeps-only-money.md), for the delete of an agent sandbox with a sign-in or work");
+  expect(head).toContain("Owner-main decided on 2026-12-24 that this delete needs the owner's yes.");
+  expect(head).toContain("Nobody can bring back a sign-in, or work that nobody pushed.");
+});
+
+test("the template record names the same consenter for that list", async () => {
+  const conditions = await part(template, "Its conditions are:", "The golden digest of the new template");
+
+  expect(conditions).toContain("For each sandbox with a sign-in or work on that list, the decision is the owner's yes that names it, through owner-main.");
+});
+
+test("no source shows work, so a sandbox is free only after its holder confirms it in writing", async () => {
+  const [step, chart] = [await listStep(), await warning()];
+
+  expect(withWork.filter((sentence) => !step.includes(sentence))).toEqual([]);
+  expect(withWork.filter((sentence) => !chart.includes(sentence))).toEqual([]);
+  expect(await rebuild()).toContain("The rules of that step for work, for the holder's confirmation and for the sign-in mark apply here, too.");
+  expect(await removal()).toContain("The rules above for work, for the holder's confirmation and for the sign-in mark apply here.");
+});
+
+test("the chart NOTICE calls the user of a sandbox its holder, and never its owner", async () => {
+  const chart = await warning();
+
+  expect(chart).toContain("Its holder must sign in again");
+  expect(chart).toContain("So first tell the holder of each such sandbox.");
+  expect(await part(notice, "While ", "To rebuild after")).not.toMatch(/\b(its owner|owner of)\b/i);
 });
 
 test("the removal leaves no name in a directory for a person to delete", async () => {

@@ -13,6 +13,7 @@ Refines:
 
 - [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
 - [The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+- [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md), for the delete of an agent sandbox with a sign-in or work
 
 ## Context
 
@@ -23,6 +24,13 @@ release.
 A person must also see each change that Kore makes to a file of another project.
 Owner-main set the conditions for the copies on 2026-12-23. They are in the
 ticket [feat(agent-runtime): a platform component installs a pinned Agent Substrate with a memory limit for each part, off](https://github.com/corekraft/kore/issues/8479).
+
+The record [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
+gives destruction of data to the advisor or to a brief with a challenger. That
+is so also where a rule names the owner. This record makes one exception: the
+delete of an agent sandbox with a sign-in or work. Owner-main decided on
+2026-12-24 that this delete needs the owner's yes. Nobody can bring back a sign-in, or work that
+nobody pushed. Each other case stays as that record says.
 
 ## Decision
 
@@ -143,21 +151,23 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
     comes from the database, so the loss of the database also removes it. Use two
     sources for this case only.
 
-    Tell the holder of each signed-in agent sandbox first, because the rebuild
-    ends the sign-in. Read the sources again directly before step 1, the
-    delete of the actor state. If they show a sandbox that the recorded list does
+    Tell the holder of each agent sandbox with a sign-in or work first. The
+    rebuild ends the sign-in, and it can lose the work. Read the sources again
+    directly before step 1, the delete of the actor state. If they show a sandbox that the recorded list does
     not name, or a directory name that the request does not give, stop.
 
-    On a cluster that holds a signed-in agent sandbox or stored data, the
-    rebuild starts only after a recorded decision on this exact list. The
-    decision goes by the way of
+    Some clusters hold stored data, or an agent sandbox with a sign-in or work.
+    There the rebuild starts only after a recorded decision on this exact list.
+    The decision goes by the way of
     [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
     the advisor, or a brief with a challenger.
 
-    A sandbox with a sign-in or work goes only after the owner's yes for this
-    exact list, through owner-main. That yes stands before you delete a worker
-    pool in step 1, because atelet then removes actor state. On a throwaway
-    local cluster with no signed-in agent sandbox, no decision is necessary.
+    The rules of that step for work, for the holder's confirmation and for the
+    sign-in mark apply here, too. A sandbox with a sign-in or work, or in doubt,
+    goes only after the owner's yes that names that sandbox, through owner-main.
+    That yes stands before you delete a worker pool in step 1, because atelet
+    then removes actor state. On a throwaway local cluster with no agent sandbox
+    that has a sign-in or work, no decision is necessary.
 
     An agent or a person then runs the rebuild, with the access that the
     environment gives. A second one looks for actor state and must find none. If
@@ -175,8 +185,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
        From here on there is no way back for the sandboxes; step 3 deletes the
        database, too. The records
-       show the mark in `spec.signIn`. Treat a sandbox with no record as a
-       marked one. Run `ls -A /var/lib/ate/actors` on each node. If a list is
+       show the mark in `spec.signIn`. Treat a sandbox with no record as one
+       with a sign-in or work. Run `ls -A /var/lib/ate/actors` on each node. If a list is
        not empty, an agent sandbox can run there. Then go on only with the
        decision above.
 
@@ -358,13 +368,33 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        The list cannot show an actor that has no record and no file on a node. An
        actor that a person made with `kubectl ate` can be such an actor.
 
-       Then write a request with the list. It gives each sandbox by its id, with
-       its holder and what is in it. It gives the time of the list. A delete ends
-       the sign-in, and it can lose work that nobody pushed. The person signs in
-       again after the change.
+       No source shows whether a sandbox holds work, so a missing sign-in mark
+       does not show that a sandbox is free. Each agent sandbox counts as one
+       with work until its holder confirms in writing that it has none.
 
-       Delete a sandbox with a sign-in or work only after the owner's yes for
-       this exact list, through owner-main. Record that yes. It stands before the
+       - The record names the holder: the person or the session for whom somebody
+         started the sandbox. Nobody confirms for another holder. A sandbox also
+         counts as one with work when its record names no holder, its holder no
+         longer exists or no answer comes.
+       - The confirmation names the exact sandbox and the time. It says that there
+         is no commit that is not pushed, no file that is not committed and
+         nothing else that somebody needs.
+       - A holder that is a session looks first, with `git status` and a look for
+         commits that it did not push. "Probably empty" is no confirmation.
+       - The confirmation counts only for the state at its time. A sandbox that
+         somebody used after that time needs a new one.
+       - A sandbox with a sign-in mark always needs the owner's yes, also when its
+         holder says that it has no work. A record or a mark that you cannot read
+         counts as a sign-in mark.
+
+       Then write a request with the list. It gives each sandbox by its id, with
+       its holder, what is in it and the confirmation of its holder, if there is
+       one. It gives the time of the list. A delete ends the sign-in, and it can
+       lose work that nobody pushed. The person signs in again after the change.
+
+       Delete a sandbox with a sign-in or work, or in doubt, only after the
+       owner's yes that names that sandbox, through owner-main. A yes for a group
+       or for "all old ones" is no yes. Record each yes. It stands before the
        first command that can remove actor state, also before a worker pool goes.
        A later delete of such a sandbox needs that yes, too.
 
@@ -409,8 +439,9 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        No source shows a sandbox. The pull request holds, with its full head, a
        recorded decision on this exact list. The decision goes by the way of
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
-       the advisor, or a brief with a challenger. For a list with a sandbox with
-       a sign-in or work, that decision is the owner's yes, through owner-main.
+       the advisor, or a brief with a challenger. For each sandbox with a sign-in
+       or work on that list, the decision is the owner's yes that names it,
+       through owner-main.
 
        If a source shows a sandbox, do not merge. Stop and ask the one whom
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)
@@ -436,8 +467,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        recorded decision on this exact list. The decision goes by the way of
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
        the advisor, or a brief with a challenger. For a sandbox with a sign-in or
-       work, that is the owner's yes, through owner-main. Then run the command
-       again.
+       work, that is the owner's yes that names it, through owner-main. Then run
+       the command again.
 
     3. Record the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
