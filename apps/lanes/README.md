@@ -42,6 +42,14 @@ While the flag `lanes-claims` is off, the service answers from the fake GitHub p
 
 Every other route is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
 
+## App flags
+
+The platform mounts the state of the service's flags at `/etc/kore/flags`, as the file `flags.json`. The setting `lanes.flags.state-file` names the path, which defaults to `/etc/kore/flags/flags.json`. The file is one JSON object of flag name to boolean, such as `{"lanes-claims": true}`. A flag is on only when the file sets it to `true` and the flag manifest declares it. The service re-reads the file at most every 30 seconds, so a change takes effect with no restart.
+
+A missing or unreadable file, or a file that is not a JSON object, reads every flag off. A value that is not a JSON boolean reads only its own flag off. Each cause writes one log line that names the file and the fix.
+
+The state file of the app is `infra/environments/<env>/flags/lanes.json`. The activation path of the platform writes it, and so does the decider, through a pull request that the judge merges. Do not write it by hand on a platform. To set or correct a flag, ask the decider. When Lanes cannot read the file, check the `/etc/kore/flags` mount, which the platform renders from that file. On a local run only, write the file at its path yourself ([An app declares its flags and the platform holds their state](../../docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)).
+
 ## Layout
 
 - `src/main/kotlin/dev/kore/lanes/Application.kt` holds the application class.
