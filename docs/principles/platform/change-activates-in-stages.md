@@ -11,7 +11,10 @@ staged release. Staged release is the one pattern that does not keep the new
 behaviour off at merge: a release file bump reaches kore-nonprod at merge. The
 judge accepts it only while the judge-staged-release flag is on, and the flag
 gates only the pattern. [A nonprod release bump declares staged-release](../../decisions/0406-a-nonprod-release-bump-declares-staged-release.md)
-states this gap.
+states this gap. The exception is open. It holds only while the flag
+`judge-staged-release` is on. The points that somebody must decide first are
+listed in
+[A nonprod release bump declares staged-release](../../decisions/0406-a-nonprod-release-bump-declares-staged-release.md).
 
 The first stage is to observe. The change runs and records what it does, but
 it has no effect on users:
