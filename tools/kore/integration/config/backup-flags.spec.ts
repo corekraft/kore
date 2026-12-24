@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "vitest";
 import {
   flagEntry,
+  findRoot,
   loadRepository,
   requiredFlags,
   validateRepository,
@@ -124,6 +127,18 @@ test("the backup retention is the newest 14 daily backups, or 3 in the nonprod o
     await rejectionOf(await vpsWithTarget({}, { daily: 7 })),
     "backup.retention.daily must be 14, or 3 in the nonprod overlay only; got 7 in vps; set it to 14",
   );
+});
+
+test("the environment schema admits 3 daily copies beside 14, so the nonprod overlay is valid against the schema it names", async () => {
+  const schema = JSON.parse(
+    await readFile(
+      join(await findRoot(), "infra/environments/schema.json"),
+      "utf8",
+    ),
+  );
+  const daily = schema.properties.backup.properties.retention.properties.daily;
+  assert.deepEqual(daily.enum, [14, 3]);
+  assert.equal(daily.const, undefined);
 });
 
 test("3 daily backups are accepted in the nonprod overlay, where the retention is judged to be valid", async () => {
