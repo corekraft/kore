@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { cleanGitEnv } from "../../src/testing/index.js";
+import { copyRuleFile } from "../rule-file-support.js";
 import {
   ProcessRunner,
   nodeFileSystem,
@@ -231,6 +232,7 @@ export async function makeFixture(): Promise<Fixture> {
   const mergeBase = await commitAll(root, "chore: start the greeting module");
   const head = await commitFeature(root);
   const tip = await commitMoved(root);
+  await copyRuleFile(root);
   write(root, "scratch.txt", "untracked: the head checkout must not see it\n");
 
   return {
