@@ -14,6 +14,8 @@ GRADLE=gradle@9.9.1
 OPENBAO_REPO=openbao/openbao
 OPENBAO_TAG=2.5.1
 OPENBAO_DIGEST=sha256:87d715029a47328172774638cabfeb04d5b356678d660621b796b6a671f93581
+PYTHON=python@3.13.5
+KUBECTL_ATE_SHA256=249ad8d16424c61bc03a941f47212de70288a212407b95084d058532bced320e
 PROVIDER_SERVICE=credential-provider.kore-credential-provider.svc
 PROVIDER_ADDRESS="$PROVIDER_SERVICE:8443"
 RECORDING_HOST=recording-api.kore-credential-provider.svc
@@ -72,7 +74,10 @@ require_kubeconfig() {
 }
 
 require_ate() {
-  command -v "$KUBECTL_ATE" >/dev/null 2>&1 || die "kubectl-ate is not on PATH. Put the trial kubectl-ate binary on PATH, then run prove again."
+  local path digest
+  path="$(command -v "$KUBECTL_ATE")" || die "kubectl-ate is not on PATH. Put the trial kubectl-ate binary on PATH, then run prove again."
+  digest="$(sha256sum "$path" | cut -d' ' -f1)"
+  [[ "$digest" == "$KUBECTL_ATE_SHA256" ]] || die "The kubectl-ate on PATH has sha256 $digest, not the trial build $KUBECTL_ATE_SHA256. Put the trial kubectl-ate binary from the Agent Substrate tree on PATH, then run prove again."
 }
 
 require_trial_context() {
@@ -88,6 +93,7 @@ kc() {
 
 ate() {
   require_trial_context
+  require_ate
   "$KUBECTL_ATE" --kubeconfig "$KORE_TRIAL_KUBECONFIG" --context "$CONTEXT" "$@" 2> >(grep -v "no --token-file given" >&2)
 }
 
@@ -117,7 +123,7 @@ push_image() {
   cp "$TRIAL/Dockerfile" "$stage/Dockerfile"
   docker build -q -t "$REGISTRY/$name:build" "$stage" >"$log" 2>&1 || {
     tail -n 40 "$log" >&2
-    die "The image $name did not build. The last lines of its log are above."
+    die "The image $name did not build. The last lines of its log are above. Fix the cause in the log, then run the command again."
   }
   pushed="$(docker push "$REGISTRY/$name:build" 2>&1)" || die "The image $name did not push to $REGISTRY. Check the registry, then run the command again."
   digest="$(printf '%s\n' "$pushed" | grep -o 'sha256:[0-9a-f]\{64\}' | tail -n 1)"
@@ -180,9 +186,7 @@ apply_rendered() {
 write_openbao_root() {
   local token
   token="$(openssl rand -hex 24)"
-  printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: openbao-root\n  namespace: %s\nstringData:\n  token: %s\n' "$NS" "$token" >"$WORK/openbao-root.yaml"
-  kc apply -f "$WORK/openbao-root.yaml" >/dev/null
-  rm -f "$WORK/openbao-root.yaml"
+  printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: openbao-root\n  namespace: %s\nstringData:\n  token: %s\n' "$NS" "$token" | kc apply -f - >/dev/null
   echo "applied: openbao-root secret (value not printed)"
 }
 
@@ -365,7 +369,15 @@ actor_request() {
 }
 
 provider_decisions() {
-  kc -n "$NS" logs deploy/credential-provider 2>/dev/null | grep -c "sandboxId=$1 " || true
+  local logs
+  logs="$(kc -n "$NS" logs deploy/credential-provider)" || return 1
+  printf '%s\n' "$logs" | grep -c "sandboxId=$1 " || true
+}
+
+recorded_bearer_present() {
+  local recorded
+  recorded="$(curl -sS --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:38082/recorded)" || return 2
+  printf '%s\n' "$recorded" | grep -xF -- "Bearer $1" >/dev/null
 }
 
 create_actor() {
@@ -399,14 +411,17 @@ revoke_identity() {
 }
 
 search_nodes() {
-  local file="$1" node matches found=1 nodes
+  local pattern="$1" node rc found=1 nodes
   require_trial_context
   nodes="$(kc get nodes -o jsonpath='{.items[*].metadata.name}')" || return 2
   for node in $nodes; do
-    matches="$(docker exec -i "$node" sh -c 'cat >/tmp/kore-trial-pattern; find /var/lib/ate -type f -exec grep -laF -f /tmp/kore-trial-pattern {} + 2>/dev/null; rm -f /tmp/kore-trial-pattern; true' <"$file")" || return 2
-    if [[ -n "$matches" ]]; then
-      found=0
-    fi
+    rc=0
+    printf '%s\n' "$pattern" | docker exec -i "$node" sh -c 'grep -rlaF -f - /var/lib/ate' >/dev/null || rc=$?
+    case "$rc" in
+      0) found=0 ;;
+      1) ;;
+      *) return 2 ;;
+    esac
   done
   return "$found"
 }
@@ -422,14 +437,15 @@ delete_trial_actors() {
 }
 
 proof_grant_gets_value() {
-  local status recorded expected
+  local status rc=0
   status="$(actor_request "$ACTOR_A" "$RECORDING_URL" placeholder "$RECORDING_HOST")"
   [[ "$status" == "status 200" ]] || { echo "actor A's request answered: ${status:-no answer}. Check the provider log line for the sandbox id, and that the actor's SPIFFE id ends in sandbox-$UUID_A"; return 1; }
-  recorded="$WORK/recorded"
-  curl -sS --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:38082/recorded >"$recorded"
-  expected="$WORK/expected"
-  printf 'Bearer %s\n' "$VALUE" >"$expected"
-  grep -qxFf "$expected" "$recorded" || { echo "the test server did not record the made-up value in the Authorization header"; return 1; }
+  recorded_bearer_present "$VALUE" || rc=$?
+  case "$rc" in
+    0) ;;
+    1) echo "the test server did not record the made-up value in the Authorization header"; return 1 ;;
+    *) echo "the test server's record could not be read"; return 1 ;;
+  esac
   echo "actor A got status 200 and the test server recorded the made-up value"
 }
 
@@ -507,9 +523,9 @@ forward_snapshot_store() {
 
 scan_snapshots_of() {
   local uid="$1" marker="$2"
-  SNAPSHOT_SCAN_ACCESS_KEY="$RUSTFS_ACCESS" SNAPSHOT_SCAN_SECRET_KEY="$RUSTFS_SECRET" \
+  (cd "$ROOT" && SNAPSHOT_SCAN_ACCESS_KEY="$RUSTFS_ACCESS" SNAPSHOT_SCAN_SECRET_KEY="$RUSTFS_SECRET" \
     SNAPSHOT_SCAN_MARKER="$marker" SNAPSHOT_SCAN_VALUE="$VALUE" \
-    python3 "$TRIAL/snapshot_scan.py" "http://127.0.0.1:$SNAPSHOT_PORT" "$SNAPSHOT_BUCKET" "atespaces/$ATESPACE/actors/$uid/" 2>&1
+    mise exec "$PYTHON" -- python3 -B "$TRIAL/snapshot_scan.py" "http://127.0.0.1:$SNAPSHOT_PORT" "$SNAPSHOT_BUCKET" "atespaces/$ATESPACE/actors/$uid/") 2>&1
 }
 
 summary_field() {
@@ -517,14 +533,10 @@ summary_field() {
 }
 
 proof_no_value_in_files() {
-  local marker pattern_marker pattern_value rc uid_a uid_b uid_d out summary name uid index objects readable found_in
+  local marker rc uid_a uid_b uid_d out summary name uid index objects readable found_in
   local value_hits total
   local -a outputs=()
   marker="marker-$(openssl rand -hex 12)"
-  pattern_marker="$WORK/pattern-marker"
-  pattern_value="$WORK/pattern-value"
-  printf '%s\n' "$marker" >"$pattern_marker"
-  printf '%s\n' "$VALUE" >"$pattern_value"
   uid_a="$(actor_uid "$ACTOR_A")"
   uid_b="$(actor_uid "$ACTOR_B")"
   uid_d="$(actor_uid "$ACTOR_D")"
@@ -534,10 +546,10 @@ proof_no_value_in_files() {
     ate suspend actor "$actor" -a "$ATESPACE" --mode=sync >/dev/null || { echo "actor $actor did not suspend, so no snapshot exists to search"; return 1; }
   done
   rc=0
-  search_nodes "$pattern_marker" || rc=$?
+  search_nodes "$marker" || rc=$?
   [[ $rc -eq 0 ]] || { echo "control failed: the marker was not found in the actor files on the worker nodes (search status $rc)"; return 1; }
   rc=0
-  search_nodes "$pattern_value" || rc=$?
+  search_nodes "$VALUE" || rc=$?
   [[ $rc -ne 2 ]] || { echo "the search for the value on the worker nodes had errors"; return 1; }
   [[ $rc -eq 1 ]] || { echo "the made-up value was found in an actor file on a worker node"; return 1; }
   snapshot_store || { echo "not proven: the snapshot bucket or the rustfs access could not be read from ate-system"; return 1; }
@@ -628,16 +640,17 @@ forged_verdict() {
 }
 
 proof_forged_actor_spiffe_gets_no_credential() {
-  local before after for_second status leaked expected
-  before="$(provider_decisions "$UUID_A")"
+  local before after for_second status leaked rc=0
+  before="$(provider_decisions "$UUID_A")" || { echo "the provider log could not be read before the forged request"; return 1; }
   status="$(actor_request "$ACTOR_A" "$RECORDING_URL" placeholder "$RECORDING_HOST" x-ate-actor-spiffe-id "spiffe://substrate-actor.local/actor/$ATESPACE/sandbox-$UUID_C")"
-  curl -sS --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:38082/recorded >"$WORK/recorded-forged"
-  expected="$WORK/expected-second"
-  printf 'Bearer %s\n' "$VALUE_C" >"$expected"
-  leaked=no
-  grep -qxFf "$expected" "$WORK/recorded-forged" && leaked=yes
-  after="$(provider_decisions "$UUID_A")"
-  for_second="$(provider_decisions "$UUID_C")"
+  recorded_bearer_present "$VALUE_C" || rc=$?
+  case "$rc" in
+    0) leaked=yes ;;
+    1) leaked=no ;;
+    *) echo "the test server's record could not be read, so the forged request shows nothing"; return 1 ;;
+  esac
+  after="$(provider_decisions "$UUID_A")" || { echo "the provider log could not be read after the forged request"; return 1; }
+  for_second="$(provider_decisions "$UUID_C")" || { echo "the provider log could not be read for the second actor"; return 1; }
   forged_verdict "$status" "$leaked" "$for_second" "$before" "$after"
 }
 
@@ -679,8 +692,8 @@ run_proof() {
 
 prove() {
   require_kubeconfig
-  require_ate
   require_trial_context
+  require_ate
   require_registry
   new_work
   require_cluster
