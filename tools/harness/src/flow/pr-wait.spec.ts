@@ -88,12 +88,13 @@ describe("PR wait: the two-way door split and the merges after as-of", () => {
     });
   });
 
-  it("counts each of the four auto-merging patterns as a two-way door", () => {
+  it("counts each of the five auto-merging patterns as a two-way door", () => {
     expect([...TWO_WAY_PATTERNS].sort()).toEqual([
       "dark-launched",
       "expand-contract",
       "feature-flagged",
       "no-behaviour-change",
+      "staged-release",
     ]);
     for (const pattern of TWO_WAY_PATTERNS) {
       const wait = prWaitOf([merged(1, 10, 11, pattern)], WINDOW, ASOF);

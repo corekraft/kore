@@ -72,7 +72,7 @@ test("an unknown safety pattern is reported, and the fix lists the allowed ones"
       FILE,
       6,
       "frontmatter safety-pattern is yolo",
-      "use one of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction, expand-contract",
+      "use one of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction, expand-contract, staged-release",
     ],
   ]);
 });

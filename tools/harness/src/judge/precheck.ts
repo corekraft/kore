@@ -155,6 +155,13 @@ async function appPrecheck(
   if (!declaration.ok) {
     return invalidReport(pr, reviewers, declaration.reason);
   }
+  if (declaration.pattern === "staged-release") {
+    return invalidReport(
+      pr,
+      reviewers,
+      "staged-release is for a release file under infra/environments/nonprod/services in the kore repository, and an app pull request does not change that file. Declare a pattern that fits the app diff.",
+    );
+  }
   const read = await readAppChecks(context, target);
   const friction = frictionOf(view.body);
   return {

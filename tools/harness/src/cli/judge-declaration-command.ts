@@ -7,6 +7,7 @@ import {
   NONE,
   parseDeclaration,
   patternNoneOn,
+  stagedReleaseOn,
   type Report,
 } from "../judge/index.js";
 import {
@@ -25,7 +26,7 @@ const DECLARATION_USAGE =
 
 const declarationHelp: CommandHelp = {
   purpose:
-    "Audits a PR body: it must declare exactly one valid Safety pattern line, naming one of the five patterns, and that line must be the last line of the body. It also refuses a `No flag:` line under a pattern other than expand-contract or branch-by-abstraction. A body declaring none also needs exactly one Reason line, and none is accepted only while the judge-pattern-none flag is on in the local overlay of the main checkout. A failed audit always names its reason on stderr; it exits 1 only while the pr-declaration-blocks flag is on in the local overlay, and exits 0 while it is off. With --move it prints the body with its Safety pattern line moved to the end, when that line is the only problem, and exits 1 naming the other problem otherwise. The body is read from stdin, or, with a PR number and --repo, from that PR's body in the named repository. CI's audit job pipes each PR body through it.",
+    "Audits a PR body: it must declare exactly one valid Safety pattern line, naming one of the five patterns, or staged-release while the judge-staged-release flag is on in the local overlay of the main checkout, and that line must be the last line of the body. It also refuses a `No flag:` line under a pattern other than expand-contract or branch-by-abstraction. A body declaring none also needs exactly one Reason line, and none is accepted only while the judge-pattern-none flag is on in the local overlay of the main checkout. A failed audit always names its reason on stderr; it exits 1 only while the pr-declaration-blocks flag is on in the local overlay, and exits 0 while it is off. With --move it prints the body with its Safety pattern line moved to the end, when that line is the only problem, and exits 1 naming the other problem otherwise. The body is read from stdin, or, with a PR number and --repo, from that PR's body in the named repository. CI's audit job pipes each PR body through it.",
   when: "When a PR body is written or edited, before the PR is opened, to see whether its declaration will pass the precheck; or, for another repository's PR, with its number and --repo. With --move, when the audit says the Safety pattern line is not the last line.",
   whenNot:
     "When you need the verdict on the whole PR, use judge precheck. This reads only the one body it is given, never the PR's diff or checks.",
@@ -72,7 +73,7 @@ const declarationHelp: CommandHelp = {
   effects: {
     kind: "read-only",
     detail:
-      "reads the body from stdin, or with a PR number and --repo reads that PR's body through gh pr view; reads the local overlay's judge-pattern-none flag when the body declares none; reads the local overlay's pr-declaration-blocks flag when the audit fails; prints one line, or with --move prints the moved body on stdout; no write and no ledger event",
+      "reads the body from stdin, or with a PR number and --repo reads that PR's body through gh pr view; reads the local overlay's judge-pattern-none flag when the body declares none; reads the local overlay's judge-staged-release flag in the main checkout; reads the local overlay's pr-declaration-blocks flag when the audit fails; prints one line, or with --move prints the moved body on stdout; no write and no ledger event",
   },
   seeAlso: ["judge precheck", "pr open"],
 };
@@ -160,8 +161,12 @@ const declaration: Command = {
         context.deps.fs,
         await bundleMainRoot(context.deps),
       );
+      const staged = await stagedReleaseOn(
+        context.deps.fs,
+        await bundleMainRoot(context.deps),
+      );
       if (context.options["move"] === true) {
-        const moved = movedDeclaration(body, noneOn, activation);
+        const moved = movedDeclaration(body, noneOn, activation, staged);
         if (moved.ok) {
           context.deps.stdout(moved.body);
           return 0;
@@ -171,7 +176,7 @@ const declaration: Command = {
         );
         return 1;
       }
-      const result = auditDeclaration(body, noneOn, activation);
+      const result = auditDeclaration(body, noneOn, activation, staged);
       if (result.ok) {
         context.deps.stdout("PR body declaration: ok\n");
         return 0;

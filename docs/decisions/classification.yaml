@@ -1527,4 +1527,9 @@
       "home": "agent-runtime",
       "why": "Lets the chart of the agent runtime state flags of that one service from a file, and sets the limits of it.",
     },
+  "0406":
+    {
+      "home": "platform",
+      "why": "Sets which safety pattern a nonprod release bump declares for every domain, and the activation proof it still owes.",
+    },
 }

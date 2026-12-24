@@ -1376,8 +1376,8 @@ per environment, so local and kore-vps are never summed.
 The PR wait's line also gives the p50, p75 and p90 of the hours from opening to merge
 over the merged pull requests in the window, and the open pull requests with the
 oldest named. Each safety pattern in a pull request's body splits them into two-way
-doors (`no-behaviour-change`, `feature-flagged`, `dark-launched`, `expand-contract`)
-and the rest; a body with no pattern counts as the rest. The merged pull requests are
+doors (`no-behaviour-change`, `feature-flagged`, `dark-launched`, `expand-contract`,
+`staged-release`) and the rest; a body with no pattern counts as the rest. The merged pull requests are
 read from GitHub a week at a time, so each `gh` listing stays under its limit.
 
 The flag domain decides which outcome is a proof, by the rule `flag activate`
@@ -1520,7 +1520,7 @@ once live stays counted. `--json` carries it as `firstLive`.
 
 It also prints the two-way door share by week of merge: the share of merged changes
 whose PR body declares a two-way safety pattern (no-behaviour-change, feature-flagged,
-dark-launched or expand-contract), read the way the judge reads the body. The figure is
+dark-launched, expand-contract or staged-release), read the way the judge reads the body. The figure is
 declared, never a checker's verdict, and reads as "no merged change declares a two-way
 door yet" until one does. A two-way door that a commit on main reverts counts against
 its merge week, however late the revert lands; reverts are read from main's commits
@@ -1579,8 +1579,10 @@ yet ([Automatic Retro, in the Self-Improving Loop Plan](../../infra/plans/12-sel
 `ready-for-agent` label to a harness idea (`kind: harness`, a metric, direction
 and window) only when both hold. The change is reversible: safety pattern
 `no-behaviour-change`, `feature-flagged`, `dark-launched` or
-`branch-by-abstraction` (`expand-contract` migrates data, so it is not), and the
-idea's title, summary and expected outcome do not move a guardrail to enforce.
+`branch-by-abstraction` (`expand-contract` migrates data, so it is not;
+`staged-release` is not reversible for this command either, because the merge
+of the bump reaches kore-nonprod), and the idea's title, summary and expected
+outcome do not move a guardrail to enforce.
 And its metric is in the flow report with a trailing average and enough history
 (`status: ok`; a metric with `insufficient history`, one with no trailing
 average, or an unknown one is refused). Otherwise it leaves the idea for a

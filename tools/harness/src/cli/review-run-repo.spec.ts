@@ -209,3 +209,13 @@ describe("review run's help lists the repository flag with one example", () => {
     ).toBe(true);
   });
 });
+
+describe("review run's pattern help says staged-release is accepted only while its flag is on", () => {
+  const runCommand = reviewCommands["run"];
+
+  it("names the judge-staged-release flag and refuses staged-release while it is off", () => {
+    expect(runCommand?.help?.flags["pattern"]).toContain(
+      "staged-release is accepted only while the judge-staged-release flag is on in the local overlay, and refused while it is off.",
+    );
+  });
+});

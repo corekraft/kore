@@ -6,12 +6,12 @@ import {
   type Pattern,
 } from "./declaration.js";
 import { activationOf, type ActivationSource } from "./activation-run.js";
-import type { ChangedFile } from "./diff.js";
-import { hintsFor, type Hints } from "./hints.js";
+import { hintsFor, type ChangedFile, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
 import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
 import { overlayEditGatesOf } from "./overlay-edit-sources.js";
 import { provesAtBase } from "./proof-at-base.js";
+import { STAGED_RELEASE, stagedReleaseCheck } from "./staged-release.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
 export {
@@ -50,6 +50,9 @@ export async function hintsOf(
       stop: view.activation.stop,
     });
     return { activation };
+  }
+  if (pattern === STAGED_RELEASE) {
+    return { stagedRelease: stagedReleaseCheck(files, view.body) };
   }
   const { overlays, constants, unreadable } =
     pattern === "feature-flagged" || pattern === NONE

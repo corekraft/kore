@@ -6,7 +6,12 @@ Kore hosts and to each agent.
 
 Each change declares a safety pattern. The pattern keeps the new behaviour
 off or hidden when the change merges. The patterns are no behaviour change,
-feature flagged, dark launched, branch by abstraction, and expand and contract.
+feature flagged, dark launched, branch by abstraction, expand and contract, and
+staged release. Staged release is the one pattern that does not keep the new
+behaviour off at merge: a release file bump reaches kore-nonprod at merge. The
+judge accepts it only while the judge-staged-release flag is on, and the flag
+gates only the pattern. [A nonprod release bump declares staged-release](../../decisions/0406-a-nonprod-release-bump-declares-staged-release.md)
+states this gap. Two points stay open in that record.
 
 The first stage is to observe. The change runs and records what it does, but
 it has no effect on users:

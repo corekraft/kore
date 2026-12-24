@@ -2,6 +2,7 @@ import { checkCapabilityLine } from "../capability/index.js";
 import {
   gateActivation,
   gateNone,
+  gateStagedRelease,
   NONE,
   parseDeclaration,
 } from "./declaration.js";
@@ -24,11 +25,12 @@ export function auditDeclaration(
   body: string,
   noneOn = false,
   activationOn = false,
+  stagedReleaseOn = false,
   known?: KnownCapabilities,
 ): Audit {
-  const declaration = gateActivation(
-    gateNone(parseDeclaration(body), noneOn),
-    activationOn,
+  const declaration = gateStagedRelease(
+    gateActivation(gateNone(parseDeclaration(body), noneOn), activationOn),
+    stagedReleaseOn,
   );
   if (!declaration.ok) {
     return { ok: false, reason: declaration.reason };
@@ -51,8 +53,9 @@ export function movedDeclaration(
   body: string,
   noneOn = false,
   activationOn = false,
+  stagedReleaseOn = false,
 ): Moved {
-  const audit = auditDeclaration(body, noneOn, activationOn);
+  const audit = auditDeclaration(body, noneOn, activationOn, stagedReleaseOn);
   if (audit.ok) {
     return { ok: true, body };
   }
@@ -74,7 +77,7 @@ export function movedDeclaration(
   }
   const rest = lines.filter((_, index) => index !== only).join("\n");
   const moved = `${rest.replace(/\s+$/, "")}\n${line}\n`;
-  const after = auditDeclaration(moved, noneOn, activationOn);
+  const after = auditDeclaration(moved, noneOn, activationOn, stagedReleaseOn);
   return after.ok
     ? { ok: true, body: moved }
     : { ok: false, reason: after.reason };

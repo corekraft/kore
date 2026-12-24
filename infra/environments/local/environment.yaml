@@ -151,6 +151,7 @@
       "secret-output-check": false,
       "retro-launch-prompt-exclusion": false,
       "judge-pattern-none": true,
+      "judge-staged-release": false,
       "judge-activation": true,
       "judge-release-proof": true,
       "judge-overlay-layers": false,

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
-import { activationOn } from "../judge/index.js";
+import { activationOn, stagedReleaseOn } from "../judge/index.js";
 import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
@@ -14,6 +14,7 @@ vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeError extends Error {},
   NONE: "none",
   activationOn: vi.fn<() => Promise<boolean>>(),
+  stagedReleaseOn: vi.fn<() => Promise<boolean>>(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
@@ -59,6 +60,7 @@ function contextOf(options: Record<string, string | boolean> = {}) {
 
 beforeEach(() => {
   vi.mocked(activationOn).mockResolvedValue(false);
+  vi.mocked(stagedReleaseOn).mockResolvedValue(false);
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   vi.mocked(checklistModes).mockResolvedValue(modes("enforce"));
@@ -94,6 +96,7 @@ describe("gatedBody checks the ticket's pattern only when the PR names an issue"
       patternOverride: "The flag gates the rollout.",
       mode: "enforce",
       activation: false,
+      stagedRelease: false,
     });
   });
 
@@ -106,6 +109,20 @@ describe("gatedBody checks the ticket's pattern only when the PR names an issue"
       context.deps.runner,
       "/repo",
       expect.objectContaining({ activation: true }),
+    );
+  });
+});
+
+describe("gatedBody reads the judge-staged-release flag for the ticket gate", () => {
+  it("reads the judge-staged-release flag from the main checkout and hands an on flag to the ticket gate", async () => {
+    vi.mocked(stagedReleaseOn).mockResolvedValue(true);
+    const { context } = contextOf();
+    await gatedBody(context, { ...INPUT, issue: 4361 });
+    expect(stagedReleaseOn).toHaveBeenCalledWith(context.deps.fs, "/main");
+    expect(ticketGate).toHaveBeenCalledWith(
+      context.deps.runner,
+      "/repo",
+      expect.objectContaining({ stagedRelease: true }),
     );
   });
 
@@ -162,6 +179,7 @@ describe("gatedBody signs the body and returns the repository it targets", () =>
       "/repo",
       "corekraft/kore",
       "feature-flagged",
+      "Summary.\n",
     );
   });
 

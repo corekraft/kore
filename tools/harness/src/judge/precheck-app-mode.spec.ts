@@ -197,6 +197,23 @@ describe("precheck in app mode refuses an invalid declaration as platform mode d
   });
 });
 
+describe("precheck in app mode refuses staged-release, whose release file is kore's own", () => {
+  it("is not ok, names the pattern, and reads no app check", async () => {
+    vi.mocked(parseDeclaration).mockReturnValue({
+      ...DECLARED,
+      pattern: "staged-release",
+    });
+    expect(await app()).toMatchObject({
+      ok: false,
+      declaration: {
+        ok: false,
+        reason: expect.stringContaining("staged-release"),
+      },
+    });
+    expect(readAppChecks).not.toHaveBeenCalled();
+  });
+});
+
 describe("precheck in app mode reports the checks readAppChecks returns", () => {
   it("is not ok when an app check fails, with that check's result", async () => {
     vi.mocked(readAppChecks).mockResolvedValueOnce({

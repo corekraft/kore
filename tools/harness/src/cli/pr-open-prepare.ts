@@ -2,6 +2,7 @@ import {
   activationOn,
   JudgeError,
   NONE,
+  stagedReleaseOn,
   type PatternCheck,
 } from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
@@ -45,6 +46,7 @@ export async function gatedBody(
       patternOverride: input.patternOverride,
       mode: (await checklistModes(context))["pattern-match"],
       activation: await activationOn(deps.fs, await bundleMainRoot(deps)),
+      stagedRelease: await stagedReleaseOn(deps.fs, await bundleMainRoot(deps)),
     });
     if (warning !== undefined) {
       deps.stderr(`warning: ${warning}\n`);
@@ -52,7 +54,13 @@ export async function gatedBody(
   }
   const check: PatternCheck = namesAnotherDiff(context)
     ? UNCHECKED
-    : await checkPattern(context, await deps.root(), repo, input.pattern);
+    : await checkPattern(
+        context,
+        await deps.root(),
+        repo,
+        input.pattern,
+        input.body,
+      );
   const refusal = refusalOf(check);
   if (refusal !== undefined) {
     if ((await checklistModes(context))["pattern-match"] === "enforce") {

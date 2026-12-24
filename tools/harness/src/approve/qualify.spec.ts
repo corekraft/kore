@@ -66,6 +66,16 @@ describe("qualify", () => {
     });
   });
 
+  it("refuses staged-release with its own reason: its merge reaches kore-nonprod", () => {
+    expect(
+      qualify(idea({ safetyPattern: "staged-release" }), { known, trailing }),
+    ).toEqual({
+      approve: false,
+      reason:
+        "Left for a person: safety pattern staged-release is not one revertible change; the merge of a nonprod release bump reaches kore-nonprod. Only no-behaviour-change, feature-flagged, dark-launched and branch-by-abstraction count as reversible.",
+    });
+  });
+
   it.each([
     ["title", { title: "Enforce the secret-path guardrail" }],
     ["summary", { summary: "Move the destructive guardrail to enforce." }],

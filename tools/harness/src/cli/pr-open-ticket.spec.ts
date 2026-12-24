@@ -104,14 +104,18 @@ describe("readTicketPattern accepts the activation pattern only while the judge-
   it("accepts a ticket that names activation while the flag is on", async () => {
     const runner = runnerReplying(0, bodyJson("Safety pattern: activation\n"));
     expect(
-      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361, true),
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361, {
+        activation: true,
+      }),
     ).toBe("activation");
   });
 
   it("refuses a ticket that names activation while the flag is off, as a value that is not a pattern", async () => {
     const runner = runnerReplying(0, bodyJson("Safety pattern: activation\n"));
     await expect(
-      readTicketPattern(runner, "/repo", "corekraft/kore", 4361, false),
+      readTicketPattern(runner, "/repo", "corekraft/kore", 4361, {
+        activation: false,
+      }),
     ).rejects.toThrow('names "activation", which is not a safety pattern');
   });
 });
@@ -139,5 +143,43 @@ describe("readTicketPattern refuses when gh cannot give it the ticket, and never
     await expect(
       readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
     ).rejects.toThrow("printed no body for the --issue ticket");
+  });
+});
+
+describe("readTicketPattern accepts staged-release only while the judge-staged-release flag is on", () => {
+  it("refuses a ticket that names staged-release while the flag is off", async () => {
+    const runner = runnerReplying(
+      0,
+      bodyJson("Safety pattern: staged-release\n"),
+    );
+    await expect(
+      readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).rejects.toThrow(
+      "The staged-release pattern is off: the judge-staged-release flag is off in the local overlay",
+    );
+  });
+
+  it("tells the writer to change the ticket's Safety pattern line, then rerun pr open", async () => {
+    const runner = runnerReplying(
+      0,
+      bodyJson("Safety pattern: staged-release\n"),
+    );
+    await expect(
+      readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).rejects.toThrow(
+      "Change the Safety pattern line of the ticket to a pattern that fits the diff, then rerun `harness pr open`.",
+    );
+  });
+
+  it("returns staged-release for a ticket that names it while the flag is on", async () => {
+    const runner = runnerReplying(
+      0,
+      bodyJson("Safety pattern: staged-release\n"),
+    );
+    expect(
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361, {
+        stagedRelease: true,
+      }),
+    ).toBe("staged-release");
   });
 });

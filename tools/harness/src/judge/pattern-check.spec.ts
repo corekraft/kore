@@ -90,6 +90,36 @@ describe("patternCheckOf refuses a diff whose verdict names a mismatch, with the
   });
 });
 
+describe("patternCheckOf gives the PR body to the staged-release check", () => {
+  it("hands the body the author wrote, so the render and revert lines are read", async () => {
+    const body = "Prod render: byte-identical\nRevert: x";
+    await patternCheckOf({
+      ...input(gitRunner(), "staged-release"),
+      body,
+    });
+    expect(hintsOf).toHaveBeenCalledWith(
+      "staged-release",
+      API,
+      "corekraft/kore",
+      expect.objectContaining({ body }),
+      FILES,
+    );
+  });
+
+  it("refuses a staged-release diff the verdict rejects, with the verdict's reason", async () => {
+    const reason = "staged-release, but the diff changes apps/x/Main.kt";
+    vi.mocked(assess).mockReturnValue({
+      patternMatches: false,
+      patternMismatch: reason,
+      clusterFacing: false,
+      unverified: [],
+    });
+    expect(
+      await patternCheckOf(input(gitRunner(), "staged-release")),
+    ).toStrictEqual({ status: "fails", reason });
+  });
+});
+
 describe("patternCheckOf reads the diff from origin/main to HEAD, following renames", () => {
   it("asks git for the three-dot diff with rename detection", async () => {
     const runner = gitRunner();

@@ -102,7 +102,7 @@ describe("IdeaRepository.create validation", () => {
     await expect(
       repo.create("probe", { ...IDEA, safetyPattern: "yolo" }),
     ).rejects.toThrow(
-      '--safety-pattern "yolo" is not recognised; use one of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction, expand-contract.',
+      '--safety-pattern "yolo" is not recognised; use one of no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction, expand-contract, staged-release.',
     );
     expect(fs.readdir).not.toHaveBeenCalled();
     expect(fs.createFile).not.toHaveBeenCalled();

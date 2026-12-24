@@ -1,14 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { patternCheckOf } from "../judge/index.js";
+import { patternCheckOf, stagedReleaseOn } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { upstreamGateMode } from "./judge-modes.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
 
 vi.mock("../judge/index.js", () => ({
   patternCheckOf: vi.fn(),
+  stagedReleaseOn: vi.fn(),
 }));
 vi.mock("./judge-modes.js", () => ({
   upstreamGateMode: vi.fn(),
+}));
+vi.mock("../runtime/index.js", () => ({
+  bundleMainRoot: vi.fn(() => Promise.resolve("/main")),
 }));
 
 const runner = { run: vi.fn() };
@@ -26,7 +30,7 @@ beforeEach(() => {
 
 describe("checkPattern hands the judge's check the runner, the environment and the diff's root and repository", () => {
   it("passes the declared pattern with the runner, environment, root and repository", async () => {
-    await checkPattern(context, "/repo", "corekraft/kore", "dark-launched");
+    await checkPattern(context, "/repo", "corekraft/kore", "dark-launched", "");
     expect(patternCheckOf).toHaveBeenCalledWith({
       runner,
       env,
@@ -34,6 +38,7 @@ describe("checkPattern hands the judge's check the runner, the environment and t
       repo: "corekraft/kore",
       pattern: "dark-launched",
       upstreamGate: "audit",
+      body: "",
     });
   });
 
@@ -43,7 +48,13 @@ describe("checkPattern hands the judge's check the runner, the environment and t
       reason: "feature-flagged, but the diff adds no flag",
     });
     expect(
-      await checkPattern(context, "/repo", "corekraft/kore", "feature-flagged"),
+      await checkPattern(
+        context,
+        "/repo",
+        "corekraft/kore",
+        "feature-flagged",
+        "",
+      ),
     ).toStrictEqual({
       status: "fails",
       reason: "feature-flagged, but the diff adds no flag",
@@ -51,9 +62,79 @@ describe("checkPattern hands the judge's check the runner, the environment and t
   });
 });
 
+describe("checkPattern hands the PR body to the judge's check, so a staged-release body is read", () => {
+  it("passes the body the author wrote with the staged-release declaration", async () => {
+    vi.mocked(stagedReleaseOn).mockResolvedValue(true);
+    const body = "Prod render: byte-identical\nRevert: x";
+    await checkPattern(
+      context,
+      "/repo",
+      "corekraft/kore",
+      "staged-release",
+      body,
+    );
+    expect(patternCheckOf).toHaveBeenCalledWith(
+      expect.objectContaining({ pattern: "staged-release", body }),
+    );
+  });
+});
+
+describe("checkPattern refuses staged-release while judge-staged-release is off", () => {
+  it("fails the declaration with the flag's name, without running the diff check", async () => {
+    vi.mocked(stagedReleaseOn).mockResolvedValue(false);
+    expect(
+      await checkPattern(
+        context,
+        "/repo",
+        "corekraft/kore",
+        "staged-release",
+        "",
+      ),
+    ).toStrictEqual({
+      status: "fails",
+      reason: expect.stringContaining("judge-staged-release"),
+    });
+    expect(patternCheckOf).not.toHaveBeenCalled();
+  });
+
+  it("tells the agent the flag turns on through harness flag activate, never by a hand edit", async () => {
+    vi.mocked(stagedReleaseOn).mockResolvedValue(false);
+    expect(
+      await checkPattern(
+        context,
+        "/repo",
+        "corekraft/kore",
+        "staged-release",
+        "",
+      ),
+    ).toStrictEqual({
+      status: "fails",
+      reason: expect.stringContaining("harness flag activate"),
+    });
+  });
+
+  it("runs the diff check for staged-release once the flag is on", async () => {
+    vi.mocked(stagedReleaseOn).mockResolvedValue(true);
+    await checkPattern(
+      context,
+      "/repo",
+      "corekraft/kore",
+      "staged-release",
+      "",
+    );
+    expect(patternCheckOf).toHaveBeenCalled();
+  });
+});
+
 describe("checkPattern reads the upstream-gate mode only for a feature-flagged declaration", () => {
   it("passes the inventory's mode to the judge for a feature-flagged declaration", async () => {
-    await checkPattern(context, "/repo", "corekraft/kore", "feature-flagged");
+    await checkPattern(
+      context,
+      "/repo",
+      "corekraft/kore",
+      "feature-flagged",
+      "",
+    );
     expect(upstreamGateMode).toHaveBeenCalledWith(context);
     expect(patternCheckOf).toHaveBeenCalledWith(
       expect.objectContaining({ upstreamGate: "enforce" }),
@@ -66,6 +147,7 @@ describe("checkPattern reads the upstream-gate mode only for a feature-flagged d
       "/repo",
       "corekraft/kore",
       "branch-by-abstraction",
+      "",
     );
     expect(upstreamGateMode).not.toHaveBeenCalled();
   });

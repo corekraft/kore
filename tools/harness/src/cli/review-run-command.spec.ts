@@ -4,6 +4,7 @@ import {
   BranchReview,
   lightSkipReason,
   ReviewRun,
+  stagedReleaseOn,
   type ReviewPorts,
   type ReviewRunResult,
 } from "../judge/index.js";
@@ -18,6 +19,8 @@ vi.mock("../judge/index.js", async (original) => ({
   ...(await original<typeof import("../judge/index.js")>()),
   ReviewRun: vi.fn<(ports: ReviewPorts) => unknown>(),
   activationOn:
+    vi.fn<(fs: unknown, main: string | undefined) => Promise<boolean>>(),
+  stagedReleaseOn:
     vi.fn<(fs: unknown, main: string | undefined) => Promise<boolean>>(),
   lightSkipReason:
     vi.fn<
@@ -266,5 +269,41 @@ describe("review run reviews the PR and prints what it posted", () => {
     vi.mocked(failed).mockReturnValue(1);
     expect(await reviewRunRun(contextOf())).toBe(1);
     expect(sessionReviewPorts).not.toHaveBeenCalled();
+  });
+});
+
+describe("review run accepts the staged-release pattern only while the judge-staged-release flag is on", () => {
+  it("reads the judge-staged-release flag from the main checkout and reviews the branch", async () => {
+    const context = contextOf();
+    delete context.operand;
+    context.options = { branch: "HEAD", pattern: "staged-release" };
+    vi.mocked(mainRoot).mockResolvedValue("/main");
+    vi.mocked(stagedReleaseOn).mockResolvedValue(true);
+    vi.spyOn(BranchReview.prototype, "run").mockResolvedValue({
+      head: "a".repeat(40),
+      verdict: "none",
+      findings: [],
+    });
+    expect(await reviewRunRun(context)).toBe(0);
+    expect(stagedReleaseOn).toHaveBeenCalledWith(context.deps.fs, "/main");
+    expect(branchReviewPorts).toHaveBeenCalledOnce();
+  });
+
+  it("refuses staged-release while the flag is off, and names the flag, before any port starts", async () => {
+    const context = contextOf();
+    context.options = { branch: "HEAD", pattern: "staged-release" };
+    vi.mocked(mainRoot).mockResolvedValue("/main");
+    vi.mocked(stagedReleaseOn).mockResolvedValue(false);
+    vi.mocked(failed).mockReturnValue(1);
+    expect(await reviewRunRun(context)).toBe(1);
+    expect(failed).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'Safety pattern "staged-release" is off: the judge-staged-release flag is off',
+        ),
+      }),
+    );
+    expect(branchReviewPorts).not.toHaveBeenCalled();
   });
 });

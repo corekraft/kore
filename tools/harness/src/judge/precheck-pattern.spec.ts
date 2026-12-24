@@ -8,6 +8,7 @@ import { patternNoneOn } from "./pattern-none-flag.js";
 import { provesAtBase } from "./proof-at-base.js";
 import { closedIssues } from "./none-evidence.js";
 import { declarationOf, hintsOf } from "./precheck-pattern.js";
+import { file } from "./tooling.fixtures.js";
 
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
 vi.mock("./declaration.js", async (original) => ({
@@ -136,6 +137,23 @@ describe("hintsOf reads the title and the closed issues for none only", () => {
     );
     expect(closedIssues).not.toHaveBeenCalled();
     expect(hints).not.toHaveProperty("title");
+  });
+});
+
+describe("hintsOf reads the staged-release body and reads no flag source", () => {
+  it("gives the verdict the check's answer for the body the author wrote", async () => {
+    const release =
+      "infra/environments/nonprod/services/undercurrent.release.json";
+    const body = `Prod render: byte-identical\nRevert: ${release}`;
+    const hints = await hintsOf(
+      "staged-release",
+      {} as never,
+      "repo",
+      { ...VIEW, body },
+      [file(release)],
+    );
+    expect(hints).toStrictEqual({ stagedRelease: { ok: true } });
+    expect(flagSources).not.toHaveBeenCalled();
   });
 });
 

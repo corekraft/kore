@@ -31,6 +31,10 @@ describe("flagNamesOf reads each backticked flag-shaped name in a PR body", () =
     ).toEqual([]);
   });
 
+  it("ignores the staged-release pattern name, which is a declaration and not a flag", () => {
+    expect(flagNamesOf("Declared `staged-release` for the bump.")).toEqual([]);
+  });
+
   it("reads no name from a line the prose reader drops", () => {
     vi.mocked(proseOf).mockReturnValue(["Kept `loop-kept`."]);
     expect(flagNamesOf("Kept `loop-kept`.\n`loop-dropped`")).toEqual([

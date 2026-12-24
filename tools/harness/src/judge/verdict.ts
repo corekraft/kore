@@ -1,7 +1,11 @@
-import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
-import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
+import {
+  clusterFacing,
+  type ChangedFile,
+  type FlagChange,
+  type Hints,
+} from "./hints.js";
 import type { UndeclaredAppFlag } from "./feature-flags.js";
 import type { ClosedIssue } from "./none-evidence.js";
 import {
@@ -10,6 +14,7 @@ import {
   titleFailures,
   uncheckedFailures,
 } from "./none-files.js";
+import { stagedReleaseMismatch } from "./staged-release.js";
 import { UPSTREAM_RULE, type UpstreamGate } from "./upstream-gate.js";
 
 export { clusterFacing };
@@ -204,9 +209,16 @@ function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
   return `feature-flagged, but the diff turns on ${turned}, and no file declares ${pronoun}. The tool looked in ${files}. Declare each flag in that file with the value off in one change, then turn it on in a later change with its activation entry`;
 }
 
+const LIVE_LINES: Partial<Record<Pattern, string>> = {
+  "no-behaviour-change": "cluster-facing: live run required before merge",
+  "staged-release":
+    "cluster-facing: no live run before merge; the judge-staged-release flag gates the pattern",
+};
+
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   activation: activationMismatch,
   none: noneMismatch,
+  "staged-release": stagedReleaseMismatch,
   "no-behaviour-change": (h) =>
     h["noBehaviouralDiff"] === true
       ? undefined
@@ -249,6 +261,9 @@ const UNVERIFIED: Record<Pattern, string[]> = {
   "dark-launched": ["gating not verified"],
   "branch-by-abstraction": ["abstraction seam not verified"],
   "expand-contract": ["compatibility of both steps not verified"],
+  "staged-release": [
+    "the prod render line is the writer's own, not rerun by the judge",
+  ],
 };
 
 const pathsLeft = (hints: Hints, proven: ProvenPaths): string[] =>
@@ -292,9 +307,8 @@ export function assess(
       : files;
   const cluster = clusterFacing(unproven);
   const live =
-    pattern === "no-behaviour-change"
-      ? "cluster-facing: live run required before merge"
-      : "cluster-facing: live proof required before the flag turns on";
+    LIVE_LINES[pattern] ??
+    "cluster-facing: live proof required before the flag turns on";
   const equivalenceProven =
     pattern === "no-behaviour-change" &&
     pathsLeft(hints, NONE_PROVEN).length > 0 &&
