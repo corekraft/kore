@@ -70,6 +70,10 @@ test('names as commit fields each field of a layout that holds a commit', () => 
   }
 });
 
+test('gives the harness the same list as its own copy', () => {
+  assert.deepEqual(json('../../../tools/harness/src/cockpit/text-rules.json'), list);
+});
+
 test('takes and refuses the example slugs', () => {
   const shape = new RegExp(list.slugPattern, 'u');
 

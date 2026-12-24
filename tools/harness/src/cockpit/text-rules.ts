@@ -1,4 +1,4 @@
-import list from "../../../../apps/undercurrent/schema/text-rules.json" with { type: "json" };
+import list from "./text-rules.json" with { type: "json" };
 
 export type RecordKind = "lane" | "factory" | "snapshot" | "lane-subject";
 

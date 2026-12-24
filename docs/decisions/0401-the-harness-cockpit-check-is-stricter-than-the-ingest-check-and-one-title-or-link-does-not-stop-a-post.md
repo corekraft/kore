@@ -34,9 +34,10 @@ data for every lane and every plan.
   The command then names only its field.
 - **The rules are one list.** `apps/undercurrent/schema/text-rules.json` holds
   the rules for the texts and links of the cockpit records, and
-  `text-examples.json` beside it holds the examples that test them. An allowed
-  link is an issue, a pull request, an Actions run, a commit or a file on main of
-  `https://github.com/corekraft/kore/`.
+  `text-examples.json` beside it holds the examples that test them. The harness
+  holds a copy of the list in its folder, and a test holds the two equal. An
+  allowed link is an issue, a pull request, an Actions run, a commit or a file
+  on main of `https://github.com/corekraft/kore/`.
 - **The harness check is stricter than the ingest check.** The harness applies
   the list. A step link follows the bullet above. When a rule refuses a key, the
   harness names the place of that key, and never the key.
