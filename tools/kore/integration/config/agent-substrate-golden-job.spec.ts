@@ -170,8 +170,9 @@ async function given(mode: string) {
   };
   const secretKeys: string[] = [];
   for (const entry of pod.spec.containers[0]!.env) {
-    if (entry.value !== undefined) env[entry.name] = entry.value;
-    else {
+    if (entry.value !== undefined) {
+      env[entry.name] = entry.value;
+    } else {
       const ref = entry.valueFrom!.secretKeyRef;
       secretKeys.push(`${ref.name}/${ref.key}`);
       env[entry.name] = `made-up ${ref.key}`;
@@ -210,13 +211,15 @@ async function run(mode: string, fail?: (url: URL) => boolean) {
             `<ListBucketResult>${keys.join("")}</ListBucketResult>`,
           );
         }
-        const file = files[url.pathname.split("/").at(-1)!]!;
-        return new Response(new Uint8Array(file));
+        const stored = files[url.pathname.split("/").at(-1)!]!;
+        return new Response(new Uint8Array(stored));
       }
       expect(url.href).toBe(
         `https://10.43.0.1/api/v1/namespaces/${setup}/configmaps/${ledger}`,
       );
-      if (init.method === "PUT") written.push(JSON.parse(String(init.body)));
+      if (init.method === "PUT") {
+        written.push(JSON.parse(String(init.body)));
+      }
       return new Response(JSON.stringify({ metadata: { name: ledger } }));
     },
   });
