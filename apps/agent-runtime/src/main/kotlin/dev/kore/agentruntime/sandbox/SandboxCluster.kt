@@ -8,6 +8,8 @@ class SandboxNotFound(id: String) :
 enum class ActorFault { CRASHED, SUSPENDED }
 
 interface SandboxCluster {
+    val servesStarts: Boolean get() = true
+
     fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord
 
     fun find(id: String): SandboxRecord?

@@ -63,14 +63,12 @@ again.
 The pull request
 [feat(agent-runtime): the relay types into Claude Code only when its input line waits and is empty](https://github.com/corekraft/kore/pull/8634)
 holds the check and its test. The relay does not call the check yet, and the agent
-sandbox image does not hold it yet. No test checks the pins. The writer who changes
-a pin probes the screens again.
+sandbox image does not hold it yet. A test fails a changed pin until a new probe.
 
 ## Consequences
 
 - A new release can change its screen. The tests of the screen check read
-  stored screens, so they do not see the change. No test checks the pins, so the
-  writer who changes a pin probes the screens again.
+  stored screens, so they do not see the change. A test fails each changed pin.
 - The check does not read the versions that run. Another Claude Code that a person
   installs in an agent sandbox gets no refusal for its version. The screen check
   still refuses a screen that it does not know.

@@ -42,10 +42,11 @@ class HolderForbidden(val holder: String, caller: String) : RuntimeException(
         "which a start cannot take yet. Send $caller as holder.",
 )
 
-class StartsOff : RuntimeException(
-    "The flag $SANDBOX_API is off for this caller, so no agent sandbox starts. " +
-        "Ask the owner of agent-runtime to turn the flag on. You can still get, list and stop agent sandboxes.",
-)
+class StartsOff(
+    val flag: String = SANDBOX_API,
+    reason: String = "The flag $SANDBOX_API is off for this caller, so no agent sandbox starts. " +
+        "Ask the owner of agent-runtime to turn the flag on.",
+) : RuntimeException("$reason You can still get, list and stop agent sandboxes.")
 
 class RequestKeyHidden : RuntimeException(
     "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
@@ -85,7 +86,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun startsOff(error: StartsOff): ResponseEntity<ApiError> =
-        refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to SANDBOX_API))
+        refuse(HttpStatus.NOT_FOUND, "STARTS_OFF", error, mapOf("flag" to error.flag))
 
     @ExceptionHandler
     fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> {

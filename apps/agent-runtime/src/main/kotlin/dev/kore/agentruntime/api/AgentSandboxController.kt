@@ -4,6 +4,7 @@ import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.EndedSandbox
@@ -244,7 +245,16 @@ class AgentSandboxController(
                 body.shape,
                 body.signIn,
             ),
-        ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
+        ) {
+            if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
+            if (!service.servesStarts) {
+                throw StartsOff(
+                    SUBSTRATE,
+                    "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
+                        "Ask the owner of agent-runtime to turn it on and restart the service.",
+                )
+            }
+        }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
     }

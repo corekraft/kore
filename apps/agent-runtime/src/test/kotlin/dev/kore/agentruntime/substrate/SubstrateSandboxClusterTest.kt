@@ -101,16 +101,13 @@ class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
     private var installed = CommandResult("Claude Code 2.1.357 is at /home/agent/.local/bin/claude.\n", "", 0)
     private val records = SandboxRecordFiles(Files.createTempDirectory(shared, "records"))
-    private val cluster = SubstrateSandboxCluster(
-        ate,
-        AgentRuntimeSettings.Substrate(
-            atespace = "trial-space",
-            template = "shell-template",
-            vcpu = 2,
-            memoryGiB = 1,
-        ),
-        records,
-    ) { actor, command ->
+    private val settings = AgentRuntimeSettings.Substrate(
+        atespace = "trial-space",
+        template = "shell-template",
+        vcpu = 2,
+        memoryGiB = 1,
+    )
+    private val cluster = SubstrateSandboxCluster(ate, settings, records) { actor, command ->
         ate.calls += "in $actor: $command"
         installed
     }
@@ -469,6 +466,33 @@ class SubstrateSandboxClusterTest {
         assertEquals("session-1", record.holder)
         assertEquals(record, cluster.find("7"))
         assertEquals("ACTOR_STATE_RUNNING", ate.actors["sandbox-7"])
+    }
+
+    @Test
+    fun `the service makes only these Substrate calls, each on an actor of its atespace`() {
+        val talking = SubstrateSandboxCluster(ate, settings, records) { _, _ -> CommandResult("", "", 0) }
+
+        talking.create(spec("7"), "session-1", started)
+        talking.find("7")
+        talking.list("factory")
+        talking.suspend("7")
+        talking.resume("7")
+        talking.run("7", "uname -a")
+        talking.runEnded("7")
+        talking.delete("7")
+
+        assertEquals(
+            setOf(
+                "create actor",
+                "get actor",
+                "resume actor",
+                "suspend actor",
+                "delete actor",
+                "create egress-policy",
+                "get egress-policy",
+            ),
+            ate.calls.map { call -> call.split(" ").take(2).joinToString(" ") }.toSet(),
+        )
     }
 
     @Test

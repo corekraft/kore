@@ -74,7 +74,13 @@ class AgentRuntimeConfiguration {
 
     @Bean
     fun sandboxCluster(api: KubernetesApi, settings: AgentRuntimeSettings, flags: FlagSource): SandboxCluster {
-        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) return KubernetesSandboxCluster(api, settings)
+        if (!flags.isOn(SUBSTRATE, CLUSTER_SUBJECT)) {
+            check(!flags.isOn(SANDBOX_API, CLUSTER_SUBJECT)) {
+                "The flag $SANDBOX_API is on and the flag $SUBSTRATE is off, and the service starts agent sandboxes " +
+                    "only on Substrate. Turn $SUBSTRATE on, or turn $SANDBOX_API off."
+            }
+            return KubernetesSandboxCluster(api, settings)
+        }
         val substrate = settings.substrate
         check(substrate.kubeconfig.isNotBlank()) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +
@@ -83,6 +89,22 @@ class AgentRuntimeConfiguration {
         check(Regex("[^:/]+:[0-9]{1,5}").matches(substrate.router)) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.router is not set to host:port. " +
                 "Set it to the host:port of atenet-router; commands go only through it."
+        }
+        check(Regex("[^:/]+:[0-9]{1,5}").matches(substrate.endpoint)) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.endpoint is not set to host:port. " +
+                "Set it to the host:port of the Substrate API; without it kubectl-ate opens a port forward."
+        }
+        check(File(substrate.tokenFile).let { substrate.tokenFile.isNotBlank() && it.isFile && it.canRead() }) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.token-file names no readable file. " +
+                "Set it to the mounted token of the service; without it kubectl-ate takes the token of another account."
+        }
+        check(substrate.atespace.isNotBlank()) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.atespace is not set. " +
+                "Set it to the name of an atespace that exists in Substrate."
+        }
+        check(substrate.template.isNotBlank()) {
+            "The flag $SUBSTRATE is on and agent-runtime.substrate.template is not set. " +
+                "Set it to the name of an actor template that exists in Substrate."
         }
         val files = listOf("router-credentials" to substrate.routerCredentials, "router-ca" to substrate.routerCa)
         files.forEach { (setting, path) ->
@@ -112,7 +134,9 @@ class AgentRuntimeConfiguration {
         ids: SandboxIds,
         admission: AdmissionPort,
         flags: FlagSource,
-    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
+    ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) {
+        cluster.servesStarts && flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT)
+    }
 
     @Bean
     fun serviceHistory(cluster: SandboxCluster, settings: AgentRuntimeSettings): ServiceHistory {
