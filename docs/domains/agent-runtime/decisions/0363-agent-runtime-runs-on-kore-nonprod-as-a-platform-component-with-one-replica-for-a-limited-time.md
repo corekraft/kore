@@ -33,10 +33,8 @@ adds them.
 - A platform component behind its own flag will install the chart of
   agent-runtime. The flag will be off.
 - The component will have its own namespace.
-- At this time the chart also creates the namespace `agent-sandboxes`, with a
-  Role and a RoleBinding in it. The network policy goes there too, when it is on.
-  The namespace, the Role and the RoleBinding leave the chart later. See
-  [fix(agent-runtime): close the four open items of the sandbox namespace and network policy before an environment registers the service](https://github.com/corekraft/kore/issues/8506).
+- The chart creates no namespace `agent-sandboxes` and grants no right on pods
+  or Secrets. Its one network policy is for the pod of the service.
 - The image will come by digest. The signature check of each other app image
   will apply to its namespace.
 - The exception ends when the golden path can deploy a service component. The

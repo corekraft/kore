@@ -1,14 +1,19 @@
-{{- if .Values.sandboxNetwork.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: agent-sandbox-default-deny
-  namespace: agent-sandboxes
+  name: agent-runtime
 spec:
   podSelector:
-    matchExpressions:
-      - {key: kore.dev/sandbox, operator: Exists}
+    matchLabels: {app.kubernetes.io/name: agent-runtime}
   policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kore-system}}
+          podSelector: {matchLabels: {gateway.networking.k8s.io/gateway-name: kore-gateway}}
+      ports: [{protocol: TCP, port: 8080}, {protocol: TCP, port: 15008}]
+    - from:
+        - ipBlock: {cidr: 169.254.7.127/32}
+      ports: [{protocol: TCP, port: 8080}]
   egress:
     - to:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
@@ -16,6 +21,22 @@ spec:
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: keycloak}}
+          podSelector: {matchLabels: {app: keycloak}}
+      ports: [{protocol: TCP, port: 8080}, {protocol: TCP, port: 15008}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: opentelemetry-collector}}
+      ports: [{protocol: TCP, port: 4317}, {protocol: TCP, port: 4318}, {protocol: TCP, port: 15008}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ate-system}}
+          podSelector: {matchLabels: {app: ate-api-server}}
+      ports: [{protocol: TCP, port: 443}, {protocol: TCP, port: 15008}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ate-system}}
+          podSelector: {matchLabels: {app: atenet-router}}
+      ports: [{protocol: TCP, port: 8443}, {protocol: TCP, port: 15008}]
   {{- range $index, $entry := .Values.egressAllow }}
   {{- $open := or (not $entry.to) (not $entry.ports) }}
   {{- range $peer := $entry.to }}
@@ -68,4 +89,3 @@ spec:
   {{- end }}
     - {{ toJson $entry }}
   {{- end }}
-{{- end }}
