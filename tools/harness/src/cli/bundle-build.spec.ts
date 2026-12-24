@@ -75,7 +75,7 @@ beforeEach(() => {
 describe("BundleBuild refuses a head it cannot build a bundle for", () => {
   it("refuses a worktree path that is a folder inside its checkout, names the checkout root, and builds nothing", async () => {
     await expect(build().run(`${WT}/tools`)).rejects.toThrow(
-      `${WT}/tools is inside the checkout at ${WT}, not its root, so the refusals below would match nothing there. Run \`harness bundle build --worktree ${WT}\`.`,
+      `${WT}/tools is inside the checkout at ${WT}, not its root. The build compares paths from the root, so it would miss a changed definition. Run \`harness bundle build --worktree ${WT}\`.`,
     );
     expect(nonGit()).toEqual([]);
   });

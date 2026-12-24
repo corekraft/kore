@@ -86,7 +86,7 @@ export class BundleBuild {
     const top = await this.git(worktree, ["rev-parse", "--show-toplevel"]);
     if (top !== worktree) {
       throw new JudgeError(
-        `${worktree} is inside the checkout at ${top}, not its root, so the refusals below would match nothing there. Run \`harness bundle build --worktree ${top}\`.`,
+        `${worktree} is inside the checkout at ${top}, not its root. The build compares paths from the root, so it would miss a changed definition. Run \`harness bundle build --worktree ${top}\`.`,
       );
     }
   }
