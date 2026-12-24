@@ -70,6 +70,8 @@ Refined 2026-12-19 by the change in [ci(check): run the knowledge-base check in 
 
 Refined 2026-12-24 by the change in [fix(harness): each secret scan runs with the same safe options](https://github.com/corekraft/kore/pull/8994). Each pass of the secret scan passes `--no-verification`. A control test, with a custom detector that verifies against a local endpoint, shows that each pass sends no request with those options, and at least one request without `--no-verification`. The publish scan passes `--no-ignore-tag`, so it reports a finding on a line that carries a trufflehog:ignore comment. The scan task does not verify a finding, so it sends no value from the repository to another service.
 
+Refined 2026-12-24: each secret scan uses the same rules, from `tools/image-secret-scan/rules.yaml`. A missing rule file fails the scan.
+
 ## Not added
 
 - **shellcheck:** no shell scripts are tracked.
