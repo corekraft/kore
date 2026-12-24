@@ -5,8 +5,10 @@ no behaviour that users see. The safety pattern of the change keeps the new
 behaviour off or hidden
 ([A change activates in stages, each on proof](../platform/change-activates-in-stages.md)).
 The one exception is a nonprod release bump that declares staged-release: it
-reaches kore-nonprod at merge, and its record states the gap
-([A nonprod release bump declares staged-release](../../decisions/0406-a-nonprod-release-bump-declares-staged-release.md)).
+reaches kore-nonprod at merge. The exception is open. It holds only while the
+flag `judge-staged-release` is on. The points that somebody must decide first
+are listed in
+[A nonprod release bump declares staged-release](../../decisions/0406-a-nonprod-release-bump-declares-staged-release.md).
 
 A change is ready to merge when:
 

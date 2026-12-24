@@ -27,7 +27,7 @@ The platform bump of an app record merges dark under [The platform bumps the app
 
 ## Consequences
 
-The flag `judge-staged-release`, off by default, gates the pattern: the judge and `pr open` accept `staged-release` only while the flag is on. The flag gates the pattern, not each release. Once the flag is on, a release still reaches kore-nonprod with no live run before merge. The pull request that carries this record says so. This record does not turn the flag on. Idea records accept the value staged-release while judge-staged-release is off; the judge and `pr open` still refuse it until the flag is on.
+The flag `judge-staged-release`, off by default, gates the pattern: the judge and `pr open` accept `staged-release` only while the flag is on. The flag gates the pattern, not each release. Once the flag is on, a release still reaches kore-nonprod with no live run before merge. The pull request that carries this record says so. This record does not turn the flag on. A further condition of the flag is that the review definition knows staged-release and its eval shows it. This condition holds before anybody turns the flag on. Idea records accept the value staged-release while judge-staged-release is off; the judge and `pr open` still refuse it until the flag is on.
 
 [Live proof gates activation, not merge](../decisions/0077-live-proof-gates-activation-not-merge.md) and the activation principle require each pattern to keep new behaviour off or hidden. This pattern does not do that at merge, and this record states that gap. The advisor decided on 2026-12-23 that the gap is stated here and in the pull request, and the record stays `proposed`. Two points stay open in this record:
 

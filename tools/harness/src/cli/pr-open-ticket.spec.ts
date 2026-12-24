@@ -159,6 +159,18 @@ describe("readTicketPattern accepts staged-release only while the judge-staged-r
     );
   });
 
+  it("tells the writer to change the ticket's Safety pattern line, then rerun pr open", async () => {
+    const runner = runnerReplying(
+      0,
+      bodyJson("Safety pattern: staged-release\n"),
+    );
+    await expect(
+      readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).rejects.toThrow(
+      "Change the Safety pattern line of the ticket to a pattern that fits the diff, then rerun `harness pr open`.",
+    );
+  });
+
   it("returns staged-release for a ticket that names it while the flag is on", async () => {
     const runner = runnerReplying(
       0,
