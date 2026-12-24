@@ -1579,8 +1579,10 @@ yet ([Automatic Retro, in the Self-Improving Loop Plan](../../infra/plans/12-sel
 `ready-for-agent` label to a harness idea (`kind: harness`, a metric, direction
 and window) only when both hold. The change is reversible: safety pattern
 `no-behaviour-change`, `feature-flagged`, `dark-launched` or
-`branch-by-abstraction` (`expand-contract` migrates data, so it is not), and the
-idea's title, summary and expected outcome do not move a guardrail to enforce.
+`branch-by-abstraction` (`expand-contract` migrates data, so it is not;
+`staged-release` is not reversible for this command either, because the merge
+of the bump reaches kore-nonprod), and the idea's title, summary and expected
+outcome do not move a guardrail to enforce.
 And its metric is in the flow report with a trailing average and enough history
 (`status: ok`; a metric with `insufficient history`, one with no trailing
 average, or an unknown one is refused). Otherwise it leaves the idea for a
