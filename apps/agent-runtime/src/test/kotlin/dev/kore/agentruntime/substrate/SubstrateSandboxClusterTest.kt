@@ -3,7 +3,10 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxTerminal
@@ -11,7 +14,9 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -208,7 +213,7 @@ class SubstrateSandboxClusterTest {
         object : ActorChannel {
             override fun run(actor: String, command: String) = CommandResult("", "", 0)
 
-            override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+            override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int, person: Boolean): SandboxTerminal {
                 asked += actor
                 throw SandboxActionUnavailable()
             }
@@ -228,6 +233,46 @@ class SubstrateSandboxClusterTest {
         }
         assertEquals(emptyList<String>(), asked)
     }
+
+    @Test
+    fun `the person of the owner right opens no terminal in a marked sandbox with an absent, empty or other policy`() {
+        val asked = mutableListOf<String>()
+        val talking = attaching(asked)
+        talking.create(spec("7").copy(signIn = true), "lane-writer", started)
+        val service = serving(talking)
+
+        for (live in others) {
+            ate.livePolicy = live
+
+            assertThrows(SubstrateFailed::class.java, { service.openPersonTerminal("7", "main", "k", 24, 80) }, live)
+        }
+        assertEquals(emptyList<String>(), asked)
+
+        ate.livePolicy = null
+        assertThrows(SandboxActionUnavailable::class.java) { service.openPersonTerminal("7", "main", "k", 24, 80) }
+        assertEquals(listOf("sandbox-7"), asked)
+    }
+
+    private fun serving(cluster: SandboxCluster) = SandboxService(
+        cluster,
+        AgentRuntimeSettings(
+            sizes = AgentRuntimeSettings.Sizes(
+                AgentRuntimeSettings.Dimensions(2, 4),
+                AgentRuntimeSettings.Dimensions(4, 8),
+            ),
+            warmPool = 0,
+            quotas = mapOf("factory" to 1),
+            quotasDefault = 0,
+            expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
+            links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
+            kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/nonexistent/token"),
+            pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
+        ),
+        Clock.fixed(started, ZoneOffset.UTC),
+        object : SandboxIds {
+            override fun next() = "7"
+        },
+    )
 
     @Test
     fun `a terminal goes to an actor that has the listed policy`() {

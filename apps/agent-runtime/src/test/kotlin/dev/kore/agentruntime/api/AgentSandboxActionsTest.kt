@@ -62,7 +62,7 @@ internal class ActingCluster(
         return CommandResult("out\n", "err\n", 3)
     }
 
-    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean): SandboxTerminal {
         record("terminal $id $name")
         if (full) throw TerminalsFull(8)
         if (!opens) throw SandboxActionFailed("Run kubectl-ate get actor.")
@@ -118,8 +118,8 @@ private class RoutedTerminals(private val channel: RouterChannel) :
 
     override fun run(id: String, command: String) = CommandResult("", "", 0)
 
-    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int) =
-        channel.terminal("sandbox-$id", name, key, rows, cols).also { opened++ }
+    override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean) =
+        channel.terminal("sandbox-$id", name, key, rows, cols, person).also { opened++ }
 }
 
 private fun Api.held(holder: String = "session-1") =
@@ -184,7 +184,7 @@ class AgentSandboxActionsTest {
         val channel = RouterChannel(
             { SwitchedRouter() },
             "router.invalid",
-            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 1),
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", terminalSessions = 2),
         )
 
         val routed = RoutedTerminals(channel)

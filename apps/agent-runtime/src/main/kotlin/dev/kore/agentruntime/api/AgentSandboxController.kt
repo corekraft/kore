@@ -5,6 +5,7 @@ import dev.kore.agentruntime.access.Visibility
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.Notice
 import dev.kore.agentruntime.sandbox.SandboxNotFound
@@ -51,6 +52,13 @@ data class CommandRequest(val command: String)
 
 data class SandboxRunState(val id: String, val runState: String)
 
+class PersonNotAllowed : RuntimeException(
+    "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
+        "Send each other call with the token of an agent client.",
+)
+
+class PersonRefused(reason: String) : RuntimeException(reason)
+
 class NotTheHolder(id: String) :
     RuntimeException(
         "Only the holder of the agent sandbox $id runs commands and opens terminals in it. " +
@@ -88,24 +96,24 @@ class AgentSandboxController(
 
     @GetMapping("/{id}")
     fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView =
-        visible(id, callers.resolve(request))
+        if (callers.isPerson(request)) marked(id) else seen(id, request)
 
     @DeleteMapping("/{id}")
     fun stop(@PathVariable id: String, request: HttpServletRequest): SandboxView {
-        get(id, request)
+        seen(id, request)
         return service.stop(id)
     }
 
     @PostMapping("/{id}/suspend")
     fun suspend(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
-        get(id, request)
+        seen(id, request)
         service.suspend(id)
         return SandboxRunState(id, "SUSPENDED")
     }
 
     @PostMapping("/{id}/resume")
     fun resume(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
-        get(id, request)
+        seen(id, request)
         service.resume(id)
         return SandboxRunState(id, "RUNNING")
     }
@@ -133,7 +141,9 @@ class AgentSandboxController(
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
-        requireHolder(id, request)
+        val person = callers.isPerson(request)
+        if (!person) requireHolder(id, request)
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
         if (key == null || !SOCKET_KEY.matches(key)) {
             throw FieldInvalid(
                 SOCKET_KEY_HEADER,
@@ -147,7 +157,12 @@ class AgentSandboxController(
                 "Send a name of 1 to 63 letters, digits, - and _ that starts with a letter or a digit.",
             )
         }
-        val terminal = service.openTerminal(id, name, key, rows, cols)
+        val terminal =
+            if (person) {
+                service.openPersonTerminal(id, name, key, rows, cols)
+            } else {
+                service.openTerminal(id, name, key, rows, cols)
+            }
         runCatching {
             response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
             response.setHeader("Upgrade", "websocket")
@@ -218,6 +233,14 @@ class AgentSandboxController(
         ) { if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff() }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
+    }
+
+    private fun seen(id: String, request: HttpServletRequest): SandboxView =
+        visible(id, callers.resolve(request))
+
+    private fun marked(id: String): SandboxView {
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id)
+        return service.get(id) {}.also { if (!it.signIn) throw NotMarkedForAPerson(id) }
     }
 
     private fun visible(id: String, caller: Caller): SandboxView {

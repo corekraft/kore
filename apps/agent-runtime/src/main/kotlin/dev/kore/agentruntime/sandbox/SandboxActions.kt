@@ -22,7 +22,14 @@ interface SandboxActions {
 
     fun run(id: String, command: String): CommandResult
 
-    fun terminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+    fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean = false,
+    ): SandboxTerminal =
         throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
@@ -43,6 +50,11 @@ open class SandboxActionFailed(
 class SandboxActionUnavailable(
     message: String = "blocked: this cluster cannot suspend or resume an agent sandbox; stop the agent sandbox instead",
 ) : RuntimeException(message)
+
+class NotMarkedForAPerson(val id: String) : RuntimeException(
+    "The agent sandbox $id is not marked for sign-in, so a person has no right in it. " +
+        "Send the id of a marked agent sandbox.",
+)
 
 class SandboxMarked(val id: String) : RuntimeException(
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +

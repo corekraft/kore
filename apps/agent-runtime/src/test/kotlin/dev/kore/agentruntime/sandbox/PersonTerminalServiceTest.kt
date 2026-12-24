@@ -1,0 +1,348 @@
+package dev.kore.agentruntime.sandbox
+
+import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.function.Supplier
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import org.springframework.context.annotation.AnnotationConfigApplicationContext
+
+private class Screens(private val pods: FakeSandboxCluster = FakeSandboxCluster()) :
+    SandboxCluster by pods, SandboxActions {
+    val done = CopyOnWriteArrayList<String>()
+    var closing = ""
+    val stuck = CountDownLatch(1)
+    var unreadable = false
+    var unfinished = false
+    var crashed = false
+    var unstored = false
+    var undeletable = false
+    var unattachable = false
+
+    override fun delete(id: String) =
+        if (undeletable) throw SandboxActionFailed("made-up delete failure") else pods.delete(id)
+
+    override fun remember(record: SandboxRecord) {
+        if (unstored) throw SandboxActionFailed("made-up store failure")
+        pods.remember(record)
+    }
+
+    override fun find(id: String): SandboxRecord? =
+        if (unreadable) error("made-up cluster failure") else pods.find(id)?.copy(unfinished = unfinished)
+
+    override fun fault(id: String): ActorFault? = ActorFault.CRASHED.takeIf { crashed }
+
+    override fun suspend(id: String) = Unit
+
+    override fun resume(id: String) = Unit
+
+    override fun run(id: String, command: String): CommandResult = throw SandboxActionUnavailable()
+
+    override fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean,
+    ): SandboxTerminal {
+        if (unattachable) throw SandboxActionFailed("made-up attach failure")
+        done += "open $id $name person=$person"
+        return object : SandboxTerminal {
+            override val accept = "abc"
+            override val fromSandbox = InputStream.nullInputStream()
+            override val toSandbox = OutputStream.nullOutputStream()
+
+            override fun close() {
+                done += "closed $id"
+                if (closing == "throws") throw IOException("made-up-output")
+                if (closing == "never returns") stuck.await()
+            }
+        }
+    }
+}
+
+private class Ticking(var now: Instant = Instant.parse("2026-12-23T08:00:00Z")) : Clock() {
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId): Clock = this
+
+    override fun instant(): Instant = now
+}
+
+@ExtendWith(OutputCaptureExtension::class)
+class PersonTerminalServiceTest {
+    private val clock = Ticking()
+    private val cluster = Screens()
+    private val settings = AgentRuntimeSettings(
+        sizes = AgentRuntimeSettings.Sizes(AgentRuntimeSettings.Dimensions(2, 4), AgentRuntimeSettings.Dimensions(4, 8)),
+        warmPool = 0,
+        quotas = mapOf("factory" to 5),
+        quotasDefault = 0,
+        expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
+        links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
+        kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/tmp/token-file"),
+        pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
+    )
+    private val ids = object : SandboxIds {
+        private var last = 0
+
+        override fun next() = "sbx-${++last}"
+    }
+    private val confirming = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
+    private val service = SandboxService(cluster, settings, clock, ids, confirming)
+
+    private fun sandbox(signIn: Boolean = true) = service
+        .start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "lane-writer", false, signIn = signIn))
+        .id
+
+    private fun attach(id: String) = service.openPersonTerminal(id, "main", "key", 24, 80)
+
+    private fun closed() = cluster.done.filter { it.startsWith("closed") }
+
+    private fun lastWork() = service.records("factory").single().lastActiveAt
+
+    private fun later() {
+        clock.now += Duration.ofMinutes(10)
+    }
+
+    @Test
+    fun `the person opens a terminal in a marked agent sandbox, on the session kept for the person`() {
+        val id = sandbox()
+
+        attach(id)
+
+        assertEquals(listOf("open $id main person=true"), cluster.done)
+    }
+
+    @Test
+    fun `the person opens no terminal in an agent sandbox without the mark`() {
+        val id = sandbox(signIn = false)
+
+        assertThrows(NotMarkedForAPerson::class.java) { attach(id) }
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `the opening of the terminal by the person counts as work`() {
+        val id = sandbox()
+        later()
+
+        attach(id)
+
+        assertEquals(clock.now, lastWork())
+    }
+
+    @Test
+    fun `an opening of the terminal by the person counts as work from its start, also when it fails`() {
+        val id = sandbox()
+        later()
+        cluster.unattachable = true
+
+        assertThrows(SandboxActionFailed::class.java) { attach(id) }
+
+        assertEquals(clock.now, lastWork())
+    }
+
+    @Test
+    fun `an open terminal of the person is no work after its opening`() {
+        val id = sandbox()
+        attach(id)
+        val opened = clock.now
+        later()
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(opened, lastWork())
+    }
+
+    @Test
+    fun `a refused opening of the terminal counts as no work`() {
+        val id = sandbox()
+        attach(id)
+        val opened = clock.now
+        later()
+
+        assertThrows(PersonTerminalOpen::class.java) { attach(id) }
+
+        assertEquals(opened, lastWork())
+    }
+
+    @Test
+    fun `a lane opens no terminal in a marked agent sandbox, and that counts as no work`() {
+        val id = sandbox()
+        val started = clock.now
+        later()
+
+        assertThrows(SandboxMarked::class.java) { service.openTerminal(id, "main", "key", 24, 80) }
+
+        assertEquals(started, lastWork())
+    }
+
+    @Test
+    fun `the person gets the terminal when the time of use is not stored, and the log says it`(
+        output: CapturedOutput,
+    ) {
+        val id = sandbox()
+        cluster.unstored = true
+
+        attach(id)
+
+        assertEquals(listOf("open $id main person=true"), cluster.done)
+        assertTrue("its time of use is not stored" in output.out, output.out)
+    }
+
+    @Test
+    fun `an unfinished marked agent sandbox opens no terminal for the person`() {
+        val id = sandbox()
+        cluster.unfinished = true
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { attach(id) }
+
+        assertTrue("did not finish" in refused.message.orEmpty(), refused.message)
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `a marked agent sandbox whose end has started opens no terminal for the person`() {
+        val id = sandbox()
+        cluster.undeletable = true
+        assertThrows(SandboxActionFailed::class.java) { service.stop(id) }
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { attach(id) }
+
+        assertTrue("has started" in refused.message.orEmpty(), refused.message)
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `a crashed marked agent sandbox opens no terminal for the person`() {
+        val id = sandbox()
+        cluster.crashed = true
+
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { attach(id) }
+
+        assertTrue("crashed or was suspended" in refused.message.orEmpty(), refused.message)
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `the delete of a crashed agent sandbox closes the terminal of the person`() {
+        val id = sandbox()
+        attach(id)
+        cluster.crashed = true
+
+        ExpirySweeper(service, settings, clock).sweep()
+
+        assertEquals(listOf("closed $id"), closed())
+    }
+
+    @Test
+    fun `the sweep closes a terminal of the person one hour after its opening`() {
+        val id = sandbox()
+        attach(id)
+        val sweeper = ExpirySweeper(service, settings, clock)
+
+        clock.now += Duration.ofMinutes(59)
+        sweeper.sweep()
+        assertEquals(emptyList<String>(), closed())
+
+        clock.now += Duration.ofMinutes(1)
+        sweeper.sweep()
+
+        assertEquals(listOf("closed $id"), closed())
+    }
+
+    @Test
+    fun `the end of the agent sandbox closes the terminal of the person`() {
+        val id = sandbox()
+        attach(id)
+
+        service.stop(id)
+
+        assertEquals(listOf("closed $id"), closed())
+    }
+
+    @ParameterizedTest(name = "a close that {0} stops no end of the agent sandbox and no sweep")
+    @ValueSource(strings = ["throws", "never returns"])
+    fun badClose(close: String) {
+        val first = sandbox()
+        val second = sandbox()
+        attach(first)
+        attach(second)
+        cluster.closing = close
+
+        assertTimeoutPreemptively(Duration.ofSeconds(10)) {
+            service.stop(first)
+            clock.now += Duration.ofHours(1)
+            ExpirySweeper(service, settings, clock).sweep()
+        }
+
+        assertNull(cluster.find(first))
+        assertEquals(listOf("closed $first", "closed $second"), closed())
+        cluster.stuck.countDown()
+    }
+
+    @Test
+    fun `a terminal of the person is closed when its agent sandbox is gone from the cluster`() {
+        val id = sandbox()
+        attach(id)
+
+        val sweeper = ExpirySweeper(service, settings, clock)
+        sweeper.sweep()
+        assertEquals(emptyList<String>(), closed())
+
+        cluster.delete(id)
+        sweeper.sweep()
+
+        assertEquals(listOf("closed $id"), closed())
+    }
+
+    @Test
+    fun `closes the terminal, and logs the cause, when its agent sandbox cannot be read`(output: CapturedOutput) {
+        val id = sandbox()
+        attach(id)
+        cluster.unreadable = true
+
+        service.closePersonTerminals()
+
+        assertEquals(listOf("closed $id"), closed())
+        assertTrue("IllegalStateException" in output.all, output.all)
+        assertFalse("made-up cluster failure" in output.all, output.all)
+        assertTrue("could not read the agent sandbox $id" in output.all, output.all)
+    }
+
+    @Test
+    fun `a stop of the service closes the terminal of the person`() {
+        val id = sandbox()
+        attach(id)
+
+        AnnotationConfigApplicationContext().apply {
+            registerBean(SandboxService::class.java, Supplier { service })
+            refresh()
+            close()
+        }
+
+        assertEquals(listOf("closed $id"), closed())
+    }
+}

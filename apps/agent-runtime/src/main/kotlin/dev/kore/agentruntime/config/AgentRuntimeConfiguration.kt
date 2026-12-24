@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.CallerResolver
@@ -35,6 +36,7 @@ import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import jakarta.servlet.http.HttpServletRequest
 import java.io.File
 import java.nio.file.Path
 import java.time.Clock
@@ -150,18 +152,28 @@ class AgentRuntimeConfiguration {
         ExpirySweeper(service, settings, clock)
 
     @Bean
+    fun personValues(
+        @Value("\${agent-runtime.person.client-id:}") clientId: String,
+        @Value("\${agent-runtime.person.directory:/etc/agent-runtime/person}") directory: String,
+    ): PersonValues = PersonValues.read(clientId, Path.of(directory))
+
+    @Bean
     fun callerResolver(
         flags: FlagSource,
         @Value("\${agent-runtime.caller-tokens.issuer:}") issuer: String,
         @Value("\${agent-runtime.caller-tokens.jwk-set-uri:}") jwkSetUri: String,
+        person: PersonValues,
     ): CallerResolver {
         if (issuer.isBlank() && jwkSetUri.isBlank()) return CallerResolver { throw CallerUnknown(CALLERS_OFF) }
         check(issuer.isNotBlank() && jwkSetUri.isNotBlank()) {
             "Set both agent-runtime.caller-tokens.issuer, the URL of the realm platform, and jwk-set-uri, or neither."
         }
-        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri)
-        return CallerResolver { request ->
-            tokens.resolve(request).also { if (!flags.isOn(CALLER_TOKENS, it.id)) throw CallerUnknown(CALLERS_OFF) }
+        val admit = { id: String -> if (!flags.isOn(CALLER_TOKENS, id)) throw CallerUnknown(CALLERS_OFF) }
+        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri, person) { admit(person.clientId) }
+        return object : CallerResolver {
+            override fun resolve(request: HttpServletRequest) = tokens.resolve(request).also { admit(it.id) }
+
+            override fun isPerson(request: HttpServletRequest) = tokens.isPerson(request)
         }
     }
 }
