@@ -44,6 +44,7 @@ class WeightBoard(
         return SetWeightOutcome.Written
     }
 
+    @Synchronized
     fun listWeights(): List<ProductWeight> {
         val weights = store.currentWeights()
         val versions = store.entries().filter { it.changed }.groupingBy { it.product }.eachCount()
