@@ -18,6 +18,8 @@ vi.mock("./backup-layout.js", async (importOriginal) => ({
 }));
 
 const OBJECT = "vps/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql.age";
+const LINK =
+  '"A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927)';
 const PARSED = {
   environment: "vps",
   namespace: "golden-path",
@@ -250,5 +252,5 @@ test("a service path is refused, naming the ticket that refuses an own backup ta
       declaring,
       options({ into: "flag-service-db", identity: undefined, env: {} }),
     ),
-  ).toThrow("ticket 8927");
+  ).toThrow(LINK);
 });

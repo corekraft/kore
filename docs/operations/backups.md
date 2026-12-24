@@ -84,7 +84,7 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
   names the box or its cluster, a backup flag on without a target, and a target
   with no usable age recipient in `.sops.yaml`. The vps overlay declares the
-  off-host target with a placeholder endpoint. When a backup flag is on,
+  interim target with a placeholder endpoint. When a backup flag is on,
   `kore validate` checks the run-time value `KORE_BACKUP_ENDPOINT` instead.
   The job's inputs still read the placeholder until that substitution lands,
   so no backup flag turns on before it does. Both backup flags are off in
@@ -99,7 +99,7 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   entry and no backup job runs. No overlay may declare an entry.
 - **Own-target write (refused).** `kore backup write-credential --environment
 <env> --database <claim name>` refuses for every database, after the
-  `database-backups` check, so nothing is read or applied. Each refusal names
+  `database-backups` check, so nothing is read or applied. The refusal names
   [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927).
   The refusal is final: no database gets its own backup target, bucket, path or
   key. A second S3 write identity for one database, in a Secret on the box, is
@@ -108,8 +108,9 @@ in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
   The main target's write command applies only in the `vps` environment, where
   the SeaweedFS write identity is covered by
   [Application secrets never enter git, not even encrypted](../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md).
-  Every other environment refuses it, naming
-  [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927), and applies nothing.
+  The write command applies only for a vps target of kind `interim`. It refuses
+  each other kind and reads nothing. Every other environment refuses it and
+  applies nothing.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and

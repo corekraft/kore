@@ -66,29 +66,23 @@ export function parseBackupWriteDocument(input: string): S3Credentials {
   };
 }
 
-function nextStepForDatabase(
-  environment: Repository["environment"],
-  database: string,
-): string {
-  if (
-    (environment.backup?.databaseTargets ?? []).some(
-      (entry) => entry.database === database,
-    )
-  ) {
-    return `Do not pipe this key again. Remove the entry for ${database} from backup.databaseTargets in the ${environment.name} overlay`;
-  }
-  if (environment.name === "vps") {
-    return "Do not pipe this key again. Drop --database to write the shared target's key";
-  }
-  return `Do not pipe this key: ${environment.name} waits for a later change that opens it`;
+function databaseRefusal(repository: Repository, database: string): string {
+  const { environment } = repository;
+  const declares = (environment.backup?.databaseTargets ?? []).some(
+    (entry) => entry.database === database,
+  );
+  const remove = declares
+    ? `Remove the entry for ${database} from backup.databaseTargets in the ${environment.name} overlay. `
+    : "";
+  return `kore backup write-credential refuses --database ${database} in ${environment.name}. It read and applied nothing. No database gets its own backup target. Do not pipe this key. ${remove}This command applies only the write key of the shared target, and only for a vps target of kind interim. See ${OWN_TARGET_TICKET}.`;
 }
 
 function environmentRefusal(environment: string): string {
-  return `kore backup write-credential refuses ${environment}, so nothing was read or applied: only the vps environment may write its backup-write credential in this change, and no command applies this key for ${environment}. Do not pipe this key: ${environment} waits for a later change that opens it. ${OWN_TARGET_TICKET} names the ticket that refuses the own-target path; ${OWN_TARGET_DOCUMENT} says why`;
+  return `kore backup write-credential refuses ${environment}. It read and applied nothing. Do not pipe this key. This command applies the write key only for a vps target of kind interim. No command applies it for ${environment} yet. See ${OWN_TARGET_DOCUMENT}.`;
 }
 
-function kindRefusal(environment: string, kind: string): string {
-  return `kore backup write-credential refuses ${environment}, so nothing was read or applied: its backup target has kind ${kind}, and this change writes the backup-write credential only for an interim target. Declare the vps target as interim, or see ${OWN_TARGET_DOCUMENT}`;
+function kindRefusal(kind: string): string {
+  return `kore backup write-credential refuses vps. The backup target has kind ${kind}. The command read and applied nothing. Do not pipe this key, and do not change the kind to pass this check. This command applies the write key only for a vps target of kind interim. See ${OWN_TARGET_DOCUMENT}.`;
 }
 
 function interimSecretName(environment: Repository["environment"]): string {
@@ -99,7 +93,7 @@ function interimSecretName(environment: Repository["environment"]): string {
     );
   }
   if (declared.target.kind !== "interim") {
-    throw new Error(kindRefusal(environment.name, declared.target.kind));
+    throw new Error(kindRefusal(declared.target.kind));
   }
   return declared.target.credentials.secret;
 }
@@ -115,12 +109,6 @@ function refusalBeforeRead(
   return environment.name === "vps"
     ? undefined
     : environmentRefusal(environment.name);
-}
-
-function databaseRefusal(repository: Repository, database: string): string {
-  const { environment } = repository;
-  const nextStep = nextStepForDatabase(environment, database);
-  return `kore backup write-credential refuses --database ${database} in ${environment.name}, so nothing was read or applied: a database with its own backup target is refused for good. ${nextStep}. ${OWN_TARGET_TICKET} names the ticket that refuses it; ${OWN_TARGET_DOCUMENT} says why`;
 }
 
 export async function writeBackupWriteCredential(

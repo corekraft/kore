@@ -3,6 +3,8 @@ import type { Repository } from "../config/index.js";
 import { checkTargetRestore } from "./restore-target-checks.js";
 
 const FILE = "2026-12-23T04-05-06Z.sql.age";
+const LINK =
+  '"A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927)';
 const PARTITIONS = `environment=nonprod/database=flag-service-db/date=2026-12-23/${FILE}`;
 const TARGET = {
   endpoint: "https://s3.example.com",
@@ -45,7 +47,7 @@ function targetOf(from: string, databaseTargets?: unknown[]) {
 test("a backup under a service path is refused, naming the ticket that refuses an own backup target, when its database has an own target", () => {
   expect(() =>
     targetOf(`corekraft/platform/svc/flagger/${PARTITIONS}`, [FLAGGER]),
-  ).toThrow("ticket 8927");
+  ).toThrow(LINK);
 });
 
 test("the restore refusal of a service path says nobody restores under it, and names the shared key form", () => {
@@ -78,7 +80,7 @@ test("a restore of a service path refuses before the identity is read, so no key
       inCluster: false,
       env: {},
     }),
-  ).toThrow("ticket 8927");
+  ).toThrow(LINK);
 });
 
 test("a backup under the shared path is read from the shared bucket, also when its database now has its own target", () => {
@@ -95,9 +97,9 @@ test("a service path is refused, naming the ticket that refuses an own backup ta
     `corekraft/platform/svc/flagger/${PARTITIONS.replace("flag-service-db", "other-db")}`,
     `corekraft/platform/svc/flagger/${PARTITIONS}`,
   ]) {
-    expect(() => targetOf(from, [FLAGGER])).toThrow("ticket 8927");
+    expect(() => targetOf(from, [FLAGGER])).toThrow(LINK);
   }
   expect(() =>
     targetOf(`corekraft/platform/svc/flagger/${PARTITIONS}`),
-  ).toThrow("ticket 8927");
+  ).toThrow(LINK);
 });

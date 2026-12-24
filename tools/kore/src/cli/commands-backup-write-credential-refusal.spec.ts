@@ -62,7 +62,9 @@ test.each(["vps", "nonprod"])(
         repositoryNamed(name),
         new Map([["database", "flag-service-db"]]),
       ),
-    ).rejects.toThrow("ticket 8927");
+    ).rejects.toThrow(
+      '"A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927)',
+    );
     expect(run).not.toHaveBeenCalled();
   },
 );
@@ -71,7 +73,7 @@ test.each(["nonprod", "prod"])(
   "write-credential of the main target in %s refuses, naming the ticket that refuses an own backup target, and applies nothing",
   async (name) => {
     await expect(writeWith(repositoryNamed(name), new Map())).rejects.toThrow(
-      "ticket 8927",
+      `kore backup write-credential refuses ${name}. It read and applied nothing. Do not pipe this key. This command applies the write key only for a vps target of kind interim. No command applies it for ${name} yet. See docs/operations/backups.md.`,
     );
     expect(run).not.toHaveBeenCalled();
   },
