@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: credential-grants
+  namespace: kore-credential-provider
+  labels:
+    app: credential-grants
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: credential-grants
+  template:
+    metadata:
+      labels:
+        app: credential-grants
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: credential-grants
+        image: __LAUNCHER_IMAGE__
+        imagePullPolicy: IfNotPresent
+        command: ["sh", "-c", "java -cp '/app/classes:/app/lib/*' TcpRelay 8080 127.0.0.1 8081 & exec java -cp '/app/classes:/app/lib/*' dev.kore.grants.worker.WorkerIdentityLauncherKt acme api-example payments 8081"]
+        ports:
+        - name: http
+          containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: credential-grants
+  namespace: kore-credential-provider
+spec:
+  type: ClusterIP
+  selector:
+    app: credential-grants
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+    protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recording-api
+  namespace: kore-credential-provider
+  labels:
+    app: recording-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: recording-api
+  template:
+    metadata:
+      labels:
+        app: recording-api
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: recording-api
+        image: __RECORDER_IMAGE__
+        imagePullPolicy: IfNotPresent
+        command: ["java", "-cp", "/app/classes:/app/lib/*", "RecordingServer", "8080"]
+        ports:
+        - name: http
+          containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: recording-api
+  namespace: kore-credential-provider
+spec:
+  type: ClusterIP
+  selector:
+    app: recording-api
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+    protocol: TCP
