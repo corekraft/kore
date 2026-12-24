@@ -51,7 +51,7 @@ async function refuseGlobalMembers(ate) {
   const named = members(await read(ate, ["get", "access-policy", "--global"]));
   if (named.length === 0) return;
   throw new Error(
-    `The global access policy names ${named.join(", ")}. Git gives the global policy no member. Stop and ask agent-runtime for the command that removes it, which the issue "A person reads every agent sandbox of an environment, read only" tracks. Then run \`kore platform up --environment <environment>\` again, with agent-runtime.sandbox-api off.`,
+    `The global access policy names ${named.join(", ")}. Git gives the global policy no member. Stop and ask agent-runtime for the command that removes it, which the issue "A person reads every agent sandbox of an environment, read only" tracks (https://github.com/corekraft/kore/issues/8952). Then run \`kore platform up --environment <environment>\` again, with agent-runtime.sandbox-api off.`,
   );
 }
 
@@ -89,7 +89,7 @@ async function refuseBesideSandbox({ ate, atespace }) {
   if (actors.length === 0) return;
   const names = actors.map((actor) => actor.metadata.name).join(", ");
   throw new Error(
-    `Atespace ${atespace} holds the sandbox ${names}, and a golden build must not run beside a sandbox. A stop does not remove a sandbox from this list. Delete each one only as the step of the image change that lists and deletes each agent sandbox says, after its recorded decision. That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream files". Then run \`kore platform up --environment <environment>\` again.`,
+    `Atespace ${atespace} holds the sandbox ${names}, and a golden build must not run beside a sandbox. A stop does not remove a sandbox from this list. Delete each one only as the step of the image change that lists and deletes each agent sandbox says, after its recorded decision. That step is in the record "Kore installs Agent Substrate from unchanged copies of its upstream files" (docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md). Then run \`kore platform up --environment <environment>\` again.`,
   );
 }
 

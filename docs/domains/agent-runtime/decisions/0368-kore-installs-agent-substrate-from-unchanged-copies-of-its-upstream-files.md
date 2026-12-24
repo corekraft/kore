@@ -120,7 +120,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     Tell the holder of each signed-in agent sandbox first, because the rebuild
     ends the sign-in. Read the sources again directly before step 1, the
-    delete of the actor state. If they differ from the recorded list, stop.
+    delete of the actor state. If they show a sandbox that the recorded list does
+    not name, stop.
 
     On a cluster that holds a signed-in agent sandbox or stored data, the
     rebuild starts only after a recorded decision on this exact list. The
@@ -156,9 +157,10 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        again.
 
        A get that finds no pool also ends with success. So look that
-       `<pools-file>` lists each worker pool of the cluster. Do this before you
-       delete the pools here. Do it also before step 3, the delete of the
-       database.
+       `<pools-file>` lists each worker pool of the cluster. The pool
+       `agent-runtime` can be absent from it, because git makes that pool. Do this
+       before you delete the pools here. Do it also before step 3, the delete of
+       the database.
 
        Then delete the worker pools:
        `kubectl --context <context> delete workerpools.ate.dev --all --all-namespaces`.
@@ -190,12 +192,11 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        the schema. It also opens the store writes and the setup account, until
        step 9, the close.
     5. Act as the setup account. Without `--token-file`, `kubectl ate` acts as a
-       shared fallback account, which has no right here. Make the account. If the
-       namespace or the account is there already, skip its command.
+       shared fallback account, which has no right here. The platform up made the
+       account. Make no account by hand, because it stops the next install. This
+       command must show the account:
 
-       `kubectl --context <context> create namespace agent-runtime-substrate-setup`
-
-       `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup get serviceaccount substrate-setup`
 
        Write no token to a file, to a command argument or to the screen. Each
        `kubectl ate` command of step 8, the test sandbox, reads a new token from a pipe, with
@@ -219,7 +220,14 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        other pool, skip this command. Wait until each pod of
        `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
        is ready.
-    8. Check that an agent sandbox starts. `<atespace>` is `agent-runtime`, and
+    8. Check that an agent sandbox starts.
+
+       An earlier run can leave its test actor. Then first run the suspend and the
+       delete below with the `<name>` of that run. Run the delete also when the
+       suspend fails. Go on when the delete ends with no error or answers
+       `NotFound`.
+
+       `<atespace>` is `agent-runtime`, and
        `<name>` is a name that no actor has. `<template>` is `metadata.name` in
        the output of this command:
        `kubectl --context <context> --namespace agent-runtime-substrate-setup get configmap substrate-setup -o jsonpath='{.data.actor-template\.json}'`.
@@ -231,18 +239,22 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `<token-pipe> kubectl ate suspend actor <name> -a <atespace> --context <context> --token-file -`
        and then
        `<token-pipe> kubectl ate delete actor <name> -a <atespace> --context <context> --token-file -`.
-    9. If step 5, the setup account, made the namespace, delete it:
-       `kubectl --context <context> delete namespace agent-runtime-substrate-setup`.
-       Then take the values of step 2, the values change, out again, and run
-       `kore platform up --environment <environment>`. The store is then closed,
+    9. Take the values of step 2, the values change, out again, and run
+       `kore platform up --environment <environment>`. It also removes the setup
+       account. The store is then closed,
        and the list of owners is `kore-no-bootstrap-owner` again.
 
        Show this as the close of the writes and the refusal check of the image
        change say. Only after that, turn `agent-runtime.sandbox-api` on again.
 
     A run that stopped can go on. If step 9, the close, ran, do the values change
-    and the platform up again. In step 8, the test sandbox, skip an actor that is
-    there already. Do not delete the database again after the platform up ran, because it deletes what the rebuild made.
+    and the platform up again. Do not delete the database again after the
+    platform up ended with no error, because it deletes what the rebuild made.
+
+    A second run finds fewer sandboxes than the recorded list names, because the
+    first run removed them. Keep that list and its decision. Go on only if no
+    source shows a sandbox that the list does not name. The test actor of step 8
+    is not such a sandbox.
 
     Until a live spec has run these steps, do not run them on a shared cluster
     without the yes of owner-main, and ask owner-main before you continue a run
@@ -317,10 +329,14 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md):
        the advisor, or a brief with a challenger.
 
-       Read the three sources again directly before the delete. If they differ
-       from the request, stop. Then each holder deletes its own sandboxes with
+       Read the three sources again directly before the delete. If they show a
+       sandbox that the request does not name, stop. A second run can show fewer,
+       because the first run removed them.
+
+       Then each holder deletes its own sandboxes with
        `DELETE /api/v1/agent-sandboxes/{id}` and its own token. A delete does not
-       go back. The calls need the caller check of the service, which the flag
+       go back. A second delete of the same sandbox answers 404, which is no
+       failure. The calls need the caller check of the service, which the flag
        `agent-runtime.caller-tokens` turns on.
 
        Or wait until the service ends each sandbox, at most 7 days. From the
@@ -363,7 +379,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `kore platform up --environment <environment>`.
 
        The setup Job makes the template. It looks for actors immediately before,
-       and it stops while an actor is in the atespace. The decision on the pull
+       and it stops while an actor is in the atespace. On a second run the
+       template is there, and the Job prints `changed nothing`. The decision on the pull
        request of step 1, the list and delete step, allows this command. If the
        command or the Job fails, do step 4, which closes the writes again.
 
@@ -376,6 +393,7 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     3. Record the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
+       Each run uses a new Job name.
 
        You see: `result equal` at the end of
        `kubectl --context <context> --namespace ate-system logs job/<record-job>`.
@@ -404,20 +422,23 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        `integration/platform/agent-substrate-store.docker.spec.ts` shows that
        this file refuses a write. It uses keys that it makes for the test.
 
-    5. Make sure that Substrate refuses the account. If the ServiceAccount is
-       not there, run
+    5. Make sure that Substrate refuses the account. First run
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup get serviceaccount substrate-setup --ignore-not-found`.
+       If it prints nothing, run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create serviceaccount substrate-setup`.
        Then run
        `kubectl --context <context> --namespace agent-runtime-substrate-setup create token substrate-setup --audience api.ate-system.svc --duration 10m | kubectl ate get atespace agent-runtime --context <context> --token-file -`.
 
        You see: the command fails with `PermissionDenied`. If it succeeds, the
        account is still an owner, so do step 4, the close of the writes, again. After each result, run
-       `kubectl --context <context> --namespace agent-runtime-substrate-setup delete serviceaccount substrate-setup`.
-       A ServiceAccount that a person made stops the next install of the chart
-       that lists the account.
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup delete serviceaccount substrate-setup --ignore-not-found`.
+       Run this delete also when a command of this step fails. A ServiceAccount
+       that a person made stops the next install of the chart that lists the
+       account.
 
     6. Verify the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <verify-job> --from=cronjob/golden-digest-verify`.
+       Each run uses a new Job name.
 
        You see: `result equal` at the end of
        `kubectl --context <context> --namespace ate-system logs job/<verify-job>`.
