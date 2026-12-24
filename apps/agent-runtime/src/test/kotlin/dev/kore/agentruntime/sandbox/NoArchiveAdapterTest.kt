@@ -128,7 +128,7 @@ class NoArchiveAdapterTest {
 
         service.sweepAfter(24)
 
-        assertEnded(service, "${deleted("no work in it before its idle end")} $endSession")
+        assertEnded(service, "${deleted("there was no work in it before its idle end")} $endSession")
     }
 
     @Test
@@ -323,7 +323,7 @@ class NoArchiveAdapterTest {
 
         assertEquals(
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
-                "not keep records through a restart; turn on the flag agent-runtime.substrate",
+                "not keep records through a restart; ask the owner of agent-runtime",
             refused.message,
         )
     }
@@ -337,8 +337,8 @@ class NoArchiveAdapterTest {
         val refused = assertThrows(SandboxActionUnavailable::class.java) { service().start(unmarked) }
 
         assertEquals(
-            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end. Start one with " +
-                "signIn true, or ask the owner of agent-runtime to set an archive adapter.",
+            "blocked: no archive adapter is set, so an agent sandbox with no mark could not end; ask the owner of " +
+                "agent-runtime to set an archive adapter.",
             refused.message,
         )
         assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))

@@ -220,8 +220,7 @@ class SignInEndRulesTest {
 
         assertEquals(
             "blocked: this service cannot start an agent sandbox that is marked for sign-in, because it does " +
-                "not keep records through a restart; turn on the flag agent-runtime.substrate, or start with " +
-                "signIn false",
+                "not keep records through a restart; ask the owner of agent-runtime, or start with signIn false",
             refused.message,
         )
         assertEquals(emptyList<SandboxRecord>(), inner.list("factory"))
@@ -586,7 +585,7 @@ class SignInEndRulesTest {
 
         service.stateAt(24)
 
-        val deleted = "The agent sandbox $id is deleted, because no work in it before its idle end. " +
+        val deleted = "The agent sandbox $id is deleted, because there was no work in it before its idle end. " +
             "End its session in the account settings."
         assertTrue(deleted in service.told(), service.told().toString())
     }
@@ -635,9 +634,27 @@ class SignInEndRulesTest {
         val service = service()
         service.stop(service.started())
 
-        assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
+        assertThrows(RuntimeException::class.java) { service.stateAt(1) }
 
         assertEquals(SandboxState.GONE, service.stateAt(2))
+    }
+
+    @Test
+    fun `what the sweep throws holds no message of a defect in a sign-out or in a step of the sweep`() {
+        val cluster = FaultingCluster()
+        val service = service(cluster)
+        val id = service.started()
+        signOutDefect = true
+        service.stop(id)
+        cluster.lostFails = true
+
+        val thrown = assertThrows(RuntimeException::class.java) { service.stateAt(1) }
+
+        val printed = thrown.stackTraceToString()
+        assertFalse("no answer" in printed, printed)
+        assertFalse("the list of actors is broken" in printed, printed)
+        assertEquals("java.lang.IllegalStateException", thrown.message)
+        assertEquals(listOf("java.lang.IllegalStateException"), thrown.suppressed.map { it.message })
     }
 
     @Test
@@ -718,9 +735,9 @@ class SignInEndRulesTest {
         cluster.fault = ActorFault.SUSPENDED
         cluster.lostFails = true
 
-        val defect = assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
+        val defect = assertThrows(RuntimeException::class.java) { service.stateAt(1) }
 
-        assertEquals("the list of actors is broken", defect.message)
+        assertEquals("java.lang.IllegalStateException", defect.message)
         assertEquals(emptyList<SandboxView>(), service.list("factory"))
     }
 
@@ -837,9 +854,9 @@ class SignInEndRulesTest {
         cluster.fault = ActorFault.SUSPENDED
         cluster.brokenSuborg = "broken"
 
-        val defect = assertThrows(IllegalStateException::class.java) { service.stateAt(1) }
+        val defect = assertThrows(RuntimeException::class.java) { service.stateAt(1) }
 
-        assertEquals("the list of broken is broken", defect.message)
+        assertEquals("java.lang.IllegalStateException", defect.message)
         assertEquals(emptyList<SandboxView>(), service.list("factory"))
     }
 
