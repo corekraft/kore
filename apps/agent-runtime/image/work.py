@@ -24,8 +24,20 @@ TOTAL_LIMIT = 5 * 1024 * 1024
 ANSWER_LIMIT = 8 * 1024 * 1024
 SUBMODULE = "160000"
 CUT_OFF = "The relay stopped before it saw Claude Code start. Read terminal main before another call."
-KEPT = ("number", "state", "base", "said", "started", "result", "waiting", "waits")
+KINDS = {
+    "number": (int,),
+    "state": (str,),
+    "base": (str,),
+    "said": (dict,),
+    "started": (list,),
+    "result": (dict, type(None)),
+    "waiting": (bool,),
+    "waits": (int,),
+}
+KEPT = tuple(KINDS)
 RECORD = "state.json"
+RECORD_LIMIT = 2 * ANSWER_LIMIT
+UNREADABLE = "The relay cannot read the record of the ticket: %s. Remove that cause, or move ~/ticket away to drop the ticket, then call again."
 
 
 class Busy(Exception):
@@ -37,6 +49,10 @@ class BadSource(Exception):
 
 
 class Replaced(Exception):
+    pass
+
+
+class Damaged(Exception):
     pass
 
 
@@ -61,11 +77,19 @@ class Work:
         return os.path.join(self.folder, name)
 
     def load(self):
-        self.restore()
-        if os.path.exists(self.path(RECORD)):
-            with open(self.path(RECORD), encoding="utf-8") as file:
-                kept = json.load(file)
-            self.__dict__.update(kept, started=set(kept["started"]))
+        try:
+            self.restore()
+            if os.path.lexists(self.folder):
+                self.__dict__.update(read_record(self.path(RECORD)))
+            self.damage = None
+        except Exception as broken:
+            self.damage = UNREADABLE % broken
+
+    def require_a_record(self):
+        if self.damage:
+            self.load()
+        if self.damage:
+            raise Damaged(self.damage)
 
     def save(self, folder=None):
         record = os.path.join(folder or self.folder, RECORD)
@@ -76,6 +100,7 @@ class Work:
 
     def start(self, number, ticket, archive):
         with self.lock:
+            self.require_a_record()
             self.see_a_start()
             if self.state == "working":
                 ended = os.path.lexists(self.path("done"))
@@ -122,6 +147,7 @@ class Work:
 
     def read(self, number):
         with self.lock:
+            self.require_a_record()
             if number != self.number:
                 if number in self.started:
                     raise Replaced("A later ticket replaced ticket %d, and the relay holds its result no more. Drop this request." % number)
@@ -185,6 +211,26 @@ class Work:
             raise BadSource("The source holds no file below its top folder. Send the archive as GitHub gives it.")
         git(source, "commit", "--quiet", "--message", "base")
         return git(source, "rev-parse", "HEAD").strip()
+
+
+def read_record(path):
+    if not os.path.isfile(path):
+        raise ValueError("%s is no plain file" % path)
+    size = os.path.getsize(path)
+    if size > RECORD_LIMIT:
+        raise ValueError("%s holds %d bytes, over the limit of %d" % (path, size, RECORD_LIMIT))
+    with open(path, encoding="utf-8") as file:
+        kept = json.load(file)
+    for name, kinds in KINDS.items():
+        if name not in kept:
+            raise ValueError("it has no value %r" % name)
+        if type(kept[name]) not in kinds:
+            raise ValueError("its value %r has the wrong type" % name)
+    if kept["state"] not in ("working", "notStarted"):
+        raise ValueError("its value 'state' is not known")
+    if any(type(number) is not int for number in kept["started"]):
+        raise ValueError("its value 'started' has the wrong type")
+    return {**{name: kept[name] for name in KEPT}, "started": set(kept["started"])}
 
 
 def unpack(archive, target):

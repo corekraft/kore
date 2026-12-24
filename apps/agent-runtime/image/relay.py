@@ -110,6 +110,8 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(409, str(refused))
         except work.BadSource as refused:
             return self.refuse(400, str(refused))
+        except work.Damaged as damaged:
+            return self.refuse(500, str(damaged))
         except (OSError, subprocess.TimeoutExpired) as failed:
             return self.refuse(500, "The relay cannot start the work: %s. %s, then call again." % (failed, advice(failed)))
         self.answer(200, said)
@@ -142,6 +144,8 @@ class Relay(BaseHTTPRequestHandler):
             found = self.work.read(number)
         except work.Replaced as gone:
             return self.refuse(404, str(gone))
+        except work.Damaged as damaged:
+            return self.refuse(500, str(damaged))
         except claude_input.HcFailed as failed:
             return self.refuse(500, "The relay cannot read the state of Claude Code: %s. Run hc server status in the sandbox, open terminal main, then call again." % failed)
         except (OSError, subprocess.TimeoutExpired) as failed:
