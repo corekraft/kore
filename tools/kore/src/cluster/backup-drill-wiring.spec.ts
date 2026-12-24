@@ -33,15 +33,37 @@ const ENV = {
   KORE_BACKUP_PATH_STYLE: "true",
 };
 
+function withBackupTarget(repository: Repository, bucket: string): Repository {
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      backup: {
+        target: {
+          endpoint: "https://s3.example.test",
+          bucket,
+          region: "auto",
+          pathStyle: true,
+          kind: "off-host",
+          credentials: { secret: "backup-write" },
+        },
+        retention: { daily: 14 },
+        schedule: "03:30",
+      },
+    },
+  } as Repository;
+}
+
 function options(
   overrides: Partial<Parameters<typeof weeklyDrillDepsOf>[0]> = {},
 ) {
   const { runner, run } = fakeRunner((_command, args) =>
     args.includes("jsonpath={.status.currentPrimary}") ? "canary-db-1\n" : "",
   );
-  const repository = fakeRepository({
-    features: { "database-backups": true },
-  }) as Repository;
+  const repository = withBackupTarget(
+    fakeRepository({ features: { "database-backups": true } }),
+    "kore-backups",
+  );
   const log = vi.fn();
   const readFile = vi.fn(async () => CREDENTIALS_FILE);
   return {
@@ -262,4 +284,43 @@ test("gives the drill the outside-prefix refusal, built on the canary storage ta
     "vps",
   );
   expect(deps?.refuseOutsidePrefix).toBe(refusal);
+});
+
+test("reads the drill canary from the bucket of the environment's own backup target, so the nonprod drill reads kore-backups-nonprod", async () => {
+  const { readFile, options: base } = options();
+  const nonprod = withBackupTarget(
+    fakeRepository({ features: { "database-backups": true } }),
+    "kore-backups-nonprod",
+  );
+
+  await weeklyDrillDepsOf({
+    ...base,
+    environment: "nonprod",
+    load: async () => nonprod,
+    readFile,
+  });
+
+  expect(outsidePrefixRefusal).toHaveBeenCalledWith(
+    expect.objectContaining({
+      target: expect.objectContaining({ bucket: "kore-backups-nonprod" }),
+    }),
+    "nonprod",
+  );
+});
+
+test("refuses a drill with database-backups on and no backup.target, naming the overlay fix and reading nothing", async () => {
+  const { readFile, options: base } = options();
+  await expect(
+    weeklyDrillDepsOf({
+      ...base,
+      readFile,
+      load: async () =>
+        fakeRepository({
+          features: { "database-backups": true },
+        }) as Repository,
+    }),
+  ).rejects.toThrow(
+    "no backup.target is declared for vps, so the weekly drill has no bucket to read; declare backup.target in the vps overlay, and nothing was read",
+  );
+  expect(readFile).not.toHaveBeenCalled();
 });
