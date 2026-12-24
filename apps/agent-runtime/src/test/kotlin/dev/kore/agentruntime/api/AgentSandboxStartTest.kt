@@ -2,16 +2,20 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
+import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
+import dev.kore.agentruntime.cluster.RecordingKubernetesApi
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.ServiceHistory
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -38,6 +42,7 @@ import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 
 private fun settings(suspendEnabled: Boolean) = AgentRuntimeSettings(
@@ -62,6 +67,7 @@ fun withApi(
     identity: WorkerIdentityPort? = null,
     cluster: SandboxCluster = FakeSandboxCluster(),
     clock: Clock = Clock.fixed(Instant.parse("2026-12-22T08:00:00Z"), ZoneOffset.UTC),
+    notices: ServiceHistory = ServiceHistory(),
     callers: CallerResolver = CallerResolver { caller },
     suspendEnabled: Boolean = false,
     check: Api.() -> Unit,
@@ -71,7 +77,9 @@ fun withApi(
         override fun next() = "sbx-${++issued}"
     }
     val configured = settings(suspendEnabled)
-    val service = SandboxService(cluster, configured, clock, ids, archive, admission = admission, identity = identity)
+    val service = SandboxService(
+        cluster, configured, clock, ids, archive, admission = admission, identity = identity, history = notices,
+    )
     WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(
@@ -84,7 +92,12 @@ fun withApi(
         .withBean(CallerResolver::class.java, Supplier { callers })
         .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
-        .run { context -> Api(MockMvcBuilders.webAppContextSetup(context).build(), service).check() }
+        .run { context ->
+            val mvc = MockMvcBuilders.webAppContextSetup(context)
+                .addFilters<DefaultMockMvcBuilder>(PersonRefusalAudit(callers))
+                .build()
+            Api(mvc, service).check()
+        }
 }
 
 val off = FlagSource { _, _ -> false }
@@ -156,6 +169,12 @@ class AgentSandboxStartTest {
         }
 
     @Test
+    fun `with the flag off and no archive adapter, a start still answers 404 STARTS_OFF`() =
+        withApi(flags = off, archive = NoArchiveAdapter) {
+            start().andExpect(status().isNotFound).andExpect(jsonPath("$.code").value("STARTS_OFF"))
+        }
+
+    @Test
     fun `with the flag off, a start answers 404 with the code STARTS_OFF and creates nothing`() = withApi(flags = off) {
         start().refuses(
             404,
@@ -179,6 +198,25 @@ class AgentSandboxStartTest {
 
             assertEquals(1, service.list("factory").size)
         }
+    }
+
+    @Test
+    fun `with Substrate off, a start for a caller that has the flag answers STARTS_OFF and creates no pod`() {
+        val kubernetes = RecordingKubernetesApi()
+        val pods = "/api/v1/namespaces/agent-sandboxes/pods?labelSelector=kore.dev%2Fsuborg%3Dfactory"
+        kubernetes.answers["GET $pods"] = mapOf("items" to emptyList<Any>())
+
+        withApi(cluster = KubernetesSandboxCluster(kubernetes, settings(false))) {
+            start().refuses(
+                404,
+                "STARTS_OFF",
+                "The flag agent-runtime.substrate was off when the service started, so no agent sandbox starts. " +
+                    "Ask the owner of agent-runtime to turn it on and restart the service. " +
+                    "You can still get, list and stop agent sandboxes.",
+            ).andExpect(jsonPath("\$.detail.flag").value("agent-runtime.substrate"))
+        }
+
+        assertEquals(emptyList<String>(), kubernetes.calls.filter { it.verb != "GET" }.map { it.verb })
     }
 
     @Test
