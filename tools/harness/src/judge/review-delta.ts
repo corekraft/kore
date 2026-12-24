@@ -22,7 +22,7 @@ function findingsAfter(text: string, line: RegExpExecArray): string[] {
 
 export function earlierReview(
   view: PrView,
-  reviewers?: readonly string[],
+  reviewers: readonly string[] | undefined,
 ): EarlierReview | undefined {
   const bodies = view.comments.map((c) => withoutSender(c.body)).reverse();
   const verdicts = view.comments

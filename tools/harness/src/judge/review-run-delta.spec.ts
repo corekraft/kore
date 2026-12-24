@@ -20,7 +20,10 @@ vi.mock("./review-post.js", () => ({
 vi.mock("./review-delta.js", () => ({
   earlierReview:
     vi.fn<
-      (view: PrView, reviewers?: readonly string[]) => EarlierReview | undefined
+      (
+        view: PrView,
+        reviewers: readonly string[] | undefined,
+      ) => EarlierReview | undefined
     >(),
 }));
 vi.mock("./review-verdict-read.js", () => ({
