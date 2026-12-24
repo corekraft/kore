@@ -119,3 +119,7 @@ pull request by its title, with a link.
 
 New text follows this rule now. Old text keeps its numbers until the
 [Canonical References Plan](infra/plans/22-canonical-references.md) changes it.
+
+## The commit hook's full unit run
+
+The commit hook runs the full `tools/kore` unit suite with four workers, as CI does: on main that run took 171 s with two workers and 85 s with four, and the budget is 120 s. A `KORE_TEST_WORKERS` value that is already set wins.
