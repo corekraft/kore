@@ -1314,7 +1314,7 @@ test("a created release re-runs this workflow at its tag, so the signing identit
   assert.match(job, /needs: release-please/);
   assert.match(
     job,
-    /if: needs\.release-please\.outputs\.release_created == 'true'/,
+    /if: \$\{\{ !cancelled\(\) && needs\.release-please\.outputs\.release_created == 'true' \}\}/,
   );
   assert.match(job, /gh workflow run release\.yaml --ref "refs\/tags\/\$TAG"/);
   assert.match(
@@ -2781,6 +2781,9 @@ test("each release job that all commits share a group for keeps the pending requ
 
 test("the dispatch job keeps its gate and its tag dispatch, so the guard adds nothing to it", () => {
   const job = jobText("dispatch");
-  assert.match(job, /^ {4}if: needs\.release-please\.outputs\.release_created == 'true'\n/m);
+  assert.match(
+    job,
+    /^ {4}if: \$\{\{ !cancelled\(\) && needs\.release-please\.outputs\.release_created == 'true' \}\}\n/m,
+  );
   assert.match(job, /^ {8}run: gh workflow run release\.yaml --ref "refs\/tags\/\$TAG"\n/m);
 });
