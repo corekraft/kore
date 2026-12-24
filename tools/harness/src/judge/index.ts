@@ -148,6 +148,7 @@ export {
   type AuthoredBody,
   type JudgeTrust,
 } from "./trusted-comments.js";
+export { parsePrComments } from "./pr-comments.js";
 export {
   recordSendBackEvent,
   sendBackLabel,

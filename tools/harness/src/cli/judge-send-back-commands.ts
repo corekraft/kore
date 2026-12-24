@@ -2,11 +2,14 @@ import {
   JudgeError,
   hasSentBack,
   approvedAfter,
+  ignoredSendBackLine,
   readPr,
   recordSendBackEvent,
   sendBackBody,
   sendBackLabel,
   sentBackAt,
+  trustOf,
+  type JudgeTrust,
   type PrView,
   type SentBack,
   type Trail,
@@ -104,11 +107,34 @@ async function reasonOf(
   return reason;
 }
 
-function postDue(view: PrView, reason: string, trail: Trail): boolean {
-  if (!hasSentBack(view, reason)) {
+function postDue(
+  view: PrView,
+  reason: string,
+  trail: Trail,
+  trust: JudgeTrust,
+): boolean {
+  if (!hasSentBack(view, reason, trust)) {
     return true;
   }
-  return approvedAfter(trail, view.headSha, sentBackAt(view, reason));
+  return approvedAfter(trail, view.headSha, sentBackAt(view, reason, trust));
+}
+
+async function postDueOf(
+  deps: CommandContext["deps"],
+  root: string,
+  pr: number,
+  due: {
+    readonly view: PrView;
+    readonly reason: string;
+    readonly trail: Trail;
+  },
+): Promise<boolean> {
+  const trust = await trustOf(deps.fs, root);
+  const left = ignoredSendBackLine(due.view.comments, trust, pr);
+  if (left !== undefined) {
+    deps.stderr(`${left}\n`);
+  }
+  return postDue(due.view, due.reason, due.trail, trust);
 }
 
 function sentBackText(pr: number, repo: string, app: boolean): string {
@@ -144,7 +170,7 @@ async function runSendBack(context: CommandContext): Promise<number> {
       pr,
       rerun: sendBackRerun(pr, named),
     });
-    if (postDue(view, reason, trail)) {
+    if (await postDueOf(deps, root, pr, { view, reason, trail })) {
       const signed = signedBody(
         deps.env,
         "judge send-back",

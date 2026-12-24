@@ -2,8 +2,18 @@ import type { AuthorTrust } from "../marker-author/index.js";
 import { withoutSender } from "../sender/index.js";
 import type { PrView } from "./checks.js";
 import { NAMED_HEAD, VERDICT_LINE } from "./review-verdict.js";
-import { sendBackReason } from "./send-back.js";
+import { ignoredSendBackLine, sendBackReason } from "./send-back.js";
 import { trustedPrComments } from "./trusted-comments.js";
+
+export type DeltaTrust = AuthorTrust | undefined;
+
+export function ignoredSendBackOf(
+  view: PrView,
+  trust: DeltaTrust,
+  pr: number,
+): string | undefined {
+  return ignoredSendBackLine(view.comments, trust, pr);
+}
 
 export interface EarlierReview {
   head: string;

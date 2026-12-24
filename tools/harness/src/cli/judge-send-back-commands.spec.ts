@@ -26,6 +26,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   readPr: vi.fn(),
   sentBackAt: vi.fn(() => undefined),
   sendBackBody: vi.fn(),
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
 }));
 vi.mock("./judge-verdict.js", () => ({
   trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
