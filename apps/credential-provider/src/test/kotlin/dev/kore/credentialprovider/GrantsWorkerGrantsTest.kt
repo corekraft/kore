@@ -109,7 +109,7 @@ class GrantsWorkerGrantsTest {
         assertEquals("acme", identity.suborg)
         assertEquals(setOf("payments"), identity.secretNames)
         assertEquals(Instant.parse("2026-12-22T11:00:00Z"), identity.endsAt)
-        assertFalse(identity.revoked)
+        assertEquals(IdentityState.ACTIVE, identity.state)
     }
 
     @Test
@@ -131,18 +131,18 @@ class GrantsWorkerGrantsTest {
     }
 
     @Test
-    fun `maps a revoked identity to revoked with no live secret names`() {
+    fun `maps a revoked identity to REVOKED with no live secret names`() {
         answer(200, activeBody("revoked"))
 
         val identity = grants().findBySandbox("alpha")!!
 
-        assertTrue(identity.revoked)
+        assertEquals(IdentityState.REVOKED, identity.state)
         assertEquals("worker-alpha", identity.workerIdentityId)
         assertEquals(emptySet<String>(), identity.secretNames)
     }
 
     @Test
-    fun `maps an expired identity to revoked with no live secret names`() {
+    fun `maps an expired identity to EXPIRED with no live secret names`() {
         answer(
             200,
             """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
@@ -151,18 +151,27 @@ class GrantsWorkerGrantsTest {
 
         val identity = grants().findBySandbox("alpha")!!
 
-        assertTrue(identity.revoked)
+        assertEquals(IdentityState.EXPIRED, identity.state)
         assertEquals(emptySet<String>(), identity.secretNames)
     }
 
     @Test
-    fun `maps a state it does not know to revoked with no live secret names`() {
+    fun `maps a state it does not know to UNKNOWN with no live secret names`() {
         answer(200, activeBody("suspended"))
 
         val identity = grants().findBySandbox("alpha")!!
 
-        assertTrue(identity.revoked)
+        assertEquals(IdentityState.UNKNOWN, identity.state)
         assertEquals(emptySet<String>(), identity.secretNames)
+    }
+
+    @Test
+    fun `maps a state word of free text to UNKNOWN, so no part of the word is kept`() {
+        answer(200, activeBody("Revoked; forged log line"))
+
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertEquals(IdentityState.UNKNOWN, identity.state)
     }
 
     @Test

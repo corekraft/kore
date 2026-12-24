@@ -260,7 +260,7 @@ class OpenBaoSecretStoreTest {
                 suborg = "acme",
                 secretNames = setOf("payments"),
                 endsAt = Instant.parse("2099-01-01T00:00:00Z"),
-                revoked = false,
+                state = IdentityState.ACTIVE,
             )
         }
         val provider = CredentialProvider(grants, store(), "ate-demo-sandbox", Clock.systemUTC(), lines::add)
@@ -333,7 +333,7 @@ class OpenBaoSecretStoreTest {
                 suborg = "acme",
                 secretNames = setOf("payments"),
                 endsAt = Instant.parse("2099-01-01T00:00:00Z"),
-                revoked = false,
+                state = IdentityState.ACTIVE,
             )
         }
         val lines = mutableListOf<String>()

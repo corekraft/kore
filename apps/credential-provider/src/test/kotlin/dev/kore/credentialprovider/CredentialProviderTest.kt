@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Clock
 
@@ -52,26 +53,67 @@ class CredentialProviderTest {
         assertInstanceOf(FetchResult.Refused::class.java, result)
     }
 
+    @ParameterizedTest
+    @EnumSource(value = IdentityState::class, names = ["REVOKED", "EXPIRED", "UNKNOWN"])
+    fun `refuses a worker identity in any state other than active, and reads no store`(state: IdentityState) {
+        val store = storeHolding(freshSecret())
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha", state = state)), store, mutableListOf())
+
+        assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("alpha")))
+        assertTrue(store.reads.isEmpty())
+    }
+
     @Test
-    fun `logs a revoked worker identity as not active, with the three reasons`() {
+    fun `logs a revoked worker identity with its state revoked, and no other state word`() {
         val grants = FakeGrants("alpha" to identity("alpha"))
         grants.revoke("alpha")
         val lines = mutableListOf<String>()
 
         providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
 
-        assertTrue(lines.single().contains("is not active (revoked, expired or unknown)"), lines.single())
+        val line = lines.single()
+        assertTrue(line.contains("its state is revoked"), line)
+        assertFalse(line.contains("expired"), line)
+        assertFalse(line.contains("unknown"), line)
     }
 
     @Test
-    fun `logs an expired worker identity as not active, with the three reasons`() {
+    fun `logs an identity that Grants reports as expired with its state expired, before its end time`() {
+        val grants = FakeGrants("alpha" to identity("alpha", state = IdentityState.EXPIRED))
+        val lines = mutableListOf<String>()
+
+        providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
+
+        val line = lines.single()
+        assertTrue(line.contains("its state is expired"), line)
+        assertFalse(line.contains("revoked"), line)
+    }
+
+    @Test
+    fun `logs an identity past its end time with its state expired and the end time`() {
         val grants = FakeGrants("alpha" to identity("alpha", endsAt = NOW.minusSeconds(1)))
         val lines = mutableListOf<String>()
 
         providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
 
-        assertTrue(lines.single().contains("is not active (revoked, expired or unknown)"), lines.single())
-        assertTrue(lines.single().contains("ended at ${NOW.minusSeconds(1)}"), lines.single())
+        val line = lines.single()
+        assertTrue(line.contains("its state is expired"), line)
+        assertTrue(line.contains("ends at ${NOW.minusSeconds(1)}"), line)
+        assertFalse(line.contains("revoked"), line)
+        assertFalse(line.contains("unknown"), line)
+    }
+
+    @Test
+    fun `logs an identity in a state the provider does not know with its state unknown`() {
+        val grants = FakeGrants("alpha" to identity("alpha", state = IdentityState.UNKNOWN))
+        val lines = mutableListOf<String>()
+
+        providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
+
+        val line = lines.single()
+        assertTrue(line.contains("its state is unknown"), line)
+        assertFalse(line.contains("revoked"), line)
+        assertFalse(line.contains("expired"), line)
     }
 
     @Test
@@ -310,7 +352,9 @@ class CredentialProviderTest {
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())
         val longUri = "ate-secret://kore/acme/" + "a".repeat(1024)
 
-        assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(longUri, actorOf("alpha")))
+        val refused = assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(longUri, actorOf("alpha")))
+
+        assertTrue(refused.reason.contains("more than 1024"), refused.reason)
         assertTrue(store.reads.isEmpty())
     }
 

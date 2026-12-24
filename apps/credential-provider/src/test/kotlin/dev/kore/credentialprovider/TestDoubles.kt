@@ -16,12 +16,13 @@ internal fun identity(
     suborg: String = "acme",
     secretNames: Set<String> = setOf("payments"),
     endsAt: Instant = NOW.plusSeconds(3600),
+    state: IdentityState = IdentityState.ACTIVE,
 ) = WorkerIdentity(
     workerIdentityId = "worker-$sandboxId",
     suborg = suborg,
     secretNames = secretNames,
     endsAt = endsAt,
-    revoked = false,
+    state = state,
 )
 
 internal fun freshSecret(): String = "value-${UUID.randomUUID()}"
@@ -39,7 +40,7 @@ internal class FakeGrants(vararg identities: Pair<String, WorkerIdentity>) : Wor
     }
 
     fun revoke(sandboxId: String) {
-        identities[sandboxId] = identities.getValue(sandboxId).copy(revoked = true)
+        identities[sandboxId] = identities.getValue(sandboxId).copy(state = IdentityState.REVOKED)
     }
 }
 
