@@ -16,7 +16,15 @@ const deps = {
   runner: { run: vi.fn() },
   env: {},
 };
-const context = { deps } as unknown as CommandContext;
+const context = {
+  deps,
+  options: { role: "writer" },
+} as unknown as CommandContext;
+const reviewerContext = {
+  deps,
+  options: { role: "principles-review" },
+} as unknown as CommandContext;
+const MERGE_BASE = "9f8e7d6c5b4a3210";
 
 const ADMITTED: Admitted = {
   requested: {
@@ -39,6 +47,13 @@ const ADMITTED: Admitted = {
     main: "/main",
   },
 };
+
+function reviewerStdout(command: string, args: string[]): string {
+  if (command !== "git") {
+    return "0\n";
+  }
+  return args[0] === "merge-base" ? `${MERGE_BASE}\n` : "";
+}
 
 function answerBundle(git: string, gh = "0\n") {
   deps.runner.run.mockImplementation((command: string) =>
@@ -92,11 +107,29 @@ describe("admitAndRecord checks the bundle before admission, so a stale bundle l
     vi.mocked(admit).mockResolvedValue(ADMITTED);
 
     expect(await admitAndRecord(context, shareOf)).toEqual({
-      error: expect.stringContaining("run `mise run harness-build`"),
+      error: expect.stringContaining("harness bundle build --worktree /repo"),
       code: FAILED,
     });
     expect(admit).not.toHaveBeenCalled();
     expect(recordFactoryTicket).not.toHaveBeenCalled();
+  });
+
+  it("checks a Reviewer's bundle against the merge base, so a head that changes the harness is admitted", async () => {
+    deps.runner.run.mockImplementation((command: string, args: string[]) =>
+      Promise.resolve({
+        code: 0,
+        stdout: reviewerStdout(command, args),
+        stderr: "",
+      }),
+    );
+    vi.mocked(admit).mockResolvedValue(ADMITTED);
+
+    expect(await admitAndRecord(reviewerContext, shareOf)).toBe(ADMITTED);
+    expect(deps.runner.run).toHaveBeenCalledWith(
+      "git",
+      ["diff", "--name-only", "abc1234", MERGE_BASE, "--", "tools/harness"],
+      { cwd: "/repo", env: {} },
+    );
   });
 
   it("admits a launch from a bundle that matches its sources, as before", async () => {

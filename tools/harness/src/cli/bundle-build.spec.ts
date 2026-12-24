@@ -276,12 +276,13 @@ describe("harness bundle build tells the truth about the guard and about session
     );
   });
 
-  it("says session spawn does not yet take this bundle for a head that changes tools/harness", () => {
+  it("says session spawn takes this bundle for a head that changes tools/harness, because its Reviewer check compares with the merge base", () => {
     const help = JSON.stringify(bundleBuildCommand.help);
 
     expect(help).toContain(
-      "session spawn does not yet take this bundle for a head that changes tools/harness",
+      "session spawn takes this bundle for a head that changes tools/harness, because its Reviewer check compares the bundle with the merge base",
     );
+    expect(help).not.toContain("does not yet take this bundle");
     expect(help).not.toContain(
       "so the Reviewer of its head reads the harness of main: always",
     );

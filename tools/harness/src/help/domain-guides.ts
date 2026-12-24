@@ -10,7 +10,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   bundle: {
     purpose:
       "The harness bundle of one worktree: builds skills/bin/harness.mjs for its head, so the Reviewer of that head reads the harness of main.",
-    flow: "The lead of the product runs bundle build --worktree <path> from its own terminal when session spawn refuses a stale bundle; a writer reports blocked to its lead instead. For a head that changes tools/harness, session spawn still refuses this bundle until its Reviewer check is on main.",
+    flow: "The lead of the product runs bundle build --worktree <path> from its own terminal when session spawn refuses a stale bundle; a writer reports blocked to its lead instead. For a head that changes tools/harness, the Reviewer's session spawn takes the bundle of the merge base; a head that changes .claude is held.",
   },
   plan: {
     purpose:
