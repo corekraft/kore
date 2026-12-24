@@ -302,7 +302,7 @@ class AgentSandboxPersonTest {
         ],
     )
     fun refusalIsAudited(case: String, output: CapturedOutput) {
-        val failing = Failing(cluster)
+        val failing = FailingCluster(cluster)
         withRealm(person = person, cluster = failing) {
             cluster.opens = true
             val id = sandbox(signIn = !case.startsWith("SANDBOX_NOT_MARKED"))
@@ -337,7 +337,7 @@ class AgentSandboxPersonTest {
 
     @Test
     fun `a call of the person that fails with no answer code writes an audit line`(output: CapturedOutput) {
-        val failing = Failing(cluster)
+        val failing = FailingCluster(cluster)
         withRealm(person = person, cluster = failing) {
             val id = sandbox()
             failing.onFind = IllegalStateException("made-up cluster failure")
@@ -432,7 +432,7 @@ class AgentSandboxPersonTest {
 private fun refusals(output: CapturedOutput) =
     output.all.lines().filter { "caller=person refused" in it }.map { it.substring(it.indexOf("caller=person")) }
 
-private class Failing(private val cluster: ActingCluster) : SandboxCluster by cluster, SandboxActions by cluster {
+private class FailingCluster(private val cluster: ActingCluster) : SandboxCluster by cluster, SandboxActions by cluster {
     var onFind: RuntimeException? = null
     var onAttach: RuntimeException? = null
     var expired = false
