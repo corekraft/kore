@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { domainGuides, registryProblems, rootGuide } from "../help/index.js";
 import { domains } from "./domains.js";
-import { publishHelp } from "./cockpit-help.js";
+import { factoryPublishHelp, publishHelp } from "./cockpit-help.js";
 
 describe("the whole command table passes the help registry the CLI checks, with the cockpit domain in it", () => {
   it("reports no problem for any command, help record or guide", () => {
@@ -19,5 +19,40 @@ describe("publishHelp tells the truth about the network and the credential", () 
   it("says the dry run makes no network call and reads no credential", () => {
     expect(publishHelp.flags["dry-run"]).toContain("makes no network call");
     expect(publishHelp.flags["dry-run"]).toContain("reads no credential");
+  });
+});
+
+describe("factoryPublishHelp says how main is judged", () => {
+  it.each([
+    "readMainRed",
+    "the rules of main",
+    "the push runs",
+    "check runs",
+    "prints its causes on stderr",
+    "never green",
+    "name no required check",
+    "failed, timed out, was cancelled, did not start or needs an action",
+    "is stale, is only skipped, is only neutral",
+    "the push runs of the head commit cannot be read",
+    "each with a next step",
+    "ended without success",
+    "may not have posted its checks",
+  ])("names %s", (words) => {
+    const { purpose, effects } = factoryPublishHelp;
+
+    expect(`${purpose} ${effects.detail}`).toContain(words);
+  });
+});
+
+describe("factoryPublishHelp says which failures end the command", () => {
+  const meaningOf = (code: number) =>
+    factoryPublishHelp.exits.find((exit) => exit.code === code)?.meaning;
+
+  it("exits 0 with an unknown state of main", () => {
+    expect(meaningOf(0)).toContain("also when the state of main is unknown");
+  });
+
+  it("names the reads that stop the command", () => {
+    expect(meaningOf(1)).toContain("the GitHub query, a gh run list call");
   });
 });
