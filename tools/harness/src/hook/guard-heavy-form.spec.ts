@@ -1,21 +1,26 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
+  launchAt,
   openExpansionRefusal,
   heavyRunTail,
   joinWords,
   wrapperRefusal,
 } from "../heavy/index.js";
+import { shellOutsideBodies } from "./guard-heredoc.js";
 import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import { splitOpenSegments } from "./guard-shell.js";
 import { heavyRunFindings } from "./guard-heavy-form.js";
 import type { GuardContext, Verdict } from "./guard-verdict.js";
 
-vi.mock("../heavy/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../heavy/index.js")>()),
+vi.mock("../heavy/index.js", () => ({
+  launchAt: vi.fn(),
   heavyRunTail: vi.fn(),
   wrapperRefusal: vi.fn(),
   openExpansionRefusal: vi.fn(),
   joinWords: vi.fn(),
+}));
+vi.mock("./guard-heredoc.js", () => ({
+  shellOutsideBodies: vi.fn(),
 }));
 vi.mock("./guard-role-heredoc.js", () => ({
   withoutDataHeredocs: vi.fn(),
@@ -41,9 +46,29 @@ function segmentsOf(command: string): string[][] {
   return command.split(" && ").map((segment) => segment.split(" "));
 }
 
+const SCRIPT = /(^|\/)harness(\.mjs|\.sh)?$/;
+const ASSIGNED = /^[A-Za-z_]\w*=/;
+
+function launchOf(segment: readonly string[]): number | undefined {
+  const at = segment.indexOf("heavy-run") - 2;
+  if (at < 0 || !SCRIPT.test(segment[at] ?? "")) {
+    return undefined;
+  }
+  if (segment[at + 1] !== "harness") {
+    return undefined;
+  }
+  return segment
+    .slice(0, at)
+    .every((word) => ASSIGNED.test(word) || word === "node")
+    ? at
+    : undefined;
+}
+
 function setUp(): Mock<Judge> {
   vi.clearAllMocks();
+  vi.mocked(shellOutsideBodies).mockImplementation((command) => command);
   vi.mocked(withoutDataHeredocs).mockImplementation((command) => command);
+  vi.mocked(launchAt).mockImplementation(launchOf);
   vi.mocked(splitOpenSegments).mockImplementation((command) =>
     segmentsOf(command).map((words) => ({
       words,
@@ -71,6 +96,7 @@ describe("heavyRunFindings: a heavy run's form and its help", () => {
 
     await heavyRunFindings("original", ctx, judge);
 
+    expect(shellOutsideBodies).toHaveBeenCalledWith("original");
     expect(withoutDataHeredocs).toHaveBeenCalledWith("original");
     expect(splitOpenSegments).toHaveBeenCalledWith("kept");
   });

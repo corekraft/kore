@@ -44,7 +44,7 @@ export function launchAt(segment: readonly string[]): number | undefined {
   const headAt = segment.findIndex(
     (word) => !ASSIGNMENT.test(word) && !SHELL_KEYWORDS.has(word),
   );
-  const head = segment[headAt] ?? "";
+  const head = basename(segment[headAt] ?? "");
   if (headAt < 0 || !(runsAProgram(head) || launchesHere(segment, headAt))) {
     return undefined;
   }

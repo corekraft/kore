@@ -20,6 +20,7 @@ const PREFIXES = [
   "xargs",
   "exec",
   "node skills/bin/harness.mjs",
+  "/usr/bin/env",
   "then",
   "!",
   "npx",

@@ -64,6 +64,21 @@ describe("heavyRunTail reads a launch through each way the harness is started", 
     },
   );
 
+  it("reads a launch behind a program named by its full path", () => {
+    expect(heavyRunTail(["/usr/bin/env", ...launch])).toEqual(["rm", "x"]);
+    expect(
+      heavyRunTail([
+        "/usr/bin/node",
+        "skills/bin/harness.mjs",
+        "harness",
+        "heavy-run",
+        "--",
+        "rm",
+        "x",
+      ]),
+    ).toEqual(["rm", "x"]);
+  });
+
   it.each(["npx", "bunx", "bun", "npm", "pnpm", "yarn"])(
     "reads a launch behind the package runner %s",
     (runner) => {
