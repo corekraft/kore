@@ -53,7 +53,7 @@ class WeightsController(
     private fun staleVersion(product: String, sent: Long, current: Long) = ErrorBody(
         code = "version-stale",
         message = "The version $sent of the weight of $product is not the current version $current. Lanes stored no weight.",
-        next = "Read GET /weights, then send the change again with a new Idempotency-Key and the version that GET /weights shows.",
+        next = "Read GET /weights, then send the change again with a new Idempotency-Key and the version that GET /weights shows. If GET /weights does not list the product, send version 0.",
     )
 
     private fun keyReused() = ErrorBody(

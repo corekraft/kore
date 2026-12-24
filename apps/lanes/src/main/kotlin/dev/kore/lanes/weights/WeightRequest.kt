@@ -77,7 +77,7 @@ fun parseSetWeight(body: String?): SetWeightRequest {
         refuse(
             "bad-request",
             "The version is missing or is not a whole number of zero or more. Send the field version as a JSON integer, the version that GET /weights shows for the product.",
-            "Read GET /weights, then send the request again with the version of the product in the field version.",
+            "Read GET /weights, then send the request again with the version of the product in the field version. If GET /weights does not list the product, send version 0.",
         )
     }
     return SetWeightRequest(weight = weight.asLong(), reason = reason.asString(), version = version.asLong())
