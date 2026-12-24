@@ -7,6 +7,7 @@ import {
   ProcessRunner,
   nodeFileSystem,
   type FileSystem,
+  type Runner,
 } from "../../src/runtime/index.js";
 import { removeTemps, repoRoot, temp } from "./retro-hook-support.js";
 
@@ -68,11 +69,12 @@ async function retroWithScanner(
   root: string,
   args: string[],
   fs: FileSystem = nodeFileSystem,
+  runner: Runner = new ProcessRunner(),
 ) {
   const h = testHarness({ env: { HOME: temp() } });
   h.deps.fs = fs;
   h.deps.root = () => Promise.resolve(root);
-  h.deps.runner = new ProcessRunner();
+  h.deps.runner = runner;
   h.deps.stdin = () => Promise.reject(new Error("stdin must not be read"));
   const code = await run(["hook", "retro-scan", ...args], h.deps);
   return { code, out: h.out(), err: h.err() };
@@ -173,5 +175,163 @@ describe("hook retro-scan: the window decides which transcripts are scanned", ()
     expect(JSON.parse(result.out).secrets).toEqual([
       { file: recent, line: 2, detector: expect.any(String) },
     ]);
+  });
+});
+
+const GUARD_RULE = "role-worktree";
+const SCAN_BREAKS = "scan-breaks-here";
+
+const secretLine = (): string =>
+  JSON.stringify({
+    type: "user",
+    timestamp: STAMP,
+    message: { content: `token=${PLANTED}` },
+  });
+
+const toolUse = (id: string): string =>
+  JSON.stringify({
+    type: "assistant",
+    timestamp: STAMP,
+    message: { content: [{ type: "tool_use", id, name: "Bash", input: {} }] },
+  });
+
+const toolError = (id: string, content: string): string =>
+  JSON.stringify({
+    type: "user",
+    timestamp: STAMP,
+    message: {
+      content: [
+        { type: "tool_result", tool_use_id: id, is_error: true, content },
+      ],
+    },
+  });
+
+const guardBlockLines = (id: string, marker: string): string[] => [
+  toolUse(id),
+  toolError(
+    id,
+    `PreToolUse:Bash hook error: [node guard.ts]: [guard:${GUARD_RULE}] synthetic block ${marker}.`,
+  ),
+];
+
+const failureLines = (id: string, marker: string): string[] => [
+  toolUse(id),
+  toolError(id, `Exit code 2\nfatal: synthetic failure ${marker}`),
+];
+
+function writeLines(dir: string, name: string, lines: string[]): void {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, name), `${lines.join("\n")}\n`);
+}
+
+function scannerFailingOn(marker: string): Runner {
+  const real = new ProcessRunner();
+  return {
+    run: (command, args, options) =>
+      options?.input?.includes(marker)
+        ? Promise.resolve({
+            code: 2,
+            stdout: "",
+            stderr: "stub scanner failure",
+          })
+        : real.run(command, args, options),
+  };
+}
+
+const failureCounts = (report: { failures: { count: number }[] }) =>
+  report.failures.map(({ count }) => count);
+
+describe("hook retro-scan with secret-output-check on: a transcript the secret scan flags", () => {
+  it("leaves its guard excerpt and its failure error out of the report, and keeps its counts", async () => {
+    const dir = join(temp(), "transcripts");
+    writeLines(dir, "charlie.jsonl", [
+      secretLine(),
+      ...guardBlockLines("g1", "charlie-only"),
+      ...failureLines("f1", "charlie-only"),
+    ]);
+    writeLines(dir, "alpha.jsonl", [
+      ...guardBlockLines("g2", "alpha-only"),
+      ...failureLines("f2", "alpha-only"),
+    ]);
+    const root = repoRoot();
+    writeLocalOverlay(root, { [SECRET_OUTPUT_FLAG]: true });
+    const off = repoRoot();
+    writeLocalOverlay(off, { [SECRET_OUTPUT_FLAG]: false });
+
+    const result = await retroWithScanner(root, ["--dir", dir, "--evidence"]);
+    const plain = await retroWithScanner(off, ["--dir", dir, "--evidence"]);
+
+    expect(result).toMatchObject({ code: 0 });
+    expect(result.out).not.toContain("charlie-only");
+    expect(result.out).not.toContain(PLANTED);
+    const report = JSON.parse(result.out);
+    const before = JSON.parse(plain.out);
+    expect(report.guards).toEqual(before.guards);
+    expect(report.sessions).toEqual(before.sessions);
+    expect(failureCounts(report)).toEqual(failureCounts(before));
+    expect(report.guardEvidence["role-worktree"]).toContainEqual(
+      expect.objectContaining({ session: "charlie", line: 3 }),
+    );
+    expect(report.guardEvidence["role-worktree"]).toContainEqual({
+      session: "alpha",
+      line: 2,
+      excerpt:
+        "PreToolUse:Bash hook error: [node guard.ts]: [guard:role-worktree] synthetic block alpha-only.",
+    });
+  });
+});
+
+describe("hook retro-scan with secret-output-check on: a transcript whose secret scan fails", () => {
+  it("leaves its guard excerpt and its failure error out of the report, names it in secretFaults, and keeps it counted", async () => {
+    const dir = join(temp(), "transcripts");
+    writeLines(dir, "delta.jsonl", [
+      JSON.stringify({
+        type: "user",
+        timestamp: STAMP,
+        message: { content: SCAN_BREAKS },
+      }),
+      ...guardBlockLines("g3", "delta-only"),
+      ...failureLines("f3", "delta-only"),
+    ]);
+    writeLines(dir, "alpha.jsonl", guardBlockLines("g2", "alpha-only"));
+    const root = repoRoot();
+    writeLocalOverlay(root, { [SECRET_OUTPUT_FLAG]: true });
+
+    const result = await retroWithScanner(
+      root,
+      ["--dir", dir, "--evidence"],
+      nodeFileSystem,
+      scannerFailingOn(SCAN_BREAKS),
+    );
+
+    expect(result).toMatchObject({ code: 0 });
+    expect(result.out).not.toContain("delta-only");
+    const report = JSON.parse(result.out);
+    expect(report.secretFaults).toEqual([
+      expect.stringContaining("The secret scan of session delta failed"),
+    ]);
+    expect(report.sessions.count).toBe(2);
+    expect(report.guards["role-worktree"].blocks).toBe(2);
+    expect(report.guardEvidence["role-worktree"]).toContainEqual(
+      expect.objectContaining({ session: "delta" }),
+    );
+  });
+});
+
+describe("hook retro-scan --evidence with secret-output-check off: excerpts are printed as before", () => {
+  it("prints a transcript's guard excerpt and failure error while the flag is off", async () => {
+    const dir = join(temp(), "transcripts");
+    writeLines(dir, "charlie.jsonl", [
+      secretLine(),
+      ...guardBlockLines("g1", "charlie-only"),
+      ...failureLines("f1", "charlie-only"),
+    ]);
+    const root = repoRoot();
+    writeLocalOverlay(root, { [SECRET_OUTPUT_FLAG]: false });
+
+    const result = await retroWithScanner(root, ["--dir", dir, "--evidence"]);
+
+    expect(result.out).toContain("charlie-only");
+    expect(JSON.parse(result.out)).not.toHaveProperty("secrets");
   });
 });

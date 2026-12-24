@@ -139,10 +139,25 @@ describe("retro-scan command: a failed secret scan", () => {
     vi.mocked(transcriptSecrets).mockResolvedValue({
       findings: [],
       faults: [fault],
+      withheld: new Set(["s"]),
       wrap: (sources) => [...sources],
     });
     const result = await run({ dir: "/t" });
     expect(JSON.parse(result.stdout ?? "").secretFaults).toEqual([fault]);
     expect(vi.mocked(scan)).toHaveBeenCalledWith([SOURCE], expect.anything());
+  });
+
+  it("hands the withheld sessions to the scan, so their excerpts and error text stay out", async () => {
+    vi.mocked(transcriptSecrets).mockResolvedValue({
+      findings: [],
+      faults: ["a fault"],
+      withheld: new Set(["s"]),
+      wrap: (sources) => [...sources],
+    });
+    await run({ dir: "/t" });
+    expect(vi.mocked(scan)).toHaveBeenCalledWith(
+      [SOURCE],
+      expect.objectContaining({ withheld: new Set(["s"]) }),
+    );
   });
 });

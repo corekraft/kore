@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { classifyAudit } from "../guardrail/index.js";
 import { BareTally } from "./retro-bare.js";
+import { correctionsOf, type Evidence } from "./retro-corrections.js";
 import { windowStart } from "./retro-marker.js";
 import { MainSessionTally } from "./retro-main-tally.js";
 import { RuleLocations } from "./retro-locations.js";
@@ -32,7 +32,11 @@ export interface ScanOptions {
   evidence?: boolean;
   roles?: Readonly<Record<string, string>>;
   launchPromptExclusion?: boolean;
+  withheld?: ReadonlySet<string> | undefined;
 }
+
+export const WITHHELD =
+  "Left out: the secret scan flagged this transcript or failed on it. See secrets and secretFaults.";
 
 interface AuditFigures {
   rule: string;
@@ -42,11 +46,6 @@ interface AuditFigures {
   unresolved: number;
   falsePositives?: number;
   sample?: string;
-}
-
-interface Evidence {
-  session: string;
-  line: number;
 }
 
 type RuleStats = Record<Outcome, number> & {
@@ -94,9 +93,14 @@ class Tally {
     audit: readonly string[],
     private readonly knownSkills: readonly string[],
     roles: Readonly<Record<string, string>>,
+    private readonly withheld: ReadonlySet<string>,
   ) {
     this.ruleStats = new Map(audit.map((rule) => [rule, emptyStats()]));
     this.bare = new BareTally(roles);
+  }
+
+  private shown(id: string, text: string): string {
+    return this.withheld.has(id) ? WITHHELD : text;
   }
 
   addFigures(figures: readonly AuditFigures[]): void {
@@ -122,11 +126,15 @@ class Tally {
     this.main.add(found);
     this.addGuards(found);
     for (const { rule, line, excerpt } of found.guardBlocks) {
-      this.guardEvidence.add(rule, { session: id, line, excerpt });
+      this.guardEvidence.add(rule, {
+        session: id,
+        line,
+        excerpt: this.shown(id, excerpt),
+      });
     }
     this.addWarnings(id, found);
     for (const { tool, error } of found.failures) {
-      const key = `${tool}\u0000${error}`;
+      const key = `${tool}\u0000${this.shown(id, error)}`;
       this.failureCounts.set(key, (this.failureCounts.get(key) ?? 0) + 1);
     }
     this.addSkills(id, found);
@@ -182,8 +190,8 @@ class Tally {
           this.overriddenEvidence.add(warning.rule, {
             session: id,
             line: warning.line,
-            excerpt: warning.excerpt,
-            glob: warning.glob,
+            excerpt: this.shown(id, warning.excerpt),
+            glob: this.shown(id, warning.glob),
           });
         }
         touched.add(stats);
@@ -202,32 +210,6 @@ class Tally {
       })
       .sort((a, b) => b.count - a.count)
       .slice(0, 10);
-  }
-
-  corrections(): { id: string; sessions: number; evidence: Evidence[] }[] {
-    const byEvidence = new Map<
-      string,
-      { phrases: string[]; evidence: Evidence[] }
-    >();
-    for (const [phrase, evidence] of this.phraseSessions) {
-      if (evidence.length < 2) {
-        continue;
-      }
-      const key = JSON.stringify(evidence);
-      const group = byEvidence.get(key) ?? { phrases: [], evidence };
-      group.phrases.push(phrase);
-      byEvidence.set(key, group);
-    }
-    return [...byEvidence.values()]
-      .map(({ phrases, evidence }) => ({
-        id: createHash("sha1")
-          .update(phrases.sort().join("\n"))
-          .digest("hex")
-          .slice(0, 8),
-        sessions: evidence.length,
-        evidence,
-      }))
-      .sort((a, b) => b.sessions - a.sessions);
   }
 
   rules() {
@@ -272,6 +254,7 @@ export async function scan(
     evidence = false,
     roles = {},
     launchPromptExclusion = false,
+    withheld = new Set<string>(),
   }: ScanOptions = {},
 ) {
   const included = sources
@@ -279,7 +262,7 @@ export async function scan(
       ({ last }) => last !== null && Date.parse(last) >= windowStart(since),
     )
     .sort((a, b) => (a.first ?? "").localeCompare(b.first ?? ""));
-  const tally = new Tally(audit, knownSkills, roles);
+  const tally = new Tally(audit, knownSkills, roles, withheld);
   tally.addFigures(ledgerAudits);
   const { counted, skippedLines } = await readSessions(
     included,
@@ -308,7 +291,7 @@ export async function scan(
     subagents: tally.sortedSubagents(),
     bareCommands: tally.bare.report(),
     mainSession: tally.main.report(),
-    corrections: tally.corrections(),
+    corrections: correctionsOf(tally.phraseSessions, withheld),
     rules: tally.rules(),
   };
 }

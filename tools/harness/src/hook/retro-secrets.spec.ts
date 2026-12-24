@@ -253,3 +253,53 @@ describe("transcriptSecrets: a transcript too large to read, and an unknown fail
     expect(secrets?.faults).toEqual([]);
   });
 });
+
+describe("transcriptSecrets: the transcripts whose text is withheld", () => {
+  it("withholds a transcript with a finding, and no clean one", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const sources = secrets?.wrap([sourceOf("alpha"), sourceOf("bravo")]) ?? [];
+
+    for (const source of sources) {
+      await source.read();
+    }
+
+    expect([...(secrets?.withheld ?? [])]).toEqual(["alpha"]);
+  });
+
+  it("withholds a transcript whose secret scan failed", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    secretLines.mockRejectedValueOnce(
+      new SecretScanError("trufflehog is not installed"),
+    );
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
+
+    await alpha?.read();
+
+    expect([...(secrets?.withheld ?? [])]).toEqual(["alpha"]);
+  });
+
+  it("withholds a session whose transcript file is missing", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const [charlie] = secrets?.wrap([sourceOf("charlie")]) ?? [];
+
+    await charlie?.read();
+
+    expect([...(secrets?.withheld ?? [])]).toEqual(["charlie"]);
+  });
+
+  it("withholds a transcript that cannot be read", async () => {
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    fs.readFile.mockRejectedValueOnce(
+      Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }),
+    );
+    const secrets = await transcriptSecrets(fs, runner, ROOT, paths);
+    const [alpha] = secrets?.wrap([sourceOf("alpha")]) ?? [];
+
+    await alpha?.read();
+
+    expect([...(secrets?.withheld ?? [])]).toEqual(["alpha"]);
+  });
+});

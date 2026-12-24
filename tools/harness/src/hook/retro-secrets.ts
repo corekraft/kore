@@ -13,6 +13,7 @@ export interface TranscriptSecrets {
   wrap(sources: readonly SessionSource[]): SessionSource[];
   readonly findings: SecretFinding[];
   readonly faults: string[];
+  readonly withheld: ReadonlySet<string>;
 }
 
 class TranscriptFault extends Error {}
@@ -65,6 +66,23 @@ function readFailure(
   return new Fault(fault(path, error));
 }
 
+async function scanText(
+  path: string,
+  text: string,
+  runner: Runner,
+  root: string,
+): Promise<SecretFinding[]> {
+  const { secretLines, SecretScanError } = await import("../evidence/index.js");
+  try {
+    return await secretLines(path, text, runner, root);
+  } catch (error) {
+    if (error instanceof SecretScanError) {
+      throw new TranscriptFault(error.message);
+    }
+    throw error;
+  }
+}
+
 export async function transcriptSecrets(
   fs: FileSystem,
   runner: Runner,
@@ -76,6 +94,7 @@ export async function transcriptSecrets(
   }
   const findings: SecretFinding[] = [];
   const faults: string[] = [];
+  const withheld = new Set<string>();
   const scanOf = async (id: string): Promise<void> => {
     const path = paths.get(id);
     if (path === undefined) {
@@ -86,20 +105,16 @@ export async function transcriptSecrets(
     const text = await fs.readFile(path).catch((error: unknown) => {
       throw readFailure(path, error) ?? error;
     });
-    const { secretLines, SecretScanError } =
-      await import("../evidence/index.js");
-    try {
-      findings.push(...(await secretLines(path, text, runner, root)));
-    } catch (error) {
-      if (error instanceof SecretScanError) {
-        throw new TranscriptFault(error.message);
-      }
-      throw error;
+    const lines = await scanText(path, text, runner, root);
+    if (lines.length > 0) {
+      withheld.add(id);
     }
+    findings.push(...lines);
   };
   return {
     findings,
     faults,
+    withheld,
     wrap: (sources) =>
       sources.map((source) => ({
         ...source,
@@ -108,6 +123,7 @@ export async function transcriptSecrets(
             await scanOf(source.id);
           } catch (error) {
             if (error instanceof UnavailableFault) {
+              withheld.add(source.id);
               faults.push(
                 `The findings and the figures of session ${source.id} are missing, and the session is left out of the counts, because its transcript could not be read. ${error.message}`,
               );
@@ -121,6 +137,7 @@ export async function transcriptSecrets(
             if (!(error instanceof TranscriptFault)) {
               throw error;
             }
+            withheld.add(source.id);
             faults.push(
               `The secret scan of session ${source.id} failed, so its findings are missing and the session is still counted. ${error.message}`,
             );
