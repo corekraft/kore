@@ -1,92 +1,100 @@
-import { describe, expect, it, vi } from "vitest";
-import { markerAuthorsOn } from "../marker-author/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  markerAuthorsOn,
+  ownerTrustOf,
+  trustedAuthor,
+} from "../marker-author/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import { JudgeError } from "./errors.js";
 import { trustedPrComments, trustOf } from "./trusted-comments.js";
 
-vi.mock("../marker-author/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../marker-author/index.js")>()),
-  markerAuthorsOn: vi.fn(),
-}));
+vi.mock("../marker-author/index.js");
 
 const TRUST = { owner: "junners" };
-const from = (author: string, type: string | undefined) => ({
+const FS = {} as FileSystem;
+const from = (author: string | undefined, type: string | undefined) => ({
   body: "text",
   author,
   type,
   createdAt: "2026-12-01T10:00:00Z",
 });
 
+beforeEach(() => {
+  vi.mocked(trustedAuthor).mockReturnValue(false);
+});
+
 describe("trustedPrComments keeps every comment while marker-known-authors is off", () => {
-  it("returns the comments as they are when there is no trust", () => {
+  it("returns the comments as they are when there is no trust, and asks no author", () => {
     const comments = [from("someone", undefined), from("junners", "User")];
     expect(trustedPrComments(comments, undefined)).toBe(comments);
+    expect(trustedAuthor).not.toHaveBeenCalled();
   });
 });
 
-describe("trustedPrComments keeps a comment only from a known account", () => {
-  it("keeps the owner as a user and a kore app as a bot", () => {
+describe("trustedPrComments keeps a comment only where trustedAuthor allows it", () => {
+  it("asks trustedAuthor for each comment's login and type under the owner, and keeps what it allows", () => {
+    vi.mocked(trustedAuthor).mockImplementation(
+      (author) => author?.login === "junners",
+    );
     const kept = trustedPrComments(
       [from("junners", "User"), from("kore-judge[bot]", "Bot")],
       TRUST,
     );
-    expect(kept.map((c) => c.author)).toEqual(["junners", "kore-judge[bot]"]);
-  });
-
-  it("drops a user named as an app, an unlisted bot and an app login without its suffix", () => {
-    const kept = trustedPrComments(
-      [
-        from("kore-judge[bot]", "User"),
-        from("github-actions[bot]", "Bot"),
-        from("kore-judge", "Bot"),
-      ],
-      TRUST,
+    expect(kept.map((c) => c.author)).toEqual(["junners"]);
+    expect(trustedAuthor).toHaveBeenCalledWith(
+      { login: "kore-judge[bot]", type: "Bot" },
+      "junners",
     );
-    expect(kept).toEqual([]);
+  });
+});
+
+describe("trustedPrComments refuses a comment list whose comments carry no author field", () => {
+  it("refuses, and names the missing author field, when no comment has one", () => {
+    expect(() =>
+      trustedPrComments([from(undefined, undefined)], TRUST),
+    ).toThrow(JudgeError);
+    expect(() =>
+      trustedPrComments([from(undefined, undefined)], TRUST),
+    ).toThrow(/no author field/);
   });
 });
 
 describe("trustedPrComments refuses a comment list that carries no author type", () => {
-  it("refuses, and names the missing type field", () => {
-    expect(() =>
-      trustedPrComments([from("junners", undefined)], TRUST),
-    ).toThrow(JudgeError);
+  it("refuses, and names the missing type field, when no comment with an account has one", () => {
     expect(() =>
       trustedPrComments([from("junners", undefined)], TRUST),
     ).toThrow(/no type field/);
   });
 });
 
-describe("trustedPrComments reads a comment with no account as untrusted", () => {
-  it("leaves out a list where every comment has no account, without refusing it", () => {
-    expect(
-      trustedPrComments([from("", undefined), from("", undefined)], TRUST),
-    ).toEqual([]);
+describe("trustedPrComments reads the empty name as an account no list entry matches", () => {
+  it("asks trustedAuthor about the empty name and keeps nothing it refuses, without refusing the list", () => {
+    expect(trustedPrComments([from("", undefined)], TRUST)).toEqual([]);
+    expect(trustedAuthor).toHaveBeenCalledWith(
+      { login: "", type: "" },
+      "junners",
+    );
   });
 });
 
 describe("trustOf reads the owner trust only while the flag is on", () => {
-  const fsWith = (text = "") =>
-    ({
-      exists: async () => text !== "",
-      readFile: async () => text,
-    }) as unknown as FileSystem;
-
-  it("trusts nothing while the flag is off", async () => {
+  it("trusts nothing while the flag is off, and reads the trust with the flag off", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(false);
-    await expect(trustOf(fsWith(), "/repo")).resolves.toBeUndefined();
+    vi.mocked(ownerTrustOf).mockResolvedValue({ value: undefined });
+    await expect(trustOf(FS, "/repo")).resolves.toBeUndefined();
+    expect(ownerTrustOf).toHaveBeenCalledWith(FS, "/repo", false);
   });
 
-  it("trusts the configured owner while the flag is on", async () => {
+  it("returns the owner the trust read gives while the flag is on", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(true);
-    await expect(
-      trustOf(fsWith('{"ownerLogin":"junners"}'), "/repo"),
-    ).resolves.toEqual({ owner: "junners" });
+    vi.mocked(ownerTrustOf).mockResolvedValue({ value: { owner: "junners" } });
+    await expect(trustOf(FS, "/repo")).resolves.toEqual({ owner: "junners" });
   });
 
-  it("refuses, and names ownerLogin, while the flag is on and no owner is set", async () => {
+  it("throws the read's error as a JudgeError, so the command refuses", async () => {
     vi.mocked(markerAuthorsOn).mockResolvedValue(true);
-    await expect(trustOf(fsWith("{}"), "/repo")).rejects.toThrow(JudgeError);
-    await expect(trustOf(fsWith("{}"), "/repo")).rejects.toThrow(/ownerLogin/);
+    vi.mocked(ownerTrustOf).mockResolvedValue({ error: "no owner set" });
+    await expect(trustOf(FS, "/repo")).rejects.toThrow(JudgeError);
+    await expect(trustOf(FS, "/repo")).rejects.toThrow(/no owner set/);
   });
 });

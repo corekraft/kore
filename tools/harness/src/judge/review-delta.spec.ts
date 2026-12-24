@@ -3,6 +3,7 @@ import { withoutSender } from "../sender/index.js";
 import type { PrView } from "./checks.js";
 import { earlierReview } from "./review-delta.js";
 import { sendBackReason } from "./send-back.js";
+import { trustedPrComments } from "./trusted-comments.js";
 
 vi.mock("../sender/index.js", () => ({
   withoutSender: vi.fn<(body: string) => string>(),
@@ -10,6 +11,7 @@ vi.mock("../sender/index.js", () => ({
 vi.mock("./send-back.js", () => ({
   sendBackReason: vi.fn<(body: string) => string | undefined>(),
 }));
+vi.mock("./trusted-comments.js");
 
 const HEAD = "cccccccc33333333cccccccc33333333cccccccc";
 const comment = (body: string) => ({
@@ -34,6 +36,7 @@ const verdict = (head: string, ...findings: string[]) =>
 beforeEach(() => {
   vi.mocked(withoutSender).mockImplementation((body) => body);
   vi.mocked(sendBackReason).mockReturnValue(undefined);
+  vi.mocked(trustedPrComments).mockImplementation((comments) => comments);
 });
 
 describe("earlierReview finds the last verdict on another head", () => {
@@ -105,36 +108,28 @@ describe("earlierReview carries the judge's newest send-back reason", () => {
   });
 });
 
-describe("earlierReview reads a verdict and a send-back only from a trusted account", () => {
+describe("earlierReview reads only the comments the trusted filter keeps", () => {
   const TRUST = { owner: "junners" };
-  const typed = (body: string, author: string): PrView["comments"][number] => ({
-    ...comment(body),
-    author,
-    type: "User",
-  });
-  const withView = (comments: PrView["comments"]): PrView => ({
-    ...view(),
-    comments,
+
+  it("gives the trust to the filter, and finds no verdict in the comments it leaves out", () => {
+    const withVerdict = view(verdict("aaaaaaaa", "a.ts:1 | r | w | f"));
+    vi.mocked(trustedPrComments).mockReturnValue([]);
+    expect(earlierReview(withVerdict, TRUST)).toBeUndefined();
+    expect(trustedPrComments).toHaveBeenCalledWith(withVerdict.comments, TRUST);
   });
 
-  it("ignores a verdict from an account outside the trusted set", () => {
-    const outside = withView([
-      typed(verdict("aaaaaaaa", "a.ts:1 | r | w | f"), "someone"),
-    ]);
-    expect(earlierReview(outside, TRUST)).toBeUndefined();
-  });
-
-  it("ignores a send-back from an account outside the trusted set", () => {
+  it("reads the send-back reason from the comments the filter keeps, not from the ones it leaves out", () => {
     vi.mocked(sendBackReason).mockImplementation((body) =>
       body.startsWith("SB ") ? body.slice(3) : undefined,
     );
-    const mixed = withView([
-      typed(verdict("aaaaaaaa"), "junners"),
-      typed("SB stop", "someone"),
+    vi.mocked(trustedPrComments).mockReturnValue([
+      comment(verdict("aaaaaaaa")),
+      comment("SB stop"),
     ]);
-    expect(earlierReview(mixed, TRUST)).toMatchObject({
+    const all = view(verdict("aaaaaaaa"), "SB stop", "SB other");
+    expect(earlierReview(all, TRUST)).toMatchObject({
       head: "aaaaaaaa",
-      sendBack: undefined,
+      sendBack: "stop",
     });
   });
 });

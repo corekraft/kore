@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrView } from "./checks.js";
 
 vi.mock("../sender/index.js", () => ({
@@ -6,6 +6,7 @@ vi.mock("../sender/index.js", () => ({
     body.replace(/^sender: [^\n]*\n/u, ""),
   ),
 }));
+vi.mock("./trusted-comments.js");
 import {
   hasSentBack,
   ignoredSendBackLine,
@@ -14,6 +15,11 @@ import {
   sentBackAt,
   sendBackReason,
 } from "./send-back.js";
+import { trustedPrComments } from "./trusted-comments.js";
+
+beforeEach(() => {
+  vi.mocked(trustedPrComments).mockImplementation((comments) => comments);
+});
 
 const TRUST = { owner: "junners" };
 const fromUser = (body: string, author: string) => ({
@@ -131,19 +137,22 @@ describe("sentBackAt", () => {
   });
 });
 
-describe("hasSentBack and sentBackAt take a send-back only from a trusted account", () => {
+describe("hasSentBack and sentBackAt take a send-back only from the comments the trusted filter keeps", () => {
   const body = sendBackBody("the diff is empty", HEAD);
 
-  it("does not count a send-back with the same text from an account outside the set", () => {
+  it("gives the trust to the filter, and does not count a send-back the filter leaves out", () => {
     const outside = view([fromUser(body, "someone")]);
+    vi.mocked(trustedPrComments).mockReturnValue([]);
     expect(hasSentBack(outside, "the diff is empty", TRUST)).toBe(false);
     expect(sentBackAt(outside, "the diff is empty", TRUST)).toBeUndefined();
+    expect(trustedPrComments).toHaveBeenCalledWith(outside.comments, TRUST);
   });
 
-  it("counts the same send-back from the owner", () => {
-    const owned = view([fromUser(body, "junners")]);
-    expect(hasSentBack(owned, "the diff is empty", TRUST)).toBe(true);
-    expect(sentBackAt(owned, "the diff is empty", TRUST)).toBe(
+  it("counts the send-back the filter keeps, at the time it was posted", () => {
+    const owned = fromUser(body, "junners");
+    vi.mocked(trustedPrComments).mockReturnValue([owned]);
+    expect(hasSentBack(view([owned]), "the diff is empty", TRUST)).toBe(true);
+    expect(sentBackAt(view([owned]), "the diff is empty", TRUST)).toBe(
       "2026-11-14T10:00:00Z",
     );
   });
@@ -153,11 +162,10 @@ describe("ignoredSendBackLine names a send-back that the filter left out, by cou
   const body = sendBackBody("the diff is empty", HEAD);
 
   it("prints one line with the count and the pull request, and no text or author", () => {
-    const line = ignoredSendBackLine(
-      [fromUser(body, "someone"), fromUser("principles-review: none", "x")],
-      TRUST,
-      42,
-    );
+    const kept = fromUser("principles-review: none", "x");
+    const comments = [fromUser(body, "someone"), kept];
+    vi.mocked(trustedPrComments).mockReturnValue([kept]);
+    const line = ignoredSendBackLine(comments, TRUST, 42);
     expect(line).toBe(
       "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).",
     );
@@ -165,17 +173,15 @@ describe("ignoredSendBackLine names a send-back that the filter left out, by cou
     expect(line).not.toContain("diff is empty");
   });
 
-  it("counts a send-back with no account, and still reads a list that is sound", () => {
-    const accountless = { ...comment(body), author: "", type: undefined };
-    expect(
-      ignoredSendBackLine(
-        [accountless, fromUser("hello", "junners")],
-        TRUST,
-        42,
-      ),
-    ).toBe(
+  it("gives the filter the whole list, so one comment with no account cannot fail a list that is sound", () => {
+    const accountless = { ...comment(body), author: undefined };
+    const kept = fromUser("hello", "junners");
+    const comments = [accountless, kept];
+    vi.mocked(trustedPrComments).mockReturnValue([kept]);
+    expect(ignoredSendBackLine(comments, TRUST, 42)).toBe(
       "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).",
     );
+    expect(trustedPrComments).toHaveBeenCalledWith(comments, TRUST);
   });
 
   it("prints nothing while the filter is off", () => {

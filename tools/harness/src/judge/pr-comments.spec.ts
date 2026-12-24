@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parsePrComments } from "./pr-comments.js";
+import { trustedPrComments } from "./trusted-comments.js";
+
+const TRUST = { owner: "junners" };
 
 const APP_COMMENT = {
   body: "sender: principles-review pr5733-review (review post)\nprinciples-review: No violations.",
@@ -39,10 +42,28 @@ describe("parsePrComments reads a REST comment's account", () => {
     ]);
   });
 
-  it("reads a comment with no user as an empty author with no type", () => {
-    expect(
-      parsePrComments(JSON.stringify([[{ body: "x", created_at: "t" }]])),
-    ).toEqual([{ body: "x", author: "", createdAt: "t" }]);
+  it("reads a comment with no user key as having no author, so a list of them is refused", () => {
+    const parsed = parsePrComments(
+      JSON.stringify([[{ body: "x", created_at: "t" }]]),
+    );
+    expect(parsed).toEqual([{ body: "x", createdAt: "t" }]);
+    expect(parsed?.[0]?.author).toBeUndefined();
+    expect(() => trustedPrComments(parsed ?? [], TRUST)).toThrow(
+      /no author field/,
+    );
+  });
+
+  it("reads a comment of a deleted account, whose user is null, as the empty name, which no known account matches", () => {
+    const DELETED_ACCOUNT_COMMENT = {
+      body: "looks good",
+      created_at: "2026-11-14T13:00:00Z",
+      user: null,
+      performed_via_github_app: null,
+    };
+    const parsed = parsePrComments(JSON.stringify([[DELETED_ACCOUNT_COMMENT]]));
+    expect(parsed?.[0]?.author).toBe("");
+    expect(() => trustedPrComments(parsed ?? [], TRUST)).not.toThrow();
+    expect(trustedPrComments(parsed ?? [], TRUST)).toEqual([]);
   });
 });
 
