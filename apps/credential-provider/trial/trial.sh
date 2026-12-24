@@ -20,7 +20,7 @@ RECORDING_HOST=recording-api.kore-credential-provider.svc
 RECORDING_URL=""
 SUBORG=acme
 GRANT=payments
-KUBECTL="${KORE_TRIAL_KUBECTL:-kubectl}"
+KUBECTL=kubectl
 WORK=""
 PORT_FORWARD_PID=""
 SNAPSHOT_PORT=39900
@@ -38,7 +38,7 @@ PROVIDER_IMAGE=""
 LAUNCHER_IMAGE=""
 RECORDER_IMAGE=""
 ACTOR_IMAGE=""
-KUBECTL_ATE=""
+KUBECTL_ATE=kubectl-ate
 
 die() {
   printf '%s\n' "$1" >&2
@@ -46,9 +46,7 @@ die() {
 }
 
 cleanup() {
-  if [[ -n "$KUBECTL_ATE" ]]; then
-    delete_trial_actors || true
-  fi
+  delete_trial_actors || true
   local pid
   for pid in ${FORWARD_PIDS[@]+"${FORWARD_PIDS[@]}"} "$PORT_FORWARD_PID"; do
     if [[ -n "$pid" ]]; then
@@ -61,7 +59,7 @@ cleanup() {
 }
 
 new_work() {
-  WORK="$(mktemp -d "${KORE_TRIAL_TMP:-${TMPDIR:-/tmp}}/kore-trial.XXXXXX")"
+  WORK="$(mktemp -d)"
   chmod 700 "$WORK"
   trap cleanup EXIT
 }
@@ -72,17 +70,22 @@ require_kubeconfig() {
 }
 
 require_ate() {
-  [[ -n "${KORE_TRIAL_KUBECTL_ATE:-}" && -x "$KORE_TRIAL_KUBECTL_ATE" ]] || die "KORE_TRIAL_KUBECTL_ATE is not set to an executable kubectl-ate. Set it to the trial kubectl-ate binary and run prove again."
-  KUBECTL_ATE="$KORE_TRIAL_KUBECTL_ATE"
-  PATH="$(dirname "$(command -v "$KUBECTL")"):$PATH"
-  export PATH
+  command -v "$KUBECTL_ATE" >/dev/null 2>&1 || die "kubectl-ate is not on PATH. Put the trial kubectl-ate binary on PATH, then run prove again."
+}
+
+require_trial_context() {
+  local current
+  current="$("$KUBECTL" --kubeconfig "$KORE_TRIAL_KUBECONFIG" config current-context 2>/dev/null || true)"
+  [[ "$current" == "$CONTEXT" ]] || die "The current context of KORE_TRIAL_KUBECONFIG is \"$current\", and this script changes only the context $CONTEXT. Set the current context of the kubeconfig to $CONTEXT, then run the command again."
 }
 
 kc() {
+  require_trial_context
   "$KUBECTL" --kubeconfig "$KORE_TRIAL_KUBECONFIG" --context "$CONTEXT" "$@"
 }
 
 ate() {
+  require_trial_context
   "$KUBECTL_ATE" --kubeconfig "$KORE_TRIAL_KUBECONFIG" --context "$CONTEXT" "$@" 2> >(grep -v "no --token-file given" >&2)
 }
 
@@ -206,6 +209,7 @@ configure_openbao() {
 }
 
 verify_server_name() {
+  require_trial_context
   local tries=0 pod
   until [[ "$(kc -n "$NS" get pods -l app=credential-provider --no-headers 2>/dev/null | grep -c .)" -eq 1 ]]; do
     tries=$((tries + 1))
@@ -251,6 +255,7 @@ wait_openbao_listening() {
 
 install() {
   require_kubeconfig
+  require_trial_context
   require_registry
   new_work
   require_cluster
@@ -276,6 +281,7 @@ install() {
 
 gateway() {
   require_kubeconfig
+  require_trial_context
   new_work
   require_cluster
   verify_server_name
@@ -302,6 +308,7 @@ gateway() {
 }
 
 forward() {
+  require_trial_context
   kc -n "$NS" port-forward "$1" "$2:$3" >"$WORK/forward-$2.log" 2>&1 &
   FORWARD_PIDS+=("$!")
 }
@@ -329,6 +336,7 @@ actor_ip() {
 
 actor_exec() {
   local actor="$1" command="$2" json pod node uid sandboxes matching root runsc
+  require_trial_context
   json="$(actor_json "$actor")"
   pod="$(jq -r '.status.workerAssignment.workerPod // empty' <<<"$json")"
   node="$(jq -r '.status.workerAssignment.nodeName // empty' <<<"$json")"
@@ -365,10 +373,11 @@ create_policy() {
 }
 
 issue_identity() {
-  local sandbox="$1" body response id state expires
+  local sandbox="$1" grant="$2" body response id state expires
+  require_trial_context
   expires="$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)"
   body="$WORK/identity-$sandbox.json"
-  jq -n --arg sandbox "$sandbox" --arg suborg "$SUBORG" --arg grant "$GRANT" --arg expires "$expires" '{sandboxId: $sandbox, suborg: $suborg, product: "kore", lane: "lane-trial", idea: "idea-trial", requestedBy: "agent-trial", egress: ["api-example"], secrets: [$grant], expiresAt: $expires}' >"$body"
+  jq -n --arg sandbox "$sandbox" --arg suborg "$SUBORG" --arg grant "$grant" --arg expires "$expires" '{sandboxId: $sandbox, suborg: $suborg, product: "kore", lane: "lane-trial", idea: "idea-trial", requestedBy: "agent-trial", egress: ["api-example"], secrets: [$grant], expiresAt: $expires}' >"$body"
   response="$(curl -sS --retry 10 --retry-all-errors --retry-delay 1 -H 'Content-Type: application/json' --data-binary @"$body" http://127.0.0.1:38081/api/v1/worker-identities)"
   id="$(jq -r '.workerIdentityId // empty' <<<"$response")"
   state="$(jq -r '.state // empty' <<<"$response")"
@@ -377,12 +386,15 @@ issue_identity() {
 }
 
 revoke_identity() {
+  require_trial_context
   curl -sS -o /dev/null -w '%{http_code}' --retry 10 --retry-all-errors --retry-delay 1 -X DELETE "http://127.0.0.1:38081/api/v1/worker-identities/$1"
 }
 
 search_nodes() {
-  local file="$1" node matches found=1
-  for node in $(kc get nodes -o jsonpath='{.items[*].metadata.name}'); do
+  local file="$1" node matches found=1 nodes
+  require_trial_context
+  nodes="$(kc get nodes -o jsonpath='{.items[*].metadata.name}')" || return 2
+  for node in $nodes; do
     matches="$(docker exec -i "$node" sh -c 'cat >/tmp/kore-trial-pattern; find /var/lib/ate -type f -exec grep -laF -f /tmp/kore-trial-pattern {} + 2>/dev/null; rm -f /tmp/kore-trial-pattern; true' <"$file")" || return 2
     if [[ -n "$matches" ]]; then
       found=0
@@ -474,6 +486,7 @@ snapshot_store() {
 }
 
 forward_snapshot_store() {
+  require_trial_context
   kc -n ate-system port-forward svc/rustfs "$SNAPSHOT_PORT:9000" >"$WORK/forward-rustfs.log" 2>&1 &
   SNAPSHOT_PID=$!
   local tries=0
@@ -586,6 +599,7 @@ run_proof() {
 prove() {
   require_kubeconfig
   require_ate
+  require_trial_context
   require_registry
   new_work
   require_cluster
@@ -614,8 +628,8 @@ prove() {
   create_policy "$ACTOR_A" "ate-secret://kore/$SUBORG/$GRANT"
   create_policy "$ACTOR_B" "ate-secret://kore/$SUBORG/$GRANT"
   create_policy "$ACTOR_D" "ate-secret://kore/globex/$GRANT"
-  ID_A="$(issue_identity "$UUID_A")"
-  ID_D="$(issue_identity "$UUID_D")"
+  ID_A="$(issue_identity "$UUID_A" "$GRANT")"
+  ID_D="$(issue_identity "$UUID_D" "$GRANT")"
   run_proof 1 "the actor with the grant gets a value" proof_grant_gets_value
   run_proof 2 "a second actor with no grant is refused" proof_no_grant_refused
   run_proof 3 "a revoke makes the first actor refused" proof_revoke_refuses
