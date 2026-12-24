@@ -10,6 +10,7 @@ owns:
     "infra/catalog/recovery.yaml",
     "infra/catalog/schemas/recovery.schema.json",
     "images/kore-backup/**",
+    "infra/observability/config/templates/backup-alert-rules.yaml",
     "tools/kore/src/cluster/backup-*",
     "tools/kore/src/cluster/export*",
     "tools/kore/src/cluster/restore*",
@@ -301,6 +302,8 @@ start from the context map, which gives this domain the `cluster/backup-*` and
   `tools/kore/src/testing/data-export.fixtures*`: the export fixtures.
 - `images/kore-backup/**`, `infra/catalog/recovery.yaml` with its schema,
   `docs/operations/backups.md` and the recovery kit list.
+- `infra/observability/config/templates/backup-alert-rules.yaml`: the backup
+  alert rules and their data source.
 - The integration specs for each of these, and
   `tools/*/integration/contracts/data-protection/**`, the contract tests this
   domain writes as a requester

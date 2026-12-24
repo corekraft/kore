@@ -11,6 +11,7 @@ vi.mock("../config/index.js", async (importOriginal) => ({
   componentValues: vi.fn(),
   componentVersion: vi.fn(),
   dashboardSidecarHelmArgs: vi.fn(),
+  backupAlertDataSourceHelmArgs: vi.fn(),
   prometheusPortalHelmArgs: vi.fn(),
   keycloakOperatorProbeHelmArgs: vi.fn(),
   databaseBackupsDeliveryArgs: vi.fn(() => []),

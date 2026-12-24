@@ -24,6 +24,7 @@ const entryPoints = [
   "autoscalingFlag",
   "backedUpDatabases",
   "backstageHostname",
+  "backupAlertDataSourceHelmArgs",
   "backupCopyNamespace",
   "backupRequestHookFlag",
   "canaryClaim",

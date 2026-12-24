@@ -3,6 +3,7 @@ import {
   alertEmailHelmArgs,
   alertForwardingHelmArgs,
   applicationImageArgs,
+  backupAlertDataSourceHelmArgs,
   dashboardSidecarHelmArgs,
   featureEnabled,
   keycloakOperatorProbeHelmArgs,
@@ -26,6 +27,7 @@ vi.mock("../config/index.js", () => ({
   alertForwardingHelmArgs: vi.fn(),
   applicationImageArgs: vi.fn(),
   dashboardSidecarHelmArgs: vi.fn(),
+  backupAlertDataSourceHelmArgs: vi.fn(),
   featureEnabled: vi.fn(),
   keycloakOperatorProbeHelmArgs: vi.fn(),
   prometheusPortalHelmArgs: vi.fn(),
@@ -58,11 +60,12 @@ function markers(): void {
   vi.mocked(backupFactsHelmArgs).mockReturnValue(["backup"]);
   vi.mocked(canaryProberHelmArgs).mockReturnValue(["canary-prober"]);
   vi.mocked(dashboardSidecarHelmArgs).mockReturnValue(["dashboard"]);
+  vi.mocked(backupAlertDataSourceHelmArgs).mockReturnValue(["backup-alert"]);
   vi.mocked(prometheusPortalHelmArgs).mockReturnValue(["prometheus"]);
   vi.mocked(keycloakOperatorProbeHelmArgs).mockReturnValue(["keycloak"]);
 }
 
-test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, probe alert, backup, canary prober, dashboard, Prometheus, then keycloak", () => {
+test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, probe alert, backup, canary prober, dashboard, backup alert data source, Prometheus, then keycloak", () => {
   markers();
   expect(trailingArgs(repository, component)).toStrictEqual([
     "golden",
@@ -76,6 +79,7 @@ test("a component's trailing arguments are appended in order: golden-path, platf
     "backup",
     "canary-prober",
     "dashboard",
+    "backup-alert",
     "prometheus",
     "keycloak",
   ]);
