@@ -11,3 +11,5 @@ egressAllow:
     ports:
       - protocol: TCP
         port: 443
+tls:
+  issuer: kore-local-ca
