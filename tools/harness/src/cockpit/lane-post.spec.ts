@@ -159,7 +159,7 @@ describe("the flag that gates the lane post", () => {
     expect(await lane.publish()).toEqual({
       ok: false,
       stderr: [
-        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. Do not post while the flag is off or the file cannot be read. A flag goes on with a change that sets it to true in that file and adds its entry to infra/activations.yaml.\n`,
+        `Nothing is dispatched: ${FLAGS} does not set undercurrent.cockpit-lane-publish to true, or the file is missing or is not JSON. Do not post while the flag is off or the file cannot be read. A flag goes on only after its proof is recorded: merge one change that sets it to true in that file and adds its entry, with that proof, to infra/activations.yaml.\n`,
       ],
     });
     expect(lane.run).not.toHaveBeenCalled();

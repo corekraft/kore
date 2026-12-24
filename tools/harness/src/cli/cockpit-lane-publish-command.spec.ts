@@ -128,7 +128,7 @@ describe("harness cockpit lane-publish", () => {
       "does not set undercurrent.cockpit-lane-publish to true",
     );
     expect(found.err()).toContain(
-      "record the workflow run that the BFF accepted",
+      "A flag goes on only after its proof is recorded",
     );
     expect(found.ran).not.toContain("gh workflow");
   });
