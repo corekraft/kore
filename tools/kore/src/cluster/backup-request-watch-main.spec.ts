@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import type { Beat } from "./backup-request-watch-beat.js";
+import { watchRequestsWithin } from "./backup-request-watch.js";
 import {
   answerProbe,
   keepBeating,
@@ -12,6 +13,10 @@ import {
 
 vi.mock("./backup-request-watch-beat.js", () => ({
   createBeat: () => ({ beat: () => {}, beatWithin: () => false }),
+}));
+
+vi.mock("./backup-request-watch.js", () => ({
+  watchRequestsWithin: vi.fn(async () => {}),
 }));
 
 function recordingSignals(): StopSource & { events: string[] } {
@@ -127,6 +132,29 @@ test("reports a failed /metrics read to the log with the fix to make", async () 
   expect(reports.join("\n")).toMatch(
     /cannot serve \/metrics: the token file is missing\. Fix the cause above/,
   );
+});
+
+test("does not watch requests while KORE_WATCH_REQUESTS is off, and returns when it is stopped", async () => {
+  const listeners = new Map<string, () => void>();
+  const source: StopSource = {
+    once: (event, listener) => {
+      listeners.set(event, listener);
+    },
+  };
+  const running = watchRequestsUntilStopped(
+    {
+      KUBERNETES_SERVICE_HOST: "127.0.0.1",
+      KORE_BACKUP_DATABASES: "[]",
+      KORE_WATCH_REQUESTS: "off",
+      KORE_WATCH_PROBE_PORT: "18431",
+    },
+    source,
+  );
+  listeners.get("SIGTERM")!();
+
+  await running;
+
+  expect(watchRequestsWithin).not.toHaveBeenCalled();
 });
 
 test("watches requests when KORE_WATCH_REQUESTS is on, and when it is not set", () => {

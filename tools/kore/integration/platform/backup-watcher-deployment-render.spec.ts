@@ -261,7 +261,9 @@ test("with both flags on, the Deployment adds one object to the watcher rights a
       "templates/backup-watcher-rbac.yaml",
     ]),
   );
-  expect(withHook.filter((doc) => !isWatcher(doc))).toEqual(withoutHook);
+  expect(withHook.filter((doc) => !isWatcher(doc))).toEqual(
+    withoutHook.filter((doc) => !isWatcher(doc)),
+  );
   const watcherObjects = withHook.filter(isWatcher);
   expect(watcherObjects).toHaveLength(rights.length + 1);
   expect(
@@ -284,9 +286,6 @@ async function expectBaseline(flags: Flags, baseline: Flags) {
 
 test("with both flags off, the render equals the render with backup-request-hook absent and holds no Deployment in kore-backup", () =>
   expectBaseline([false, false], [false]));
-
-test("with database-backups on and backup-request-hook off, the render equals the render with backup-request-hook absent and holds no Deployment in kore-backup", () =>
-  expectBaseline([true, false], [true]));
 
 test("with backup-request-hook on and database-backups off, the render equals the render with both flags off and holds no Deployment in kore-backup", () =>
   expectBaseline([false, true], [false, false]));
@@ -312,19 +311,16 @@ test("the approved kore-backup digest is still the v0.26.0 digest", async () => 
   );
 });
 
-test("no overlay turns database-backups and backup-request-hook both on while the approved kore-backup digest has no heartbeat", async () => {
+test("no overlay turns database-backups on while the approved kore-backup digest has no heartbeat, because the watcher pod renders with it alone", async () => {
   const image = await approvedBackupImage();
   const without = digestsOfImagesWithoutHeartbeat.some((d) =>
     image.endsWith(`@${d}`),
   );
   for (const name of overlays) {
     const { features } = (await loadRepository(name)).environment;
-    const both =
-      features?.["database-backups"] === true &&
-      features?.["backup-request-hook"] === true;
     expect(
-      without && both,
-      `${name} turns both flags on. Add a digest to this list only if its image has no heartbeat.`,
+      without && features?.["database-backups"] === true,
+      `${name} turns database-backups on. Add a digest to this list only if its image has no heartbeat.`,
     ).toBe(false);
   }
 });

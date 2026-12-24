@@ -151,6 +151,10 @@ export function keepBeating(
   beat: () => void,
 ): Promise<void> {
   return new Promise((finished) => {
+    if (signal.aborted) {
+      finished();
+      return;
+    }
     const timer = setInterval(beat, idleBeatMilliseconds);
     signal.addEventListener("abort", () => {
       clearInterval(timer);

@@ -44,7 +44,7 @@ spec:
           env:
             - {name: KORE_WATCH_PROBE_PORT, value: {{ $probePort | quote }}}
             - {name: KORE_BACKUP_DATABASES, value: {{ $databaseNames | toJson | quote }}}
-            - {name: KORE_WATCH_REQUESTS, value: {{ ternary "on" "off" (index (.Values.features | default dict) "backup-request-hook") | quote }}}
+            - {name: KORE_WATCH_REQUESTS, value: {{ ternary "on" "off" (index (.Values.features | default dict) "backup-request-hook" | default false) | quote }}}
           readinessProbe:
             httpGet: {path: /readyz, port: probe}
             periodSeconds: 30
