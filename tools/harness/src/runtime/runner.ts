@@ -7,6 +7,7 @@ export interface RunOptions {
   timeoutMs?: number;
   detached?: boolean;
   inherit?: boolean;
+  binary?: boolean;
 }
 export interface RunResult {
   stdout: string;
@@ -48,6 +49,7 @@ export class ProcessRunner implements Runner {
             : [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       });
       let stdout = "";
+      const bytes: Buffer[] = [];
       let stderr = "";
       let timedOut = false;
       const timer =
@@ -58,7 +60,11 @@ export class ProcessRunner implements Runner {
               child.kill("SIGKILL");
             }, options.timeoutMs);
       child.stdout?.on("data", (chunk: Buffer) => {
-        stdout += chunk.toString();
+        if (options.binary === true) {
+          bytes.push(chunk);
+        } else {
+          stdout += chunk.toString();
+        }
       });
       child.stderr?.on("data", (chunk: Buffer) => {
         stderr += chunk.toString();
@@ -69,6 +75,9 @@ export class ProcessRunner implements Runner {
       });
       child.on("close", (code) => {
         clearTimeout(timer);
+        if (options.binary === true) {
+          stdout = Buffer.concat(bytes).toString("base64");
+        }
         resolve(
           timedOut
             ? {
