@@ -22,7 +22,7 @@ const newestAppSubject =
 const scanningAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5";
 const legacyFormAppSubject =
-  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@0000000000000000000000000000000000000000";
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@f74adba696a53b244ebcb99276517051710a8299";
 const releaseSubjects = [
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.1.1",
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.2.0",

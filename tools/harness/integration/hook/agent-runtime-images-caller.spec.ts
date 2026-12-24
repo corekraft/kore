@@ -12,7 +12,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const READ = "Read the agent-runtime-images flag from the nonprod overlay";
 const OVERLAY = "infra/environments/nonprod/environment.yaml";
 const SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM = [
-  "0000000000000000000000000000000000000000",
+  "f74adba696a53b244ebcb99276517051710a8299",
 ];
 const SIGNERS_THAT_SCAN_THE_IMAGE = [
   "7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5",
