@@ -1,53 +1,60 @@
-const TOKEN_FRAGMENTS = ["ghp_", "github_pat_", "-----BEGIN"];
-const REJECTED_PATTERNS = [...TOKEN_FRAGMENTS, "/home/", "/Users/", "~/"];
-const ALLOWED_ADDRESS = /https:\/\/github\.com\/corekraft\/[\w./-]*/g;
-const PATH_START = /(?<![\p{L}\p{Nd}])\/[\w.-]/u;
+import { brokenRulesOf, isAllowedLink } from "./text-rules.js";
+
+const COMMIT = /^[0-9a-f]{40}$/;
+const TOKEN_RULES = ["token-fragment", "token-shape"];
 
 export const REWORD_FIX =
-  "Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:";
+  "Remove a token, an owner name, an email address, a network address or a file path, and reword a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. Then run the command again:";
 
-export function isOtherOwnerLink(url: string): boolean {
-  const github = "https://github.com/";
-  return url.startsWith(github) && !url.startsWith(`${github}corekraft/`);
+export function isLeftOutLink(url: string): boolean {
+  return url.startsWith("https://github.com/") && !isAllowedLink(url);
 }
 
-export function outsideAllowedAddresses(text: string): string {
-  return text.replace(ALLOWED_ADDRESS, " ");
-}
-
-export function holdsPathStart(text: string): boolean {
-  return PATH_START.test(outsideAllowedAddresses(text));
-}
-
-export function holdsTokenFragment(text: string): boolean {
-  return TOKEN_FRAGMENTS.some((fragment) => text.includes(fragment));
+export function holdsToken(text: string): boolean {
+  return brokenRulesOf(text, "snapshot").some((rule) =>
+    TOKEN_RULES.includes(rule),
+  );
 }
 
 export function findSecrets(snapshot: unknown): string[] {
   const found: string[] = [];
-  collectRejected(snapshot, "$", found);
+  collectRejected(snapshot, "$", "", found);
   return found;
 }
 
-function collectRejected(node: unknown, path: string, found: string[]): void {
+function isRefused(text: string, field: string): boolean {
+  if (field === "commit" && COMMIT.test(text)) {
+    return false;
+  }
+  return brokenRulesOf(text, "snapshot").length > 0;
+}
+
+function collectRejected(
+  node: unknown,
+  place: string,
+  field: string,
+  found: string[],
+): void {
   if (typeof node === "string") {
-    if (
-      REJECTED_PATTERNS.some((pattern) => node.includes(pattern)) ||
-      holdsPathStart(node)
-    ) {
-      found.push(path);
+    if (isRefused(node, field)) {
+      found.push(place);
     }
     return;
   }
   if (Array.isArray(node)) {
     node.forEach((item, index) =>
-      collectRejected(item, `${path}[${index}]`, found),
+      collectRejected(item, `${place}[${index}]`, field, found),
     );
     return;
   }
   if (typeof node === "object" && node !== null) {
-    for (const [key, value] of Object.entries(node)) {
-      collectRejected(value, `${path}.${key}`, found);
-    }
+    Object.entries(node).forEach(([key, value], index) => {
+      const refused = isRefused(key, "");
+      const child = `${place}.${refused ? `<key ${index + 1}>` : key}`;
+      if (refused) {
+        found.push(child);
+      }
+      collectRejected(value, child, key, found);
+    });
   }
 }

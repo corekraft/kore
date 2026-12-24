@@ -115,7 +115,7 @@ function posting(name: string, line = "Now: A step", more = {}, title = "") {
 }
 
 const UNCLEAN =
-  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name. Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:\n";
+  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name. Remove a token, an owner name, an email address, a network address or a file path, and reword a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. Then run the command again:\n";
 
 describe("the name of a writer session under the lead", () => {
   it.each(NAMES)(

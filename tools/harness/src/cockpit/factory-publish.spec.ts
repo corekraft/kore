@@ -95,7 +95,7 @@ describe("the checked factory record", () => {
 
     expect(await checkedFactoryRecordOf(INPUT)).toEqual(
       refusal(
-        "The factory record is not clean. Nothing is posted. Fix the source of each field, a release tag, a tier label or a host name. Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:\n$.totals.terminals[0].host: path or address rule\n$.release: owner name or secret rule\n",
+        "The factory record is not clean. Nothing is posted. Fix the source of each field, a release tag, a tier label or a host name. Remove a token, an owner name, an email address, a network address or a file path, and reword a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. Then run the command again:\n$.totals.terminals[0].host: path or address rule\n$.release: owner name or secret rule\n",
       ),
     );
     expect(checkedFile).not.toHaveBeenCalled();

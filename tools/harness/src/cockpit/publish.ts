@@ -111,7 +111,7 @@ function refusalLines(refusal: SnapshotRefusal, notice: string): string[] {
   }
   return refusal.secretPaths.map(
     (path) =>
-      `refused: ${path} holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. ${notice}\n`,
+      `refused: ${path} holds a token, a key, a private path, a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. ${notice}\n`,
   );
 }
 
