@@ -205,6 +205,18 @@ class AdmissionLedgerTest {
     }
 
     @Test
+    fun `admits the call with the attempt that the shape conflict names, once the held attempt is released`() {
+        ledger.admit("a", 1, "lanes", 1000, 1024)
+        assertThatThrownBy { ledger.admit("a", 2, "kore", 1000, 1024) }
+            .isInstanceOf(ShapeConflict::class.java)
+            .hasMessageContaining("then send the call with an attempt above 2")
+
+        ledger.release("a", 1)
+
+        assertThat(ledger.admit("a", 3, "kore", 1000, 1024)).isEqualTo(Admission.Start)
+    }
+
+    @Test
     fun `records no attempt for a shape it refuses`() {
         assertThatThrownBy { ledger.admit("a", 1, "lanes", 16001, 1024) }
             .isInstanceOf(ShapeTooLarge::class.java)

@@ -81,6 +81,21 @@ class AdmissionsRouteTest {
     }
 
     @Test
+    fun `names the attempt above which a conflicting call starts, and a call with that attempt starts`() {
+        send("PUT", "conflict", admitToken, shape(1000, attempt = 1))
+
+        val conflict = send("PUT", "conflict", admitToken, shape(1500, attempt = 2))
+        val released = send("DELETE", "conflict", admitToken, query = "?attempt=1")
+        val retry = send("PUT", "conflict", admitToken, shape(1000, attempt = 3))
+
+        assertThat(conflict.statusCode()).isEqualTo(409)
+        assertThat(conflict.body()).contains("\"code\":\"shape-conflict\"", "attempt above 2")
+        assertThat(released.statusCode()).isEqualTo(204)
+        assertThat(retry.body()).contains("\"admission\":\"start\"")
+        send("DELETE", "conflict", admitToken, query = "?attempt=3")
+    }
+
+    @Test
     fun `answers 401 on each route to a call with no token`() {
         listOf("PUT", "GET", "DELETE").forEach { method ->
             val response = send(method, "anonymous", null, shape(1000))

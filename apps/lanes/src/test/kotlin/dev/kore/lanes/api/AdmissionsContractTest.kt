@@ -81,6 +81,13 @@ class AdmissionsContractTest {
     }
 
     @Test
+    fun `names in the shape-conflict answer the attempt above which the call starts`() {
+        val refusal = response("put", "409")
+        assertThat(refusal["description"].toString())
+            .contains("shape-conflict", "then send the call with an attempt above the one named in next")
+    }
+
+    @Test
     fun `starts a new admission for a PUT of a released id only with a higher attempt`() {
         assertThat(operation("put")["description"].toString())
             .contains("released id starts a new admission only with a higher attempt", "issues/8349")
