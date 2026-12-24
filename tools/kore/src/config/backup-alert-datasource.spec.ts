@@ -20,6 +20,8 @@ test("with database-backups on Grafana loads the backup data source from the Con
   expect(backupAlertDataSourceHelmArgs(environment, "grafana")).toEqual([
     "--set-json",
     'sidecar.datasources={"enabled":true,"label":"grafana_datasource","labelValue":"1","resource":"configmap","searchNamespace":"observability"}',
+    "--set-json",
+    "rbac.namespaced=true",
   ]);
   expect(backupAlertDataSourceHelmArgs(environment, "prometheus")).toEqual([]);
 });

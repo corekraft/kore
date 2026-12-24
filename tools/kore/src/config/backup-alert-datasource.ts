@@ -20,5 +20,7 @@ export function backupAlertDataSourceHelmArgs(
       resource: "configmap",
       searchNamespace: "observability",
     })}`,
+    "--set-json",
+    "rbac.namespaced=true",
   ];
 }
