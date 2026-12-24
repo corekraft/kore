@@ -144,3 +144,11 @@ path and an own bucket always go together.
   applies the Secret of the entry from stdin.
 
 No environment declares an entry yet, and `database-backups` is off.
+
+## Refinement, 2026-12-24: both paths refuse until step B names a key source
+
+Step A of [A database with its own backup target has no allowed key source: refuse its write command and its restore until one exists](https://github.com/corekraft/kore/issues/8927) makes two paths refuse. `kore backup write-credential --database <claim name>` refuses for every database, and a restore of a backup under a service path refuses before it reads any identity. Both refuse until step B of that ticket names an allowed key source, because none exists yet.
+
+The main target's write command works only in the `vps` environment. Every other environment refuses it. The main target's restore is unchanged.
+
+This section refines "The write key" and "Restore" above. Each new refusal comes after the check of `database-backups`, so with the flag off the output stays the same as on main. With the flag on, validation refuses each `backup.databaseTargets` entry.

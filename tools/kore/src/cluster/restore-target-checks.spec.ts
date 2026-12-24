@@ -8,7 +8,10 @@ import {
   type TargetRestoreOptions,
 } from "./restore-target-checks.js";
 
-vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  featureEnabled: vi.fn(),
+}));
 vi.mock("./backup-layout.js", async (importOriginal) => ({
   ...(await importOriginal()),
   parseBackupObject: vi.fn(),
@@ -219,7 +222,7 @@ test("a manifest of another database beside a service path is refused", () => {
   );
 });
 
-test("a service path is refused with ticket 8927 even when --into names its cluster, before any identity is read", () => {
+test("a service path is refused, naming the ticket about the missing key source for an own backup target, even when --into names its cluster, before any identity is read", () => {
   enabled();
   vi.mocked(parseBackupObject).mockReturnValue(SERVICE_OBJECT);
   const declaring = {

@@ -2,14 +2,17 @@ import type { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
 import {
   ACCESS_KEY_ID,
-  OWN_TARGET_DOCUMENT,
-  OWN_TARGET_TICKET,
   SECRET_ACCESS_KEY,
   backupJobNamespace,
   databaseBackupsFlag,
   type S3Credentials,
 } from "../cluster/index.js";
-import { featureEnabled, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
+  type Repository,
+} from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
@@ -88,14 +91,14 @@ export async function writeBackupWriteCredential(
   database?: string,
 ): Promise<BackupWriteCredentialResult> {
   const { environment } = repository;
-  const refusal = ownTargetRefusal(environment.name, database);
-  if (refusal !== undefined) {
-    throw new Error(refusal);
-  }
   if (!featureEnabled(environment, databaseBackupsFlag)) {
     throw new Error(
       `database-backups is off in ${environment.name}, so nothing was read or applied; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
     );
+  }
+  const refusal = ownTargetRefusal(environment.name, database);
+  if (refusal !== undefined) {
+    throw new Error(refusal);
   }
   const declared = environment.backup;
   if (declared === undefined) {

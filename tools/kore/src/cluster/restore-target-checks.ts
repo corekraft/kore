@@ -1,8 +1,9 @@
-import { featureEnabled, type Repository } from "../config/index.js";
 import {
+  featureEnabled,
   OWN_TARGET_DOCUMENT,
   OWN_TARGET_TICKET,
-} from "./own-target-refusal.js";
+  type Repository,
+} from "../config/index.js";
 import {
   parseBackupObject,
   hasServicePath,

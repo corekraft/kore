@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { backupCommand } from "./commands-backup.js";
-import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
+import { fakeContext, fakeRepository } from "./cli-support.js";
 import { mutateAction } from "./context.js";
 
 vi.mock("../cluster/index.js");
@@ -21,6 +21,9 @@ const backup = {
   retention: { daily: 14 },
   schedule: "02:00",
 };
+
+const run = vi.fn(async () => ({ stdout: "", stderr: "", code: 0 }));
+const runner = { run } as never;
 
 function repositoryNamed(name: string) {
   return fakeRepository({
@@ -48,11 +51,11 @@ async function writeWith(
   });
   await backupCommand(context);
   const actions = vi.mocked(mutateAction).mock.calls.at(-1)![1];
-  await actions["write-credential"]!(context, sharedRunner);
+  await actions["write-credential"]!(context, runner);
 }
 
 test.each(["vps", "nonprod"])(
-  "write-credential --database in %s refuses, naming ticket 8927, and applies nothing",
+  "write-credential --database in %s refuses, naming the ticket about the missing key source for an own backup target, and applies nothing",
   async (name) => {
     await expect(
       writeWith(
@@ -60,24 +63,16 @@ test.each(["vps", "nonprod"])(
         new Map([["database", "flag-service-db"]]),
       ),
     ).rejects.toThrow("ticket 8927");
-    expect(sharedRunner.run).not.toHaveBeenCalledWith(
-      "kubectl",
-      expect.arrayContaining(["apply"]),
-      expect.anything(),
-    );
+    expect(run).not.toHaveBeenCalled();
   },
 );
 
 test.each(["nonprod", "prod"])(
-  "write-credential of the main target in %s refuses, naming ticket 8927, and applies nothing",
+  "write-credential of the main target in %s refuses, naming the ticket about the missing key source for an own backup target, and applies nothing",
   async (name) => {
     await expect(writeWith(repositoryNamed(name), new Map())).rejects.toThrow(
       "ticket 8927",
     );
-    expect(sharedRunner.run).not.toHaveBeenCalledWith(
-      "kubectl",
-      expect.arrayContaining(["apply"]),
-      expect.anything(),
-    );
+    expect(run).not.toHaveBeenCalled();
   },
 );

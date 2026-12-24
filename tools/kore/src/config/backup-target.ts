@@ -3,6 +3,11 @@ import {
   databaseTargetErrors,
   databaseTargetsSchema,
 } from "./backup-database-targets.js";
+import { featureEnabled } from "./features.js";
+import {
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
+} from "./own-target-refusal.js";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 import { isAgeRecipient, PLACEHOLDER_RECIPIENT } from "./sops-recipients.js";
 import type { Environment, Repository } from "./types.js";
@@ -223,6 +228,25 @@ function jobInputErrors(repository: Repository): string[] {
   return errors;
 }
 
+function ownTargetErrors(environment: Environment, listed: unknown): string[] {
+  if (
+    !featureEnabled(environment, "database-backups") ||
+    !Array.isArray(listed)
+  ) {
+    return [];
+  }
+  return listed.map((entry: unknown, index: number) => {
+    const name =
+      typeof entry === "object" &&
+      entry !== null &&
+      "database" in entry &&
+      typeof entry.database === "string"
+        ? entry.database
+        : "a database";
+    return `backup.databaseTargets[${index}] names ${name}, which database-backups refuses: no database may have its own backup target until ${OWN_TARGET_TICKET} names an allowed key source; remove the entry until then; ${OWN_TARGET_DOCUMENT} says why`;
+  });
+}
+
 export function backupTargetErrors(repository: Repository): string[] {
   const { environment } = repository;
   const declared = environment.backup;
@@ -236,6 +260,7 @@ export function backupTargetErrors(repository: Repository): string[] {
       "backup.target.credentials.secret",
     ),
     ...databaseTargetErrors(declared),
+    ...ownTargetErrors(environment, declared.databaseTargets),
     ...offHostErrors(declared, environment.platform?.domain),
     ...recipientErrors(environment, repository.sopsRecipients),
     ...jobInputErrors(repository),

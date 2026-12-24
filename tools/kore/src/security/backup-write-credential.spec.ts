@@ -181,7 +181,7 @@ test("redacts a value that kubectl echoes in its error", async () => {
 });
 
 test.each(["vps", "nonprod"])(
-  "refuses --database in %s, naming ticket 8927, before stdin is read or kubectl runs, so no database key replaces a shared one",
+  "refuses --database in %s, naming the ticket about the missing key source for an own backup target, before stdin is read or kubectl runs, so no database key replaces a shared one",
   async (name) => {
     const { runner, run } = kubectl();
     const stdin = vi.fn(async () => document);
@@ -201,7 +201,7 @@ test.each(["vps", "nonprod"])(
 );
 
 test.each(["nonprod", "prod"])(
-  "refuses the main target in %s, naming ticket 8927, before stdin is read or kubectl runs: only vps may write its credential",
+  "refuses the main target in %s, naming the ticket about the missing key source for an own backup target, before stdin is read or kubectl runs: only vps may write its credential",
   async (name) => {
     const { runner, run } = kubectl();
     const stdin = vi.fn(async () => document);
@@ -218,3 +218,27 @@ test.each(["nonprod", "prod"])(
     expect(run).not.toHaveBeenCalled();
   },
 );
+
+test("with database-backups off, a database and a non-vps environment get the flag refusal, as on main, so the output stays the same", async () => {
+  const { runner } = kubectl();
+  const off = { "database-backups": false };
+  expect(
+    await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, features: off }),
+        runner,
+        async () => document,
+        "flag-service-db",
+      ),
+    ),
+  ).toContain("database-backups is off in vps");
+  expect(
+    await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, name: "nonprod", features: off }),
+        runner,
+        async () => document,
+      ),
+    ),
+  ).toContain("database-backups is off in nonprod");
+});
