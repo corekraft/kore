@@ -1502,4 +1502,9 @@
       "home": "agent-runtime",
       "why": "Sets when the relay of an agent sandbox types into Claude Code, which only the agent runtime owns.",
     },
+  "0386":
+    {
+      "home": "identity",
+      "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
+    },
 }
