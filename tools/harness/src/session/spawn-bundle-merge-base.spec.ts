@@ -205,26 +205,24 @@ describe("mergeBaseOn reads the spawn-bundle-merge-base flag from the main check
     expect(readOverlay).not.toHaveBeenCalled();
   });
 
-  it("refuses with the fix, instead of throwing, when the main checkout's overlay cannot be read", async () => {
+  it("gives a warning, and takes the flag as off, when the main checkout's overlay cannot be read", async () => {
     vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
     vi.mocked(environments).mockResolvedValue(["local"]);
     vi.mocked(readOverlay).mockRejectedValue(new FlagError("bad overlay"));
 
     await expect(mergeBaseOn(deps)).resolves.toEqual({
-      error: `The local overlay of the main checkout cannot be read, so the bundle check cannot tell whether spawn-bundle-merge-base is on: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
-      code: FAILED,
+      warning: `The local overlay of the main checkout cannot be read, so the check of main ran, and spawn-bundle-merge-base is taken as off: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
     });
   });
 
-  it("refuses with the fix, instead of throwing, when the main checkout's environments cannot be listed", async () => {
+  it("gives a warning, and takes the flag as off, when the main checkout's environments cannot be listed", async () => {
     vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
     vi.mocked(environments).mockRejectedValue(
       new FlagError("bad environments"),
     );
 
     await expect(mergeBaseOn(deps)).resolves.toEqual({
-      error: `The local overlay of the main checkout cannot be read, so the bundle check cannot tell whether spawn-bundle-merge-base is on: bad environments. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
-      code: FAILED,
+      warning: `The local overlay of the main checkout cannot be read, so the check of main ran, and spawn-bundle-merge-base is taken as off: bad environments. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
     });
   });
 });

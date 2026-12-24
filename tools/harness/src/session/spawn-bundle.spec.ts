@@ -242,19 +242,38 @@ describe("with the spawn-bundle-merge-base flag on, every role's bundle check co
     expect(readOverlay).toHaveBeenCalledWith(deps.fs, MAIN, "local");
     expect(readOverlay).not.toHaveBeenCalledWith(deps.fs, ROOT, "local");
   });
+});
 
-  it("refuses with the fix and does not crash when the main checkout's overlay cannot be read", async () => {
+describe("bundleGate checks main, with one warning, when the main checkout's overlay cannot be read", () => {
+  it("refuses a bundle older than the sources, as main does, after one warning", async () => {
     vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
     vi.mocked(environments).mockResolvedValue(["local"]);
     vi.mocked(readOverlay).mockRejectedValue(new FlagError("bad overlay"));
+    answer(GIT_ANSWER("tools/harness/src/a.ts\n"));
 
     await expect(bundleGate(deps, STAMP_OF, "writer")).resolves.toEqual({
-      error: `The local overlay of the main checkout cannot be read, so the bundle check cannot tell whether spawn-bundle-merge-base is on: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`,
+      error: MAIN_BEHIND,
       code: FAILED,
     });
-    expect(deps.runner.run).not.toHaveBeenCalled();
+    expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
+      `warning: ${UNREADABLE}\n`,
+    );
+  });
+
+  it("passes a bundle that fits the sources, as main does, when the main checkout's overlay cannot be read, with the warning", async () => {
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
+    vi.mocked(environments).mockResolvedValue(["local"]);
+    vi.mocked(readOverlay).mockRejectedValue(new FlagError("bad overlay"));
+    answer(GIT_ANSWER(""), GH_ANSWER("0\n"));
+
+    await expect(bundleGate(deps, STAMP_OF, "writer")).resolves.toBeUndefined();
+    expect(deps.stderr).toHaveBeenCalledExactlyOnceWith(
+      `warning: ${UNREADABLE}\n`,
+    );
   });
 });
+
+const UNREADABLE = `The local overlay of the main checkout cannot be read, so the check of main ran, and spawn-bundle-merge-base is taken as off: bad overlay. Fix ${MAIN}/infra/environments/local/environment.yaml, then rerun session spawn.`;
 
 function gitOutput(args: readonly string[]): string {
   if (args[0] === "merge-base") {

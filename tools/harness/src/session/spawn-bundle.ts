@@ -82,10 +82,11 @@ export async function bundleGate(
   stampOf: BundleStampOf,
   role: string,
 ): Promise<BundleRefusal | undefined> {
-  const merged = await mergeBaseOn(deps);
-  if (typeof merged !== "boolean") {
-    return merged;
+  const flag = await mergeBaseOn(deps);
+  if (typeof flag !== "boolean") {
+    warn(deps, flag.warning);
   }
+  const merged = flag === true;
   const root = await deps.root().catch(() => undefined);
   if (merged && root !== undefined) {
     return mergeBaseGate(deps, root, stampOf, role);

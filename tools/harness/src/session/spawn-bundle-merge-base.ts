@@ -22,9 +22,13 @@ function refusal(error: string): Refusal {
   return { error, code: FAILED };
 }
 
+export interface FlagWarning {
+  warning: string;
+}
+
 export async function mergeBaseOn(
   deps: Pick<CliDeps, "fs" | "env" | "runner" | "bundleUrl">,
-): Promise<boolean | Refusal> {
+): Promise<boolean | FlagWarning> {
   const main = await bundleMainRoot(deps);
   if (main === undefined) {
     return false;
@@ -39,9 +43,9 @@ export async function mergeBaseOn(
     if (!(error instanceof FlagError)) {
       throw error;
     }
-    return refusal(
-      `The local overlay of the main checkout cannot be read, so the bundle check cannot tell whether ${MERGE_BASE_FLAG} is on: ${error.message}. Fix ${main}/infra/environments/local/environment.yaml, then rerun session spawn.`,
-    );
+    return {
+      warning: `The local overlay of the main checkout cannot be read, so the check of main ran, and ${MERGE_BASE_FLAG} is taken as off: ${error.message}. Fix ${main}/infra/environments/local/environment.yaml, then rerun session spawn.`,
+    };
   }
 }
 
