@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import examples from "../../../../apps/undercurrent/schema/text-examples.json" with { type: "json" };
 import list from "../../../../apps/undercurrent/schema/text-rules.json" with { type: "json" };
+import held from "./text-rules.json" with { type: "json" };
 import {
   brokenRulesOf,
   isSlug,
@@ -55,6 +56,12 @@ describe("the one rule list on the one example set", () => {
 
   it.each(examples.refusedSlugs)("refuses the slug %s", (slug) => {
     expect(isSlug(slug)).toBe(false);
+  });
+});
+
+describe("the list that the harness holds", () => {
+  it("is the list of the schema, so that a harness build needs no other folder", () => {
+    expect(held).toEqual(list);
   });
 });
 
