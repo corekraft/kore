@@ -75,6 +75,6 @@ who writes the template or who can use the atespace.
   - The next pull request takes the account out on the same day, also when the
     Job failed.
   - The writes of the golden store are open only for that day.
-  - No marked sandbox starts before checks show that the store refuses a
-    write and that Substrate refuses the account.
+  - No marked sandbox starts before checks show that the store pod mounts
+    the closed identities file and that Substrate refuses the account.
 - Old templates stay, because the setup Job deletes none.

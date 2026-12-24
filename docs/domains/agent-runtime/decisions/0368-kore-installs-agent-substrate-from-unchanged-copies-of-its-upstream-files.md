@@ -213,25 +213,37 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
 
     A change of the sandbox image has these steps, in this order:
 
-    1. Make one pull request with the new `sandbox.image`. In it, name the setup
-       account in `apiServer.bootstrapOwners`, set `setup.image` and set
-       `store.substrateWrites` to `true`. Keep `agent-runtime.sandbox-api` off,
-       because a spec refuses it with that account and with open writes.
+    1. Make sure that `agent-runtime.sandbox-api` is off, and that the
+       environment applied it, before the first delete. Otherwise a new sandbox
+       can start between two steps.
 
-       Before the merge, delete each agent sandbox. Then run
+       Then write a request that names each agent sandbox and what is in it. A
+       delete ends the sign-in, and it can lose work that nobody pushed. Delete a
+       sandbox with a sign-in or with work only after the yes of the owner.
+       owner-main gets that yes. The person signs in again after the change.
+
+       Delete each agent sandbox. Then run
        `ls -A /var/lib/ate/actors /var/lib/ate/snapshots` as root on each node of
        `kubectl --context <context> get nodes`.
        [The record of the store keys](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md)
        opens the writes only on three conditions. No actor has a sign-in, no
        actor has the state suspended and no local snapshot waits for an upload.
 
-       You see: each list is empty, and the yes of owner-main is on the pull
-       request with its full head. If a list is not empty, do not merge, and
-       ask owner-main.
+       Last, make one pull request with the new `sandbox.image`. In it, name the
+       setup account in `apiServer.bootstrapOwners`, set `setup.image` and set
+       `store.substrateWrites` to `true`. A spec keeps the sandbox API off with
+       that account and with open writes.
 
-    2. Run `kore platform up --environment <environment>`. The setup Job makes
-       the template. It looks for actors immediately before, and it stops while
-       an actor is in the atespace.
+       You see: a new start of a sandbox answers 404 with the code `STARTS_OFF`.
+       Each list is empty, and the yes of owner-main is on the pull request with
+       its full head. If a list is not empty, do not merge, and ask owner-main.
+
+    2. Read the two lists of step 1 again, directly before this command. This
+       command opens the writes, and the merge does not. If a list is not empty,
+       stop and ask owner-main. Run
+       `kore platform up --environment <environment>`. The setup Job makes the
+       template. It looks for actors immediately before, and it stops while an
+       actor is in the atespace.
 
        You see: `made actor template sandbox-<12 hex>` in the output of
        `kubectl --context <context> --namespace agent-runtime-substrate-setup logs job/substrate-setup`.
@@ -257,22 +269,16 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        owner in
        `kubectl --context <context> --namespace ate-system get deployment ate-api-server -o yaml`.
 
-       Then show that the store refuses a write of the writer identity. In one
-       terminal, run
-       `kubectl --context <context> --namespace ate-system port-forward pod/ate-golden-store-0 8333:8333`.
-       In a second terminal, run these lines. They write no key to a file, to an
-       argument or to the screen.
+       Then show that the running store pod mounts the closed identities file.
+       Run
+       `kubectl --context <context> --namespace ate-system get pod ate-golden-store-0 -o 'jsonpath={.spec.volumes[?(@.name=="rights")].secret.items[0].key}'`
+       and then
+       `kubectl --context <context> --namespace ate-system get pod ate-golden-store-0`.
 
-       ```bash
-       field() { kubectl --context <context> --namespace ate-system get secret ate-golden-store -o "jsonpath={.data.writer-$1}" | base64 -d; }
-       s3() { printf 'user = "%s:%s"\n' "$(field access-key-id)" "$(field secret-access-key)" | curl --config - --silent --output /dev/null --write-out '%{http_code}\n' --aws-sigv4 aws:amz:us-east-1:s3 "$@"; }
-       s3 'http://127.0.0.1:8333/ate-golden?list-type=2'
-       s3 --request PUT --data-binary x http://127.0.0.1:8333/ate-golden/closed-check
-       ```
-
-       You see: `200` and then `403`. The `200` shows that the key is right. Any
-       other answer means that the store is not closed or that the check did
-       not run. Then no sandbox starts. Stop the port-forward after the check.
+       You see: `s3-closed.json`, and `2/2` in the column `READY`. With another
+       answer, no sandbox starts. The test
+       `integration/platform/agent-substrate-store.docker.spec.ts` shows that
+       this file refuses a write. It uses keys that it makes for the test.
 
     5. Make sure that Substrate refuses the account. If the ServiceAccount is
        not there, run
@@ -299,7 +305,8 @@ ticket [feat(agent-runtime): a platform component installs a pinned Agent Substr
        request.
 
     No live run has tried these steps. The golden digest Jobs are not on `main`
-    yet, so no change of the image runs before them.
+    yet, so no change of the image runs before them. `agent-runtime` has no
+    archive adapter yet, so a delete ends no agent sandbox.
 
 14. Some parts of Substrate have rights without a stored access policy.
     `ate-api-server` gives a system role to a client by the identity in its
