@@ -125,8 +125,9 @@ to an agent sandbox, and at the latest on 2027-01-31. The first of these counts.
 #### The steps after a loss
 
 The operator does these steps. Each run needs a yes of owner-main. For a sandbox
-with a sign-in, it also needs the yes of its owner. These steps are not proven
-on a cluster yet.
+with a sign-in, it also needs the yes of its owner. An actor without a record
+shows no holder and no sign-in, so treat each one as an actor with a sign-in.
+These steps are not proven on a cluster yet.
 
 In these commands, `<token-pipe>` stands for this text, with its pipe sign:
 
@@ -143,7 +144,7 @@ to a file.
    It shows `s3-closed.json`. The command
    `kubectl --context kore-nonprod --namespace ate-system get pod ate-golden-store-0`
    shows `2/2` in the column `READY`. With another answer, the writes can be
-   open. Then do not suspend an actor with a sign-in, because a suspend can
+   open. Then do not suspend an actor without a record, because a suspend can
    upload its memory. Close the writes first, with no golden build in progress.
 2. List the actors:
    `<token-pipe> kubectl ate get actors -a agent-runtime --context kore-nonprod --token-file -`.
@@ -156,8 +157,8 @@ to a file.
    `<id>.json` is there.
 5. Where the cluster has an egress gateway, set it to 0. No chart installs one
    today, so this step has no command yet.
-6. For each actor without a record that has a sign-in, ask its owner. Wait for
-   the yes.
+6. For each actor without a record, ask its owner. Wait for the yes. Without
+   that yes, do not suspend it and do not delete it.
 7. Suspend each actor without a record:
    `<token-pipe> kubectl ate suspend actor <name> -a agent-runtime --context kore-nonprod --token-file -`.
 8. Delete it. Do this also when the suspend fails:
