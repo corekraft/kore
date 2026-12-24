@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { commandAt } from "./command-word.js";
 import {
   heavyRunTail,
   joinWords,
@@ -7,36 +8,30 @@ import {
   wrapperRefusal,
 } from "./heavy-run-rules.js";
 
-const PREFIXES = [
-  "FOO=1",
-  ">/dev/null",
-  "> /dev/null",
-  "2>/dev/null",
-  "2>&1",
-  "then",
-  "!",
-  "{",
-  "(",
-  "builtin",
-  "command",
-  "time",
-  "time -p",
-];
+vi.mock("./command-word.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./command-word.js")>();
+  return { ...actual, commandAt: vi.fn(actual.commandAt) };
+});
+
 const LAUNCH = ["harness", "harness", "heavy-run"];
 
-describe("launchAt reads the launch behind each prefix kind", () => {
-  it.each(PREFIXES)("finds the launch behind %s", (prefix) => {
-    const prefixWords = prefix.split(" ");
-    const words = [...prefixWords, ...LAUNCH, "--", "ls"];
+describe("launchAt and wrapperRefusal start at the word commandAt finds", () => {
+  it("starts the launch at the word commandAt finds", () => {
+    vi.mocked(commandAt).mockReturnValueOnce(2);
 
-    expect(launchAt(words)).toBe(prefixWords.length);
-    expect(heavyRunTail(words)).toEqual(["ls"]);
+    expect(launchAt(["p1", "p2", ...LAUNCH, "--", "ls"])).toBe(2);
   });
 
-  it.each(PREFIXES)("refuses a wrapper behind %s", (prefix) => {
-    const words = [...prefix.split(" "), "nohup", "x"];
+  it("reads no launch where commandAt finds no word", () => {
+    vi.mocked(commandAt).mockReturnValueOnce(undefined);
 
-    expect(wrapperRefusal(words)).toMatch(/Instead/);
+    expect(launchAt(["X=1"])).toBeUndefined();
+  });
+
+  it("refuses the wrapper at the word commandAt finds", () => {
+    vi.mocked(commandAt).mockReturnValueOnce(1);
+
+    expect(wrapperRefusal(["p", "nohup", "x"])).toMatch(/Instead/);
   });
 });
 

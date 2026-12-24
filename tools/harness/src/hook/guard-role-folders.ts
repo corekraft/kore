@@ -34,14 +34,16 @@ function commandPart(segment: OpenSegment, heavy: boolean): string[] {
 }
 
 function plainFolder(segment: OpenSegment | undefined): string | undefined {
-  if (segment === undefined || segment.grouped === true) {
+  if (
+    segment === undefined ||
+    segment.grouped === true ||
+    segment.words[0] !== "cd"
+  ) {
     return undefined;
   }
-  const at = commandAt(segment.words);
-  const args = at === undefined ? [] : segment.words.slice(at + 1);
+  const args = segment.words.slice(1);
   const path = args[0];
-  return commandName(segment.words) === "cd" &&
-    args.length === 1 &&
+  return args.length === 1 &&
     path !== undefined &&
     !path.startsWith("-") &&
     !segment.open.some((flag) => flag)

@@ -66,6 +66,36 @@ describe("heavyFolders: the folders a heavy run is judged in", () => {
       ),
     ).toBeUndefined();
   });
+});
+
+describe("heavyFolders: a cd that is not the first word", () => {
+  it.each([
+    ["!"],
+    ["builtin"],
+    ["command"],
+    ["time"],
+    ["time -p"],
+    ["then"],
+    ["{"],
+    ["X=1"],
+    [">/dev/null"],
+    ["> /dev/null"],
+    ["2>&1"],
+  ])(
+    "refuses a cd behind the prefix %s, where cd is not the first word",
+    (prefix) => {
+      const words = prefix.split(" ");
+      vi.mocked(commandAt).mockReturnValue(words.length);
+
+      expect(
+        heavyFolders(
+          START,
+          [segment([...words, "cd", "tools"], true), segment(HEAVY)],
+          [false, true],
+        ),
+      ).toBeUndefined();
+    },
+  );
 
   it("refuses a dot in command position as a folder change", () => {
     expect(

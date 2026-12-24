@@ -6,6 +6,8 @@ describe("commandAt: the index of the word that runs, past its prefixes", () => 
     [["git", "add", "."], 0],
     [["nohup", "x"], 0],
     [["X=1", ".", "tools"], 1],
+    [["FOO=1", "harness"], 1],
+    [["then", "harness"], 1],
     [["if", ".", "tools"], 1],
     [["{", "."], 1],
     [["(", "."], 1],
