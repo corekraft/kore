@@ -259,16 +259,27 @@ class SubstrateSandboxClusterTest {
 
     @Test
     fun `the service makes only these Substrate calls, each on an actor of its atespace`() {
-        cluster.create(spec("7"), "session-1", started)
-        cluster.find("7")
-        cluster.list("factory")
-        cluster.suspend("7")
-        cluster.resume("7")
-        cluster.runEnded("7")
-        cluster.delete("7")
+        val talking = SubstrateSandboxCluster(ate, settings, records) { _, _ -> CommandResult("", "", 0) }
+
+        talking.create(spec("7"), "session-1", started)
+        talking.find("7")
+        talking.list("factory")
+        talking.suspend("7")
+        talking.resume("7")
+        talking.run("7", "uname -a")
+        talking.runEnded("7")
+        talking.delete("7")
 
         assertEquals(
-            setOf("create actor", "get actor", "resume actor", "suspend actor", "delete actor"),
+            setOf(
+                "create actor",
+                "get actor",
+                "resume actor",
+                "suspend actor",
+                "delete actor",
+                "create egress-policy",
+                "get egress-policy",
+            ),
             ate.calls.map { call -> call.split(" ").take(2).joinToString(" ") }.toSet(),
         )
     }
