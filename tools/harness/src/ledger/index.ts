@@ -6,7 +6,11 @@ export {
   readCachePath,
   type ReadCache,
 } from "./github-read-cache.js";
-export { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
+export {
+  APPROVED_MARKER,
+  REFUSED_MARKER,
+  type CommentFilter,
+} from "./github-owner-actions.js";
 export { decisionOverturnEvents } from "./github-decision-overturns.js";
 export { DEFAULT_DECISION, overturnEvents } from "./github-overturns.js";
 export { pollSignals } from "./github-signals.js";

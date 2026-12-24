@@ -34,6 +34,7 @@ function read(
       runner: fakeRunner(),
       clock: fakeClock(NOW),
       repo: REPO,
+      keep: (rows) => rows,
       owner: OWNER,
       ...(since === undefined ? {} : { since }),
     },
@@ -60,13 +61,14 @@ describe("readWindowed: where it starts", () => {
     expect(vi.mocked(fromActions).mock.calls[0]?.slice(1)).toEqual([
       REPO,
       OWNER,
+      expect.any(Function),
       "2026-02-14T00:00:00Z",
     ]);
   });
 
   it("takes --since as given when nothing is recorded, even a later one", async () => {
     await read([], {}, "2026-02-14T12:00:00Z");
-    expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
+    expect(vi.mocked(fromActions).mock.calls[0]?.[4]).toBe(
       "2026-02-14T12:00:00Z",
     );
   });
@@ -81,7 +83,7 @@ describe("readWindowed: where it starts", () => {
 
   it("uses --since when it reaches back further than that", async () => {
     await read(undefined, {}, "2026-02-13T00:00:00Z");
-    expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
+    expect(vi.mocked(fromActions).mock.calls[0]?.[4]).toBe(
       "2026-02-13T00:00:00Z",
     );
   });
@@ -132,7 +134,7 @@ describe("readWindowed: the owner's actions", () => {
 
   it("reads the owner's actions from the cursor's point, which the runs recorded since cannot move on (#2517)", async () => {
     await read(undefined, { actions: "2026-02-10T00:00:00Z" });
-    expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
+    expect(vi.mocked(fromActions).mock.calls[0]?.[4]).toBe(
       "2026-02-10T00:00:00Z",
     );
   });
@@ -143,7 +145,7 @@ describe("readWindowed: the owner's actions", () => {
       { actions: "2026-02-10T00:00:00Z" },
       "2026-02-09T00:00:00Z",
     );
-    expect(vi.mocked(fromActions).mock.calls[0]?.[3]).toBe(
+    expect(vi.mocked(fromActions).mock.calls[0]?.[4]).toBe(
       "2026-02-09T00:00:00Z",
     );
   });
