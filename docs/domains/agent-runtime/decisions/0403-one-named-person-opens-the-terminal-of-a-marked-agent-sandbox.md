@@ -62,7 +62,7 @@ These two tickets hold the decision:
 
 - An audit line for each call of the person that it admits, with the method and
   the path.
-- An audit line for each refusal of a token of that client, with its cause.
+- An audit line for each refusal of a call of the person, with its cause.
 - An audit line for each opening and each close of a terminal. With the audit log
   off, no terminal opens.
 
