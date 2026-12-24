@@ -25,10 +25,13 @@ class RoutePolicyTest :
                         "/login/oauth2/code/golden-path",
                         "/api/tiles",
                         "/api/events",
+                        "/api/health",
                     )
                 val protectedPaths =
                     listOf(
                         "/",
+                        "/api/healthz",
+                        "/api/health/extra",
                         "/api/orders",
                         "/api/whoami",
                         "/api/tiles/extra",

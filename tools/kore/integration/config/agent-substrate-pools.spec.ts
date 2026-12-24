@@ -7,63 +7,14 @@ import {
 } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { findRoot } from "../../src/config/index.js";
+import { chart, createPools, type Secret } from "./substrate-pools-support.js";
 
 const run = promisify(execFile);
-const chart = "infra/charts/platform-substrate-pools";
 const signer = "podcertificate-controller-system";
-
-interface Secret {
-  metadata: { name: string; namespace: string };
-  data: { pool: string; [entry: string]: string };
-}
-
-type Reply = (secret: Secret) => { status: number; message?: string };
-
-async function createPools(reply: Reply = () => ({ status: 201 })) {
-  const root = await findRoot();
-  const script = await import(
-    pathToFileURL(join(root, chart, "files/pools.mjs")).href
-  );
-  const sent: {
-    method: string;
-    url: string;
-    authorization: string;
-    secret: Secret;
-  }[] = [];
-  const lines: string[] = [];
-  const done = script.createPools({
-    token: "sa-token",
-    log: (line: string) => lines.push(line),
-    fetch: async (
-      url: string,
-      init: {
-        method: string;
-        headers: Record<string, string>;
-        body: string;
-      },
-    ) => {
-      const secret = JSON.parse(init.body) as Secret;
-      sent.push({
-        method: init.method,
-        url,
-        authorization: init.headers.authorization!,
-        secret,
-      });
-      const { status, message } = reply(secret);
-      return { status, json: async () => ({ message }) };
-    },
-  });
-  const error = await done.then(
-    () => undefined,
-    (cause: Error) => cause.message,
-  );
-  return { sent, lines, error };
-}
 
 const poolOf = (secret: Secret) =>
   JSON.parse(Buffer.from(secret.data.pool, "base64").toString());
@@ -78,7 +29,7 @@ const privateKeyOf = (pkcs8: string) =>
 const spki = (key: ReturnType<typeof createPublicKey>) =>
   key.export({ format: "der", type: "spki" });
 
-test("creates the three signer pools and the two actor identity pools with the token of the Job", async () => {
+test("creates the three signer pools and the two actor identity pools and the store keys with the token of the Job", async () => {
   const { sent, lines } = await createPools();
   const secrets = (namespace: string) =>
     `https://kubernetes.default.svc/api/v1/namespaces/${namespace}/secrets`;
@@ -88,6 +39,7 @@ test("creates the three signer pools and the two actor identity pools with the t
     [secrets(signer), "postgres-ca-pool"],
     [secrets("ate-system"), "actor-id-jwt-pool"],
     [secrets("ate-system"), "actor-id-ca-pool"],
+    [secrets("ate-system"), "ate-golden-store"],
   ]);
   expect(new Set(sent.map((s) => s.authorization))).toEqual(
     new Set(["Bearer sa-token"]),
@@ -98,6 +50,7 @@ test("creates the three signer pools and the two actor identity pools with the t
     `created ${signer}/postgres-ca-pool`,
     "created ate-system/actor-id-jwt-pool",
     "created ate-system/actor-id-ca-pool",
+    "created ate-system/ate-golden-store",
   ]);
 });
 
@@ -168,15 +121,16 @@ test("the actor identity CA Secret holds an ECDSA P-256 CA pool and, apart from 
   );
 });
 
-test("keeps each Secret that exists, and sends no request but the five creates", async () => {
+test("keeps each Secret that exists, and sends no request but the six creates", async () => {
   const { sent, lines } = await createPools(() => ({ status: 409 }));
-  expect(sent.map(({ method }) => method)).toEqual(Array(5).fill("POST"));
+  expect(sent.map(({ method }) => method)).toEqual(Array(6).fill("POST"));
   expect(lines).toEqual([
     `kept ${signer}/service-dns-ca-pool`,
     `kept ${signer}/pod-identity-ca-pool`,
     `kept ${signer}/postgres-ca-pool`,
     "kept ate-system/actor-id-jwt-pool",
     "kept ate-system/actor-id-ca-pool",
+    "kept ate-system/ate-golden-store",
   ]);
 });
 
@@ -199,6 +153,7 @@ test("a run after a partial run keeps what it made and creates the rest", async 
   expect(lines.map((line) => line.split(" ")[0])).toEqual([
     "kept",
     "kept",
+    "created",
     "created",
     "created",
     "created",

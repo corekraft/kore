@@ -9,6 +9,9 @@ vi.mock("./evidence-on-actions-flag.js", () => ({
   evidenceOnActionsOn: vi.fn(),
 }));
 vi.mock("./pr-evidence-actions.js", () => ({ evidenceOnActions: vi.fn() }));
+vi.mock("./evidence-no-test-flag.js", () => ({
+  evidenceNoTestFailsOn: vi.fn(),
+}));
 
 const readFile = vi.fn<(path: string) => Promise<string>>();
 const context = { deps: { fs: { readFile } } } as unknown as CommandContext;

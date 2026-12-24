@@ -7,7 +7,7 @@ export interface ReviewerSources {
 }
 
 export interface ReviewAccount {
-  readonly author: string;
+  readonly author?: string | undefined;
   readonly type?: string | undefined;
   readonly appSlug?: string | undefined;
 }
