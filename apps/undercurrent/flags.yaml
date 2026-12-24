@@ -120,6 +120,18 @@
         "criteria": ["a live run of harness cockpit lane-publish posts one record that the BFF stores on kore-nonprod"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.session-end",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows that a session ends eight hours after the sign-in at Keycloak, and that sign-out leads to the password form"],
+        "soakHours": 24
+      }
     }
   ]
 }
