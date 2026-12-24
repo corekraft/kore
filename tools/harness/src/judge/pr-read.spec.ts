@@ -13,6 +13,10 @@ vi.mock("./checks.js");
 vi.mock("./local-api.js");
 vi.mock("./pr-diff.js");
 vi.mock("./none-evidence.js", () => ({ closingOf: vi.fn() }));
+vi.mock("../marker-author/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../marker-author/index.js")>()),
+  markerAuthorsOn: vi.fn(),
+}));
 
 const ROOT = "/repo";
 const REPO = "corekraft/kore";
