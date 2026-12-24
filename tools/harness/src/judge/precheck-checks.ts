@@ -74,10 +74,7 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
           trust,
         )
       : [view.headSha];
-  const left =
-    light.light === true
-      ? ignoredVerdictLine(view.comments, trust, pr)
-      : undefined;
+  const left = ignoredVerdictLine(view.comments, trust, pr);
   if (left !== undefined) {
     context.deps.stderr(`${left}\n`);
   }

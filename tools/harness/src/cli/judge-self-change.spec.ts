@@ -240,8 +240,8 @@ describe("the self-change gate gives the challenger check the trust the flag nam
   });
 });
 
-describe("the self-change gate prints the notice for a challenger verdict it leaves out", () => {
-  it("prints one line with the count and the pull request, and no name, for a verdict from a bot named as the owner", async () => {
+describe("the self-change gate leaves the notice to the precheck gather, so a command prints it once", () => {
+  it("prints nothing for a challenger verdict from a bot named as the owner, because the precheck gather prints that line", async () => {
     const noticed: string[] = [];
     const withStderr = contextWith(
       { fs: {}, clock: {}, stderr: (text: string) => noticed.push(text) },
@@ -261,8 +261,6 @@ describe("the self-change gate prints the notice for a challenger verdict it lea
       ],
     } as never);
     await guardSelfChange(withStderr, TARGET, report());
-    expect(noticed).toEqual([
-      "Left out 1 comment on PR #7 that holds a verdict, because its author is not trusted (marker-known-authors).\n",
-    ]);
+    expect(noticed).toEqual([]);
   });
 });
