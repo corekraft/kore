@@ -51,7 +51,8 @@ async function checkPinnedScanner(): Promise<void> {
     }
     const failure = error as { status?: number | null; stderr?: unknown };
     throw new Error(
-      `trufflehog --version exited with code ${failure.status ?? "none"}: ${String(failure.stderr ?? error)}`,
+      `trufflehog --version exited with code ${failure.status ?? "none"}: ${String(failure.stderr ?? error)}. Fix the cause that the output names, then rerun this spec with KORE_CHECK_SCANNER_OPTIONS=1.`,
+      { cause: error },
     );
   }
   if (found !== `trufflehog ${pin}`) {
