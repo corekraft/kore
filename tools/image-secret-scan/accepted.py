@@ -30,6 +30,15 @@ def load(path, known):
     return entries
 
 
+def draft(findings):
+    entries = []
+    for finding in findings:
+        drafted = {**{field: finding[field] for field in FIELDS if field != "reason"}, "reason": ""}
+        if drafted not in entries:
+            entries.append(drafted)
+    return entries
+
+
 def covers(entry, image, finding):
     return (entry["image"], entry["path"], entry["rule"], entry["sha256"]) == (
         image,

@@ -24,6 +24,7 @@ dependencies {
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("dev.openfeature:sdk") {
@@ -42,6 +43,12 @@ dependencies {
 tasks.processResources {
     from("flags.yaml")
 }
+
+apply(from = "kubectl-ate.gradle.kts")
+val programVersion = extra["kubectlAteVersion"] as String
+val programSource = extra["kubectlAteSource"] as String
+val programSha256 = extra["kubectlAteSha256"] as String
+val programDirectory = extra["kubectlAteDirectory"] as File
 
 tasks.test {
     useJUnitPlatform()
@@ -150,9 +157,12 @@ val aotVerify by tasks.registering(Exec::class) {
     )
 }
 
+val programPath = "/app/bin/kubectl-ate"
+val programCommandVariable = "AGENTRUNTIME_SUBSTRATE_COMMAND"
+
 val extraStage = layout.buildDirectory.dir("extra")
 val stageExtras by tasks.registering(Copy::class) {
-    dependsOn(aotVerify)
+    dependsOn(aotVerify, "fetchKubectlAte")
     into(extraStage)
     from(imageStage.map { it.file("app/app.jar") })
     from(imageStage.map { it.dir("app/otel") }) { into("otel") }
@@ -169,6 +179,7 @@ jib {
         user = "65532"
         filesModificationTime = imageFileTime
         ports = listOf("8080")
+        environment = mapOf(programCommandVariable to programPath)
         labels.set(mapOf("org.opencontainers.image.source" to "https://github.com/corekraft/kore"))
         entrypoint = listOf(
             "java",
@@ -184,8 +195,35 @@ jib {
                 setFrom(extraStage.get().asFile)
                 into = "/app"
             }
+            path {
+                setFrom(programDirectory)
+                into = "/app/bin"
+            }
         }
+        permissions.set(mapOf(programPath to "755"))
     }
+}
+
+fun tasksBefore(task: Task): Set<String> =
+    task.taskDependencies.getDependencies(task).flatMap { tasksBefore(it) + it.name }.toSet()
+
+tasks.test {
+    val program = tasks.named("fetchKubectlAte").get().outputs.files.singleFile
+    val layer = jib.extraDirectories.paths.single { it.into == "/app/bin" }.from
+    mapOf(
+        "programVersion" to programVersion,
+        "programSource" to programSource,
+        "programSha256" to programSha256,
+        "programFile" to program.absolutePath,
+        "programLayer" to layer.toString(),
+        "programPermissions" to jib.extraDirectories.permissions.get()[programPath],
+        "user" to jib.container.user,
+        "commandVariable" to programCommandVariable,
+        "command" to jib.container.environment[programCommandVariable],
+        "gradleHome" to gradle.gradleHomeDir,
+        "tasksBeforeJib" to tasksBefore(tasks.named("jib").get()).joinToString(" "),
+        "tasksBeforeJibDockerBuild" to tasksBefore(tasks.named("jibDockerBuild").get()).joinToString(" "),
+    ).forEach { (name, value) -> systemProperty("image.$name", "$value") }
 }
 
 tasks.named("jib") { dependsOn(stageExtras) }
