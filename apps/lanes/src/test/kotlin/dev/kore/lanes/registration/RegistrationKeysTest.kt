@@ -1,0 +1,51 @@
+package dev.kore.lanes.registration
+
+import com.nimbusds.jose.crypto.RSASSAVerifier
+import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.RSAKey
+import com.nimbusds.jwt.SignedJWT
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+class RegistrationKeysTest {
+    @Test
+    fun `serves a key set that verifies the token of the run, with its issuer, audience, subject and expiry`() {
+        RegistrationKeys().use { keys ->
+            val keySet = JWKSet.parse(fetch(keys.keySetAddress))
+            val token = SignedJWT.parse(keys.tokenFor(RegistrationKeys.AUDIENCE))
+            val key = keySet.getKeyByKeyId(token.header.keyID) as RSAKey
+            assertThat(token.verify(RSASSAVerifier(key.toRSAPublicKey()))).isTrue()
+
+            val claims = token.jwtClaimsSet
+            assertThat(claims.issuer).isEqualTo(keys.issuer)
+            assertThat(claims.audience).containsExactly(RegistrationKeys.AUDIENCE)
+            assertThat(claims.subject).isEqualTo(RegistrationKeys.SUBJECT)
+            assertThat(Duration.between(claims.issueTime.toInstant(), claims.expirationTime.toInstant()))
+                .isEqualTo(Duration.ofMinutes(5))
+        }
+    }
+
+    @Test
+    fun `serves a key set with the public key only, so no private key part leaves the run`() {
+        RegistrationKeys().use { keys ->
+            val keySet = JWKSet.parse(fetch(keys.keySetAddress))
+            assertThat(keySet.keys).hasSize(1)
+            assertThat(keySet.keys.single().isPrivate).isFalse()
+        }
+    }
+
+    private fun fetch(address: String): String {
+        val response =
+            HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create(address)).GET().build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+        assertThat(response.statusCode()).describedAs("the status of GET $address").isEqualTo(200)
+        return response.body()
+    }
+}
