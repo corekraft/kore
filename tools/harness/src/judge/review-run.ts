@@ -24,6 +24,8 @@ export interface ReviewPorts {
     findings?: number,
     rules?: readonly string[],
   ): Promise<void>;
+  runLine(): Promise<string>;
+  bundleSound(bundle: string, head: string): Promise<boolean>;
 }
 
 export interface ReviewRunResult {
@@ -105,7 +107,7 @@ export class ReviewRun {
       const findings = await this.review(
         pr,
         reviewed,
-        delta ? earlierReview(seen) : undefined,
+        delta ? await this.trustedEarlier(seen) : undefined,
       );
       const now = await this.ports.view(pr);
       if (now.headSha !== reviewed) {
@@ -113,7 +115,14 @@ export class ReviewRun {
         continue;
       }
       const done = await postReview(
-        { pr, findings, dryRun: false, sender, reviewers },
+        {
+          pr,
+          findings,
+          dryRun: false,
+          sender,
+          reviewers,
+          runLine: await this.ports.runLine(),
+        },
         now,
         (body) => this.ports.comment(pr, body),
       );
@@ -129,6 +138,23 @@ export class ReviewRun {
     throw new JudgeError(
       `PR #${pr}'s head moved during every review (${this.maxRuns} runs), so no verdict was posted. Wait until the writer has stopped pushing, then rerun \`harness review run ${pr}\`.`,
     );
+  }
+
+  private async trustedEarlier(
+    view: PrView,
+  ): Promise<EarlierReview | undefined> {
+    const earlier = earlierReview(view);
+    const line = earlier?.line;
+    if (
+      earlier === undefined ||
+      line === undefined ||
+      !line.head.toLowerCase().startsWith(earlier.head.toLowerCase())
+    ) {
+      return undefined;
+    }
+    return (await this.ports.bundleSound(line.bundle, line.head))
+      ? earlier
+      : undefined;
   }
 
   private async review(

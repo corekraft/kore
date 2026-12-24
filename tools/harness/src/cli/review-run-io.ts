@@ -1,11 +1,18 @@
 import {
   JudgeError,
+  reviewRunLine,
   type BranchReviewPorts,
   type PrView,
   type ReviewPorts,
 } from "../judge/index.js";
 import type { Ledger } from "../ledger/index.js";
-import type { CommandContext, RunResult } from "../runtime/index.js";
+import {
+  bundleCommit,
+  withoutGitEnv,
+  type CliDeps,
+  type CommandContext,
+  type RunResult,
+} from "../runtime/index.js";
 import {
   briefArgs,
   endOnHc,
@@ -190,6 +197,44 @@ export async function sessionReviewPorts(
       if (ledgered) {
         await recordReviewRun(context, ledger, pr, { label, findings, rules });
       }
+    },
+    ...runLinePorts(deps, root, tool),
+  };
+}
+
+type Tool = (command: string, args: string[], what: string) => Promise<string>;
+
+export function runLinePorts(
+  deps: Pick<CliDeps, "runner" | "env">,
+  root: string,
+  tool: Tool,
+): Pick<ReviewPorts, "runLine" | "bundleSound"> {
+  const git = (args: string[]) =>
+    deps.runner.run("git", args, { cwd: root, env: withoutGitEnv(deps.env) });
+  return {
+    runLine: async () => {
+      const branch = await tool(
+        "git",
+        ["rev-parse", "--abbrev-ref", "HEAD"],
+        "git rev-parse",
+      );
+      const head = await tool("git", ["rev-parse", "HEAD"], "git rev-parse");
+      return reviewRunLine(branch.trim(), head.trim(), bundleCommit());
+    },
+    bundleSound: async (bundle, head) => {
+      const base = await git(["merge-base", head, "origin/main"]);
+      if (base.code !== 0) {
+        return false;
+      }
+      const diff = await git([
+        "diff",
+        "--quiet",
+        bundle,
+        base.stdout.trim(),
+        "--",
+        "tools/harness",
+      ]);
+      return diff.code === 0;
     },
   };
 }
