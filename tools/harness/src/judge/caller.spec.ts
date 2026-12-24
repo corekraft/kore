@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ACTS,
   JUDGE_START,
@@ -16,6 +16,8 @@ import {
   writer,
 } from "./caller-support.js";
 import { requireJudge } from "./caller.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 const PROCESS_FIX = "where this user can read the processes above it";
 
