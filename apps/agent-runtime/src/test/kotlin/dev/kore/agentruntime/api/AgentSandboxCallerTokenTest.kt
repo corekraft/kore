@@ -101,7 +101,7 @@ private fun route(action: String, one: String) = when (action) {
     "stop" -> delete(one)
     "suspend" -> post("$one/suspend")
     "resume" -> post("$one/resume")
-    "open a terminal in" -> get("$one/terminal").header("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+    "open a terminal in" -> get("$one/terminal").upgrading()
     else -> post("$one/commands").contentType(MediaType.APPLICATION_JSON).content("""{"command": "id"}""")
 }
 

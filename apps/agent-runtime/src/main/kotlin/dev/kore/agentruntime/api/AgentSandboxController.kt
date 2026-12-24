@@ -63,6 +63,25 @@ private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
 
+private fun HttpServletRequest.lists(header: String, token: String) =
+    getHeaders(header).asSequence().flatMap { it.split(',') }.any { it.trim().equals(token, ignoreCase = true) }
+
+private fun requireWebSocket(request: HttpServletRequest, key: String?): String {
+    val wrong = when {
+        !request.lists("Upgrade", "websocket") -> "Upgrade"
+        !request.lists("Connection", "upgrade") -> "Connection"
+        request.getHeader("Sec-WebSocket-Version") != "13" -> "Sec-WebSocket-Version"
+        key == null || !SOCKET_KEY.matches(key) -> SOCKET_KEY_HEADER
+        else -> return requireNotNull(key)
+    }
+    throw FieldInvalid(
+        wrong,
+        "This path opens a terminal over a websocket, and the header $wrong is missing or wrong. Send a " +
+            "websocket upgrade request: Upgrade: websocket, Connection: Upgrade, Sec-WebSocket-Version: 13 " +
+            "and $SOCKET_KEY_HEADER.",
+    )
+}
+
 @RestController
 @RequestMapping("/api/v1/agent-sandboxes")
 class AgentSandboxController(
@@ -134,20 +153,14 @@ class AgentSandboxController(
         response: HttpServletResponse,
     ) {
         requireHolder(id, request)
-        if (key == null || !SOCKET_KEY.matches(key)) {
-            throw FieldInvalid(
-                SOCKET_KEY_HEADER,
-                "This path opens a terminal over a websocket. Send a websocket upgrade request with the " +
-                    "header $SOCKET_KEY_HEADER.",
-            )
-        }
+        val socketKey = requireWebSocket(request, key)
         if (!TERMINAL_NAME.matches(name)) {
             throw FieldInvalid(
                 "name",
                 "Send a name of 1 to 63 letters, digits, - and _ that starts with a letter or a digit.",
             )
         }
-        val terminal = service.openTerminal(id, name, key, rows, cols)
+        val terminal = service.openTerminal(id, name, socketKey, rows, cols)
         runCatching {
             response.status = HttpServletResponse.SC_SWITCHING_PROTOCOLS
             response.setHeader("Upgrade", "websocket")
