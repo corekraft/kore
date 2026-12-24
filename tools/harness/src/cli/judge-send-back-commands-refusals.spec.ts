@@ -18,6 +18,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   hasSentBack: vi.fn(),
   approvedAfter: vi.fn(() => false),
   readPr: vi.fn(),
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
   sentBackAt: vi.fn(() => undefined),
   sendBackBody: vi.fn(),
 }));

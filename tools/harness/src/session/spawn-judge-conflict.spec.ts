@@ -19,6 +19,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   sendBackBody: vi.fn(),
   sendBackLabel: vi.fn(() => "LABEL @abc1234"),
   sendBackLedgerOf: vi.fn(() => Promise.resolve(LEDGER)),
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
 }));
 vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 
@@ -212,6 +213,7 @@ describe("session spawn does not repost a conflict send-back on a rerun", () => 
     expect(hasSentBack).toHaveBeenCalledExactlyOnceWith(
       { comments: [{ body: "earlier comment" }], headSha: HEAD },
       CONFLICT_TEXT,
+      undefined,
     );
     expect(postsOf(d)).toEqual([]);
     expect(recordSendBackEvent).toHaveBeenCalledOnce();

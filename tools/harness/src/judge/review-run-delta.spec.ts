@@ -19,6 +19,7 @@ vi.mock("./review-post.js", () => ({
 }));
 vi.mock("./review-delta.js", () => ({
   earlierReview: vi.fn<(view: PrView) => EarlierReview | undefined>(),
+  ignoredSendBackOf: vi.fn(() => undefined),
 }));
 vi.mock("./review-verdict-read.js", () => ({
   readVerdict: vi.fn<(text: string) => string[] | undefined>(),
@@ -157,7 +158,7 @@ describe("ReviewRun labels a delta review and reads its earlier verdict from the
 
   it("reads the earlier verdict from the same view the head came from", async () => {
     await new ReviewRun(io).run(42, WHO);
-    expect(earlierReview).toHaveBeenCalledWith(view(HEAD_A));
+    expect(earlierReview).toHaveBeenCalledWith(view(HEAD_A), undefined);
   });
 
   it("gives today's brief and label when there is no earlier verdict, or only one on the current head", async () => {

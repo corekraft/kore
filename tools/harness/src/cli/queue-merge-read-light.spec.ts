@@ -50,6 +50,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
     .JudgeError,
   withLightReview: vi.fn(),
   lightHeadsOf: vi.fn(),
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
@@ -170,6 +171,7 @@ describe("readMergeQueue: a pull request with no review comment, by its light pa
       viewWith(),
       true,
       [HEAD],
+      undefined,
     );
   });
 
@@ -182,6 +184,7 @@ describe("readMergeQueue: a pull request with no review comment, by its light pa
       viewWith(),
       true,
       [HEAD, OLD],
+      undefined,
     );
   });
 
