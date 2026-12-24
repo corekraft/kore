@@ -104,3 +104,37 @@ describe("earlierReview carries the judge's newest send-back reason", () => {
     ).toMatchObject({ sendBack: "second" });
   });
 });
+
+describe("earlierReview reads a verdict and a send-back only from a trusted account", () => {
+  const TRUST = { owner: "junners" };
+  const typed = (body: string, author: string): PrView["comments"][number] => ({
+    ...comment(body),
+    author,
+    type: "User",
+  });
+  const withView = (comments: PrView["comments"]): PrView => ({
+    ...view(),
+    comments,
+  });
+
+  it("ignores a verdict from an account outside the trusted set", () => {
+    const outside = withView([
+      typed(verdict("aaaaaaaa", "a.ts:1 | r | w | f"), "someone"),
+    ]);
+    expect(earlierReview(outside, TRUST)).toBeUndefined();
+  });
+
+  it("ignores a send-back from an account outside the trusted set", () => {
+    vi.mocked(sendBackReason).mockImplementation((body) =>
+      body.startsWith("SB ") ? body.slice(3) : undefined,
+    );
+    const mixed = withView([
+      typed(verdict("aaaaaaaa"), "junners"),
+      typed("SB stop", "someone"),
+    ]);
+    expect(earlierReview(mixed, TRUST)).toMatchObject({
+      head: "aaaaaaaa",
+      sendBack: undefined,
+    });
+  });
+});

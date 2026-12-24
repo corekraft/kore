@@ -8,11 +8,19 @@ vi.mock("../sender/index.js", () => ({
 }));
 import {
   hasSentBack,
+  ignoredSendBackLine,
   sendBackBody,
   sendBackHead,
   sentBackAt,
   sendBackReason,
 } from "./send-back.js";
+
+const TRUST = { owner: "junners" };
+const fromUser = (body: string, author: string) => ({
+  ...comment(body),
+  author,
+  type: "User",
+});
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 
@@ -119,6 +127,47 @@ describe("sentBackAt", () => {
     const older = sendBackBody("the diff is empty", "1111111");
     expect(
       sentBackAt(view([comment(older)]), "the diff is empty"),
+    ).toBeUndefined();
+  });
+});
+
+describe("hasSentBack and sentBackAt take a send-back only from a trusted account", () => {
+  const body = sendBackBody("the diff is empty", HEAD);
+
+  it("does not count a send-back with the same text from an account outside the set", () => {
+    const outside = view([fromUser(body, "someone")]);
+    expect(hasSentBack(outside, "the diff is empty", TRUST)).toBe(false);
+    expect(sentBackAt(outside, "the diff is empty", TRUST)).toBeUndefined();
+  });
+
+  it("counts the same send-back from the owner", () => {
+    const owned = view([fromUser(body, "junners")]);
+    expect(hasSentBack(owned, "the diff is empty", TRUST)).toBe(true);
+    expect(sentBackAt(owned, "the diff is empty", TRUST)).toBe(
+      "2026-11-14T10:00:00Z",
+    );
+  });
+});
+
+describe("ignoredSendBackLine names a send-back that the filter left out, by count and pull request only", () => {
+  const body = sendBackBody("the diff is empty", HEAD);
+
+  it("prints one line with the count and the pull request, and no text or author", () => {
+    const line = ignoredSendBackLine(
+      [fromUser(body, "someone"), fromUser("principles-review: none", "x")],
+      TRUST,
+      42,
+    );
+    expect(line).toBe(
+      "Left out 1 comment on PR #42 that starts like a send-back: its author is not a trusted account (marker-known-authors).",
+    );
+    expect(line).not.toContain("someone");
+    expect(line).not.toContain("diff is empty");
+  });
+
+  it("prints nothing while the filter is off", () => {
+    expect(
+      ignoredSendBackLine([fromUser(body, "someone")], undefined, 42),
     ).toBeUndefined();
   });
 });

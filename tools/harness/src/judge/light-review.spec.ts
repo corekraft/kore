@@ -64,6 +64,24 @@ describe("lightReview passes a light pull request unless a failed verdict is on 
     expect(lightReview(view({ comments }), HEADS)).toEqual({ result: "pass" });
   });
 
+  it("passes a light pull request whose failed verdict comes from an account outside the trusted set", () => {
+    const comments = [
+      { ...review("principles-review: 2 violations", "someone"), type: "User" },
+    ];
+    expect(
+      lightReview(view({ comments }), HEADS, { owner: "junners" }),
+    ).toEqual({ result: "pass" });
+  });
+
+  it("fails a light pull request on a failed verdict from the owner's account", () => {
+    const comments = [
+      { ...review("principles-review: 2 violations", "junners"), type: "User" },
+    ];
+    expect(
+      lightReview(view({ comments }), HEADS, { owner: "junners" }),
+    ).toEqual({ result: "fail", detail: `2 violations. ${FIX}` });
+  });
+
   it("reads each verdict without its sender line before it judges the head", () => {
     const comments = [review("principles-review: 2 violations", "someone")];
     vi.mocked(withoutSender).mockReturnValue(
