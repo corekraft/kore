@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.LocalAdmission
 import dev.kore.agentruntime.api.CallerResolver
@@ -18,14 +19,19 @@ import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
-import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.ExpirySweeper
+import dev.kore.agentruntime.sandbox.ServiceHistory
+import dev.kore.agentruntime.sandbox.signInFor
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
@@ -108,6 +114,12 @@ class AgentRuntimeConfiguration {
     ): WarmPool = WarmPool(cluster, settings, clock, ids, admission) { flags.isOn(SANDBOX_API, WARM_POOL_SUBJECT) }
 
     @Bean
+    fun serviceHistory(cluster: SandboxCluster, settings: AgentRuntimeSettings): ServiceHistory {
+        if (cluster !is SubstrateSandboxCluster) return ServiceHistory()
+        return ServiceHistory(HistoryFile(Path.of(settings.substrate.records, "history", "history.json")))
+    }
+
+    @Bean
     fun sandboxService(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
@@ -117,20 +129,32 @@ class AgentRuntimeConfiguration {
         pool: WarmPool,
         admission: AdmissionPort,
         identity: ObjectProvider<WorkerIdentityPort>,
+        signIns: ObjectProvider<SignInPort>,
+        results: ObjectProvider<ResultsPort>,
+        notices: ServiceHistory,
     ): SandboxService = SandboxService(
         cluster,
         settings,
         clock,
         ids,
-        archive.getIfAvailable { ArchivePort { ArchiveResult.Failed("no archive adapter is set") } },
+        archive.getIfAvailable { NoArchiveAdapter },
         pool,
         admission,
         identity = identity.getIfAvailable(),
+        signIns = signIns.getIfAvailable { signInFor(cluster) },
+        history = notices,
+        results = results.getIfAvailable { ResultsPort { false } },
     )
 
     @Bean
     fun expirySweeper(service: SandboxService, settings: AgentRuntimeSettings, clock: Clock): ExpirySweeper =
         ExpirySweeper(service, settings, clock)
+
+    @Bean
+    fun personValues(
+        @Value("\${agent-runtime.person.client-id:}") clientId: String,
+        @Value("\${agent-runtime.person.directory:/etc/agent-runtime/person}") directory: String,
+    ): PersonValues = PersonValues.read(clientId, Path.of(directory))
 
     @Bean
     fun callerResolver(

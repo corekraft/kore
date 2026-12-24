@@ -89,6 +89,17 @@ class RouterChannelTest {
     }
 
     @Test
+    fun `the log text of an answer that is not 200 holds the status and none of the answer`() {
+        val channel = channel(answer("500 Internal Server Error", "made-up-value"))
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "true") }
+
+        assertTrue("made-up-value" in failed.message.orEmpty(), failed.message)
+        assertTrue("atenet-router answered 500" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
     fun `an answer with no exit code is a failure of a command that may have run`() {
         val channel = channel(answer("200 OK", "{}"))
 
@@ -136,6 +147,71 @@ class RouterChannelTest {
 
         assertTrue(failed.mayHaveRun && trickle.closed, failed.message)
         assertTrue("raise agent-runtime.substrate.timeout-seconds" in failed.message.orEmpty(), failed.message)
+    }
+
+    private val slowInstall = AgentRuntimeSettings.Substrate(timeoutSeconds = 1, installTimeoutSeconds = 10)
+
+    private fun answersAfter(millis: Long): FakeRouter {
+        val body = answer("200 OK", """{"stdout": "ok", "stderr": "", "exitCode": 0}""").toByteArray()
+        return FakeRouter(object : ByteArrayInputStream(body) {
+            private var waited = false
+
+            override fun read(): Int {
+                if (!waited) Thread.sleep(millis).also { waited = true }
+                return super.read()
+            }
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (!waited) Thread.sleep(millis).also { waited = true }
+                return super.read(buffer, offset, length)
+            }
+        })
+    }
+
+    @Test
+    fun `the install step waits for its own limit, longer than the limit of a command`() {
+        val slow = answersAfter(1500)
+        val channel = RouterChannel({ slow }, "router.invalid", slowInstall)
+
+        assertEquals(CommandResult("ok", "", 0), channel.install("sandbox-7", "install"))
+        assertEquals(10_000, slow.lastTimeout)
+
+        val command = RouterChannel({ answersAfter(1500) }, "router.invalid", slowInstall)
+        assertThrows(SubstrateFailed::class.java) { command.run("sandbox-7", "true") }
+    }
+
+    @Test
+    fun `an install over its limit names the setting of the install step`() {
+        val shortInstall = AgentRuntimeSettings.Substrate(installTimeoutSeconds = 1)
+        val channel = RouterChannel({ answersAfter(3000) }, "router.invalid", shortInstall)
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.install("sandbox-7", "install") }
+
+        val message = failed.message.orEmpty()
+        assertTrue("raise agent-runtime.substrate.install-timeout-seconds" in message, message)
+        assertTrue("sandbox-7" !in message && failed.retry && !failed.mayHaveRun, message)
+    }
+
+    private fun lostInstall(channel: RouterChannel, again: Boolean) {
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.install("sandbox-7", "install") }
+        val message = failed.message.orEmpty().take(2000)
+        assertTrue("sandbox-7" !in message && "kubectl" !in message && "of the command" !in message, message)
+        assertTrue(failed.retry == again && !failed.mayHaveRun, message)
+    }
+
+    @Test
+    fun `a failed install names no actor and no command of a caller, and says if a new start can help`() {
+        lostInstall(channel(answer("503 Service Unavailable", "no actor sandbox-7 yet")), again = true)
+        lostInstall(channel(answer("403 Forbidden", "denied")), again = false)
+        lostInstall(channel(answer("200 OK", "{}")), again = false)
+        lostInstall(channel(answer("200 OK", "", "transfer-encoding: chunked\r\n")), again = false)
+        lostInstall(channel(answer("200 OK", "a".repeat(8 * 1024 * 1024 + 1))), again = false)
+        lostInstall(channel(answer("200 OK", "not json")), again = true)
+        lostInstall(channel(""), again = true)
+        lostInstall(RouterChannel({ throw IOException("refused") }, "router.invalid", slowInstall), again = true)
+        Thread.currentThread().interrupt()
+        lostInstall(channel(""), again = true)
+        assertTrue(Thread.interrupted())
     }
 
     @Test

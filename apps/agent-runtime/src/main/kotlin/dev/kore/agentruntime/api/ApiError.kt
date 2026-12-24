@@ -15,7 +15,7 @@ import dev.kore.agentruntime.sandbox.UnknownService
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
-import dev.kore.agentruntime.sandbox.SignInChanged
+import dev.kore.agentruntime.sandbox.RequestKeyRefused
 import dev.kore.agentruntime.sandbox.TerminalsFull
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
@@ -86,7 +86,7 @@ class ApiErrors {
 
     @ExceptionHandler
     fun actionFailed(error: SandboxActionFailed): ResponseEntity<ApiError> {
-        log.warn("The sandbox cluster did not do a call", error)
+        log.warn("The sandbox cluster did not do a call: {}", error.withoutOutput)
         if (error.mayHaveRun) {
             val unsure = SandboxActionFailed(MAY_HAVE_RUN)
             return refuse(HttpStatus.BAD_GATEWAY, "ACTION_FAILED", unsure, emptyMap(), retry = false)
@@ -115,7 +115,7 @@ class ApiErrors {
         refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
 
     @ExceptionHandler
-    fun signInChanged(error: SignInChanged): ResponseEntity<ApiError> =
+    fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
 
     @ExceptionHandler
