@@ -26,9 +26,14 @@ spec:
         app.kubernetes.io/part-of: agent-runtime
         platform.kore.dev/service-account: agent-runtime
         istio.io/dataplane-mode: ambient
-      {{- if kindIs "map" .Values.flags }}
+      {{- if or (kindIs "map" .Values.flags) .Values.substrateSetupVersion }}
       annotations:
+        {{- if kindIs "map" .Values.flags }}
         checksum/flags: {{ toJson .Values.flags | sha256sum }}
+        {{- end }}
+        {{- with .Values.substrateSetupVersion }}
+        checksum/actor-template: {{ . | quote }}
+        {{- end }}
       {{- end }}
     spec:
       serviceAccountName: agent-runtime

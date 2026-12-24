@@ -46,7 +46,10 @@ beforeAll(async () => {
   repository = withService(await loadRepository("nonprod", await findRoot()));
 });
 
-async function manifests(substrate: boolean): Promise<Rendered[]> {
+async function manifests(
+  substrate: boolean,
+  ...args: string[]
+): Promise<Rendered[]> {
   const environment = repository.environment;
   const features = { ...environment.features, "agent-substrate": substrate };
   return rendered(
@@ -54,7 +57,15 @@ async function manifests(substrate: boolean): Promise<Rendered[]> {
     "kore-agent-runtime",
     "--set-string",
     `image.digest=${digest}`,
+    ...args,
   );
+}
+
+async function podAnnotations(...args: string[]): Promise<unknown> {
+  const [deployment] = ofKind(await manifests(true, ...args), "Deployment");
+  return (
+    deployment!.spec as { template: { metadata: { annotations?: unknown } } }
+  ).template.metadata.annotations;
 }
 
 function ofKind(found: Rendered[], ...kinds: string[]): Rendered[] {
@@ -108,6 +119,21 @@ test("with agent substrate on, the service gets each setting of the Substrate ad
     AGENTRUNTIME_SUBSTRATE_ROUTERCA: `${directory}/router-ca.pem`,
     AGENTRUNTIME_SUBSTRATE_TEMPLATEFILE: `${directory}/actor-template.json`,
   });
+});
+
+test("the pod carries a checksum of the actor template beside that of the flags, so that a new template restarts the service", async () => {
+  expect(
+    await podAnnotations(
+      "--set-string",
+      "substrateSetupVersion=fedcba9876543210",
+      "--set-json",
+      'flags={"agent-runtime.substrate":true}',
+    ),
+  ).toEqual({
+    "checksum/actor-template": "fedcba9876543210",
+    "checksum/flags": expect.stringMatching(/^[0-9a-f]{64}$/),
+  });
+  expect(await podAnnotations()).toBeUndefined();
 });
 
 test("the pod takes a short-lived token, its router identity, the CA and the files, and no optional source, so it does not start before each one exists", async () => {
