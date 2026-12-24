@@ -262,6 +262,16 @@ test("beats every 30 seconds until it is aborted, while requests are not watched
   }
 });
 
+test("returns at once, without beating, when the signal is already aborted", async () => {
+  const abort = new AbortController();
+  abort.abort();
+  const beats = vi.fn();
+
+  await keepBeating(abort.signal, beats);
+
+  expect(beats).not.toHaveBeenCalled();
+});
+
 test("answers the probes without reading the metrics", async () => {
   const read = async (): Promise<string> => {
     throw new Error("the metrics must not be read on a probe");
