@@ -1155,6 +1155,12 @@ class JdbcLatestViewTest :
                 answer.service("undercurrent").get("features").size() shouldBe 0
             }
 
+            it("counts an activation record in generatedAt with the feature cells flag off") {
+                val answer = snapshotOf(listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION))
+
+                answer.get("generatedAt").asString() shouldBe LATER
+            }
+
             it("takes the newest activation record of each environment for the cell") {
                 val answer =
                     featuresOf(
