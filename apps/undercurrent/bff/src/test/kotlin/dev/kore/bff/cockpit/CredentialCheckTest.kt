@@ -235,6 +235,22 @@ class CredentialCheckTest :
                 recorder.posts.isEmpty() shouldBe true
             }
 
+            it("answers the place and how to fix a post that the stricter text check refuses") {
+                val token = signed(publisherKey, Claims().toJwt())
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val body = snapshotText {
+                    (get("services").get(0) as ObjectNode).put("name", "read [/invented]")
+                }
+
+                val result =
+                    mockMvcFor(INGEST_ON, IngestRoute(PostRecorder(), check))
+                        .postSnapshot("Bearer $token", body)
+
+                result.response.status shouldBe 422
+                result.response.contentAsString shouldBe
+                    """{"pointers":["/services/0/name"],"fix":"$REWORD_ANSWER"}"""
+            }
+
             it(
                 "answers 413 to a body over 64 KiB before it is parsed, and does not hand it to the appender"
             ) {

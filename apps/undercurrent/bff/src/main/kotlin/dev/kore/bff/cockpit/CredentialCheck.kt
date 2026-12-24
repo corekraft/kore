@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.core.env.Environment
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2TokenValidator
@@ -84,7 +85,7 @@ class CockpitIngestConfiguration {
                 username = settings.username
                 password = settings.password()
             }
-        return IngestRoute(SnapshotRecordAppender(pool, states))
+        return IngestRoute(SnapshotRecordAppender(pool, states), CockpitTextCheck(states::onNames))
     }
 }
 
@@ -138,6 +139,14 @@ class CockpitIngestController(
         }
     }
 
-    private fun answerOf(result: IngestResult): ResponseEntity<String> =
-        ResponseEntity.status(result.httpStatus).body((result as? IngestResult.Unavailable)?.reason)
+    private fun answerOf(result: IngestResult): ResponseEntity<String> {
+        val refused = result as? IngestResult.Redacted
+        val answer = ResponseEntity.status(result.httpStatus)
+        return if (refused?.fix == null) {
+            answer.body((result as? IngestResult.Unavailable)?.reason)
+        } else {
+            val body = mapOf("pointers" to refused.pointers, "fix" to refused.fix)
+            answer.contentType(MediaType.APPLICATION_JSON).body(MAPPER.writeValueAsString(body))
+        }
+    }
 }

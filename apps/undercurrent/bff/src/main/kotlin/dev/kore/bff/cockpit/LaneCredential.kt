@@ -65,17 +65,15 @@ interface LaneAppender {
 class LaneRoute(
     private val appender: LaneAppender,
     private val rate: (String) -> RateDecision,
+    private val textCheck: CockpitTextCheck = CockpitTextCheck({ emptySet() }),
 ) {
     fun admit(): RateDecision = rate(LANE_RATE_BUCKET)
 
     fun post(json: JsonNode): IngestResult {
         val errors = LaneRecordCheck.check(json)
-        val secrets = if (errors.isEmpty()) findSecrets(json) else emptyList()
-        return when {
-            errors.isNotEmpty() -> IngestResult.Invalid(errors)
-            secrets.isNotEmpty() -> IngestResult.Redacted(secrets)
-            else -> handOn(json)
-        }
+        if (errors.isNotEmpty()) return IngestResult.Invalid(errors)
+        val record = "lane ${json.get("name").stringValue()}"
+        return textCheck.redactionOf(record, json) ?: handOn(json)
     }
 
     private fun handOn(json: JsonNode): IngestResult =
@@ -106,7 +104,11 @@ class CockpitLaneConfiguration {
                 username = settings.username
                 password = settings.password()
             }
-        return LaneRoute(LaneRecordAppender(pool, states), RateLimit(pool)::admit)
+        return LaneRoute(
+            LaneRecordAppender(pool, states),
+            RateLimit(pool)::admit,
+            CockpitTextCheck(states::onNames),
+        )
     }
 }
 
@@ -175,7 +177,7 @@ class CockpitLaneController(
             }
 
             is IngestResult.Redacted -> {
-                pointers(result.pointers)
+                pointers(result.pointers, result.fix)
             }
 
             is IngestResult.Unavailable -> {
@@ -187,8 +189,13 @@ class CockpitLaneController(
             }
         }
 
-    private fun pointers(found: List<String>): ResponseEntity<String> =
-        ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+    private fun pointers(
+        found: List<String>,
+        fix: String? = null,
+    ): ResponseEntity<String> {
+        val answer = listOfNotNull("pointers" to found, fix?.let { "fix" to it }).toMap()
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
             .contentType(MediaType.APPLICATION_JSON)
-            .body(LANE_MAPPER_JSON.writeValueAsString(mapOf("pointers" to found)))
+            .body(LANE_MAPPER_JSON.writeValueAsString(answer))
+    }
 }

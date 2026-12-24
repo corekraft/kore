@@ -7,9 +7,12 @@ private val forbiddenFragments =
 
 internal fun containsRedaction(text: String): Boolean = forbiddenFragments.any { text.contains(it) }
 
-fun findSecrets(node: JsonNode): List<String> {
+fun findSecrets(
+    node: JsonNode,
+    refused: (String) -> Boolean = ::containsRedaction,
+): List<String> {
     val found = mutableListOf<String>()
-    collectSecrets(node, "", found)
+    collectSecrets(node, "", found, refused)
     return found
 }
 
@@ -17,10 +20,11 @@ private fun collectSecrets(
     node: JsonNode,
     pointer: String,
     found: MutableList<String>,
+    refused: (String) -> Boolean,
 ) {
     when {
         node.isString -> {
-            if (containsRedaction(node.asString())) found += pointer
+            if (refused(node.asString())) found += pointer
         }
 
         node.isObject -> {
@@ -29,12 +33,15 @@ private fun collectSecrets(
                     property.value,
                     pointer + "/" + escapePointerToken(property.key),
                     found,
+                    refused,
                 )
             }
         }
 
         node.isArray -> {
-            node.forEachIndexed { index, child -> collectSecrets(child, "$pointer/$index", found) }
+            node.forEachIndexed { index, child ->
+                collectSecrets(child, "$pointer/$index", found, refused)
+            }
         }
     }
 }

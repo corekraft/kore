@@ -13,7 +13,9 @@ private val mapper = ObjectMapper()
 
 private const val REDACTION_FIX =
     "Remove the path, the token, the email, the owner name, the tailnet address " +
-        "or a run of 32 or more letters, digits, +, _ or = with no break."
+        "or a run of 32 or more letters, digits, +, _ or = with no break. " +
+        "Reword a word that starts with / or a web address outside " +
+        "https://github.com/corekraft/."
 private const val HIDDEN_FIX =
     "Remove each field that the layout does not name. A name that holds a path, a token, " +
         "an email or an owner name is not shown: check each field of this object."
@@ -57,6 +59,16 @@ class LaneSubjectCheckTest :
 
                 refused.shouldContainExactly(expected)
                 refused.toString() shouldNotContain "/home/"
+            }
+
+            it("refuses a path in a title wherever it starts") {
+                textsWithAPathStart.forEach { text ->
+                    val body = undercurrent()
+                    body.firstRequest().put("title", text)
+                    val expected = SubjectRefusal("/requests/0/title", "redaction")
+
+                    refusals(body).shouldContainExactly(expected)
+                }
             }
 
             it("refuses a title of 121 characters with the rule maxLength") {
@@ -206,12 +218,15 @@ class LaneSubjectCheckTest :
                 refusals(body).shouldContainExactly(expected)
             }
 
-            it("refuses a link outside the corekraft organisation with the rule pattern") {
+            it("refuses a link outside the corekraft organisation as a shape and as a path") {
                 val body = undercurrent()
                 body.firstRequest().put("link", "https://github.com/other/kore/issues/1")
-                val expected = SubjectRefusal("/requests/0/link", "pattern")
 
-                refusals(body).shouldContainExactly(expected)
+                refusals(body)
+                    .shouldContainExactly(
+                        SubjectRefusal("/requests/0/link", "pattern"),
+                        SubjectRefusal("/requests/0/link", "redaction"),
+                    )
             }
 
             it("refuses a negative spend with the rule minimum, at the pointer of the spend") {

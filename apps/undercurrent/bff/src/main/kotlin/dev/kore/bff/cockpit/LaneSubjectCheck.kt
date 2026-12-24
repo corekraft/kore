@@ -39,7 +39,9 @@ private val fixes =
         "object" to "Send a JSON object.",
         "redaction" to
             "Remove the path, the token, the email, the owner name, the tailnet address " +
-                "or a run of 32 or more letters, digits, +, _ or = with no break.",
+                "or a run of 32 or more letters, digits, +, _ or = with no break. " +
+                "Reword a word that starts with / or a web address outside " +
+                "https://github.com/corekraft/.",
         "spend-null-together" to "Send spendCents and currency both null, or both set.",
     )
 
@@ -131,7 +133,8 @@ private fun hidesText(text: String): Boolean =
         AT_SIGN in text ||
         leaksOwnerOrNamedToken(text) ||
         laneRunShape.containsMatchIn(text) ||
-        tailnetShape.containsMatchIn(text)
+        tailnetShape.containsMatchIn(text) ||
+        failsStricterCheck(text)
 
 private class SubjectWalk {
     val refusals = mutableListOf<SubjectRefusal>()

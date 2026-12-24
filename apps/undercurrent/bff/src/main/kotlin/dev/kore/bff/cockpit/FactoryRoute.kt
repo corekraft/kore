@@ -36,17 +36,14 @@ interface FactoryAppender {
 class FactoryRoute(
     private val appender: FactoryAppender,
     private val rate: (String) -> RateDecision,
+    private val textCheck: CockpitTextCheck = CockpitTextCheck({ emptySet() }),
 ) {
     fun admit(): RateDecision = rate(FACTORY_RATE_BUCKET)
 
     fun post(json: JsonNode): IngestResult {
         val errors = FactoryRecordCheck.check(json)
-        val secrets = if (errors.isEmpty()) findSecrets(json) else emptyList()
-        return when {
-            errors.isNotEmpty() -> IngestResult.Invalid(errors)
-            secrets.isNotEmpty() -> IngestResult.Redacted(secrets)
-            else -> handOn(json)
-        }
+        if (errors.isNotEmpty()) return IngestResult.Invalid(errors)
+        return textCheck.redactionOf("factory record", json) ?: handOn(json)
     }
 
     private fun handOn(json: JsonNode): IngestResult =
@@ -77,7 +74,11 @@ class CockpitFactoryConfiguration {
                 username = settings.username
                 password = settings.password()
             }
-        return FactoryRoute(FactoryRecordAppender(pool, states), RateLimit(pool)::admit)
+        return FactoryRoute(
+            FactoryRecordAppender(pool, states),
+            RateLimit(pool)::admit,
+            CockpitTextCheck(states::onNames),
+        )
     }
 }
 
@@ -143,7 +144,7 @@ class CockpitFactoryController(
             }
 
             is IngestResult.Redacted -> {
-                pointers(result.pointers)
+                pointers(result.pointers, result.fix)
             }
 
             is IngestResult.Unavailable -> {
@@ -155,8 +156,13 @@ class CockpitFactoryController(
             }
         }
 
-    private fun pointers(found: List<String>): ResponseEntity<String> =
-        ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+    private fun pointers(
+        found: List<String>,
+        fix: String? = null,
+    ): ResponseEntity<String> {
+        val answer = listOfNotNull("pointers" to found, fix?.let { "fix" to it }).toMap()
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
             .contentType(MediaType.APPLICATION_JSON)
-            .body(FACTORY_MAPPER_JSON.writeValueAsString(mapOf("pointers" to found)))
+            .body(FACTORY_MAPPER_JSON.writeValueAsString(answer))
+    }
 }

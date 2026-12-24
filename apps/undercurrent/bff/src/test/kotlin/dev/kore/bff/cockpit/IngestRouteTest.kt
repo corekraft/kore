@@ -5,6 +5,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldEndWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.File
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -124,6 +126,47 @@ class IngestRouteTest :
             it("gives the appender no method that could overwrite an earlier record") {
                 RecordAppender::class.java.declaredMethods.map { it.name }.toSet() shouldBe
                     setOf("append")
+            }
+        }
+
+        describe("IngestRoute and the stricter text check") {
+            it("stores the snapshot and reports the field, with the flag off") {
+                val appender = RecordingAppender()
+                val lines = mutableListOf<String>()
+                val check = CockpitTextCheck({ emptySet() }) { lines += it }
+                val snapshot = allWell().withServiceName("read [/invented]")
+
+                IngestRoute(appender, check).post(snapshot) shouldBe IngestResult.Appended
+
+                appender.posts shouldHaveSize 1
+                lines.single() shouldEndWith "snapshot, field services, count 1."
+            }
+
+            it(
+                "answers a body that the schema check refuses with its errors, and reports nothing"
+            ) {
+                val lines = mutableListOf<String>()
+                val check = CockpitTextCheck({ emptySet() }) { lines += it }
+
+                for (body in listOf("""["/invented"]""", """{"":"/invented"}""")) {
+                    val result =
+                        IngestRoute(RecordingAppender(), check).post(ObjectMapper().readTree(body))
+
+                    result.shouldBeInstanceOf<IngestResult.Invalid>()
+                }
+
+                lines.shouldBeEmpty()
+            }
+
+            it("refuses the snapshot and says how to fix it, with the flag on") {
+                val appender = RecordingAppender()
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val snapshot = allWell().withServiceName("read [/invented]")
+
+                IngestRoute(appender, check).post(snapshot) shouldBe
+                    IngestResult.Redacted(listOf("/services/0/name"), REWORD_ANSWER)
+
+                appender.posts.shouldBeEmpty()
             }
         }
     })

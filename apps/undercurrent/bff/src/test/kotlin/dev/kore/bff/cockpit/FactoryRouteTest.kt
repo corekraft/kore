@@ -11,6 +11,7 @@ import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.startApp
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import java.net.URI
@@ -440,6 +441,39 @@ class FactoryRouteTest :
                 }) { lines ->
                     lines.forEach { it shouldNotContain "/home/x" }
                 }
+            }
+        }
+
+        describe("FactoryRoute and the stricter text check") {
+            val body =
+                JsonMapper.builder()
+                    .build()
+                    .readTree(factoryText { put("release", "read [/invented]") })
+
+            it("stores the record and reports the field, with the flag off") {
+                val recorder = FactoryRecorder()
+                val lines = mutableListOf<String>()
+                val check = CockpitTextCheck({ emptySet() }) { lines += it }
+
+                FactoryRoute(recorder, RateGate(), check).post(body) shouldBe IngestResult.Appended
+
+                recorder.posts.size shouldBe 1
+                lines.single() shouldEndWith "factory record, field release, count 1."
+            }
+
+            it("refuses the record and answers how to fix it, with the flag on") {
+                val recorder = FactoryRecorder()
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val route = FactoryRoute(recorder, RateGate(), check)
+
+                route.post(body) shouldBe IngestResult.Redacted(listOf("/release"), REWORD_ANSWER)
+                val answer =
+                    factoryMvc(FACTORY_ON, route)
+                        .postFactory("Bearer ${factoryToken()}", body.toString())
+
+                answer.response.contentAsString shouldBe
+                    """{"pointers":["/release"],"fix":"$REWORD_ANSWER"}"""
+                recorder.posts.size shouldBe 0
             }
         }
     })

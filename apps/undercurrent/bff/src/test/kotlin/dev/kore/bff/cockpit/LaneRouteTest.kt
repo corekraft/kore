@@ -18,6 +18,7 @@ import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.startApp
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldEndWith
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import java.net.URI
@@ -445,6 +446,36 @@ class LaneRouteTest :
                 }
 
                 appender.list.forEach { it.formattedMessage shouldNotContain "/home/x" }
+            }
+        }
+
+        describe("LaneRoute and the stricter text check") {
+            val body =
+                JsonMapper.builder().build().readTree(laneText { put("now", "read [/invented]") })
+
+            it("stores the record and reports the lane and the field, with the flag off") {
+                val recorder = LaneRecorder()
+                val lines = mutableListOf<String>()
+                val check = CockpitTextCheck({ emptySet() }) { lines += it }
+
+                LaneRoute(recorder, RateGate(), check).post(body) shouldBe IngestResult.Appended
+
+                recorder.posts.size shouldBe 1
+                lines.single() shouldEndWith "lane agent-runtime, field now, count 1."
+            }
+
+            it("refuses the record and answers how to fix it, with the flag on") {
+                val recorder = LaneRecorder()
+                val check = CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) })
+                val route = LaneRoute(recorder, RateGate(), check)
+
+                route.post(body) shouldBe IngestResult.Redacted(listOf("/now"), REWORD_ANSWER)
+                val answer =
+                    laneMvc(LANES_ON, route).postLane("Bearer ${laneToken()}", body.toString())
+
+                answer.response.contentAsString shouldBe
+                    """{"pointers":["/now"],"fix":"$REWORD_ANSWER"}"""
+                recorder.posts.size shouldBe 0
             }
         }
     })

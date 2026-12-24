@@ -120,6 +120,18 @@
         "criteria": ["a live run of harness cockpit lane-publish posts one record that the BFF stores on kore-nonprod"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.cockpit-text-check",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows no report of this check for a posted record"],
+        "soakHours": 24
+      }
     }
   ]
 }

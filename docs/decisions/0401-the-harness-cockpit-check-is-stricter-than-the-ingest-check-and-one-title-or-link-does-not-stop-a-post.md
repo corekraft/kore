@@ -37,6 +37,10 @@ data for every lane and every plan.
   word that starts with `/`. It also refuses a web address with `://` that is
   outside `https://github.com/corekraft/`. A step link of another `github.com`
   owner follows the bullet above.
+- **The ingest applies the same rule for such a word and address.** The flag
+  `undercurrent.cockpit-text-check` gates the rule. While the flag is off, the
+  ingest reports the field and a count, and takes the record. While the flag is
+  on, the ingest refuses the record.
 - **The harness refusal starts at the merge, with no observe stage.** A check
   that only reports would let the text leave the host.
 
@@ -54,6 +58,7 @@ data for every lane and every plan.
 
 - A title on the screen can be a fixed text until its writer changes the title.
 - A step on the screen can have no link.
-- The harness can refuse a text that the ingest takes.
+- The harness can refuse a text that the ingest takes. This stays true while the
+  flag is on, because the harness has more rules.
   [One set of rules for the texts and links of the cockpit records](https://github.com/corekraft/kore/issues/8947)
   ends this difference.
