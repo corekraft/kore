@@ -31,7 +31,6 @@ export interface RuleResult {
 const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
 const IDEA = /^docs\/ideas\/[^/]+\.md$/;
 const SPEC = /\.spec\.ts$/;
-const RECORDS = ACTIVATION_RECORDS;
 const NO_FLIP =
   "The PR turns no flag on outside local, so it is no activation to check";
 
@@ -50,7 +49,7 @@ function fileRefusals(files: readonly ChangedFile[]): string[] {
           OVERLAY.test(f.path) ||
           IDEA.test(f.path) ||
           SPEC.test(f.path) ||
-          f.path === RECORDS
+          f.path === ACTIVATION_RECORDS
         ) || f.deleted,
     )
     .map(
@@ -165,13 +164,13 @@ function recordsRefusals(
   records: EntryPair | undefined,
   flips: readonly Flip[],
 ): { refusals: string[]; entries: ActivationEntry[] } {
-  if (!files.some((f) => f.path === RECORDS && !f.deleted)) {
+  if (!files.some((f) => f.path === ACTIVATION_RECORDS && !f.deleted)) {
     return { refusals: [], entries: [] };
   }
   if (records === undefined) {
     return {
       refusals: [
-        `${RECORDS} cannot be read, so its entries cannot be compared`,
+        `${ACTIVATION_RECORDS} cannot be read, so its entries cannot be compared`,
       ],
       entries: [],
     };
