@@ -111,6 +111,7 @@ describe("readDueDecisions with the charter matcher on", () => {
     vi.mocked(matchedText).mockReturnValue("the matched text");
 
     const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
       charterOn: true,
     });
 
@@ -145,7 +146,9 @@ describe("readDueDecisions keeps a challenger verdict comment that cannot be rea
       ],
     } as never);
 
-    const read = await readDueDecisions(context(), REPO, OWNER, NOW);
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
+    });
 
     expect(read).toMatchObject({
       value: { due: [{ rule: { verdicts: [unreadable] } }] },
@@ -158,9 +161,12 @@ describe("readDueDecisions with the unreadable verdict flag on", () => {
     vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
 
     const on = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
       unreadableOn: true,
     });
-    const off = await readDueDecisions(context(), REPO, OWNER, NOW);
+    const off = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
+    });
 
     expect(on).toMatchObject({
       value: { due: [{ rule: { unreadableOn: true } }] },
@@ -175,7 +181,7 @@ describe("readDueDecisions with the ledger's supersession chains", () => {
   const LEDGER = { listOfKind: vi.fn() };
   const carriedOf = vi.fn();
   const read = (chains?: typeof LEDGER) =>
-    readDueDecisions(context(), REPO, OWNER, NOW, { chains });
+    readDueDecisions(context(), REPO, OWNER, NOW, { chains, trust: undefined });
 
   beforeEach(() => {
     carriedOf.mockReset();

@@ -620,7 +620,7 @@
             }
           },
           "400": {
-            "description": "The body is not a valid worker identity request. A list has more than 20 names, a name does not match the name pattern, expiresAt is more than 24 hours ahead, or sandboxId is blank or has a control character (code INVALID_SANDBOX_ID).",
+            "description": "The body is not a valid worker identity request. A list has more than 20 names, a name does not match the name pattern, a text field is empty, longer than 128 characters or has a character that is not allowed, expiresAt is not after now, or expiresAt is more than 24 hours ahead. A sandboxId that is blank or has a control character is refused with code INVALID_SANDBOX_ID.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }
@@ -869,6 +869,13 @@
           "version": { "type": "integer", "minimum": 0 }
         }
       },
+      "WorkerIdentityText": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+        "description": "Starts with a letter or a digit, then letters, digits, `.`, `_`, `:`, `/` or `-`."
+      },
       "WorkerIdentityInput": {
         "type": "object",
         "required": [
@@ -883,13 +890,13 @@
           "expiresAt"
         ],
         "properties": {
-          "sandboxId": { "type": "string", "description": "Not blank, and no control character." },
-          "suborg": { "type": "string" },
-          "product": { "type": "string" },
-          "lane": { "type": "string" },
-          "idea": { "type": "string" },
-          "requestedBy": { "type": "string" },
-          "role": { "type": "string" },
+          "sandboxId": { "$ref": "#/components/schemas/WorkerIdentityText", "description": "Not blank, and no control character." },
+          "suborg": { "$ref": "#/components/schemas/WorkerIdentityText" },
+          "product": { "$ref": "#/components/schemas/WorkerIdentityText" },
+          "lane": { "$ref": "#/components/schemas/WorkerIdentityText" },
+          "idea": { "$ref": "#/components/schemas/WorkerIdentityText" },
+          "requestedBy": { "$ref": "#/components/schemas/WorkerIdentityText" },
+          "role": { "$ref": "#/components/schemas/WorkerIdentityText" },
           "egress": {
             "type": "array",
             "uniqueItems": true,

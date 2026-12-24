@@ -22,6 +22,10 @@ spec:
         app.kubernetes.io/part-of: agent-runtime
         platform.kore.dev/service-account: agent-runtime
         istio.io/dataplane-mode: ambient
+      {{- if kindIs "map" .Values.flags }}
+      annotations:
+        checksum/flags: {{ toJson .Values.flags | sha256sum }}
+      {{- end }}
     spec:
       serviceAccountName: agent-runtime
       automountServiceAccountToken: true
@@ -36,6 +40,29 @@ spec:
               value: "false"
             - name: AGENTRUNTIME_SUBSTRATE_RECORDS
               value: /var/lib/agent-runtime/records
+            - name: AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS
+              value: {{ .Values.substrate.installTimeoutSeconds | quote }}
+            {{- if kindIs "map" .Values.flags }}
+            - name: AGENTRUNTIME_FLAGSFILE
+              value: /etc/agent-runtime/flags/flags.json
+            {{- end }}
+            {{- with .Values.callerTokens.issuer }}
+            - name: AGENTRUNTIME_CALLERTOKENS_ISSUER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.callerTokens.jwkSetUri }}
+            - name: AGENTRUNTIME_CALLERTOKENS_JWKSETURI
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.serviceLimits }}
+            {{- range $name, $limit := . }}
+            {{- if not (has $name (list "sizes" "shape-limits" "warm-pool" "quotas" "quotas-default" "expiry")) }}
+            {{- fail (printf "serviceLimits.%s is not a limit of the service. Set sizes, shape-limits, warm-pool, quotas, quotas-default or expiry under serviceLimits, and take %s out." $name $name) }}
+            {{- end }}
+            {{- end }}
+            - name: SPRING_APPLICATION_JSON
+              value: {{ dict "agent-runtime" . | toJson | quote }}
+            {{- end }}
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 10
@@ -48,6 +75,9 @@ spec:
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
             - {name: records, mountPath: /var/lib/agent-runtime/records}
+            {{- if kindIs "map" .Values.flags }}
+            - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -59,6 +89,11 @@ spec:
         - {name: tmp, emptyDir: {}}
         - name: records
           persistentVolumeClaim: {claimName: agent-runtime-records}
+        {{- if kindIs "map" .Values.flags }}
+        - name: flags
+          configMap:
+            name: agent-runtime-flags
+        {{- end }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -75,6 +110,15 @@ spec:
   storageClassName: kore-retained
   resources:
     requests: {storage: 1Gi}
+{{- if kindIs "map" .Values.flags }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-runtime-flags
+data:
+  flags.json: {{ dict "flags" .Values.flags | toJson | quote }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service

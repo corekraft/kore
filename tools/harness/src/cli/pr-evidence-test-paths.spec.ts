@@ -5,7 +5,7 @@ import { prEvidenceRun } from "./pr-evidence-command.js";
 import { refusalsOf, testFileRefusalsOf } from "./pr-evidence-refusals.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
-vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
+vi.mock("./pr-evidence-route.js");
 vi.mock("./pr-evidence-refusals.js", () => ({
   refusalsOf: vi.fn(),
   testFileRefusalsOf: vi.fn(),
