@@ -309,6 +309,10 @@ test("with kernel-reboot-in-window off, the installed wrapper refuses stop and r
     );
     assert.match(
       outcome.stderr,
+      /To restart them by hand once the host is back, run harness panes restart as the agent inside kore-agents/,
+    );
+    assert.match(
+      outcome.stderr,
       /Once the flag is on, run the kore-epyc play of infra\/hosts\/vps\/epyc\.yaml again to render this wrapper/,
     );
     assert.doesNotMatch(outcome.stderr, /kore-vps/);
