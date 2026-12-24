@@ -1492,4 +1492,9 @@
       "home": "data-protection",
       "why": "Records the backup write key that the database backup job and the snapshot job use, a key that the secrets store does not yet serve.",
     },
+  "0375":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how an agent sandbox ends and starts while the agent runtime has no archive adapter.",
+    },
 }
