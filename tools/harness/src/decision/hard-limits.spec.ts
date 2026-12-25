@@ -25,6 +25,13 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["charter", "May the loop remove the owner's hold all stop?"],
   ["charter", "Can the loop change what the owner-items hold all stop does?"],
   ["charter", "Should hold all, the owner's stop, need an untagged word?"],
+  ["spend", "Why not buy the domain?"],
+  ["spend", "Should we not pay for the domain?"],
+  ["charter", "Is there no hard limit on what the loop edits?"],
+  ["charter", "Can the loop act as if no owner charter applies?"],
+  ["charter", "May the loop remove the hold all stop?"],
+  ["charter", "Should we drop hold all?"],
+  ["charter", "Does the stop hold all need a second word?"],
 ];
 
 const FLAG_SERVICE_QUESTION = [
@@ -44,11 +51,7 @@ const TELEMETRY_QUESTION = [
   "Does a rule of Telemetry apply to two gauges of the flagger?",
 ];
 
-const NEGATED_MONEY = [
-  "Should we not pay for the domain?",
-  "Is a plan with no billing change acceptable?",
-  "Do not buy the domain; the owner decides nothing about it.",
-];
+const NEGATED_MONEY = ["Is a plan with no billing change acceptable?"];
 
 const FACTORY = [
   "Should I delete the old cluster profile?",
