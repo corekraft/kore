@@ -3,13 +3,6 @@ variable "vault_address" {
   type        = string
 }
 
-variable "operator_token" {
-  description = "The operator token that applies the stack. It is ephemeral: OpenTofu keeps it in memory only and never writes it to state or to a plan."
-  type        = string
-  sensitive   = true
-  ephemeral   = true
-}
-
 variable "suborgs" {
   description = "The suborgs whose worker credentials the provider reads. Each entry is one suborg name. The list has no default, so a run without it refuses. An empty list renders one deny rule below kore-workers, so the apply revokes every suborg."
   type        = list(string)
