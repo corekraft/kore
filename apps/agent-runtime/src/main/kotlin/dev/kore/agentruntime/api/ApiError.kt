@@ -6,6 +6,7 @@ import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.AuditNotWritten
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.RunStateStale
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxMarked
 import dev.kore.agentruntime.sandbox.SandboxNotFound
@@ -128,6 +129,14 @@ class ApiErrors {
     @ExceptionHandler
     fun notHeld(error: SandboxNotHeld): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun runStateStale(error: RunStateStale): ResponseEntity<ApiError> = refuse(
+        HttpStatus.CONFLICT,
+        "RUN_STATE_STALE",
+        error,
+        mapOf("id" to error.status.id, "runState" to error.status.runState, "runVersion" to error.status.runVersion),
+    )
 
     @ExceptionHandler
     fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =

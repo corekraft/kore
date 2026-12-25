@@ -9,6 +9,9 @@ import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.Notice
+import dev.kore.agentruntime.sandbox.RunCall
+import dev.kore.agentruntime.sandbox.RunState
+import dev.kore.agentruntime.sandbox.RunStatus
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -64,7 +67,9 @@ data class OwnerNotices(
 
 data class CommandRequest(val command: String)
 
-data class SandboxRunState(val id: String, val runState: String)
+data class SandboxRunState(val id: String, val runState: RunState, val runVersion: Long)
+
+data class RunCallRequest(val requestId: String? = null, val runVersion: Long? = null)
 
 class PersonNotAllowed : RuntimeException(
     "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
@@ -149,17 +154,37 @@ class AgentSandboxController(
     }
 
     @PostMapping("/{id}/suspend")
-    fun suspend(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+    fun suspend(
+        @PathVariable id: String,
+        @RequestBody body: RunCallRequest,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         seen(id, request)
-        service.suspend(id)
-        return SandboxRunState(id, "SUSPENDED")
+        return runStateOf(service.suspend(id, body.toRunCall()))
     }
 
     @PostMapping("/{id}/resume")
-    fun resume(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+    fun resume(
+        @PathVariable id: String,
+        @RequestBody body: RunCallRequest,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         seen(id, request)
-        service.resume(id)
-        return SandboxRunState(id, "RUNNING")
+        return runStateOf(service.resume(id, body.toRunCall()))
+    }
+
+    private fun runStateOf(status: RunStatus) = SandboxRunState(status.id, status.runState, status.runVersion)
+
+    private fun RunCallRequest.toRunCall(): RunCall {
+        val call = requestId?.takeIf { it.isNotBlank() } ?: throw FieldInvalid(
+            "requestId",
+            "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID.",
+        )
+        val version = runVersion ?: throw FieldInvalid(
+            "runVersion",
+            "The field runVersion is missing. Send the runVersion that get gives.",
+        )
+        return RunCall(call, version)
     }
 
     @PostMapping("/{id}/commands")
