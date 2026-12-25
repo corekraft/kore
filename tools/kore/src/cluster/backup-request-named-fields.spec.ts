@@ -26,7 +26,11 @@ function requestWith(spec: Record<string, unknown>) {
 
 function serve(spec: Record<string, unknown>) {
   const calls: { method: string; path: string; body?: unknown }[] = [];
-  const start = vi.fn(async () => "kore-backup-daily-request-auth--nonprod");
+  const start = vi.fn(async () => ({
+    job: "kore-backup-daily-request-auth--nonprod",
+    uid: "uid-new",
+    created: true,
+  }));
   const api: ApiRequest = async (method, path, body) => {
     calls.push({ method, path, body });
     if (method === "GET" && path === requests) {
