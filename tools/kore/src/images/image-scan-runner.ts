@@ -78,6 +78,10 @@ export function scanTarget(
   return { target: name, status: "scanned", findings };
 }
 
+export function updateDatabase(deps: ScanDeps): void {
+  deps.run("grype", ["db", "update"]);
+}
+
 export function readDatabase(deps: ScanDeps): DatabaseCheck {
   const result = deps.run("grype", ["db", "status", "-o", "json"]);
   if (result.code === missingToolCode) {

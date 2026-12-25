@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 import { main, runImageScan } from "./image-scan-run.js";
-import { fakeDeps, grypeClean, ok, runArgs } from "./image-scan.fixtures.js";
+import {
+  exited,
+  fakeDeps,
+  grypeClean,
+  ok,
+  runArgs,
+} from "./image-scan.fixtures.js";
 
 test("writes the database record of each target under its own .database.json name, and no other file", () => {
   const deps = fakeDeps({});
@@ -19,6 +25,23 @@ test("writes one record per target with the database it used, and no finding", (
       from: "https://example.invalid/vulnerability-db.tar.zst",
     },
   });
+});
+
+test("updates the vulnerability database before the first scan", () => {
+  const deps = fakeDeps({});
+  runImageScan(runArgs, deps);
+  expect(deps.calls[0]).toEqual({ command: "grype", args: ["db", "update"] });
+  expect(
+    deps.calls.findIndex((call) => call.command === "syft"),
+  ).toBeGreaterThan(0);
+});
+
+test("still scans when the database update fails, and the database status decides the result", () => {
+  const { publicLines } = runImageScan(
+    runArgs,
+    fakeDeps({ dbUpdate: exited(1) }),
+  );
+  expect(publicLines).toContain("reference: scan ran");
 });
 
 test("prints the audit mode, the database record and the status of each scan, and nothing else", () => {

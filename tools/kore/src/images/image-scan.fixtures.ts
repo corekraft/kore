@@ -27,6 +27,7 @@ export function fakeDeps(replies: {
   syft?: CommandResult;
   grype?: CommandResult;
   db?: CommandResult;
+  dbUpdate?: CommandResult;
   files?: Record<string, string>;
 }): ScanDeps & {
   calls: { command: string; args: string[] }[];
@@ -46,6 +47,9 @@ export function fakeDeps(replies: {
       calls.push({ command, args });
       if (command === "syft") {
         return replies.syft ?? ok();
+      }
+      if (args[0] === "db" && args[1] === "update") {
+        return replies.dbUpdate ?? ok();
       }
       if (args[0] === "db") {
         return replies.db ?? ok(dbJson);

@@ -15,6 +15,7 @@ import {
   readDatabase,
   realDeps,
   scanTarget,
+  updateDatabase,
   type ScanDeps,
 } from "./image-scan-runner.js";
 
@@ -29,6 +30,7 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   const { targets, outDir, reportFile } = parseArguments(argv);
   deps.mkdir(outDir);
   const { ignore, ignoreProblem } = readIgnore(deps.readText(ignoreFile));
+  updateDatabase(deps);
   const database = readDatabase(deps);
   const now = deps.now();
   const scans = targets.map((target) =>
