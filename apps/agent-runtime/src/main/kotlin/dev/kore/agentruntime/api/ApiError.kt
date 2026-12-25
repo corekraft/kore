@@ -75,6 +75,9 @@ private const val MAY_HAVE_RUN = "The sandbox cluster did not confirm the comman
     "Look at its effect before you send it again; the service log names the cause."
 private const val NOT_A_COMMAND = "The body is not a command request. Send a JSON object with the string " +
     "command, such as {\"command\": \"uname -a\"}."
+private const val NOT_A_RUN_CALL = "The body is not a run call. Send a JSON object with the string requestId, " +
+    "which is a new id for each call, and the integer runVersion that get gives, such as " +
+    "{\"requestId\": \"req-1\", \"runVersion\": 0}."
 private const val NOT_A_START =
     "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
         "idea and holder, and the boolean live. The boolean signIn, the list services, the string preset " +
@@ -230,8 +233,14 @@ class ApiErrors {
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(
-        FieldInvalid("body", if (request.requestURI.endsWith("/commands")) NOT_A_COMMAND else NOT_A_START),
+        FieldInvalid("body", bodyHelp(request.requestURI)),
     )
+
+    private fun bodyHelp(uri: String): String = when {
+        uri.endsWith("/commands") -> NOT_A_COMMAND
+        uri.endsWith("/suspend") || uri.endsWith("/resume") -> NOT_A_RUN_CALL
+        else -> NOT_A_START
+    }
 
     private fun refuse(
         status: HttpStatus,

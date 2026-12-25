@@ -143,6 +143,9 @@ class SubstrateSandboxCluster(
                 startedAt = before?.startedAt ?: startedAt,
                 lastActiveAt = before?.lastActiveAt ?: startedAt,
                 unfinished = before?.unfinished ?: true,
+                runState = before?.runState ?: record.runState,
+                runVersion = before?.runVersion ?: record.runVersion,
+                runRequestId = before?.runRequestId,
             )
         }
         val started = record.copy(startedAt = stored.startedAt, lastActiveAt = stored.lastActiveAt)

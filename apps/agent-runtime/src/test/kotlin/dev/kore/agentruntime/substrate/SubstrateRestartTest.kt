@@ -148,7 +148,8 @@ class SubstrateRestartTest {
         )
         cluster().create(spec, "session-1", clock.now)
         cluster().remember(
-            checkNotNull(cluster().find("sbx-9")).copy(runState = RunState.SUSPENDED, runVersion = 3, runRequestId = "req-3"),
+            checkNotNull(cluster().find("sbx-9"))
+                .copy(runState = RunState.SUSPENDED, runVersion = 3, runRequestId = "req-3"),
         )
 
         cluster().create(spec, "session-1", clock.now)

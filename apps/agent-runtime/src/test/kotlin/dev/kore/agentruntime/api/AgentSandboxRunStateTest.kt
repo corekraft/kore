@@ -7,8 +7,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-private const val RUN_CALL_BODY = "The body is not a run call. Send a JSON object with the string requestId, which is a new " +
-    "id for each call, and the integer runVersion that get gives, such as {\"requestId\": \"req-1\", \"runVersion\": 0}."
+private const val RUN_CALL_BODY = "The body is not a run call. Send a JSON object with the string requestId, " +
+    "which is a new id for each call, and the integer runVersion that get gives, such as " +
+    "{\"requestId\": \"req-1\", \"runVersion\": 0}."
 
 private fun Api.heldSandbox(): String =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
