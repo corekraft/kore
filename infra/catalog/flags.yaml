@@ -873,6 +873,7 @@
         "applies": ["local"]
       },
       { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-staged-release", "kind": "harness", "applies": ["local"] },
       { "name": "judge-activation", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-release-proof",
