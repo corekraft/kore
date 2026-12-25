@@ -146,12 +146,6 @@
       "environment": "prod",
       "activatedAt": "2026-12-23T05:51:51.149Z",
       "proof": "0340"
-    },
-    {
-      "flag": "agent-substrate",
-      "environment": "nonprod",
-      "activatedAt": "2026-12-25T01:33:04.000Z",
-      "proof": "kore-local run of 2026-12-25 at 30a971c04, result on https://github.com/corekraft/kore/issues/8479#issuecomment-8052244978; approved by owner-main; no outcome record exists for this flag"
     }
   ]
 }
