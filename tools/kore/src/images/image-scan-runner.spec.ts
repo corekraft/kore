@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { readDatabase, scanTarget } from "./image-scan-runner.js";
+import {
+  readDatabase,
+  resultOfSpawn,
+  scanTarget,
+} from "./image-scan-runner.js";
 import {
   dbJson,
   exited,
@@ -112,5 +116,67 @@ test("names the cause database missing when grype db status prints no database f
   expect(database.cause).toBe("database missing");
   expect(database.problem).toBe(
     "grype db status printed no schemaVersion, built and from.",
+  );
+});
+
+test("keeps the last three lines of the error output of Syft in the problem of a failed scan", () => {
+  const scan = scanTarget(
+    fakeDeps({
+      syft: {
+        code: 1,
+        stdout: "",
+        stderr:
+          "line one\nline two\nline three\nline four\nfatal: image unknown\n",
+      },
+    }),
+    { name: "reference", reference, outDir: "out" },
+  );
+  expect(scan.problem).toBe(
+    "Syft exited with code 1. Last output: line three | line four | fatal: image unknown",
+  );
+});
+
+test("keeps the last lines of the error output of Grype in the problem of a failed scan", () => {
+  const scan = scanTarget(
+    fakeDeps({ grype: { code: 2, stdout: "", stderr: "database is locked" } }),
+    { name: "reference", reference, outDir: "out" },
+  );
+  expect(scan.problem).toBe(
+    "Grype exited with code 2. Last output: database is locked",
+  );
+});
+
+test("names a failed scan without a last output when the tool wrote nothing to its error output", () => {
+  const scan = scanTarget(fakeDeps({ syft: exited(1) }), {
+    name: "reference",
+    reference,
+    outDir: "out",
+  });
+  expect(scan.problem).toBe("Syft exited with code 1.");
+});
+
+const spawnError = (code: string) =>
+  Object.assign(new Error(`spawnSync syft ${code}`), { code });
+
+test("reports a missing tool, a spawn error with code ENOENT, as exit code 127", () => {
+  const result = resultOfSpawn("syft", {
+    status: null,
+    stdout: null,
+    stderr: null,
+    error: spawnError("ENOENT"),
+  });
+  expect(result.code).toBe(127);
+});
+
+test("throws a spawn error that is not a missing tool, with the command and the error", () => {
+  expect(() =>
+    resultOfSpawn("syft", {
+      status: null,
+      stdout: null,
+      stderr: null,
+      error: spawnError("EACCES"),
+    }),
+  ).toThrow(
+    "syft could not start: spawnSync syft EACCES. Check that syft is installed and can run, then scan again.",
   );
 });
