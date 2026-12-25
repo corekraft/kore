@@ -25,6 +25,8 @@ interface Page {
   redirect: string | undefined;
 }
 
+const deviceLoginSuccess = "Device Login Successful";
+
 const line = (key: string, value: string): string =>
   `${key} = ${JSON.stringify(value)}`;
 
@@ -161,6 +163,11 @@ export async function approveSignIn(
   if (actionOf(page.body) !== undefined) {
     throw new Error(
       "Keycloak refused the made-up person or asks for more than a password. Run the make step again on this cluster.",
+    );
+  }
+  if (!page.body.includes(deviceLoginSuccess)) {
+    throw new Error(
+      `Keycloak answered HTTP ${page.status} without the device login success page, so the code was not granted. Start the sign-in again and pass the new code.`,
     );
   }
 }
