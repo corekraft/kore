@@ -13,7 +13,6 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 import { parse } from "yaml";
-import { cleanGitEnv } from "../delivery/app-images-proof-support.js";
 
 interface Step {
   name?: string;
@@ -50,6 +49,17 @@ const placeholders: Record<string, string> = {
   CANARY_PROBER_IMAGE: "ghcr.io/corekraft/kore/canary-prober",
   KORE_UPTIME_PUBLISHER_IMAGE: "ghcr.io/corekraft/kore/kore-uptime-publisher",
 };
+
+function cleanGitEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+    ),
+  );
+}
 
 let directory: string | undefined;
 
