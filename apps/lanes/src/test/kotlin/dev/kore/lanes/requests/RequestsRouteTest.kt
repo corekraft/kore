@@ -48,13 +48,14 @@ class RequestsRouteTest {
         assertThat(first.statusCode()).isEqualTo(201)
         assertThat(first.body()).contains("\"key\":\"route-first-1\"", "\"state\":\"received\"")
         assertThat(repeat.statusCode()).isEqualTo(200)
+        assertThat(repeat.body()).isEqualTo(first.body())
         assertThat(read.body()).contains("\"title\":\"An idea\"")
         assertThat(missing.statusCode()).isEqualTo(404)
         assertThat(missing.body()).contains("\"code\":\"request-not-found\"")
     }
 
     @Test
-    fun `answers 400 for an empty title, 403 without the write scope, and 401 without a token`() {
+    fun `answers 400 for an empty title, 403 without the write scope, and 401 without a token, and writes no row for any of them`() {
         val link = "https://example.test/route/refused/1"
 
         assertThat(call("POST", "/requests", writeToken, createBody(title = "", product = "route-empty", sourceLink = link)).statusCode())
@@ -63,6 +64,11 @@ class RequestsRouteTest {
             .isEqualTo(403)
         assertThat(call("POST", "/requests", null, createBody(product = "route-anonymous", sourceLink = link)).statusCode())
             .isEqualTo(401)
+        for (product in listOf("route-empty", "route-forbidden", "route-anonymous")) {
+            assertThat(call("GET", "/requests?product=$product", readToken, null).body())
+                .describedAs("the list of $product after its refused call")
+                .isEqualTo("[]")
+        }
     }
 
     @Test

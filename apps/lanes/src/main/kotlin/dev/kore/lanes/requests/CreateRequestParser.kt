@@ -86,7 +86,8 @@ private val commitHash = Regex("/(commit|blob|tree)/[0-9a-fA-F]{40}(?![0-9a-fA-F
 private fun isHttpsLinkWithoutCredentials(sourceLink: String): Boolean =
     try {
         val uri = URI(sourceLink)
-        uri.scheme == "https" && uri.rawAuthority?.contains('@') != true
+        val authority = uri.rawAuthority
+        uri.scheme == "https" && authority != null && !authority.contains('@')
     } catch (failure: URISyntaxException) {
         false
     }

@@ -34,6 +34,15 @@ class CreateRequestParserTest {
     }
 
     @Test
+    fun `refuses an https source link that names no host, with or without credentials`() {
+        for (sourceLink in listOf("https:$userInfo@example.test/i/1", "https:/i/1")) {
+            val refusal = assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = sourceLink)) }
+
+            assertThat(refusal.error.message).describedAs("the refusal of $sourceLink").contains("https")
+        }
+    }
+
+    @Test
     fun `refuses a title that holds a token, and names the kind of refusal`() {
         val token = listOf("ghp", "a".repeat(24)).joinToString("_")
 
