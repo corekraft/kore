@@ -199,16 +199,16 @@ class SubstrateSandboxCluster(
         throw SubstrateFailed(
             "$NOT_INSTALLED $reason",
             retry = done.exitCode !in LASTING_INSTALL_EXITS,
-            withoutOutput = "$NOT_INSTALLED ${withheldReason(done.exitCode)}",
+            withoutOutput = "$NOT_INSTALLED ${withheldReason(done.exitCode, "Traceback (" in done.stderr)}",
         )
     }
 
-    private fun withheldReason(exitCode: Int): String {
+    private fun withheldReason(exitCode: Int, traceback: Boolean): String {
         val withheld = "The installer ended with exit code $exitCode, and its printed text is left out of this message."
         return when {
             exitCode < 0 || exitCode in SIGNAL_EXITS -> signalReason(exitCode)
             exitCode in IMAGE_EXITS -> "$withheld ${imageReason()}"
-            exitCode == INSTALLER_REFUSES_FOR_NOW -> "$withheld ${downloadReason()}"
+            exitCode == INSTALLER_REFUSES_FOR_NOW && !traceback -> "$withheld ${downloadReason()}"
             exitCode == INSTALLER_REFUSES_FOR_GOOD -> "$withheld ${pinReason()}"
             else -> "$withheld ${retryReason()}"
         }
@@ -219,9 +219,10 @@ class SubstrateSandboxCluster(
             "or the disk of the agent sandbox may be full. Check each, then start a new agent sandbox."
 
     private fun pinReason(): String =
-        "The installer refuses the download for good: a redirect, a version or platform that " +
-            "claude-release.json does not hold, a download with no Content-Length, or a sha256 that is not " +
-            "the pinned one. Do not start this agent sandbox; ask the owner of agent-runtime."
+        "The installer refuses the download for good: a redirect, a download with no Content-Length, a sha256 " +
+            "that is not the pinned one, or a download host that has no release for the version and platform in " +
+            "claude-release.json; check them against the releases of Claude Code. Do not start this agent " +
+            "sandbox; ask the owner of agent-runtime."
 
     private fun signalReason(exitCode: Int): String =
         "A signal ended the installer (exit code $exitCode). Try again. If a signal ends it again, " +
