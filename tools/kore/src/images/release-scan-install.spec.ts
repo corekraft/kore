@@ -17,24 +17,34 @@ const workflow = parse(readFileSync(workflowFile, "utf8")) as {
 };
 const releaseSteps = workflow.jobs.release?.steps ?? [];
 const install = releaseSteps.find(
-  (step) => step.name === "Install the pinned Syft and Grype",
+  (step) =>
+    step.name === "Install the pinned Node, Syft and Grype for the image scans",
 );
 
-test("installs Syft and Grype as the pinned mise tools, with no download in the workflow", () => {
-  expect(install?.run).toContain("mise install syft grype");
+test("installs Node, Syft and Grype as the pinned mise tools, with no download in the workflow", () => {
+  expect(install?.run).toContain("mise install node syft grype");
   expect(
     releaseSteps.some((step) => step.run?.includes("releases/download")),
   ).toBe(false);
 });
 
-test("adds each scanner directory to the PATH without echoing a command substitution", () => {
+test("adds each scanner and Node directory to the PATH without echoing a command substitution", () => {
   expect(install?.run).not.toContain('echo "$(dirname');
+  expect(install?.run).toContain('dirname "$node_binary" >> "$GITHUB_PATH"');
   expect(install?.run).toContain('dirname "$syft_binary" >> "$GITHUB_PATH"');
+  expect(install?.run).toContain('dirname "$grype_binary" >> "$GITHUB_PATH"');
 });
 
-test("lets a failed Syft or Grype install stop no release", () => {
+test("lets a failed Node, Syft or Grype install stop no release", () => {
   expect(install).toBeDefined();
   expect(install?.["continue-on-error"]).toBe(true);
+});
+
+test("runs no npm install or build in the release job, which holds the signing identity", () => {
+  for (const step of releaseSteps) {
+    expect(step.run ?? "").not.toMatch(/npm ci|npm run build|npm --prefix/);
+    expect(step.run ?? "").not.toContain("tools/kore/dist/");
+  }
 });
 
 const kotlinBffStep = releaseSteps.find(
@@ -68,19 +78,17 @@ test("scans a local tar copy of the Kotlin BFF image, not the published one", ()
   ).toBe(true);
 });
 
-test("lets a failed image scan build stop no release", () => {
-  const build = releaseSteps.find(
-    (step) => step.name === "Build the image scan",
-  );
-  expect(build?.["continue-on-error"]).toBe(true);
-});
+const warning =
+  "|| echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2";
 
-test("makes each image scan warn instead of stopping the release", () => {
+test("runs each image scan from source through the loader, with one warning line for a scan that does not run", () => {
   const scanCalls = releaseSteps
     .flatMap((step) => (step.run ?? "").split("\n"))
-    .filter((line) => line.includes("image-scan-run.js"));
+    .filter((line) => line.includes("image-scan-run.ts"));
   expect(scanCalls).toHaveLength(8);
   for (const call of scanCalls) {
-    expect(call).toContain("|| echo '::warning::");
+    expect(call).toContain("node --import ");
+    expect(call).toContain("tools/kore/src/images/image-scan-loader.mjs");
+    expect(call.endsWith(warning)).toBe(true);
   }
 });
