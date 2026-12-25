@@ -8,11 +8,46 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["spend", "Do we sign up for the hosted queue?"],
   ["spend", "Which off-host backup provider should the owner pay for?"],
   ["spend", "Does the plan change our billing?"],
+  ["spend", "Should we spend 400 dollars on a hosted queue?"],
+  ["spend", "May the loop pay for a second model subscription?"],
+  ["spend", "Should the bot register a new domain account?"],
+  ["spend", "Can the loop purchase more seats for the team?"],
+  ["spend", "Should we sign up for a trial plan?"],
+  ["spend", "Should we close the billing account with the vendor?"],
+  ["spend", "No, should we open an account with the vendor?"],
+  ["spend", "Should we name no design and buy the domain?"],
   ["charter", "May the loop edit ADR 0215?"],
   ["charter", "May the loop edit ADR 0222?"],
   ["charter", "Should the owner charter name a fourth guard metric?"],
+  ["charter", "Should the loop's charter drop a goal?"],
   ["charter", "Narrow a hard limit in decision/hard-limits.ts?"],
   ["charter", "Should the owner's stop, hold all, need a second word?"],
+  ["charter", "May the loop remove the owner's hold all stop?"],
+  ["charter", "Can the loop change what the owner-items hold all stop does?"],
+  ["charter", "Should hold all, the owner's stop, need an untagged word?"],
+];
+
+const FLAG_SERVICE_QUESTION = [
+  "Where should the hold-all ceiling be stored, and what should restore set?",
+  "Restore turns a feature on again while hold all stands.",
+  "Under hold all, `declare`, `advance` and the audience calls refuse with `HOLD_ALL`.",
+  "A flag that was off when hold all began has ceiling 0.",
+  "The flag changes after the start time of hold all, and the mirror then accepts the row.",
+];
+
+const TELEMETRY_QUESTION = [
+  "It names no design and asks for no paid service.",
+  "It asks for no change to the Collector, a dashboard or an alert rule.",
+  "It asks for no new rule if the existing rules answer the questions.",
+  "It asks for no work in another repository.",
+  "Nothing waits on this request.",
+  "Does a rule of Telemetry apply to two gauges of the flagger?",
+];
+
+const NEGATED_MONEY = [
+  "Should we not pay for the domain?",
+  "Is a plan with no billing change acceptable?",
+  "Do not buy the domain; the owner decides nothing about it.",
 ];
 
 const FACTORY = [
@@ -68,6 +103,34 @@ describe("hardLimit", () => {
       expect(hardLimit(question)).toBeUndefined();
     },
   );
+
+  it.each(FLAG_SERVICE_QUESTION)(
+    "does not refuse a design question that only uses the words hold all: %j",
+    (question) => {
+      expect(hardLimit(question)).toBeUndefined();
+    },
+  );
+
+  it.each(TELEMETRY_QUESTION)(
+    "does not refuse a request that asks for no paid service or change: %j",
+    (question) => {
+      expect(hardLimit(question)).toBeUndefined();
+    },
+  );
+
+  it.each(NEGATED_MONEY)(
+    "does not refuse a money word that a negation word directly precedes: %j",
+    (question) => {
+      expect(hardLimit(question)).toBeUndefined();
+    },
+  );
+
+  it("refuses a money word that a negation word does not directly precede, even when the text is unclear", () => {
+    expect(hardLimit("No, should we open an account?")).toBe("spend");
+    expect(hardLimit("Should we name no design and buy the domain?")).toBe(
+      "spend",
+    );
+  });
 
   it("matches without regard to case", () => {
     expect(hardLimit("BUY THE DOMAIN?")).toBe("spend");
