@@ -1,8 +1,33 @@
-import type { CommandResult, ScanDeps } from "./image-scan-runner.js";
+import type {
+  CommandOptions,
+  CommandResult,
+  ScanDeps,
+} from "./image-scan-runner.js";
 
 export const reference = "ghcr.io/corekraft/kore/reference:v1.2.3";
-export const ok = (stdout = ""): CommandResult => ({ code: 0, stdout });
-export const exited = (code: number): CommandResult => ({ code, stdout: "" });
+export const ok = (stdout = ""): CommandResult => ({
+  code: 0,
+  stdout,
+  stderr: "",
+  durationMs: 0,
+});
+export const exited = (code: number): CommandResult => ({
+  code,
+  stdout: "",
+  stderr: "",
+  durationMs: 0,
+});
+export const timedOut = (): CommandResult => ({
+  code: 1,
+  stdout: "",
+  timedOut: true,
+  stderr: "",
+  durationMs: 0,
+});
+export const took = (durationMs: number, result: CommandResult) => ({
+  ...result,
+  durationMs,
+});
 export const sbom = JSON.stringify({ packages: [{ name: "express" }] });
 export const grypeWithFinding = JSON.stringify({
   matches: [
@@ -23,17 +48,29 @@ export const dbJson = JSON.stringify({
 });
 export const runArgs = ["--target", `reference=${reference}`, "--out", "out"];
 
+const defaultEnvironment = {
+  PATH: "/usr/bin",
+  HOME: "/home/scanner",
+  TMPDIR: "/tmp/scanner",
+};
+
 export function fakeDeps(replies: {
   syft?: CommandResult;
   grype?: CommandResult;
   db?: CommandResult;
   files?: Record<string, string>;
+  written?: Record<string, string>;
+  environment?: Record<string, string | undefined>;
+  processId?: number;
 }): ScanDeps & {
-  calls: { command: string; args: string[] }[];
+  calls: { command: string; args: string[]; options: CommandOptions }[];
   written: Record<string, string>;
+  made: string[];
 } {
-  const calls: { command: string; args: string[] }[] = [];
-  const written: Record<string, string> = {};
+  const made: string[] = [];
+  const calls: { command: string; args: string[]; options: CommandOptions }[] =
+    [];
+  const written: Record<string, string> = { ...replies.written };
   const files: Record<string, string> = {
     "infra/catalog/image-scan-ignore.json": '{"entries": []}',
     "out/reference.spdx.json": sbom,
@@ -42,8 +79,11 @@ export function fakeDeps(replies: {
   return {
     calls,
     written,
-    run(command, args) {
-      calls.push({ command, args });
+    made,
+    environment: () => replies.environment ?? defaultEnvironment,
+    processId: () => replies.processId ?? 1000,
+    run(command, args, options) {
+      calls.push({ command, args, options });
       if (command === "syft") {
         return replies.syft ?? ok();
       }
@@ -52,11 +92,12 @@ export function fakeDeps(replies: {
       }
       return replies.grype ?? ok(grypeWithFinding);
     },
-    readText: (path) => files[path],
+    readText: (path) => written[path] ?? files[path],
     write(path, text) {
       written[path] = text;
     },
-    mkdir() {},
-    now: () => "2027-01-10T06:00:00Z",
+    mkdir(path) {
+      made.push(path);
+    },
   };
 }

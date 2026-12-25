@@ -7,6 +7,7 @@ import {
   ok,
   reference,
   sbom,
+  timedOut,
 } from "./image-scan.fixtures.js";
 
 test("runs Syft on the built image and Grype on its SBOM, then reads the findings", () => {
@@ -86,7 +87,7 @@ test("keeps the SBOM text of the scan in the SBOM file, not in the result", () =
 });
 
 test("reads the schemaVersion, built and from of grype db status", () => {
-  expect(readDatabase(fakeDeps({ db: ok(dbJson) }))).toEqual({
+  expect(readDatabase(fakeDeps({ db: ok(dbJson) }), "out")).toEqual({
     status: {
       schemaVersion: "v6.1.3",
       built: "2027-01-09T12:00:00Z",
@@ -96,9 +97,133 @@ test("reads the schemaVersion, built and from of grype db status", () => {
 });
 
 test("names the cause database missing when grype db status cannot be read", () => {
-  const database = readDatabase(fakeDeps({ db: exited(1) }));
+  const database = readDatabase(fakeDeps({ db: exited(1) }), "out");
+  expect(database.cause).toBe("database missing");
+  expect(database.problem).toBe("grype db status exited with code 1.");
+});
+
+test("names the cause tool missing when Grype is not installed for the database check", () => {
+  const database = readDatabase(fakeDeps({ db: exited(127) }), "out");
+  expect(database.cause).toBe("tool missing");
+  expect(database.problem).toBe("Grype is not on PATH.");
+});
+
+test("names the cause database missing when grype db status prints no database fields", () => {
+  const database = readDatabase(fakeDeps({ db: ok("{}") }), "out");
   expect(database.cause).toBe("database missing");
   expect(database.problem).toBe(
-    "grype db status exited with code 1. Run grype db update, then scan again.",
+    "grype db status printed no schemaVersion, built and from.",
   );
+});
+
+test("limits each command of a scan to five minutes", () => {
+  const deps = fakeDeps({});
+  scanTarget(deps, { name: "reference", reference, outDir: "out" });
+  expect(deps.calls.map((call) => call.options.timeoutMs)).toEqual([
+    5 * 60 * 1000,
+    5 * 60 * 1000,
+  ]);
+});
+
+test("names the cause scan incomplete when Syft reaches its time limit", () => {
+  const scan = scanTarget(fakeDeps({ syft: timedOut() }), {
+    name: "reference",
+    reference,
+    outDir: "out",
+  });
+  expect(scan.status).toBe("incomplete");
+  expect(scan.cause).toBe("scan incomplete");
+});
+
+test("names the cause scan incomplete when Grype reaches its time limit", () => {
+  const scan = scanTarget(fakeDeps({ grype: timedOut() }), {
+    name: "reference",
+    reference,
+    outDir: "out",
+  });
+  expect(scan.cause).toBe("scan incomplete");
+});
+
+test("names the cause scan incomplete when grype db status reaches its time limit", () => {
+  const database = readDatabase(fakeDeps({ db: timedOut() }), "out");
+  expect(database.cause).toBe("scan incomplete");
+});
+
+test("keeps the last three lines of the error output of Syft in the problem of a failed scan", () => {
+  const scan = scanTarget(
+    fakeDeps({
+      syft: {
+        code: 1,
+        stdout: "",
+        stderr:
+          "line one\nline two\nline three\nline four\nfatal: image unknown\n",
+        durationMs: 0,
+      },
+    }),
+    { name: "reference", reference, outDir: "out" },
+  );
+  expect(scan.problem).toBe(
+    "Syft exited with code 1. Last output: line three | line four | fatal: image unknown",
+  );
+});
+
+test("keeps the last lines of the error output of Grype in the problem of a failed scan", () => {
+  const scan = scanTarget(
+    fakeDeps({
+      grype: {
+        code: 2,
+        stdout: "",
+        stderr: "database is locked",
+        durationMs: 0,
+      },
+    }),
+    { name: "reference", reference, outDir: "out" },
+  );
+  expect(scan.problem).toBe(
+    "Grype exited with code 2. Last output: database is locked",
+  );
+});
+
+test("names a failed scan without a last output when the tool wrote nothing to its error output", () => {
+  const scan = scanTarget(fakeDeps({ syft: exited(1) }), {
+    name: "reference",
+    reference,
+    outDir: "out",
+  });
+  expect(scan.problem).toBe("Syft exited with code 1.");
+});
+
+const fakeSecret = () => ["fake", "secret", "value"].join("-");
+const hostEnvironment = {
+  PATH: "/usr/bin",
+  HOME: "/home/scanner",
+  TMPDIR: "/tmp/scanner",
+  DOCKER_HOST: "unix:///var/run/docker.sock",
+  GRYPE_DB_CACHE_DIR: "/home/scanner/.cache/grype",
+  REGISTRY_PASSWORD: fakeSecret(),
+  GITHUB_TOKEN: fakeSecret(),
+};
+const toolEnvironment = {
+  DOCKER_CONFIG: "out/docker-config",
+  PATH: "/usr/bin",
+  HOME: "/home/scanner",
+  TMPDIR: "/tmp/scanner",
+  DOCKER_HOST: "unix:///var/run/docker.sock",
+  GRYPE_DB_CACHE_DIR: "/home/scanner/.cache/grype",
+};
+
+test("gives Syft and Grype only the variables they need, and an empty docker config folder", () => {
+  const deps = fakeDeps({ environment: hostEnvironment });
+  scanTarget(deps, { name: "reference", reference, outDir: "out" });
+  expect(deps.calls.map((call) => call.options.env)).toEqual([
+    toolEnvironment,
+    toolEnvironment,
+  ]);
+  expect(deps.made).toEqual(["out/docker-config"]);
+});
+
+test("gives grype db status only the variables it needs", () => {
+  const deps = fakeDeps({ environment: hostEnvironment });
+  readDatabase(deps, "out");
+  expect(deps.calls.map((call) => call.options.env)).toEqual([toolEnvironment]);
 });
