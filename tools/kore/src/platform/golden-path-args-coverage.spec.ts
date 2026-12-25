@@ -52,6 +52,7 @@ const settings: Record<
   migrationHook: { migrationHook: true },
   dynamicDdlCredential: { dynamicDdlCredential: true },
   undercurrentDelivery: { undercurrentDelivery: true },
+  heldServices: { heldServices: ["lanes"] },
   appDelivery: { appDelivery: true },
   appImageGhcrPull: { appImageGhcrPull: true },
   registryAddress: { registryAddress: "registry.kore.internal:5000" },

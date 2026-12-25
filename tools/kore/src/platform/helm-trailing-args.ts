@@ -70,10 +70,15 @@ function alertAndServiceArgs(
 
 function deliveredServiceRecords(repository: Repository): ServiceRecord[] {
   const records = repository.serviceRecords ?? [];
-  const delivered =
+  const delivered = (
     repository.environment.features?.["undercurrent-delivery"] === true
       ? [...records]
-      : records.filter(({ name }) => name !== "undercurrent");
+      : records.filter(({ name }) => name !== "undercurrent")
+  ).filter(
+    ({ name }) =>
+      name !== "lanes" ||
+      repository.environment.features?.["lanes-delivery"] === true,
+  );
   const recordFilterOn =
     featureEnabled(repository.environment, appEnvRecordFilterFlag) &&
     featureEnabled(repository.environment, observabilityRecordFilterFlag);

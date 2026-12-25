@@ -14,19 +14,27 @@ spec:
     directory:
       recurse: false
       include: "*.json"
-{{- if .Values.undercurrentDelivery }}
-      exclude: "*.release.json"
-{{- else }}
-      exclude: "{*.release.json,undercurrent.json}"
-{{- end }}
 {{- else }}
     path: {{ .Values.recordsPath | quote }}
     directory:
       recurse: false
       include: "*.yaml"
-{{- if not .Values.undercurrentDelivery }}
-      exclude: "undercurrent.yaml"
 {{- end }}
+{{- $held := .Values.heldServices | default list }}
+{{- if not .Values.undercurrentDelivery }}
+{{- $held = append $held "undercurrent" }}
+{{- end }}
+{{- $suffix := ".yaml" }}
+{{- $patterns := list }}
+{{- if .Values.suborgTenancy }}
+{{- $suffix = ".json" }}
+{{- $patterns = list "*.release.json" }}
+{{- end }}
+{{- range $held }}
+{{- $patterns = append $patterns (printf "%s%s" . $suffix) }}
+{{- end }}
+{{- if $patterns }}
+      exclude: {{ if eq (len $patterns) 1 }}{{ index $patterns 0 | quote }}{{ else }}{{ printf "{%s}" (join "," $patterns) | quote }}{{ end }}
 {{- end }}
   destination:
     server: https://kubernetes.default.svc
