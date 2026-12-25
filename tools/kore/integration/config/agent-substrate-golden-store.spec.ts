@@ -96,4 +96,27 @@ test("names the answer of the store and no key when it refuses", async () => {
     "The store answered 403 AccessDenied to the list of s3://ate-golden/a/.",
   );
   expect(refusal).not.toContain(example.secret);
+  expect(refusal).not.toContain(example.key);
+});
+
+const rights =
+  "Check that the Secret holds the reader keys and that the reader identity has Read and List on the golden snapshots. Then run the Job again.";
+const ready =
+  "Check that the pod of ate-golden-store is ready and that its bucket exists. Then run the Job again.";
+
+test.each([
+  [401, "Unauthorized", rights, ready],
+  [403, "AccessDenied", rights, ready],
+  [404, "NoSuchBucket", ready, rights],
+  [500, "InternalError", ready, rights],
+  [503, "SlowDown", ready, rights],
+])("after a %i %s says only what helps", async (status, code, said, unsaid) => {
+  const { opened } = await store(
+    new Response(`<Error><Code>${code}</Code></Error>`, { status }),
+  );
+  const refusal = await opened
+    .list("a/")
+    .catch((error: Error) => error.message);
+  expect(refusal).toContain(said);
+  expect(refusal).not.toContain(unsaid);
 });

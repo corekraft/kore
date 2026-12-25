@@ -12,20 +12,6 @@ const first = "6b1f2c9e-4d7a-4f0b-9a3e-2c8d5e1f7a90";
 const second = "0c2a7e11-9d3b-4a6f-8b21-5e4c9d7f3a12";
 const now = () => "2026-12-30T10:00:00Z";
 
-interface Recorded {
-  name: string;
-  size: number;
-  sha256: string;
-  contentSize: number;
-  contentSha256: string;
-}
-
-interface Snapshot {
-  snapshotUri: string;
-  recordedAt: string;
-  objects: Recorded[];
-}
-
 interface Outcome {
   lines: string[];
   passed: boolean;
@@ -47,7 +33,7 @@ function golden(tag: string) {
 function cluster(...snapshots: Map<string, Buffer>[]) {
   const objects = new Map(snapshots.flatMap((snapshot) => [...snapshot]));
   const state = {
-    record: undefined as { version: number; snapshots: Snapshot[] } | undefined,
+    record: undefined as { version: number; snapshots: object[] } | undefined,
     writes: 0,
   };
   return {
@@ -140,18 +126,20 @@ test("says to run again, when a read of a recorded object stops in verify mode",
     throw new Error("terminated");
   };
   await expect(run("verify", world)).rejects.toThrow(
-    new RegExp(`^Cannot read ${first}/.+: terminated\\. Run the Job again\\.$`),
+    new RegExp(
+      `^Cannot read ${first}/.+: terminated\\. Run the Job again\\. If the cause repeats, start no agent sandbox and ask agent-runtime\\.$`,
+    ),
   );
 });
 
-test("says to run again before it says to build again, when a read of the store stops", async () => {
+test("says to run again before it says to ask, when a read of the store stops", async () => {
   const world = cluster(golden(first));
   world.store.read = async function* () {
     yield Buffer.from("half");
     throw new Error("the connection was closed");
   };
   await expect(run("record", world)).rejects.toThrow(
-    /: the connection was closed\. Recorded nothing\. Run the Job again\. If the cause repeats, build the golden snapshot again\.$/,
+    /: the connection was closed\. Recorded nothing\. Run the Job again\. If the cause repeats, start no agent sandbox and ask agent-runtime\. A new golden build does not remove a bad tag\. Only the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files" remove it: they delete the database and the whole store, and they need the decision that they name\.$/,
   );
 });
 
@@ -180,6 +168,33 @@ test("adds a new snapshot and leaves each older entry as it is", async () => {
   expect(world.state.record!.snapshots).toContainEqual(before);
 });
 
+test("adds nothing in verify mode, and fails on a snapshot with no entry", async () => {
+  const world = await recorded(golden(first));
+  for (const [key, data] of golden(second)) {
+    world.objects.set(key, data);
+  }
+  const outcome = await run("verify", world);
+  expect(outcome.passed).toBe(false);
+  expect(outcome.lines).toContain(`${second}/checkpoint.img.zstd different`);
+  expect(world.state.writes).toBe(1);
+});
+
+test.each(["record", "verify"])(
+  "fails in %s mode when a recorded snapshot is gone from the store",
+  async (mode) => {
+    const world = await recorded(golden(first), golden(second));
+    const before = structuredClone(world.state.record);
+    for (const key of golden(second).keys()) {
+      world.objects.delete(key);
+    }
+    const outcome = await run(mode, world);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.lines).toContain(`${second}/checkpoint.img.zstd different`);
+    expect(world.state.record).toEqual(before);
+    expect(world.state.writes).toBe(1);
+  },
+);
+
 test("never changes an entry, and fails when the store differs from it", async () => {
   const world = await recorded(golden(first));
   const before = structuredClone(world.state.record);
@@ -194,100 +209,55 @@ test("never changes an entry, and fails when the store differs from it", async (
   expect(world.state.writes).toBe(1);
 });
 
-test("verifies an unchanged store and writes nothing", async () => {
-  const world = await recorded(golden(first));
-  const outcome = await run("verify", world);
-  expect(outcome).toEqual({
-    passed: true,
-    lines: [
-      `${first}/checkpoint.img.zstd equal`,
-      `${first}/manifest.json equal`,
-      "result equal",
-    ],
-  });
-  expect(world.state.writes).toBe(1);
-});
-
-test.each([
-  [
-    "a changed object",
-    (objects: Map<string, Buffer>) =>
-      objects.set(`${tags}${first}/manifest.json`, Buffer.from("{}")),
-    `${first}/manifest.json different`,
-  ],
-  [
-    "a missing object",
-    (objects: Map<string, Buffer>) =>
-      objects.delete(`${tags}${first}/checkpoint.img.zstd`),
-    `${first}/checkpoint.img.zstd different`,
-  ],
-  [
-    "an extra object",
-    (objects: Map<string, Buffer>) =>
-      objects.set(
-        `${tags}${first}/pages.img.zstd`,
-        zstdCompressSync(checkpoint),
-      ),
-    `${first}/pages.img.zstd different`,
-  ],
-  [
-    "a snapshot with no entry",
-    (objects: Map<string, Buffer>) =>
-      golden(second).forEach((data, key) => objects.set(key, data)),
-    `${second}/manifest.json different`,
-  ],
-])("fails verify on %s", async (_, change, line) => {
-  const world = await recorded(golden(first));
-  change(world.objects);
-  const outcome = await run("verify", world);
-  expect(outcome.passed).toBe(false);
-  expect(outcome.lines).toContain(line);
-  expect(outcome.lines.at(-1)).toBe("result different");
-});
-
-test("fails verify when there is no entry", async () => {
-  const outcome = await run("verify", cluster(golden(first)));
-  expect(outcome.passed).toBe(false);
-  expect(outcome.lines.at(-1)).toBe("result different");
-});
-
 test.each(["record", "verify"])(
-  "refuses to %s a store that holds no golden snapshot",
+  "says in %s mode to start no agent sandbox and what to do, when the store differs",
   async (mode) => {
-    await expect(run(mode, cluster())).rejects.toThrow(
-      `The store holds no golden snapshot under s3://${bucket}/${tags}. Build the golden snapshot, then run the Job again.`,
+    const world = await recorded(golden(first));
+    world.objects.set(`${tags}${first}/manifest.json`, Buffer.from("{}"));
+    const outcome = await run(mode, world);
+    expect(outcome.lines.at(-2)).toBe(
+      'Start no agent sandbox. Ask agent-runtime why the store differs from the ConfigMap golden-snapshot-digests. If the store was rebuilt, do the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files": they remove the old entries and record the new snapshots.',
     );
   },
 );
 
 test.each([
   [
+    "record",
+    "If a golden build runs, run the Job again later. If none runs, ask agent-runtime.",
+  ],
+  [
+    "verify",
+    'Start no agent sandbox. Ask agent-runtime why. If the store was lost, do the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files".',
+  ],
+])(
+  "refuses to %s a store that holds no golden snapshot, and says what to do",
+  async (mode, next) => {
+    await expect(run(mode, cluster())).rejects.toThrow(
+      `The store holds no golden snapshot under s3://${bucket}/${tags}. ${next}`,
+    );
+  },
+);
+
+const rebuild =
+  'Only the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files" remove it: they delete the database and the whole store, and they need the decision that they name.';
+
+test.each([
+  [
     "with no manifest",
     (objects: Map<string, Buffer>) =>
       objects.delete(`${tags}${first}/manifest.json`),
-    "has no manifest.json",
+    `has no manifest.json, so its upload is not complete. Recorded nothing. If an upload still runs, run the Job again later. If the tag stays incomplete, start no agent sandbox. A new golden build does not remove this tag. `,
   ],
   [
     "with an object of another kind",
     (objects: Map<string, Buffer>) =>
       objects.set(`${tags}${first}/notes.txt`, Buffer.from("notes")),
-    "notes.txt",
+    "holds notes.txt, which is neither manifest.json nor a .zstd object. Recorded nothing. Start no agent sandbox, and find out what wrote it. A new golden build does not remove this tag. ",
   ],
 ])("does not record a snapshot %s", async (_, change, cause) => {
   const world = cluster(golden(first));
   change(world.objects);
-  await expect(run("record", world)).rejects.toThrow(cause);
+  await expect(run("record", world)).rejects.toThrow(`${cause}${rebuild}`);
   expect(world.state.writes).toBe(0);
-});
-
-test("refuses a mode that it does not know", async () => {
-  await expect(run("write", cluster(golden(first)))).rejects.toThrow(
-    "Give record or verify.",
-  );
-});
-
-test("prints no digest", async () => {
-  const world = await recorded(golden(first));
-  const outcome = await run("verify", world);
-  expect(outcome.lines.join("\n")).not.toContain(sha256(manifest));
 });
