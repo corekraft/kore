@@ -58,7 +58,7 @@ class SandboxService(
     private val identity: WorkerIdentityPort? = null,
     private val signIns: SignInPort = NoSignIn,
     private val history: ServiceHistory = ServiceHistory(),
-    private val results: ResultsPort = ResultsPort { false },
+    private val results: ResultsPort = NoResults,
     private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
     private val flags: FlagSource = FlagSource { _, _ -> false },
     private val personClientId: String = "",
@@ -83,6 +83,7 @@ class SandboxService(
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
     private val noArchive = archive === NoArchiveAdapter
+    val archiveOrResultsSet: Boolean get() = !noArchive || results !== NoResults
     val archiveNote: String? = NO_ARCHIVE_NOTE.takeIf { noArchive }
 
     init {

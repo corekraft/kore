@@ -2,6 +2,7 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
@@ -9,6 +10,7 @@ import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.Notice
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -81,6 +83,10 @@ class NotTheHolder(id: String) :
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
 private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
+private const val NO_CREDENTIAL_FILTER =
+    "blocked: a marked agent sandbox would keep its records unfiltered, because an archive or results adapter is set " +
+        "and the flag agent-runtime.credential-filter is off for this suborg. " +
+        "Ask the owner of agent-runtime to turn the flag on, then send the start again."
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
@@ -277,6 +283,9 @@ class AgentSandboxController(
                     "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
                         "Ask the owner of agent-runtime to turn it on and restart the service.",
                 )
+            }
+            if (body.signIn && service.archiveOrResultsSet && !flags.isOn(CREDENTIAL_FILTER, body.suborg)) {
+                throw SandboxActionUnavailable(NO_CREDENTIAL_FILTER)
             }
         }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()

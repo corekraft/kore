@@ -4,6 +4,7 @@ import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RecordingKubernetesApi
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.identity.WorkerIdentityPort
@@ -16,6 +17,7 @@ import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.NoResults
 import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
@@ -61,7 +63,7 @@ private fun settings(suspendEnabled: Boolean) = AgentRuntimeSettings(
 class Api(val mvc: MockMvc, val service: SandboxService)
 
 fun withApi(
-    flags: FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API },
+    flags: FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API || flag == CREDENTIAL_FILTER },
     caller: Caller = Caller("session-1", "factory", emptySet()),
     archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
     admission: AdmissionPort? = null,
@@ -81,7 +83,7 @@ fun withApi(
     val configured = settings(suspendEnabled)
     val service = SandboxService(
         cluster, configured, clock, ids, archive, admission = admission, identity = identity, history = notices,
-        results = results ?: ResultsPort { false },
+        results = results ?: NoResults,
     )
     WebApplicationContextRunner()
         .withConfiguration(
