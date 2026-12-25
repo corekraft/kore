@@ -78,7 +78,12 @@ async function valuesOf(environment: string): Promise<Record<string, unknown>> {
       "values/agent-runtime.yaml",
     ),
     "utf8",
-  ).catch(() => "");
+  ).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") {
+      return "";
+    }
+    throw error;
+  });
   return (parse(text) ?? {}) as Record<string, unknown>;
 }
 
@@ -176,13 +181,13 @@ test("with a certificate issuer, the service opens no route, load balancer or no
   expect(networkPolicies(manifests)).toEqual(networkPolicies(without));
 });
 
-test("on nonprod the certificate comes from the platform issuer, and no other environment sets one", async () => {
+test("on nonprod the certificate comes from the platform issuer, and no other values file sets one", async () => {
   const environments = (
     await readdir(join(await findRoot(), "infra/environments"), {
       withFileTypes: true,
     })
   )
-    .filter((entry) => entry.isDirectory() && entry.name !== "common")
+    .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
   expect((await valuesOf("nonprod")).tls).toEqual({ issuer: "kore-local-ca" });
