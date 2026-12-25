@@ -1,11 +1,5 @@
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statfsSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { runWithinBudget } from "./image-scan-budget.js";
 import {
@@ -41,7 +35,6 @@ export interface ScanDeps {
   environment(): Record<string, string | undefined>;
   processId(): number;
   now(): string;
-  freeBytes(path: string): number;
 }
 
 const emptyDockerConfigFolder = "docker-config";
@@ -126,7 +119,7 @@ export function readDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
   if (result.code !== 0) {
     return {
       cause: "database missing",
-      problem: `grype db status exited with code ${result.code}.`,
+      problem: exitProblem("grype db status", result),
     };
   }
   const status = databaseStatus(result.stdout);
@@ -159,10 +152,6 @@ export const realDeps: ScanDeps = {
   environment: () => process.env,
   processId: () => process.pid,
   now: () => new Date().toISOString(),
-  freeBytes: (path) => {
-    const stats = statfsSync(path);
-    return stats.bavail * stats.bsize;
-  },
 };
 
 function grypeOutcome(name: string, grype: CommandResult): TargetScan {

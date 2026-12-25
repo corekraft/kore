@@ -1,6 +1,15 @@
 import { expect, test } from "vitest";
 import { main, runImageScan } from "./image-scan-run.js";
-import { fakeDeps, grypeClean, ok, runArgs } from "./image-scan.fixtures.js";
+import {
+  exited,
+  fakeDeps,
+  grypeClean,
+  ok,
+  runArgs,
+} from "./image-scan.fixtures.js";
+
+const scannerMarker = ["scanner", "output", "marker"].join("-");
+const databaseMarker = ["database", "output", "marker"].join("-");
 
 test("writes one record per target with the database it used, and no finding", () => {
   const deps = fakeDeps({});
@@ -75,4 +84,108 @@ test("refuses no release in audit mode, even with a blocking finding", () => {
   expect(verdict.mode).toBe("audit");
   expect(verdict.refuses).toBe(false);
   expect(verdict.blocking).toHaveLength(1);
+});
+
+function runKeepingMarker(
+  replies: Parameters<typeof fakeDeps>[0],
+  marker: string,
+): void {
+  const deps = fakeDeps(replies);
+  const printed: string[] = [];
+  const errors: string[] = [];
+  main(
+    [...runArgs, "--report", "private/report.md"],
+    deps,
+    (line) => printed.push(line),
+    (line) => errors.push(line),
+  );
+  expect(printed.join("\n")).not.toContain(marker);
+  expect(errors.join("\n")).not.toContain(marker);
+  for (const [path, text] of Object.entries(deps.written)) {
+    if (path !== "private/report.md") {
+      expect(text).not.toContain(marker);
+    }
+  }
+  expect(deps.written["private/report.md"]).toContain(marker);
+}
+
+test("keeps the scanner's error output out of the printed lines, the error stream and the records", () => {
+  runKeepingMarker(
+    {
+      syft: {
+        code: 1,
+        stdout: "",
+        stderr: `${scannerMarker} image pull failed`,
+        durationMs: 0,
+      },
+    },
+    scannerMarker,
+  );
+});
+
+test("keeps the database check's error output out of the printed lines, the error stream and the records", () => {
+  runKeepingMarker(
+    {
+      db: {
+        code: 1,
+        stdout: "",
+        stderr: `${databaseMarker} no database`,
+        durationMs: 0,
+      },
+    },
+    databaseMarker,
+  );
+});
+
+test("writes a record with the cause of a failed scan from the fixed list, and no problem text", () => {
+  const deps = fakeDeps({ syft: exited(1) });
+  runImageScan(runArgs, deps);
+  expect(JSON.parse(deps.written["out/reference.json"]!)).toEqual({
+    target: "reference",
+    database: {
+      schemaVersion: "v6.1.3",
+      built: "2027-01-09T12:00:00Z",
+      from: "https://example.invalid/vulnerability-db.tar.zst",
+    },
+    scan: { cause: "image not readable" },
+  });
+});
+
+test("writes a record with the cause of a database that cannot be read, and no problem text", () => {
+  const deps = fakeDeps({ db: exited(1) });
+  runImageScan(runArgs, deps);
+  const record = JSON.parse(deps.written["out/reference.json"]!);
+  expect(record.database).toEqual({ cause: "database missing" });
+  expect(record).not.toHaveProperty("problem");
+});
+
+test("prints one fixed line for an unexpected error, without its message, and asks for the report flag", () => {
+  const deps = fakeDeps({});
+  deps.mkdir = () => {
+    throw new Error("disk exploded at /secret/path");
+  };
+  const errors: string[] = [];
+  const exitCode = main(
+    runArgs,
+    deps,
+    () => {},
+    (line) => errors.push(line),
+  );
+  expect(exitCode).toBe(2);
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).not.toContain("disk exploded");
+  expect(errors[0]).toContain("--report");
+  expect(errors[0]).toContain("private machine");
+});
+
+test("prints the message of an argument error, because the message names the fix", () => {
+  const errors: string[] = [];
+  const exitCode = main(
+    ["--bogus", "x"],
+    fakeDeps({}),
+    () => {},
+    (line) => errors.push(line),
+  );
+  expect(exitCode).toBe(2);
+  expect(errors[0]).toContain("No flag named --bogus");
 });
