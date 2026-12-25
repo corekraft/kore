@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { ImageScanIgnoreEntry } from "./image-scan-ignore.js";
 import {
+  databaseCause,
   databaseProblem,
   judgeImageScan,
   parseGrypeFindings,
@@ -143,12 +144,11 @@ test("accepts a database built exactly five days before the scan", () => {
   ).toBeUndefined();
 });
 
-test("names a database that cannot be read as blocking, and shows the problem", () => {
+test("names a database that cannot be read as blocking, with its problem and one fix for its cause", () => {
   const verdict = judgeImageScan({
     now,
     database: {
-      problem:
-        "grype db status failed: no database. Run grype db update, then scan again.",
+      problem: "grype db status failed: no database.",
     },
     scans: [],
     ignore: [],
@@ -156,6 +156,31 @@ test("names a database that cannot be read as blocking, and shows the problem", 
   expect(verdict.blocking).toEqual([
     "grype db status failed: no database. Run grype db update, then scan again.",
   ]);
+});
+
+test("names a database built more than five days before the scan as blocking, with one fix for its cause", () => {
+  const verdict = judgeImageScan({
+    now,
+    database: {
+      status: { ...freshDatabase.status!, built: "2027-01-04T05:59:59Z" },
+    },
+    scans: [],
+    ignore: [],
+  });
+  expect(verdict.blocking).toEqual([
+    "The vulnerability database was built 2027-01-04T05:59:59Z, more than five days before this scan. Run grype db update, then scan again.",
+  ]);
+});
+
+test("states a database problem without a fix, which the judge adds for its cause", () => {
+  expect(
+    databaseProblem(
+      { status: { ...freshDatabase.status!, built: "2027-01-04T05:59:59Z" } },
+      now,
+    ),
+  ).toBe(
+    "The vulnerability database was built 2027-01-04T05:59:59Z, more than five days before this scan.",
+  );
 });
 
 test("names an ignore file that cannot be read as blocking", () => {
@@ -172,7 +197,7 @@ test("names an ignore file that cannot be read as blocking", () => {
   ]);
 });
 
-test("names a failed or incomplete scan as blocking, and shows why", () => {
+test("names a failed scan as blocking, with its problem and a fix for its cause", () => {
   const verdict = judgeImageScan({
     now,
     database: freshDatabase,
@@ -182,13 +207,59 @@ test("names a failed or incomplete scan as blocking, and shows why", () => {
         status: "failed",
         findings: [],
         problem: "Syft exited with code 1.",
+        cause: "image not readable",
       },
     ],
     ignore: [],
   });
   expect(verdict.blocking).toEqual([
-    "backstage: scan failed: Syft exited with code 1.",
+    "backstage: scan failed: Syft exited with code 1. Build the image locally, then scan again.",
   ]);
+});
+
+test("names an incomplete scan as blocking, with its problem and a fix for its cause", () => {
+  const verdict = judgeImageScan({
+    now,
+    database: freshDatabase,
+    scans: [
+      {
+        target: "kore-backup",
+        status: "incomplete",
+        findings: [],
+        problem: "the SBOM lists no package.",
+        cause: "scan incomplete",
+      },
+    ],
+    ignore: [],
+  });
+  expect(verdict.blocking).toEqual([
+    "kore-backup: scan incomplete: the SBOM lists no package. Read the scan step log, fix the image or the scanner, then scan again.",
+  ]);
+});
+
+test("reads the cause database out of date for a database built more than five days before the scan", () => {
+  expect(
+    databaseCause(
+      {
+        status: {
+          schemaVersion: "v6.1.3",
+          built: "2026-12-01T00:00:00Z",
+          from: "https://example.invalid/vulnerability-db.tar.zst",
+        },
+      },
+      now,
+    ),
+  ).toBe("database out of date");
+});
+
+test("reads no cause for a database built within five days before the scan", () => {
+  expect(databaseCause(freshDatabase, now)).toBeUndefined();
+});
+
+test("keeps the cause that a database check names, whatever its build date", () => {
+  expect(
+    databaseCause({ cause: "database missing", problem: "No database." }, now),
+  ).toBe("database missing");
 });
 
 test("refuses no release in audit mode, even with blocking findings", () => {
@@ -217,6 +288,7 @@ test("renders each finding, missing entry, expired entry and the database record
   expect(text).toContain("CVE-2026-0002 in reference: High, no fix");
   expect(text).toContain("## Missing accepted entries");
   expect(text).toContain("Ignore entry CVE-2026-0001 expired on 2027-01-01");
+  expect(text).toContain("# Release image vulnerability report");
   expect(text).toContain("schemaVersion v6.1.3, built 2027-01-09T12:00:00Z");
   expect(text).toContain("Mode: audit. Nothing is refused.");
 });
