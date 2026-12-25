@@ -40,10 +40,29 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
 
     private fun assertSuccess(response: HttpResponse<String>) {
         val request = "${response.request().method()} ${response.uri()}"
-        assertThat(response.statusCode())
-            .describedAs("the status of $request")
+        val status = response.statusCode()
+        assertThat(status)
+            .describedAs(listOfNotNull("the status of $request", fixFor(status)).joinToString(". "))
             .isBetween(200, 299)
     }
+
+    private fun fixFor(status: Int): String? =
+        when (status) {
+            401, 403 ->
+                "Undercurrent refused the token. Give Undercurrent this issuer, key set address, audience and subject, " +
+                    "as the run printed them: issuer ${keys.issuer}, key set address ${keys.keySetAddress}, " +
+                    "audience ${RegistrationKeys.AUDIENCE}, and the subject ${RegistrationKeys.SUBJECT} " +
+                    "in UNDERCURRENT_REGISTRATION_SUBJECTS. " +
+                    "Undercurrent accepts an http key set address only for 127.0.0.1, localhost and [::1], so keep " +
+                    "${RegistrationTarget.KEY_SET_HOST_VARIABLE} at one of those three. When Undercurrent runs on another " +
+                    "machine, make the key set port answer on that machine's 127.0.0.1 through a tunnel. " +
+                    "Undercurrent must read the new key of this run, which changes on every run. " +
+                    "Set ${RegistrationTarget.KEY_SET_HOST_VARIABLE} and ${RegistrationTarget.KEY_SET_PORT_VARIABLE} " +
+                    "to keep the address the same between runs. Undercurrent does not fetch the key set again " +
+                    "for 10 seconds after a fetch, so wait 10 seconds, then run the test again."
+            404 -> "The route or the subject was not found. Check the base address in ${RegistrationTarget.VARIABLE}."
+            else -> null
+        }
 
     private fun assertStationsUnchanged(sent: JsonNode, read: JsonNode) {
         for (station in STATIONS) {

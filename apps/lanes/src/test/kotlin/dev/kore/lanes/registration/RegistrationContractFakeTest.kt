@@ -28,13 +28,17 @@ class RegistrationContractFakeTest {
     }
 
     @Test
-    fun `names the method, the address and the status when the registration API refuses the token`() {
+    fun `fails with the method, the address, the status and the settings to give Undercurrent when the registration API refuses the token`() {
         withFake(FakeMode.STORES_WHAT_IT_GETS) { _, api ->
             RegistrationKeys().use { foreign ->
                 assertThatThrownBy { RegistrationContract(api.baseUrl, foreign).verify(RegistrationFixture.text()) }
                     .hasMessageContaining("401")
                     .hasMessageContaining("POST ${api.baseUrl}/api/registration/subjects")
-                    .hasMessageNotContaining("UNDERCURRENT_REGISTRATION")
+                    .hasMessageContaining(foreign.issuer)
+                    .hasMessageContaining(foreign.keySetAddress)
+                    .hasMessageContaining("subject ${RegistrationKeys.SUBJECT} in UNDERCURRENT_REGISTRATION_SUBJECTS")
+                    .hasMessageContaining("127.0.0.1, localhost and [::1]")
+                    .hasMessageContaining("10 seconds")
             }
         }
     }

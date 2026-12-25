@@ -3,6 +3,7 @@ package dev.kore.lanes.registration
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.opentest4j.TestAbortedException
 
 class RegistrationSettingsTest {
     @Test
@@ -66,4 +67,73 @@ class RegistrationSettingsTest {
     fun `prints no token in the settings for the operator`() {
         RegistrationKeys().use { keys -> assertThat(keys.settingsForOperator()).doesNotContain("eyJ") }
     }
+
+    @Test
+    fun `refuses a prod host, a second nonprod host, and a name that only begins like the allowed one`() {
+        assertThatThrownBy { baseAddress("https://undercurrent-prod.example", "undercurrent-prod.example") }
+            .hasMessageContaining("holds prod")
+        assertThatThrownBy { baseAddress("https://other-nonprod.example", "undercurrent-nonprod.example") }
+            .hasMessageContaining(RegistrationTarget.NONPROD_HOST_VARIABLE)
+        assertThatThrownBy { baseAddress("https://undercurrent-nonprod.example.org", "undercurrent-nonprod.example") }
+            .hasMessageContaining(RegistrationTarget.NONPROD_HOST_VARIABLE)
+    }
+
+    @Test
+    fun `reads no base address when the variable is unset`() {
+        assertThat(baseAddress(value = null)).isNull()
+    }
+
+    @Test
+    fun `allows a loopback base address with no nonprod host named`() {
+        assertThat(baseAddress("http://127.0.0.1:8080")).isEqualTo("http://127.0.0.1:8080")
+    }
+
+    @Test
+    fun `refuses a host that no variable names, naming the nonprod host variable and the fix`() {
+        assertThatThrownBy { baseAddress("https://undercurrent.platform.example") }
+            .hasMessageContaining(RegistrationTarget.NONPROD_HOST_VARIABLE)
+            .hasMessageContaining("undercurrent.platform.example")
+    }
+
+    @Test
+    fun `allows the host that the nonprod host variable names exactly`() {
+        assertThat(baseAddress("https://undercurrent-nonprod.example", "undercurrent-nonprod.example"))
+            .isEqualTo("https://undercurrent-nonprod.example")
+    }
+
+    @Test
+    fun `refuses another host than the one the nonprod host variable names`() {
+        assertThatThrownBy { baseAddress("https://other.example", "undercurrent-nonprod.example") }
+            .hasMessageContaining(RegistrationTarget.NONPROD_HOST_VARIABLE)
+            .hasMessageContaining("undercurrent-nonprod.example")
+    }
+
+    @Test
+    fun `refuses a host that holds prod, even when the nonprod host variable names it`() {
+        assertThatThrownBy { baseAddress("https://undercurrent-prod.example", "undercurrent-prod.example") }
+            .hasMessageContaining("holds prod")
+            .hasMessageContaining(RegistrationTarget.VARIABLE)
+    }
+
+    @Test
+    fun `refuses a nonprod mirror whose host still holds prod once nonprod is removed`() {
+        assertThatThrownBy { baseAddress("https://nonprod-mirror.prod.example", "nonprod-mirror.prod.example") }
+            .hasMessageContaining("holds prod")
+            .hasMessageContaining(RegistrationTarget.VARIABLE)
+    }
+
+    @Test
+    fun `skips the contract when no base address variable is set, naming the variable`() {
+        assertThatThrownBy { RegistrationTarget.requireBaseAddress(emptyMap()) }
+            .isInstanceOf(TestAbortedException::class.java)
+            .hasMessageContaining(RegistrationTarget.VARIABLE)
+    }
+
+    private fun baseAddress(value: String?, nonprodHost: String? = null): String? =
+        RegistrationTarget.baseAddressOf(
+            listOfNotNull(
+                value?.let { RegistrationTarget.VARIABLE to it },
+                nonprodHost?.let { RegistrationTarget.NONPROD_HOST_VARIABLE to it },
+            ).toMap(),
+        )
 }
