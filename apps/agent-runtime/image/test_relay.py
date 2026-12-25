@@ -294,6 +294,16 @@ class RelayTest(unittest.TestCase):
             connect(self.base + "/terminal?name=hung")
         self.assertIn("no answer in 0.5 seconds", str(refused.exception))
 
+    def test_refuses_terminal_main_with_the_cause_and_starts_no_shell_when_the_work_folder_is_blocked(self):
+        blocked = os.path.join(self.state.name, "not-a-folder")
+        open(blocked, "w").close()
+        with mock.patch.dict(os.environ, {"HOME": blocked}), self.assertRaises(ValueError) as refused:
+            connect(self.base + "/terminal?name=main")
+        self.assertIn("Not a directory", str(refused.exception))
+        self.assertIn("Remove the file in its place", str(refused.exception))
+        self.assertNotIn("hc did not start a shell", str(refused.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.state.name, "runs")))
+
 
 class StartTest(unittest.TestCase):
     def setUp(self):

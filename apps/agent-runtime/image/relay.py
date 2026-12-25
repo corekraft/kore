@@ -131,7 +131,7 @@ class Relay(BaseHTTPRequestHandler):
                     raise WorkFolderError(
                         "~/work is not a folder: %s. Remove the file in its place, then call again." % failed
                     )
-                except OSError as failed:
+                except PermissionError as failed:
                     raise WorkFolderError("cannot make ~/work: %s. Check its permissions, then call again." % failed)
                 where = ["--cwd", path]
             start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, *where, "--", "bash"]
