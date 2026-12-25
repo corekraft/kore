@@ -1339,7 +1339,10 @@ The `pr-declaration` workflow audits every PR body with `harness judge
 declaration` (the body on stdin): exactly one valid `Safety pattern:` line, and
 it is the last line. It skips a release pull request (head branch
 `release-please--…`, title `chore(main): release`), whose body release-please
-generates and the writer does not edit.
+generates. The release-please job then edits that body: its closing-words step
+replaces each closing word before a ticket with `refs` after each release-please
+run, so the merge closes no ticket that the body names. See [The closing-words step is a second writer of the release body, and
+the release content proof accepts the body it leaves](../domains/factory/decisions/0405-the-closing-words-step-is-a-second-writer-of-the-release-body-and-the-release-content-proof-accepts-the-body-it-leaves.md).
 With the `pr-declaration-blocks` flag off in the local overlay, a failed audit
 names its reason in the job log and the job stays green. With the flag on, a
 missing or invalid declaration fails the job. The job gets no secrets and no
