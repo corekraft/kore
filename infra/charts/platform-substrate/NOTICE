@@ -102,8 +102,6 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
    actor template that git renders" gives each choice. Its file is
    docs/domains/agent-runtime/decisions/0377-agent-runtime-gives-its-agent-sandboxes-one-worker-and-one-actor-template-that-git-renders.md.
-   Before the flag is on in nonprod, a readiness check must cover the
-   pool.
 15. templates/router.yaml renders atenet-router. It changes these fields of the Deployment: the
    replica count, each image to a pinned one, each memory request and limit, and a CPU request and
    limit for each container, all from values.yaml. It adds the one caller that the router admits: the ServiceAccount of agent-runtime,

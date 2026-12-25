@@ -68,6 +68,22 @@ test("kore-nonprod renders Agent Substrate with no image of agent-runtime", asyn
   );
 });
 
+test("kore-nonprod waits for the worker of the pool agent-runtime", async () => {
+  const repository = await loadRepository("nonprod");
+  const substrate = enabledComponents(repository).find(
+    ({ name }) => name === "kore-agent-substrate",
+  );
+  const { manifests } = await substrateOfNonprod();
+  const pools = manifests
+    .filter(({ kind }) => kind === "WorkerPool")
+    .map(({ metadata }) => metadata.name);
+
+  expect(pools).toEqual(["agent-runtime"]);
+  expect(substrate!.readiness).toContain(
+    "agent-sandbox-workers:deployment/agent-runtime",
+  );
+});
+
 test("kore-nonprod gives ate-api-server an empty egress gateway identity", async () => {
   const { manifests } = await substrateOfNonprod();
   const args = manifests
