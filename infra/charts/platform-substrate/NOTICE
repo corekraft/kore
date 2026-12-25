@@ -97,8 +97,7 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    stops on that node until atelet runs again.
 14. templates/agent-runtime-sandboxes.yaml is ours. It makes the namespace
    agent-runtime-substrate-setup with the ConfigMap substrate-setup, which holds the access policy
-   and the actor template of agent-runtime. Its keys atespace and actor-template-name hold what
-   the service of agent-runtime asks for. It also makes the WorkerPool agent-runtime in
+   and the actor template of agent-runtime. It also makes the WorkerPool agent-runtime in
    agent-sandbox-workers, with one worker that has room for one sandbox. Reason: agent-runtime
    takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
    actor template that git renders" gives each choice. Its file is

@@ -9,7 +9,7 @@
   (dict "role" "editor" "members" (list $agentRuntime))
   (dict "role" "viewer" "members" (list $egress $reader))
 ) }}
-{{- $files := dict "access-policy.json" (toPrettyJson $policy) "atespace" $atespace }}
+{{- $files := dict "access-policy.json" (toPrettyJson $policy) }}
 {{- with .Values.sandbox.image }}
 {{- $repository := "ghcr.io/corekraft/agent-runtime/agent-sandbox" }}
 {{- $allowed := compact (list $repository $.Values.sandbox.mirror) }}
@@ -29,7 +29,6 @@
 {{- $name := printf "sandbox-%s" (toYaml $template | sha256sum | trunc 12) }}
 {{- $_ := set $template "metadata" (dict "atespace" $atespace "name" $name) }}
 {{- $_ := set $files "actor-template.json" (toPrettyJson $template) }}
-{{- $_ := set $files "actor-template-name" $name }}
 {{- end }}
 apiVersion: v1
 kind: Namespace
