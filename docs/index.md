@@ -806,6 +806,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0351-prove-observability-query-data-on-kore-nonprod.md`](ideas/0351-prove-observability-query-data-on-kore-nonprod.md) — Prove the observability-query-data flag on kore-nonprod, so its alerts and dashboards show data
 - [`docs/ideas/0352-prove-agent-substrate-on-kore-nonprod.md`](ideas/0352-prove-agent-substrate-on-kore-nonprod.md) — The nonprod step of agent-substrate: one platform up with the flag on installs Agent Substrate on kore-nonprod
 - [`docs/ideas/0353-prove-agent-runtime-images-on-kore-nonprod.md`](ideas/0353-prove-agent-runtime-images-on-kore-nonprod.md) — Prove agent-runtime-images on kore-nonprod
+- [`docs/ideas/0354-prove-the-second-publish-of-the-agent-runtime-image-on-kore.md`](ideas/0354-prove-the-second-publish-of-the-agent-runtime-image-on-kore.md) — Prove the second publish of the agent-runtime image on kore-nonprod
 
 ## Operations and Guides
 
