@@ -645,7 +645,11 @@ class SandboxService(
             when (val result = archive.archive(record)) {
                 is ArchiveResult.Confirmed -> keep(record) { it.copy(earlyArchive = result) }
                 is ArchiveResult.Failed ->
-                    log.warn("The archive at the warning of the agent sandbox {} is not confirmed: {}", id, result.reason)
+                    log.warn(
+                        "The archive at the warning of the agent sandbox {} is not confirmed. " +
+                            "The next sweep tries again.",
+                        id,
+                    )
                 ArchiveResult.NotSet -> Unit
             }
         }

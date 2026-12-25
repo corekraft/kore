@@ -15,6 +15,7 @@ import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
+import dev.kore.agentruntime.sandbox.withoutOutput
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
@@ -177,7 +178,11 @@ class SubstrateSandboxCluster(
             channel.install(actorOf(id), INSTALL)
         } catch (lost: SubstrateFailed) {
             val again = if (lost.retry) " Send the start again." else ""
-            throw SubstrateFailed("$NOT_INSTALLED ${lost.message}$again", lost.retry).apply { addSuppressed(lost) }
+            throw SubstrateFailed(
+                "$NOT_INSTALLED ${lost.message}$again",
+                lost.retry,
+                withoutOutput = "$NOT_INSTALLED ${lost.withoutOutput}$again",
+            ).apply { addSuppressed(lost) }
         }
         if (done.exitCode == 0) return
         val printed = done.stderr.ifBlank { done.stdout }.lines()
@@ -197,8 +202,17 @@ class SubstrateSandboxCluster(
                     "the same exit code comes back, check the installer in the image of the actor template " +
                     "${settings.template}, or ask the owner of agent-runtime."
         }
-        throw SubstrateFailed("$NOT_INSTALLED $reason", retry = done.exitCode !in LASTING_INSTALL_EXITS)
+        throw SubstrateFailed(
+            "$NOT_INSTALLED $reason",
+            retry = done.exitCode !in LASTING_INSTALL_EXITS,
+            withoutOutput = "$NOT_INSTALLED ${withoutInstallerText(done.exitCode)}",
+        )
     }
+
+    private fun withoutInstallerText(exitCode: Int): String =
+        "The installer ended with exit code $exitCode. Its printed text is left out of this message. " +
+            "Check the installer in the image of the actor template ${settings.template}, " +
+            "or ask the owner of agent-runtime."
 
     private fun confine(name: String, kept: Boolean = true) {
         val manifest = Files.createTempFile("egress-", ".json")
@@ -252,9 +266,12 @@ class SubstrateSandboxCluster(
             records.remove(id)
             return
         }
-        val left = "${failure.message} Substrate did not confirm that the actor $name is deleted; it can still " +
+        val unconfirmed = "Substrate did not confirm that the actor $name is deleted; it can still " +
             "be there. Stop the agent sandbox $id; SandboxNotFound then means that no actor remains."
-        throw SubstrateFailed(left, retry = false, leftBehind = id).apply { addSuppressed(failure) }
+        val left = "${failure.message} $unconfirmed"
+        val withheld = "${withoutOutput(failure) ?: failure.javaClass.simpleName} $unconfirmed"
+        throw SubstrateFailed(left, retry = false, leftBehind = id, withoutOutput = withheld)
+            .apply { addSuppressed(failure) }
     }
 
     override fun find(id: String): SandboxRecord? {
