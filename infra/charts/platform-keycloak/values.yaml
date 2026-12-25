@@ -26,6 +26,8 @@ agentClients:
 cliClient:
   enabled: false
   clientId: kore-cli
+agentRuntimeOwnerClient:
+  disabled: false
 publicGateway:
   name: kore-gateway-external
   namespace: kore-system

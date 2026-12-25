@@ -18,6 +18,8 @@ export function featureHelmArgs(
 
 export const renderSkipsFlagOffFlag = "render-skips-flag-off";
 
+export const argocdRegistryTrustFlag = "argocd-registry-trust";
+
 export const ingressFlag = "ingress-agentgateway";
 
 export const recordOrganizationHostFlag = "record-organization-host";
@@ -59,6 +61,17 @@ export function platformDnsOn(
   environment: Pick<Environment, "features" | "componentsOff">,
 ): boolean {
   return !componentGatedOff(environment, { name: platformDnsComponent });
+}
+
+const NAMESPACED_ENTRY = /^([a-z0-9-]+):(deployment\/[a-z0-9.-]+)$/;
+
+export function namespacedEntry(
+  entry: string,
+): { namespace: string; resource: string } | undefined {
+  const [, namespace, resource] = NAMESPACED_ENTRY.exec(entry) ?? [];
+  return namespace === undefined || resource === undefined
+    ? undefined
+    : { namespace, resource };
 }
 
 export function readinessGatedOff(
@@ -149,6 +162,8 @@ export const platformPortalFlag = "platform-portal";
 export const keychainSecretReadFlag = "keychain-secret-read";
 
 export const keycloakWaitFlag = "platform-keycloak-wait";
+
+export const backstageStartupProbeFlag = "backstage-startup-probe";
 
 export const keycloakRealmWaitFlag = "platform-keycloak-realm-wait";
 

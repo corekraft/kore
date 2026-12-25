@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeRunner } from "../testing/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { Run } from "./section.js";
 import { postEvidenceStatus, stateOf, type StatusInput } from "./status.js";
+import { noTestOf } from "./no-test.js";
 
 vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+vi.mock("./no-test.js", () => ({ noTestOf: vi.fn() }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const DIGEST = `sha256:${"a".repeat(64)}`;
@@ -73,5 +75,29 @@ describe("stateOf reads the runs: success when every command exits 0, failure ot
       { command: "npm run lint", code: 1, output: "lint failed\n" },
     ];
     expect(stateOf(runs)).toBe("failure");
+  });
+});
+
+describe("stateOf, given the named tests, never reads a run that ran no test as a pass", () => {
+  const EMPTY = { command: "empty", code: 0, output: "" };
+  const PROVES = { command: "npm test", code: 1, output: "AssertionError\n" };
+
+  beforeEach(() => {
+    vi.mocked(noTestOf).mockImplementation((run) =>
+      run.command === "empty" ? "ran no test" : undefined,
+    );
+  });
+
+  it("is failure for a command or a named test that ran no test", () => {
+    expect(stateOf([EMPTY], [])).toBe("failure");
+    expect(stateOf([], [EMPTY])).toBe("failure");
+  });
+
+  it("is success when a named test only failed at the merge base, as a proof does", () => {
+    expect(stateOf([], [PROVES])).toBe("success");
+  });
+
+  it("reads only the exit codes without the named tests", () => {
+    expect(stateOf([EMPTY])).toBe("success");
   });
 });

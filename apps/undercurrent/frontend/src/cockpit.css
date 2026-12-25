@@ -1117,3 +1117,13 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .top-cell[data-state='grey'] a {
   color: var(--muted);
 }
+
+@media (max-width: 760px) {
+  .cockpit-screen .mandate-fact-name,
+  .cockpit-screen .lane-fact-name,
+  .cockpit-screen .lane-silent { flex: none; }
+  .cockpit-screen .lane-bench { font-size: 0.72rem; }
+  .cockpit-screen .lane-bench th,
+  .cockpit-screen .lane-bench td { padding-right: 0.4rem; }
+  .cockpit-screen .lane-bench th { overflow-wrap: normal; }
+}

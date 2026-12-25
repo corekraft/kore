@@ -204,6 +204,18 @@
         "criteria": ["a live run on kore-nonprod sends a signed-out GET /api/liveness to sign-in with the flag off, and answers the word up with the flag on"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.bff-health-route",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod with the flag on answers 200 with status UP to GET /api/health, and the outside check fails when the BFF is stopped while the frontend still answers"],
+        "soakHours": 24
+      }
     }
   ]
 }

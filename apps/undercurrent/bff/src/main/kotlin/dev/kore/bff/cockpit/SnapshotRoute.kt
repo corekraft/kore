@@ -182,10 +182,19 @@ object SnapshotBuilder {
             set("plans", plans(records))
             putArray("changes")
             mandates(records)?.let { set("mandates", it) }
+            products(records)?.let { set("products", it) }
         }
 
     private fun mandates(records: List<LatestRecord>): JsonNode? =
         records.firstOrNull { it.kind == SubjectKind.MANDATES.wire }?.body?.get("mandates")
+
+    private fun products(records: List<LatestRecord>): JsonNode? {
+        val bodies = records.filter { it.kind == SubjectKind.PRODUCT.wire }.map { it.body }
+        if (bodies.isEmpty()) return null
+        return MAPPER.createArrayNode().apply {
+            bodies.sortedBy { it.get("slug").asString() }.forEach { add(it) }
+        }
+    }
 
     private fun services(
         records: List<LatestRecord>,
@@ -205,11 +214,18 @@ object SnapshotBuilder {
                 .filter { it.kind == SubjectKind.UPTIMEDAY.wire }
                 .groupBy { it.body.path("service").asString() }
         val features = if (featureCells) FeatureBuilder.byService(records) else emptyMap()
+        val domains =
+            records
+                .filter { it.kind == SubjectKind.SERVICE.wire }
+                .associate { it.body.path("name").asString() to it.body.get("domain") }
         return MAPPER.createArrayNode().apply {
             (ideas.keys + planned + features.keys).toSortedSet().forEach { name ->
                 add(
                     MAPPER.createObjectNode().apply {
                         put("name", name)
+                        if (name in domains) {
+                            set("domain", domains.getValue(name) ?: NullNode.instance)
+                        }
                         set(
                             "ideas",
                             MAPPER.createArrayNode().apply {

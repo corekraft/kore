@@ -1122,6 +1122,70 @@ class JdbcLatestViewTest :
                     factory.get("main") shouldBe body.get("main")
                 }
             }
+
+            describe("GET /api/cockpit/snapshot with the product and service records") {
+                val undercurrentProduct =
+                    """{"slug":"undercurrent","name":"Undercurrent: the factory view",""" +
+                        """"domains":["undercurrent","kore-api","factory"],"lane":null}"""
+                val flaggerProduct =
+                    """{"slug":"flagger","name":"Flagger","domains":["app-flags"],""" +
+                        """"lane":{"working":4,"blocked":1,"spendTodayUsd":12.4,"asOf":"2026-12-16T08:55:00Z"}}"""
+
+                it("answers the products sorted by slug") {
+                    val answer =
+                        snapshotOf(
+                            listOf(
+                                PLAN_RECORD,
+                                latest(
+                                    11,
+                                    "undercurrent:product:undercurrent",
+                                    "product",
+                                    undercurrentProduct,
+                                ),
+                                latest(12, "flagger:product:flagger", "product", flaggerProduct),
+                            )
+                        )
+
+                    answer.get("products") shouldBe
+                        MAPPER.readTree("[$flaggerProduct,$undercurrentProduct]")
+                }
+
+                it("gives a service the domain of its service record, and keeps a null domain") {
+                    val answer =
+                        snapshotOf(
+                            listOf(
+                                PLAN_RECORD,
+                                latest(2, IDEA, "idea", IDEA_BODY),
+                                latest(3, OTHER_IDEA, "idea", IDEA_BODY),
+                                latest(
+                                    13,
+                                    "undercurrent:service:undercurrent",
+                                    "service",
+                                    """{"name":"undercurrent","domain":"undercurrent"}""",
+                                ),
+                                latest(
+                                    14,
+                                    "delivery-probe:service:delivery-probe",
+                                    "service",
+                                    """{"name":"delivery-probe","domain":null}""",
+                                ),
+                            )
+                        )
+
+                    answer.service("undercurrent").get("domain").asString() shouldBe "undercurrent"
+                    answer.service("delivery-probe").get("domain").isNull shouldBe true
+                }
+
+                it("answers no products key when no product record exists") {
+                    snapshotOf(listOf(PLAN_RECORD)).has("products") shouldBe false
+                }
+
+                it("answers no domain key for a service with no service record") {
+                    snapshotOf(listOf(PLAN_RECORD, latest(2, IDEA, "idea", IDEA_BODY)))
+                        .service("undercurrent")
+                        .has("domain") shouldBe false
+                }
+            }
         }
 
         describe("the features of a snapshot") {

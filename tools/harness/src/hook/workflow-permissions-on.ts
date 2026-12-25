@@ -74,6 +74,22 @@ export function imagesTriggerProblems(
       ];
 }
 
+const PUSH_KEYS_ALLOWED = ["branches", "paths", "paths-ignore"];
+const PUSH_KEY_CALLERS = ["agent-runtime-images.yml", "lanes-images.yml"];
+
+export function pushKeyProblems(file: string, raw: unknown): string[] {
+  const push = isObject(raw) ? raw["push"] : undefined;
+  if (!PUSH_KEY_CALLERS.includes(file) || !isObject(push)) {
+    return [];
+  }
+  return Object.keys(push)
+    .filter((key) => !PUSH_KEYS_ALLOWED.includes(key))
+    .map(
+      (key) =>
+        `${file}: push has ${key}, which lets a run that is not a push to main reach the signing job; remove the ${key} key, and keep only \`branches: [main]\` under push`,
+    );
+}
+
 export function onValueProblems(file: string, text: string): string[] {
   const lines = text
     .split("\n")

@@ -55,7 +55,7 @@ If a proof fails, the change returns to the stage before it.
 
 - **[One owner per resource](platform/one-owner-per-resource.md).** Only the owner changes a resource, so no second writer can undo a change.
 - **[Each domain decides with its own experts](platform/each-domain-decides-with-its-own-experts.md).** The agents that know a domain research, challenge and judge its changes.
-- **[Agents have full autonomy, except for money](safety/agents-have-autonomy-except-for-money.md).** An agent asks the owner only before an action that adds cost.
+- **[Agents have full autonomy, except for money](safety/agents-have-autonomy-except-for-money.md).** An agent asks the owner only before an action that adds cost. One recorded exception is stricter: the delete of an agent sandbox with a sign-in or work, or in doubt, also needs the owner's yes.
 - **[Record each significant change as a decision](changes/record-significant-decisions.md).** The record keeps the context, the decision and the reason.
 
 ## How do people and agents work together?

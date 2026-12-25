@@ -115,6 +115,28 @@ export const unmirroredImages: Record<string, string> = {
     "nothing deploys the prober image on a mirror environment yet; the release's mirror job copies it, and an overlay rewrites it when such an environment deploys it",
   keycloak:
     "nothing deploys the image until the Identity chart takes it behind a flag; the release's mirror job copies it, and an overlay rewrites it when the chart deploys it",
+  "substrate-pools-node":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-podcertcontroller":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-ateapi":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-atecontroller":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-objectstore-plugin":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-database":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-golden-store":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-atelet":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-atenet":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-envoy-dataplane":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
+  "substrate-ateworker-gvisor":
+    "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
 };
 
 function manifestText(
@@ -151,6 +173,17 @@ function activeOverlayLayers(repository: Repository): string[] {
           !valuesGatedOff(repository.environment, component, path),
       );
     },
+  );
+}
+
+function exemptImages(environment: Environment): Record<string, string> {
+  if (!featureEnabled(environment, "agent-substrate")) {
+    return unmirroredImages;
+  }
+  return Object.fromEntries(
+    Object.entries(unmirroredImages).filter(
+      ([name]) => !name.startsWith("substrate-"),
+    ),
   );
 }
 
@@ -196,6 +229,6 @@ export async function managedMirrorErrors(
     mirror,
     overlays,
     manifests: manifests.flat(),
-    exempt: unmirroredImages,
+    exempt: exemptImages(repository.environment),
   });
 }
