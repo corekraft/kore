@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { createServer, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { findRoot } from "../../src/config/index.js";
@@ -7,6 +9,7 @@ import { findRoot } from "../../src/config/index.js";
 const execFileAsync = promisify(execFile);
 export const root = await findRoot();
 const stackDirectory = join(root, "infra/tofu/stacks/credential-provider");
+const environmentToken = "made-up-environment-token";
 
 export async function stackFile(name: string): Promise<string> {
   return readFile(join(stackDirectory, name), "utf8");
@@ -57,4 +60,128 @@ export async function tofu(args: readonly string[]): Promise<void> {
       `tofu ${args.join(" ")} failed in the credential-provider stack. Run the same command there to see the failing run.\n${error.stdout}${error.stderr}`,
     );
   }
+}
+
+type OpenBaoRequest = { method: string; path: string; token: string | undefined };
+
+type OpenBaoStub = {
+  address: string;
+  requests: OpenBaoRequest[];
+  close: () => Promise<void>;
+};
+
+function answer(response: ServerResponse, status: number, body?: unknown): void {
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(body === undefined ? undefined : JSON.stringify(body));
+}
+
+async function startOpenBaoStub(): Promise<OpenBaoStub> {
+  const requests: OpenBaoRequest[] = [];
+  const server = createServer((request, response) => {
+    const header = request.headers["x-vault-token"];
+    requests.push({
+      method: request.method ?? "",
+      path: (request.url ?? "").replace(/^\/v1\//, ""),
+      token: typeof header === "string" ? header : undefined,
+    });
+    answer(response, 403, { errors: ["permission denied"] });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (typeof address !== "object" || address === null) {
+    throw new Error("The OpenBao stub did not start on a local port.");
+  }
+  return {
+    address: `http://127.0.0.1:${address.port}`,
+    requests,
+    close: () =>
+      new Promise((resolve, reject) => {
+        server.closeAllConnections();
+        server.close((error) => (error ? reject(error) : resolve()));
+      }),
+  };
+}
+
+export async function git(cwd: string, args: readonly string[]): Promise<void> {
+  await execFileAsync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Made Up",
+      GIT_AUTHOR_EMAIL: "made-up@example.invalid",
+      GIT_COMMITTER_NAME: "Made Up",
+      GIT_COMMITTER_EMAIL: "made-up@example.invalid",
+    },
+  });
+}
+
+type Checkout = { parent: string; stack: string };
+
+async function scratchCheckout(): Promise<Checkout> {
+  const parent = await mkdtemp(join(tmpdir(), "credential-provider-apply-"));
+  const origin = join(parent, "origin.git");
+  const directory = join(parent, "checkout");
+  const stack = join(directory, "infra/tofu/stacks/credential-provider");
+  await git(parent, ["init", "--quiet", "--bare", "--initial-branch=main", origin]);
+  await git(parent, ["init", "--quiet", "--initial-branch=main", directory]);
+  await cp(stackDirectory, stack, {
+    recursive: true,
+    filter: (source) => !source.split("/").includes(".terraform"),
+  });
+  await git(directory, ["add", "--all"]);
+  await git(directory, ["commit", "--quiet", "--message", "chore: scratch copy of the stack"]);
+  await git(directory, ["remote", "add", "origin", origin]);
+  await git(directory, ["push", "--quiet", "origin", "main"]);
+  return { parent, stack };
+}
+
+type ApplyRun = { code: number; output: string };
+
+export function runApply(stack: string, args: readonly string[], input: string): Promise<ApplyRun> {
+  return new Promise((resolve) => {
+    const child = execFile(
+      join(stack, "apply.sh"),
+      args,
+      {
+        cwd: stack,
+        env: {
+          ...process.env,
+          VAULT_TOKEN: environmentToken,
+          TF_VAR_operator_token: environmentToken,
+        },
+        timeout: 280_000,
+        maxBuffer: 16 * 1024 * 1024,
+      },
+      (error, stdout, stderr) => {
+        let code = 0;
+        if (error !== null) {
+          code = typeof error.code === "number" ? error.code : 1;
+        }
+        resolve({ code, output: `${stdout}${stderr}` });
+      },
+    );
+    child.stdin?.on("error", () => undefined);
+    child.stdin?.end(input);
+  });
+}
+
+export async function withApplyFixtures(
+  check: (fixture: { stack: string; openBao: OpenBaoStub }) => Promise<void>,
+): Promise<void> {
+  const checkout = await scratchCheckout();
+  const openBao = await startOpenBaoStub();
+  try {
+    await check({ stack: checkout.stack, openBao });
+  } finally {
+    await openBao.close();
+    await rm(checkout.parent, { recursive: true, force: true });
+  }
+}
+
+export function applyArguments(openBao: OpenBaoStub, suborgs: string | undefined): string[] {
+  return [
+    ...(suborgs === undefined ? [] : ["--suborgs", suborgs]),
+    "--vault-address",
+    openBao.address,
+  ];
 }

@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import {
+  applyArguments,
   configuration,
+  git,
   resourceCount,
   root,
+  runApply,
   stackFile,
   tofu,
   variableBlock,
+  withApplyFixtures,
 } from "./credential-provider-stack-support.js";
 
 test("passes its offline test, which renders the policy and the role under a mock provider", async () => {
@@ -139,3 +143,74 @@ test("declares no variable for the ServiceAccount, its namespace, the policy, th
     );
   }
 });
+
+const operatorToken = "made-up-operator-token";
+
+test("takes the operator token as one ephemeral sensitive variable with no default, and gives it to the vault provider", async () => {
+  const block = variableBlock(await stackFile("variables.tf"), "operator_token");
+  assert.match(block, /ephemeral\s*=\s*true/);
+  assert.match(block, /sensitive\s*=\s*true/);
+  assert.doesNotMatch(block, /default\s*=/);
+  assert.match(await stackFile("main.tf"), /token\s*=\s*var\.operator_token/);
+});
+
+test("keeps the suborg list in git, in one named file that holds an explicit list", async () => {
+  assert.match(await stackFile("kore-nonprod.tfvars"), /^suborgs\s*=\s*\[/m);
+});
+
+test("refuses a run with no suborg list, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, undefined), `${operatorToken}\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /suborg list/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses a suborg list that git does not track, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    await writeFile(join(stack, "unlisted.tfvars"), "suborgs = [\"alpha-1\"]\n");
+    const run = await runApply(stack, applyArguments(openBao, "unlisted.tfvars"), `${operatorToken}\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /not in git/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses an apply from a head that is not the head of main, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    await git(stack, ["switch", "--quiet", "-c", "made-up-branch"]);
+    await writeFile(join(stack, "scratch-note.txt"), "made up\n");
+    await git(stack, ["add", "scratch-note.txt"]);
+    await git(stack, ["commit", "--quiet", "--message", "chore: made-up change off main"]);
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), `${operatorToken}\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /head of main/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses an operator token that is only in the environment, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "");
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /operator token/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses a suborg list outside the stack folder that differs from the head of main, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const checkoutRoot = join(stack, "../../../..");
+    const outside = join(checkoutRoot, "outside.tfvars");
+    await writeFile(outside, "suborgs = []\n");
+    await git(checkoutRoot, ["add", "outside.tfvars"]);
+    await git(checkoutRoot, ["commit", "--quiet", "--message", "chore: made-up list outside the stack"]);
+    await git(checkoutRoot, ["push", "--quiet", "origin", "main"]);
+    await writeFile(outside, 'suborgs = ["alpha-1"]\n');
+    const run = await runApply(stack, applyArguments(openBao, "../../../../outside.tfvars"), `${operatorToken}\nyes\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /differs from the head of main/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);

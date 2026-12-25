@@ -7,8 +7,9 @@ mock_provider "vault" {
 }
 
 variables {
-  suborgs       = ["alpha-1"]
-  vault_address = "https://openbao.kore-nonprod.example.invalid"
+  operator_token = "made-up-operator-token"
+  suborgs        = ["alpha-1"]
+  vault_address  = "https://openbao.kore-nonprod.example.invalid"
 }
 
 run "refuses_a_target_that_reports_another_name" {

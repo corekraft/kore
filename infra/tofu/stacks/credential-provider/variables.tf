@@ -3,8 +3,15 @@ variable "vault_address" {
   type        = string
 }
 
+variable "operator_token" {
+  description = "The short-lived operator token that applies the stack. It is ephemeral: OpenTofu keeps it in memory only and never writes it to state or to a plan. apply.sh sends it through stdin, never as an argument, an environment variable or a file."
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+}
+
 variable "suborgs" {
-  description = "The suborgs whose worker credentials the provider reads. Each entry is one suborg name. The list has no default, so a run without it refuses. An empty list renders one deny rule below kore-workers, so the apply revokes every suborg."
+  description = "The suborgs whose worker credentials the provider reads. Each entry is one suborg name. The list has no default, so a run without it refuses. An empty list renders one deny rule below kore-workers, so the apply revokes every suborg. apply.sh passes it from the file kore-nonprod.tfvars."
   type        = list(string)
 
   validation {
