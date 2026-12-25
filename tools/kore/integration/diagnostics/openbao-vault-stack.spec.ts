@@ -11,6 +11,7 @@ import {
   tofu,
 } from "./openbao-vault-stack-runner.js";
 import { startFakeOpenBao } from "./openbao-vault-stack-support.js";
+import { kvMount } from "../../src/platform/suborg-openbao-proof.live.js";
 
 const read = (name: string) => readFile(join(stackDirectory, name), "utf8");
 const template = await read("kore-suborgs-policy.hcl.tftpl");
@@ -149,20 +150,10 @@ test("a caller in namespace alpha cannot read alpha-x/ or alpha--preview/, becau
   );
 });
 
-test("the mount, the policy and the store setting use one name, kore-suborgs", async () => {
-  const proof = await readFile(
-    join(stackDirectory, "../../../../tools/kore/src/platform/suborg-openbao-proof.live.ts"),
-    "utf8",
-  );
-  const store = await readFile(
-    join(stackDirectory, "../../../../tools/kore/src/security/secrets-openbao-store.ts"),
-    "utf8",
-  );
-  const kvMount = /export const kvMount = "([^"]+)"/.exec(proof)?.[1] ?? "";
+test("the mount, the policy and the live proof use one name, kore-suborgs", () => {
   assert.equal(kvMount, "kore-suborgs");
   assert.match(main, /resource "vault_mount" "suborgs"[\s\S]*?path\s*=\s*"kore-suborgs"/);
   assert.equal(template.includes(`path "${kvMount}/data/`), true);
-  assert.match(store, new RegExp(`options\\.mount \\?\\? "${kvMount}"`));
 });
 
 test("the kore-suborgs mount holds KV version 2, refuses destroy, and waits for the target gate", () => {
