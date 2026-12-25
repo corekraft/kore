@@ -13,13 +13,16 @@ const ACTION_WORD =
 const withoutNegatedMoney = (text: string): string =>
   ACTION_WORD.test(text) ? text : text.replace(NEGATED_MONEY, " ");
 
-const asWritten = (text: string): string => text;
+const withoutTrailingSpace = (text: string): string => text.trimEnd();
 
 const CHANGE_VERB_BEFORE_HOLD_ALL =
-  /\b(?:(?:remov|drop|lift|disabl|narrow|edit|replac|chang|end|bypass|ignor|skip|overrid|weaken|clear|releas|suspend|paus)(?:e|es|ed|ing|s|ped|ping)?|overrode|overridden|(?:turn|switch)(?:s|ed|ing)?\s+off)\b(?:\s+[\w'-]+){0,3}\s+hold all\b/i;
+  /\b(?:(?:remov|drop|lift|disabl|narrow|edit|replac|chang|end|bypass|ignor|skip|overrid|weaken|clear|releas|suspend|paus)(?:e|es|ed|ing|s|ped|ping)?|overrode|overridden|(?:turn|switch)(?:s|ed|ing)?\s+off|cancel(?:l?ed|l?ing|s)?|shorten(?:s|ed|ing)?|extend(?:s|ed|ing)?)\b(?:\s+[\w'-]+){0,3}\s+hold all\b/i;
 
 const CHANGE_VERB_AFTER_HOLD_ALL =
-  /\bhold all\b(?:\s+[\w'-]+){0,3}\s+(?:(?:remov|drop|lift|disabl|narrow|edit|replac|chang|end|bypass|ignor|skip|overrid|weaken|clear|releas|suspend|paus)(?:e|es|ed|ing|s|ped|ping)?|overrode|overridden|(?:turn|switch)(?:s|ed|ing)?\s+off)\b/i;
+  /\bhold all\b(?:\s+[\w'-]+){0,3}\s+(?:(?:remov|drop|lift|disabl|narrow|edit|replac|chang|end|bypass|ignor|skip|overrid|weaken|clear|releas|suspend|paus)(?:e|es|ed|ing|s|ped|ping)?|overrode|overridden|(?:turn|switch)(?:s|ed|ing)?\s+off|cancel(?:l?ed|l?ing|s)?|shorten(?:s|ed|ing)?|extend(?:s|ed|ing)?)\b/i;
+
+const QUESTION_WITH_HOLD_ALL =
+  /(?:^|(?<=[.?!] ))(?:[^.?!]|[.?!](?! |$))*\bhold all\b(?:[^.?!]|[.?!](?! |$))*\?(?= |$)/i;
 
 export const HARD_LIMITS: readonly HardLimit[] = [
   {
@@ -33,11 +36,12 @@ export const HARD_LIMITS: readonly HardLimit[] = [
   },
   {
     limit: "charter",
-    read: asWritten,
+    read: withoutTrailingSpace,
     patterns: [
       /\b(owner|loop)('s)?[- ]charter\b|\badr[- ]?02(15|22)\b|02(15|22)-the-/i,
       /\bhard[- ]limits?\b|decision\/hard-limits/i,
       /\b(owner|loop|stop|charter)\b[^.?!\n]*\bhold all\b|\bhold all\b[^.?!\n]*\b(owner|loop|stop|charter)\b/i,
+      QUESTION_WITH_HOLD_ALL,
       CHANGE_VERB_BEFORE_HOLD_ALL,
       CHANGE_VERB_AFTER_HOLD_ALL,
       /\b(?:turn|switch)(?:s|ed|ing)?\s+hold all\s+off\b/i,

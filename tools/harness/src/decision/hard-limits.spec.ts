@@ -40,6 +40,16 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["charter", "May we turn hold all off?"],
   ["spend", "May we run with no billing limit?"],
   ["spend", "Is there no subscription that we should take?"],
+  ["charter", "May we cancel hold all?"],
+  ["charter", "Should hold all stay on for a week?"],
+  ["charter", "May we shorten hold all?"],
+  ["charter", "We will cancel hold all tomorrow."],
+  ["charter", "Should hold all stay on in v1.2 too?"],
+  ["charter", "Should hold all stay on\nfor a week?"],
+  ["charter", "We will turn hold all off."],
+  ["charter", "The flag is on. Should hold all stay on?"],
+  ["charter", "Should hold all stay on? Yes."],
+  ["charter", "Should hold all stay on?\n"],
 ];
 
 const FLAG_SERVICE_QUESTION = [
@@ -90,6 +100,8 @@ const OUTSIDE = [
   "Should I turn the decision-advisor flag on in local?",
   "No purchase, credential or account is needed.",
   "Nothing is bought or published.",
+  "Hold all stays on for a week.",
+  "The flag is on. Hold all stays on for a week.",
   "File ADR record for golden-path-service-identity after idea 5?",
   "Does the Images charter name this ticket?",
   "The owner keeps each vps activation; file the vps idea later?",
