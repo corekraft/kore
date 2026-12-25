@@ -96,6 +96,7 @@ test("names the answer of the store and no key when it refuses", async () => {
     "The store answered 403 AccessDenied to the list of s3://ate-golden/a/.",
   );
   expect(refusal).not.toContain(example.secret);
+  expect(refusal).not.toContain(example.key);
 });
 
 const rights =
