@@ -17,6 +17,11 @@ private const val REFUSAL =
         "and the flag agent-runtime.credential-filter is off for this suborg. " +
         "Ask the owner of agent-runtime to turn the flag on, then send the start again."
 
+private const val NO_FILTER =
+    "blocked: a marked agent sandbox would keep its records unmasked, because an archive or results adapter is set " +
+        "and this service has no credential filter. No flag opens this start. " +
+        "Ask the owner of agent-runtime to change the service, then send the start again."
+
 private val apiOnly = FlagSource { flag, _ -> flag == SANDBOX_API }
 
 private val apiAndFilter = FlagSource { flag, _ -> flag == SANDBOX_API || flag == FILTER_FLAG }
@@ -49,6 +54,15 @@ class AgentSandboxCredentialFilterTest {
             start(markedBody)
                 .andExpect(status().isCreated)
                 .andExpect(jsonPath("$.signIn").value(true))
+        }
+    }
+
+    @Test
+    fun `a marked start with an archive adapter set and the flag on, and no credential filter wired, answers 422 and creates nothing`() {
+        withApi(flags = apiAndFilter, archive = FakeArchivePort()) {
+            start(markedBody).refuses(422, "ACTION_NOT_AVAILABLE", NO_FILTER)
+
+            assertTrue(service.list("factory").isEmpty())
         }
     }
 
