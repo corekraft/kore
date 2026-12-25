@@ -23,6 +23,7 @@ export {
   type ServiceRecord,
 } from "./service-registrations.js";
 export { parseRecord } from "./yaml-record.js";
+export { loadYaml } from "./yaml-package.js";
 export { probeTargetHelmArgs } from "./probe-targets.js";
 export { probeAlertHelmArgs } from "./alert-probe-rule.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
@@ -164,6 +165,7 @@ export {
   gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
+  backstageStartupProbeFlag,
   localImageReuseFlag,
   localUpSkipWithoutIdentityFlag,
   managedEmptyTargetCheckFlag,
@@ -184,6 +186,7 @@ export {
   registryPruneFlag,
   registryTailnetForwardFlag,
   externalGatewaySuborgRoutesFlag,
+  argocdRegistryTrustFlag,
   revertKeepFlag,
   serviceListenerSetsFlag,
   signinAwaitsPortal,
@@ -257,6 +260,10 @@ export {
 } from "./database-backup.js";
 export { loadUnprotectedDatabases } from "./backup-facts-load.js";
 export { databaseTargetErrors } from "./backup-database-targets.js";
+export {
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
+} from "./own-target-refusal.js";
 export {
   platformOwnedClaims,
   type PlatformOwnedClaim,
