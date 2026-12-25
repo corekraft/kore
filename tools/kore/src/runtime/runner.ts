@@ -10,12 +10,15 @@ export interface RunOptions {
   env?: NodeJS.ProcessEnv;
   stdin?: "inherit" | "ignore";
   input?: string;
+  inputBytes?: Buffer;
+  output?: "text" | "bytes";
   kubeconfig?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
 }
 export interface RunResult {
   stdout: string;
+  stdoutBytes?: Buffer;
   stderr: string;
   code: number;
 }
@@ -34,10 +37,15 @@ function keptCall(
   args: readonly string[],
   result: RunResult,
 ): { args: readonly string[]; result: RunResult } {
+  const text: RunResult = {
+    stdout: result.stdout,
+    stderr: result.stderr,
+    code: result.code,
+  };
   if (!args.some((arg) => alertSetting.test(arg))) {
-    return { args, result };
+    return { args, result: text };
   }
-  const mask = (text: string) => text.replace(emailAddress, redactionMarker);
+  const mask = (value: string) => value.replace(emailAddress, redactionMarker);
   return {
     args: args.map((arg) =>
       alertSetting.test(arg)
@@ -45,9 +53,9 @@ function keptCall(
         : arg,
     ),
     result: {
-      stdout: mask(result.stdout),
-      stderr: mask(result.stderr),
-      code: result.code,
+      stdout: mask(text.stdout),
+      stderr: mask(text.stderr),
+      code: text.code,
     },
   };
 }
@@ -129,7 +137,9 @@ function launch(
     env: options.env ?? process.env,
     detached,
     stdio: [
-      options.input === undefined ? (options.stdin ?? "ignore") : "pipe",
+      options.input === undefined && options.inputBytes === undefined
+        ? (options.stdin ?? "ignore")
+        : "pipe",
       options.capture === false ? "inherit" : "pipe",
       options.capture === false ? "inherit" : "pipe",
     ],
@@ -154,13 +164,18 @@ function launch(
   child.stderr?.on("data", (chunk: Buffer) => {
     chunks.stderr.push(chunk);
   });
-  if (options.input !== undefined) {
+  if (options.inputBytes !== undefined) {
+    child.stdin?.end(options.inputBytes);
+  } else if (options.input !== undefined) {
     child.stdin?.end(options.input);
   }
-  const output = (): Omit<RunResult, "code"> => ({
-    stdout: Buffer.concat(chunks.stdout).toString("utf8"),
-    stderr: Buffer.concat(chunks.stderr).toString("utf8"),
-  });
+  const output = (): Omit<RunResult, "code"> => {
+    const stderr = Buffer.concat(chunks.stderr).toString("utf8");
+    if (options.output === "bytes") {
+      return { stdout: "", stdoutBytes: Buffer.concat(chunks.stdout), stderr };
+    }
+    return { stdout: Buffer.concat(chunks.stdout).toString("utf8"), stderr };
+  };
   return { child, send, output };
 }
 
@@ -188,7 +203,10 @@ export class ProcessRunner implements Runner {
     args: readonly string[],
     options: RunOptions = {},
   ): Promise<RunResult> {
-    if (options.kubeconfig !== undefined && options.input !== undefined) {
+    if (
+      options.kubeconfig !== undefined &&
+      (options.input !== undefined || options.inputBytes !== undefined)
+    ) {
       throw new Error("a kubeconfig and stdin input cannot be combined");
     }
     if (options.kubeconfig !== undefined) {

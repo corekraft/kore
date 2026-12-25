@@ -133,6 +133,7 @@
       "gateway-namespace-marks": true,
       "platform-hostname-ownership": false,
       "platform-portal": true,
+      "backstage-startup-probe": false,
       "undercurrent-delivery": false,
       "portal-staged-install": true,
       "golden-path-signin": false,
@@ -178,10 +179,13 @@
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
+      "agent-runtime-owner-client": false,
       "judge-host": false,
       "host-update-shadow": true,
       "local-up-skip-without-identity": false,
-      "undercurrent-images": false
+      "undercurrent-images": false,
+      "lanes-images": false,
+      "lanes-delivery": false
     },
   "backup":
     {

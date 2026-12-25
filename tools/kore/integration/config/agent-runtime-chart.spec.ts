@@ -20,10 +20,14 @@ interface Manifest {
   rules?: Rule[];
   roleRef?: { kind: string; name: string };
   subjects?: { kind: string; name: string; namespace: string }[];
+  data?: Record<string, string>;
   spec?: {
     replicas?: number;
     strategy?: { type: string; rollingUpdate?: unknown };
-    template?: { spec: PodSpec };
+    template?: {
+      metadata: { annotations?: Record<string, string> };
+      spec: PodSpec;
+    };
     accessModes?: string[];
     storageClassName?: string;
   };
@@ -41,13 +45,19 @@ interface PodSpec {
   automountServiceAccountToken: boolean;
   securityContext?: { fsGroup?: number };
   containers: {
+    startupProbe?: unknown;
+    livenessProbe?: unknown;
     env: { name: string; value?: string }[];
     volumeMounts: { name: string; mountPath: string }[];
   }[];
-  volumes: { name: string; persistentVolumeClaim?: { claimName: string } }[];
+  volumes: {
+    name: string;
+    configMap?: { name: string };
+    persistentVolumeClaim?: { claimName: string };
+  }[];
 }
 
-async function render(): Promise<Manifest[]> {
+async function render(...values: string[]): Promise<Manifest[]> {
   const root = await findRoot();
   const { stdout } = await run("helm", [
     "template",
@@ -55,6 +65,7 @@ async function render(): Promise<Manifest[]> {
     join(root, "apps/agent-runtime/charts/workload"),
     "--namespace",
     serviceNamespace,
+    ...values.flatMap((value) => ["--set-json", value]),
   ]);
   return parseAllDocuments(stdout)
     .map((document) => document.toJS() as Manifest | null)
@@ -96,6 +107,37 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
     name: "AGENT_RUNTIME_API_ENABLED",
     value: "false",
   });
+});
+
+test("the startupProbe value adds a startup probe on the liveness path, and the liveness probe does not change", async () => {
+  const app = only(
+    await render('startupProbe={"periodSeconds":5,"failureThreshold":36}'),
+    "Deployment",
+  ).spec!.template!.spec.containers[0]!;
+  const httpGet = { path: "/actuator/health/liveness", port: "http" };
+  expect(app.startupProbe).toEqual({
+    httpGet,
+    periodSeconds: 5,
+    failureThreshold: 36,
+  });
+  expect(app.livenessProbe).toEqual({
+    httpGet,
+    initialDelaySeconds: 10,
+    periodSeconds: 10,
+  });
+});
+
+test("the chart value substrate.installTimeoutSeconds sets the time limit of the Claude Code install", async () => {
+  const limit = async (...values: string[]) =>
+    only(
+      await render(...values),
+      "Deployment",
+    ).spec?.template?.spec.containers[0]?.env.find(
+      ({ name }) => name === "AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS",
+    )?.value;
+
+  expect(await limit()).toBe("270");
+  expect(await limit("substrate.installTimeoutSeconds=200")).toBe("200");
 });
 
 test("an update stops the old pod before the new pod starts", async () => {
@@ -144,4 +186,67 @@ test("the ServiceAccount token is mounted into the service pod only", async () =
   expect(
     manifests.filter((manifest) => manifest.spec?.template !== undefined),
   ).toHaveLength(1);
+});
+
+function environmentOf(manifests: Manifest[]): Record<string, string> {
+  const pod = only(manifests, "Deployment").spec!.template!.spec;
+  return Object.fromEntries(
+    pod.containers[0]!.env.map((entry) => [entry.name, entry.value ?? ""]),
+  );
+}
+
+function flagChecksum(manifests: Manifest[]): string | undefined {
+  return only(manifests, "Deployment").spec!.template!.metadata.annotations?.[
+    "checksum/flags"
+  ];
+}
+
+test("with no flags declared, the pod gets no flag file", async () => {
+  const manifests = await render();
+  expect(ofKind(manifests, "ConfigMap")).toEqual([]);
+  expect(environmentOf(manifests)).not.toHaveProperty(
+    "AGENTRUNTIME_FLAGSFILE",
+  );
+});
+
+test("declared flags reach the pod as the file that the service reads at its start", async () => {
+  const manifests = await render('flags={"agent-runtime.substrate":true}');
+  const config = only(manifests, "ConfigMap");
+  expect(JSON.parse(config.data!["flags.json"]!)).toEqual({
+    flags: { "agent-runtime.substrate": true },
+  });
+  const pod = only(manifests, "Deployment").spec!.template!.spec;
+  const volume = pod.volumes.find(
+    (entry) => entry.configMap?.name === config.metadata.name,
+  );
+  const mount = pod.containers[0]!.volumeMounts.find(
+    (entry) => entry.name === volume?.name,
+  );
+  expect(environmentOf(manifests).AGENTRUNTIME_FLAGSFILE).toBe(
+    `${mount?.mountPath}/flags.json`,
+  );
+});
+
+test("a changed flag changes the pod template, so the pod starts again", async () => {
+  const off = await render('flags={"agent-runtime.substrate":false}');
+  const on = await render('flags={"agent-runtime.substrate":true}');
+  expect(flagChecksum(off)).toMatch(/^[0-9a-f]{64}$/);
+  expect(flagChecksum(on)).not.toBe(flagChecksum(off));
+});
+
+test("the addresses of the caller token check reach the pod only when the environment states them", async () => {
+  expect(Object.keys(environmentOf(await render()))).not.toContainEqual(
+    expect.stringContaining("CALLERTOKENS"),
+  );
+  const environment = environmentOf(
+    await render(
+      'callerTokens={"issuer":"https://id.example/realms/platform","jwkSetUri":"http://keys.example/certs"}',
+    ),
+  );
+  expect(environment.AGENTRUNTIME_CALLERTOKENS_ISSUER).toBe(
+    "https://id.example/realms/platform",
+  );
+  expect(environment.AGENTRUNTIME_CALLERTOKENS_JWKSETURI).toBe(
+    "http://keys.example/certs",
+  );
 });

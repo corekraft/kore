@@ -85,7 +85,7 @@ async function listedRunsOf(
     "--limit",
     String(limit),
     "--json",
-    "databaseId,status,conclusion",
+    "databaseId,status,conclusion,updatedAt",
   ]);
   return run.code === 0
     ? (JSON.parse(run.stdout) as MainRun[])

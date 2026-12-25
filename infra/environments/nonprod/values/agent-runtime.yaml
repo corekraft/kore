@@ -11,3 +11,10 @@ egressAllow:
     ports:
       - protocol: TCP
         port: 443
+startupProbe:
+  periodSeconds: 5
+  failureThreshold: 36
+resources:
+  limits:
+    cpu: "2"
+    memory: 768Mi

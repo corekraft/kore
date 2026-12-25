@@ -156,7 +156,7 @@ jobs:
             done <<<"$changed"
           fi
           flag_service=false
-          if grep -qE '^(apps/flagger/|apps/grants/|apps/lanes/|apps/credential-provider/|apps/agent-runtime/|images/keycloak/session-mapper/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+          if grep -qE '^(apps/flagger/|apps/grants/|apps/lanes/|apps/credential-provider/|apps/agent-runtime/|tools/agent-runtime-notices/|images/keycloak/session-mapper/|\.github/workflows/check\.yml$)' <<<"$changed"; then
             flag_service=true
           fi
           if [ "$docs_only" = true ]; then
@@ -237,8 +237,23 @@ jobs:
           install: true
           install_args: java@temurin-25.0.2+10.0.LTS
           cache: true
+      - name: Cache the Gradle dependencies of Undercurrent
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-*
+          key: ${{ runner.os }}-undercurrent-gradle-${{ hashFiles('apps/undercurrent/bff/build.gradle.kts', 'apps/undercurrent/bff/settings.gradle.kts', '.mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-undercurrent-gradle-
       - name: Run the Undercurrent checks under pinned Java (Testcontainers starts PostgreSQL on this runner's Docker)
         run: mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent
+      - name: Install the pinned headless Chromium of the layout test
+        working-directory: apps/undercurrent/frontend
+        run: npm exec -- playwright-core install chromium-headless-shell
+      - name: Run the layout test of the screen on a phone 390 pixels wide
+        working-directory: apps/undercurrent/frontend
+        run: npm run test:layout
 
   flag-service:
     needs: changes

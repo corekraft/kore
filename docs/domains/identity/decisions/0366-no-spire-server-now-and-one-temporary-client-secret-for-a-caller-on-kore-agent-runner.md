@@ -7,7 +7,7 @@ last-verified: 2026-12-23
 
 # ADR 0366: No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner
 
-Source: [`infra/plans/26-access-and-grants.md` § Step 6](../../../../infra/plans/26-access-and-grants.md#step-6-spire-for-callers-outside-the-cluster)
+Source: [Access and Grants Plan, SPIRE for callers outside the cluster](../../../../infra/plans/26-access-and-grants.md#step-6-spire-for-callers-outside-the-cluster)
 
 Refines: [Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](https://github.com/corekraft/kore/blob/main/docs/domains/identity/decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md)
 

@@ -41,6 +41,8 @@
       "render-skips-flag-off": false,
       "local-up-skip-without-identity": false,
       "undercurrent-images": false,
+      "lanes-images": false,
+      "lanes-delivery": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
@@ -145,7 +147,8 @@
       "canary-prober": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
-      "agent-substrate": false
+      "agent-substrate": false,
+      "agent-runtime-owner-client": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

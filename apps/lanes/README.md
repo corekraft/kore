@@ -26,6 +26,10 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 |---|---|---|---|
 | GET | `/health` | none | 200 with the body `{"status":"ok"}` |
 | GET | `/probe/read` | bearer token with the scope `read` | 200 with the body `{"status":"ok"}`; 401 with the code `unauthorized` when the token is missing or unknown; 403 with the code `forbidden` when the token lacks `read`; 404 while the flag `lanes-claims` is off |
+| GET | `/lanes` | a signed-in session | 200 with the title and the product names; 302 to `/login` with no session; 404 while the flag `lanes-view` is off, with or without a session |
+| GET | `/lanes/{product}` | a signed-in session | 200 with the page of the product; 404 with the code `product-unknown` when the catalog does not hold the product; 302 to `/login` with no session; 404 while the flag `lanes-view` is off, with or without a session |
+
+The product names come from the keys of the current weights, so a product whose weight is zero stays listed. The weights live in memory, so the names are gone after a restart until a weight is set again. The redirect leads to `/login`, which no route serves yet: the sign-in client waits for an answer from Identity.
 
 ## GitHub credential
 
@@ -37,6 +41,14 @@ The service reads the credential `lanes-github` at start-up. The chart injects i
 While the flag `lanes-claims` is off, the service answers from the fake GitHub port and reads no credential. The port is chosen on the first call made while the flag is on: the real GitHub adapter when the credential is present, otherwise a port that refuses every GitHub call with the code `credential-absent`. The refusal names the reference `lanes-github` and the variable, and holds no value. The choice holds until the service restarts. A missing credential also writes one log line with the same names. A configured file that cannot be read stops the start-up.
 
 Every other route is denied until a later ticket permits it. The route `/probe/read` is a placeholder that the claims routes replace.
+
+## App flags
+
+The platform mounts the state of the service's flags at `/etc/kore/flags`, as the file `flags.json`. The setting `lanes.flags.state-file` names the path, which defaults to `/etc/kore/flags/flags.json`. The file is one JSON object of flag name to boolean, such as `{"lanes-claims": true}`. A flag is on only when the file sets it to `true` and the flag manifest declares it. The service re-reads the file at most every 30 seconds, so a change takes effect with no restart.
+
+A missing or unreadable file, or a file that is not a JSON object, reads every flag off. A value that is not a JSON boolean reads only its own flag off. Each cause writes one log line that names the file and the fix.
+
+The state file of the app is `infra/environments/<env>/flags/lanes.json`. The activation path of the platform writes it, and so does the decider, through a pull request that the judge merges. Do not write it by hand on a platform. To set or correct a flag, ask the decider. When Lanes cannot read the file, check the `/etc/kore/flags` mount, which the platform renders from that file. On a local run only, write the file at its path yourself ([An app declares its flags and the platform holds their state](../../docs/domains/app-flags/decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)).
 
 ## Layout
 
