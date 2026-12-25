@@ -15,6 +15,7 @@ export {
   type EvidenceResult,
 } from "./write.js";
 export { isDeclarationLine, splitSummary, type Run } from "./section.js";
+export { noTestLine, noTestsIn } from "./no-test.js";
 export { changeOf, profileOf, type Profile } from "./profile.js";
 export {
   evidenceAudits,
@@ -31,4 +32,8 @@ export {
   type MergedEvidenceInput,
 } from "./digest-link.js";
 export { FINDINGS_EXIT, SCAN_ARGS, findingsOf } from "./scan.js";
-export { secretLineMessage, secretLines } from "./secret-lines.js";
+export {
+  SecretScanError,
+  secretLineMessage,
+  secretLines,
+} from "./secret-lines.js";

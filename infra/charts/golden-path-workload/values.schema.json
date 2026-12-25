@@ -136,6 +136,16 @@
       "description": "Set by the golden-path ApplicationSet only while golden-path-service-identity is on (issue 1551). Then the workload renders a Service and a ServiceAccount named after the service, and each Deployment runs as that account with its API token not mounted; off, every render is unchanged.",
       "type": "boolean"
     },
+    "projectedToken": {
+      "description": "Opt-in, absent by default: each BFF mounts one projected ServiceAccount token for one audience, at path, read-only. The token is the service's own ServiceAccount, so it needs serviceIdentity and a bff. The chart refuses an empty audience, an audience that is not lower-case words joined by hyphens, such as undercurrent-registration, a lifetime outside 600 to 3600 seconds and a path under /var/run/secrets/kubernetes.io; with no projectedToken, every render is unchanged.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "audience": { "type": "string" },
+        "path": { "type": "string" },
+        "expirationSeconds": { "type": "integer" }
+      }
+    },
     "bffSharedSession": {
       "description": "Set by the golden-path ApplicationSet only while golden-path-bff-shared-session is on (ADR 0184). Then the signed-in BFF keeps its session in the claimed PostgreSQL database, renders two replicas or its autoscaler, and drops the single-replica label; off, every render is unchanged.",
       "type": "boolean"

@@ -23,7 +23,9 @@ class FlagManifestTest :
                     listOf("undercurrent.cockpit-screen", "undercurrent.new-search")
             }
 
-            it("names the flags of the flags.yaml on the classpath") {
+            it(
+                "names each declared flag in the flags.yaml on the classpath, in declaration order"
+            ) {
                 val text =
                     javaClass.getResourceAsStream("/flags.yaml")!!.use {
                         it.readBytes().decodeToString()
@@ -41,6 +43,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-lanes",
                         "undercurrent.cockpit-factory",
                         "undercurrent.cockpit-lane-publish",
+                        "undercurrent.bff-health-route",
                         "undercurrent.session-end",
                     )
             }

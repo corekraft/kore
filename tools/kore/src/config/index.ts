@@ -147,6 +147,7 @@ export {
   databaseBackupsFlag,
   openbaoSnapshotsFlag,
   componentGatedOff,
+  namespacedEntry,
   readinessGatedOff,
   driftListingMappingsFlag,
   k3dSecretsEncryptionFlag,
@@ -163,6 +164,7 @@ export {
   gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
+  backstageStartupProbeFlag,
   localImageReuseFlag,
   localUpSkipWithoutIdentityFlag,
   managedEmptyTargetCheckFlag,
@@ -183,6 +185,7 @@ export {
   registryPruneFlag,
   registryTailnetForwardFlag,
   externalGatewaySuborgRoutesFlag,
+  argocdRegistryTrustFlag,
   revertKeepFlag,
   serviceListenerSetsFlag,
   signinAwaitsPortal,
@@ -256,6 +259,10 @@ export {
 } from "./database-backup.js";
 export { loadUnprotectedDatabases } from "./backup-facts-load.js";
 export { databaseTargetErrors } from "./backup-database-targets.js";
+export {
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
+} from "./own-target-refusal.js";
 export {
   platformOwnedClaims,
   type PlatformOwnedClaim,
