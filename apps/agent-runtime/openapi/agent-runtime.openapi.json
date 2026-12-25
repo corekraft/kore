@@ -211,7 +211,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId was used by another call on this agent sandbox, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId is the requestId of the most recent call on this agent sandbox, which was for the other action, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -259,7 +259,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId was used by another call on this agent sandbox, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId is the requestId of the most recent call on this agent sandbox, which was for the other action, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -398,7 +398,7 @@
         "properties": {
           "id": { "type": "string" },
           "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] },
-          "runVersion": { "type": "integer", "description": "The version of the run state. Each suspend or resume that changes the run state adds one." }
+          "runVersion": { "type": "integer", "description": "The version of the run state. Each successful suspend or resume with a new requestId adds one." }
         }
       },
       "RunCallRequest": {
