@@ -136,7 +136,18 @@ test("removes the person that an earlier run left before it makes another", asyn
   expect(fake.removed).toEqual(["subject-earlier", "subject-1"]);
 });
 
-test("finds and removes the person of a run that stopped after it saved the username", async () => {
+test.each([
+  [
+    "finds and removes the person of a run that stopped after it saved the username",
+    true,
+    ["subject-seed-proof-person-stopped", "subject-1"],
+  ],
+  [
+    "removes nothing for a run that stopped before the person was created",
+    false,
+    ["subject-1"],
+  ],
+] as const)("%s", async (_name, seeded, removed) => {
   const state = await emptyState();
   await writeFile(
     join(state, "proof-person.json"),
@@ -144,29 +155,14 @@ test("finds and removes the person of a run that stopped after it saved the user
   );
   const repository = await loadRepository("local");
   const fake = fakeUsers(state);
-  fake.seed("proof-person-stopped");
+  if (seeded) {
+    fake.seed("proof-person-stopped");
+  }
 
   await runProofPerson(repository, recording().runner, fake.users, state);
 
-  expect(fake.removed).toEqual([
-    "subject-seed-proof-person-stopped",
-    "subject-1",
-  ]);
+  expect(fake.removed).toEqual(removed);
   expect(fake.live.size).toBe(0);
-});
-
-test("removes nothing for a run that stopped before the person was created", async () => {
-  const state = await emptyState();
-  await writeFile(
-    join(state, "proof-person.json"),
-    JSON.stringify({ username: "proof-person-never" }),
-  );
-  const repository = await loadRepository("local");
-  const fake = fakeUsers(state);
-
-  await runProofPerson(repository, recording().runner, fake.users, state);
-
-  expect(fake.removed).toEqual(["subject-1"]);
 });
 
 test("leaves one person at most when a run stops, and removes it on the next run", async () => {
