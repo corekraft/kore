@@ -32,4 +32,10 @@ describe("the product lead's flag rule (the owner keeps only money)", () => {
       "A flag goes on only through `harness flag activate`, after a recorded live proof for that flag in that environment.",
     );
   });
+
+  it("keeps the irreversible-decision rule in force, so a flag that deletes data or cannot be undone is decided first", () => {
+    expect(definition).toContain(
+      "Rule 5 still holds: a flag that deletes stored data or cannot easily be undone goes there first.",
+    );
+  });
 });
