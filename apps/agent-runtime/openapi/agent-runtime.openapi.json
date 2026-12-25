@@ -185,19 +185,13 @@
       "post": {
         "operationId": "suspendAgentSandbox",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-        "requestBody": {
-          "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunCallRequest" } } }
-        },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunCallRequest" } } } },
         "responses": {
           "200": {
             "description": "The agent sandbox is suspended. The fields runState and runVersion give the run state after the call. A repeat of the most recent call with the same requestId answers the same and changes nothing. An older call is refused with RUN_STATE_STALE.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
-          "400": {
-            "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
-          },
+          "400": { "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } } },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -233,19 +227,13 @@
       "post": {
         "operationId": "resumeAgentSandbox",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-        "requestBody": {
-          "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunCallRequest" } } }
-        },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunCallRequest" } } } },
         "responses": {
           "200": {
             "description": "The agent sandbox runs. The fields runState and runVersion give the run state after the call. A repeat of the most recent call with the same requestId answers the same and changes nothing. An older call is refused with RUN_STATE_STALE.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
-          "400": {
-            "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
-          },
+          "400": { "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } } },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }

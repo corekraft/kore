@@ -85,6 +85,7 @@ class NotTheHolder(id: String) :
     )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
+private const val MISSING_REQUEST_ID = "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID."
 private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
@@ -154,38 +155,23 @@ class AgentSandboxController(
     }
 
     @PostMapping("/{id}/suspend")
-    fun suspend(
-        @PathVariable id: String,
-        @RequestBody body: RunCallRequest,
-        request: HttpServletRequest,
-    ): SandboxRunState {
+    fun suspend(@PathVariable id: String, @RequestBody body: RunCallRequest, request: HttpServletRequest): SandboxRunState {
         seen(id, request)
         return runStateOf(service.suspend(id, body.toRunCall()))
     }
 
     @PostMapping("/{id}/resume")
-    fun resume(
-        @PathVariable id: String,
-        @RequestBody body: RunCallRequest,
-        request: HttpServletRequest,
-    ): SandboxRunState {
+    fun resume(@PathVariable id: String, @RequestBody body: RunCallRequest, request: HttpServletRequest): SandboxRunState {
         seen(id, request)
         return runStateOf(service.resume(id, body.toRunCall()))
     }
 
     private fun runStateOf(status: RunStatus) = SandboxRunState(status.id, status.runState, status.runVersion)
 
-    private fun RunCallRequest.toRunCall(): RunCall {
-        val call = requestId?.takeIf { it.isNotBlank() } ?: throw FieldInvalid(
-            "requestId",
-            "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID.",
-        )
-        val version = runVersion ?: throw FieldInvalid(
-            "runVersion",
-            "The field runVersion is missing. Send the runVersion that get gives.",
-        )
-        return RunCall(call, version)
-    }
+    private fun RunCallRequest.toRunCall(): RunCall = RunCall(
+        requestId?.takeIf { it.isNotBlank() } ?: throw FieldInvalid("requestId", MISSING_REQUEST_ID),
+        runVersion ?: throw FieldInvalid("runVersion", "The field runVersion is missing. Send the runVersion that get gives."),
+    )
 
     @PostMapping("/{id}/commands")
     fun run(

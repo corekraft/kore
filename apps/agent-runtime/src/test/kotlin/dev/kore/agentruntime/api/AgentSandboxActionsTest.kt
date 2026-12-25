@@ -507,16 +507,12 @@ class AgentSandboxActionsTest {
             val id = held()
 
             repeat(2) {
-                runStateCall(id, "suspend", "req-1", 0)
-                    .andExpect(status().isOk)
-                    .andExpect(jsonPath("$.runState").value("SUSPENDED"))
-                    .andExpect(jsonPath("$.runVersion").value(1))
+                runStateCall(id, "suspend", "req-1", 0).andExpect(status().isOk)
+                    .andExpect(jsonPath("$.runState").value("SUSPENDED")).andExpect(jsonPath("$.runVersion").value(1))
             }
             repeat(2) {
-                runStateCall(id, "resume", "req-2", 1)
-                    .andExpect(status().isOk)
-                    .andExpect(jsonPath("$.runState").value("RUNNING"))
-                    .andExpect(jsonPath("$.runVersion").value(2))
+                runStateCall(id, "resume", "req-2", 1).andExpect(status().isOk)
+                    .andExpect(jsonPath("$.runState").value("RUNNING")).andExpect(jsonPath("$.runVersion").value(2))
             }
 
             assertEquals(listOf("suspend $id", "resume $id"), cluster.done)

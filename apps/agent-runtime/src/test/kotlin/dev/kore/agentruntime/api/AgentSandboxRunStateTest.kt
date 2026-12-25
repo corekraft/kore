@@ -105,40 +105,24 @@ class AgentSandboxRunStateTest {
         }
 
     @Test
-    fun `a suspend without a requestId is refused, and runs nothing`() = withApi(cluster = cluster, suspendEnabled = true) {
-        val id = heldSandbox()
-
-        act(id, "suspend", """{"runVersion": 0}""").refuses(
-            400,
-            "FIELD_INVALID",
-            "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID.",
-        )
-
-        assertEquals(emptyList<String>(), cluster.done)
-    }
-
-    @Test
-    fun `a suspend with no body, or with a runVersion that is no number, says what the body holds`() =
+    fun `a call whose body is unreadable or misses a field is refused, and runs nothing`() =
         withApi(cluster = cluster, suspendEnabled = true) {
             val id = heldSandbox()
 
             act(id, "suspend").refuses(400, "FIELD_INVALID", RUN_CALL_BODY)
             act(id, "suspend", """{"requestId": "req-1", "runVersion": "abc"}""")
                 .refuses(400, "FIELD_INVALID", RUN_CALL_BODY)
+            act(id, "suspend", """{"runVersion": 0}""").refuses(
+                400,
+                "FIELD_INVALID",
+                "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID.",
+            )
+            act(id, "resume", """{"requestId": "req-1"}""").refuses(
+                400,
+                "FIELD_INVALID",
+                "The field runVersion is missing. Send the runVersion that get gives.",
+            )
 
             assertEquals(emptyList<String>(), cluster.done)
         }
-
-    @Test
-    fun `a resume without a runVersion is refused, and names the field`() = withApi(cluster = cluster) {
-        val id = heldSandbox()
-
-        act(id, "resume", """{"requestId": "req-1"}""").refuses(
-            400,
-            "FIELD_INVALID",
-            "The field runVersion is missing. Send the runVersion that get gives.",
-        )
-
-        assertEquals(emptyList<String>(), cluster.done)
-    }
 }

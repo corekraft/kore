@@ -349,11 +349,7 @@ class SandboxService(
         val moved = record.copy(runState = target, runVersion = record.runVersion + 1, runRequestId = call.requestId)
         cluster.remember(moved)
         kept.compute(record.spec.id) { _, own ->
-            (own ?: moved).copy(
-                runState = moved.runState,
-                runVersion = moved.runVersion,
-                runRequestId = moved.runRequestId,
-            )
+            (own ?: moved).copy(runState = moved.runState, runVersion = moved.runVersion, runRequestId = moved.runRequestId)
         }
         return runStatusOf(moved)
     }

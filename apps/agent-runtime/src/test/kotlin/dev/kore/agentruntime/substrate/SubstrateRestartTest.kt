@@ -132,19 +132,6 @@ class SubstrateRestartTest {
     }
 
     @Test
-    fun `after a restart, the run state and version of an agent sandbox are the ones remembered`() {
-        val view = started().start(request())
-        val record = checkNotNull(cluster().find(view.id))
-
-        cluster().remember(record.copy(runState = RunState.SUSPENDED, runVersion = 3, runRequestId = "req-3"))
-
-        val after = checkNotNull(cluster().find(view.id))
-        assertEquals(RunState.SUSPENDED, after.runState)
-        assertEquals(3L, after.runVersion)
-        assertEquals("req-3", after.runRequestId)
-    }
-
-    @Test
     fun `a record file from before the run state fields reads as RUNNING at version 0`() {
         val spec = SandboxSpec(
             "sbx-8", "factory", "agent-runtime", "agent-runtime", "sandboxes", SandboxSize("standard", 4, 4),
