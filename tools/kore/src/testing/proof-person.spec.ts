@@ -1,10 +1,18 @@
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { runProofPerson } from "./proof-person.js";
+
+vi.mock("../config/index.js", () => ({
+  loadRepository: async () => ({
+    environment: { kubeContext: "k3d-kore-local" },
+  }),
+}));
+vi.mock("../runtime/index.js", () => ({ ProcessRunner: class {} }));
+vi.mock("./keycloak-test-user.js", () => ({ KeycloakTestUsers: class {} }));
 
 interface Call {
   command: string;
