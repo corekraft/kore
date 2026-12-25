@@ -4,6 +4,9 @@ import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.AuditNotWritten
+import dev.kore.agentruntime.sandbox.CommandKeyConflict
+import dev.kore.agentruntime.sandbox.CommandKeysFull
+import dev.kore.agentruntime.sandbox.CommandResultUnknown
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
 import dev.kore.agentruntime.sandbox.RequestIdReused
@@ -149,6 +152,18 @@ class ApiErrors {
     @ExceptionHandler
     fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "REQUEST_KEY_CONFLICT", error, emptyMap())
+
+    @ExceptionHandler
+    fun commandKeyConflict(error: CommandKeyConflict): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "COMMAND_KEY_CONFLICT", error, emptyMap())
+
+    @ExceptionHandler
+    fun commandResultUnknown(error: CommandResultUnknown): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "COMMAND_RESULT_UNKNOWN", error, emptyMap())
+
+    @ExceptionHandler
+    fun commandKeysFull(error: CommandKeysFull): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "COMMAND_KEYS_FULL", error, emptyMap())
 
     @ExceptionHandler
     fun personNotAllowed(error: PersonNotAllowed): ResponseEntity<ApiError> =

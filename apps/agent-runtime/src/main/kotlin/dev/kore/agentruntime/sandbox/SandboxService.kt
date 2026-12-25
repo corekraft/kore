@@ -17,6 +17,7 @@ import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.annotation.PreDestroy
+import java.security.MessageDigest
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -36,6 +37,11 @@ interface SandboxIds {
 data class StartResult(val view: SandboxView, val replayed: Boolean)
 
 private const val SHAPE_SIZE_NAME = "shape"
+private const val MAX_COMMAND_KEYS = 100
+private const val MAX_STORED_BYTES = 64 * 1024
+private val COMMAND_RESULT_LIFETIME = Duration.ofHours(1)
+
+private class StoredCommand(val result: CommandResult, val storedAt: Instant)
 private const val MAX_IDENTITY_HOURS = 24
 private const val MAX_IDENTITY_ATTEMPTS = 8
 private const val REVOKE_TRIES_BEFORE_ALARM = 10
@@ -71,6 +77,7 @@ class SandboxService(
     private val pool = pool ?: WarmPool(cluster, settings, clock, ids, admission)
     private val suborgLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
+    private val commandResults = ConcurrentHashMap<Pair<String, String>, StoredCommand>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
     private val waitingMarks = ConcurrentHashMap<String, Boolean>()
@@ -374,15 +381,57 @@ class SandboxService(
         if (sandbox.signIn) throw SandboxMarked(sandbox.id, noArchive)
     }
 
-    fun runCommand(id: String, command: String): CommandResult {
-        val actions = locked(sandboxLocks, id) {
+    fun runCommand(id: String, command: String, key: String): CommandResult {
+        val (actions, answer) = locked(sandboxLocks, id) {
             refuseFaulted(id)
-            acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
+            val actions = acting(id) { SandboxActionUnavailable(NO_COMMANDS) }
+            actions to reserveCommand(id, command, key)
         }
-        val result = actions.run(id, command)
+        answer?.let { return it }
+        val result = try {
+            actions.run(id, command)
+        } catch (failed: SandboxActionFailed) {
+            if (!failed.mayHaveRun) locked(sandboxLocks, id) { releaseCommand(id, key) }
+            throw failed
+        }
+        locked(sandboxLocks, id) { storeCommand(id, key, result) }
         countAsWork(id)
         return result
     }
+
+    private fun reserveCommand(id: String, command: String, key: String): CommandResult? {
+        val record = find(id)
+        val hash = commandHash(command)
+        record.commandKeys.firstOrNull { it.key == key }?.let { known ->
+            if (known.commandHash != hash) throw CommandKeyConflict()
+            return storedCommand(id, key) ?: throw CommandResultUnknown()
+        }
+        if (record.commandKeys.size >= MAX_COMMAND_KEYS) throw CommandKeysFull()
+        keep(record) { it.copy(commandKeys = it.commandKeys + CommandKey(key, hash)) }
+        return null
+    }
+
+    private fun storedCommand(id: String, key: String): CommandResult? {
+        val now = clock.instant()
+        commandResults.entries.removeIf { now >= it.value.storedAt.plus(COMMAND_RESULT_LIFETIME) }
+        return commandResults[id to key]?.result
+    }
+
+    private fun storeCommand(id: String, key: String, result: CommandResult) {
+        val record = cluster.find(id) ?: return
+        if (record.spec.signIn) return
+        val bytes = result.stdout.toByteArray().size + result.stderr.toByteArray().size
+        if (bytes > MAX_STORED_BYTES) return
+        commandResults[id to key] = StoredCommand(result, clock.instant())
+    }
+
+    private fun releaseCommand(id: String, key: String) {
+        val record = find(id)
+        keep(record) { it.copy(commandKeys = it.commandKeys.filterNot { known -> known.key == key }) }
+    }
+
+    private fun commandHash(command: String): String =
+        MessageDigest.getInstance("SHA-256").digest(command.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun countAsWork(id: String) {
         try {

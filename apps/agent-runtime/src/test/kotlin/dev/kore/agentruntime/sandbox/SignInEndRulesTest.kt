@@ -570,7 +570,7 @@ class SignInEndRulesTest {
         val service = service(cluster)
         val id = suspendedWithNoDelete(cluster, service)
 
-        val refused = assertThrows(SandboxActionUnavailable::class.java) { service.runCommand(id, "id") }
+        val refused = assertThrows(SandboxActionUnavailable::class.java) { service.runCommand(id, "id", "test-key") }
 
         assertEquals(
             "blocked: the end of the agent sandbox $id has started, so it runs nothing. The service deletes it " +
@@ -893,7 +893,7 @@ class SignInEndRulesTest {
         val id = service.started(signIn = false)
         cluster.storeFails = true
 
-        service.runCommand(id, "id")
+        service.runCommand(id, "id", "test-key")
 
         assertTrue("its time of use is not stored" in output.out, output.out)
         assertFalse("made-up-value" in output.out, output.out)
@@ -986,7 +986,7 @@ class SignInEndRulesTest {
         val id = service.started()
 
         assertEquals(SandboxState.ARCHIVING, service.stateAt(24))
-        assertThrows(SandboxNotHeld::class.java) { service.runCommand(id, "id") }
+        assertThrows(SandboxNotHeld::class.java) { service.runCommand(id, "id", "test-key") }
         assertEquals(SandboxState.ARCHIVING, service.stateAt(25))
 
         assertEquals(listOf("sign out 7", "archive 7", "sign out 7", "archive 7"), done)

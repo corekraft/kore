@@ -37,7 +37,10 @@ data class SandboxRecord(
     val runState: RunState = RunState.RUNNING,
     val runVersion: Long = 0,
     val runRequestId: String? = null,
+    val commandKeys: List<CommandKey> = emptyList(),
 )
+
+data class CommandKey(val key: String, val commandHash: String)
 
 data class SandboxRequest(
     val suborg: String,
@@ -63,6 +66,22 @@ class SignInChanged : RequestKeyRefused(
 
 class StartEnded : RequestKeyRefused(
     "blocked: the agent sandbox of this Idempotency-Key has ended; start a new one with a new key",
+)
+
+class CommandKeyConflict : RuntimeException(
+    "The Idempotency-Key was used by another command on this agent sandbox, so this command did not run. " +
+        "Send a new Idempotency-Key for this command.",
+)
+
+class CommandResultUnknown : RuntimeException(
+    "A command with this Idempotency-Key ran or may have run, and its result is not known, so it did not run " +
+        "again. Look at its effect in the agent sandbox, then send a new Idempotency-Key only if you want it " +
+        "to run again.",
+)
+
+class CommandKeysFull : RuntimeException(
+    "This agent sandbox has used 100 Idempotency-Keys for commands, so this command did not run. " +
+        "Start a new agent sandbox for more commands.",
 )
 
 class AdmissionRefused(val code: String, message: String) : RuntimeException(message)

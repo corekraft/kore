@@ -200,7 +200,7 @@ class SubstrateRestartTest {
         val service = SandboxService(defective, settings, clock, ids)
         val view = service.start(request())
 
-        assertThrows(IllegalStateException::class.java) { service.runCommand(view.id, "echo hello") }
+        assertThrows(IllegalStateException::class.java) { service.runCommand(view.id, "echo hello", "test-key") }
     }
 
     @Test
@@ -209,7 +209,7 @@ class SubstrateRestartTest {
         val view = service.start(request())
         Files.createDirectory(directory.resolve("${view.id}.partial"))
 
-        assertEquals("hello", service.runCommand(view.id, "echo hello").stdout)
+        assertEquals("hello", service.runCommand(view.id, "echo hello", "test-key").stdout)
     }
 
     @Test
@@ -464,7 +464,9 @@ class SubstrateRestartTest {
         val service = started()
         val id = service.list("factory").single().id
 
-        val refused = assertThrows(SandboxActionUnavailable::class.java) { service.runCommand(id, "uname") }
+        val refused = assertThrows(SandboxActionUnavailable::class.java) {
+            service.runCommand(id, "uname", "test-key")
+        }
 
         assertEquals(
             "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the start " +

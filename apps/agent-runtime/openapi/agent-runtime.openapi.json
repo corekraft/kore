@@ -268,7 +268,16 @@
     "/api/v1/agent-sandboxes/{id}/commands": {
       "post": {
         "operationId": "runCommandInAgentSandbox",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A key of 1 to 63 characters of letters, digits, -, _ and ., for each command. A repeat with the same key and the same command answers the stored result, for one hour and up to 64 KiB, and runs nothing. A repeat with the same key and another command is refused with COMMAND_KEY_CONFLICT.",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 63 }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandRequest" } } }
@@ -279,7 +288,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommandResult" } } }
           },
           "400": {
-            "description": "FIELD_INVALID: the command is empty.",
+            "description": "FIELD_INVALID: the command is empty, or the Idempotency-Key header is missing or not valid.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "401": {
@@ -295,7 +304,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. COMMAND_KEY_CONFLICT: the Idempotency-Key was used for another command, which did not run. COMMAND_RESULT_UNKNOWN: a command with this key ran or may have run, and its result is not stored, so it did not run again. COMMAND_KEYS_FULL: the agent sandbox has used 100 keys for commands, so this command did not run.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {

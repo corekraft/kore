@@ -163,7 +163,9 @@ class SubstrateSignInTest {
         ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
         val before = ate.calls.count { it.startsWith("resume") }
 
-        val command = assertThrows(SandboxActionUnavailable::class.java) { service.runCommand("7", "uname") }
+        val command = assertThrows(SandboxActionUnavailable::class.java) {
+            service.runCommand("7", "uname", "test-key")
+        }
         assertThrows(SandboxActionUnavailable::class.java) { service.resume("7", RunCall("req-1", 0)) }
 
         assertEquals(
@@ -422,7 +424,7 @@ class SubstrateSignInTest {
         startCutOffAtResume()
         ate.actors["sandbox-7"] = "ACTOR_STATE_RUNNING"
 
-        assertThrows(SandboxActionUnavailable::class.java) { service().runCommand("7", "uname") }
+        assertThrows(SandboxActionUnavailable::class.java) { service().runCommand("7", "uname", "test-key") }
     }
 
     @Test

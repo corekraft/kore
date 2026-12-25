@@ -89,7 +89,9 @@ class SubstrateCannotCheckTest {
     fun `a cut-off start that does not run says to start a new one with a new key`() {
         val id = cutOffStart()
 
-        val refused = assertThrows(SandboxActionUnavailable::class.java) { service().runCommand(id, "uname") }
+        val refused = assertThrows(SandboxActionUnavailable::class.java) {
+            service().runCommand(id, "uname", "test-key")
+        }
 
         assertEquals(
             "blocked: the start of the agent sandbox $id did not finish and it does not run, so it runs nothing. " +

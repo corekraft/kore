@@ -212,13 +212,21 @@ class AgentSandboxController(
     fun run(
         @PathVariable id: String,
         @RequestBody body: CommandRequest,
+        @RequestHeader(REQUEST_KEY_HEADER, required = false) commandKey: String?,
         request: HttpServletRequest,
     ): CommandResult {
         requireHolder(id, request)
+        if (commandKey == null) {
+            throw FieldInvalid(
+                REQUEST_KEY_HEADER,
+                "The header $REQUEST_KEY_HEADER is missing. Send a new key for each command, such as a UUID.",
+            )
+        }
+        requireLabelValue(REQUEST_KEY_HEADER, commandKey)
         if (body.command.isBlank()) {
             throw FieldInvalid("command", "The field command is empty. Send a shell command, such as uname -a.")
         }
-        return service.runCommand(id, body.command)
+        return service.runCommand(id, body.command, commandKey)
     }
 
     @GetMapping("/{id}/terminal")
