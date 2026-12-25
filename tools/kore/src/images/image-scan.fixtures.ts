@@ -1,8 +1,16 @@
 import type { CommandResult, ScanDeps } from "./image-scan-runner.js";
 
 export const reference = "ghcr.io/corekraft/kore/reference:v1.2.3";
-export const ok = (stdout = ""): CommandResult => ({ code: 0, stdout });
-export const exited = (code: number): CommandResult => ({ code, stdout: "" });
+export const ok = (stdout = ""): CommandResult => ({
+  code: 0,
+  stdout,
+  stderr: "",
+});
+export const exited = (code: number): CommandResult => ({
+  code,
+  stdout: "",
+  stderr: "",
+});
 export const sbom = JSON.stringify({ packages: [{ name: "express" }] });
 export const grypeWithFinding = JSON.stringify({
   matches: [
