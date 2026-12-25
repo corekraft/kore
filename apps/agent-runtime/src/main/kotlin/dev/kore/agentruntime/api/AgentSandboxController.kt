@@ -12,10 +12,12 @@ import dev.kore.agentruntime.sandbox.Notice
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import java.time.Instant
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -47,6 +49,17 @@ data class SandboxList(
     val notices: List<Notice>,
     val ended: List<EndedSandbox>,
     val archiveNote: String? = null,
+)
+
+data class MarkedSandbox(val id: String, val signIn: Boolean, val state: SandboxState)
+
+data class EndedMark(val id: String, val signedOut: Boolean, val endedAt: Instant)
+
+data class OwnerNotices(
+    val suborg: String,
+    val sandboxes: List<MarkedSandbox>,
+    val notices: List<Notice>,
+    val ended: List<EndedMark>,
 )
 
 data class CommandRequest(val command: String)
@@ -112,6 +125,17 @@ class AgentSandboxController(
         val ended = service.ended(suborg).filter { Visibility.canSee(caller, suborg, it.holder, it.id) }
         val sandboxes = Visibility.filter(caller, service.list(suborg))
         return SandboxList(suborg, sandboxes, notices, ended, service.archiveNote)
+    }
+
+    @GetMapping("/owner-notices")
+    fun ownerNotices(request: HttpServletRequest): OwnerNotices {
+        val suborg = callers.resolve(request).suborg
+        return OwnerNotices(
+            suborg,
+            service.list(suborg).filter { it.signIn }.map { MarkedSandbox(it.id, it.signIn, it.state) },
+            service.notices(suborg),
+            service.ended(suborg).map { EndedMark(it.id, it.signedOut, it.endedAt) },
+        )
     }
 
     @GetMapping("/{id}")

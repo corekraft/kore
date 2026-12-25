@@ -1527,6 +1527,11 @@
       "home": "images",
       "why": "Sets when a fixable Critical or High finding blocks the release job that builds a Kore image, after a clean audit window.",
     },
+  "0391":
+    {
+      "home": "identity",
+      "why": "Sets the confidential client agent-runtime-operator of local and nonprod, and its recorded secret exception, which the identity domain owns.",
+    },
   "0403":
     {
       "home": "agent-runtime",
@@ -1541,5 +1546,10 @@
     {
       "home": "catalog-engine",
       "why": "The portability check skips YAML comments only in upstream copies of platform charts, and a projected token audience is lower-case words joined by hyphens.",
+    },
+  "0411":
+    {
+      "home": "agent-runtime",
+      "why": "Decides where agent-runtime keeps its own records and the state of each ticket.",
     },
 }
