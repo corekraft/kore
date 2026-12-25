@@ -5,7 +5,7 @@ import dev.kore.agentruntime.credentials.ClaudeCredentialForms
 object TranscriptFilter {
     private const val SECRET_WORD = "(?:password|passwd|passphrase|secret|token|key|apikey|credential)"
 
-    private val rules: List<Regex> = listOf(
+    private val beforeQuoted: List<Regex> = listOf(
         """(eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})""",
         """(?i)bearer\s+([A-Za-z0-9._~+/=-]{8,})""",
         """(?i)basic\s+([A-Za-z0-9+/=]{8,})""",
@@ -18,15 +18,25 @@ object TranscriptFilter {
         """(AGE-SECRET-KEY-1[A-Z0-9]{20,})""",
         """(?i)(?:set-)?cookie:[ \t]*([^\r\n]+)""",
         """://[^/\s:@]{0,64}:([^/\s@]+)@""",
-        """(?i)$SECRET_WORD\w*\\?[\x22\x27]?(?:\s{0,8}[:=]\s{0,8}|\s+)\\?\x22((?:\\.|[^\x22\\\r\n])+)\\?\x22""",
-        """(?i)$SECRET_WORD\w*\\?[\x22\x27]?(?:\s{0,8}[:=]\s{0,8}|\s+)\\?\x27((?:\\.|[^\x27\\\r\n])+)\\?\x27""",
+    ).map { Regex(it) }
+
+    private val doubleQuotedOpener =
+        Regex("""(?i)$SECRET_WORD\w*\\?[\x22\x27]?(?:\s{0,8}[:=]\s{0,8}|\s+)(\\?)\x22""")
+
+    private val singleQuotedOpener =
+        Regex("""(?i)$SECRET_WORD\w*\\?[\x22\x27]?(?:\s{0,8}[:=]\s{0,8}|\s+)(\\?)\x27""")
+
+    private val afterQuoted: List<Regex> = listOf(
         """(?i)$SECRET_WORD\w*\\?[\x22\x27]?\s{0,8}[:=]\s{0,8}([^\s\x22\x27,]+)""",
         """(?i)$SECRET_WORD\w*(?:\s{0,8}[:=]\s{0,8}|\s+)([A-Za-z0-9_\-+/=.]{24,})""",
     ).map { Regex(it) }
 
     fun mask(content: ByteArray): ByteArray {
         var text = ClaudeCredentialForms.redact(content).content.toString(Charsets.ISO_8859_1)
-        for (rule in rules) text = rule.maskGroup(text)
+        for (rule in beforeQuoted) text = rule.maskGroup(text)
+        text = maskQuoted(text, doubleQuotedOpener, '"')
+        text = maskQuoted(text, singleQuotedOpener, '\'')
+        for (rule in afterQuoted) text = rule.maskGroup(text)
         return text.toByteArray(Charsets.ISO_8859_1)
     }
 
@@ -36,5 +46,36 @@ object TranscriptFilter {
         val secret = match.groups[1]!!
         val start = secret.range.first - match.range.first
         match.value.replaceRange(start, start + secret.value.length, "*".repeat(secret.value.length)).toString()
+    }
+
+    private fun maskQuoted(text: String, opener: Regex, quote: Char): String {
+        val out = StringBuilder(text.length)
+        var position = 0
+        while (true) {
+            val match = opener.find(text, position) ?: break
+            val valueStart = match.range.last + 1
+            val escaped = match.groupValues[1].isNotEmpty()
+            val valueEnd = closingIndex(text, valueStart, quote, escaped)
+            out.append(text, position, valueStart)
+            repeat(valueEnd - valueStart) { out.append('*') }
+            position = valueEnd
+        }
+        out.append(text, position, text.length)
+        return out.toString()
+    }
+
+    private fun closingIndex(text: String, from: Int, quote: Char, escaped: Boolean): Int {
+        for (index in from until text.length) {
+            if (text[index] != quote) continue
+            var backslashes = 0
+            var before = index - 1
+            while (before >= from && text[before] == '\\') {
+                backslashes++
+                before--
+            }
+            val closes = if (escaped) backslashes == 1 else backslashes % 2 == 0
+            if (closes) return if (escaped) index - 1 else index
+        }
+        return text.length
     }
 }
