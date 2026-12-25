@@ -819,6 +819,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0356-prove-agent-runtime-operator-client-on-kore-local.md`](ideas/0356-prove-agent-runtime-operator-client-on-kore-local.md) — Local proof that the flag agent-runtime-operator-client gives the realm platform one confidential client with the client credentials grant for agent-runtime
 - [`docs/ideas/0357-release-gate-clearance-of-agent-runtime-owner-client-from-lo.md`](ideas/0357-release-gate-clearance-of-agent-runtime-owner-client-from-lo.md) — Release-gate clearance of agent-runtime-owner-client from local proof lets the flag turn on in kore-nonprod
 - [`docs/ideas/0358-release-gate-clearance-of-agent-runtime-operator-client-from.md`](ideas/0358-release-gate-clearance-of-agent-runtime-operator-client-from.md) — Release-gate clearance of agent-runtime-operator-client from local proof lets the flag turn on in kore-nonprod
+- [`docs/ideas/0359-prove-agent-runtime-service-on-kore-local.md`](ideas/0359-prove-agent-runtime-service-on-kore-local.md) — Prove only the start of agent-runtime-service on a local test cluster
+- [`docs/ideas/0360-release-gate-clearance-of-agent-runtime-service-from-local-p.md`](ideas/0360-release-gate-clearance-of-agent-runtime-service-from-local-p.md) — The release gate decides the clearance of agent-runtime-service from the local proof of idea 0359
 
 ## Operations and Guides
 
