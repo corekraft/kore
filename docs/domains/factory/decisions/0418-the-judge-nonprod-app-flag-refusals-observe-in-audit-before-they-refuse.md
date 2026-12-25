@@ -19,9 +19,9 @@ The judge reads each turn-on of a flag in a nonprod app flag file, `infra/enviro
 - `prodOverlayUnreadable`: the prod overlay cannot be read.
 - `prodOn`: prod has the flag on.
 - `noFalseDefault`: prod's release does not declare the flag, nonprod's declaration does not give it the default false, and prod sets no value for it.
-- `diffHoldsMore`: a nonprod app flag file in the diff has a previous path that is not a nonprod app flag file. That is a rename into nonprod's flag folder from another path, such as prod's flag file. The reader refuses each nonprod turn-on in that diff. Before the reader runs, [feature-gates.ts](../../../../tools/harness/src/judge/feature-gates.ts) passes it only the files whose path is a nonprod app flag file. Other files of the diff are not passed to the reader, so a change to any other file does not give this form.
+- `diffHoldsMore`: a nonprod app flag file in the diff has a previous path that is not a nonprod app flag file. That is a rename into nonprod's flag folder from another path, such as prod's flag file. The reader refuses each nonprod turn-on in that diff.
 
-The reader and its audit items exist only in a change whose safety pattern is `feature-flagged`, and only while the harness flag `judge-app-flag-refusals` is on in the local overlay. The flag is off by default: the catalog lists it for `local`, and the local overlay sets it to `false`.
+The harness flag `judge-app-flag-refusals` is off by default; its turn-on is a separate change.
 
 Before this change, main holds the reader and nothing calls it, so no form changes a verdict. Without an audit window, a refusal would change the verdict at once, and no audit would show whether a refused turn-on was safe.
 
@@ -46,5 +46,5 @@ Main already refuses four production forms: a production overlay turn-on, a prod
 
 ## Consequences
 
-- In a change whose safety pattern is `feature-flagged`, while `judge-app-flag-refusals` is on, a nonprod turn-on in one of the forms above is listed as an audit item, and its verdict stays what main gives, until the rule is enforced. While the flag is off, which is the default, the reader does not run and nothing is listed.
+- While the flag is on, a nonprod turn-on in one of the forms above is listed as an audit item, and its verdict stays what main gives, until the rule is enforced.
 - The precheck tests drive the real precheck with a fake API, with one case per form in audit and in enforce.
