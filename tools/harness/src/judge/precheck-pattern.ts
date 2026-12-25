@@ -9,8 +9,8 @@ import { activationOf, type ActivationSource } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
-import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
-import { overlayEditGatesOf } from "./overlay-edit-sources.js";
+import type { Api } from "./manifest-source.js";
+import { productionRead } from "./production-read.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -23,10 +23,6 @@ export { releaseEvidence } from "./release-evidence.js";
 export type { Api, Declaration, Hints, Pattern };
 export type { Report } from "./precheck-report.js";
 export { parseDeclaration };
-const NO_GATES = {
-  before: new Map<string, string>(),
-  after: new Map<string, string>(),
-};
 export async function hintsOf(
   pattern: Pattern,
   api: Api,
@@ -51,24 +47,20 @@ export async function hintsOf(
     });
     return { activation };
   }
-  const { overlays, constants, unreadable } =
-    pattern === "feature-flagged" || pattern === NONE
-      ? await flagSources(api, repo, view, files, pattern === "feature-flagged")
-      : { overlays: [], constants: [], unreadable: [] };
-  const gates =
-    pattern === "feature-flagged"
-      ? {
-          ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),
-          ...(await overlayEditGatesOf(overlays, api, repo, view, files)),
-        }
-      : NO_GATES;
-  const hints = hintsFor(pattern, files, overlays, constants, gates);
+  const read = await productionRead(pattern, api, repo, view, files);
+  const hints = hintsFor(
+    pattern,
+    files,
+    read.overlays,
+    read.constants,
+    read.gates,
+  );
   if (pattern !== NONE) {
     return hints;
   }
   return {
     ...hints,
-    unreadableFlagSources: unreadable ?? [],
+    unreadableFlagSources: read.unreadable ?? [],
     provenAtBase: provesAtBase(view.body, view.headSha),
     title: view.title,
     closedIssues:
