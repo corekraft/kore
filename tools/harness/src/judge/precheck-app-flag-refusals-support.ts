@@ -177,4 +177,9 @@ export const NONPROD_FORMS: [string, Scenario, string][] = [
     ],
     REFUSAL.noFalseDefault(APP),
   ],
+  [
+    "diffHoldsMore",
+    () => [withTree({}), [{ ...nonprodTurnOn(), previousPath: prodFlagPath }]],
+    REFUSAL.diffHoldsMore,
+  ],
 ];

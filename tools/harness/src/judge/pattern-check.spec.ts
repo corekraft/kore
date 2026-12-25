@@ -226,3 +226,58 @@ describe("the upstream-gate mode decides a feature-flagged verdict, as in the pr
     });
   });
 });
+
+describe("the app flag refusal mode decides a refused nonprod turn-on, as in the precheck", () => {
+  const REFUSED =
+    "undercurrent.cockpit-product-card is turned on in nonprod, and the reader refuses it";
+  const REFUSED_HINTS = {
+    flags: [],
+    appFlagRefusals: [
+      {
+        flag: "undercurrent.cockpit-product-card",
+        environment: "nonprod",
+        reason: REFUSED,
+        form: "undeclared",
+        file: "infra/environments/nonprod/flags/undercurrent.json",
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.mocked(hintsOf).mockResolvedValue(REFUSED_HINTS);
+    vi.mocked(withMode).mockImplementation(
+      (hints, _mode, pattern, appFlagRefusals) =>
+        pattern === "feature-flagged"
+          ? { ...hints, appFlagMode: appFlagRefusals ?? "audit" }
+          : hints,
+    );
+    vi.mocked(assess).mockImplementation((_pattern, hints) =>
+      hints["appFlagMode"] === "enforce"
+        ? {
+            patternMatches: false,
+            patternMismatch: REFUSED,
+            clusterFacing: false,
+            unverified: [],
+          }
+        : { patternMatches: true, clusterFacing: false, unverified: [] },
+    );
+  });
+
+  it("refuses a feature-flagged diff with a refused nonprod turn-on in enforce, with the refusal's reason", async () => {
+    expect(
+      await patternCheckOf({
+        ...input(gitRunner(), "feature-flagged"),
+        appFlagRefusals: "enforce",
+      }),
+    ).toStrictEqual({ status: "fails", reason: REFUSED });
+  });
+
+  it("passes the same diff in audit, which does not fail on the refusal", async () => {
+    expect(
+      await patternCheckOf({
+        ...input(gitRunner(), "feature-flagged"),
+        appFlagRefusals: "audit",
+      }),
+    ).toStrictEqual({ status: "passes" });
+  });
+});

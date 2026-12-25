@@ -18,7 +18,8 @@ The judge reads each turn-on of a flag in a nonprod app flag file, `infra/enviro
 - `prodUnreadable`: prod's value of the flag is neither true nor false.
 - `prodOverlayUnreadable`: the prod overlay cannot be read.
 - `prodOn`: prod has the flag on.
-- `noFalseDefault`: prod's release does not declare the flag, and nonprod's declaration does not give it the default false.
+- `noFalseDefault`: prod's release does not declare the flag, nonprod's declaration does not give it the default false, and prod sets no value for it.
+- `diffHoldsMore`: the diff holds a change to a file that is not a nonprod app flag file. A rename into nonprod's flag folder from another path counts as such a change. The reader refuses each nonprod turn-on in that diff.
 
 The reader and its audit items exist only in a change whose safety pattern is `feature-flagged`, and only while the harness flag `judge-app-flag-refusals` is on in the local overlay. The flag is off by default: the catalog lists it for `local`, and the local overlay sets it to `false`.
 
@@ -30,7 +31,7 @@ Main already refuses four production forms: a production overlay turn-on, a prod
 
 1. **Forms.** Each form above has its own name, and each refusal names its flag, its environment, its reason, its form and the flag file it reads.
 
-2. **Off rule.** A flag which the released production app does not declare counts as off when nonprod declares it with the default false. The released production app does not read the flag, so a turn-on in nonprod cannot reach production through that release. When nonprod declares the flag with the default true, the reader refuses with `noFalseDefault`, and when prod has the flag on, it refuses with `prodOn`. [fix(harness): the pattern check does not count a flag that only an app flags.yaml declares](https://github.com/corekraft/kore/issues/9183) asks for the same outcome in each environment: a flag declared false and named by no overlay counts as off, a flag declared true does not count as off, and a flag that an environment turns on stays a refusal. This rule agrees with those lines. It changes no pattern check.
+2. **Off rule.** A flag which the released production app does not declare counts as off when nonprod declares it with the default false. The released production app does not read the flag, so a turn-on in nonprod cannot reach production through that release. The reader refuses with `noFalseDefault` when nonprod does not give the flag the default false and prod sets no value for it, and with `prodOn` when prod has the flag on. [fix(harness): the pattern check does not count a flag that only an app flags.yaml declares](https://github.com/corekraft/kore/issues/9183) asks for the same outcome in each environment: a flag declared false and named by no overlay counts as off, a flag declared true does not count as off, and a flag that an environment turns on stays a refusal. This rule agrees with those lines. It changes no pattern check.
 
 3. **Modes.** The row `judge-app-flag-refusals` in `.claude/guardrails.yaml` is in audit. In audit, each form is an audit finding with its own checklist item, named `judge-app-flag-refusals/<form>` in the verdict's audits, such as `judge-app-flag-refusals/prod-on`. The verdict stays what main gives: a refusal in audit does not change the pattern match. In enforce, each form refuses the pattern, and the verdict names the refusal next to main's own reason.
 
