@@ -71,12 +71,12 @@ test.each([
   ["no address", "TCP/6443 "],
   ["no port", "10.0.0.1 "],
 ])(
-  "stops when the cluster gives %s, so nothing is installed",
+  "stops when the cluster gives %s, so the release is not installed",
   async (_what, reply) => {
     const release = fakeComponent({ name: "kore-agent-substrate" });
 
     await expect(versionFor(reply, release).version).rejects.toThrow(
-      "EndpointSlice default/kubernetes gives no address or no port of the Kubernetes API, and kore-agent-substrate needs both, so nothing was installed. Run `kubectl --context k3d-kore-local --namespace default get endpointslice/kubernetes`, repair the cluster, then run kore platform up --environment local again.",
+      "EndpointSlice default/kubernetes gives no address or no port of the Kubernetes API, and kore-agent-substrate needs both, so kore-agent-substrate was not installed. Run `kubectl --context k3d-kore-local --namespace default get endpointslice/kubernetes`, repair the cluster, then run kore platform up --environment local again.",
     );
   },
 );

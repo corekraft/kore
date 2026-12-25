@@ -47,7 +47,7 @@ export async function kubernetesApiAddressVersion(
   const isPort = (fact: string) => fact.includes("/");
   if (!facts.some(isPort) || facts.every(isPort)) {
     throw new Error(
-      `${slice} gives no address or no port of the Kubernetes API, and ${component.name} needs both, so nothing was installed. Run \`kubectl ${get.join(" ")}\`, repair the cluster, then run kore platform up --environment ${repository.environment.name} again.`,
+      `${slice} gives no address or no port of the Kubernetes API, and ${component.name} needs both, so ${component.name} was not installed. Run \`kubectl ${get.join(" ")}\`, repair the cluster, then run kore platform up --environment ${repository.environment.name} again.`,
     );
   }
   return createHash("sha256")
