@@ -1,5 +1,5 @@
 {{- if index (.Values.features | default dict) "agent-runtime-service" }}
-{{- $issuer := required "set issuer in infra/environments/<environment>/values/agent-runtime-certificate.yaml to the ClusterIssuer that signs the service certificate, for example kore-local-ca, or turn agent-runtime-service off" .Values.issuer }}
+{{- $issuer := required "set issuer in the values of kore-agent-runtime-certificate to the ClusterIssuer that signs the service certificate, for example kore-local-ca, or turn agent-runtime-service off" .Values.issuer }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate

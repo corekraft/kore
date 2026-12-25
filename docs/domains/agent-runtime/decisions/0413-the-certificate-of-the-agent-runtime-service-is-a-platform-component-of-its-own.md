@@ -16,8 +16,8 @@ The bootstrap installs the components of the phases that are not configuration. 
 The certificate is the component `kore-agent-runtime-certificate`, a local chart in `infra/charts/agent-runtime-certificate`.
 
 - Its dependencies are `kore-agent-substrate` and `kore-local-tls`. The substrate makes the service namespace with its labels, and `kore-local-tls` makes the issuer. The component starts after both.
-- It renders only while the flag `agent-runtime-service` is on, in the namespace of the component. With the flag on and no `issuer`, it refuses to render, and the refusal names the file to set.
-- The issuer is set in `infra/environments/nonprod/values/agent-runtime-certificate.yaml`.
+- It renders only while the flag `agent-runtime-service` is on, in the namespace of the component. With the flag on and an empty `issuer`, it refuses to render, and the refusal names the values to set.
+- The chart default `issuer` is `kore-local-ca`, the ClusterIssuer that `kore-local-tls` renders, so the issuer follows the dependency and not a choice of an environment. An environment can still set another one.
 - The catalog gives it no owner, so kore installs it. It needs no lock entry.
 - Its readiness is the Certificate `agent-runtime-tls`.
 
