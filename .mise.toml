@@ -410,7 +410,7 @@ description = "Run the integration spec of the agent-runtime-images feature flag
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-images-flag.spec.ts"
 
 [tasks.test-integration-agent-runtime-work-folder]
-description = "Run the config spec of the work folder of terminal main in the agent sandbox image: the image copies claude_input.py beside the relay, the relay starts terminal main in ~/work and no other terminal in a folder, and the work folder is ~/work. Reads the repository files, no cluster and no Docker"
+description = "Run the config spec of the work folder of terminal main in the agent sandbox image: the relay, started from a folder that holds only the files the image copies and with a fake hc, starts terminal main in ~/work and no other terminal in a folder, and refuses terminal main with its cause when ~/work cannot be made. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-work-folder.spec.ts"
 
 [tasks.test-integration-flag-manifest-vps]
