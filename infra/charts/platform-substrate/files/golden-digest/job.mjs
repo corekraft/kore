@@ -5,6 +5,7 @@ import { openStore } from "./store.mjs";
 
 const storeTries = 5;
 const storeWaitMilliseconds = 2000;
+const storeLimitMilliseconds = 10000;
 
 const noStore = (error, url, tried) =>
   new Error(
@@ -20,13 +21,19 @@ const noApi = (error) =>
     : error;
 
 const reach =
-  (fetch, failed, tries = 1, wait) =>
+  (fetch, failed, now, tries = 1, wait) =>
   async (url, init) => {
+    const started = now().getTime();
     for (let tried = 1; ; tried += 1) {
       try {
         return await fetch(url, init);
       } catch (error) {
-        if (tried === tries || error.cause?.code !== "ECONNREFUSED") {
+        const next = now().getTime() - started + storeWaitMilliseconds;
+        if (
+          tried === tries ||
+          next > storeLimitMilliseconds ||
+          error.cause?.code !== "ECONNREFUSED"
+        ) {
           throw failed(error, url, tried);
         }
         await wait(storeWaitMilliseconds);
@@ -55,7 +62,7 @@ export function digestJob({ mode, env, token, fetch, now, wait = sleep }) {
       bucket: setting("STORE_BUCKET"),
       key: setting("AWS_ACCESS_KEY_ID"),
       secret: setting("AWS_SECRET_ACCESS_KEY"),
-      fetch: reach(fetch, noStore, storeTries, wait),
+      fetch: reach(fetch, noStore, now, storeTries, wait),
       now,
     }),
     ledger: openLedger({
@@ -63,7 +70,7 @@ export function digestJob({ mode, env, token, fetch, now, wait = sleep }) {
       token,
       namespace: setting("LEDGER_NAMESPACE"),
       name: setting("LEDGER_NAME"),
-      fetch: reach(fetch, noApi),
+      fetch: reach(fetch, noApi, now),
     }),
     now: () => now().toISOString(),
   });
