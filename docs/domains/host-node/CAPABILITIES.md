@@ -371,8 +371,7 @@ held now in the VM play of `epyc.yaml` for kore-prod and kore-nonprod, marked
 
 `unattended-upgrades` keeps installing and never reboots. No playbook runs a
 reboot now: `reboot.yaml` was removed with the kore-vps target on 2026-12-22.
-The `kernel-reboot-in-window` flag stays declared and off until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes `--window`. Which play applies the reboot is open in
-[Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
+The `kernel-reboot-in-window` flag stays declared and off until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes `--window`. The [reboot path decision](https://github.com/corekraft/kore/issues/8272#issuecomment-7943714547) chose a kore-epyc playbook behind `kernel-reboot-in-window`, off, and it is not built yet.
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)

@@ -799,11 +799,23 @@
         "reason": "only the agent sandbox node of kore-nonprod gets the handler of these RuntimeClass objects; each other environment keeps the key false."
       },
       {
+        "name": "agent-runtime-service",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example", "prod"],
+        "reason": "only kore-nonprod runs the agent-runtime service, as a platform component for a limited time (agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time); each other environment keeps the key false."
+      },
+      {
         "name": "agent-substrate",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "notApplicable": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "reason": "this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542) and The object store keys that a Job makes for Agent Substrate in kore-nonprod (https://github.com/corekraft/kore/pull/8591) cover only kore-nonprod and one local proof cluster"
+        "notApplicable": ["local", "vps", "managed-example", "prod"],
+        "reason": "this mark stays for each environment but kore-nonprod, because the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md) and The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md), cover only kore-nonprod and one local proof cluster"
+      },
+      {
+        "name": "agent-runtime-operator-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
       },
       {
         "name": "signin-test-user-proof",
@@ -1126,6 +1138,11 @@
       },
       {
         "name": "capability-line-blocks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "evidence-no-test-fails",
         "kind": "harness",
         "applies": ["local"]
       },

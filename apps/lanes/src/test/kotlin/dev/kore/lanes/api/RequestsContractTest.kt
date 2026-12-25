@@ -140,6 +140,12 @@ class RequestsContractTest {
     }
 
     @Test
+    fun `limits the title of a request to 1 to 200 characters`() {
+        val title = dig("components", "schemas", "CreateRequest", "properties", "title").toString()
+        assertThat(title).contains("minLength=1", "maxLength=200")
+    }
+
+    @Test
     fun `names the error codes request-not-found and state-move-invalid in the one error body`() {
         assertThat(dig("components", "schemas", "Error", "required").asList())
             .containsExactlyInAnyOrder("code", "message", "next")
