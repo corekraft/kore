@@ -220,3 +220,28 @@ test("refuses to replace a ConfigMap that another owner set, and changes nothing
   expect(calls.map(({ args }) => args.slice(4, 5))).toEqual([["get"]]);
   expect(fake.live.size).toBe(0);
 });
+
+test("runs again over the ConfigMap that an earlier run applied, and leaves no person", async () => {
+  const state = await emptyState();
+  const repository = await loadRepository("local");
+  const { calls, runner } = recording({
+    configMap: JSON.stringify({
+      data: {
+        "person-subject": "subject-earlier",
+        "owner-login": "proof-person",
+      },
+    }),
+  });
+  const fake = fakeUsers(state);
+
+  await runProofPerson(repository, runner, fake.users, state);
+
+  expect(calls.map(({ args }) => args.slice(4, 6))).toEqual([
+    ["get", "configmap"],
+    ["apply", "--filename=-"],
+    ["rollout", "restart"],
+    ["rollout", "status"],
+  ]);
+  expect(fake.live.size).toBe(0);
+  expect(await readdir(state)).toEqual([]);
+});
