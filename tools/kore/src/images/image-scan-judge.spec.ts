@@ -264,6 +264,7 @@ test("renders each finding, missing entry, expired entry and the database record
   expect(text).toContain("CVE-2026-0002 in reference: High, no fix");
   expect(text).toContain("## Missing accepted entries");
   expect(text).toContain("Ignore entry CVE-2026-0001 expired on 2027-01-01");
+  expect(text).toContain("# Release image vulnerability report");
   expect(text).toContain("schemaVersion v6.1.3, built 2027-01-09T12:00:00Z");
   expect(text).toContain("Mode: audit. Nothing is refused.");
 });

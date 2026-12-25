@@ -187,7 +187,7 @@ export function renderImageScanVerdict(
     ? `Database: schemaVersion ${database.status.schemaVersion}, built ${database.status.built}, from ${database.status.from}`
     : "Database: not read. See the reasons below.";
   return [
-    "# Image vulnerability report",
+    "# Release image vulnerability report",
     "",
     "Mode: audit. Nothing is refused.",
     databaseLine,
