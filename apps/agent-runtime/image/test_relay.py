@@ -325,12 +325,20 @@ class StartTest(unittest.TestCase):
     def test_opens_no_terminal_main_when_it_cannot_make_the_work_folder_and_says_how_to_fix_it(self):
         blocked = os.path.join(self.home, "not-a-folder")
         open(blocked, "w").close()
-        with mock.patch.dict(os.environ, {"HOME": blocked}):
-            failure, calls = self.start("main")
-        self.assertIsNotNone(failure)
-        self.assertIn("Not a directory", failure)
-        self.assertIn("Make ~/work a folder", failure)
-        self.assertEqual(1, len(calls))
+        with mock.patch.dict(os.environ, {"HOME": blocked}), mock.patch.object(relay.subprocess, "run") as run:
+            with self.assertRaises(relay.WorkFolderError) as refused:
+                relay.Relay.__new__(relay.Relay).ensure("main")
+        self.assertIn("Not a directory", str(refused.exception))
+        self.assertIn("Remove the file in its place", str(refused.exception))
+        self.assertEqual(1, run.call_count)
+
+    def test_says_to_check_the_permissions_when_the_work_folder_is_denied(self):
+        denied = mock.patch.object(relay.os, "makedirs", side_effect=PermissionError("denied"))
+        with denied, mock.patch.object(relay.subprocess, "run") as run:
+            with self.assertRaises(relay.WorkFolderError) as refused:
+                relay.Relay.__new__(relay.Relay).ensure("main")
+        self.assertIn("Check its permissions", str(refused.exception))
+        self.assertEqual(1, run.call_count)
 
 
 class ImageTest(unittest.TestCase):
