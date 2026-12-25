@@ -1,11 +1,11 @@
 ---
 status: accepted
-summary: One confidential client, agent-runtime-operator, is declared for local and nonprod behind a flag that is off; it takes the client credentials grant with a 300-second token, the audience agent-runtime and the suborg factory, its secret is a recorded exception in the Secret agent-runtime-operator-oidc, and its disabled switch ends it.
+summary: One confidential client, agent-runtime-operator, is declared for local and nonprod behind a flag that is off in local and on in kore-nonprod by ticket 9170, and off in prod; it takes the client credentials grant with a 300-second token, the audience agent-runtime and the suborg factory, its secret is a recorded exception in the Secret agent-runtime-operator-oidc, and its disabled switch ends it.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0391: The agent-runtime operator client is one confidential client of local and nonprod, behind a flag that is off
+# ADR 0391: The agent-runtime operator client is one confidential client of local and nonprod, behind a flag that is off in local and on in kore-nonprod
 
 Source: [feat(identity): nonprod declares one service client of agent-runtime for the sign-in proof](https://github.com/corekraft/kore/issues/8776)
 
@@ -29,7 +29,7 @@ The client uses the claims of the agent clients of [An agent client with the aud
 - The client id is the SPIFFE id of the client in the agent namespace of the environment: `spiffe://cluster.local/ns/agents--local/sa/agent-runtime-operator` in local, and `spiffe://cluster.local/ns/agents--nonprod/sa/agent-runtime-operator` in nonprod.
 - The client takes the audience `agent-runtime` in its access token, the suborg `factory` in the claim `kore_suborg`, and the default scope `basic` only. It takes no optional scope and no role.
 - The access token lives 300 seconds.
-- The flag `agent-runtime-operator-client` applies to local and nonprod, and it is off in both. No other overlay declares it, and prod never gets the client.
+- The flag `agent-runtime-operator-client` applies to local and nonprod. It is off in local, and it is on in kore-nonprod from [Turn the two agent runtime Keycloak clients on in kore-nonprod](https://github.com/corekraft/kore/issues/9170). No other overlay declares it, and prod never gets the client.
 - The switch `agentRuntimeOperatorClient.disabled` renders the client with `enabled: false`, with the flag on or off. The flag off alone does not end a client, because the chart keeps the objects. `disabled: true` ends it.
 - Keycloak writes the client secret to the Secret `agent-runtime-operator-oidc` in namespace `keycloak`, through `writeConnectionSecretToRef`. The key is `clientSecret`.
 
