@@ -5,7 +5,9 @@ import { envOption, helmEnv, withAbsoluteChart } from "./helm.js";
 import {
   externalDnsSecretVersion,
   helmReleaseStatus,
+  kubernetesApiAddressVersion,
   rolloutLabelArgs,
+  substrateSetupVersion,
 } from "./probe.js";
 import { reconcileComponent, reconcileIfNeeded } from "./reconcile.js";
 import {
@@ -78,6 +80,42 @@ test("a rotated token version is a new desired state, so an external-dns release
   );
   const { runner, run } = fakeRunner(() => deployed("fp-desired"));
   await reconcileIfNeeded(repository, runner, externalDns);
+  expect(run.mock.calls.map(([, args]) => args[0])).toEqual([
+    "history",
+    "upgrade",
+  ]);
+});
+
+test("the service release carries the version of the substrate setup into its upgrade and its fingerprint", async () => {
+  const service = fakeComponent({ name: "kore-agent-runtime" });
+  const { runner } = fakeRunner();
+  vi.mocked(substrateSetupVersion).mockResolvedValue("fedcba9876543210");
+
+  await reconcileComponent(repository, runner, service);
+
+  expect(substrateSetupVersion).toHaveBeenCalledWith(
+    repository,
+    runner,
+    service,
+  );
+  expect(helmReleaseArgs).toHaveBeenCalledWith(repository, service, {
+    setupVersion: "fedcba9876543210",
+  });
+  expect(desiredFingerprint).toHaveBeenCalledWith(repository, service, {
+    setupVersion: "fedcba9876543210",
+  });
+});
+
+test("a new Kubernetes API address is a new desired state, so a deployed service release is upgraded, not only waited on", async () => {
+  const service = fakeComponent({ name: "kore-agent-runtime" });
+  vi.mocked(kubernetesApiAddressVersion).mockResolvedValue("new-address");
+  vi.mocked(desiredFingerprint).mockImplementation((_repo, _c, runtime) =>
+    runtime?.apiAddressVersion === "new-address" ? "fp-new" : "fp-desired",
+  );
+  const { runner, run } = fakeRunner(() => deployed("fp-desired"));
+
+  await reconcileIfNeeded(repository, runner, service);
+
   expect(run.mock.calls.map(([, args]) => args[0])).toEqual([
     "history",
     "upgrade",

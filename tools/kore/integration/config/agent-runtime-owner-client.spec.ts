@@ -17,7 +17,7 @@ interface Resource {
   kind: string;
   metadata: { name: string; annotations?: Record<string, string> };
   spec: {
-    deletionPolicy?: string;
+    managementPolicies?: string[];
     providerConfigRef?: { kind: string; name: string };
     forProvider: Record<string, unknown>;
   };
@@ -188,20 +188,23 @@ test("the kore-terminal Client sets no session limit and no redirect, so the ses
   }
 });
 
-test("the audience mapper adds agent-runtime to the access token of kore-terminal and to no ID token, and the render holds no other audience mapper", async () => {
+test("the audience mapper adds the custom audience agent-runtime to the access token of kore-terminal and to no ID token, and names no client audience", async () => {
   const mapper = await onlyOf("AudienceProtocolMapper");
   assert.deepEqual(
     {
       realmId: mapper.spec.forProvider.realmId,
       clientIdRef: mapper.spec.forProvider.clientIdRef,
-      includedClientAudience: mapper.spec.forProvider.includedClientAudience,
+      includedCustomAudience: mapper.spec.forProvider.includedCustomAudience,
+      hasIncludedClientAudience:
+        "includedClientAudience" in mapper.spec.forProvider,
       addToAccessToken: mapper.spec.forProvider.addToAccessToken,
       addToIdToken: mapper.spec.forProvider.addToIdToken,
     },
     {
       realmId: "platform",
       clientIdRef: { name: "kore-terminal" },
-      includedClientAudience: "agent-runtime",
+      includedCustomAudience: "agent-runtime",
+      hasIncludedClientAudience: false,
       addToAccessToken: true,
       addToIdToken: false,
     },
@@ -259,7 +262,7 @@ test("each kore-terminal object is declared in the Keycloak API group that holds
   );
 });
 
-test("each kore-terminal object orphans on delete and is never pruned by a sync, like the other Keycloak clients", async () => {
+test("each kore-terminal object keeps the orphan rule and is never pruned by a sync, like the other Keycloak clients", async () => {
   const owned = await ownerResources();
   assert.deepEqual(owned.map((resource) => resource.kind).sort(), [
     "AudienceProtocolMapper",
@@ -268,10 +271,10 @@ test("each kore-terminal object orphans on delete and is never pruned by a sync,
     "ClientOptionalScopes",
   ]);
   for (const resource of owned) {
-    assert.equal(
-      resource.spec.deletionPolicy,
-      "Orphan",
-      `${resource.kind} orphans on delete`,
+    assert.deepEqual(
+      resource.spec.managementPolicies,
+      ["Observe", "Create", "Update", "LateInitialize"],
+      `${resource.kind} keeps the orphan rule`,
     );
     assert.equal(
       resource.metadata.annotations?.["argocd.argoproj.io/sync-options"],
