@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { registryHelmArgs } from "../../src/config/index.js";
 import { approvedImageList } from "../../src/config/index.js";
-import { findRoot, loadRepository } from "../../src/config/index.js";
+import {
+  findRoot,
+  imageListErrors,
+  loadRepository,
+} from "../../src/config/index.js";
 import { unmirroredImages } from "../../src/testing/index.js";
 
 test("managed-example rewrites every approved platform image to the signed mirror", async () => {
@@ -17,6 +21,15 @@ test("managed-example rewrites every approved platform image to the signed mirro
   for (const name of Object.keys(unmirroredImages)) {
     assert.ok(names.has(name), `${name}: exemption names an unknown image`);
   }
+});
+
+test("managed-example approves the agent-runtime service and sandbox images, and the image list check passes with them", async () => {
+  const repository = await loadRepository("managed-example");
+  const names = approvedImageList(repository).map((entry) => entry.name);
+  for (const name of ["agent-runtime-service", "agent-runtime-agent-sandbox"]) {
+    assert.ok(names.includes(name), `${name}: approved for the release mirror`);
+  }
+  assert.deepEqual(await imageListErrors(repository), []);
 });
 
 test("local keeps upstream references and declares no mirror", async () => {

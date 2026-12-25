@@ -10,6 +10,7 @@ import type { Environment, FlagManifest } from "./types.js";
 export { loadSopsRecipients } from "./sops-recipients.js";
 export { loadApplicationImages } from "./application-image-records.js";
 export { loadBackupFacts } from "./backup-facts-load.js";
+export { loadSandboxEgressHosts } from "./sandbox-egress-load.js";
 export { withBackstageAfterConfig } from "./backstage-after-config.js";
 export { gateOverlayMirrorValues } from "./overlay-mirror-values.js";
 export { gateOverlayRealDomain } from "./overlay-real-domain.js";

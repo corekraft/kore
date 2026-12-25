@@ -131,9 +131,11 @@ class OpenApiFileTest {
                 "post $one/resume",
                 "post $one/commands",
                 "get $one/terminal",
+                "get /api/v1/agent-sandboxes/owner-notices",
             ),
             answers.keys,
         )
+        assertEquals(listOf("200", "401", "403", "502"), answers["get /api/v1/agent-sandboxes/owner-notices"])
         assertEquals(listOf("200", "400", "401", "403", "502"), answers["get /api/v1/agent-sandboxes"])
         assertEquals(listOf("200", "401", "403", "404", "410", "502"), answers["get $one"])
         assertEquals(listOf("200", "401", "403", "404", "409", "410", "502"), answers["delete $one"])
@@ -149,6 +151,14 @@ class OpenApiFileTest {
             listOf("101", "400", "401", "403", "404", "409", "410", "422", "429", "502", "503"),
             answers["get $one/terminal"],
         )
+    }
+
+    @Test
+    fun `the owner notices route says that it answers no caller with the caller check off`() {
+        val route = file.path("paths").path("/api/v1/agent-sandboxes/owner-notices").path("get")
+        val text = route.path("responses").path("200").path("description").asString("")
+
+        assertTrue("With the caller check off, the route gives no caller an answer." in text, text)
     }
 
     @Test
@@ -179,7 +189,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(8, routes.size)
+        assertEquals(9, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")
