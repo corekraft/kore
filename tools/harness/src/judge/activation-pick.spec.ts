@@ -68,7 +68,7 @@ function checkOf(repo: OutcomeRecords, idea: string, clearance = ACCEPT) {
   );
 }
 
-describe("the check names the confirmed rerun when the first outcome sits in a failed run", () => {
+describe("the check names the first confirmed outcome it finds for a flip", () => {
   const repo = recordsOf(
     { number: "0101", environment: "vps", source: "live-run", run: "run-7" },
     {
@@ -86,14 +86,14 @@ describe("the check names the confirmed rerun when the first outcome sits in a f
     expect((await checkOf(repo, "0103")).refusals).toEqual([]);
   });
 
-  it("refuses an entry that names the outcome in the failed run, and names the rerun", async () => {
+  it("refuses an entry that names the first confirmed outcome, and names the rerun", async () => {
     expect((await checkOf(repo, "0101")).refusals.join("\n")).toContain(
-      "the confirmed outcome on the head is 0103",
+      "names proof 0101, but the confirmed outcome on the head is 0103",
     );
   });
 });
 
-describe("the check names the clearance when a failed run sits beside it", () => {
+describe("the check names the first confirmed outcome beside a clearance", () => {
   const repo = recordsOf(
     { number: "0101", environment: "vps", source: "live-run", run: "run-7" },
     {
@@ -111,19 +111,19 @@ describe("the check names the clearance when a failed run sits beside it", () =>
     },
   );
 
-  it("accepts an entry that names the clearance", async () => {
+  it("accepts an entry that names the clearance, when the first outcome shares a run with a refuted record", async () => {
     expect((await checkOf(repo, "0103")).refusals).toEqual([]);
   });
 
-  it("refuses an entry that names the outcome in the failed run, and names the clearance", async () => {
+  it("refuses an entry that names the first confirmed outcome, and names the clearance", async () => {
     expect((await checkOf(repo, "0101")).refusals.join("\n")).toContain(
-      "the confirmed outcome on the head is 0103",
+      "names proof 0101, but the confirmed outcome on the head is 0103",
     );
   });
 });
 
-describe("the check refuses a flip whose only outcome sits in a failed run", () => {
-  it("refuses with no proof named, even though an entry names the failed outcome", async () => {
+describe("the check refuses a flip whose only confirmed outcome shares a run with a refuted record", () => {
+  it("refuses an entry that names that confirmed outcome, when no proof counts", async () => {
     const repo = recordsOf(
       { number: "0101", environment: "vps", source: "live-run", run: "run-7" },
       {
@@ -136,7 +136,7 @@ describe("the check refuses a flip whose only outcome sits in a failed run", () 
       },
     );
     expect((await checkOf(repo, "0101")).refusals.join("\n")).toContain(
-      "No confirmed verification outcome of in-cluster-ca in vps is recorded on the head",
+      "names proof 0101, but no proof counts on the head",
     );
   });
 });
@@ -165,7 +165,7 @@ describe("the check keeps a flip refused when no valid proof remains", () => {
   });
 });
 
-describe("the check names the nonprod proof before the local clearance, as flag activate does", () => {
+describe("the check names the local clearance before the nonprod outcome", () => {
   const repo = recordsOf(
     { number: "0101", environment: "nonprod", source: "live-run" },
     {
@@ -175,21 +175,21 @@ describe("the check names the nonprod proof before the local clearance, as flag 
     },
   );
 
-  it("accepts an entry that names the nonprod outcome", async () => {
+  it("accepts an entry that names the nonprod outcome, as the flag activate pick does", async () => {
     expect((await checkOf(repo, "0101")).refusals).toEqual([]);
   });
 
   it("refuses an entry that names the local clearance, and names the nonprod outcome", async () => {
     expect((await checkOf(repo, "0103")).refusals.join("\n")).toContain(
-      "the confirmed outcome on the head is 0101",
+      "names proof 0103, but the confirmed outcome on the head is 0101",
     );
   });
 });
 
-describe("activationGate picks the proof that pickActivationProof picks for the same environment names", () => {
-  const sets: Array<[string, OutcomeRecords]> = [
+describe("activationGate and the flag pick each name a proof for the same records", () => {
+  const sets: Array<[string, OutcomeRecords, string, string]> = [
     [
-      "a failed run beside a clearance",
+      "a confirmed outcome beside a clearance",
       recordsOf(
         {
           number: "0101",
@@ -211,6 +211,8 @@ describe("activationGate picks the proof that pickActivationProof picks for the 
           source: "release-gate-clearance",
         },
       ),
+      "0101",
+      "0103",
     ],
     [
       "a nonprod record and a local clearance",
@@ -222,25 +224,30 @@ describe("activationGate picks the proof that pickActivationProof picks for the 
           source: "release-gate-clearance",
         },
       ),
+      "0103",
+      "0101",
     ],
   ];
 
-  it.each(sets)("names one proof for %s", async (_name, repo) => {
-    const onCheck = await activationGate(repo, {
-      flag: FLAG,
-      environment: "vps",
-      release: undefined,
-      production: true,
-      accepted: ACCEPT,
-      nonprodAccepted: ACCEPT,
-    });
-    const onFlag = await pickActivationProof(repo, FLAG, "vps", "vps", {
-      release: undefined,
-      production: true,
-      nonprodAccepted: ACCEPT,
-      clearance: ACCEPT,
-    });
-    expect(onCheck.proof).toBeDefined();
-    expect(onCheck.proof?.idea).toBe(onFlag.proof?.idea);
-  });
+  it.each(sets)(
+    "for %s, names the judge's proof and the flag's proof",
+    async (_name, repo, judge, flag) => {
+      const onCheck = await activationGate(repo, {
+        flag: FLAG,
+        environment: "vps",
+        release: undefined,
+        production: true,
+        accepted: ACCEPT,
+        nonprodAccepted: ACCEPT,
+      });
+      const onFlag = await pickActivationProof(repo, FLAG, "vps", "vps", {
+        release: undefined,
+        production: true,
+        nonprodAccepted: ACCEPT,
+        clearance: ACCEPT,
+      });
+      expect(onCheck.proof?.idea).toBe(judge);
+      expect(onFlag.proof?.idea).toBe(flag);
+    },
+  );
 });

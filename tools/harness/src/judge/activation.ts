@@ -1,17 +1,20 @@
 import {
   ACTIVATION_RECORDS,
   assertMayTurnOn,
+  pickActivationProof,
+  type ActivationProof,
   type Overlay,
   type OutcomeRecords,
 } from "../flag/index.js";
 import type { ActivationEntry, EntryPair } from "./activation-entry.js";
-import { activationGate } from "./activation-gate.js";
+import { activationGate, type ProofTarget } from "./activation-gate.js";
 import {
   activationRule,
   type Flip,
   type OverlayPair,
 } from "./activation-rule.js";
 import type { ChangedFile } from "./diff.js";
+import { proofRunAudit } from "./proof-run-audit.js";
 
 export interface ActivationInput {
   files: readonly ChangedFile[];
@@ -29,6 +32,8 @@ export interface ActivationInput {
 export interface ActivationResult {
   flips: Flip[];
   refusals: string[];
+  runAudits?: string[];
+  entryAudits?: string[];
 }
 
 type Try<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -99,18 +104,34 @@ function headOverlay(pair: OverlayPair | undefined, flip: Flip): Overlay {
   };
 }
 
+function targetOf(input: ActivationInput, flip: Flip): ProofTarget {
+  return {
+    flag: flip.flag,
+    environment: flip.environment,
+    release: undefined,
+    production: flip.production,
+    accepted: () => input.clearance(),
+    nonprodAccepted: input.nonprodAccepted,
+  };
+}
+
+async function runAuditOf(
+  input: ActivationInput,
+  flip: Flip,
+): Promise<string | undefined> {
+  const audit = await attempt(() =>
+    proofRunAudit(input.outcomes, targetOf(input, flip)),
+  );
+  return audit.ok
+    ? audit.value
+    : `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${audit.error}`;
+}
+
 type Proven = { ok: true; idea: string } | { ok: false; refusal: string };
 
 async function provenOf(input: ActivationInput, flip: Flip): Promise<Proven> {
   const found = await attempt(() =>
-    activationGate(input.outcomes, {
-      flag: flip.flag,
-      environment: flip.environment,
-      release: undefined,
-      production: flip.production,
-      accepted: () => input.clearance(),
-      nonprodAccepted: input.nonprodAccepted,
-    }),
+    activationGate(input.outcomes, targetOf(input, flip)),
   );
   if (!found.ok) {
     return {
@@ -131,18 +152,43 @@ async function provenOf(input: ActivationInput, flip: Flip): Promise<Proven> {
   return { ok: true, idea: found.value.proof.idea };
 }
 
+function missingEntry(flip: Flip, idea: string): string {
+  return `${flip.flag} in ${flip.environment} is a production overlay, so its activation needs an entry in ${ACTIVATION_RECORDS} whose proof is ${idea}, the confirmed outcome on the head. The check reports this and does not refuse it; add that entry before the turn-on`;
+}
+
+async function sharedPickOf(
+  input: ActivationInput,
+  flip: Flip,
+): Promise<Try<ActivationProof>> {
+  return attempt(() =>
+    pickActivationProof(
+      input.outcomes,
+      flip.flag,
+      flip.environment,
+      flip.environment,
+      {
+        release: undefined,
+        production: flip.production,
+        nonprodAccepted: input.nonprodAccepted,
+        clearance: () => input.clearance(),
+      },
+    ),
+  );
+}
+
 function entryRefusals(
   flip: Flip,
-  entry: ActivationEntry | undefined,
-  idea: string,
+  entry: ActivationEntry,
+  shared: ActivationProof,
 ): string[] {
-  if (entry === undefined) {
-    return flip.production
-      ? [
-          `${flip.flag} in ${flip.environment} is a production overlay, so its activation needs an entry in ${ACTIVATION_RECORDS} whose proof is ${idea}, the confirmed outcome on the head. Add that entry, then rerun`,
-        ]
-      : [];
+  if (shared.proof === undefined) {
+    const why =
+      shared.refused.length > 0 ? `: ${shared.refused.join("; ")}` : "";
+    return [
+      `The ${ACTIVATION_RECORDS} entry for ${flip.flag} in ${flip.environment} names proof ${entry.proof}, but no proof counts on the head${why}. Remove the entry or record a proof that counts, then rerun`,
+    ];
   }
+  const idea = shared.proof.idea;
   return entry.proof === idea
     ? []
     : [
@@ -150,26 +196,54 @@ function entryRefusals(
       ];
 }
 
+interface FlipRead {
+  refusals: string[];
+  entryAudit?: string;
+}
+
 async function flipRefusals(
   input: ActivationInput,
   flip: Flip,
   entries: readonly ActivationEntry[],
-): Promise<string[]> {
+): Promise<FlipRead> {
   const pair = input.overlays.find((o) => o.environment === flip.environment);
   const requires = await attempt(() => input.requires(flip.flag));
   if (!requires.ok) {
-    return [requires.error];
+    return { refusals: [requires.error] };
   }
   try {
     assertMayTurnOn(headOverlay(pair, flip), flip.flag, requires.value);
   } catch (cause) {
-    return [cause instanceof Error ? cause.message : String(cause)];
+    return {
+      refusals: [cause instanceof Error ? cause.message : String(cause)],
+    };
   }
   const proven = await provenOf(input, flip);
+  if (!proven.ok) {
+    return { refusals: [proven.refusal] };
+  }
   const entry = entries.find(
     (e) => e.flag === flip.flag && e.environment === flip.environment,
   );
-  return proven.ok ? entryRefusals(flip, entry, proven.idea) : [proven.refusal];
+  const shared = await sharedPickOf(input, flip);
+  if (entry !== undefined) {
+    if (!shared.ok) {
+      return {
+        refusals: [
+          `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${shared.error}`,
+        ],
+      };
+    }
+    return { refusals: entryRefusals(flip, entry, shared.value) };
+  }
+  if (!flip.production) {
+    return { refusals: [] };
+  }
+  const idea =
+    shared.ok && shared.value.proof !== undefined
+      ? shared.value.proof.idea
+      : proven.idea;
+  return { refusals: [], entryAudit: missingEntry(flip, idea) };
 }
 
 export async function activationCheck(
@@ -187,12 +261,26 @@ export async function activationCheck(
     return refused([stop.value]);
   }
   const refusals = await decisionRefusals(input, rule.flips);
+  const runAudits: string[] = [];
+  const entryAudits: string[] = [];
   for (const flip of rule.flips) {
-    refusals.push(...(await flipRefusals(input, flip, rule.entries ?? [])));
+    const read = await flipRefusals(input, flip, rule.entries ?? []);
+    refusals.push(...read.refusals);
+    if (read.entryAudit !== undefined) {
+      entryAudits.push(read.entryAudit);
+    }
+    const audit = await runAuditOf(input, flip);
+    if (audit !== undefined) {
+      runAudits.push(audit);
+    }
   }
-  return refusals.length === 0
-    ? { flips: rule.flips, refusals }
-    : refused(refusals);
+  const result: ActivationResult =
+    refusals.length === 0 ? { flips: rule.flips, refusals } : refused(refusals);
+  return {
+    ...result,
+    ...(runAudits.length === 0 ? {} : { runAudits }),
+    ...(entryAudits.length === 0 ? {} : { entryAudits }),
+  };
 }
 
 function refused(refusals: string[]): ActivationResult {
