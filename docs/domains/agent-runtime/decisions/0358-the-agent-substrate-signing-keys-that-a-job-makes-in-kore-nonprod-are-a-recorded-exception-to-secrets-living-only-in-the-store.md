@@ -49,11 +49,12 @@ Permit the keys in the table as Kubernetes Secrets.
 | `postgres-ca-pool`     | `podcertificate-controller-system` | CA          | `podcertificate-controller`        |
 | `actor-id-jwt-pool`    | `ate-system`                       | JWT signing | `ate-api-server`, `ate-idp-server` |
 | `actor-id-ca-pool`     | `ate-system`                       | CA          | `ate-api-server`                   |
-| `egress-mitm-ca-pool`  | `ate-system`                       | CA          | `atenet-egress`, `ate-controller`  |
+| `egress-mitm-ca-pool`  | `ate-system`                       | CA          | `ate-controller`                   |
 
 A part gets a key only when the table names it. Each part mounts its Secret.
 Only `ate-controller` reads one through the Kubernetes API, and only
-`egress-mitm-ca-pool` by its name.
+`egress-mitm-ca-pool` by its name. The egress gateway of this install does not
+read `egress-mitm-ca-pool`.
 
 ### Who makes the keys
 
