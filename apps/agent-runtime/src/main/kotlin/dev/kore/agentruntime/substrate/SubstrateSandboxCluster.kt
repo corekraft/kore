@@ -15,6 +15,7 @@ import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
+import dev.kore.agentruntime.sandbox.withoutOutput
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
@@ -177,28 +178,63 @@ class SubstrateSandboxCluster(
             channel.install(actorOf(id), INSTALL)
         } catch (lost: SubstrateFailed) {
             val again = if (lost.retry) " Send the start again." else ""
-            throw SubstrateFailed("$NOT_INSTALLED ${lost.message}$again", lost.retry).apply { addSuppressed(lost) }
+            throw SubstrateFailed(
+                "$NOT_INSTALLED ${lost.message}$again",
+                lost.retry,
+                withoutOutput = "$NOT_INSTALLED ${lost.withoutOutput}$again",
+            ).apply { addSuppressed(lost) }
         }
         if (done.exitCode == 0) return
         val printed = done.stderr.ifBlank { done.stdout }.lines()
         val said = printed.lastOrNull { it.isNotBlank() && !it.startsWith("[relay:") }?.take(INSTALL_DETAIL_LIMIT)
         val reason = when {
-            done.exitCode < 0 || done.exitCode in SIGNAL_EXITS ->
-                "A signal ended the installer (exit code ${done.exitCode}). Try again. If a signal ends it again, " +
-                    "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
-            done.exitCode in IMAGE_EXITS ->
-                "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
-                    "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
+            done.exitCode < 0 || done.exitCode in SIGNAL_EXITS -> signalReason(done.exitCode)
+            done.exitCode in IMAGE_EXITS -> "${said ?: "The installer gave no reason."} ${imageReason()}"
             done.exitCode == INSTALLER_REFUSES_FOR_GOOD ->
                 said ?: "The installer gave no reason. Ask the owner of agent-runtime."
             said != null && done.exitCode == INSTALLER_REFUSES_FOR_NOW && "Traceback (" !in done.stderr -> said
             else ->
-                "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. Try again. If " +
-                    "the same exit code comes back, check the installer in the image of the actor template " +
-                    "${settings.template}, or ask the owner of agent-runtime."
+                "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. ${retryReason()}"
         }
-        throw SubstrateFailed("$NOT_INSTALLED $reason", retry = done.exitCode !in LASTING_INSTALL_EXITS)
+        throw SubstrateFailed(
+            "$NOT_INSTALLED $reason",
+            retry = done.exitCode !in LASTING_INSTALL_EXITS,
+            withoutOutput = "$NOT_INSTALLED ${withheldReason(done.exitCode, "Traceback (" in done.stderr)}",
+        )
     }
+
+    private fun withheldReason(exitCode: Int, traceback: Boolean): String {
+        val withheld = "The installer ended with exit code $exitCode, and its printed text is left out of this message."
+        return when {
+            exitCode < 0 || exitCode in SIGNAL_EXITS -> signalReason(exitCode)
+            exitCode in IMAGE_EXITS -> "$withheld ${imageReason()}"
+            exitCode == INSTALLER_REFUSES_FOR_NOW && !traceback -> "$withheld ${downloadReason()}"
+            exitCode == INSTALLER_REFUSES_FOR_GOOD -> "$withheld ${pinReason()}"
+            else -> "$withheld ${retryReason()}"
+        }
+    }
+
+    private fun downloadReason(): String =
+        "The download host may answer later, the egress list of agent-runtime may not permit its host, " +
+            "or the disk of the agent sandbox may be full. Check each, then start a new agent sandbox."
+
+    private fun pinReason(): String =
+        "The installer refuses the download for good: a redirect, a download with no Content-Length, a sha256 " +
+            "that is not the pinned one, or a download host that has no release for the version and platform in " +
+            "claude-release.json; check them against the releases of Claude Code. Do not start this agent " +
+            "sandbox; ask the owner of agent-runtime."
+
+    private fun signalReason(exitCode: Int): String =
+        "A signal ended the installer (exit code $exitCode). Try again. If a signal ends it again, " +
+            "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
+
+    private fun imageReason(): String =
+        "Check that the image of the actor template ${settings.template} holds " +
+            "/usr/local/lib/kore/install_claude.py and python3."
+
+    private fun retryReason(): String =
+        "Try again. If the same exit code comes back, check the installer in the image of the actor template " +
+            "${settings.template}, or ask the owner of agent-runtime."
 
     private fun confine(name: String, kept: Boolean = true) {
         val manifest = Files.createTempFile("egress-", ".json")
@@ -252,9 +288,12 @@ class SubstrateSandboxCluster(
             records.remove(id)
             return
         }
-        val left = "${failure.message} Substrate did not confirm that the actor $name is deleted; it can still " +
+        val unconfirmed = "Substrate did not confirm that the actor $name is deleted; it can still " +
             "be there. Stop the agent sandbox $id; SandboxNotFound then means that no actor remains."
-        throw SubstrateFailed(left, retry = false, leftBehind = id).apply { addSuppressed(failure) }
+        val left = "${failure.message} $unconfirmed"
+        val withheld = "${withoutOutput(failure) ?: failure.javaClass.simpleName} $unconfirmed"
+        throw SubstrateFailed(left, retry = false, leftBehind = id, withoutOutput = withheld)
+            .apply { addSuppressed(failure) }
     }
 
     override fun find(id: String): SandboxRecord? {
