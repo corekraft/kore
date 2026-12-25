@@ -311,7 +311,9 @@ test("an overlay layer its flag gates on is read, and its rewrites count", async
 });
 
 test("an agent-runtime image stays exempt with agent substrate on, because only the substrate names follow that flag", async () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, feature) => feature === "agent-substrate",
+  );
   expect(
     await managedMirrorErrors(environment(), [
       approved("agent-runtime-service", A),
