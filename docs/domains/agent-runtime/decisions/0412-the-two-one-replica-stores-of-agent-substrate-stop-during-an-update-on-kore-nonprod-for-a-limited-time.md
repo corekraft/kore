@@ -27,7 +27,8 @@ second pod keeps a store up. Kubernetes replaces the pod, so the store stops.
 
 The ticket asks for this record, or for a second replica. The ticket is
 [An update stops the one-replica PostgreSQL and golden store of Agent Substrate, and no record holds that stop](https://github.com/corekraft/kore/issues/9122).
-owner-main chose the record first.
+owner-main chose the record first. The ticket gives the reason: no person or
+agent uses these parts now, so the stop has no effect today.
 
 ## Decision
 
@@ -38,8 +39,9 @@ applies to the two stores of Agent Substrate on kore-nonprod only:
 - the database `postgres` in `ate-system`;
 - the golden store `ate-golden-store` in `ate-system`.
 
-The exception holds until 2027-01-29. It ends earlier when each store runs two
-replicas on kore-nonprod.
+The exception holds until 2027-01-29. It ends earlier when a recorded update on
+kore-nonprod shows that the Substrate API and the golden store still answer
+during the restart.
 
 ### What a person sees during the stop
 
@@ -47,12 +49,15 @@ This part reads the code of agent-runtime and the chart. This record measures
 nothing on a cluster.
 
 - An action that calls the Substrate API returns HTTP 502 with the code
-  `ACTION_FAILED`. The message begins "Substrate did not" and names the action.
-  It ends with the last line of the error of `kubectl-ate`. That line may name
-  the store. The message tells the caller to send the call again when the cause
-  can pass, and not to send it again when it cannot.
-- A start that cannot reach the router returns HTTP 502 with the message
-  "No connection to atenet-router", or "atenet-router did not answer".
+  `ACTION_FAILED`. The message is generic: "The sandbox cluster did not do the
+  call. Send the call again. If it fails again, ask the owner of agent-runtime;
+  the service log names the cause." Some causes get "the same call gets the same
+  answer" instead.
+- A command that may have run gets this message: "The sandbox cluster did not
+  confirm the command, and it may have run. Look at its effect before you send it
+  again; the service log names the cause."
+- A start that cannot reach the router gets the same generic message. The router's
+  own text, such as "No connection to atenet-router", goes to the service log only.
 - Not measured: how long a store stops during an update.
 - Not traced: whether commands and terminals of a running agent sandbox keep
   working during the stop.
@@ -69,8 +74,9 @@ adds no check that waits for the readiness.
 ### The way out
 
 A second replica of each store. The charts give each store one pod and one
-claim, so a change of the charts comes first. The record ends when each store
-runs two replicas on kore-nonprod.
+claim, so a change of the charts comes first. A second replica alone does not
+end the record. It ends when a recorded update on kore-nonprod shows that the
+Substrate API and the golden store still answer during the restart.
 
 The flag `agent-runtime.sandbox-api` goes on in kore-nonprod only after this
 record is on main.
