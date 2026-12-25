@@ -1,3 +1,4 @@
 [
-  { "name": "service", "context": ".", "builder": "jib", "carriesPlan": false, "visibility": "public" }
+  { "name": "service", "context": ".", "builder": "jib", "carriesPlan": false, "visibility": "public" },
+  { "name": "agent-sandbox", "context": "image", "dockerfile": "image/Dockerfile", "carriesPlan": false, "visibility": "public" }
 ]

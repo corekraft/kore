@@ -16,9 +16,14 @@ const PLAN = [
   "",
 ].join("\n");
 
+const NONPROD_INGEST =
+  "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshots";
+const PROD_INGEST =
+  "https://undercurrent.platform.corekraft.ca/api/cockpit/snapshots";
+
 const POST_ENV = {
   COCKPIT_PUBLISH: "1",
-  COCKPIT_INGEST_URL: "https://ingest.example.test/cockpit/snapshot",
+  COCKPIT_TARGET: "nonprod",
   ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.example.test/oidc?run=7",
   ACTIONS_ID_TOKEN_REQUEST_TOKEN: "runner-request-secret",
 };
@@ -58,7 +63,7 @@ function postWith(
 }
 
 describe("harness cockpit publish posts the snapshot with the runner's OIDC token as bearer token", () => {
-  it("posts once to COCKPIT_INGEST_URL, exits 0 and prints no token", async () => {
+  it("posts once to the nonprod ingest address, exits 0 and prints no token", async () => {
     const fetch = fetchWithIngest(202);
     vi.stubGlobal("fetch", fetch);
     const found = postWith(POST_ENV);
@@ -66,9 +71,7 @@ describe("harness cockpit publish posts the snapshot with the runner's OIDC toke
     const code = await cockpitCommands["publish"]!.run(found.context);
 
     const calls: Array<[string | URL, RequestInit?]> = fetch.mock.calls;
-    const ingest = calls.find(
-      ([input]) => String(input) === POST_ENV.COCKPIT_INGEST_URL,
-    );
+    const ingest = calls.find(([input]) => String(input) === NONPROD_INGEST);
     const init: RequestInit = ingest?.[1] ?? {};
     const bytes = new TextEncoder().encode(init.body as string).length;
     expect({
@@ -164,10 +167,10 @@ describe("harness cockpit publish refuses to post what it cannot send", () => {
     vi.unstubAllGlobals();
   });
 
-  it("exits 1 and names COCKPIT_INGEST_URL when the ingest address is not set", async () => {
+  it("exits 1 and names COCKPIT_TARGET when the target is not a target", async () => {
     const fetch = fetchWithIngest(202);
     vi.stubGlobal("fetch", fetch);
-    const found = postWith({ ...POST_ENV, COCKPIT_INGEST_URL: "" });
+    const found = postWith({ ...POST_ENV, COCKPIT_TARGET: "staging" });
 
     const code = await cockpitCommands["publish"]!.run(found.context);
 
@@ -177,8 +180,30 @@ describe("harness cockpit publish refuses to post what it cannot send", () => {
       fetchCalls: fetch.mock.calls.length,
     }).toEqual({
       code: 1,
-      err: "COCKPIT_INGEST_URL is not set. Set it to the Undercurrent ingest address, then run the command again.\n",
+      err: 'COCKPIT_TARGET is "staging", which is not a target. Set it to nonprod or prod, or unset it to use COCKPIT_INGEST_URL if it is set, then run the command again. Nothing is posted.\n',
       fetchCalls: 0,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("posts to the prod ingest address when the target is prod, and the body names neither host", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const found = postWith({ ...POST_ENV, COCKPIT_TARGET: "prod" });
+
+    await cockpitCommands["publish"]!.run(found.context);
+
+    const calls: Array<[string | URL, RequestInit?]> = fetch.mock.calls;
+    const ingest = calls.find(([input]) => String(input) === PROD_INGEST);
+    const body = (ingest?.[1]?.body as string | undefined) ?? "";
+    expect({
+      posted: ingest !== undefined,
+      namesProdHost: body.includes("undercurrent.platform.corekraft.ca"),
+      namesNonprodHost: body.includes("nonprod.corekraft.ca"),
+    }).toStrictEqual({
+      posted: true,
+      namesProdHost: false,
+      namesNonprodHost: false,
     });
     vi.unstubAllGlobals();
   });
@@ -194,6 +219,28 @@ describe("harness cockpit publish refuses to post what it cannot send", () => {
       code: 1,
       out: "",
       err: "Undercurrent refused the snapshot with status 401. Check the ingest route, then run the command again.\n",
+    });
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("harness cockpit publish refuses to post when no ingest address is set", () => {
+  it("exits 1, names the target to set and makes no request when neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const { COCKPIT_TARGET: _unset, ...withoutTarget } = POST_ENV;
+    const found = postWith(withoutTarget);
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    expect({
+      code,
+      err: found.err(),
+      fetchCalls: fetch.mock.calls.length,
+    }).toEqual({
+      code: 1,
+      err: "Neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set. Set COCKPIT_TARGET to nonprod or prod, or set COCKPIT_INGEST_URL, then run the command again. Nothing is posted.\n",
+      fetchCalls: 0,
     });
     vi.unstubAllGlobals();
   });

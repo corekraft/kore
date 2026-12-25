@@ -18,7 +18,7 @@ const incus = `case "$1 $2 $3" in
   [ -e "$S/attach-fails" ] && echo "hotplug refused" >&2 && exit 1
   echo "$*" >> "$S/calls"; echo "$5" >> "$S/devices-$4"; exit 0 ;;
 esac
-[ "$1" = info ] && [ -e "$S/no-vm" ] && exit 1
+[ "$1" = info ] && [ -e "$S/no-vm" ] && echo "Error: Failed to fetch instance: Instance not found" >&2 && exit 1
 [ "$1" = list ] && echo RUNNING
 exit 0`;
 

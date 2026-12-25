@@ -22,6 +22,8 @@ class FlagGatedGitHubPort(
 
     override fun closePullRequest(number: Int): GitHubResult<Unit> = current().closePullRequest(number)
 
+    override fun openPullRequests(): GitHubResult<List<PullRequestView>> = current().openPullRequests()
+
     @Synchronized
     private fun current(): GitHubPort {
         if (!isOn(CLAIMS_FLAG, flags)) return offPort

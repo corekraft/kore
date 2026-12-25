@@ -40,7 +40,7 @@ capabilities:
     },
     {
       id: agents-vm,
-      title: "The incus role runs the kore-agents VM on the host, capped at 40 GiB, and the playbook converges the tools agent panes run",
+      title: "The kore-agents VM on the host is capped at 40 GiB, and the playbook converges the tools agent panes run",
       status: decided,
       flag: none,
       flag-reason: "Host tooling for agent panes, outside the cluster: “The VPS host is converged by an Ansible playbook in the repository” decided the host layer, Incus among it, with no flag",
@@ -258,7 +258,7 @@ controller's kubeconfig to `~/.kube/kore-vps.yaml` with the context
 
 ## agents-vm
 
-The `incus` role initialises Incus from a preseed and runs `kore-agents`, a VM
+The removed `incus` role initialised Incus from a preseed and ran `kore-agents`, a VM
 on the private bridge `incusbr0`, capped at 40 GiB of memory and started on
 boot. The playbook's second play reached it through the host and converged
 it, until the playbook was removed: the `agents` role installed herdr-core, bd, Claude Code, gh, mise and tmux
@@ -371,8 +371,7 @@ held now in the VM play of `epyc.yaml` for kore-prod and kore-nonprod, marked
 
 `unattended-upgrades` keeps installing and never reboots. No playbook runs a
 reboot now: `reboot.yaml` was removed with the kore-vps target on 2026-12-22.
-The `kernel-reboot-in-window` flag stays declared and off until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes `--window`. Which play applies the reboot is open in
-[Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
+The `kernel-reboot-in-window` flag stays declared and off until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes `--window`. The [reboot path decision](https://github.com/corekraft/kore/issues/8272#issuecomment-7943714547) chose a kore-epyc playbook behind `kernel-reboot-in-window`, off, and it is not built yet.
 
 - **Decided by**
   [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)

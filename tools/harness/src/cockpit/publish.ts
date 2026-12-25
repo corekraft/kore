@@ -2,7 +2,12 @@ import type { FileSystem } from "../runtime/index.js";
 import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
 import type { UptimeCheck } from "./uptime-tiles.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
-import { postSnapshotOf, requestOidcTokenOf, type Fetch } from "./ingest.js";
+import {
+  ingestUrlOf,
+  postSnapshotOf,
+  requestOidcTokenOf,
+  type Fetch,
+} from "./ingest.js";
 import { sizeLinesOf } from "./post-size.js";
 import type { MandateRow } from "./mandates.js";
 import {
@@ -196,15 +201,11 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
       ),
     };
   }
-  const url = env.COCKPIT_INGEST_URL;
-  if (!url) {
-    return {
-      ok: false,
-      stderr: [
-        "COCKPIT_INGEST_URL is not set. Set it to the Undercurrent ingest address, then run the command again.\n",
-      ],
-    };
+  const address = ingestUrlOf(env);
+  if (!address.ok) {
+    return { ok: false, stderr: [`${address.problem}\n`] };
   }
+  const url = address.url;
   const token = await requestOidcTokenOf(env, fetch);
   if (!token.ok) {
     return { ok: false, stderr: [`${token.problem}\n`] };

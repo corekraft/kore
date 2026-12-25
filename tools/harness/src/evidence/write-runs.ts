@@ -7,7 +7,30 @@ import {
 } from "./checkout.js";
 import { contractReady, contractRuns } from "./contract.js";
 import { installDependencies, touchedPackages } from "./dependencies.js";
-import type { Run } from "./section.js";
+import type { OutcomeReader, Profile } from "./profile.js";
+import type { Proof, Run } from "./section.js";
+
+export interface EvidenceInput {
+  pr: number;
+  repo: string;
+  root: string;
+  commands: readonly string[];
+  tests?: readonly string[];
+  noTestFails?: boolean;
+  diagram?: { path: string; read: (path: string) => Promise<string> };
+  env: Readonly<Record<string, string | undefined>>;
+  recordedOutcome?: OutcomeReader;
+  provenance?: () => Promise<boolean>;
+  sign(body: string): { body: string } | { error: string };
+}
+
+export interface EvidenceResult {
+  head: string;
+  runs: Run[];
+  proof?: Proof;
+  profile: Profile;
+  noTestFails?: boolean;
+}
 
 export interface RunsInput {
   pr: number;
