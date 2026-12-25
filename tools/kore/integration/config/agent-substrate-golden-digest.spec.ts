@@ -160,9 +160,7 @@ test("adds nothing and writes nothing when the record holds each snapshot", asyn
 test("adds a new snapshot and leaves each older entry as it is", async () => {
   const world = await recorded(golden(first));
   const before = world.state.record!.snapshots[0];
-  for (const [key, data] of golden(second)) {
-    world.objects.set(key, data);
-  }
+  golden(second).forEach((data, key) => world.objects.set(key, data));
   await run("record", world);
   expect(world.state.record!.snapshots).toHaveLength(2);
   expect(world.state.record!.snapshots).toContainEqual(before);
@@ -170,9 +168,7 @@ test("adds a new snapshot and leaves each older entry as it is", async () => {
 
 test("adds nothing in verify mode, and fails on a snapshot with no entry", async () => {
   const world = await recorded(golden(first));
-  for (const [key, data] of golden(second)) {
-    world.objects.set(key, data);
-  }
+  golden(second).forEach((data, key) => world.objects.set(key, data));
   const outcome = await run("verify", world);
   expect(outcome.passed).toBe(false);
   expect(outcome.lines).toContain(`${second}/checkpoint.img.zstd different`);
@@ -184,9 +180,7 @@ test.each(["record", "verify"])(
   async (mode) => {
     const world = await recorded(golden(first), golden(second));
     const before = structuredClone(world.state.record);
-    for (const key of golden(second).keys()) {
-      world.objects.delete(key);
-    }
+    golden(second).forEach((_, key) => world.objects.delete(key));
     const outcome = await run(mode, world);
     expect(outcome.passed).toBe(false);
     expect(outcome.lines).toContain(`${second}/checkpoint.img.zstd different`);
@@ -207,6 +201,63 @@ test("never changes an entry, and fails when the store differs from it", async (
   expect(outcome.lines).toContain(`${first}/checkpoint.img.zstd different`);
   expect(world.state.record).toEqual(before);
   expect(world.state.writes).toBe(1);
+});
+
+test("verifies an unchanged store and writes nothing", async () => {
+  const world = await recorded(golden(first));
+  const outcome = await run("verify", world);
+  expect(outcome).toEqual({
+    passed: true,
+    lines: [
+      `${first}/checkpoint.img.zstd equal`,
+      `${first}/manifest.json equal`,
+      "result equal",
+    ],
+  });
+  expect(world.state.writes).toBe(1);
+});
+
+test.each([
+  [
+    "a changed object",
+    (objects: Map<string, Buffer>) =>
+      objects.set(`${tags}${first}/manifest.json`, Buffer.from("{}")),
+    `${first}/manifest.json different`,
+  ],
+  [
+    "a missing object",
+    (objects: Map<string, Buffer>) =>
+      objects.delete(`${tags}${first}/checkpoint.img.zstd`),
+    `${first}/checkpoint.img.zstd different`,
+  ],
+  [
+    "an extra object",
+    (objects: Map<string, Buffer>) =>
+      objects.set(
+        `${tags}${first}/pages.img.zstd`,
+        zstdCompressSync(checkpoint),
+      ),
+    `${first}/pages.img.zstd different`,
+  ],
+  [
+    "a snapshot with no entry",
+    (objects: Map<string, Buffer>) =>
+      golden(second).forEach((data, key) => objects.set(key, data)),
+    `${second}/manifest.json different`,
+  ],
+])("fails verify on %s", async (_, change, line) => {
+  const world = await recorded(golden(first));
+  change(world.objects);
+  const outcome = await run("verify", world);
+  expect(outcome.passed).toBe(false);
+  expect(outcome.lines).toContain(line);
+  expect(outcome.lines.at(-1)).toBe("result different");
+});
+
+test("fails verify when there is no entry", async () => {
+  const outcome = await run("verify", cluster(golden(first)));
+  expect(outcome.passed).toBe(false);
+  expect(outcome.lines.at(-1)).toBe("result different");
 });
 
 test.each(["record", "verify"])(
@@ -260,4 +311,16 @@ test.each([
   change(world.objects);
   await expect(run("record", world)).rejects.toThrow(`${cause}${rebuild}`);
   expect(world.state.writes).toBe(0);
+});
+
+test("refuses a mode that it does not know", async () => {
+  await expect(run("write", cluster(golden(first)))).rejects.toThrow(
+    "Give record or verify.",
+  );
+});
+
+test("prints no digest", async () => {
+  const world = await recorded(golden(first));
+  const outcome = await run("verify", world);
+  expect(outcome.lines.join("\n")).not.toContain(sha256(manifest));
 });
