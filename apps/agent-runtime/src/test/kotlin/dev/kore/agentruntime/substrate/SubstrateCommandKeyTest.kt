@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.admission.LocalAdmission
+import dev.kore.agentruntime.sandbox.CommandKey
 import dev.kore.agentruntime.sandbox.CommandKeysFull
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.CommandResultUnknown
@@ -159,14 +160,17 @@ class SubstrateCommandKeyTest {
     }
 
     @Test
-    fun `after a restart on Substrate a 101st key is refused, and no 101st command runs`() {
+    fun `after a restart on Substrate the 1000th key runs, and the 1001st is refused before the send`() {
         val first = service()
         val id = first.start(request()).id
-        repeat(100) { first.runCommand(id, "echo out", "key-$it") }
+        SandboxRecordFiles(directory).update(id) { record ->
+            record.copy(commandKeys = List(999) { CommandKey("used-$it", "0".repeat(64)) })
+        }
 
         val restarted = service()
-        assertThrows(CommandKeysFull::class.java) { restarted.runCommand(id, "echo out", "key-100") }
+        restarted.runCommand(id, "echo out", "key-1000")
+        assertThrows(CommandKeysFull::class.java) { restarted.runCommand(id, "echo out", "key-1001") }
 
-        assertEquals(100, ran.size)
+        assertEquals(listOf("echo out"), ran.toList())
     }
 }

@@ -1,6 +1,10 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.CommandKey
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.SandboxActions
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import java.time.Clock
 import java.time.Instant
@@ -24,7 +28,7 @@ private const val RESULT_UNKNOWN =
         "again. Look at its effect in the agent sandbox, then send a new Idempotency-Key only if you want it " +
         "to run again."
 private const val KEYS_FULL =
-    "This agent sandbox has used 100 Idempotency-Keys for commands, and it keeps each key until it ends, so this " +
+    "This agent sandbox has used 1000 Idempotency-Keys for commands, and it keeps each key until it ends, so this " +
         "command did not run. A place for a new key gets free only in a new agent sandbox: start one for more commands."
 private const val NOT_CONFIRMED =
     "The sandbox cluster did not confirm the command, and it may have run. Look at its effect before you send it " +
@@ -50,6 +54,11 @@ private fun Api.command(id: String, command: String, key: String?): ResultAction
         .content("""{"command": "$command"}""")
     if (key != null) request.header("Idempotency-Key", key)
     return mvc.perform(request)
+}
+
+private class FullKeys(private val inner: ActingCluster) : SandboxCluster by inner, SandboxActions by inner {
+    override fun find(id: String): SandboxRecord? =
+        inner.find(id)?.copy(commandKeys = List(1000) { CommandKey("used-$it", "0".repeat(64)) })
 }
 
 class AgentSandboxCommandKeyTest {
@@ -115,14 +124,14 @@ class AgentSandboxCommandKeyTest {
         }
 
     @Test
-    fun `a command with a new key after 100 keys is refused, and runs nothing`() = withApi(cluster = cluster) {
-        val id = heldSandbox()
-        repeat(100) { command(id, "echo out", "key-$it").andExpect(status().isOk) }
+    fun `a command with a new key after 1000 keys is refused, and runs nothing`() =
+        withApi(cluster = FullKeys(cluster)) {
+            val id = heldSandbox()
 
-        command(id, "echo out", "key-100").refuses(409, "COMMAND_KEYS_FULL", KEYS_FULL)
+            command(id, "echo out", "key-new").refuses(409, "COMMAND_KEYS_FULL", KEYS_FULL)
 
-        assertEquals(100, cluster.done.size)
-    }
+            assertEquals(emptyList<String>(), cluster.done)
+        }
 
     @Test
     fun `a stored result lives one hour, and a repeat after that runs nothing`() {
