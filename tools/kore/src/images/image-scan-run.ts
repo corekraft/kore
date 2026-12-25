@@ -89,7 +89,9 @@ function publicOutput(
     );
   }
   if (ignoreUnread) {
-    lines.push("Ignore file: not read. The private report says why.");
+    lines.push(
+      `Ignore file: not read. Restore ${imageScanIgnoreFile} as JSON with an entries array, then scan again.`,
+    );
   }
   return lines;
 }

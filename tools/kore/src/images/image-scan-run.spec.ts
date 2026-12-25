@@ -4,6 +4,7 @@ import {
   exited,
   fakeDeps,
   grypeClean,
+  ignorePath,
   ok,
   runArgs,
 } from "./image-scan.fixtures.js";
@@ -42,6 +43,17 @@ test("still scans when the database update fails, and the database status decide
     fakeDeps({ dbUpdate: exited(1) }),
   );
   expect(publicLines).toContain("reference: scan ran");
+});
+
+test("names the file to restore in the public line when the ignore file cannot be read, and names no report", () => {
+  const { publicLines } = runImageScan(
+    runArgs,
+    fakeDeps({ files: { [ignorePath]: "not json" } }),
+  );
+  expect(publicLines).toContain(
+    "Ignore file: not read. Restore infra/catalog/image-scan-ignore.json as JSON with an entries array, then scan again.",
+  );
+  expect(publicLines.join("\n")).not.toMatch(/report/i);
 });
 
 test("reads the ignore file from the repository root, not from the working directory", () => {
