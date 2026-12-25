@@ -45,7 +45,7 @@ function providerBlocks(text: string): string[] {
   return blocks;
 }
 
-const operatorTokenLine = /^ *token +=\x20var\.operator_token$/m;
+const operatorTokenLine = /^ *token += var\.operator_token$/m;
 const operatorTokenDeclaration = /variable\s+"?operator_token"?\s*\{/g;
 const exactOperatorTokenBlock =
   /^variable "?operator_token"? \{\n  description = "[^"\\$\n]*"\n  type        = string\n  sensitive   = true\n  ephemeral   = true\n\}$/m;
