@@ -57,6 +57,32 @@ describe("spawnHelp: the record `session spawn --help` prints", () => {
     expect(spawnHelp.effects?.detail).toContain("session.launch");
   });
 
+  it("names the spawn-bundle-merge-base flag and its held Reviewer and merge-base refusal in its effects, and main's check with the flag off", () => {
+    const detail = spawnHelp.effects?.detail ?? "";
+    expect(detail).toContain("spawn-bundle-merge-base");
+    expect(detail).toContain("is held");
+    expect(detail).toContain(
+      "does not match the sources under tools/harness at the merge base",
+    );
+    expect(detail).toContain("older than the sources");
+  });
+
+  it("says that, with the flag off, a bundle from mise run harness-build on a changed head passes, and only one from harness bundle build is refused", () => {
+    const detail = spawnHelp.effects?.detail ?? "";
+    expect(detail).toContain("a bundle from harness bundle build");
+    expect(detail).toContain("a bundle from mise run harness-build");
+    expect(detail).toContain("passes");
+  });
+
+  it("names the bundle refusals under exit code 1, for the flag on and the flag off", () => {
+    const meaning = spawnHelp.exits?.[1]?.meaning ?? "";
+    expect(meaning).toContain(
+      "does not match the sources under tools/harness at the merge base",
+    );
+    expect(meaning).toContain("older than the sources");
+    expect(meaning).toContain("is held");
+  });
+
   it("points to the commands a spawned session is followed by", () => {
     expect(spawnHelp.seeAlso).toEqual(
       expect.arrayContaining(["session wait", "session prune"]),

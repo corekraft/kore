@@ -1157,6 +1157,11 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "spawn-bundle-merge-base",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
       {
         "name": "runtime-proof-checks",

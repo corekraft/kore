@@ -5,6 +5,7 @@ import {
   type CliDeps,
 } from "../runtime/index.js";
 import { FAILED } from "./output.js";
+import { mergeBaseGate, mergeBaseOn } from "./spawn-bundle-merge-base.js";
 
 type BundleStampOf = () => string | undefined;
 
@@ -13,7 +14,10 @@ export interface BundleRefusal {
   code: number;
 }
 
-type Deps = Pick<CliDeps, "runner" | "root" | "stderr" | "env">;
+type Deps = Pick<
+  CliDeps,
+  "runner" | "root" | "stderr" | "env" | "fs" | "bundleUrl"
+>;
 
 const FIX = "Update this worktree, then run `mise run harness-build`.";
 
@@ -76,8 +80,17 @@ async function originFreshness(
 export async function bundleGate(
   deps: Deps,
   stampOf: BundleStampOf,
+  role: string,
 ): Promise<BundleRefusal | undefined> {
+  const flag = await mergeBaseOn(deps);
+  if (typeof flag !== "boolean") {
+    warn(deps, flag.warning);
+  }
+  const merged = flag === true;
   const root = await deps.root().catch(() => undefined);
+  if (merged && root !== undefined) {
+    return mergeBaseGate(deps, root, stampOf, role);
+  }
   if (root === undefined) {
     return refusal(NO_CHECKOUT);
   }

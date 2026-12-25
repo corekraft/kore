@@ -178,6 +178,7 @@
       "type-aware-lint-in-ci": true,
       "related-tests-in-ci": true,
       "worktree-dependency-store": true,
+      "spawn-bundle-merge-base": false,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
       "golden-path-session-claim-prune-guard": false,

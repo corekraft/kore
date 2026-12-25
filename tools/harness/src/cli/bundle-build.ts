@@ -226,8 +226,8 @@ export class BundleBuild {
 
 const buildHelp: CommandHelp = {
   purpose:
-    "Builds the harness bundle skills/bin/harness.mjs for one worktree from the merge base's harness, in a scratch checkout that is removed after the build. The bundle commit it prints is the merge base. session spawn does not yet take this bundle for a head that changes tools/harness, because its Reviewer check still compares the bundle with HEAD; that check is a later change. With --json, the result is one object with head, bundle and rules, where rules lists the changed AGENTS.md or CLAUDE.md files, an empty list when none changed.",
-  when: "The lead of the product runs it from its own terminal when session spawn refuses a Reviewer or writer with a bundle that is older than the worktree's sources.",
+    "Builds the harness bundle skills/bin/harness.mjs for one worktree from the merge base's harness, in a scratch checkout that is removed after the build. The bundle commit it prints is the merge base. session spawn takes this bundle for a head that changes tools/harness while the flag spawn-bundle-merge-base is on; while it is off, spawn refuses that head. With the flag off, a bundle from mise run harness-build on that head passes, since it is built from the head's own sources. With --json, the result is one object with head, bundle and rules, where rules lists the changed AGENTS.md or CLAUDE.md files, an empty list when none changed.",
+  when: "The lead of the product runs it from its own terminal when session spawn refuses a Reviewer or writer with a harness bundle that is older than the worktree's sources (flag off), or, with the flag spawn-bundle-merge-base on, a bundle that does not match the sources under tools/harness at the merge base, or a bundle with no commit stamp.",
   whenNot:
     "A writer never runs it, since the bundle holds the guard of that writer. A worktree with uncommitted changes, or a head that changes .claude, .mcp.json, or a folder that a .claude symlink points to, against main, is refused: that head is held for owner-main.",
   flags: {
