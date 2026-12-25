@@ -3,7 +3,9 @@ package dev.kore.agentruntime.api
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.sandbox.FakeArchivePort
+import dev.kore.agentruntime.sandbox.FakeCredentialFilter
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.NoFilter
 import dev.kore.agentruntime.sandbox.ResultsPort
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -50,7 +52,7 @@ class AgentSandboxCredentialFilterTest {
 
     @Test
     fun `a marked start with an archive adapter set and the credential filter on starts a marked agent sandbox`() {
-        withApi(flags = apiAndFilter, archive = FakeArchivePort()) {
+        withApi(flags = apiAndFilter, archive = FakeArchivePort(), credentialFilter = FakeCredentialFilter) {
             start(markedBody)
                 .andExpect(status().isCreated)
                 .andExpect(jsonPath("$.signIn").value(true))
@@ -59,7 +61,7 @@ class AgentSandboxCredentialFilterTest {
 
     @Test
     fun `a marked start with an archive adapter set and the flag on, and no credential filter wired, answers 422 and creates nothing`() {
-        withApi(flags = apiAndFilter, archive = FakeArchivePort()) {
+        withApi(flags = apiAndFilter, archive = FakeArchivePort(), credentialFilter = NoFilter) {
             start(markedBody).refuses(422, "ACTION_NOT_AVAILABLE", NO_FILTER)
 
             assertTrue(service.list("factory").isEmpty())

@@ -17,6 +17,8 @@ import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.CredentialFilter
+import dev.kore.agentruntime.sandbox.FakeCredentialFilter
 import dev.kore.agentruntime.sandbox.NoResults
 import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.SandboxIds
@@ -74,6 +76,7 @@ fun withApi(
     callers: CallerResolver = CallerResolver { caller },
     suspendEnabled: Boolean = false,
     results: ResultsPort? = null,
+    credentialFilter: CredentialFilter = FakeCredentialFilter,
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -84,6 +87,7 @@ fun withApi(
     val service = SandboxService(
         cluster, configured, clock, ids, archive, admission = admission, identity = identity, history = notices,
         results = results ?: NoResults,
+        credentialFilter = credentialFilter,
     )
     WebApplicationContextRunner()
         .withConfiguration(
