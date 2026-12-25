@@ -22,6 +22,8 @@ export const dbJson = JSON.stringify({
   from: "https://example.invalid/vulnerability-db.tar.zst",
 });
 export const runArgs = ["--target", `reference=${reference}`, "--out", "out"];
+export const repositoryRoot = "/repo";
+export const ignorePath = `${repositoryRoot}/infra/catalog/image-scan-ignore.json`;
 
 export function fakeDeps(replies: {
   syft?: CommandResult;
@@ -36,13 +38,14 @@ export function fakeDeps(replies: {
   const calls: { command: string; args: string[] }[] = [];
   const written: Record<string, string> = {};
   const files: Record<string, string> = {
-    "infra/catalog/image-scan-ignore.json": '{"entries": []}',
+    [ignorePath]: '{"entries": []}',
     "out/reference.spdx.json": sbom,
     ...replies.files,
   };
   return {
     calls,
     written,
+    repositoryRoot,
     run(command, args) {
       calls.push({ command, args });
       if (command === "syft") {

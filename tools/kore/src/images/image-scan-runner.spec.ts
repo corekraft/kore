@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "vitest";
-import { readDatabase, scanTarget } from "./image-scan-runner.js";
+import { readDatabase, realDeps, scanTarget } from "./image-scan-runner.js";
 import {
   dbJson,
   exited,
@@ -83,6 +85,14 @@ test("keeps the SBOM text of the scan in the SBOM file, not in the result", () =
     },
   );
   expect(JSON.stringify(scan)).not.toContain("express");
+});
+
+test("finds the repository root from the module's own location, whatever the working directory", () => {
+  expect(
+    existsSync(
+      join(realDeps.repositoryRoot, "infra/catalog/image-scan-ignore.json"),
+    ),
+  ).toBe(true);
 });
 
 test("reads the schemaVersion, built and from of grype db status", () => {

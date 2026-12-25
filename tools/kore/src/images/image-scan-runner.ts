@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   parseGrypeFindings,
   type DatabaseCheck,
@@ -19,9 +20,11 @@ export interface ScanDeps {
   write(path: string, text: string): void;
   mkdir(path: string): void;
   now(): string;
+  repositoryRoot: string;
 }
 
 const missingToolCode = 127;
+export const imageScanIgnoreFile = "infra/catalog/image-scan-ignore.json";
 
 export function scanTarget(
   deps: ScanDeps,
@@ -125,7 +128,20 @@ export const realDeps: ScanDeps = {
   },
   mkdir: (path) => mkdirSync(path, { recursive: true }),
   now: () => new Date().toISOString(),
+  repositoryRoot: findRepositoryRoot(dirname(fileURLToPath(import.meta.url))),
 };
+
+function findRepositoryRoot(start: string): string {
+  let directory = start;
+  while (!existsSync(join(directory, imageScanIgnoreFile))) {
+    const parent = dirname(directory);
+    if (parent === directory) {
+      return start;
+    }
+    directory = parent;
+  }
+  return directory;
+}
 
 function failure(
   target: string,

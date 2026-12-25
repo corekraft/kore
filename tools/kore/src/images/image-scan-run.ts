@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   parseImageScanIgnore,
@@ -12,6 +13,7 @@ import {
   type TargetScan,
 } from "./image-scan-judge.js";
 import {
+  imageScanIgnoreFile,
   readDatabase,
   realDeps,
   scanTarget,
@@ -24,12 +26,14 @@ export interface ImageScanRun {
   verdict: ImageScanVerdict;
 }
 
-const ignoreFile = "infra/catalog/image-scan-ignore.json";
-
 export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   const { targets, outDir, reportFile } = parseArguments(argv);
   deps.mkdir(outDir);
-  const { ignore, ignoreProblem } = readIgnore(deps.readText(ignoreFile));
+  const ignorePath = join(deps.repositoryRoot, imageScanIgnoreFile);
+  const { ignore, ignoreProblem } = readIgnore(
+    ignorePath,
+    deps.readText(ignorePath),
+  );
   updateDatabase(deps);
   const database = readDatabase(deps);
   const now = deps.now();
@@ -90,14 +94,17 @@ function publicOutput(
   return lines;
 }
 
-function readIgnore(text: string | undefined): {
+function readIgnore(
+  path: string,
+  text: string | undefined,
+): {
   ignore: ImageScanIgnoreEntry[];
   ignoreProblem?: string | undefined;
 } {
   if (text === undefined) {
     return {
       ignore: [],
-      ignoreProblem: `The image scan ignore file ${ignoreFile} cannot be read. Restore it with an entries array, then scan again.`,
+      ignoreProblem: `The image scan ignore file ${path} cannot be read. Restore it with an entries array, then scan again.`,
     };
   }
   try {

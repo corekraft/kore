@@ -44,6 +44,11 @@ test("still scans when the database update fails, and the database status decide
   expect(publicLines).toContain("reference: scan ran");
 });
 
+test("reads the ignore file from the repository root, not from the working directory", () => {
+  const { publicLines } = runImageScan(runArgs, fakeDeps({}));
+  expect(publicLines.join("\n")).not.toContain("Ignore file: not read");
+});
+
 test("prints the audit mode, the database record and the status of each scan, and nothing else", () => {
   const { publicLines } = runImageScan(runArgs, fakeDeps({}));
   expect(publicLines).toEqual([
