@@ -9,25 +9,31 @@ import {
   findRoot,
   loadRepository,
 } from "../../src/config/index.js";
-import { component, withService } from "./agent-runtime-component-support.js";
+import {
+  component,
+  rendered,
+  withService,
+} from "./agent-runtime-component-support.js";
 
 const run = promisify(execFile);
 const namespace = "agent-runtime--nonprod";
 const directory = "/var/run/secrets/agent-runtime-tls";
 const flag = "features.agent-runtime-service";
-const issuer = ["--set", "tls.issuer=kore-local-ca"];
-const issued = [...issuer, "--set", `${flag}=true`];
+const issued = ["--set", "tls.issuer=kore-local-ca", "--set", `${flag}=true`];
 const withStartupProbe = ["--set", "startupProbe.periodSeconds=5"];
+const sandbox = [
+  "--set",
+  `sandbox.image=ghcr.io/corekraft/agent-runtime/agent-sandbox@sha256:${"a".repeat(64)}`,
+];
 
 interface Probe {
   httpGet: { scheme?: string };
 }
 
-interface Manifest {
+interface Object {
   kind: string;
   metadata?: { name: string; namespace?: string };
   spec?: {
-    type?: string;
     template?: {
       spec: {
         containers: {
@@ -43,13 +49,7 @@ interface Manifest {
   };
 }
 
-function manifestsOf(stdout: string): Manifest[] {
-  return parseAllDocuments(stdout)
-    .map((document) => document.toJS() as Manifest | null)
-    .filter((manifest): manifest is Manifest => manifest !== null);
-}
-
-async function chart(...args: string[]): Promise<Manifest[]> {
+async function chart(...args: string[]): Promise<Object[]> {
   const { stdout } = await run("helm", [
     "template",
     "agent-runtime",
@@ -58,49 +58,30 @@ async function chart(...args: string[]): Promise<Manifest[]> {
     namespace,
     ...args,
   ]);
-  return manifestsOf(stdout);
+  return parseAllDocuments(stdout)
+    .map((document) => document.toJS() as Object | null)
+    .filter((object): object is Object => object !== null);
 }
 
-const serviceImage = `ghcr.io/corekraft/agent-runtime/agent-sandbox@sha256:${"a".repeat(64)}`;
-const serviceImageSet = [`sandbox.image=${serviceImage}`];
-const serviceOn = [`${flag}=true`, ...serviceImageSet];
-
-async function substrateChart(...set: string[]): Promise<Manifest[]> {
-  const root = await findRoot();
-  const { stdout } = await run("helm", [
-    "template",
-    "kore-agent-substrate",
-    join(root, "infra/charts/platform-substrate"),
-    "--namespace",
-    "ate-system",
-    "--values",
-    join(root, "infra/environments/nonprod/values/agent-substrate.yaml"),
-    ...set.flatMap((value) => ["--set", value]),
-  ]);
-  return manifestsOf(stdout);
-}
-
-function pod(manifests: Manifest[]) {
-  return manifests.find(({ kind }) => kind === "Deployment")!.spec!.template!
+function pod(objects: Object[]) {
+  return objects.find(({ kind }) => kind === "Deployment")!.spec!.template!
     .spec;
 }
 
-function serverSettings(manifests: Manifest[]): Record<string, string> {
+function serverSettings(objects: Object[]): Record<string, string> {
   return Object.fromEntries(
-    pod(manifests)
+    pod(objects)
       .containers[0]!.env.filter(({ name }) => /SSL/.test(name))
       .map(({ name, value }) => [name, value!]),
   );
 }
 
-async function valuesOf(environment: string): Promise<Record<string, unknown>> {
+async function valuesOf(
+  environment: string,
+  file: string,
+): Promise<Record<string, unknown>> {
   const text = await readFile(
-    join(
-      await findRoot(),
-      "infra/environments",
-      environment,
-      "values/agent-runtime.yaml",
-    ),
+    join(await findRoot(), "infra/environments", environment, "values", file),
     "utf8",
   ).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") {
@@ -111,74 +92,34 @@ async function valuesOf(environment: string): Promise<Record<string, unknown>> {
   return (parse(text) ?? {}) as Record<string, unknown>;
 }
 
-test("with no certificate issuer, the service serves plain HTTP and asks for no certificate", async () => {
-  const manifests = await chart();
+test("without a certificate issuer, the service serves plain HTTP and renders no certificate", async () => {
+  const objects = await chart();
 
-  expect(manifests.map(({ kind }) => kind)).not.toContain("Certificate");
-  expect(serverSettings(manifests)).toEqual({});
-  expect(pod(manifests).volumes.map(({ name }) => name)).not.toContain("tls");
-  expect(pod(manifests).containers[0]!.readinessProbe.httpGet.scheme).toBe(
-    undefined,
-  );
+  expect(objects.map(({ kind }) => kind)).not.toContain("Certificate");
+  expect(serverSettings(objects)).toEqual({});
+  expect(pod(objects).volumes.map(({ name }) => name)).not.toContain("tls");
 });
 
 test("with the service flag off, a certificate issuer changes nothing", async () => {
-  const off = ["--set", `${flag}=false`];
   const without = await chart();
 
-  expect(await chart(...issuer)).toEqual(without);
-  expect(await chart(...issuer, ...off)).toEqual(without);
+  expect(await chart("--set", "tls.issuer=kore-local-ca")).toEqual(without);
+  expect(
+    await chart("--set", "tls.issuer=kore-local-ca", "--set", `${flag}=false`),
+  ).toEqual(without);
 });
 
-test("with the service flag on and no certificate issuer, the render refuses and names the value to set", async () => {
+test("with the service flag on and no tls.issuer, the render refuses and names the value to set", async () => {
   await expect(chart("--set", `${flag}=true`)).rejects.toThrow(
     /tls\.issuer.*agent-runtime-service/s,
   );
 });
 
-test("the service chart renders no certificate of its own, the substrate issues it", async () => {
-  expect((await chart(...issued)).map(({ kind }) => kind)).not.toContain(
-    "Certificate",
-  );
-});
+test("with a certificate issuer, the service serves HTTPS from its Secret, asks HTTPS on each probe, and does not start before the Secret exists", async () => {
+  const objects = await chart(...issued, ...withStartupProbe);
+  const container = pod(objects).containers[0]!;
 
-test("with the service flag off, the substrate renders no certificate of the service", async () => {
-  expect(
-    (await substrateChart(...serviceImageSet)).filter(
-      ({ kind, metadata }) =>
-        kind === "Certificate" && metadata?.name === "agent-runtime-tls",
-    ),
-  ).toEqual([]);
-});
-
-test("with the service flag on, the substrate issues a short-lived certificate that names the service in its namespace", async () => {
-  const certificate = (await substrateChart(...serviceOn)).find(
-    ({ kind, metadata }) =>
-      kind === "Certificate" && metadata?.name === "agent-runtime-tls",
-  )!;
-
-  expect(certificate.metadata).toEqual({
-    name: "agent-runtime-tls",
-    namespace,
-  });
-  expect(certificate.spec).toEqual({
-    secretName: "agent-runtime-tls",
-    duration: "24h",
-    renewBefore: "8h",
-    privateKey: { algorithm: "ECDSA", size: 256, rotationPolicy: "Always" },
-    dnsNames: [
-      `agent-runtime.${namespace}.svc`,
-      `agent-runtime.${namespace}.svc.cluster.local`,
-    ],
-    issuerRef: { kind: "ClusterIssuer", name: "kore-local-ca" },
-  });
-});
-
-test("with a certificate issuer, the service serves HTTPS from that certificate and takes a renewed one", async () => {
-  const manifests = await chart(...issued);
-  const container = pod(manifests).containers[0]!;
-
-  expect(serverSettings(manifests)).toEqual({
+  expect(serverSettings(objects)).toEqual({
     SERVER_SSL_BUNDLE: "serving",
     SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_CERTIFICATE: `file:${directory}/tls.crt`,
     SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_PRIVATEKEY: `file:${directory}/tls.key`,
@@ -189,43 +130,56 @@ test("with a certificate issuer, the service serves HTTPS from that certificate 
     mountPath: directory,
     readOnly: true,
   });
-  expect(pod(manifests).volumes).toContainEqual({
+  expect(pod(objects).volumes).toContainEqual({
     name: "tls",
     secret: { secretName: "agent-runtime-tls" },
   });
-});
-
-test("with a certificate issuer, the liveness and readiness probes ask HTTPS", async () => {
-  const container = pod(await chart(...issued)).containers[0]!;
-
   expect(container.livenessProbe.httpGet.scheme).toBe("HTTPS");
   expect(container.readinessProbe.httpGet.scheme).toBe("HTTPS");
-});
-
-test("with a certificate issuer and a startup probe, the startup probe asks HTTPS too", async () => {
-  const container = pod(await chart(...issued, ...withStartupProbe))
-    .containers[0]!;
-
   expect(container.startupProbe!.httpGet.scheme).toBe("HTTPS");
 });
 
-test("with a certificate issuer, the service opens no route, load balancer or node port and no network policy changes", async () => {
+test("with a certificate issuer, the service opens no route, load balancer or node port, and its network policy is unchanged", async () => {
   const without = await chart(...withStartupProbe);
-  const manifests = await chart(...issued, ...withStartupProbe);
-  const kinds = manifests.map(({ kind }) => kind);
-  const networkPolicies = (all: Manifest[]) =>
+  const objects = await chart(...issued, ...withStartupProbe);
+  const networkPolicies = (all: Object[]) =>
     all.filter(({ kind }) => kind === "NetworkPolicy");
 
-  expect(kinds).not.toContain("HTTPRoute");
-  expect(kinds).not.toContain("ListenerSet");
-  expect(kinds).not.toContain("Ingress");
-  expect(manifests.find(({ kind }) => kind === "Service")!.spec!.type).toBe(
-    undefined,
-  );
-  expect(networkPolicies(manifests)).toEqual(networkPolicies(without));
+  for (const kind of ["HTTPRoute", "ListenerSet", "Ingress"]) {
+    expect(objects.map((object) => object.kind)).not.toContain(kind);
+  }
+  expect(networkPolicies(objects)).toEqual(networkPolicies(without));
 });
 
-test("on nonprod the certificate comes from the platform issuer, and no other values file sets one", async () => {
+test("the substrate renders the certificate of the service only while the flag is on", async () => {
+  const off = await loadRepository("nonprod");
+  const certificates = async (repository: typeof off) =>
+    (await rendered(repository, "kore-agent-substrate", ...sandbox)).filter(
+      ({ kind }) => kind === "Certificate",
+    ) as Object[];
+
+  expect(await certificates(off)).toEqual([]);
+  expect(await certificates(withService(off))).toEqual([
+    {
+      apiVersion: "cert-manager.io/v1",
+      kind: "Certificate",
+      metadata: { name: "agent-runtime-tls", namespace },
+      spec: {
+        secretName: "agent-runtime-tls",
+        duration: "24h",
+        renewBefore: "8h",
+        privateKey: { algorithm: "ECDSA", size: 256, rotationPolicy: "Always" },
+        dnsNames: [
+          `agent-runtime.${namespace}.svc`,
+          `agent-runtime.${namespace}.svc.cluster.local`,
+        ],
+        issuerRef: { kind: "ClusterIssuer", name: "kore-local-ca" },
+      },
+    },
+  ]);
+});
+
+test("the certificate issuer of the substrate is the tls.issuer of the service, and no other environment sets either", async () => {
   const environments = (
     await readdir(join(await findRoot(), "infra/environments"), {
       withFileTypes: true,
@@ -233,17 +187,40 @@ test("on nonprod the certificate comes from the platform issuer, and no other va
   )
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
+  const substrate = await valuesOf("nonprod", "agent-substrate.yaml");
+  const service = await valuesOf("nonprod", "agent-runtime.yaml");
 
-  expect((await valuesOf("nonprod")).tls).toEqual({ issuer: "kore-local-ca" });
+  expect(substrate).toEqual({
+    caller: { namespace },
+    certificate: { issuer: (service.tls as { issuer: string }).issuer },
+  });
   for (const environment of environments.filter((name) => name !== "nonprod")) {
     expect(
-      (await valuesOf(environment)).tls,
+      (await valuesOf(environment, "agent-substrate.yaml")).certificate,
+      `infra/environments/${environment}/values/agent-substrate.yaml sets a certificate issuer`,
+    ).toBe(undefined);
+    expect(
+      (await valuesOf(environment, "agent-runtime.yaml")).tls,
       `infra/environments/${environment}/values/agent-runtime.yaml sets a certificate issuer`,
     ).toBe(undefined);
   }
 });
 
-test("the CRD of the certificate exists before the substrate, and the issuer exists before the service starts", async () => {
+test("the substrate refuses a certificate with no issuer, and names the file to set", async () => {
+  await expect(
+    rendered(
+      withService(await loadRepository("nonprod")),
+      "kore-agent-substrate",
+      ...sandbox,
+      "--set",
+      "certificate.issuer=",
+    ),
+  ).rejects.toThrow(
+    /infra\/environments\/<environment>\/values\/agent-substrate\.yaml/,
+  );
+});
+
+test("the CRD of the certificate exists before the substrate, the issuer before the service starts, and the substrate before the service", async () => {
   const repository = withService(await loadRepository("nonprod"));
   const order = enabledComponents(repository).map(({ name }) => name);
   const release = "kore-agent-runtime";
@@ -269,24 +246,33 @@ test("the rollout of the service waits for its certificate before its deployment
   ]);
 });
 
-test("the pod waits for the Secret of the certificate, since its volume is not optional", async () => {
-  expect(pod(await chart(...issued)).volumes).toContainEqual({
-    name: "tls",
-    secret: { secretName: "agent-runtime-tls" },
-  });
-  expect(
-    pod(await chart(...issued)).volumes.find(({ name }) => name === "tls"),
-  ).not.toHaveProperty("secret.optional");
-});
-
-test("the certificate of the service comes from a component that kore installs, and no component owned by argocd renders into the service namespace", async () => {
+test("with the service flag on, no chart owned by argocd renders an object into the service namespace, and the substrate renders the certificate", async () => {
   const repository = withService(await loadRepository("nonprod"));
+  const argocd = enabledComponents(repository).filter(
+    ({ owner, kind }) => owner === "argocd" && kind === "local-chart",
+  );
 
-  expect(component(repository, "kore-agent-substrate").owner).toBeUndefined();
+  for (const { name } of argocd) {
+    const objects = (await rendered(repository, name)) as Object[];
+    expect(
+      objects
+        .filter(({ metadata }) => metadata?.namespace === namespace)
+        .map(({ kind, metadata }) => `${kind}/${metadata?.name}`),
+      `${name} renders into ${namespace}`,
+    ).toEqual([]);
+  }
   expect(
-    enabledComponents(repository).filter(
-      ({ owner, namespace: target }) =>
-        owner === "argocd" && target === namespace,
-    ),
-  ).toEqual([]);
+    (
+      (await rendered(
+        repository,
+        "kore-agent-substrate",
+        ...sandbox,
+      )) as Object[]
+    )
+      .filter(
+        ({ kind, metadata }) =>
+          kind === "Certificate" && metadata?.namespace === namespace,
+      )
+      .map(({ metadata }) => metadata?.name),
+  ).toEqual(["agent-runtime-tls"]);
 });

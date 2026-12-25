@@ -3,7 +3,7 @@ caller:
   namespace: agent-runtime
   name: agent-runtime
 certificate:
-  issuer: kore-local-ca
+  issuer: ""
 setup:
   namespace: agent-runtime-substrate-setup
   app: substrate-setup
