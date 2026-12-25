@@ -1,8 +1,12 @@
 import {
+  ACTIVATION_RECORDS,
   assertMayTurnOn,
+  pickActivationProof,
+  type ActivationProof,
   type Overlay,
   type OutcomeRecords,
 } from "../flag/index.js";
+import type { ActivationEntry, EntryPair } from "./activation-entry.js";
 import { activationGate, type ProofTarget } from "./activation-gate.js";
 import {
   activationRule,
@@ -16,6 +20,7 @@ export interface ActivationInput {
   files: readonly ChangedFile[];
   body: string;
   overlays: readonly OverlayPair[];
+  records?: EntryPair | undefined;
   requires(flag: string): Promise<string[]>;
   outcomes: OutcomeRecords;
   clearance(): Promise<boolean>;
@@ -139,9 +144,50 @@ async function proofRefusal(
   return `No confirmed verification outcome of ${flip.flag} in ${flip.environment} is recorded on the head${why}`;
 }
 
+async function sharedPickOf(
+  input: ActivationInput,
+  flip: Flip,
+): Promise<Try<ActivationProof>> {
+  return attempt(() =>
+    pickActivationProof(
+      input.outcomes,
+      flip.flag,
+      flip.environment,
+      flip.environment,
+      {
+        release: undefined,
+        production: flip.production,
+        nonprodAccepted: input.nonprodAccepted,
+        clearance: () => input.clearance(),
+      },
+    ),
+  );
+}
+
+function entryRefusals(
+  flip: Flip,
+  entry: ActivationEntry,
+  shared: ActivationProof,
+): string[] {
+  if (shared.proof === undefined) {
+    const why =
+      shared.refused.length > 0 ? `: ${shared.refused.join("; ")}` : "";
+    return [
+      `The ${ACTIVATION_RECORDS} entry for ${flip.flag} in ${flip.environment} names proof ${entry.proof}, but no proof counts on the head${why}. Remove the entry or record a proof that counts, then rerun`,
+    ];
+  }
+  const idea = shared.proof.idea;
+  return entry.proof === idea
+    ? []
+    : [
+        `The ${ACTIVATION_RECORDS} entry for ${flip.flag} in ${flip.environment} names proof ${entry.proof}, but the confirmed outcome on the head is ${idea}. Set its proof to ${idea}, then rerun`,
+      ];
+}
+
 async function flipRefusals(
   input: ActivationInput,
   flip: Flip,
+  entries: readonly ActivationEntry[],
 ): Promise<string[]> {
   const pair = input.overlays.find((o) => o.environment === flip.environment);
   const requires = await attempt(() => input.requires(flip.flag));
@@ -154,13 +200,28 @@ async function flipRefusals(
     return [cause instanceof Error ? cause.message : String(cause)];
   }
   const proof = await proofRefusal(input, flip);
-  return proof === undefined ? [] : [proof];
+  if (proof !== undefined) {
+    return [proof];
+  }
+  const entry = entries.find(
+    (e) => e.flag === flip.flag && e.environment === flip.environment,
+  );
+  if (entry === undefined) {
+    return [];
+  }
+  const shared = await sharedPickOf(input, flip);
+  if (!shared.ok) {
+    return [
+      `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${shared.error}`,
+    ];
+  }
+  return entryRefusals(flip, entry, shared.value);
 }
 
 export async function activationCheck(
   input: ActivationInput,
 ): Promise<ActivationResult> {
-  const rule = activationRule(input.files, input.overlays);
+  const rule = activationRule(input.files, input.overlays, input.records);
   if (rule.refusals.length > 0) {
     return { flips: [], refusals: rule.refusals };
   }
@@ -174,7 +235,7 @@ export async function activationCheck(
   const refusals = await decisionRefusals(input, rule.flips);
   const runAudits: string[] = [];
   for (const flip of rule.flips) {
-    refusals.push(...(await flipRefusals(input, flip)));
+    refusals.push(...(await flipRefusals(input, flip, rule.entries ?? [])));
     const audit = await runAuditOf(input, flip);
     if (audit !== undefined) {
       runAudits.push(audit);
