@@ -117,7 +117,7 @@ describe("a change to one application starts only its own image build", () => {
 });
 
 describe("the images of agent-runtime are signed as each other app image", () => {
-  it("pins app-images.yml at the new commit of this change", async () => {
+  it("calls the signer that loads Java from the release file checked by sha256", async () => {
     const images = callerJobText(await callerText(), "images");
 
     expect(images).toContain(
