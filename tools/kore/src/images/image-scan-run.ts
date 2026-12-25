@@ -18,6 +18,7 @@ import {
   scanTarget,
   type ScanDeps,
 } from "./image-scan-runner.js";
+import { ScanFailure } from "./image-scan-spawn.js";
 
 export interface ImageScanRun {
   publicLines: string[];
@@ -69,6 +70,7 @@ function checkDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
   try {
     return readDatabase(deps, outDir);
   } catch (error) {
+    rethrowUnexpected(error);
     return { cause: "scan incomplete", problem: messageOf(error) };
   }
 }
@@ -80,6 +82,7 @@ function scanOne(
   try {
     return scanTarget(deps, target);
   } catch (error) {
+    rethrowUnexpected(error);
     return {
       target: target.name,
       status: "incomplete",
@@ -220,4 +223,10 @@ export function main(
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
+}
+
+function rethrowUnexpected(error: unknown): void {
+  if (!(error instanceof ScanFailure)) {
+    throw error;
+  }
 }
