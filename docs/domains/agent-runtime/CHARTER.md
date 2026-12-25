@@ -40,8 +40,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md).
 - **An archive at the end.** The transcript goes to SeaweedFS and the
   OpenTelemetry data goes to the telemetry stack before the agent sandbox ends.
-  Until 2027-02-26, on kore-nonprod only, the transcript of an agent sandbox with no mark goes to the service's own retained volume instead. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0412-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
-  Until 2027-02-26, on kore-nonprod only, the OpenTelemetry data of an agent sandbox with no mark does not go to the telemetry stack. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0412-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
+  Until 2027-02-26, on kore-nonprod only, the transcript of an agent sandbox with no mark goes to the service's own retained volume instead. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0416-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
+  Until 2027-02-26, on kore-nonprod only, the OpenTelemetry data of an agent sandbox with no mark does not go to the telemetry stack. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0416-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
 
 ## What it does not offer
 
@@ -70,7 +70,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Secrets** keeps each suborg's model key and tokens.
 - **Telemetry** keeps the OpenTelemetry data: cost, tool calls and sessions.
 - **Data protection** keeps the transcripts in SeaweedFS.
-  Until 2027-02-26, on kore-nonprod only, the transcripts of an unmarked agent sandbox stay on the service's own volume instead. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0412-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
+  Until 2027-02-26, on kore-nonprod only, the transcripts of an unmarked agent sandbox stay on the service's own volume instead. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0416-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
 - **Images** builds and signs the agent sandbox image.
 - **Undercurrent** and **Lanes** read the list of agent sandboxes.
 
@@ -81,7 +81,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **No token enters an agent sandbox.** The one exception has its own record. See
   [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 - **Archive first.** An agent sandbox ends only after its archive is confirmed.
-  Until 2027-02-26, on kore-nonprod only, for an unmarked agent sandbox the transcript alone confirms the archive, with no telemetry confirmation. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0412-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
+  Until 2027-02-26, on kore-nonprod only, for an unmarked agent sandbox the transcript alone confirms the archive, with no telemetry confirmation. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0416-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
   An agent sandbox with no mark has no exception. None starts while the service
   has no archive adapter. A marked agent sandbox has these exceptions:
   - The service has no archive adapter. Each end reads the last results, signs

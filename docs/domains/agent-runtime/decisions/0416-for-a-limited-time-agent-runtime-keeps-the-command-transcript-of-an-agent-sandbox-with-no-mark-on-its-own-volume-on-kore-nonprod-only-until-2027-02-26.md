@@ -5,7 +5,7 @@ date: 2026-12-25
 last-verified: 2026-12-25
 ---
 
-# ADR 0412: For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26
+# ADR 0416: For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § Invariants](../CHARTER.md#invariants)
 
