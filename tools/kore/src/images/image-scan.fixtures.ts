@@ -62,6 +62,7 @@ export function fakeDeps(replies: {
   written?: Record<string, string>;
   environment?: Record<string, string | undefined>;
   processId?: number;
+  now?: string;
 }): ScanDeps & {
   calls: { command: string; args: string[]; options: CommandOptions }[];
   written: Record<string, string>;
@@ -82,6 +83,7 @@ export function fakeDeps(replies: {
     made,
     environment: () => replies.environment ?? defaultEnvironment,
     processId: () => replies.processId ?? 1000,
+    now: () => replies.now ?? "2027-01-10T06:00:00Z",
     run(command, args, options) {
       calls.push({ command, args, options });
       if (command === "syft") {

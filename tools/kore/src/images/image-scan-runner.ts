@@ -34,6 +34,7 @@ export interface ScanDeps {
   mkdir(path: string): void;
   environment(): Record<string, string | undefined>;
   processId(): number;
+  now(): string;
 }
 
 const emptyDockerConfigFolder = "docker-config";
@@ -118,7 +119,7 @@ export function readDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
   if (result.code !== 0) {
     return {
       cause: "database missing",
-      problem: `grype db status exited with code ${result.code}.`,
+      problem: exitProblem("grype db status", result),
     };
   }
   const status = databaseStatus(result.stdout);
@@ -150,6 +151,7 @@ export const realDeps: ScanDeps = {
   mkdir: (path) => mkdirSync(path, { recursive: true }),
   environment: () => process.env,
   processId: () => process.pid,
+  now: () => new Date().toISOString(),
 };
 
 function grypeOutcome(name: string, grype: CommandResult): TargetScan {
