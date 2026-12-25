@@ -32,6 +32,7 @@ owns:
     "tools/kore/integration/config/suborg-secret-store-flag.spec.ts",
     "tools/kore/integration/config/vps-openbao-seal.spec.ts",
     "tools/kore/integration/diagnostics/credential-provider-stack.spec.ts",
+    "tools/kore/integration/diagnostics/credential-provider-stack-support.ts",
     "tools/kore/integration/platform/openbao-render-upstream.spec.ts",
     "tools/kore/integration/platform/secret-materialization.spec.ts",
     "tools/kore/integration/platform/suborg-secret-store-render.spec.ts",
