@@ -360,8 +360,16 @@ class BuildSubjectTest {
 
         assertThat(refusal.code).isEqualTo("subject-refused")
         assertThat(refusal.message)
-            .contains("pull request")
+            .contains("\"Open pull request\"")
             .contains("https://github.com/corekraft/<repo>/issues/<number>")
+    }
+
+    @Test
+    fun `refuses the subject when a list item has an empty title, and names its link`() {
+        val refusal = refusedWith(SourceFields(asks = listOf(item(title = "")), fieldsReadAt = readAt))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message).contains(linkOf8291)
     }
 
     @Test
