@@ -9,8 +9,12 @@ export interface AppFlagDeclaration {
   environment: string;
 }
 
+export type AppFlagForm = keyof typeof REFUSAL | "ownerHold";
+
 export interface AppFlagRefusal extends AppFlagDeclaration {
   reason: string;
+  form: AppFlagForm;
+  file: string;
 }
 
 export interface AppFlagReading {
@@ -148,13 +152,23 @@ const reachesPastFlagFiles = (file: ChangedFile): boolean =>
     (path) => FLAG_FILE.exec(path)?.[1] !== TURNED_ON_IN,
   );
 
+const flagFileOf = (environment: string, app: string): string =>
+  `infra/environments/${environment}/flags/${app}.json`;
+
 const refuseAll = (
   candidates: readonly TurnOnIn[],
   reason: string,
+  form: AppFlagForm,
 ): AppFlagReading => ({
   off: [],
-  refused: candidates.flatMap(({ environment, flags }) =>
-    flags.map((flag) => ({ flag, environment, reason })),
+  refused: candidates.flatMap(({ environment, app, flags }) =>
+    flags.map((flag) => ({
+      flag,
+      environment,
+      reason,
+      form,
+      file: flagFileOf(environment, app),
+    })),
   ),
 });
 
@@ -176,7 +190,7 @@ export async function readAppFlags(read: AppFlagRead): Promise<AppFlagReading> {
   return {
     off: reading.off,
     refused: [
-      ...refuseAll(elsewhere, REFUSAL.notNonprod).refused,
+      ...refuseAll(elsewhere, REFUSAL.notNonprod, "notNonprod").refused,
       ...reading.refused,
     ],
   };
@@ -190,17 +204,21 @@ async function readCovered(
     return { off: [], refused: [] };
   }
   if (read.files.some(reachesPastFlagFiles)) {
-    return refuseAll(candidates, REFUSAL.diffHoldsMore);
+    return refuseAll(candidates, REFUSAL.diffHoldsMore, "diffHoldsMore");
   }
   const held = await read.stop?.();
   if (held !== undefined) {
-    return refuseAll(candidates, held);
+    return refuseAll(candidates, held, "ownerHold");
   }
   const prodOverlay = read.overlays.find(
     (o) => o.environment === PROD,
   )?.features;
   if (prodOverlay === undefined || prodOverlay === null) {
-    return refuseAll(candidates, REFUSAL.prodOverlayUnreadable);
+    return refuseAll(
+      candidates,
+      REFUSAL.prodOverlayUnreadable,
+      "prodOverlayUnreadable",
+    );
   }
   const mergeBase = await mergeBaseOf(
     read.api,
@@ -244,35 +262,30 @@ async function readCandidate(
     app,
   );
   const reading: AppFlagReading = { off: [], refused: [] };
+  const refuse = (flag: string, form: AppFlagForm, reason: string) =>
+    reading.refused.push({
+      flag,
+      environment,
+      reason,
+      form,
+      file: flagFileOf(environment, app),
+    });
   for (const flag of flags) {
     if (declared === undefined) {
-      reading.refused.push({
-        flag,
-        environment,
-        reason: REFUSAL.declaredUnreadable,
-      });
+      refuse(flag, "declaredUnreadable", REFUSAL.declaredUnreadable);
     } else if (declared.has(flag)) {
       const prod = prodValue(flag, prodOverlay, prodDefaults);
       if (prod === undefined) {
-        reading.refused.push({
-          flag,
-          environment,
-          reason: REFUSAL.prodUnreadable,
-        });
+        refuse(flag, "prodUnreadable", REFUSAL.prodUnreadable);
       } else if (prod === "undeclared" && declared.get(flag) !== false) {
-        const reason = REFUSAL.noFalseDefault(app);
-        reading.refused.push({ flag, environment, reason });
+        refuse(flag, "noFalseDefault", REFUSAL.noFalseDefault(app));
       } else if (prod === true) {
-        reading.refused.push({ flag, environment, reason: REFUSAL.prodOn });
+        refuse(flag, "prodOn", REFUSAL.prodOn);
       } else {
         reading.off.push({ flag, environment });
       }
     } else {
-      reading.refused.push({
-        flag,
-        environment,
-        reason: REFUSAL.undeclared(app),
-      });
+      refuse(flag, "undeclared", REFUSAL.undeclared(app));
     }
   }
   return reading;

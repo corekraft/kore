@@ -24,6 +24,7 @@ export interface PatternCheckInput {
   repo: string;
   pattern: string;
   upstreamGate: UpstreamMode;
+  appFlagRefusals: "audit" | "enforce";
 }
 
 export type PatternCheck =
@@ -72,7 +73,8 @@ async function ghApi(
 export async function patternCheckOf(
   input: PatternCheckInput,
 ): Promise<PatternCheck> {
-  const { runner, env, root, repo, pattern, upstreamGate } = input;
+  const { runner, env, root, repo, pattern, upstreamGate, appFlagRefusals } =
+    input;
   if (!isLocal(pattern)) {
     return { status: "unchecked" };
   }
@@ -103,6 +105,7 @@ export async function patternCheckOf(
     await hintsOf(pattern, api, repo, { baseSha, body: "", headSha }, files),
     upstreamGate,
     pattern,
+    appFlagRefusals,
   );
   const verdict = assess(pattern, hints, files);
   return verdict.patternMismatch === undefined

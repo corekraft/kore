@@ -31,7 +31,13 @@ export type { GateTexts, OverlayEditReading };
 export interface FeatureGates extends GateTexts {
   readonly components?: ComponentReader;
   readonly overlayEdit?: OverlayEditSources;
-  readonly appFlagRefusal?: string | undefined;
+  readonly appFlagRefusals?: readonly {
+    flag: string;
+    environment: string;
+    reason: string;
+    form: string;
+    file: string;
+  }[];
 }
 
 const CATALOG_AND_OVERLAY: OverlayEditReading = {

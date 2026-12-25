@@ -97,6 +97,10 @@ export {
   type UpstreamMode,
 } from "./upstream-gate.js";
 export {
+  appFlagRefusalModeOf,
+  type AppFlagRefusalMode,
+} from "./feature-gates.js";
+export {
   authorCheck,
   type AuthorCategory,
   type AuthorCheck,

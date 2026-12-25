@@ -60,7 +60,9 @@ const reading = (
 
 const refusedFor = (reason: string) => ({
   off: [],
-  refused: [{ flag: FLAG, environment: "nonprod", reason }],
+  refused: [
+    expect.objectContaining({ flag: FLAG, environment: "nonprod", reason }),
+  ],
 });
 
 describe("readAppFlags counts nothing off that reaches past the app's flag file", () => {

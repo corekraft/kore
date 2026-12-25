@@ -14,8 +14,8 @@ vi.mock("./overlay-edit-sources.js");
 vi.mock("./overlay-layers-flag.js");
 
 const FLAG = "undercurrent.cockpit-product-card";
-const NEW = "undercurrent.cockpit-ledger";
 const REASON = "undercurrent's flags.yaml does not declare it";
+const NONPROD_FLAGS = "infra/environments/nonprod/flags/undercurrent.json";
 
 const OVERLAYS: BaseOverlay[] = [
   { environment: "local", features: {} },
@@ -46,57 +46,75 @@ const entry = (flag: string, environment: string) =>
 
 const turnOn = [flagFile(FLAG, false, true), entry(FLAG, "nonprod")];
 
+const refusal = {
+  flag: FLAG,
+  environment: "nonprod",
+  reason: REASON,
+  form: "undeclared",
+  file: NONPROD_FLAGS,
+};
+const REFUSED = `${FLAG} in nonprod is refused: ${REASON}`;
+
+type Mode = "audit" | "enforce";
+
 const assessed = (
   files: ReturnType<typeof flagFile>[],
-  appFlagRefusal?: string,
+  refusals: (typeof refusal)[] = [],
+  mode: Mode = "audit",
 ) => {
-  const gates = { ...NO_GATE_TEXTS, appFlagRefusal };
-  return assess(
-    "feature-flagged",
-    hintsFor("feature-flagged", files, OVERLAYS, [], gates),
-    files,
-  );
+  const gates = { ...NO_GATE_TEXTS, appFlagRefusals: refusals };
+  const hints = {
+    ...hintsFor("feature-flagged", files, OVERLAYS, [], gates),
+    appFlagMode: mode,
+  };
+  return assess("feature-flagged", hints, files);
 };
 
-const refused = `${FLAG} in nonprod is refused: ${REASON}`;
-
-describe("assess feature-flagged only refuses more when the app flag reading refuses a turn-on", () => {
+describe("assess feature-flagged in audit leaves the verdict as it is and lists each refusal as an audit item", () => {
   it.each([
-    ["a turn-on with its entry", turnOn, true],
-    ["a turn-on with no entry", [flagFile(FLAG, false, true)], false],
-    [
-      "a turn-on with an entry for another environment",
-      [flagFile(FLAG, false, true), entry(FLAG, "prod")],
-      false,
-    ],
-    [
-      "a turn-on of a flag the file does not hold",
-      [flagFile(NEW, false, true), entry(NEW, "nonprod")],
-      false,
-    ],
-    ["a turn-off", [flagFile(FLAG, true, false)], true],
-  ])(
-    "passes %s with a refusal only if it passes without one",
-    (_, files, passes) => {
-      expect(assessed(files).patternMatches).toBe(passes);
-      expect(assessed(files, refused).patternMatches && !passes).toBe(false);
-    },
-  );
+    ["a turn-on with its entry", turnOn],
+    ["a turn-on with no entry", [flagFile(FLAG, false, true)]],
+    ["a turn-off", [flagFile(FLAG, true, false)]],
+  ])("gives %s the verdict it has without the refusal", (_, files) => {
+    const without = assessed(files);
+    const audited = assessed(files, [refusal]);
+    expect(audited.patternMatches).toBe(without.patternMatches);
+    expect(audited.patternMismatch).toBe(without.patternMismatch);
+    expect(audited.appFlagAudits).toEqual([
+      {
+        item: "judge-app-flag-refusals/undeclared",
+        file: NONPROD_FLAGS,
+        detail: REFUSED,
+      },
+    ]);
+  });
+});
+
+describe("assess feature-flagged in enforce refuses a turn-on that the reading refuses, and says why", () => {
+  it("refuses a turn-on with its entry, with the refusal as the reason", () => {
+    expect(assessed(turnOn, [refusal], "enforce")).toMatchObject({
+      patternMatches: false,
+      patternMismatch: `feature-flagged, but ${REFUSED}`,
+    });
+  });
+
+  it("lists no audit item for a refusal it enforces", () => {
+    expect(
+      assessed(turnOn, [refusal], "enforce").appFlagAudits,
+    ).toBeUndefined();
+  });
 
   it("keeps the refusal when an upstream gate would clear a mismatch in enforce mode", () => {
     const hints = {
+      ...hintsFor("feature-flagged", turnOn, OVERLAYS, [], {
+        ...NO_GATE_TEXTS,
+        appFlagRefusals: [refusal],
+      }),
       upstreamGates: [{ path: "a.ts", name: "gate", flags: [FLAG] }],
       upstreamMode: "enforce",
-      appFlagRefusal: refused,
+      appFlagMode: "enforce",
     };
     expect(assess("feature-flagged", hints, turnOn).patternMatches).toBe(false);
-  });
-
-  it("refuses a turn-on with its entry that the reading refuses, and says why", () => {
-    expect(assessed(turnOn, refused)).toMatchObject({
-      patternMatches: false,
-      patternMismatch: `feature-flagged, but ${refused}`,
-    });
   });
 });
 
@@ -117,7 +135,13 @@ const judgedByTheGate = async (
     off: [],
     refused: read.files
       .filter((f) => f.path.includes("/flags/"))
-      .map(() => ({ flag: FLAG, environment: "local", reason: REASON })),
+      .map(() => ({
+        flag: FLAG,
+        environment: "local",
+        reason: REASON,
+        form: "undeclared",
+        file: "infra/environments/local/flags/undercurrent.json",
+      })),
   }));
   const view = { baseSha: "base", headSha: "head" };
   const gates = await featureGatesOf(LOCAL_OFF, vi.fn(), "r", view, files);
@@ -128,14 +152,15 @@ const judgedByTheGate = async (
   return assess("feature-flagged", hints, files);
 };
 
-describe("assess feature-flagged gives a turn-on in local the same verdict while judge-app-flag-refusals is on", () => {
+describe("assess feature-flagged gives a turn-on in local the same verdict in audit while judge-app-flag-refusals is on", () => {
   it.each([
     ["passes", "its entry", [localTurnOn, entry(FLAG, "local")], true],
     ["still refuses", "no entry", [localTurnOn], false],
   ])("%s a turn-on in local with %s", async (_, __, files, passes) => {
     const off = await judgedByTheGate(files, false);
     const on = await judgedByTheGate(files, true);
-    expect(on).toEqual(off);
+    expect(on.patternMatches).toBe(off.patternMatches);
+    expect(on.patternMismatch).toBe(off.patternMismatch);
     expect(on.patternMatches).toBe(passes);
   });
 });
@@ -149,28 +174,49 @@ const PRODUCTION_OVERLAYS: BaseOverlay[] = [
   { environment: "prod", features: {}, production: true },
 ];
 
-describe("assess feature-flagged gives the app flag refusal as the reason when a production app flag file is also unreadable", () => {
-  it("holds both hints and refuses with the app flag refusal text", () => {
-    const unreadable = file(PRODUCTION_FLAGS, [
-      [
-        del(JSON.stringify({ flags: { [FLAG]: false } })),
-        add(`{"flags":{"${FLAG}":"yes"}}`),
+describe("assess feature-flagged keeps main's reason when a production app flag file is also unreadable", () => {
+  const unreadable = file(PRODUCTION_FLAGS, [
+    [
+      del(JSON.stringify({ flags: { [FLAG]: false } })),
+      add(`{"flags":{"${FLAG}":"yes"}}`),
+    ],
+  ]);
+  const hintsWith = (mode: Mode) => ({
+    ...hintsFor("feature-flagged", [unreadable], PRODUCTION_OVERLAYS, [], {
+      ...NO_GATE_TEXTS,
+      appFlagRefusals: [
+        {
+          ...refusal,
+          flag: FLAG,
+          environment: "prod",
+          reason: REASON,
+          file: PRODUCTION_FLAGS,
+          form: "prodOn",
+        },
       ],
-    ]);
-    const hints = hintsFor(
-      "feature-flagged",
-      [unreadable],
-      PRODUCTION_OVERLAYS,
-      [],
-      { ...NO_GATE_TEXTS, appFlagRefusal: PRODUCTION_REFUSED },
-    );
+    }),
+    appFlagMode: mode,
+  });
+
+  it("names main's reason alone in audit, and lists the refusal as an audit item", () => {
+    const hints = hintsWith("audit");
     expect(hints).toMatchObject({
-      appFlagRefusal: PRODUCTION_REFUSED,
       unreadableAppFlagFiles: [PRODUCTION_FLAGS],
     });
-    expect(assess("feature-flagged", hints, [unreadable])).toMatchObject({
+    const verdict = assess("feature-flagged", hints, [unreadable]);
+    expect(verdict.patternMismatch).toContain(
+      `cannot read the value of a flag in ${PRODUCTION_FLAGS}`,
+    );
+    expect(verdict.patternMismatch).not.toContain(PRODUCTION_REFUSED);
+    expect(verdict.appFlagAudits).toHaveLength(1);
+  });
+
+  it("names both reasons in enforce", () => {
+    expect(
+      assess("feature-flagged", hintsWith("enforce"), [unreadable]),
+    ).toMatchObject({
       patternMatches: false,
-      patternMismatch: `feature-flagged, but ${PRODUCTION_REFUSED}`,
+      patternMismatch: expect.stringContaining(PRODUCTION_REFUSED) as string,
     });
   });
 });

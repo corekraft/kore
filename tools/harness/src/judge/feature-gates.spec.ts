@@ -20,6 +20,8 @@ const refusal = (app: string) => ({
   flag: `${app}.cart`,
   environment: "nonprod",
   reason: "no",
+  form: "undeclared" as const,
+  file: `infra/environments/nonprod/flags/${app}.json`,
 });
 
 const gates = (on: boolean, refused = [refusal("shop"), refusal("desk")]) => {
@@ -52,10 +54,9 @@ describe("featureGatesOf refuses app flags only while judge-app-flag-refusals is
     );
   });
 
-  it("names each refused flag and its reason", async () => {
+  it("gives the hints each refused flag with its reason, form and file", async () => {
     expect(await gates(true)).toEqual({
-      appFlagRefusal:
-        "shop.cart in nonprod is refused: no; desk.cart in nonprod is refused: no",
+      appFlagRefusals: [refusal("shop"), refusal("desk")],
     });
   });
 

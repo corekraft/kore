@@ -90,13 +90,20 @@ type Changes = {
 };
 const UPSTREAM_FIX =
   "the gate is in audit mode, so the verdict stays a mismatch; the loop moves the rule to enforce through guardrail request and guardrail activate, once the audit window shows no false positive";
+const APP_FLAG_FIX =
+  "the refusal is in audit mode, so the verdict stays what main gives; the loop moves judge-app-flag-refusals to enforce through guardrail request and guardrail activate, once the audit window shows no false refusal";
 export function withMode(
   hints: Hints,
   mode: Mode | undefined,
   pattern: Pattern,
+  appFlagRefusals?: Mode,
 ): Hints {
   return pattern === "feature-flagged"
-    ? { ...hints, upstreamMode: mode ?? "audit" }
+    ? {
+        ...hints,
+        upstreamMode: mode ?? "audit",
+        appFlagMode: appFlagRefusals ?? "audit",
+      }
     : hints;
 }
 
@@ -108,6 +115,7 @@ export async function declaredHints(
     view: Parameters<typeof hintsOf>[3];
     files: readonly ChangedFile[];
     mode: Mode | undefined;
+    appFlagRefusals?: Mode | undefined;
   },
 ): Promise<Hints> {
   return withMode(
@@ -120,6 +128,7 @@ export async function declaredHints(
     ),
     read.mode,
     declaration.pattern,
+    read.appFlagRefusals,
   );
 }
 export function verdictReport<
@@ -133,15 +142,16 @@ export function verdictReport<
           flags?: string;
         }
       | undefined;
+    appFlagAudits?: { item: string; file: string; detail: string }[];
   },
->({ upstreamAudit: upstream, ...fields }: T, changes: Changes) {
-  return upstream === undefined
-    ? { ...fields, ...changes }
-    : {
-        ...fields,
-        ...changes,
-        audits: [
-          ...(changes.audits ?? []),
+>(
+  { upstreamAudit: upstream, appFlagAudits: appFlags = [], ...fields }: T,
+  changes: Changes,
+) {
+  const extra = [
+    ...(upstream === undefined
+      ? []
+      : [
           {
             item: upstream.rule,
             file: upstream.file,
@@ -150,6 +160,10 @@ export function verdictReport<
             ...(upstream.gate === undefined ? {} : { gate: upstream.gate }),
             ...(upstream.flags === undefined ? {} : { flags: upstream.flags }),
           },
-        ],
-      };
+        ]),
+    ...appFlags.map((a) => ({ ...a, fix: APP_FLAG_FIX })),
+  ];
+  return extra.length === 0
+    ? { ...fields, ...changes }
+    : { ...fields, ...changes, audits: [...(changes.audits ?? []), ...extra] };
 }

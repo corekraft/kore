@@ -67,6 +67,13 @@ const GATE_TEXTS = {
   before: new Map<string, string>(),
   after: new Map<string, string>(),
 };
+const SHOP_REFUSAL = {
+  flag: "shop.cart",
+  environment: "nonprod",
+  reason: "no",
+  form: "undeclared" as const,
+  file: "infra/environments/nonprod/flags/shop.json",
+};
 const DECLARED: Declaration = {
   ok: true,
   pattern: "feature-flagged",
@@ -127,7 +134,7 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
     );
     expect(assess).toHaveBeenCalledExactlyOnceWith(
       "feature-flagged",
-      { ...HINTS, upstreamMode: "audit" },
+      { ...HINTS, upstreamMode: "audit", appFlagMode: "audit" },
       FILES,
       false,
       undefined,
@@ -148,12 +155,12 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
     vi.mocked(gateTextsOf).mockResolvedValue(GATE_TEXTS);
     vi.mocked(readAppFlags).mockResolvedValue({
       off: [],
-      refused: [{ flag: "shop.cart", environment: "nonprod", reason: "no" }],
+      refused: [SHOP_REFUSAL],
     });
     await run();
     expect(vi.mocked(hintsFor).mock.calls[0]?.[4]).toEqual({
       ...GATE_TEXTS,
-      appFlagRefusal: "shop.cart in nonprod is refused: no",
+      appFlagRefusals: [SHOP_REFUSAL],
     });
   });
 

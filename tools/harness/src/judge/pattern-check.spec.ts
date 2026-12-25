@@ -52,6 +52,7 @@ const input = (
     repo: "corekraft/kore",
     pattern,
     upstreamGate: upstreamGate ?? "audit",
+    appFlagRefusals: "audit",
   }) as Parameters<typeof patternCheckOf>[0];
 
 beforeEach(() => {

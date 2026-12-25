@@ -7,6 +7,17 @@ import { overlayEditGatesOf } from "./overlay-edit-sources.js";
 import { overlayLayersOn } from "./overlay-layers-flag.js";
 
 export const APP_FLAG_REFUSALS_FLAG = "judge-app-flag-refusals";
+export const APP_FLAG_RULE = "judge-app-flag-refusals";
+
+export type AppFlagRefusalMode = "audit" | "enforce";
+
+export function appFlagRefusalModeOf(
+  rules: readonly { rule: string; mode: string }[],
+): AppFlagRefusalMode {
+  return rules.some((r) => r.rule === APP_FLAG_RULE && r.mode === "enforce")
+    ? "enforce"
+    : "audit";
+}
 
 const NONPROD_APP_FLAGS = /^infra\/environments\/nonprod\/flags\/[^/]+\.json$/;
 
@@ -21,7 +32,7 @@ async function appFlagRefusalOf(
   repo: string,
   { baseSha, headSha }: View,
   files: readonly ChangedFile[],
-): Promise<Pick<FeatureGates, "appFlagRefusal">> {
+): Promise<Pick<FeatureGates, "appFlagRefusals">> {
   if (!overlayLayersOn(overlays, APP_FLAG_REFUSALS_FLAG)) {
     return {};
   }
@@ -33,10 +44,7 @@ async function appFlagRefusalOf(
     files: files.filter((f) => NONPROD_APP_FLAGS.test(f.path)),
     overlays,
   });
-  const each = refused.map(
-    (r) => `${r.flag} in ${r.environment} is refused: ${r.reason}`,
-  );
-  return each.length === 0 ? {} : { appFlagRefusal: each.join("; ") };
+  return refused.length === 0 ? {} : { appFlagRefusals: refused };
 }
 
 export async function featureGatesOf(
@@ -45,7 +53,7 @@ export async function featureGatesOf(
   repo: string,
   view: View,
   files: readonly ChangedFile[],
-): Promise<Pick<FeatureGates, "overlayEdit" | "appFlagRefusal">> {
+): Promise<Pick<FeatureGates, "overlayEdit" | "appFlagRefusals">> {
   return {
     ...(await overlayEditGatesOf(overlays, api, repo, view, files)),
     ...(await appFlagRefusalOf(overlays, api, repo, view, files)),
