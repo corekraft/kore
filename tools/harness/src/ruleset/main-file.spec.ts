@@ -20,4 +20,16 @@ describe("the declared main ruleset file", () => {
     ).find((r) => r.type === "pull_request");
     expect(rule?.parameters?.["dismiss_stale_reviews_on_push"]).toBe(true);
   });
+
+  it("keeps the strict status check policy off, as the live main ruleset has it", () => {
+    const rule = (
+      declaredMain()["rules"] as {
+        type: string;
+        parameters?: Record<string, unknown>;
+      }[]
+    ).find((r) => r.type === "required_status_checks");
+    expect(rule?.parameters?.["strict_required_status_checks_policy"]).toBe(
+      false,
+    );
+  });
 });
