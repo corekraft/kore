@@ -3,6 +3,7 @@ import json
 import os
 import socket
 import stat
+import subprocess
 import tempfile
 import threading
 import time
@@ -292,6 +293,44 @@ class RelayTest(unittest.TestCase):
         with self.assertRaises(ValueError) as refused:
             connect(self.base + "/terminal?name=hung")
         self.assertIn("no answer in 0.5 seconds", str(refused.exception))
+
+
+class StartTest(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.home = home.name
+        patch = mock.patch.dict(os.environ, {"HOME": self.home})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def start(self, name):
+        answers = [subprocess.CompletedProcess([], 1), subprocess.CompletedProcess([], 0)]
+        with mock.patch.object(relay.subprocess, "run", side_effect=answers) as run:
+            failure = relay.Relay.__new__(relay.Relay).ensure(name)
+        return failure, [call.args[0] for call in run.call_args_list]
+
+    def test_starts_terminal_main_in_the_work_folder_and_each_other_one_where_it_is(self):
+        folder = os.path.join(os.path.realpath(self.home), "work")
+        failure, main = self.start("main")
+        _, other = self.start("proof")
+        self.assertIsNone(failure)
+        self.assertEqual(
+            ["hc", "run", "--bg", "--no-parent", "--no-notify", "--name", "main", "--cwd", folder, "--", "bash"],
+            main[1],
+        )
+        self.assertEqual(["hc", "run", "--bg", "--no-parent", "--no-notify", "--name", "proof", "--", "bash"], other[1])
+        self.assertTrue(os.path.isdir(folder))
+
+    def test_opens_no_terminal_main_when_it_cannot_make_the_work_folder_and_says_how_to_fix_it(self):
+        blocked = os.path.join(self.home, "not-a-folder")
+        open(blocked, "w").close()
+        with mock.patch.dict(os.environ, {"HOME": blocked}):
+            failure, calls = self.start("main")
+        self.assertIsNotNone(failure)
+        self.assertIn("Not a directory", failure)
+        self.assertIn("Make ~/work a folder", failure)
+        self.assertEqual(1, len(calls))
 
 
 class ImageTest(unittest.TestCase):
