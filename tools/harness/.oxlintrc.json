@@ -121,8 +121,16 @@
             "message": "import from the guardrail barrel (guardrail/index.js), not one of its files"
           },
           {
+            "group": ["**/heavy/**", "!**/heavy/index.js"],
+            "message": "import from the heavy barrel (heavy/index.js), not one of its files"
+          },
+          {
             "group": ["**/help/**", "!**/help/index.js"],
             "message": "import from the help barrel (help/index.js), not one of its files"
+          },
+          {
+            "group": ["**/holding/**", "!**/holding/index.js"],
+            "message": "import from the holding barrel (holding/index.js), not one of its files"
           },
           {
             "group": ["**/hook/**", "!**/hook/index.js"],
@@ -318,8 +326,16 @@
                 "message": "import from the guardrail barrel (guardrail/index.js), not one of its files"
               },
               {
+                "group": ["**/heavy/**", "!**/heavy/index.js"],
+                "message": "import from the heavy barrel (heavy/index.js), not one of its files"
+              },
+              {
                 "group": ["**/help/**", "!**/help/index.js"],
                 "message": "import from the help barrel (help/index.js), not one of its files"
+              },
+              {
+                "group": ["**/holding/**", "!**/holding/index.js"],
+                "message": "import from the holding barrel (holding/index.js), not one of its files"
               },
               {
                 "group": ["**/hook/**", "!**/hook/index.js"],

@@ -170,6 +170,7 @@
       "unit-spec-mock-lint": true,
       "flag-proof-kube-context": true,
       "judge-evidence-valid": true,
+      "evidence-no-test-fails": false,
       "pr-declaration-blocks": true,
       "capability-line-blocks": false,
       "evidence-on-actions": true,
@@ -239,8 +240,10 @@
       "gh-reader-wrapper": true,
       "github-read-cache": false,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
+      "agent-runtime-operator-client": false,
       "agent-runtime-owner-client": false,
       "proof-run-gate": true,
       "verdict-carry": true,
@@ -286,6 +289,8 @@
   "componentValues":
     {
       "istio-cni": ["infra/environments/local/values/istio-cni.yaml"],
+      "kore-platform-keycloak":
+        ["infra/environments/local/values/platform-keycloak.yaml"],
       "prometheus":
         [
           "infra/environments/local/values/prometheus.yaml",

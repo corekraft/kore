@@ -16,5 +16,6 @@ to each Kore platform component and to each app that Kore hosts.
   restorable. If it is, the agent continues on its own. If it is not, the gate
   refuses the action.
 - Exception until 2027-01-31, on kore-local and kore-nonprod only: no backup covers the store and the database of Agent Substrate. See [Kore installs Agent Substrate from unchanged copies of its upstream files](../../domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md).
+- Exception until 2027-01-31, on kore-nonprod only: no backup covers the records of agent-runtime. See [agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time](../../domains/agent-runtime/decisions/0363-agent-runtime-runs-on-kore-nonprod-as-a-platform-component-with-one-replica-for-a-limited-time.md).
 
 Part of the [Safety principles](README.md).

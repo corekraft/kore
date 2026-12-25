@@ -10,10 +10,10 @@ class AdmissionsConfigurationTest {
 
     private fun startedAfterRelease(flagOn: Boolean): String {
         val ledger = AdmissionsConfiguration().admissionLedger(1000, 1024, store) { flagOn }
-        ledger.admit("running", "light", 1000, 1024)
-        ledger.admit("oldest", "light", 1000, 1024)
-        ledger.admit("weighted", "heavy", 1000, 1024)
-        ledger.release("running")
+        ledger.admit("running", 1, "light", 1000, 1024)
+        ledger.admit("oldest", 1, "light", 1000, 1024)
+        ledger.admit("weighted", 1, "heavy", 1000, 1024)
+        ledger.release("running", 1)
         return listOf("oldest", "weighted").single { ledger.get(it) == Admission.Start }
     }
 
