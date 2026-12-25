@@ -1,5 +1,9 @@
 import type { Terminal } from "../terminal/index.js";
-import { holdsPathStart, outsideAllowedAddresses } from "./redaction.js";
+import {
+  holdsOtherOwnerAddress,
+  holdsPathStart,
+  outsideAllowedAddresses,
+} from "./redaction.js";
 
 export const LANE = "undercurrent";
 export const LEAD = "undercurrent-lead";
@@ -308,6 +312,7 @@ export function holdsPathOrAddress(text: string): boolean {
   return (
     text.includes("@") ||
     holdsPathStart(text) ||
+    holdsOtherOwnerAddress(text) ||
     RELATIVE_PATH.test(outsideAllowedAddresses(text))
   );
 }

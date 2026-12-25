@@ -1,7 +1,9 @@
 const TOKEN_FRAGMENTS = ["ghp_", "github_pat_", "-----BEGIN"];
 const REJECTED_PATTERNS = [...TOKEN_FRAGMENTS, "/home/", "/Users/", "~/"];
-const WEB_ADDRESS = /https:\/\/github\.com\/\S*?(?=\s|https:|$)/g;
-const CORE_LEADING_ADDRESS = /^https:\/\/github\.com\/corekraft\/[\w./-]*/;
+const WEB_ADDRESS = /https:[\\/]*github\.com[\\/]\S*/gi;
+const ADDRESS_START = /(?=https:[\\/]*github\.com[\\/])/i;
+const CORE_LEADING_ADDRESS =
+  /^https:[\\/]*github\.com[\\/]corekraft[\\/][\w./\\-]*/i;
 const PATH_START = /(?<![\p{L}\p{Nd}])\/[^\s/]/u;
 const GITHUB_PREFIX = "https://github.com/";
 const CORE_PREFIX = "https://github.com/corekraft/";
@@ -30,9 +32,25 @@ export function isOtherOwnerLink(url: string): boolean {
   return href.startsWith(GITHUB_PREFIX) && !href.startsWith(CORE_PREFIX);
 }
 
+function allowedPart(address: string): string {
+  return resolvesIntoCore(address)
+    ? address.replace(CORE_LEADING_ADDRESS, " ")
+    : address;
+}
+
+function addressesIn(token: string): string[] {
+  return token.split(ADDRESS_START);
+}
+
 export function outsideAllowedAddresses(text: string): string {
   return text.replace(WEB_ADDRESS, (token) =>
-    resolvesIntoCore(token) ? token.replace(CORE_LEADING_ADDRESS, " ") : token,
+    addressesIn(token).map(allowedPart).join(""),
+  );
+}
+
+export function holdsOtherOwnerAddress(text: string): boolean {
+  return (text.match(WEB_ADDRESS) ?? []).some((token) =>
+    addressesIn(token).some((address) => !resolvesIntoCore(address)),
   );
 }
 
@@ -54,7 +72,8 @@ function collectRejected(node: unknown, path: string, found: string[]): void {
   if (typeof node === "string") {
     if (
       REJECTED_PATTERNS.some((pattern) => node.includes(pattern)) ||
-      holdsPathStart(node)
+      holdsPathStart(node) ||
+      holdsOtherOwnerAddress(node)
     ) {
       found.push(path);
     }

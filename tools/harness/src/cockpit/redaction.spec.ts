@@ -181,6 +181,61 @@ describe("findSecrets keeps the text that follows a corekraft web address", () =
   });
 });
 
+describe("findSecrets judges a whole web address, through an inner https:", () => {
+  it.each([
+    "https://github.com/corekraft/kore/https:x/%2e%2e/%2e%2e/%2e%2e/other/invented",
+    "https://github.com/corekraft/kore/https:x/%2E%2E/%2E%2E/%2E%2E/other/invented",
+    "https://github.com/corekraft/kore/pull/11https:x/%2e%2e/%2e%2e/%2e%2e/%2e%2e/other/invented",
+    "https://github.com/corekraft/kore/https:x/../../../other/invented",
+  ])("refuses a web address that resolves outside, case %#", (title) => {
+    expect(findSecrets({ title })).toEqual(["$.title"]);
+  });
+});
+
+describe("findSecrets judges each web address joined to another", () => {
+  it.each([
+    "https://github.com/corekraft/kore/pull/11,https://github.com/other/invented",
+    "https://github.com/corekraft/kore/pull/11https://github.com/other/invented",
+    "https://github.com/corekraft/kore/pull/11,https://github.com/corekraft/../other/invented",
+    "https://github.com/corekraft/kore/pull/11https://github.com/corekraft/%2e%2e/other/invented",
+  ])("refuses a second web address of another owner, case %#", (title) => {
+    expect(findSecrets({ title })).toEqual(["$.title"]);
+  });
+
+  it.each([
+    "https://github.com/corekraft/kore/pull/11,https://github.com/corekraft/kore/pull/12",
+    "https://github.com/corekraft/kore/pull/11https://github.com/corekraft/kore/pull/12",
+  ])("passes two corekraft web addresses joined, case %#", (title) => {
+    expect(findSecrets({ title })).toEqual([]);
+  });
+});
+
+describe("findSecrets judges each spelling of a web address", () => {
+  it.each([
+    "https:\\\\github.com\\other\\invented",
+    "https:\\github.com\\other\\invented",
+    "https:github.com/other/invented",
+    "HTTPS:\\\\GitHub.com\\other\\invented",
+    "https:\\\\github.com\\corekraft\\..\\other\\invented",
+  ])("refuses a web address that resolves outside, case %#", (title) => {
+    expect(findSecrets({ title })).toEqual(["$.title"]);
+  });
+
+  it.each([
+    "https://github.com/corekraft/kore/pull/11,https:\\\\github.com\\other\\invented",
+    "https://github.com/corekraft/kore/pull/11,https:github.com/other/invented",
+  ])("refuses a second web address of another owner, case %#", (title) => {
+    expect(findSecrets({ title })).toEqual(["$.title"]);
+  });
+
+  it.each([
+    "https:\\\\github.com\\corekraft\\kore\\pull\\11",
+    "https:github.com/corekraft/kore/pull/11",
+  ])("passes a corekraft web address in another spelling, case %#", (title) => {
+    expect(findSecrets({ title })).toEqual([]);
+  });
+});
+
 describe("isOtherOwnerLink judges a web address by where it resolves", () => {
   it.each(RESOLVES_OUTSIDE_CORE)(
     "reports a web address that resolves outside corekraft, case %#",
