@@ -174,7 +174,7 @@ private fun itemRefusalOf(item: SourceItem, kind: String): SubjectBuild.Refused?
     }
     if (!isValidLink(item.link)) {
         return refused(
-            "The link of a $kind must be at most $MAX_LINK_CHARACTERS characters and match " +
+            "The link of the $kind titled ${quoted(item.title)} must be at most $MAX_LINK_CHARACTERS characters and match " +
                 "https://github.com/corekraft/<repo>/issues/<number> or .../pull/<number>. Link it by that address, then push again.",
         )
     }
