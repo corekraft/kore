@@ -410,6 +410,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run scan",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
+    "npm exec -- playwright-core install chromium-headless-shell",
+    "npm run test:layout",
     "mise run test-flagger",
     "mise run test-session-mapper",
     "mise run test-grants",
@@ -427,6 +429,23 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-kore",
     ...installSteps,
   ]);
+});
+
+test("the undercurrent job installs the browser and then runs the layout test, with no way to skip it", () => {
+  const text = check();
+  const job = text.slice(
+    text.indexOf("\n  undercurrent:\n"),
+    text.indexOf("\n  flag-service:\n"),
+  );
+  const checks = job.indexOf("mise run test-undercurrent");
+  const install = job.indexOf(
+    "run: npm exec -- playwright-core install chromium-headless-shell",
+  );
+  const layout = job.indexOf("run: npm run test:layout");
+  assert.ok(checks > 0, "the job runs the Undercurrent checks");
+  assert.ok(install > checks, "the browser install follows the checks");
+  assert.ok(layout > install, "the layout test follows the browser install");
+  assert.doesNotMatch(job.slice(checks), /^\s+(if|continue-on-error):/m);
 });
 
 test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
@@ -1057,7 +1076,7 @@ test("the Knowledge base step keeps the exit code of a GitHub failure that is no
   }
 });
 
-test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json or a path under apps/", () => {
+test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json, a path under apps/ or a path under infra/", () => {
   const match = integration().match(/kore_paths='([^']+)'/);
   assert.ok(match, "integration.yml has no kore_paths path filter");
   const filter = new RegExp(match[1]);
@@ -1069,12 +1088,12 @@ test("the kore integration job runs in the PR integration run when a PR changes 
     "tools/kore/package-lock.json",
     "apps/undercurrent/README.md",
     "apps/flagger/build.gradle.kts",
+    "infra/services/package.json",
   ]) {
     assert.match(path, filter, path);
   }
   for (const path of [
     "docs/README.md",
-    "infra/services/package.json",
     "tools/harness/README.md",
     "docs/not-a-package-lock.json",
     "docs/package-lock.json.md",
@@ -1314,7 +1333,7 @@ test("a created release re-runs this workflow at its tag, so the signing identit
   assert.match(job, /needs: release-please/);
   assert.match(
     job,
-    /if: needs\.release-please\.outputs\.release_created == 'true'/,
+    /if: \$\{\{ !cancelled\(\) && needs\.release-please\.outputs\.release_created == 'true' \}\}/,
   );
   assert.match(job, /gh workflow run release\.yaml --ref "refs\/tags\/\$TAG"/);
   assert.match(
@@ -2781,6 +2800,9 @@ test("each release job that all commits share a group for keeps the pending requ
 
 test("the dispatch job keeps its gate and its tag dispatch, so the guard adds nothing to it", () => {
   const job = jobText("dispatch");
-  assert.match(job, /^ {4}if: needs\.release-please\.outputs\.release_created == 'true'\n/m);
+  assert.match(
+    job,
+    /^ {4}if: \$\{\{ !cancelled\(\) && needs\.release-please\.outputs\.release_created == 'true' \}\}\n/m,
+  );
   assert.match(job, /^ {8}run: gh workflow run release\.yaml --ref "refs\/tags\/\$TAG"\n/m);
 });

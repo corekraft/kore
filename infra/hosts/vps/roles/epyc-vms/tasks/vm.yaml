@@ -27,6 +27,49 @@
   check_mode: false
   when: epyc_vm_info.rc == 0
 
+- name: Report in a dry run the size of {{ vm.name }}
+  ansible.builtin.debug:
+    msg: >-
+      {{ vm.name }} {{ item.size }}: wanted {{ item.wanted }}, present {{ item.present }}.
+      {{ 'No difference.' if item.present == item.wanted
+      else 'Difference: a normal run sets ' ~ item.size ~ ' to ' ~ item.wanted ~ '.' }}
+  vars:
+    epyc_vm_present: >-
+      {{ epyc_vm_limits.results | default([]) | selectattr('stdout', 'defined')
+      | items2dict(key_name='item', value_name='stdout') }}
+  loop:
+    - size: cpus
+      wanted: "{{ vm.cpus | string }}"
+      present: "{{ epyc_vm_present['limits.cpu'] | default('', true) | trim | default('not set', true) }}"
+    - size: memory
+      wanted: "{{ vm.memory }}"
+      present: "{{ epyc_vm_present['limits.memory'] | default('', true) | trim | default('not set', true) }}"
+  loop_control:
+    label: "{{ vm.name }} {{ item.size }}"
+  when:
+    - ansible_check_mode
+    - epyc_vm_info.rc == 0
+
+- name: Report in a dry run the absence of {{ vm.name }}
+  ansible.builtin.debug:
+    msg: "{{ vm.name }} is absent. Difference: a normal run creates it with {{ vm.cpus }} cpus and {{ vm.memory }} memory."
+  when:
+    - ansible_check_mode
+    - epyc_vm_info.rc != 0
+    - "'Instance not found' in (epyc_vm_info.stderr | default(''))"
+
+- name: Stop a dry run that cannot read {{ vm.name }}
+  ansible.builtin.fail:
+    msg: >-
+      {{ vm.name }} cannot be read, so the dry run cannot give its size. Incus said: {{ epyc_vm_detail }}.
+      Check that Incus is installed and runs on kore-epyc, and that its user may read it, then run the dry run again.
+  vars:
+    epyc_vm_detail: "{{ (epyc_vm_info.stderr | default('') | trim) or (epyc_vm_info.msg | default('exit code ' ~ epyc_vm_info.rc)) }}"
+  when:
+    - ansible_check_mode
+    - epyc_vm_info.rc != 0
+    - "'Instance not found' not in (epyc_vm_info.stderr | default(''))"
+
 - name: Set the CPU and memory limits of {{ vm.name }}
   ansible.builtin.command: incus config set {{ vm.name }} {{ item.item }}={{ epyc_vm_want[item.item] }}
   vars:
@@ -51,3 +94,7 @@
   ansible.builtin.command: incus start {{ vm.name }}
   when: epyc_vm_state.stdout | trim != "RUNNING"
   changed_when: true
+
+- name: Give a state disk to {{ vm.name }}
+  ansible.builtin.include_tasks: state-disk.yaml
+  when: vm.state_disk is defined

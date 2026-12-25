@@ -68,6 +68,42 @@
           }
       },
       {
+        "image": "ghcr.io/agent-substrate/substrate/atelet:v1.1.0@sha256:aed639fdf2d89ea5fcbd43ee66892894042ac8e8ed9a49827eb5c7f80dc2b7d9",
+        "name": "substrate-atelet",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "The registry ghcr.io answers for ghcr.io/agent-substrate/substrate/atelet:v1.1.0 with this index digest. cosign verify finds no signature, so this is recorded unsigned.",
+            "checked": "2026-12-23",
+            "provenance": { "signed": false }
+          }
+      },
+      {
+        "image": "ghcr.io/agent-substrate/substrate/atenet:v1.1.0@sha256:1e52990f535f54ade5c7a67206471eaf0eb6d3f3789bb64996576e7782c7ab96",
+        "name": "substrate-atenet",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "crane digest ghcr.io/agent-substrate/substrate/atenet:v1.1.0 resolves to this index digest, and the image config names the release commit 16a64bfcacc70d0c151d3a4be810fe87632f34a5. cosign verify finds no signature, so this is recorded unsigned.",
+            "checked": "2026-12-23",
+            "provenance": { "signed": false }
+          }
+      },
+      {
+        "image": "ghcr.io/agent-substrate/substrate/envoy-dataplane:v1.1.0@sha256:c9adc883356672d16de1f87b34fbe7814026f4216071fb8de611c44155023f40",
+        "name": "substrate-envoy-dataplane",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "crane digest ghcr.io/agent-substrate/substrate/envoy-dataplane:v1.1.0 resolves to this index digest, and the image config names the release commit 16a64bfcacc70d0c151d3a4be810fe87632f34a5. cosign verify finds no signature, so this is recorded unsigned.",
+            "checked": "2026-12-23",
+            "provenance": { "signed": false }
+          }
+      },
+      {
         "image": "chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168",
         "name": "substrate-golden-store",
         "component": "kore-agent-substrate",
@@ -82,6 +118,18 @@
                 "issuer": "https://token.actions.githubusercontent.com",
                 "identity": "https://github.com/seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml@refs/tags/4.58"
               }
+          }
+      },
+      {
+        "image": "postgres:18-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15",
+        "name": "substrate-database",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "The image that the upstream database manifest of v1.1.0 names. crane digest resolves this index digest on docker.io. cosign tree finds no signature for it. The tag 18-alpine has moved to another digest since.",
+            "checked": "2026-12-23",
+            "provenance": { "signed": false }
           }
       },
       {
@@ -831,6 +879,40 @@
                 "signed": true,
                 "issuer": "https://token.actions.githubusercontent.com",
                 "identity": "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.75.0"
+              }
+          }
+      },
+      {
+        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_5fc47a5e19f9@sha256:c75bf0a10c6323cdad64bb69d8aeb4d6bff0e38dfbf92a7e10400adc1ef37db3",
+        "name": "agent-runtime-service",
+        "component": "kore-agent-runtime",
+        "evidence":
+          {
+            "method": "cosign-keyless",
+            "source": "The image is built by the app-images workflow in run 51762188867 on main at 5fc47a5e19f986222c09c933dd84408c1e4ff2b7. crane digest of ghcr.io/corekraft/agent-runtime/service:0.1.0_5fc47a5e19f9 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
+            "checked": "2026-12-25",
+            "provenance":
+              {
+                "signed": true,
+                "issuer": "https://token.actions.githubusercontent.com",
+                "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787"
+              }
+          }
+      },
+      {
+        "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_8288179ea239@sha256:15e77756a14466f0469356fd7e41ce44b6cad3dbba27ce8d80ee6d03713220cd",
+        "name": "agent-runtime-agent-sandbox",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "cosign-keyless",
+            "source": "The image is built by the app-images workflow in run 51711267432 on main at 8288179ea2393c79d5a54af01b9ca66d7ad932d9. crane digest of ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_8288179ea239 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
+            "checked": "2026-12-25",
+            "provenance":
+              {
+                "signed": true,
+                "issuer": "https://token.actions.githubusercontent.com",
+                "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787"
               }
           }
       }
