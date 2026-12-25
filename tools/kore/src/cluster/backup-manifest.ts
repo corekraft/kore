@@ -7,6 +7,7 @@ export interface BackupManifest extends ExportManifest {
   target: { kind: BackupTargetKind };
   recipients: string[];
   dump: { tool: "pg_dump"; version: string; postgresMajor: number };
+  compression?: "gzip";
 }
 
 export interface BackupManifestInput {
@@ -67,6 +68,13 @@ export function parseBackupManifest(text: string, key: string): BackupManifest {
     value = JSON.parse(text);
   } catch {
     value = undefined;
+  }
+  const compression = (value as Partial<BackupManifest> | undefined)
+    ?.compression;
+  if (compression !== undefined && compression !== "gzip") {
+    throw new Error(
+      `the manifest at ${key} names compression ${JSON.stringify(compression)} that this tool cannot read; nothing was decrypted. Restore it with a kore version that reads that compression, or pick another backup`,
+    );
   }
   if (!isBackupManifest(value)) {
     throw new Error(

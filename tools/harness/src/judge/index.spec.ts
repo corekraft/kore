@@ -122,6 +122,7 @@ const EXPORTED: readonly string[] = [
   "classifyLightPath",
   "cliBuilt",
   "closingReferences",
+  "closingReferencesIn",
   "commentRecordsOf",
   "diffStat",
   "findingsFrom",
@@ -199,6 +200,7 @@ const EXPORTED: readonly string[] = [
   "upstreamGateModeOf",
   "verdictHeads",
   "withLightReview",
+  "withoutClosingWords",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {

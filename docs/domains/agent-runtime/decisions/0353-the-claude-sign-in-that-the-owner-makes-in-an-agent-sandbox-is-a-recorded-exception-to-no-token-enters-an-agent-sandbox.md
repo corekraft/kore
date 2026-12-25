@@ -51,7 +51,8 @@ Permit one exception to the rule that no token enters an agent sandbox.
 These can read it:
 
 - the agent in that sandbox
-- the holder of its command and terminal routes
+- the person of
+  [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md)
 - root on the node
 - a cluster administrator
 - each identity that can open the shell, or can get one that can.
@@ -65,9 +66,10 @@ These can read it:
    [agent-runtime adopts Agent Substrate](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
    It says who can read the credential. Owner-main approves its exact head.
 2. Suspend stays off for a marked agent sandbox, which is an agent sandbox with
-   the mark for sign-in. The start of the sandbox sets the mark. The service
-   refuses the suspend call. The service makes no golden snapshot from such a
-   sandbox. A test shows each refusal.
+   the mark for sign-in. The start of the sandbox sets the mark. Suspend is off
+   because the service refuses the suspend call. Substrate itself does not
+   refuse a suspend. The service makes no golden snapshot from such a sandbox.
+   A test shows each refusal.
 3. The relay hardening reaches `main`
    ([`fix(agent-runtime): harden the terminal relay before the image is published or runs outside the trial`](https://github.com/corekraft/kore/issues/8424)).
    A recorded proof shows that no other actor and no other pod reaches the
@@ -168,8 +170,9 @@ the owner each time.
 Owner-main ruled these end rules on 2026-12-23. Each agent sandbox without the
 mark keeps the end after 2 hours idle.
 
-1. The sandbox ends after 24 hours with no work. Work is a command or a model
-   call of its lane. An open terminal is not work.
+1. The sandbox ends after 24 hours with no work. Work is a command, an opening
+   of the terminal, or a model call of its lane. A terminal that stays open is not
+   work, and typing in it is not work.
 2. The sandbox ends at most 7 days after its start, with work or without work.
 3. A marked agent sandbox that waits for its first sign-in ends after 24 hours.
 4. The owner can end the sandbox at any time. The list of agent sandboxes warns
@@ -181,9 +184,15 @@ mark keeps the end after 2 hours idle.
 
    If the archive is not confirmed, the sandbox stays signed out, takes no work,
    and the service tries the archive again. If the sign-out fails, the service
-   tells the owner at once to end the session. In both cases the service deletes
-   the sandbox at the 7 day limit, also with no archive. It then tells the owner
-   that the archive is missing.
+   makes a notice at once to end the session.
+   [The script of the notices](../../../../tools/agent-runtime-notices/README.md)
+   sends it to the owner within about 10 minutes. In both cases the service
+   deletes the sandbox at the 7 day limit, also with no archive. It then tells the
+   owner that the archive is missing.
+
+   The earlier rule was that the service tells the owner at once. No push channel
+   to the owner exists, so a script reads the list on a timer. Owner-main ruled
+   this route on 2026-12-23.
 
 While the service has no archive adapter, rule 5 does not apply.
 See [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).
@@ -214,9 +223,8 @@ new key. The next sweep deletes that agent sandbox.
 
 The record
 [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md)
-refines this section. It names the ends with no archive. Until a person can open
-the terminal of a marked agent sandbox through the service, that sandbox ends 24
-hours after its start.
+refines this section. It names the ends with no archive. A command and an opening
+of a terminal count as work until the service sees a model call.
 
 No sign-out can run at these two ends, and rule 5 does not apply to them.
 

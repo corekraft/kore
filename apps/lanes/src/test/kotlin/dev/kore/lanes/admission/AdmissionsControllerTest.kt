@@ -17,13 +17,13 @@ class AdmissionsControllerTest {
     private val controller = AdmissionsController(ledger, gate) { it == "lanes-weights" }
 
     private fun body(suborg: String = "factory") =
-        """{"suborg":"$suborg","product":"lanes","lane":"routes","cpuMillis":1000,"memoryMiB":1024,"services":["db"]}"""
+        """{"suborg":"$suborg","product":"lanes","lane":"routes","cpuMillis":1000,"memoryMiB":1024,"services":["db"],"attempt":1}"""
 
     private fun admitted() {
         given(gate.check("Bearer t", "admit")).willReturn(GateVerdict.Admitted)
     }
 
-    private fun ledgerAdmit() = ledger.admit("s", "lanes", 1000, 1024, "routes", listOf("db"))
+    private fun ledgerAdmit() = ledger.admit("s", 1, "lanes", 1000, 1024, "routes", listOf("db"))
 
     private fun codeOf(body: Any?) = (body as ErrorBody).code
 
@@ -31,7 +31,7 @@ class AdmissionsControllerTest {
     fun `answers 404 on each route and changes nothing while the lanes-weights flag is off`() {
         val off = AdmissionsController(ledger, gate) { false }
 
-        listOf(off.admit("s", "Bearer t", body()), off.read("s", "Bearer t"), off.release("s", "Bearer t"))
+        listOf(off.admit("s", "Bearer t", body()), off.read("s", "Bearer t"), off.release("s", "Bearer t", "1"))
             .forEach { assertThat(it.statusCode).isEqualTo(HttpStatus.NOT_FOUND) }
         verifyNoInteractions(gate, ledger)
     }
@@ -41,7 +41,7 @@ class AdmissionsControllerTest {
         val error = ErrorBody(code = "forbidden", message = "m", next = "n")
         given(gate.check("Bearer t", "admit")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
 
-        listOf(controller.admit("s", "Bearer t", body()), controller.read("s", "Bearer t"), controller.release("s", "Bearer t"))
+        listOf(controller.admit("s", "Bearer t", body()), controller.read("s", "Bearer t"), controller.release("s", "Bearer t", "1"))
             .forEach {
                 assertThat(it.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
                 assertThat(it.body).isEqualTo(error)
@@ -95,11 +95,25 @@ class AdmissionsControllerTest {
     fun `releases the sandbox and answers 204 with no body`() {
         admitted()
 
-        val response = controller.release("s", "Bearer t")
+        val response = controller.release("s", "Bearer t", "1")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NO_CONTENT)
         assertThat(response.body).isNull()
-        verify(ledger).release("s")
+        verify(ledger).release("s", 1)
+    }
+
+    @Test
+    fun `answers 400 bad-request for a release without a whole-number attempt and releases nothing`() {
+        admitted()
+
+        listOf<String?>(null, "", "0", "one").forEach { attempt ->
+            val response = controller.release("s", "Bearer t", attempt)
+
+            assertThat(response.statusCode).describedAs("attempt $attempt").isEqualTo(HttpStatus.BAD_REQUEST)
+            assertThat(codeOf(response.body)).isEqualTo("bad-request")
+            assertThat((response.body as ErrorBody).next).contains("attempt=N")
+        }
+        verifyNoInteractions(ledger)
     }
 
     @Test
@@ -137,14 +151,26 @@ class AdmissionsControllerTest {
     }
 
     @Test
-    fun `answers 409 shape-conflict and tells the caller to delete the id first`() {
+    fun `answers 409 attempt-stale and names the attempt above which the caller must retry`() {
         admitted()
-        given(ledgerAdmit()).willThrow(ShapeConflict("held"))
+        given(ledgerAdmit()).willThrow(StaleAttempt("s", attempt = 1, latest = 2))
+
+        val response = controller.admit("s", "Bearer t", body())
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(codeOf(response.body)).isEqualTo("attempt-stale")
+        assertThat((response.body as ErrorBody).next).contains("attempt above 2")
+    }
+
+    @Test
+    fun `answers 409 shape-conflict, tells the caller to delete the id first and names the attempt above which to retry`() {
+        admitted()
+        given(ledgerAdmit()).willThrow(ShapeConflict("held", heldAttempt = 3, highestRefusedAttempt = 4))
 
         val response = controller.admit("s", "Bearer t", body())
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(codeOf(response.body)).isEqualTo("shape-conflict")
-        assertThat((response.body as ErrorBody).next).contains("DELETE /admissions/s")
+        assertThat((response.body as ErrorBody).next).contains("DELETE /admissions/s?attempt=3", "an attempt above 4")
     }
 }

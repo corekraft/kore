@@ -3,6 +3,8 @@ import type { CliDeps, CommandContext } from "../runtime/index.js";
 import { evidenceOnActionsOn } from "./evidence-on-actions-flag.js";
 import { evidenceOnActions } from "./pr-evidence-actions.js";
 
+export { evidenceNoTestFailsOn } from "./evidence-no-test-flag.js";
+
 export interface RouteInputs {
   readonly commands: readonly string[];
   readonly tests: readonly string[];

@@ -38,7 +38,9 @@ const absent = commandFailure(
 
 beforeEach(() => {
   vi.mocked(isLocalProvider).mockReturnValue(false);
-  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag !== "database-backups",
+  );
   vi.mocked(declaredGateParameters).mockResolvedValue(undefined);
 });
 
@@ -80,6 +82,40 @@ test("the gate is dryrun, matches the application kinds, and lists every platfor
     kinds: expect.arrayContaining(["Deployment", "Job", "CronJob"]),
   });
   expect(gate.spec.parameters.platformNamespaces).toEqual([
+    "kube-node-lease",
+    "kube-public",
+    "kube-system",
+    "registry-ns",
+  ]);
+});
+
+test("while database-backups is off, the gate lists the same platform namespaces as main and names no backup namespace", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+
+  const names = admissionGate(repository, "closed").spec.parameters
+    .platformNamespaces;
+
+  expect(JSON.stringify(names)).toBe(
+    JSON.stringify([
+      "kube-node-lease",
+      "kube-public",
+      "kube-system",
+      "registry-ns",
+    ]),
+  );
+});
+
+test("while database-backups is on, the gate also lists the backup job namespace and the freshness namespace", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "database-backups",
+  );
+
+  const names = admissionGate(repository, "closed").spec.parameters
+    .platformNamespaces;
+
+  expect(names).toEqual([
+    "kore-backup",
+    "kore-backup-freshness",
     "kube-node-lease",
     "kube-public",
     "kube-system",

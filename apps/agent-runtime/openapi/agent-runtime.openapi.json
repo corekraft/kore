@@ -17,6 +17,10 @@
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "403": {
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "502": {
             "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -58,7 +62,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "HOLDER_FORBIDDEN: the holder is not the caller.",
+            "description": "HOLDER_FORBIDDEN: the holder is not the caller. PERSON_NOT_ALLOWED: the token is of a person.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -88,6 +92,29 @@
         }
       }
     },
+    "/api/v1/agent-sandboxes/owner-notices": {
+      "get": {
+        "operationId": "getOwnerNotices",
+        "responses": {
+          "200": {
+            "description": "Each marked agent sandbox, each owner notice and each ended marked one of the suborg of the caller token, also for a caller that holds none. It gives no right in an agent sandbox. With the caller check off, the route gives no caller an answer. The answer holds ids, states, times and fixed texts.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnerNotices" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, for example while the caller check is off.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
     "/api/v1/agent-sandboxes/{id}": {
       "get": {
         "operationId": "getAgentSandbox",
@@ -99,6 +126,10 @@
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person reads only an agent sandbox that is marked for sign-in.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -125,6 +156,10 @@
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -157,6 +192,10 @@
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -193,6 +232,10 @@
           },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_NOT_ALLOWED: the token is of a person, and this call is for an agent client.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -240,7 +283,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "403": {
-            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client runs a command in it.",
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client runs a command in it. PERSON_NOT_ALLOWED: the token is of a person.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
@@ -261,6 +304,61 @@
           },
           "502": {
             "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/agent-sandboxes/{id}/terminal": {
+      "get": {
+        "operationId": "openAgentSandboxTerminal",
+        "summary": "Open a terminal of a held agent sandbox over a websocket. Only the holder may, and in a marked agent sandbox only the one named person.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "name", "in": "query", "schema": { "type": "string", "default": "main" } },
+          { "name": "rows", "in": "query", "schema": { "type": "integer", "default": 24 } },
+          { "name": "cols", "in": "query", "schema": { "type": "integer", "default": 80 } }
+        ],
+        "responses": {
+          "101": { "description": "The websocket is open. A binary frame holds bytes of the terminal, in each direction. A text frame `resize <rows> <cols>` from the caller sets the size. Answer each ping with a pong: the relay in the agent sandbox ends the terminal of a caller that sends nothing for 90 seconds. The opening counts as work of the agent sandbox. Input and output of the open terminal do not, so the idle end can delete an agent sandbox without the mark while its terminal is open. In a marked agent sandbox the idle end comes 24 hours after the last work, and the service closes a terminal of the person one hour after its opening." },
+          "400": {
+            "description": "FIELD_INVALID: the name or a size is not valid, or the request is not a websocket.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "NOT_THE_HOLDER: the caller does not hold the agent sandbox. SANDBOX_MARKED: the agent sandbox is marked for sign-in, so no agent client opens its terminal. PERSON_REFUSED: the token is of the client of the person, but it holds a claim for a suborg, or it is not the token of the one named person. SANDBOX_NOT_MARKED: the person opens only an agent sandbox that is marked for sign-in.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. PERSON_TERMINAL_OPEN: the person holds a terminal of this agent sandbox open. Close it, or if its connection is lost, wait 2 minutes, then attach again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "422": {
+            "description": "ACTION_NOT_AVAILABLE: this cluster opens no terminal now.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "429": {
+            "description": "TERMINALS_FULL: no terminal slot is free for the caller. The number of terminal slots for agent clients is the terminal limit of the service minus one. Send the call again after a terminal of the service closes. The field retry is false when the limit leaves agent clients no slot: then a new call cannot succeed.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: the sandbox cluster did not open the terminal. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "AUDIT_NOT_WRITTEN: the service could not write the audit line, so it opened no terminal.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -404,6 +502,41 @@
             "type": "object",
             "required": ["telemetry", "transcript"],
             "properties": { "telemetry": { "type": "string" }, "transcript": { "type": "string" } }
+          }
+        }
+      },
+      "OwnerNotices": {
+        "type": "object",
+        "required": ["suborg", "sandboxes", "notices", "ended"],
+        "properties": {
+          "suborg": { "type": "string" },
+          "sandboxes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "signIn", "state"],
+              "properties": { "id": { "type": "string" }, "signIn": { "type": "boolean" }, "state": { "type": "string" } }
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "sandboxId", "message"],
+              "properties": { "id": { "type": "string" }, "sandboxId": { "type": "string" }, "message": { "type": "string" } }
+            }
+          },
+          "ended": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "signedOut", "endedAt"],
+              "properties": {
+                "id": { "type": "string" },
+                "signedOut": { "type": "boolean" },
+                "endedAt": { "type": "string", "format": "date-time" }
+              }
+            }
           }
         }
       },

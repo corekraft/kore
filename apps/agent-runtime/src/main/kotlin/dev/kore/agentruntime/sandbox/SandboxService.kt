@@ -3,6 +3,8 @@ package dev.kore.agentruntime.sandbox
 import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.SHAPE_CONFLICT
+import dev.kore.agentruntime.flags.CALLER_TOKENS
+import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.SANDBOX_CONFLICT
@@ -14,12 +16,16 @@ import dev.kore.agentruntime.settings.SandboxSize
 import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
+import jakarta.annotation.PreDestroy
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.withLock
 import org.slf4j.LoggerFactory
 
@@ -34,6 +40,7 @@ private const val MAX_IDENTITY_HOURS = 24
 private const val MAX_IDENTITY_ATTEMPTS = 8
 private const val REVOKE_TRIES_BEFORE_ALARM = 10
 private val REVOKE_ALARM_AFTER = Duration.ofHours(1)
+private val REFILL_WAIT = Duration.ofSeconds(20)
 private const val IDENTITIES_USED_UP =
     "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key"
 private const val SUSPEND_OFF =
@@ -52,6 +59,10 @@ class SandboxService(
     private val signIns: SignInPort = NoSignIn,
     private val history: ServiceHistory = ServiceHistory(),
     private val results: ResultsPort = ResultsPort { false },
+    private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
+    private val flags: FlagSource = FlagSource { _, _ -> false },
+    private val personClientId: String = "",
+    private val refills: Executor = Executor { Thread.ofVirtual().name("warm-pool-refill").start(it) },
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
@@ -65,6 +76,10 @@ class SandboxService(
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val signInUnchecked = ConcurrentHashMap.newKeySet<String>()
     private val defects = ConcurrentHashMap<String, RuntimeException>()
+    private val refillGate = ReentrantReadWriteLock()
+
+    @Volatile
+    private var closing = false
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
     private val noArchive = archive === NoArchiveAdapter
@@ -288,10 +303,10 @@ class SandboxService(
         return SandboxSize(name, shape.vcpu, shape.memoryGiB)
     }
 
-    fun get(id: String, requireVisible: (SandboxView) -> Unit = {}): SandboxView {
-        val record = find(id)
+    fun get(id: String, person: Boolean = false, requireVisible: (SandboxView) -> Unit = {}): SandboxView {
+        val record = find(id, person)
         requireVisible(view(record))
-        if (record.endedBy == SandboxEnd.EXPIRY && record.state in ENDING) throw SandboxExpired()
+        if (record.endedBy == SandboxEnd.EXPIRY && record.state in ENDING) throw SandboxExpired(person)
         return view(record)
     }
 
@@ -338,23 +353,92 @@ class SandboxService(
 
     private fun timeNotStored(id: String, failed: RuntimeException) {
         log.warn(
-            "A command in the agent sandbox {}: its time of use is not stored. Its idle end counts from an " +
-                "earlier command: {}",
+            "Work in the agent sandbox {}: its time of use is not stored. Its idle end counts from " +
+                "earlier work. To move that end, correct that cause, then use the agent sandbox again. Cause: {}",
             id,
             withoutOutput(failed),
         )
     }
 
+    fun openTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+        val actions = locked(sandboxLocks, id) {
+            refuseFaulted(id)
+            acting(id) { SandboxActionUnavailable(NO_TERMINALS) }
+        }
+        val terminal = actions.terminal(id, name, key, rows, cols)
+        runCatching { touch(id) }.onFailure { terminal.close() }.getOrThrow()
+        return terminal
+    }
+
+    fun openPersonTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+        locked(sandboxLocks, id) {
+            refuseFaulted(id, person = true)
+            val record = find(id, person = true)
+            if (!view(record).signIn) throw NotMarkedForAPerson(id)
+            val actions = held(record, person = true) { SandboxActionUnavailable(NO_TERMINALS) }
+            persons.open(id) {
+                countAsWork(id)
+                actions.terminal(id, name, key, rows, cols, person = true)
+            }
+        }
+
+    fun closePersonTerminals() = persons.closeStale(::admitsThePerson)
+
+    private fun admitsThePerson(id: String): Boolean = personFlagHolds(id) && holdsAMarkedSandbox(id)
+
+    private fun personFlagHolds(id: String): Boolean = try {
+        flags.isOn(CALLER_TOKENS, personClientId).also { on ->
+            if (!on) {
+                log.warn(
+                    "Closed the terminal of the person in the agent sandbox {}: the flag {} is off for the client " +
+                        "of the person. Turn the flag on for that client, then attach again.",
+                    id,
+                    CALLER_TOKENS,
+                )
+            }
+        }
+    } catch (unreadable: RuntimeException) {
+        log.warn(
+            "Closed the terminal of the person in the agent sandbox {}: the service could not read the flag {}: {}. " +
+                "Correct that cause, then attach again.",
+            id,
+            CALLER_TOKENS,
+            withoutOutput(unreadable),
+        )
+        logDefect(id, unreadable)
+        false
+    }
+
+    private fun holdsAMarkedSandbox(id: String): Boolean = try {
+        val record = find(id)
+        record.state == SandboxState.HELD && view(record).signIn
+    } catch (gone: SandboxNotFound) {
+        false
+    } catch (unreadable: RuntimeException) {
+        log.warn(
+            "Closed the terminal of the person: the service could not read the agent sandbox {}: {}. " +
+                "Correct that cause, then attach again.",
+            id,
+            withoutOutput(unreadable),
+        )
+        logDefect(id, unreadable)
+        false
+    }
+
+    @PreDestroy
+    fun stopPersonTerminals() = persons.closeAll()
+
     private fun acting(id: String, unavailable: () -> SandboxActionUnavailable): SandboxActions {
         val record = find(id)
-        return held(record, unavailable).also { requireUnmarked(view(record)) }
+        return held(record, unavailable = unavailable).also { requireUnmarked(view(record)) }
     }
 
     private fun held(
         record: SandboxRecord,
+        person: Boolean = false,
         unavailable: () -> SandboxActionUnavailable = { SandboxActionUnavailable() },
     ): SandboxActions {
-        if (record.state != SandboxState.HELD) throw SandboxNotHeld(record.spec.id, record.state)
+        if (record.state != SandboxState.HELD) throw SandboxNotHeld(record.spec.id, record.state, person)
         return cluster as? SandboxActions ?: throw unavailable()
     }
 
@@ -475,30 +559,37 @@ class SandboxService(
         log.error("ALARM: the marked agent sandbox {} is not deleted. The next sweep tries again. {}", id, remedy)
     }
 
-    private fun refuseFaulted(id: String) {
+    private fun refuseFaulted(id: String, person: Boolean = false) {
         val record = cluster.find(id)?.takeIf { it.spec.signIn } ?: return
+        val afterTheSweep = "The service deletes it at the next sweep" + if (person) {
+            ". The agent client that holds it $NEW_MARKED_SANDBOX"
+        } else {
+            "; then start a new one with a new key."
+        }
         if (id in history.pendingEnds()) {
             throw SandboxActionUnavailable(
-                "blocked: the end of the agent sandbox $id has started, so it runs nothing. The service deletes " +
-                    "it at the next sweep; then start a new one with a new key.",
+                "blocked: the end of the agent sandbox $id has started, so it runs nothing. $afterTheSweep",
             )
         }
         val faulted = cluster.fault(id) != null
         if (record.unfinished) {
+            val notFinished = "blocked: the start of the agent sandbox $id did not finish"
+            val sendAgain = if (person) {
+                "The agent client that holds it sends the start again with its Idempotency-Key. Then attach again."
+            } else {
+                "Send the start again with its Idempotency-Key, or stop it."
+            }
             throw SandboxActionUnavailable(
                 if (faulted) {
-                    "blocked: the start of the agent sandbox $id did not finish and it does not run, so it runs " +
-                        "nothing. The service deletes it at the next sweep; then start a new one with a new key."
+                    "$notFinished and it does not run, so it runs nothing. $afterTheSweep"
                 } else {
-                    "blocked: the start of the agent sandbox $id did not finish, so it runs nothing. Send the " +
-                        "start again with its Idempotency-Key, or stop it."
+                    "$notFinished, so it runs nothing. $sendAgain"
                 },
             )
         }
         if (faulted) {
             throw SandboxActionUnavailable(
-                "blocked: the agent sandbox $id crashed or was suspended, so it runs nothing. The service deletes " +
-                    "it at the next sweep; then start a new one with a new key.",
+                "blocked: the agent sandbox $id crashed or was suspended, so it runs nothing. $afterTheSweep",
             )
         }
     }
@@ -515,6 +606,7 @@ class SandboxService(
     private fun endAtOnce(record: SandboxRecord, reason: EndReason) {
         val spec = record.spec
         val id = spec.id
+        persons.close(id)
         signOut(record)
         revokeOrKeep(record)
         val signed = history.wasSignedOut(id)
@@ -570,7 +662,14 @@ class SandboxService(
     ): SandboxRecord {
         val after = locked(sandboxLocks, id) {
             val record = find(id)
-            if (record.state != SandboxState.GONE && stillDue(record)) archiveAndDelete(record, cause) else record
+            when {
+                record.state == SandboxState.GONE -> record.also { persons.close(id) }
+                stillDue(record) -> {
+                    persons.close(id)
+                    archiveAndDelete(record, cause)
+                }
+                else -> record
+            }
         }
         if (after.state == SandboxState.GONE) freePlace(after.spec)
         return after
@@ -578,7 +677,45 @@ class SandboxService(
 
     private fun freePlace(spec: SandboxSpec) {
         admission?.release(spec.id)
-        if (!noArchive) locked(suborgLocks, spec.suborg) { pool.refill(spec.suborg) }
+        if (!noArchive && settings.warmPool > 0) refills.execute { refill(spec.suborg) }
+    }
+
+    private fun refill(suborg: String) {
+        refillGate.readLock().withLock {
+            if (closing) return
+            try {
+                locked(suborgLocks, suborg) { pool.refill(suborg) }
+            } catch (failed: RuntimeException) {
+                log.warn(
+                    "The warm pool of the suborg {} is not filled again: {}. Check that a worker has room. The next " +
+                        "stop or end of an agent sandbox tries again.",
+                    suborg,
+                    withoutOutput(failed),
+                )
+                if (isDefect(failed)) {
+                    log.error(
+                        "A defect in the service, at the refill of the warm pool of the suborg {}. Correct the code " +
+                            "at the stack below.",
+                        suborg,
+                        Trace(failed),
+                    )
+                }
+            }
+        }
+    }
+
+    @PreDestroy
+    fun stopRefills() {
+        closing = true
+        if (refillGate.writeLock().tryLock(REFILL_WAIT.toSeconds(), TimeUnit.SECONDS)) {
+            refillGate.writeLock().unlock()
+        } else {
+            log.warn(
+                "A refill of the warm pool still runs after {} seconds, and the service stops now. After the " +
+                    "start, list the agent sandboxes and stop a warm one that does not answer.",
+                REFILL_WAIT.toSeconds(),
+            )
+        }
     }
 
     private fun gone(): List<SandboxRecord> = kept.values.filter { it.state == SandboxState.GONE }
@@ -763,9 +900,9 @@ class SandboxService(
     private fun <T> locked(locks: ConcurrentHashMap<String, ReentrantLock>, key: String, block: () -> T): T =
         locks.computeIfAbsent(key) { ReentrantLock() }.withLock(block)
 
-    private fun find(id: String): SandboxRecord = cluster.find(id)?.let { merged(it) }
+    private fun find(id: String, person: Boolean = false): SandboxRecord = cluster.find(id)?.let { merged(it) }
         ?: kept[id]?.takeIf { it.state == SandboxState.GONE }
-        ?: throw SandboxNotFound(id)
+        ?: throw SandboxNotFound(id, person)
 
     private fun merged(live: SandboxRecord): SandboxRecord = kept[live.spec.id]?.let { over(live, it) } ?: live
 

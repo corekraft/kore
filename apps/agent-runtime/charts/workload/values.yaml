@@ -3,10 +3,14 @@ image:
   tag: 0.1.0
   digest: ""
   pullPolicy: IfNotPresent
+requireImageDigest: false
 substrate:
   installTimeoutSeconds: 270
 resources:
   requests: { cpu: 25m, memory: 256Mi }
   limits: { cpu: 500m, memory: 512Mi }
+startupProbe: {}
 egressAllow: []
 egressAllowMinPrefix: { ipv4: 16, ipv6: 48 }
+callerTokens: { issuer: "", jwkSetUri: "" }
+serviceLimits: {}
