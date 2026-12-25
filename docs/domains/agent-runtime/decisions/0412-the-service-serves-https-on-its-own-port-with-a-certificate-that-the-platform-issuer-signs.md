@@ -30,5 +30,5 @@ With the flag `agent-runtime-service` on, the service serves HTTPS only, on the 
 - The network policy does not change. No route, load balancer or node port is added.
 - Each other environment renders as before, because the flag is off there and `tls.issuer` is set only in kore-nonprod.
 - A caller in the cluster must speak HTTPS to the service once the flag is on.
-- The Certificate is owned by the release of `kore-agent-runtime-certificate`. Its name, namespace and spec are the ones the app chart rendered before.
+- The Certificate is owned by the release of `kore-agent-runtime-certificate`.
 - Take-down runs in this order: the service, then the certificate. The Secret `agent-runtime-tls` stays after both. Its key serves only the removed service, and a delete of the Secret needs its own approval. The command for that later delete is `kubectl --context <kube context> --namespace agent-runtime--nonprod delete secret agent-runtime-tls`. It is not a step of this take-down.
