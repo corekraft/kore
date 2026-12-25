@@ -28,6 +28,8 @@ import {
 const component = "kore-agent-substrate";
 const list = "apps/agent-runtime/src/main/resources/sandbox-egress-hosts.txt";
 const catalogFlags = "infra/catalog/flags.yaml";
+const nonprodSubstrateValues =
+  "infra/environments/nonprod/values/agent-substrate.yaml";
 const root = await findRoot();
 const made: string[] = [];
 
@@ -65,10 +67,18 @@ async function switchedOn(changes: Changes = {}) {
   substrate.notApplicable = substrate.notApplicable!.filter(
     (name) => name !== "nonprod",
   );
+  const substrateValues = parse(
+    await readFile(join(root, nonprodSubstrateValues), "utf8"),
+  ) as Record<string, unknown>;
+  const image = `ghcr.io/corekraft/agent-runtime/agent-sandbox@sha256:${"0".repeat(64)}`;
   const shadow = await temporary();
   await link(root, shadow, {
     ...changes,
     [catalogFlags]: JSON.stringify(manifest),
+    [nonprodSubstrateValues]: JSON.stringify({
+      ...substrateValues,
+      sandbox: { image },
+    }),
   });
   return loadRepository("nonprod", shadow, {
     features: { "agent-runtime-service": true, "agent-substrate": true },
