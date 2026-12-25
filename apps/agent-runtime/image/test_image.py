@@ -53,8 +53,10 @@ class ImageTest(unittest.TestCase):
 
         self.assertEqual(
             {
+                "allowManagedHooksOnly": True,
                 "allowManagedPermissionRulesOnly": True,
                 "disableClaudeAiConnectors": True,
+                "forceLoginMethod": "claudeai",
                 "enableArtifact": False,
                 "env": {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "1"},
                 "permissions": {

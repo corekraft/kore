@@ -37,8 +37,10 @@ test("Claude Code starts in a mode that asks before a change", async () => {
   assert.deepEqual(
     settings,
     {
+      allowManagedHooksOnly: true,
       allowManagedPermissionRulesOnly: true,
       disableClaudeAiConnectors: true,
+      forceLoginMethod: "claudeai",
       enableArtifact: false,
       env: {
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
