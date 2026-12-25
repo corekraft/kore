@@ -4,10 +4,12 @@ import {
   dbJson,
   exited,
   fakeDeps,
+  grypeWithFinding,
   ok,
   reference,
   sbom,
   timedOut,
+  took,
 } from "./image-scan.fixtures.js";
 
 test("runs Syft on the built image and Grype on its SBOM, then reads the findings", () => {
@@ -149,32 +151,46 @@ test("names the cause scan incomplete when grype db status reaches its time limi
   expect(database.cause).toBe("scan incomplete");
 });
 
-test("keeps the end of the ten-minute scan budget in the output folder, from the first command", () => {
-  const deps = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+test("keeps the time that the commands of the job used in the output folder", () => {
+  const deps = fakeDeps({
+    syft: took(60_000, ok()),
+    grype: took(30_000, ok(grypeWithFinding)),
+  });
   scanTarget(deps, { name: "reference", reference, outDir: "out" });
   expect(deps.written["out/scan-budget.json"]).toBe(
-    JSON.stringify({ endsAt: "2027-01-10T06:10:00.000Z" }),
+    JSON.stringify({ usedMs: 90_000 }),
   );
 });
 
-test("runs a later scan of the job before the end of the shared budget", () => {
-  const first = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+test("gives a command the smaller of five minutes and the time that remains in the budget", () => {
+  const first = fakeDeps({ syft: took(8 * 60_000, ok()) });
   scanTarget(first, { name: "reference", reference, outDir: "out" });
-  const later = fakeDeps({
-    now: "2027-01-10T06:09:00.000Z",
-    written: first.written,
-  });
+  const later = fakeDeps({ written: first.written });
   scanTarget(later, { name: "reference", reference, outDir: "out" });
-  expect(later.calls).toHaveLength(2);
+  expect(later.calls.map((call) => call.options.timeoutMs)).toEqual([
+    2 * 60_000,
+    2 * 60_000,
+  ]);
 });
 
-test("does not start a command of a later scan after the end of the shared budget", () => {
-  const first = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+test("a long pause between two scans uses no budget", () => {
+  const first = fakeDeps({ syft: took(60_000, ok()) });
   scanTarget(first, { name: "reference", reference, outDir: "out" });
-  const later = fakeDeps({
-    now: "2027-01-10T06:10:00.000Z",
-    written: first.written,
-  });
+  const later = fakeDeps({ written: first.written });
+  scanTarget(later, { name: "reference", reference, outDir: "out" });
+  expect(later.calls.map((call) => call.options.timeoutMs)).toEqual([
+    5 * 60 * 1000,
+    5 * 60 * 1000,
+  ]);
+  expect(later.written["out/scan-budget.json"]).toBe(
+    JSON.stringify({ usedMs: 60_000 }),
+  );
+});
+
+test("does not start a command of a later scan once the budget is used up", () => {
+  const first = fakeDeps({ syft: took(10 * 60_000, ok()) });
+  scanTarget(first, { name: "reference", reference, outDir: "out" });
+  const later = fakeDeps({ written: first.written });
   const scan = scanTarget(later, {
     name: "reference",
     reference,
@@ -184,14 +200,13 @@ test("does not start a command of a later scan after the end of the shared budge
   expect(scan.status).toBe("incomplete");
   expect(scan.cause).toBe("scan incomplete");
   expect(scan.problem).toBe(
-    "The scan budget of the job ended before Syft started. The end is kept in out/scan-budget.json.",
+    "The scan budget of the job is used up before Syft starts. The time used is kept in out/scan-budget.json.",
   );
 });
 
-test("names the budget file when the file that keeps the end of the budget cannot be read", () => {
+test("names the budget file when the file that keeps the time used cannot be read", () => {
   const scan = scanTarget(
     fakeDeps({
-      now: "2027-01-10T06:00:00.000Z",
       written: { "out/scan-budget.json": "not json" },
     }),
     { name: "reference", reference, outDir: "out" },
@@ -202,23 +217,23 @@ test("names the budget file when the file that keeps the end of the budget canno
   );
 });
 
-test("does not start grype db status after the end of the shared budget", () => {
-  const first = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+test("does not start grype db status once the budget is used up", () => {
+  const first = fakeDeps({ syft: took(10 * 60_000, ok()) });
   scanTarget(first, { name: "reference", reference, outDir: "out" });
-  const later = fakeDeps({
-    now: "2027-01-10T06:10:00.000Z",
-    written: first.written,
-  });
+  const later = fakeDeps({ written: first.written });
   const database = readDatabase(later, "out");
   expect(later.calls).toEqual([]);
   expect(database.cause).toBe("scan incomplete");
+  expect(database.problem).toBe(
+    "The scan budget of the job is used up before grype db status starts. The time used is kept in out/scan-budget.json.",
+  );
 });
 
-test("starts the shared budget with the database check, before the first scan", () => {
-  const deps = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+test("the database check spends its time from the shared budget", () => {
+  const deps = fakeDeps({ db: took(30_000, ok(dbJson)) });
   readDatabase(deps, "out");
   expect(deps.written["out/scan-budget.json"]).toBe(
-    JSON.stringify({ endsAt: "2027-01-10T06:10:00.000Z" }),
+    JSON.stringify({ usedMs: 30_000 }),
   );
 });
 

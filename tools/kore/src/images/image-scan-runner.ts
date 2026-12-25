@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { runWithinBudget } from "./image-scan-budget.js";
 import {
   parseGrypeFindings,
   type DatabaseCheck,
@@ -12,6 +13,7 @@ export interface CommandResult {
   code: number;
   stdout: string;
   timedOut?: boolean;
+  durationMs: number;
 }
 
 export interface CommandOptions {
@@ -24,13 +26,9 @@ export interface ScanDeps {
   readText(path: string): string | undefined;
   write(path: string, text: string): void;
   mkdir(path: string): void;
-  now(): string;
   environment(): Record<string, string | undefined>;
 }
 
-export const commandLimitMs = 5 * 60 * 1000;
-const scanBudgetMs = 10 * 60 * 1000;
-const scanBudgetFile = "scan-budget.json";
 const emptyDockerConfigFolder = "docker-config";
 const toolVariables = [
   "PATH",
@@ -52,22 +50,21 @@ export function scanTarget(
   const spdx = `${outDir}/${name}.spdx.json`;
   const cyclonedx = `${outDir}/${name}.cdx.json`;
   const env = toolEnvironment(deps, outDir);
-  const syftBudget = budgetFailure(deps, outDir, name, "Syft");
-  if (syftBudget) {
-    return syftBudget;
-  }
-  const syft = deps.run(
-    "syft",
-    [
+  const syftRun = runWithinBudget(deps, outDir, "Syft", {
+    command: "syft",
+    args: [
       `docker:${reference}`,
       "-o",
       `spdx-json=${spdx}`,
       "-o",
       `cyclonedx-json=${cyclonedx}`,
     ],
-    { timeoutMs: commandLimitMs, env },
-  );
-  const syftFailed = syftFailure(name, syft);
+    env,
+  });
+  if ("problem" in syftRun) {
+    return budgetFailure(name, syftRun.problem);
+  }
+  const syftFailed = syftFailure(name, syftRun.result);
   if (syftFailed) {
     return syftFailed;
   }
@@ -79,48 +76,27 @@ export function scanTarget(
       "the SBOM lists no package.",
     );
   }
-  const grypeBudget = budgetFailure(deps, outDir, name, "Grype");
-  if (grypeBudget) {
-    return grypeBudget;
-  }
-  const grype = deps.run("grype", [`sbom:${spdx}`, "-o", "json"], {
-    timeoutMs: commandLimitMs,
+  const grypeRun = runWithinBudget(deps, outDir, "Grype", {
+    command: "grype",
+    args: [`sbom:${spdx}`, "-o", "json"],
     env,
   });
-  if (grype.timedOut) {
-    return timeLimitFailure(name, "Grype");
+  if ("problem" in grypeRun) {
+    return budgetFailure(name, grypeRun.problem);
   }
-  if (grype.code !== 0) {
-    return grype.code === missingToolCode
-      ? failure(name, "failed", "tool missing", "Grype is not on PATH.")
-      : failure(
-          name,
-          "failed",
-          "scan incomplete",
-          `Grype exited with code ${grype.code}.`,
-        );
-  }
-  const findings = readFindings(name, grype.stdout);
-  if (!findings) {
-    return failure(
-      name,
-      "incomplete",
-      "scan incomplete",
-      "the Grype report has no match list.",
-    );
-  }
-  return { target: name, status: "scanned", findings };
+  return grypeOutcome(name, grypeRun.result);
 }
 
 export function readDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
-  const budgetProblem = scanBudgetProblem(deps, outDir, "grype db status");
-  if (budgetProblem) {
-    return { cause: "scan incomplete", problem: budgetProblem };
-  }
-  const result = deps.run("grype", ["db", "status", "-o", "json"], {
-    timeoutMs: commandLimitMs,
+  const run = runWithinBudget(deps, outDir, "grype db status", {
+    command: "grype",
+    args: ["db", "status", "-o", "json"],
     env: toolEnvironment(deps, outDir),
   });
+  if ("problem" in run) {
+    return { cause: "scan incomplete", problem: run.problem };
+  }
+  const { result } = run;
   if (result.timedOut) {
     return {
       cause: "scan incomplete",
@@ -150,19 +126,22 @@ export function readDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
 
 export const realDeps: ScanDeps = {
   run(command, args, options) {
+    const started = Date.now();
     const result = spawnSync(command, args, {
       encoding: "utf8",
       maxBuffer: 512 * 1024 * 1024,
       timeout: options.timeoutMs,
       env: options.env,
     });
+    const durationMs = Date.now() - started;
     if (result.error?.message.includes("ENOENT")) {
-      return { code: missingToolCode, stdout: "" };
+      return { code: missingToolCode, stdout: "", durationMs };
     }
     return {
       code: result.status ?? 1,
       stdout: result.stdout ?? "",
       timedOut: result.error?.message.includes("ETIMEDOUT") ?? false,
+      durationMs,
     };
   },
   readText: (path) =>
@@ -172,9 +151,34 @@ export const realDeps: ScanDeps = {
     writeFileSync(path, text);
   },
   mkdir: (path) => mkdirSync(path, { recursive: true }),
-  now: () => new Date().toISOString(),
   environment: () => process.env,
 };
+
+function grypeOutcome(name: string, grype: CommandResult): TargetScan {
+  if (grype.timedOut) {
+    return timeLimitFailure(name, "Grype");
+  }
+  if (grype.code !== 0) {
+    return grype.code === missingToolCode
+      ? failure(name, "failed", "tool missing", "Grype is not on PATH.")
+      : failure(
+          name,
+          "failed",
+          "scan incomplete",
+          `Grype exited with code ${grype.code}.`,
+        );
+  }
+  const findings = readFindings(name, grype.stdout);
+  if (!findings) {
+    return failure(
+      name,
+      "incomplete",
+      "scan incomplete",
+      "the Grype report has no match list.",
+    );
+  }
+  return { target: name, status: "scanned", findings };
+}
 
 function toolEnvironment(
   deps: ScanDeps,
@@ -213,48 +217,8 @@ function syftFailure(
       );
 }
 
-function scanBudgetProblem(
-  deps: ScanDeps,
-  outDir: string,
-  tool: string,
-): string | undefined {
-  const path = `${outDir}/${scanBudgetFile}`;
-  const stored = deps.readText(path);
-  const endsAt =
-    stored === undefined ? startScanBudget(deps, path) : storedEndsAt(stored);
-  if (Number.isNaN(endsAt)) {
-    return `The scan budget file ${path} cannot be read.`;
-  }
-  return Date.parse(deps.now()) < endsAt
-    ? undefined
-    : `The scan budget of the job ended before ${tool} started. The end is kept in ${path}.`;
-}
-
-function startScanBudget(deps: ScanDeps, path: string): number {
-  const endsAt = new Date(Date.parse(deps.now()) + scanBudgetMs).toISOString();
-  deps.write(path, JSON.stringify({ endsAt }));
-  return Date.parse(endsAt);
-}
-
-function storedEndsAt(text: string): number {
-  try {
-    const { endsAt } = JSON.parse(text) as { endsAt?: unknown };
-    return typeof endsAt === "string" ? Date.parse(endsAt) : Number.NaN;
-  } catch {
-    return Number.NaN;
-  }
-}
-
-function budgetFailure(
-  deps: ScanDeps,
-  outDir: string,
-  target: string,
-  tool: string,
-): TargetScan | undefined {
-  const problem = scanBudgetProblem(deps, outDir, tool);
-  return problem === undefined
-    ? undefined
-    : failure(target, "incomplete", "scan incomplete", problem);
+function budgetFailure(target: string, problem: string): TargetScan {
+  return failure(target, "incomplete", "scan incomplete", problem);
 }
 
 function timeLimitFailure(target: string, tool: string): TargetScan {

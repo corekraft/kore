@@ -5,12 +5,25 @@ import type {
 } from "./image-scan-runner.js";
 
 export const reference = "ghcr.io/corekraft/kore/reference:v1.2.3";
-export const ok = (stdout = ""): CommandResult => ({ code: 0, stdout });
-export const exited = (code: number): CommandResult => ({ code, stdout: "" });
+export const ok = (stdout = ""): CommandResult => ({
+  code: 0,
+  stdout,
+  durationMs: 0,
+});
+export const exited = (code: number): CommandResult => ({
+  code,
+  stdout: "",
+  durationMs: 0,
+});
 export const timedOut = (): CommandResult => ({
   code: 1,
   stdout: "",
   timedOut: true,
+  durationMs: 0,
+});
+export const took = (durationMs: number, result: CommandResult) => ({
+  ...result,
+  durationMs,
 });
 export const sbom = JSON.stringify({ packages: [{ name: "express" }] });
 export const grypeWithFinding = JSON.stringify({
@@ -43,7 +56,6 @@ export function fakeDeps(replies: {
   grype?: CommandResult;
   db?: CommandResult;
   files?: Record<string, string>;
-  now?: string;
   written?: Record<string, string>;
   environment?: Record<string, string | undefined>;
 }): ScanDeps & {
@@ -82,6 +94,5 @@ export function fakeDeps(replies: {
     mkdir(path) {
       made.push(path);
     },
-    now: () => replies.now ?? "2027-01-10T06:00:00Z",
   };
 }
