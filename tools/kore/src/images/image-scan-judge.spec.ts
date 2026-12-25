@@ -150,7 +150,7 @@ test("names a database that cannot be read as blocking, with its problem and one
     database: {
       problem: "grype db status failed: no database.",
     },
-    scans: [],
+    scans: [scanned([])],
     ignore: [],
   });
   expect(verdict.blocking).toEqual([
@@ -164,7 +164,7 @@ test("names a database built more than five days before the scan as blocking, wi
     database: {
       status: { ...freshDatabase.status!, built: "2027-01-04T05:59:59Z" },
     },
-    scans: [],
+    scans: [scanned([])],
     ignore: [],
   });
   expect(verdict.blocking).toEqual([
@@ -183,11 +183,23 @@ test("states a database problem without a fix, which the judge adds for its caus
   );
 });
 
-test("names an ignore file that cannot be read as blocking", () => {
+test("names an empty list of scans as blocking, with its fix", () => {
   const verdict = judgeImageScan({
     now,
     database: freshDatabase,
     scans: [],
+    ignore: [],
+  });
+  expect(verdict.blocking).toEqual([
+    "No image was scanned, so nothing is checked. Build the images in the release job, then scan again.",
+  ]);
+});
+
+test("names an ignore file that cannot be read as blocking", () => {
+  const verdict = judgeImageScan({
+    now,
+    database: freshDatabase,
+    scans: [scanned([])],
     ignore: [],
     ignoreProblem:
       "The image scan ignore file cannot be read. Restore infra/catalog/image-scan-ignore.json, then scan again.",
