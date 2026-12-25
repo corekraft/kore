@@ -16,6 +16,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import claude_input
 import ws
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
@@ -111,10 +112,18 @@ class Relay(BaseHTTPRequestHandler):
 
     def ensure(self, name):
         quiet = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": HC_SECONDS}
-        start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, "--", "bash"]
         try:
             if subprocess.run([self.hc, "get", name], **quiet).returncode == 0:
                 return None
+            where = []
+            if name == claude_input.TERMINAL:
+                path = claude_input.work_folder()
+                try:
+                    os.makedirs(path, exist_ok=True)
+                except OSError as failed:
+                    return "cannot make the work folder %s: %s. Make ~/work a folder, then call again." % (path, failed)
+                where = ["--cwd", path]
+            start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, *where, "--", "bash"]
             ran = subprocess.run(start, **quiet)
         except subprocess.TimeoutExpired:
             return "no answer in %s seconds" % HC_SECONDS
