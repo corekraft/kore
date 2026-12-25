@@ -316,16 +316,56 @@ class SandboxService(
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
-    fun suspend(id: String) = locked(sandboxLocks, id) {
+    fun checkSuspend(id: String) = locked(sandboxLocks, id) {
         val actions = held(find(id))
         if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
-        actions.suspend(id)
+        actions.refuseSuspendIfMarked(id)
     }
 
-    fun resume(id: String) = locked(sandboxLocks, id) {
+    fun checkResume(id: String) = locked(sandboxLocks, id) {
         refuseFaulted(id)
-        held(find(id)).resume(id)
+        held(find(id))
     }
+
+    fun suspend(id: String, call: RunCall): RunStatus = locked(sandboxLocks, id) {
+        val record = find(id)
+        repeatedAnswer(record, call, RunState.SUSPENDED)?.let { return@locked it }
+        refuseStale(record, call, "suspend")
+        val actions = held(record)
+        if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
+        actions.suspend(id)
+        moveRun(record, call, RunState.SUSPENDED)
+    }
+
+    fun resume(id: String, call: RunCall): RunStatus = locked(sandboxLocks, id) {
+        val record = find(id)
+        repeatedAnswer(record, call, RunState.RUNNING)?.let { return@locked it }
+        refuseStale(record, call, "resume")
+        refuseFaulted(id)
+        held(record).resume(id)
+        moveRun(record, call, RunState.RUNNING)
+    }
+
+    private fun repeatedAnswer(record: SandboxRecord, call: RunCall, target: RunState): RunStatus? {
+        if (record.runRequestId != call.requestId) return null
+        if (record.runState != target) throw RequestIdReused(record.spec.id, call.requestId)
+        return runStatusOf(record)
+    }
+
+    private fun refuseStale(record: SandboxRecord, call: RunCall, action: String) {
+        if (call.runVersion != record.runVersion) throw RunStateStale(runStatusOf(record), action)
+    }
+
+    private fun moveRun(record: SandboxRecord, call: RunCall, target: RunState): RunStatus {
+        val moved = record.copy(runState = target, runVersion = record.runVersion + 1, runRequestId = call.requestId)
+        cluster.remember(moved)
+        kept.compute(record.spec.id) { _, own ->
+            (own ?: moved).copy(runState = moved.runState, runVersion = moved.runVersion, runRequestId = moved.runRequestId)
+        }
+        return runStatusOf(moved)
+    }
+
+    private fun runStatusOf(record: SandboxRecord) = RunStatus(record.spec.id, record.runState, record.runVersion)
 
     fun requireUnmarked(sandbox: SandboxView) {
         if (sandbox.signIn) throw SandboxMarked(sandbox.id, noArchive)
@@ -915,7 +955,14 @@ class SandboxService(
         if (own.state == SandboxState.GONE) {
             own
         } else {
-            live.copy(lastActiveAt = own.lastActiveAt, endedBy = own.endedBy, earlyArchive = own.earlyArchive)
+            live.copy(
+                lastActiveAt = own.lastActiveAt,
+                endedBy = own.endedBy,
+                earlyArchive = own.earlyArchive,
+                runState = own.runState,
+                runVersion = own.runVersion,
+                runRequestId = own.runRequestId,
+            )
         }
 
     private fun keep(record: SandboxRecord, change: (SandboxRecord) -> SandboxRecord): SandboxRecord {
@@ -940,6 +987,8 @@ class SandboxService(
         signInEnd = record.takeIf { it.spec.signIn }
             ?.let { "End its session in the account settings by ${ends.lastEnd(it)} in each case." },
         archiveNote = archiveNote?.takeIf { record.spec.signIn },
+        runState = record.runState,
+        runVersion = record.runVersion,
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(
