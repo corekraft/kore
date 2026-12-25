@@ -143,8 +143,8 @@ jobs:
           mise install syft grype
           syft_binary="$(mise which syft)"
           grype_binary="$(mise which grype)"
-          echo "$(dirname "$syft_binary")" >> "$GITHUB_PATH"
-          echo "$(dirname "$grype_binary")" >> "$GITHUB_PATH"
+          dirname "$syft_binary" >> "$GITHUB_PATH"
+          dirname "$grype_binary" >> "$GITHUB_PATH"
           "$syft_binary" version
           "$grype_binary" version
       - name: Build the image scan

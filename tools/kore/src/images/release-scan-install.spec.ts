@@ -27,6 +27,11 @@ test("installs Syft and Grype as the pinned mise tools, with no download in the 
   ).toBe(false);
 });
 
+test("adds each scanner directory to the PATH without echoing a command substitution", () => {
+  expect(install?.run).not.toContain('echo "$(dirname');
+  expect(install?.run).toContain('dirname "$syft_binary" >> "$GITHUB_PATH"');
+});
+
 test("lets a failed Syft or Grype install stop no release", () => {
   expect(install).toBeDefined();
   expect(install?.["continue-on-error"]).toBe(true);
