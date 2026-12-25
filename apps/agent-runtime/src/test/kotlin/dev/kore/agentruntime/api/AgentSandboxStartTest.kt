@@ -16,6 +16,7 @@ import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -70,6 +71,7 @@ fun withApi(
     notices: ServiceHistory = ServiceHistory(),
     callers: CallerResolver = CallerResolver { caller },
     suspendEnabled: Boolean = false,
+    results: ResultsPort? = null,
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -79,6 +81,7 @@ fun withApi(
     val configured = settings(suspendEnabled)
     val service = SandboxService(
         cluster, configured, clock, ids, archive, admission = admission, identity = identity, history = notices,
+        results = results ?: ResultsPort { false },
     )
     WebApplicationContextRunner()
         .withConfiguration(
