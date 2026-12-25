@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { describe, test } from "vitest";
 import {
   assertEveryServiceReferenceStaysInItsNamespace,
@@ -21,11 +20,6 @@ import {
 } from "./secret-reference-kind-support.js";
 
 const providerKindModule = "../../../src/security/secret-reference-kind.js";
-const providerKindSource = "../../../src/security/secret-reference-kind.ts";
-const providerKindPresent = existsSync(
-  new URL(providerKindSource, import.meta.url),
-);
-const providerKindTest = providerKindPresent ? test : test.skip;
 
 function exportsSecretReferenceKind(
   candidate: unknown,
@@ -148,8 +142,8 @@ describe(absentRequester, () => {
     }
   });
 
-  providerKindTest(
-    "the provider's secret reference kind keeps all four rules, loaded from its named module, which is skipped while that module is absent, until [Make the secret reference a namespaced kind with names only](https://github.com/corekraft/kore/issues/5228) lands behind its flag",
+  test(
+    "the provider's secret reference kind keeps all four rules, loaded from its named module",
     async () => {
       const loaded: unknown = await import(providerKindModule);
       assert.ok(
