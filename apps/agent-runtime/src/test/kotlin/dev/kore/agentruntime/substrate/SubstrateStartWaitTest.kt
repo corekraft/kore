@@ -11,6 +11,7 @@ import java.io.InputStream
 import java.net.ConnectException
 import java.net.Socket
 import java.nio.file.Path
+import java.time.Duration
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -123,6 +124,27 @@ class SubstrateStartWaitTest {
         assertTrue("Send the start again." in message && failed.retry && !failed.mayHaveRun, message)
         assertTrue(sandbox.received.size > 1 && sandbox.received.all { it == "GET /" }, sandbox.received.toString())
         assertTrue(ate.actors.isEmpty())
+    }
+
+    @Test
+    fun `an interrupted start stops waiting, answers the refusal and keeps the interrupt`() {
+        val sandbox = LateSandbox(refusals = Int.MAX_VALUE)
+        var failure: Throwable? = null
+        var interrupted = false
+        val starting = Thread.ofPlatform().daemon().start {
+            failure = runCatching { startAndRun(cluster(sandbox::open)) }.exceptionOrNull()
+            interrupted = Thread.currentThread().isInterrupted
+        }
+        val end = System.nanoTime() + Duration.ofSeconds(10).toNanos()
+        while (starting.stackTrace.none { it.methodName == "sleep" } && System.nanoTime() < end) Thread.onSpinWait()
+
+        starting.interrupt()
+
+        assertTrue(starting.join(Duration.ofSeconds(5)), "the start still waits")
+        val message = failure?.message.orEmpty()
+        assertTrue("atenet-router answered 503 for the actor of this start" in message, message)
+        assertEquals(listOf("GET /"), sandbox.received)
+        assertTrue(interrupted)
     }
 
     @Test

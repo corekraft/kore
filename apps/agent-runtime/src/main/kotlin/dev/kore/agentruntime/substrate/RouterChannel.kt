@@ -88,6 +88,7 @@ class RouterChannel(
                 Thread.sleep(START_PAUSE)
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
+                throw refusal
             }
         }
     }
