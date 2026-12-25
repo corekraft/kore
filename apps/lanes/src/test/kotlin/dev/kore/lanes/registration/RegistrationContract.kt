@@ -33,7 +33,8 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
             mapper.readTree(response.body())
         } catch (failure: JacksonException) {
             throw AssertionError(
-                "The answer of ${response.request().method()} ${response.uri()} is not JSON.",
+                "The answer of ${response.request().method()} ${response.uri()} is not JSON. " +
+                    "Check that the base URL reaches a running registration API, not a page.",
                 failure,
             )
         }
@@ -41,7 +42,7 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
     private fun assertSuccess(response: HttpResponse<String>) {
         val request = "${response.request().method()} ${response.uri()}"
         assertThat(response.statusCode())
-            .describedAs("the status of $request")
+            .describedAs("the status of $request. Read the log of that registration API.")
             .isBetween(200, 299)
     }
 
@@ -84,7 +85,7 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
             client.send(request, HttpResponse.BodyHandlers.ofString())
         } catch (failure: IOException) {
             throw AssertionError(
-                "Cannot reach $method $url: ${failure.message}.",
+                "Cannot reach $method $url: ${failure.message}. Check that the base URL reaches a running registration API.",
                 failure,
             )
         }

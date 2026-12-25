@@ -34,6 +34,7 @@ class RegistrationContractFakeTest {
                 assertThatThrownBy { RegistrationContract(api.baseUrl, foreign).verify(RegistrationFixture.text()) }
                     .hasMessageContaining("401")
                     .hasMessageContaining("POST ${api.baseUrl}/api/registration/subjects")
+                    .hasMessageContaining("Read the log of that registration API.")
                     .hasMessageNotContaining("UNDERCURRENT_REGISTRATION")
             }
         }
@@ -46,6 +47,7 @@ class RegistrationContractFakeTest {
             assertThatThrownBy { RegistrationContract(closed, keys).verify(RegistrationFixture.text()) }
                 .hasMessageContaining("Cannot reach POST $closed/api/registration/subjects")
                 .hasMessageNotContaining("Check the base address")
+                .hasMessageContaining("Check that the base URL reaches a running registration API.")
                 .hasCauseInstanceOf(java.io.IOException::class.java)
         }
     }
@@ -56,7 +58,7 @@ class RegistrationContractFakeTest {
             assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
                 .hasMessageContaining("is not JSON")
                 .hasMessageContaining("GET ${api.baseUrl}/api/registration/subjects/lane/pilot-product")
-                .hasMessageNotContaining("Check the base address")
+                .hasMessageContaining("Check that the base URL reaches a running registration API, not a page.")
         }
     }
 
@@ -66,6 +68,7 @@ class RegistrationContractFakeTest {
             assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
                 .hasMessageContaining("422")
                 .hasMessageContaining("POST ${api.baseUrl}/api/registration/subjects")
+                .hasMessageContaining("Read the log of that registration API.")
                 .hasMessageNotContaining("Undercurrent log")
         }
     }
@@ -76,6 +79,7 @@ class RegistrationContractFakeTest {
             assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
                 .hasMessageContaining("500")
                 .hasMessageContaining("POST ${api.baseUrl}/api/registration/subjects")
+                .hasMessageContaining("Read the log of that registration API.")
                 .hasMessageNotContaining("Undercurrent log")
         }
     }

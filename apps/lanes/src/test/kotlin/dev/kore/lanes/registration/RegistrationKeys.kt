@@ -85,6 +85,7 @@ class RegistrationKeys(host: String = "127.0.0.1", port: Int = 0) : AutoCloseabl
         }
 
         private fun listenFailure(host: String, port: Int, failure: Exception): String =
-            "The registration key set cannot listen on $host port $port. The cause: ${failure.message}."
+            "The registration key set cannot listen on $host port $port. The cause: ${failure.message}. " +
+                "Pass a free port and a local host, or omit them for loopback and a free port."
     }
 }

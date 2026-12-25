@@ -51,7 +51,7 @@ class RegistrationKeysTest {
                 .hasCauseInstanceOf(BindException::class.java)
                 .hasMessageContaining("127.0.0.1 port $port")
                 .hasMessageContaining("The cause:")
-                .hasMessageNotContaining("Set ")
+                .hasMessageContaining("Pass a free port and a local host, or omit them for loopback and a free port.")
         }
     }
 
