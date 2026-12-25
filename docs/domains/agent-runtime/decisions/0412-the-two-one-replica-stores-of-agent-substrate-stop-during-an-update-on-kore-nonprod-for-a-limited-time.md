@@ -66,11 +66,13 @@ nothing on a cluster.
 ### How it comes back
 
 Kubernetes keeps the claim of each StatefulSet when it replaces the pod.
-The data stays. The new pod is ready when its readiness probe passes. For the
-database, the readiness probe checks that port 5432 accepts a connection. Its
-liveness probe is `pg_isready`. For the golden store, the bucket must exist and
-port 8333 must answer. Until then, the API and the store stay down. This record
-adds no check that waits for the readiness.
+The data stays.
+
+The new pod is ready when its readiness probe passes.
+For the database, the readiness probe checks that port 5432 accepts a connection.
+Its liveness probe is `pg_isready`. For the golden store, the bucket must exist
+and port 8333 must answer. Until then, the API and the store stay down.
+This record adds no check that waits for the readiness.
 
 ### The way out
 
