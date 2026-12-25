@@ -140,18 +140,20 @@ test("says to run again, when a read of a recorded object stops in verify mode",
     throw new Error("terminated");
   };
   await expect(run("verify", world)).rejects.toThrow(
-    new RegExp(`^Cannot read ${first}/.+: terminated\\. Run the Job again\\.$`),
+    new RegExp(
+      `^Cannot read ${first}/.+: terminated\\. Run the Job again\\. If the cause repeats, start no agent sandbox and ask agent-runtime\\.$`,
+    ),
   );
 });
 
-test("says to run again before it says to build again, when a read of the store stops", async () => {
+test("says to run again before it says to ask, when a read of the store stops", async () => {
   const world = cluster(golden(first));
   world.store.read = async function* () {
     yield Buffer.from("half");
     throw new Error("the connection was closed");
   };
   await expect(run("record", world)).rejects.toThrow(
-    /: the connection was closed\. Recorded nothing\. Run the Job again\. If the cause repeats, build the golden snapshot again\.$/,
+    /: the connection was closed\. Recorded nothing\. Run the Job again\. If the cause repeats, start no agent sandbox and ask agent-runtime\. A new golden build does not remove a bad tag\. Only the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files" remove it: they delete the database and the whole store, and they need the decision that they name\.$/,
   );
 });
 
@@ -192,4 +194,57 @@ test("never changes an entry, and fails when the store differs from it", async (
   expect(outcome.lines).toContain(`${first}/checkpoint.img.zstd different`);
   expect(world.state.record).toEqual(before);
   expect(world.state.writes).toBe(1);
+});
+
+test.each(["record", "verify"])(
+  "says in %s mode to start no agent sandbox and what to do, when the store differs",
+  async (mode) => {
+    const world = await recorded(golden(first));
+    world.objects.set(`${tags}${first}/manifest.json`, Buffer.from("{}"));
+    const outcome = await run(mode, world);
+    expect(outcome.lines.at(-2)).toBe(
+      'Start no agent sandbox. Ask agent-runtime why the store differs from the ConfigMap golden-snapshot-digests. If the store was rebuilt, do the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files": they remove the old entries and record the new snapshots.',
+    );
+  },
+);
+
+test.each([
+  [
+    "record",
+    "If a golden build runs, run the Job again later. If none runs, ask agent-runtime.",
+  ],
+  [
+    "verify",
+    'Start no agent sandbox. Ask agent-runtime why. If the store was lost, do the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files".',
+  ],
+])(
+  "refuses to %s a store that holds no golden snapshot, and says what to do",
+  async (mode, next) => {
+    await expect(run(mode, cluster())).rejects.toThrow(
+      `The store holds no golden snapshot under s3://${bucket}/${tags}. ${next}`,
+    );
+  },
+);
+
+const rebuild =
+  'Only the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files" remove it: they delete the database and the whole store, and they need the decision that they name.';
+
+test.each([
+  [
+    "with no manifest",
+    (objects: Map<string, Buffer>) =>
+      objects.delete(`${tags}${first}/manifest.json`),
+    `has no manifest.json, so its upload is not complete. Recorded nothing. If an upload still runs, run the Job again later. If the tag stays incomplete, start no agent sandbox. A new golden build does not remove this tag. `,
+  ],
+  [
+    "with an object of another kind",
+    (objects: Map<string, Buffer>) =>
+      objects.set(`${tags}${first}/notes.txt`, Buffer.from("notes")),
+    "holds notes.txt, which is neither manifest.json nor a .zstd object. Recorded nothing. Start no agent sandbox, and find out what wrote it. A new golden build does not remove this tag. ",
+  ],
+])("does not record a snapshot %s", async (_, change, cause) => {
+  const world = cluster(golden(first));
+  change(world.objects);
+  await expect(run("record", world)).rejects.toThrow(`${cause}${rebuild}`);
+  expect(world.state.writes).toBe(0);
 });
