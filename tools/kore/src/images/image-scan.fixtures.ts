@@ -24,11 +24,17 @@ export const grypeWithFinding = JSON.stringify({
   ],
 });
 export const grypeClean = JSON.stringify({ matches: [] });
+export const dbJson = JSON.stringify({
+  schemaVersion: "v6.1.3",
+  built: "2027-01-09T12:00:00Z",
+  from: "https://example.invalid/vulnerability-db.tar.zst",
+});
 export const runArgs = ["--target", `reference=${reference}`, "--out", "out"];
 
 export function fakeDeps(replies: {
   syft?: CommandResult;
   grype?: CommandResult;
+  db?: CommandResult;
   files?: Record<string, string>;
 }): ScanDeps & {
   calls: { command: string; args: string[] }[];
@@ -48,6 +54,9 @@ export function fakeDeps(replies: {
       calls.push({ command, args });
       if (command === "syft") {
         return replies.syft ?? ok();
+      }
+      if (args[0] === "db") {
+        return replies.db ?? ok(dbJson);
       }
       return replies.grype ?? ok(grypeWithFinding);
     },
