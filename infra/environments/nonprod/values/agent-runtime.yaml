@@ -1,6 +1,6 @@
 egressAllow: []
 service:
-  image: ghcr.io/corekraft/agent-runtime/service@sha256:c75bf0a10c6323cdad64bb69d8aeb4d6bff0e38dfbf92a7e10400adc1ef37db3
+  image: ghcr.io/corekraft/kore/mirror/agent-runtime-service@sha256:c75bf0a10c6323cdad64bb69d8aeb4d6bff0e38dfbf92a7e10400adc1ef37db3
 startupProbe:
   periodSeconds: 5
   failureThreshold: 36
