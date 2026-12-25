@@ -49,10 +49,10 @@ fun parseCreateRequest(body: String?): CreateRequestDraft {
         )
     }
     val sourceLink = node.textOf("sourceLink")
-    if (sourceLink == null || !isPlainLink(sourceLink)) {
+    if (sourceLink == null || !isHttpsLinkWithoutCredentials(sourceLink)) {
         badRequest(
-            "The source link is not a URI with a scheme and no credentials.",
-            "Send the request again with a full source link such as `https://...`, without user name or password.",
+            "The source link is not an https link with no credentials.",
+            "Send the request again with a full source link that starts with `https://`, without user name or password.",
         )
     }
     refusal(sourceLink.replace(commitHash, ""))?.let {
@@ -83,10 +83,10 @@ private fun JsonNode.textOf(field: String): String? = get(field)?.takeIf { it.is
 
 private val commitHash = Regex("/(commit|blob|tree)/[0-9a-fA-F]{40}(?![0-9a-fA-F])")
 
-private fun isPlainLink(sourceLink: String): Boolean =
+private fun isHttpsLinkWithoutCredentials(sourceLink: String): Boolean =
     try {
         val uri = URI(sourceLink)
-        uri.scheme != null && uri.rawAuthority?.contains('@') != true
+        uri.scheme == "https" && uri.rawAuthority?.contains('@') != true
     } catch (failure: URISyntaxException) {
         false
     }

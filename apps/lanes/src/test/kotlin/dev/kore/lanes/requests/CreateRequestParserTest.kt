@@ -49,6 +49,15 @@ class CreateRequestParserTest {
     }
 
     @Test
+    fun `refuses a source link with any scheme but https, such as http, ftp or file`() {
+        for (sourceLink in listOf("http://example.test/i/1", "ftp://example.test/i/1", "file:///srv/i.md")) {
+            val refusal = assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = sourceLink)) }
+
+            assertThat(refusal.error.message).describedAs("the refusal of $sourceLink").contains("https")
+        }
+    }
+
+    @Test
     fun `refuses a source link with a user name or password, a token, or a home path, and accepts a commit link`() {
         val token = listOf("ghp", "a".repeat(24)).joinToString("_")
 
@@ -56,7 +65,7 @@ class CreateRequestParserTest {
             .contains("no credentials")
         assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "https://example.test/$token")) }.error.message)
             .contains("token-shape")
-        assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "file:///home/agent/i.md")) }.error.message)
+        assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "https://example.test/home/agent/i.md")) }.error.message)
             .contains("private-path")
         assertThat(assertThrows<RequestRefused> { parseCreateRequest(body(sourceLink = "https://" + userInfo + "@my_host.test/i")) }.error.message)
             .contains("no credentials")
