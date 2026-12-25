@@ -210,7 +210,9 @@ Then turn the sandbox API on again, only if that ticket says that it was on.
 
 To rebuild after the loss of the database, do the rebuild steps of the record
 "Kore installs Agent Substrate from unchanged copies of its upstream files". Rebuild the store and
-the database together.
+the database together. Those steps remove the key digests.json of the ConfigMap
+golden-snapshot-digests after they delete the store, record the new snapshots while the writes are
+open, and verify them after the writes close.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by

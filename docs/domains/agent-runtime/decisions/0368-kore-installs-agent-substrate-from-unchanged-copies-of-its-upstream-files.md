@@ -240,6 +240,9 @@ permits: an agent can make the limit stricter.
        `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store --ignore-not-found`
        and then
        `kubectl --context <context> --namespace ate-system delete persistentvolumeclaim data-postgres-0 data-ate-golden-store-0 --ignore-not-found`.
+
+       The record of the golden digests still names the snapshots of the old store. Remove its key:
+       `kubectl --context <context> --namespace agent-runtime-substrate-setup patch configmap golden-snapshot-digests --type merge --patch '{"data":{"digests.json":null}}'`.
     4. Run `kore platform up --environment <environment>`. It makes an empty
        database and an empty store. The start of the database makes the roles and
        the schema. It also opens the store writes and the setup account, until
@@ -270,7 +273,9 @@ permits: an agent can make the limit stricter.
        other pool, skip this command. Wait until each pod of
        `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
        is ready. If it fails, do step 9, the close, and stop.
-    8. Check that an agent sandbox starts.
+    8. Record the golden digest while the writes are open: do step 3 of the image change. Go on
+       only when it ends with `result equal`. If it does not, do step 9, the close, and stop. Then
+       check that an agent sandbox starts.
 
        An earlier run can leave its test actor. Then first run the suspend and the
        delete below with the `<name>` of that run. Run the delete also when the
@@ -299,8 +304,9 @@ permits: an agent can make the limit stricter.
        request, because step 9, the close, already ran the platform up.
 
        Then do the refusal check, with each of its commands. Where it says to
-       close the writes again, do step 9 again. Only after both steps, turn
-       `agent-runtime.sandbox-api` on again.
+       close the writes again, do step 9 again. Then verify the golden digest, as step 6 of the
+       image change says. With `result different`, or when its Job fails, no agent sandbox starts.
+       Only after all of these checks, turn `agent-runtime.sandbox-api` on again.
 
     A run that stopped can go on. If step 9, the close, ran, do the values change
     and the platform up again. Do not delete the database again after the

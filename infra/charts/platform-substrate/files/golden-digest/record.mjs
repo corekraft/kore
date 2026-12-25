@@ -79,6 +79,9 @@ function compare(uri, entry, objects) {
   });
 }
 
+const stopSandboxes =
+  'Start no agent sandbox. Ask agent-runtime why the store differs from the ConfigMap golden-snapshot-digests. If the store was rebuilt, do the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files": they remove the old entries and record the new snapshots.';
+
 function outcome(verdicts) {
   const passed = verdicts.every(({ equal }) => equal);
   const word = (equal) => (equal ? "equal" : "different");
@@ -86,6 +89,7 @@ function outcome(verdicts) {
     passed,
     lines: [
       ...verdicts.map(({ line, equal }) => `${line} ${word(equal)}`),
+      ...(passed ? [] : [stopSandboxes]),
       `result ${word(passed)}`,
     ],
   };

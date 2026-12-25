@@ -252,6 +252,18 @@ test("fails verify when there is no entry", async () => {
 });
 
 test.each(["record", "verify"])(
+  "says in %s mode to start no agent sandbox and what to do, when the store differs",
+  async (mode) => {
+    const world = await recorded(golden(first));
+    world.objects.set(`${tags}${first}/manifest.json`, Buffer.from("{}"));
+    const outcome = await run(mode, world);
+    expect(outcome.lines.at(-2)).toBe(
+      'Start no agent sandbox. Ask agent-runtime why the store differs from the ConfigMap golden-snapshot-digests. If the store was rebuilt, do the rebuild steps of the record "Kore installs Agent Substrate from unchanged copies of its upstream files": they remove the old entries and record the new snapshots.',
+    );
+  },
+);
+
+test.each(["record", "verify"])(
   "refuses to %s a store that holds no golden snapshot",
   async (mode) => {
     await expect(run(mode, cluster())).rejects.toThrow(
