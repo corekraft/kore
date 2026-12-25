@@ -23,6 +23,9 @@ flagServiceClients:
 agentClients:
   enabled: false
   clients: []
+agentRuntimeOperatorClient:
+  disabled: false
+  clientId: ""
 cliClient:
   enabled: false
   clientId: kore-cli

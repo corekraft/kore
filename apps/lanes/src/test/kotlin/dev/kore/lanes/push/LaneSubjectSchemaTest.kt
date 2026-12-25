@@ -35,6 +35,26 @@ class LaneSubjectSchemaTest {
     }
 
     @Test
+    fun `accepts a link of 80 characters, the longest link the schema allows`() {
+        val link = "https://github.com/corekraft/kore/issues/" + "1".repeat(39)
+        assertThat(link).hasSize(80)
+
+        val problems = LaneSubjectSchemaCheck.problems(body.replace("https://github.com/corekraft/kore/issues/8291", link))
+
+        assertThat(problems).isEmpty()
+    }
+
+    @Test
+    fun `refuses a link of 81 characters, one longer than the schema allows`() {
+        val link = "https://github.com/corekraft/kore/issues/" + "1".repeat(40)
+        assertThat(link).hasSize(81)
+
+        val problems = LaneSubjectSchemaCheck.problems(body.replace("https://github.com/corekraft/kore/issues/8291", link))
+
+        assertThat(problems).containsExactly("\$.requests[0].link is longer than the schema allows.")
+    }
+
+    @Test
     fun `refuses a sign outside the four the schema lists`() {
         val problems = LaneSubjectSchemaCheck.problems(body.replace("\"sign\":\"ok\"", "\"sign\":\"on time\""))
 

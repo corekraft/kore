@@ -37,7 +37,7 @@ jobs:
   images:
     needs: read-flag
     if: needs.read-flag.outputs.enabled == 'true'
-    uses: corekraft/kore/.github/workflows/app-images.yml@7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5
+    uses: corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787
     with:
       images-folder: apps/agent-runtime
       image-namespace: corekraft/agent-runtime

@@ -66,9 +66,10 @@ These can read it:
    [agent-runtime adopts Agent Substrate](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
    It says who can read the credential. Owner-main approves its exact head.
 2. Suspend stays off for a marked agent sandbox, which is an agent sandbox with
-   the mark for sign-in. The start of the sandbox sets the mark. The service
-   refuses the suspend call. The service makes no golden snapshot from such a
-   sandbox. A test shows each refusal.
+   the mark for sign-in. The start of the sandbox sets the mark. Suspend is off
+   because the service refuses the suspend call. Substrate itself does not
+   refuse a suspend. The service makes no golden snapshot from such a sandbox.
+   A test shows each refusal.
 3. The relay hardening reaches `main`
    ([`fix(agent-runtime): harden the terminal relay before the image is published or runs outside the trial`](https://github.com/corekraft/kore/issues/8424)).
    A recorded proof shows that no other actor and no other pod reaches the
@@ -183,9 +184,15 @@ mark keeps the end after 2 hours idle.
 
    If the archive is not confirmed, the sandbox stays signed out, takes no work,
    and the service tries the archive again. If the sign-out fails, the service
-   tells the owner at once to end the session. In both cases the service deletes
-   the sandbox at the 7 day limit, also with no archive. It then tells the owner
-   that the archive is missing.
+   makes a notice at once to end the session.
+   [The script of the notices](../../../../tools/agent-runtime-notices/README.md)
+   sends it to the owner within about 10 minutes. In both cases the service
+   deletes the sandbox at the 7 day limit, also with no archive. It then tells the
+   owner that the archive is missing.
+
+   The earlier rule was that the service tells the owner at once. No push channel
+   to the owner exists, so a script reads the list on a timer. Owner-main ruled
+   this route on 2026-12-23.
 
 While the service has no archive adapter, rule 5 does not apply.
 See [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md).

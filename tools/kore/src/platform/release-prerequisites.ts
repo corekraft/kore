@@ -5,7 +5,7 @@ import {
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { ensureLocalCaTrust } from "../security/index.js";
-import { enrollSharedGatewayRoute } from "./enrollment.js";
+import { enrollBeforeRelease, enrollSharedGatewayRoute } from "./enrollment.js";
 import { waitForKeycloakRealm } from "./keycloak-realm-wait.js";
 
 export async function prepareConfigurationRelease(
@@ -21,6 +21,7 @@ export async function prepareConfigurationRelease(
     await ensureLocalCaTrust(repository, runner, component.namespace);
   }
   await enrollSharedGatewayRoute(repository, runner, component);
+  await enrollBeforeRelease(repository, runner, component);
   if (component.name === "kore-platform-backstage") {
     await waitForKeycloakRealm(repository, runner);
   }
