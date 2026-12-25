@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   readDatabase,
+  outputLimitBytes,
   resultOfSpawn,
   scanTarget,
 } from "./image-scan-runner.js";
@@ -166,6 +167,19 @@ test("reports a missing tool, a spawn error with code ENOENT, as exit code 127",
     error: spawnError("ENOENT"),
   });
   expect(result.code).toBe(127);
+});
+
+test("names the output limit and its fix when a command writes more output than the limit", () => {
+  expect(() =>
+    resultOfSpawn("grype", {
+      status: null,
+      stdout: null,
+      stderr: null,
+      error: spawnError("ENOBUFS"),
+    }),
+  ).toThrow(
+    `grype wrote more output than the ${outputLimitBytes} byte limit. Raise outputLimitBytes in image-scan-runner.ts, then scan again.`,
+  );
 });
 
 test("throws a spawn error that is not a missing tool, with the command and the error", () => {

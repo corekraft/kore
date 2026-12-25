@@ -97,6 +97,8 @@ export function readDatabase(deps: ScanDeps): DatabaseCheck {
       };
 }
 
+export const outputLimitBytes = 512 * 1024 * 1024;
+
 export function resultOfSpawn(
   command: string,
   spawned: {
@@ -108,6 +110,11 @@ export function resultOfSpawn(
 ): CommandResult {
   if (spawned.error?.code === "ENOENT") {
     return { code: missingToolCode, stdout: "", stderr: "" };
+  }
+  if (spawned.error?.code === "ENOBUFS") {
+    throw new Error(
+      `${command} wrote more output than the ${outputLimitBytes} byte limit. Raise outputLimitBytes in image-scan-runner.ts, then scan again.`,
+    );
   }
   if (spawned.error) {
     throw new Error(
@@ -127,7 +134,7 @@ export const realDeps: ScanDeps = {
       command,
       spawnSync(command, args, {
         encoding: "utf8",
-        maxBuffer: 512 * 1024 * 1024,
+        maxBuffer: outputLimitBytes,
       }),
     );
   },
