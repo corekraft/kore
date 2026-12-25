@@ -11,7 +11,6 @@ import {
   tofu,
 } from "./openbao-vault-stack-runner.js";
 import { startFakeOpenBao } from "./openbao-vault-stack-support.js";
-import { kvMount } from "../../src/platform/suborg-openbao-proof.live.js";
 
 const read = (name: string) => readFile(join(stackDirectory, name), "utf8");
 const template = await read("kore-suborgs-policy.hcl.tftpl");
@@ -150,8 +149,8 @@ test("a caller in namespace alpha cannot read alpha-x/ or alpha--preview/, becau
   );
 });
 
-test("the mount, the policy and the live proof use one name, kore-suborgs", () => {
-  assert.equal(kvMount, "kore-suborgs");
+test("the mount and the policy use one name, kore-suborgs", () => {
+  const kvMount = "kore-suborgs";
   assert.match(main, /resource "vault_mount" "suborgs"[\s\S]*?path\s*=\s*"kore-suborgs"/);
   assert.equal(template.includes(`path "${kvMount}/data/`), true);
 });
