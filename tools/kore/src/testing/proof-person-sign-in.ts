@@ -12,10 +12,10 @@ export interface SignInPerson {
   password: string;
 }
 
-export function userCodesFrom(
+export async function* userCodesFrom(
   input: NodeJS.ReadableStream,
-): AsyncIterable<string> {
-  return createInterface({ input });
+): AsyncGenerator<string> {
+  yield* createInterface({ input });
 }
 
 interface Page {
