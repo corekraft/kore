@@ -74,6 +74,8 @@ First, Undercurrent dogfoods itself. It is the way to make sense of a big plan t
 - **Limit.** When Undercurrent is down, it cannot show that it is down. A daily check from a hosted runner probes the public address and writes one line. So the uptime proof of the cockpit stays readable outside the app.
 - **Prod uptime.** `platform-argocd-delivery` is on in the nonprod and prod overlays. The release `kore-canary-prober` is not yet an Argo CD owned release, so today `kore platform up` installs it. A ticket hands it to Argo CD. After a live run, the flag turns on in prod with no `platform up`. If the handover fails, a fallback ticket needs `platform up`, which the hold blocks.
 
+Refined 2026-12-24 ([feat(undercurrent): set backup on the Undercurrent database record and show the proof as unbacked](https://github.com/corekraft/kore/issues/5798)): the database claim of Undercurrent now declares `backup: true`. This replaces only the "backup: false" part of the bullet "Backup before sole proof" above. The reason of that bullet still holds: the database holds records that git cannot rebuild. Each proof still shows unbacked until a restore drill passes.
+
 ## Consequences
 
 - The first machine write path enters the app. It is narrow: one route, one credential, a fixed schema.
