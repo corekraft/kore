@@ -87,6 +87,34 @@ class WorkerIdentityOpenApiTest {
         }
     }
 
+    @Test
+    fun `each text field of the worker identity body names the text pattern and the 128 character bound`() {
+        val text = at("/components/schemas/WorkerIdentityText")
+        assertEquals(TEXT_PATTERN, text.text("pattern")) {
+            "The WorkerIdentityText schema must hold the text pattern $TEXT_PATTERN."
+        }
+        assertEquals(128, text.at("/maxLength").asInt()) {
+            "The WorkerIdentityText schema must hold a maxLength of 128."
+        }
+
+        for (field in listOf("sandboxId", "suborg", "product", "lane", "idea", "requestedBy", "role")) {
+            assertEquals(
+                "#/components/schemas/WorkerIdentityText",
+                at("/components/schemas/WorkerIdentityInput/properties/$field/\$ref").asString(),
+            ) {
+                "The $field field of WorkerIdentityInput must refer to WorkerIdentityText."
+            }
+        }
+
+        val answer = description(operation("/api/v1/worker-identities", "post"), "400")
+        assertTrue(answer.contains("128 characters")) {
+            "The 400 answer of issueWorkerIdentity must name the text field case. Set its description in openapi/grants.openapi.json."
+        }
+        assertTrue(answer.contains("not after now")) {
+            "The 400 answer of issueWorkerIdentity must name the past expiry case. Set its description in openapi/grants.openapi.json."
+        }
+    }
+
     private fun JsonNode.text(field: String): String = at("/$field").asString()
 
     private fun JsonNode.strings(): List<String> = (0 until size()).map { get(it).asString() }
@@ -115,5 +143,6 @@ class WorkerIdentityOpenApiTest {
     private companion object {
         const val WORKER_IDENTITY_PATH = "/api/v1/worker-identities/{workerIdentityId}"
         const val NAME_PATTERN = "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+        const val TEXT_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}\$"
     }
 }

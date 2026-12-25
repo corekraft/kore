@@ -92,6 +92,29 @@
         }
       }
     },
+    "/api/v1/agent-sandboxes/owner-notices": {
+      "get": {
+        "operationId": "getOwnerNotices",
+        "responses": {
+          "200": {
+            "description": "Each marked agent sandbox, each owner notice and each ended marked one of the suborg of the caller token, also for a caller that holds none. It gives no right in an agent sandbox. With the caller check off, the route gives no caller an answer. The answer holds ids, states, times and fixed texts.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OwnerNotices" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, for example while the caller check is off.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_NOT_ALLOWED: the token is of the person, who has no right on this call. Send it with the token of an agent client.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
     "/api/v1/agent-sandboxes/{id}": {
       "get": {
         "operationId": "getAgentSandbox",
@@ -479,6 +502,41 @@
             "type": "object",
             "required": ["telemetry", "transcript"],
             "properties": { "telemetry": { "type": "string" }, "transcript": { "type": "string" } }
+          }
+        }
+      },
+      "OwnerNotices": {
+        "type": "object",
+        "required": ["suborg", "sandboxes", "notices", "ended"],
+        "properties": {
+          "suborg": { "type": "string" },
+          "sandboxes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "signIn", "state"],
+              "properties": { "id": { "type": "string" }, "signIn": { "type": "boolean" }, "state": { "type": "string" } }
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "sandboxId", "message"],
+              "properties": { "id": { "type": "string" }, "sandboxId": { "type": "string" }, "message": { "type": "string" } }
+            }
+          },
+          "ended": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "signedOut", "endedAt"],
+              "properties": {
+                "id": { "type": "string" },
+                "signedOut": { "type": "boolean" },
+                "endedAt": { "type": "string", "format": "date-time" }
+              }
+            }
           }
         }
       },

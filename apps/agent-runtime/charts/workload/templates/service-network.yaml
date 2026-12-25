@@ -37,6 +37,30 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ate-system}}
           podSelector: {matchLabels: {app: atenet-router}}
       ports: [{protocol: TCP, port: 8443}, {protocol: TCP, port: 15008}]
+  {{- if index (.Values.features | default dict) "agent-substrate" }}
+  {{- $slice := lookup "discovery.k8s.io/v1" "EndpointSlice" "default" "kubernetes" }}
+  {{- if not $slice }}
+    - to:
+        - ipBlock: {cidr: the-kubernetes-api-address-was-not-read-install-with-kore-platform-up}
+      ports: [{protocol: TCP, port: 443}]
+  {{- else }}
+  {{- $addresses := list }}
+  {{- range $slice.endpoints }}
+  {{- $addresses = concat $addresses .addresses }}
+  {{- end }}
+  {{- if or (not $addresses) (not $slice.ports) }}
+  {{- fail "The EndpointSlice kubernetes in the namespace default gives no address or no port of the Kubernetes API, and the service needs both. Check the cluster, then run kore platform up again." }}
+  {{- end }}
+    - to:
+      {{- range $addresses }}
+        - ipBlock: {cidr: {{ printf "%s/%s" . (ternary "128" "32" (contains ":" .)) | quote }}}
+      {{- end }}
+      ports:
+      {{- range $slice.ports }}
+        - {protocol: {{ .protocol }}, port: {{ .port }}}
+      {{- end }}
+  {{- end }}
+  {{- end }}
   {{- range $index, $entry := .Values.egressAllow }}
   {{- $open := or (not $entry.to) (not $entry.ports) }}
   {{- range $peer := $entry.to }}
