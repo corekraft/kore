@@ -1,7 +1,13 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { readDatabase, realDeps, scanTarget } from "./image-scan-runner.js";
+import {
+  cannotStartCode,
+  commandResultOf,
+  readDatabase,
+  realDeps,
+  scanTarget,
+} from "./image-scan-runner.js";
 import {
   dbJson,
   exited,
@@ -53,6 +59,29 @@ test("names the cause image not readable when Syft exits non-zero", () => {
   });
   expect(scan.status).toBe("failed");
   expect(scan.cause).toBe("image not readable");
+});
+
+test("names the cause scan incomplete when Syft cannot start", () => {
+  const scan = scanTarget(fakeDeps({ syft: exited(126) }), {
+    name: "reference",
+    reference,
+    outDir: "out",
+  });
+  expect(scan.cause).toBe("scan incomplete");
+});
+
+test("maps a start error other than a missing tool to the code of a scanner that cannot start", () => {
+  const error = Object.assign(new Error("spawnSync syft EACCES"), {
+    code: "EACCES",
+  });
+  expect(commandResultOf({ error, status: null, stdout: "" }).code).toBe(
+    cannotStartCode,
+  );
+});
+
+test("maps a start error for a missing tool to the code of a missing tool", () => {
+  const error = new Error("spawnSync syft ENOENT");
+  expect(commandResultOf({ error, status: null, stdout: "" }).code).toBe(127);
 });
 
 test("names the cause tool missing when Syft is not installed", () => {

@@ -24,6 +24,23 @@ export interface ScanDeps {
 }
 
 const missingToolCode = 127;
+export const cannotStartCode = 126;
+
+export function commandResultOf(spawned: {
+  error?: Error;
+  status: number | null;
+  stdout: string | null;
+}): CommandResult {
+  if (spawned.error) {
+    return {
+      code: spawned.error.message.includes("ENOENT")
+        ? missingToolCode
+        : cannotStartCode,
+      stdout: "",
+    };
+  }
+  return { code: spawned.status ?? 1, stdout: spawned.stdout ?? "" };
+}
 export const imageScanIgnoreFile = "infra/catalog/image-scan-ignore.json";
 
 export function scanTarget(
@@ -41,14 +58,23 @@ export function scanTarget(
     `cyclonedx-json=${cyclonedx}`,
   ]);
   if (syft.code !== 0) {
-    return syft.code === missingToolCode
-      ? failure(name, "failed", "tool missing", "Syft is not on PATH.")
-      : failure(
-          name,
-          "failed",
-          "image not readable",
-          `Syft exited with code ${syft.code}.`,
-        );
+    if (syft.code === missingToolCode) {
+      return failure(name, "failed", "tool missing", "Syft is not on PATH.");
+    }
+    if (syft.code === cannotStartCode) {
+      return failure(
+        name,
+        "failed",
+        "scan incomplete",
+        "Syft could not start.",
+      );
+    }
+    return failure(
+      name,
+      "failed",
+      "image not readable",
+      `Syft exited with code ${syft.code}.`,
+    );
   }
   if (!sbomHasPackages(deps.readText(spdx))) {
     return failure(
@@ -81,8 +107,8 @@ export function scanTarget(
   return { target: name, status: "scanned", findings };
 }
 
-export function updateDatabase(deps: ScanDeps): void {
-  deps.run("grype", ["db", "update"]);
+export function updateDatabase(deps: ScanDeps): boolean {
+  return deps.run("grype", ["db", "update"]).code === 0;
 }
 
 export function readDatabase(deps: ScanDeps): DatabaseCheck {
@@ -111,14 +137,12 @@ export function readDatabase(deps: ScanDeps): DatabaseCheck {
 
 export const realDeps: ScanDeps = {
   run(command, args) {
-    const result = spawnSync(command, args, {
-      encoding: "utf8",
-      maxBuffer: 512 * 1024 * 1024,
-    });
-    if (result.error?.message.includes("ENOENT")) {
-      return { code: missingToolCode, stdout: "" };
-    }
-    return { code: result.status ?? 1, stdout: result.stdout ?? "" };
+    return commandResultOf(
+      spawnSync(command, args, {
+        encoding: "utf8",
+        maxBuffer: 512 * 1024 * 1024,
+      }),
+    );
   },
   readText: (path) =>
     existsSync(path) ? readFileSync(path, "utf8") : undefined,
