@@ -159,6 +159,16 @@ class RegistrationSettingsTest {
     }
 
     @Test
+    fun `refuses a value that is not a base address, naming the variable, the value and the fix`() {
+        for (value in listOf("http://[bad", "ftp://127.0.0.1:8080", "mailto:someone@example.com")) {
+            assertThatThrownBy { baseAddress(value) }
+                .hasMessageContaining(RegistrationTarget.VARIABLE)
+                .hasMessageContaining(value)
+                .hasMessageContaining("with http or https and a host, such as http://127.0.0.1:8080")
+        }
+    }
+
+    @Test
     fun `skips the contract when no base address variable is set, naming the variable`() {
         assertThatThrownBy { RegistrationTarget.requireBaseAddress(emptyMap()) }
             .isInstanceOf(TestAbortedException::class.java)

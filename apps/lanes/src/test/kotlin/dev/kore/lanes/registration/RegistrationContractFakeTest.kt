@@ -68,6 +68,17 @@ class RegistrationContractFakeTest {
     }
 
     @Test
+    fun `names the method, the address, the status and the base URL variable when the registration API answers 404`() {
+        withFake(FakeMode.STORES_WHAT_IT_GETS) { keys, api ->
+            assertThatThrownBy { RegistrationContract("${api.baseUrl}/nope", keys).verify(RegistrationFixture.text()) }
+                .hasMessageContaining("404")
+                .hasMessageContaining("POST ${api.baseUrl}/nope/api/registration/subjects")
+                .hasMessageContaining("Read the log of that registration API.")
+                .hasMessageContaining(RegistrationTarget.VARIABLE)
+        }
+    }
+
+    @Test
     fun `names the method, the address and the status when the registration API refuses the body`() {
         withFake(FakeMode.REFUSES_THE_BODY) { keys, api ->
             assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
