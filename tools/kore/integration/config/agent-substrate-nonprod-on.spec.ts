@@ -12,6 +12,7 @@ interface Manifest {
   kind: string;
   metadata: { name: string };
   data?: Record<string, string>;
+  spec?: { template?: { spec: { containers: { args?: string[] }[] } } };
 }
 
 async function substrateOfNonprod() {
@@ -65,4 +66,19 @@ test("kore-nonprod renders Agent Substrate with no image of agent-runtime", asyn
   expect(text.match(/\S*(agent-runtime\/|agent-runtime-s)\S*@sha256:\S*/g)).toBe(
     null,
   );
+});
+
+test("kore-nonprod gives ate-api-server an empty egress gateway identity", async () => {
+  const { manifests } = await substrateOfNonprod();
+  const args = manifests
+    .filter(
+      ({ kind, metadata }) =>
+        kind === "Deployment" && metadata.name === "ate-api-server",
+    )
+    .flatMap(({ spec }) => spec!.template!.spec.containers)
+    .flatMap((container) => container.args ?? []);
+
+  expect(
+    args.filter((arg) => arg.startsWith("--egress-gateway-spiffe-id")),
+  ).toEqual(["--egress-gateway-spiffe-id="]);
 });
