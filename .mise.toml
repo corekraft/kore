@@ -406,7 +406,7 @@ description = "Run the integration spec of the lanes-images and lanes-delivery f
 run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-flags.spec.ts"
 
 [tasks.test-integration-agent-runtime-images-flag]
-description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry, and its false value in every overlay, so the agent-runtime image publish stays dark. No cluster and no Docker"
+description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry, its true value in nonprod only and false in every other overlay, and its activation record. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-images-flag.spec.ts"
 
 [tasks.test-integration-flag-manifest-vps]
