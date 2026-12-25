@@ -21,6 +21,17 @@ export interface RawWord {
 
 const SEGMENT_BREAK = new Set([";", "&", "|", "\n"]);
 
+export const isLineJoin = (command: string, i: number): boolean =>
+  command[i] === "\\" && command[i + 1] === "\n";
+
+export const charBefore = (command: string, i: number): string =>
+  isLineJoin(command, i - 2)
+    ? charBefore(command, i - 2)
+    : (command[i - 1] ?? " ");
+
+export const charAfter = (command: string, i: number): string | undefined =>
+  isLineJoin(command, i + 1) ? charAfter(command, i + 2) : command[i + 1];
+
 class WordScanner {
   readonly words: RawWord[] = [];
   readonly segments: RawWord[][] = [];
@@ -74,6 +85,8 @@ class WordScanner {
       this.quote = "'";
       this.ansi = true;
       return i + 1;
+    } else if (isLineJoin(this.command, i)) {
+      return i + 1;
     } else if (char === "\\") {
       this.start().text += next ?? "";
       return i + 1;
@@ -94,7 +107,13 @@ class WordScanner {
   private inQuote(i: number, char: string): number {
     if (char === this.quote) {
       this.quote = null;
-    } else if (char === "\\" && (this.quote === '"' || this.ansi)) {
+    } else if (this.quote === '"' && isLineJoin(this.command, i)) {
+      return i + 1;
+    } else if (
+      char === "\\" &&
+      (this.quote === '"' || this.ansi) &&
+      !isLineJoin(this.command, i)
+    ) {
       this.start().text += this.command[i + 1] ?? "";
       return i + 1;
     } else {
@@ -135,10 +154,10 @@ export function execGlobQualifier(command: string): string | undefined {
       quote = char === quote ? null : quote;
     } else if (char === "'" || char === '"') {
       quote = char;
-    } else if (char === "(" && /[^\s$<>(;&|=]/.test(command[i - 1] ?? " ")) {
+    } else if (char === "(" && /[^\s$<>(;&|=]/.test(charBefore(command, i))) {
       const group = command.slice(i + 1).split(")")[0] as string;
       if (/(?:^|[^A-Za-z0-9])\+|e[^A-Za-z0-9]/.test(group)) {
-        return `${command.slice(Math.max(0, i - 1), i)}(${group})`;
+        return `${charBefore(command, i)}(${group})`;
       }
     }
   }
