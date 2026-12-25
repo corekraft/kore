@@ -7,6 +7,8 @@ import type { Runner } from "../runtime/index.js";
 import { runProofPerson } from "./proof-person.js";
 
 vi.mock("../config/index.js", () => ({
+  gatewayEntryPort: 443,
+  keycloakHostname: () => "keycloak.platform.kore.internal",
   loadRepository: async () => ({
     environment: { kubeContext: "k3d-kore-local" },
   }),
