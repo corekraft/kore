@@ -93,7 +93,7 @@ test("refuses no release in audit mode, even with a blocking finding", () => {
 
 test("an error from one scan fails only that target, and the other scans run", () => {
   const deps = fakeDeps({});
-  const run = deps.run;
+  const run = deps.run.bind(deps);
   deps.run = (command, args, options) => {
     if (args.includes("docker:ghcr.io/corekraft/kore/broken:v1.0.0")) {
       throw new ScanFailure("spawn exploded");
@@ -107,7 +107,7 @@ test("an error from one scan fails only that target, and the other scans run", (
 
 test("a database check that cannot start fails only the database, the other scans run, and its error output stays out", () => {
   const deps = fakeDeps({});
-  const run = deps.run;
+  const run = deps.run.bind(deps);
   deps.run = (command, args, options) => {
     if (args[0] === "db") {
       throw new ScanFailure(`${databaseMarker} could not start`);
@@ -139,7 +139,7 @@ test("a database check that cannot start fails only the database, the other scan
 
 test("an error that is not a scan failure stops the run and prints one fixed line, without its message", () => {
   const deps = fakeDeps({});
-  const run = deps.run;
+  const run = deps.run.bind(deps);
   deps.run = (command, args, options) => {
     if (args.includes("docker:ghcr.io/corekraft/kore/broken:v1.0.0")) {
       throw new Error("bug at /secret/path");
