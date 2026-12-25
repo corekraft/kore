@@ -133,7 +133,9 @@ test("the pod carries a checksum of the actor template beside that of the flags,
     "checksum/actor-template": "fedcba9876543210",
     "checksum/flags": expect.stringMatching(/^[0-9a-f]{64}$/),
   });
-  expect(await podAnnotations()).toBeUndefined();
+  expect(await podAnnotations()).toEqual({
+    "checksum/flags": expect.stringMatching(/^[0-9a-f]{64}$/),
+  });
 });
 
 test("the pod takes a short-lived token, its router identity, the CA and the files, and no optional source, so it does not start before each one exists", async () => {
