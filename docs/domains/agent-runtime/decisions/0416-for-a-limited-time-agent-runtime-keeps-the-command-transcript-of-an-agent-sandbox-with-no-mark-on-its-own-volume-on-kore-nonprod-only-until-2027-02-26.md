@@ -11,9 +11,9 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § Invariants](../CHARTER.md#in
 
 Refines:
 
-- [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
-
-For a limited time, on kore-nonprod only, this record changes two things in that decision. It changes what the decision says of the transcript. It also changes what it says of the OpenTelemetry data of an unmarked agent sandbox.
+- [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md). This record changes what it says of the transcript and of the OpenTelemetry data of an unmarked agent sandbox.
+- [While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md). This record does not except it. This record refines it. The file store is the adapter for an unmarked agent sandbox, and a marked one keeps the rule.
+- [agent-runtime keeps its records and the state of each ticket in its own PostgreSQL database](0411-agent-runtime-keeps-its-records-and-the-state-of-each-ticket-in-its-own-postgresql-database.md). This record excepts its sentence that transcripts go to SeaweedFS. Its sentence that the database never holds a transcript stays.
 
 ## Context
 
@@ -23,7 +23,7 @@ The charter names SeaweedFS as the destination of a transcript. The full route t
 
 ## Decision
 
-For a limited time, on kore-nonprod only:
+For a limited time, on kore-nonprod only, and for the proof run on a throwaway kore-local cluster with made-up data only:
 
 1. The service keeps the command transcript of each agent sandbox with no mark on its own retained volume. The transcript does not go to SeaweedFS.
 2. The volume is one disk with no copy.
@@ -35,6 +35,7 @@ For a limited time, on kore-nonprod only:
 8. The flag that turns this interim on is off at the merge of this record. It turns on first in kore-local, for the proof run in the stages below. Then it turns on in kore-nonprod, and only after those stages.
 9. The interim ends on 2027-02-26. The way out is [feat(agent-runtime): the archive of one agent sandbox, a transcript object and a telemetry confirmation](https://github.com/corekraft/kore/issues/7390). The full route stays open.
 10. The change that adds the volume names the claim and the release that owns it in this record. That release installs the claim before the service starts. The claim stays when the pod or the service release goes.
+11. A task for an agent sandbox without a mark carries no secret.
 
 ### Rules and what the interim does
 
@@ -48,12 +49,12 @@ For a marked agent sandbox the service still counts as having no adapter. Each e
 
 Its sentence "Transcripts go to SeaweedFS" does not apply on kore-nonprod. Its sentence "The database never holds a transcript" stays. The retained volume is not the database.
 
-The exceptions to the rules below each apply only on kore-nonprod and end on 2027-02-26:
+The exceptions to the rules below apply on kore-nonprod only, and to the proof run on a throwaway kore-local cluster with made-up data. They end on 2027-02-26:
 
 - [The charter line "An archive at the end. The transcript goes to SeaweedFS"](../CHARTER.md#what-it-offers): the transcript of an agent sandbox with no mark goes to the service's own retained volume instead.
 - [The charter line "Data protection keeps the transcripts in SeaweedFS."](../CHARTER.md#next-to-other-domains): data protection keeps no transcript of an agent sandbox with no mark.
 - [Each claim that keeps its data has a backup](../../../principles/safety/restore-drills-prove-each-backup.md) (the copy rule of the restore drill principle). The transcript volume has one disk and no copy.
-- [Restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md): no backup of the transcript volume exists, so no restore drill proves one. The gate of that rule does not run for the 14-day deletion of a transcript, because no backup of that volume exists.
+- [Restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md): no backup of the transcript volume exists, so no restore drill proves one. The 14-day deletion of a transcript runs without a gate, because no backup of that volume exists.
 - [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md): the only exception is the deletion of a transcript after 14 days, with no explicit purge. The volume stays when the pod or the release goes. A test shows it.
 - [The charter line "OpenTelemetry data goes to the telemetry stack before the agent sandbox ends"](../CHARTER.md#what-it-offers). The OpenTelemetry data of an agent sandbox with no mark does not go to the telemetry stack. The ticket that builds the sender is [agent-runtime: an agent sandbox sends its OpenTelemetry data to the telemetry stack](https://github.com/corekraft/kore/issues/9235).
 
