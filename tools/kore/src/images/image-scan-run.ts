@@ -23,9 +23,14 @@ import { ScanFailure } from "./image-scan-spawn.js";
 
 export interface ImageScanRun {
   publicLines: string[];
+  scanFailed: boolean;
   verdict: ImageScanVerdict;
 }
 
+export const minimumFreeGiB = 10;
+export const minimumFreeBytes = minimumFreeGiB * 1024 ** 3;
+
+const scanNotRunCode = 1;
 const ignoreFile = "infra/catalog/image-scan-ignore.json";
 const unexpectedLine =
   "The image scan stopped unexpectedly. Its message is not printed, because it can hold scanner output. Run it again with --report <file> on a private machine, then read that report file.";
@@ -35,8 +40,15 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   deps.mkdir(outDir);
   const { ignore, ignoreProblem } = readIgnore(deps.readText(ignoreFile));
   const now = deps.now();
-  const database = checkDatabase(deps, outDir);
-  const scans = targets.map((target) => scanOne(deps, { ...target, outDir }));
+  const lowSpace = deps.freeBytes(outDir) < minimumFreeBytes;
+  const database = lowSpace
+    ? { cause: "scan incomplete" as const, problem: lowSpaceProblem(outDir) }
+    : checkDatabase(deps, outDir);
+  const scans = targets.map((target) =>
+    lowSpace
+      ? incompleteScan(target.name, lowSpaceProblem(outDir))
+      : scanOne(deps, { ...target, outDir }),
+  );
   const verdict = judgeImageScan({
     now,
     database,
@@ -54,14 +66,33 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   if (reportFile) {
     deps.write(reportFile, renderImageScanVerdict(verdict, database));
   }
+  const failed = scans.some(
+    (scan) => failureCause(scan, databaseCause(database, now)) !== undefined,
+  );
   return {
+    scanFailed: failed && !lowSpace,
     publicLines: publicOutput(
       scans,
       database,
       now,
       ignoreProblem !== undefined,
+      lowSpace,
     ),
     verdict,
+  };
+}
+
+function lowSpaceProblem(outDir: string): string {
+  return `The out folder ${outDir} has less than ${minimumFreeGiB} GiB free, so no scan ran. Free space in it, then run again.`;
+}
+
+function incompleteScan(name: string, problem: string): TargetScan {
+  return {
+    target: name,
+    status: "incomplete",
+    findings: [],
+    cause: "scan incomplete",
+    problem,
   };
 }
 
@@ -123,6 +154,7 @@ function publicOutput(
   database: DatabaseCheck,
   now: string,
   ignoreUnread: boolean,
+  lowSpace: boolean,
 ): string[] {
   const databaseFault = databaseCause(database, now);
   const lines = [
@@ -131,6 +163,11 @@ function publicOutput(
       ? `Database: schemaVersion ${database.status.schemaVersion}, built ${database.status.built}, from ${database.status.from}.`
       : "Database: not read.",
   ];
+  if (lowSpace) {
+    lines.push(
+      `The out folder has less than ${minimumFreeGiB} GiB free, so no scan ran. Free space in the out folder, then run again.`,
+    );
+  }
   for (const scan of scans) {
     const cause = failureCause(scan, databaseFault);
     lines.push(
@@ -172,11 +209,11 @@ export function main(
   printError: (line: string) => void = console.error,
 ): number {
   try {
-    const { publicLines } = runImageScan(argv, deps);
+    const { publicLines, scanFailed } = runImageScan(argv, deps);
     for (const line of publicLines) {
       print(line);
     }
-    return 0;
+    return scanFailed ? scanNotRunCode : 0;
   } catch (error) {
     printError(error instanceof ArgumentError ? error.message : unexpectedLine);
     return 2;

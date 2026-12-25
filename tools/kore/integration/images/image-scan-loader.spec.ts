@@ -66,6 +66,7 @@ test("runs the scan source with no node_modules folder, mapping each .js import 
   );
   expect(result.stderr).not.toContain("ERR_MODULE_NOT_FOUND");
   expect(result.stdout).toContain("reference: scan failed: tool missing");
+  expect(result.status).toBe(1);
 });
 
 test("refuses to start the scan source without the loader, because each .js import has no file", () => {

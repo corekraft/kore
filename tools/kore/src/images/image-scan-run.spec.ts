@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { main, runImageScan } from "./image-scan-run.js";
+import {
+  main,
+  minimumFreeBytes,
+  minimumFreeGiB,
+  runImageScan,
+} from "./image-scan-run.js";
 import { ScanFailure } from "./image-scan-spawn.js";
 import {
   exited,
@@ -122,7 +127,7 @@ test("a database check that cannot start fails only the database, the other scan
     (line) => printed.push(line),
     (line) => errors.push(line),
   );
-  expect(exitCode).toBe(0);
+  expect(exitCode).toBe(1);
   expect(printed).toContain("reference: scan failed: scan incomplete");
   expect(JSON.parse(deps.written["out/reference.json"]!).database).toEqual({
     cause: "scan incomplete",
@@ -157,6 +162,36 @@ test("an error that is not a scan failure stops the run and prints one fixed lin
   expect(errors).toHaveLength(1);
   expect(errors[0]).not.toContain("bug at");
   expect(errors[0]).toContain("--report");
+});
+
+test("exits with a code other than zero when a scan does not run", () => {
+  expect(
+    main(
+      runArgs,
+      fakeDeps({ syft: exited(1) }),
+      () => {},
+      () => {},
+    ),
+  ).not.toBe(0);
+});
+
+test("runs no scanner when the out folder has less than the minimum free space, and exits 0", () => {
+  const deps = fakeDeps({ freeBytes: minimumFreeBytes - 1 });
+  const printed: string[] = [];
+  const exitCode = main(runArgs, deps, (line) => printed.push(line));
+  expect(deps.calls).toEqual([]);
+  expect(exitCode).toBe(0);
+  expect(printed).toEqual([
+    "Mode: audit. Nothing is refused.",
+    "Database: not read.",
+    `The out folder has less than ${minimumFreeGiB} GiB free, so no scan ran. Free space in the out folder, then run again.`,
+    "reference: scan failed: scan incomplete",
+  ]);
+  expect(JSON.parse(deps.written["out/reference.json"]!)).toEqual({
+    target: "reference",
+    database: { cause: "scan incomplete" },
+    scan: { cause: "scan incomplete" },
+  });
 });
 
 function runKeepingMarker(
