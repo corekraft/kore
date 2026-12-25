@@ -349,6 +349,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backup
 description = "Run the contract spec of the backup request hook of the golden-path workload chart: with backup-request-hook on, a Role and a RoleBinding that let the hook create and get a BackupRequest, and one hook Job that runs the image kore-backup with an active deadline above 5400 seconds, and no Job that runs the backup command directly (skipped until the Golden-path app kit change merges); with the flag off, the render is byte-identical to the golden fixture the repository holds for main. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/platform-releases/golden-path-backup-request-hook.spec.ts"
 
+[tasks.test-contract-backup-watcher-heartbeat]
+description = "Run the contract spec of the backup request watcher's heartbeat: the watcher program, started as a child process against a fake Kubernetes API, answers 200 on /readyz and /livez after a beat, 503 on /readyz after 120 seconds without one, 503 on /livez after 300 seconds, serves /readyz on KORE_WATCH_PROBE_PORT, answers 200 on /metrics with the line for leads and its newest success time when the freshness record is read, and answers 500 on /metrics with no numbers when that read fails. Starts a child process on 127.0.0.1 and contacts no cluster; the spec runs only with KORE_CONTRACT_RUN set to 1"
+run = "KORE_CONTRACT_RUN=1 npm --prefix tools/kore run test:integration -- integration/contracts/platform-releases/backup-watcher-heartbeat.spec.ts"
+
 [tasks.test-integration-flag-service]
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"

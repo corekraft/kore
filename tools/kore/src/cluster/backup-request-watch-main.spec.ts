@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import type { Beat } from "./backup-request-watch-beat.js";
 import {
+  answerProbe,
   probePort,
   probeStatus,
   requireBackupRequestHook,
@@ -119,4 +120,51 @@ test("refuses a KORE_WATCH_PROBE_PORT that is not a port number, and names the v
   expect(() => probePort({ KORE_WATCH_PROBE_PORT: "70000" })).toThrow(
     'KORE_WATCH_PROBE_PORT is "70000", which is not a port number from 1 to 65535: set it to a port number, or unset it to use port 8081',
   );
+});
+
+test("answers 200 on /metrics with the text that the metrics reader returns", async () => {
+  const text = 'kore_backup_expected{database="leads"} 1\n';
+
+  await expect(
+    answerProbe(beatAged(0), "/metrics", async () => text),
+  ).resolves.toEqual({ status: 200, body: text });
+});
+
+test("answers 500 on /metrics and names the cause when the metrics cannot be read", async () => {
+  const response = await answerProbe(beatAged(0), "/metrics", async () => {
+    throw new Error(
+      "reading the freshness record ConfigMap failed with HTTP 403",
+    );
+  });
+
+  expect(response.status).toBe(500);
+  expect(response.body).toContain("failed with HTTP 403");
+});
+
+test("reports a failed /metrics read to the log with the fix to make", async () => {
+  const reports: string[] = [];
+
+  await answerProbe(
+    beatAged(0),
+    "/metrics",
+    async () => {
+      throw new Error("the token file is missing");
+    },
+    (message) => reports.push(message),
+  );
+
+  expect(reports.join("\n")).toMatch(
+    /cannot serve \/metrics: the token file is missing\. Fix the cause above/,
+  );
+});
+
+test("answers the probes without reading the metrics", async () => {
+  const read = async (): Promise<string> => {
+    throw new Error("the metrics must not be read on a probe");
+  };
+
+  await expect(answerProbe(beatAged(0), "/livez", read)).resolves.toEqual({
+    status: 200,
+    body: "",
+  });
 });
