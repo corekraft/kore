@@ -183,10 +183,6 @@ const pullExempt: Record<string, string> = {
     "agent substrate renders the agent sandbox image for the agent-runtime service, and no environment sets the value that pulls it; the release's mirror job copies it, and the exemption ends when a value pulls the image, so an overlay rewrites it first",
 };
 
-const pullingFlags: Record<string, string[]> = {
-  "agent-runtime-service": ["agent-runtime-service"],
-};
-
 function namesImage(value: unknown, repository: string): boolean {
   if (typeof value === "string") {
     return (
@@ -213,7 +209,8 @@ function pulled(
   overlays: unknown[],
 ): boolean {
   if (
-    (pullingFlags[name] ?? []).some((flag) => featureEnabled(environment, flag))
+    name === "agent-runtime-service" &&
+    featureEnabled(environment, "agent-runtime-service")
   ) {
     return true;
   }
