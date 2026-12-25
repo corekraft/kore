@@ -36,6 +36,11 @@ class ImageTest(unittest.TestCase):
         self.assertEqual("1", settings.get("DISABLE_AUTOUPDATER"))
         self.assertEqual("1", settings.get("DISABLE_UPDATES"))
 
+    def test_copies_the_claude_input_module_that_the_relay_imports(self):
+        copied = re.findall(r"^COPY (.+) /usr/local/lib/kore/", self.text, re.MULTILINE)
+
+        self.assertIn("claude_input.py", copied[0].split())
+
     def steps(self):
         return [line for line in self.text.replace("\\\n", " ").splitlines() if line.startswith("RUN ")]
 
