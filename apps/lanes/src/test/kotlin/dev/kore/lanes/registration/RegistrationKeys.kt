@@ -9,7 +9,9 @@ import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import com.sun.net.httpserver.HttpServer
 import java.net.BindException
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.UnknownHostException
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPublicKey
@@ -17,12 +19,13 @@ import java.time.Instant
 import java.util.Date
 import java.util.UUID
 
-class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : AutoCloseable {
+class RegistrationKeys(host: String = "127.0.0.1", port: Int = 0) : AutoCloseable {
     private val pair: KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
     private val keyId: String = "lanes-" + UUID.randomUUID()
     private val keySetJson: String = JWKSet(RSAKey.Builder(pair.public as RSAPublicKey).keyID(keyId).build()).toString()
-    private val server = bind(port)
-    val issuer: String = "http://$advertisedHost:${server.address.port}"
+    private val server = bind(host, port)
+    val listensOn: InetAddress = server.address.address
+    val issuer: String = "http://$host:${server.address.port}"
     val keySetAddress: String = issuer + KEY_SET_PATH
 
     init {
@@ -67,16 +70,22 @@ class RegistrationKeys(advertisedHost: String = "127.0.0.1", port: Int = 0) : Au
         private const val KEY_SET_PATH = "/.well-known/jwks.json"
         private const val TOKEN_SECONDS = 300L
 
-        private fun bind(port: Int): HttpServer =
-            try {
-                HttpServer.create(InetSocketAddress("0.0.0.0", port), 0)
+        private fun bind(host: String, port: Int): HttpServer {
+            val address =
+                try {
+                    InetAddress.getByName(host)
+                } catch (failure: UnknownHostException) {
+                    throw IllegalStateException(listenFailure(host, port, failure), failure)
+                }
+            return try {
+                HttpServer.create(InetSocketAddress(address, port), 0)
             } catch (failure: BindException) {
-                throw IllegalStateException(
-                    "The registration key set cannot bind to port $port, which ${RegistrationTarget.KEY_SET_PORT_VARIABLE} selects. " +
-                        "The cause: ${failure.message}. " +
-                        "Set ${RegistrationTarget.KEY_SET_PORT_VARIABLE} to a free port, or unset it for a port that the system chooses.",
-                    failure,
-                )
+                throw IllegalStateException(listenFailure(host, port, failure), failure)
             }
+        }
+
+        private fun listenFailure(host: String, port: Int, failure: Exception): String =
+            "The registration key set cannot listen on $host port $port. The cause: ${failure.message}. " +
+                "Pass a free port and a local host, or omit them for loopback and a free port."
     }
 }

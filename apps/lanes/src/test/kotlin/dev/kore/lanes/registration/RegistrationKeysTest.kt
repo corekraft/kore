@@ -43,16 +43,15 @@ class RegistrationKeysTest {
     }
 
     @Test
-    fun `fails naming the key set port variable, the port and the cause when the port is in use`() {
+    fun `fails naming the host, the port and the cause when the port is in use`() {
         ServerSocket(0).use { busy ->
             val port = busy.localPort
             assertThatThrownBy { RegistrationKeys(port = port) }
                 .isInstanceOf(IllegalStateException::class.java)
                 .hasCauseInstanceOf(BindException::class.java)
-                .hasMessageContaining(RegistrationTarget.KEY_SET_PORT_VARIABLE)
-                .hasMessageContaining("$port")
-                .hasMessageContaining("free port")
-                .hasMessageContaining("unset")
+                .hasMessageContaining("127.0.0.1 port $port")
+                .hasMessageContaining("The cause:")
+                .hasMessageContaining("Pass a free port and a local host, or omit them for loopback and a free port.")
         }
     }
 
