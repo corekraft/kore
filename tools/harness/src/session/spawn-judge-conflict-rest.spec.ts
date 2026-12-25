@@ -119,7 +119,9 @@ describe("session spawn refuses with the cause when the comments cannot be read 
     );
     expect(postsOf(d)).toEqual([]);
   });
+});
 
+describe("session spawn prints the left-out send-back while the trust is on", () => {
   it("prints the left-out notice for a send-back from an outside account", async () => {
     const rows = [
       {
