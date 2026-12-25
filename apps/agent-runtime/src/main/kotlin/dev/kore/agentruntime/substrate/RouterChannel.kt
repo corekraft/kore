@@ -64,6 +64,7 @@ class RouterChannel(
     private val open: () -> Socket,
     private val host: String,
     private val settings: AgentRuntimeSettings.Substrate,
+    private val startWaits: () -> Boolean = { false },
 ) : ActorChannel {
     private val json = JsonMapper.builder().build()
     private var sessions = 0
@@ -78,6 +79,7 @@ class RouterChannel(
     override fun install(actor: String, command: String): CommandResult = send(actor, command, installing)
 
     override fun awaitListening(actor: String) {
+        if (!startWaits()) return
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(settings.startWaitSeconds)
         while (true) {
             val refusal = knock(actor, end) ?: return
@@ -103,7 +105,7 @@ class RouterChannel(
                 }
             }
         } catch (lost: SubstrateFailed) {
-            if (lost.cause !is ConnectException) throw lost
+            if (generateSequence<Throwable>(lost) { it.cause }.none { it is ConnectException }) throw lost
             lost
         }
     }

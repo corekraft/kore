@@ -6,6 +6,7 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.net.ConnectException
 import java.net.Socket
@@ -53,13 +54,16 @@ class SubstrateStartWaitTest {
     private val spec =
         SandboxSpec("7", "factory", "agent-runtime", "agent-runtime", "trial", SandboxSize("standard", 4, 4))
 
-    private fun cluster(open: () -> Socket, settings: AgentRuntimeSettings.Substrate = this.settings) =
-        SubstrateSandboxCluster(
-            ate,
-            settings,
-            SandboxRecordFiles(directory),
-            RouterChannel(open, "router.invalid", settings),
-        )
+    private fun cluster(
+        open: () -> Socket,
+        settings: AgentRuntimeSettings.Substrate = this.settings,
+        waits: Boolean = true,
+    ) = SubstrateSandboxCluster(
+        ate,
+        settings,
+        SandboxRecordFiles(directory),
+        RouterChannel(open, "router.invalid", settings) { waits },
+    )
 
     private fun startAndRun(cluster: SubstrateSandboxCluster): CommandResult {
         cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
@@ -76,10 +80,32 @@ class SubstrateStartWaitTest {
     }
 
     @Test
+    fun `with the flag off, a start sends the installer at once and keeps the old answer`() {
+        val sandbox = LateSandbox(refusals = 1)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            startAndRun(cluster(sandbox::open, waits = false))
+        }
+
+        assertTrue("atenet-router answered 503" in failed.message.orEmpty(), failed.message)
+        assertEquals(listOf("POST /commands"), sandbox.received)
+        assertTrue(ate.actors.isEmpty())
+    }
+
+    @Test
+    fun `a start of an agent sandbox marked for sign-in waits too`() {
+        val sandbox = LateSandbox(refusals = 1)
+
+        cluster(sandbox::open).create(spec.copy(signIn = true), "session-1", Instant.parse("2026-12-22T22:00:00Z"))
+
+        assertEquals(List(2) { "GET /" } + "POST /commands", sandbox.received)
+    }
+
+    @Test
     fun `a start waits while the router refuses the connection`() {
         val sandbox = LateSandbox(refusals = 0)
         var refused = false
-        val open = { if (refused) sandbox.open() else throw ConnectException("refused").also { refused = true } }
+        val open = { if (refused) sandbox.open() else throw IOException("No TLS connection", ConnectException("refused")).also { refused = true } }
 
         assertEquals(CommandResult("out", "", 0), startAndRun(cluster(open)))
     }
