@@ -1522,6 +1522,11 @@
       "home": "identity",
       "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
     },
+  "0387":
+    {
+      "home": "platform",
+      "why": "Binds the rollout defaults of every workload, operator, API and Helm release to Argo CD syncs and the live fail check, across golden-path, catalog-engine, host-node, data-services and policy.",
+    },
   "0388":
     {
       "home": "app-release",
