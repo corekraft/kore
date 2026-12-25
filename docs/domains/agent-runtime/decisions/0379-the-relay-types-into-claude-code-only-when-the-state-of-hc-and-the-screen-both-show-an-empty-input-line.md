@@ -98,6 +98,21 @@ work. A turn also ends when Claude Code waits for an answer of the owner. The
 relay builds the result of a ticket one time. Each later `GET` gives the same
 result.
 
+The relay takes a ticket only when the folder of the running Claude Code is
+exactly `~/work`. The relay refuses a folder above or below `~/work`. The relay makes
+`~/work` when it starts terminal `main`, and it refuses to start `main` when it
+cannot make the folder. The reason is that Claude Code takes the folder where it
+starts as its project.
+
+The relay takes a source with plain names only. A plain name has printable ASCII
+characters, and no part that is empty, `.`, `..` or `.git`. The relay takes only
+files and folders. It refuses a link or another kind of member. The reason is that
+no file may land outside the source folder or in a `.git` folder.
+
+The relay takes at most 200 files, 1 MiB in one file and 5 MiB in total. It
+answers 400 and names the limit that the source breaks. The limits of a result
+are the same. So one set of limits holds for what goes in and what comes out.
+
 ## Consequences
 
 - A new release can change its screen. The tests of the screen check read
