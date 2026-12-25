@@ -2,6 +2,7 @@ import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
+import type { Runner } from "../runtime/index.js";
 import { runProofPerson } from "./proof-person.js";
 import {
   donePage,
@@ -43,7 +44,7 @@ test("applies the made-up person's subject as a ConfigMap, then restarts the ser
   });
   expect(calls.map(({ args }) => args.slice(4, 6))).toEqual([
     ["get", "configmap"],
-    ["apply", "--filename=-"],
+    ["create", "--filename=-"],
     ["rollout", "restart"],
     ["rollout", "status"],
   ]);
@@ -214,6 +215,7 @@ test("runs again over the ConfigMap that an earlier run applied, and leaves no p
   const repository = await loadRepository("local");
   const { calls, runner } = recording({
     configMap: JSON.stringify({
+      metadata: { resourceVersion: "41" },
       data: {
         "person-subject": "subject-earlier",
         "owner-login": "proof-person",
@@ -226,10 +228,32 @@ test("runs again over the ConfigMap that an earlier run applied, and leaves no p
 
   expect(calls.map(({ args }) => args.slice(4, 6))).toEqual([
     ["get", "configmap"],
-    ["apply", "--filename=-"],
+    ["replace", "--filename=-"],
     ["rollout", "restart"],
     ["rollout", "status"],
   ]);
+  expect(JSON.parse(calls[1]!.input)).toMatchObject({
+    metadata: { resourceVersion: "41" },
+  });
   expect(fake.live.size).toBe(0);
   expect(await readdir(state)).toEqual([]);
+});
+
+test("stops when the ConfigMap appeared after the check, and restarts nothing", async () => {
+  const state = await emptyState();
+  const repository = await loadRepository("local");
+  const { calls, runner } = recording();
+  const racing: Runner = {
+    run: (command, args, options) =>
+      args.includes("create")
+        ? Promise.reject(
+            new Error('configmaps "agent-runtime-person" already exists'),
+          )
+        : runner.run(command, args, options),
+  };
+
+  await expect(
+    runProofPerson(repository, racing, fakeUsers(state).users, state),
+  ).rejects.toThrow("already exists");
+  expect(calls.some(({ args }) => args.includes("restart"))).toBe(false);
 });
