@@ -16,7 +16,7 @@ the database or the golden store of Agent Substrate during an update. It ends on
 2027-01-29 at the latest. It ends earlier when a recorded update on kore-nonprod
 shows that the API and the golden store still answer during the restart.
 Its record is
-[The two one-replica stores of Agent Substrate stop during an update on kore-nonprod, for a limited time](../../domains/agent-runtime/decisions/0412-the-two-one-replica-stores-of-agent-substrate-stop-during-an-update-on-kore-nonprod-for-a-limited-time.md).
+[The two one-replica stores of Agent Substrate stop during an update on kore-nonprod, for a limited time](../../domains/agent-runtime/decisions/0415-the-two-one-replica-stores-of-agent-substrate-stop-during-an-update-on-kore-nonprod-for-a-limited-time.md).
 
 Until [feat(agent-runtime): a check finds an agent sandbox that has no record](https://github.com/corekraft/kore/issues/8918)
 runs (latest 2027-01-31), the operator hand-compares kore-nonprod actors and

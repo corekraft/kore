@@ -5,7 +5,7 @@ date: 2026-12-25
 last-verified: 2026-12-25
 ---
 
-# ADR 0412: The two one-replica stores of Agent Substrate stop during an update on kore-nonprod, for a limited time
+# ADR 0415: The two one-replica stores of Agent Substrate stop during an update on kore-nonprod, for a limited time
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 
