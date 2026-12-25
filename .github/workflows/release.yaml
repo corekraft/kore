@@ -114,7 +114,7 @@ jobs:
   release:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -125,6 +125,8 @@ jobs:
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
       TAG: ${{ github.ref_name }}
+    outputs:
+      scan_record: ${{ steps.record.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -134,6 +136,18 @@ jobs:
           install: true
           install_args: cosign
           cache: false
+      - name: Install the pinned Node, Syft and Grype for the image scans
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mise install node syft grype
+          node_binary="$(mise which node)"
+          syft_binary="$(mise which syft)"
+          grype_binary="$(mise which grype)"
+          { dirname "$node_binary"; dirname "$syft_binary"; dirname "$grype_binary"; } >> "$GITHUB_PATH"
+          "$node_binary" --version
+          "$syft_binary" version
+          "$grype_binary" version
       - name: Install Gradle
         run: mise install gradle
       - name: Check the tag is a release version
@@ -147,6 +161,7 @@ jobs:
       - name: Build and push the reference image
         run: |
           docker build --tag "$IMAGE:$TAG" apps/reference
+          node --import ./tools/kore/src/images/image-scan-loader.mjs tools/kore/src/images/image-scan-run.ts --target reference="$IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
           docker push "$IMAGE:$TAG"
           DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE:$TAG")"
           echo "DIGEST=${DIGEST##*@}" >> "$GITHUB_ENV"
@@ -174,6 +189,7 @@ jobs:
           TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/static-frontend
         run: |
           docker build --tag "$TEMPLATE_IMAGE:$TAG" templates/static-frontend
+          node --import ./tools/kore/src/images/image-scan-loader.mjs tools/kore/src/images/image-scan-run.ts --target static-frontend="$TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
           docker push "$TEMPLATE_IMAGE:$TAG"
           TEMPLATE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$TEMPLATE_IMAGE:$TAG")"
           TEMPLATE_DIGEST="${TEMPLATE_DIGEST##*@}"
@@ -188,6 +204,18 @@ jobs:
           # Controller reads only this form; the bundle above is cosign 3's default.
           # Both flags are deprecated in cosign 3.1.x and accepted until it drops them.
           mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "${TEMPLATE_IMAGE}@${TEMPLATE_DIGEST}"
+      - name: Scan a local copy of the Kotlin BFF image
+        env:
+          BFF_TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/kotlin-bff
+        working-directory: templates/kotlin-bff
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          if mise exec -- gradle --no-daemon stageExtras jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG" && docker load --input build/jib-image.tar; then
+            node --import "$GITHUB_WORKSPACE/tools/kore/src/images/image-scan-loader.mjs" "$GITHUB_WORKSPACE/tools/kore/src/images/image-scan-run.ts" --target kotlin-bff="$BFF_TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
+          else
+            echo '::warning::The job did not build or load the local copy of the Kotlin BFF image, so no scan ran. Read the Gradle or Docker error above and fix it.' >&2
+          fi
       - name: Build, push, sign and verify the Kotlin BFF template image
         env:
           BFF_TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/kotlin-bff
@@ -245,6 +273,7 @@ jobs:
           BACKSTAGE_IMAGE: ghcr.io/corekraft/kore/backstage
         run: |
           docker build --tag "$BACKSTAGE_IMAGE:$TAG" images/backstage
+          node --import ./tools/kore/src/images/image-scan-loader.mjs tools/kore/src/images/image-scan-run.ts --target backstage="$BACKSTAGE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
           docker push "$BACKSTAGE_IMAGE:$TAG"
           BACKSTAGE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$BACKSTAGE_IMAGE:$TAG")"
           BACKSTAGE_DIGEST="${BACKSTAGE_DIGEST##*@}"
@@ -282,6 +311,7 @@ jobs:
           KORE_BACKUP_IMAGE: ghcr.io/corekraft/kore/kore-backup
         run: |
           docker build --file images/kore-backup/Dockerfile --tag "$KORE_BACKUP_IMAGE:$TAG" tools/kore
+          node --import ./tools/kore/src/images/image-scan-loader.mjs tools/kore/src/images/image-scan-run.ts --target kore-backup="$KORE_BACKUP_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
           docker push "$KORE_BACKUP_IMAGE:$TAG"
           KORE_BACKUP_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KORE_BACKUP_IMAGE:$TAG")"
           KORE_BACKUP_DIGEST="${KORE_BACKUP_DIGEST##*@}"
@@ -330,6 +360,10 @@ jobs:
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
         run: bash images/keycloak/check-provider.sh "$KEYCLOAK_IMAGE:$TAG"
+      - name: Scan the Keycloak image before its push
+        env:
+          KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
+        run: node --import ./tools/kore/src/images/image-scan-loader.mjs tools/kore/src/images/image-scan-run.ts --target keycloak="$KEYCLOAK_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
       - name: Push, sign and verify the Keycloak image
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
@@ -373,6 +407,7 @@ jobs:
           CANARY_PROBER_IMAGE: ghcr.io/corekraft/kore/canary-prober
         run: |
           docker build --file images/canary-prober/Dockerfile --tag "$CANARY_PROBER_IMAGE:$TAG" tools/kore
+          node --import ./tools/kore/src/images/image-scan-loader.mjs tools/kore/src/images/image-scan-run.ts --target canary-prober="$CANARY_PROBER_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
           docker push "$CANARY_PROBER_IMAGE:$TAG"
           CANARY_PROBER_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$CANARY_PROBER_IMAGE:$TAG")"
           CANARY_PROBER_DIGEST="${CANARY_PROBER_DIGEST##*@}"
@@ -410,6 +445,7 @@ jobs:
           KORE_UPTIME_PUBLISHER_IMAGE: ghcr.io/corekraft/kore/kore-uptime-publisher
         run: |
           docker build --file images/uptime-publisher/Dockerfile --tag "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG" tools/harness
+          node --import ./tools/kore/src/images/image-scan-loader.mjs tools/kore/src/images/image-scan-run.ts --target kore-uptime-publisher="$KORE_UPTIME_PUBLISHER_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
           docker push "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG"
           KORE_UPTIME_PUBLISHER_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG")"
           KORE_UPTIME_PUBLISHER_DIGEST="${KORE_UPTIME_PUBLISHER_DIGEST##*@}"
@@ -441,6 +477,30 @@ jobs:
         with:
           name: kore-uptime-publisher-image.lock.json
           path: kore-uptime-publisher-image.lock.json
+          if-no-files-found: error
+      - name: Collect the image scan database records
+        if: always()
+        run: |
+          set -euo pipefail
+          records="$RUNNER_TEMP/image-scan-records"
+          mkdir -p "$records"
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/image-scan/*.database.json)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo '[]' > "$records/image-scan-database.json"
+          else
+            jq -s '.' "${files[@]}" > "$records/image-scan-database.json"
+          fi
+      - id: record
+        name: Name the image scan database record
+        if: always()
+        run: echo "name=image-scan-database-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      - name: Upload the image scan database records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.record.outputs.name }}
+          path: ${{ runner.temp }}/image-scan-records/image-scan-database.json
           if-no-files-found: error
 
   mirror:
@@ -670,6 +730,33 @@ jobs:
             echo "release $TAG already carries this lock"
           else
             gh release upload "$TAG" template-images.lock.json
+          fi
+
+  attach-scan-database:
+    needs: release
+    if: always() && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ${{ needs.release.outputs.scan_record }}
+      - name: Attach the image scan database record to the release
+        env:
+          RECORD: ${{ needs.release.outputs.scan_record }}.json
+        run: |
+          set -euo pipefail
+          mv image-scan-database.json "$RECORD"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$RECORD"; then
+            echo "release $TAG already carries $RECORD"
+          else
+            gh release upload "$TAG" "$RECORD"
           fi
 
   attach-backstage-lock:

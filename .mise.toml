@@ -101,6 +101,10 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 description = "Run the config spec of the Grants image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image.spec.ts"
 
+[tasks.test-integration-image-scan]
+description = "Run the image scan's integration specs: the scan source runs with no node_modules folder through its loader, and the Kotlin BFF scan copy step warns without stopping its publish. No cluster, no registry and no Docker daemon"
+run = "npm --prefix tools/kore run test:integration -- integration/images/image-scan-loader.spec.ts integration/images/release-scan-copy.spec.ts integration/images/release-scan-commands.spec.ts"
+
 [tasks.test-integration-grants-layout]
 description = "Run the Grants image layout spec, the Grants charts spec and the Grants resources chart spec: the Dockerfile unpacks the jar so the class path of the migration Job matches, and the charts render. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/grants-image-layout.spec.ts integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
