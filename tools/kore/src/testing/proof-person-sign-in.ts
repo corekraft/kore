@@ -21,7 +21,10 @@ export function userCodesFrom(
 interface Page {
   body: string;
   address: string;
+  status: number;
 }
+
+const deviceLoginSuccess = "Device Login Successful";
 
 const line = (key: string, value: string): string =>
   `${key} = ${JSON.stringify(value)}`;
@@ -105,7 +108,8 @@ async function fetchPage(
   )) {
     cookies.set(match[1]!, match[2]!);
   }
-  return { body, address: url };
+  const status = Number(/^HTTP\/\S+ (\d+)/m.exec(head)?.[1] ?? 0);
+  return { body, address: url, status };
 }
 
 export async function approveSignIn(
@@ -148,6 +152,11 @@ export async function approveSignIn(
   if (actionOf(page.body) !== undefined) {
     throw new Error(
       "Keycloak refused the made-up person or asks for more than a password. Run the make step again on this cluster.",
+    );
+  }
+  if (!page.body.includes(deviceLoginSuccess)) {
+    throw new Error(
+      `Keycloak answered HTTP ${page.status} without the device login success page, so the code was not granted. Start the sign-in again and pass the new code.`,
     );
   }
 }

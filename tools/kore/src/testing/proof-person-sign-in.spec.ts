@@ -221,3 +221,38 @@ test("sends no request to a verification address on another origin", async () =>
   ).rejects.toThrow(refusedOutsideIssuer);
   expect(calls).toHaveLength(0);
 });
+
+test("refuses a 500 after the password is sent, and names the status and the next step", async () => {
+  const { curls, failure } = await signInWith([
+    replied({ body: loginPage }),
+    replied({ status: 500, body: "<p>Internal error</p>" }),
+  ]);
+
+  expect(failure?.message).toMatch(
+    /HTTP 500 without the device login success page.*Start the sign-in again/,
+  );
+  expect(failure?.message).not.toContain("secret-value");
+  expect(curls).toHaveLength(2);
+});
+
+test("does not count a 302 after the password as a granted code", async () => {
+  const { failure } = await signInWith([
+    replied({ body: loginPage }),
+    replied({ status: 302 }),
+  ]);
+
+  expect(failure?.message).toMatch(
+    /HTTP 302 without the device login success page/,
+  );
+});
+
+test("does not count an empty 200 reply as a granted code", async () => {
+  const { failure } = await signInWith([
+    replied({ body: loginPage }),
+    replied({ body: "" }),
+  ]);
+
+  expect(failure?.message).toMatch(
+    /HTTP 200 without the device login success page/,
+  );
+});

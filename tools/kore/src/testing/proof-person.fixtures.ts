@@ -56,9 +56,10 @@ export const signInFormAt = (action: string): string =>
 export const replied = ({
   body = "",
   setCookie = [],
-}: { body?: string; setCookie?: string[] } = {}): string =>
+  status = 200,
+}: { body?: string; setCookie?: string[]; status?: number } = {}): string =>
   [
-    "HTTP/2 200",
+    `HTTP/2 ${status}`,
     ...setCookie.map((cookie) => `set-cookie: ${cookie}`),
     "",
     body,
