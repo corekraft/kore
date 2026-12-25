@@ -73,7 +73,7 @@ class SandboxService(
     private val sandboxLocks = ConcurrentHashMap<String, ReentrantLock>()
     private val kept = ConcurrentHashMap<String, SandboxRecord>()
     private val issueEnds = ConcurrentHashMap<String, Instant>()
-    private val waitingMarks = ConcurrentHashMap<String, Boolean>()
+    private val waitingMarks = ConcurrentHashMap<String, WaitingStart>()
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val signInUnchecked = ConcurrentHashMap.newKeySet<String>()
     private val defects = ConcurrentHashMap<String, RuntimeException>()
@@ -109,11 +109,15 @@ class SandboxService(
             if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             if (repeated.spec.signIn && repeated.state == SandboxState.GONE) throw StartEnded()
+            refuseChangedFields(repeated.spec.startFields(), fieldsOf(request))
             return StartResult(view(repeated), true)
         }
         requireStartsOn()
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
-        if (waitingMarks[asked.orEmpty()] == !request.signIn) throw SignInChanged()
+        asked?.let { waitingMarks[it] }?.let { waiting ->
+            if (waiting.signIn != request.signIn) throw SignInChanged()
+            refuseChangedFields(waiting.fields, fieldsOf(request))
+        }
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
         if (!request.signIn && noArchive) throw SandboxActionUnavailable(NO_UNMARKED)
         if (request.signIn) {
@@ -150,7 +154,7 @@ class SandboxService(
         val created = try {
             createAdmitted(spec, request.holder)
         } catch (waiting: SandboxWaiting) {
-            asked?.let { waitingMarks[it] = request.signIn }
+            asked?.let { waitingMarks[it] = WaitingStart(request.signIn, fieldsOf(request)) }
             throw waiting
         }
         asked?.let(waitingMarks::remove)
@@ -279,6 +283,14 @@ class SandboxService(
         names.firstOrNull { catalog.find(it) == null }?.let { throw UnknownService(it, catalog.names) }
         return names.distinct()
     }
+
+    private fun fieldsOf(request: SandboxRequest) = StartFields(
+        request.lane,
+        request.product,
+        request.idea,
+        sizeOf(request).name,
+        knownServices(request.services),
+    )
 
     private fun sizeOf(request: SandboxRequest): SandboxSize {
         if (request.preset != null && request.shape != null) {

@@ -61,6 +61,30 @@ class SignInChanged : RequestKeyRefused(
     "blocked: an earlier start with this Idempotency-Key has another value of signIn; send a new Idempotency-Key",
 )
 
+class RequestKeyChanged(field: String) : RequestKeyRefused(
+    "blocked: an earlier start with this Idempotency-Key has another value of $field; send a new Idempotency-Key",
+)
+
+data class StartFields(
+    val lane: String,
+    val product: String,
+    val idea: String,
+    val sizeName: String,
+    val services: List<String>,
+)
+
+internal class WaitingStart(val signIn: Boolean, val fields: StartFields)
+
+internal fun SandboxSpec.startFields() = StartFields(lane, product, idea, size.name, services)
+
+internal fun refuseChangedFields(stored: StartFields, asked: StartFields) {
+    if (stored.lane != asked.lane) throw RequestKeyChanged("lane")
+    if (stored.product != asked.product) throw RequestKeyChanged("product")
+    if (stored.idea != asked.idea) throw RequestKeyChanged("idea")
+    if (stored.sizeName != asked.sizeName) throw RequestKeyChanged("size")
+    if (stored.services != asked.services) throw RequestKeyChanged("services")
+}
+
 class StartEnded : RequestKeyRefused(
     "blocked: the agent sandbox of this Idempotency-Key has ended; start a new one with a new key",
 )
@@ -118,7 +142,7 @@ internal fun <T> AdmissionPort?.releasingOnFailure(sandboxId: String, cluster: S
     }
 
 internal fun SandboxCluster.confirmsNone(sandboxId: String, failed: RuntimeException): Boolean =
-    failed !is SignInChanged && try {
+    failed !is RequestKeyRefused && try {
         find(sandboxId) == null
     } catch (unknown: RuntimeException) {
         failed.addSuppressed(unknown)

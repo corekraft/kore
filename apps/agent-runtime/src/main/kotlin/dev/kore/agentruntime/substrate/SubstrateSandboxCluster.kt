@@ -15,6 +15,8 @@ import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
+import dev.kore.agentruntime.sandbox.refuseChangedFields
+import dev.kore.agentruntime.sandbox.startFields
 import dev.kore.agentruntime.sandbox.withoutOutput
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
@@ -142,7 +144,10 @@ class SubstrateSandboxCluster(
         val record = SandboxRecord(spec.copy(size = size), state, holder, startedAt, startedAt)
         val stored = records.write(spec.id) { before ->
             if (before?.state == SandboxState.ARCHIVING) throw SandboxNotHeld(spec.id, SandboxState.ARCHIVING)
-            if (before != null && before.spec.signIn != spec.signIn) throw SignInChanged()
+            if (before != null) {
+                if (before.spec.signIn != spec.signIn) throw SignInChanged()
+                refuseChangedFields(before.spec.startFields(), record.spec.startFields())
+            }
             record.copy(
                 spec = record.spec.copy(requestKey = null),
                 startedAt = before?.startedAt ?: startedAt,
