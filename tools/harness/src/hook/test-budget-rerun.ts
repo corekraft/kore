@@ -20,21 +20,28 @@ const RERUN_LIMIT = 5;
 const ADVICE =
   "mock what it imports and drop real timers and processes, so it tests one unit alone";
 
+interface VitestResult {
+  ancestorTitles?: string[];
+  title?: string;
+  duration?: number;
+}
+
 interface VitestReport {
-  testResults?: {
-    assertionResults?: { fullName?: string; duration?: number }[];
-  }[];
+  testResults?: { assertionResults?: VitestResult[] }[];
 }
 
 const escapeRegex = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function durationOf(text: string, fullName: string): number | undefined {
+const nameOf = (result: VitestResult) =>
+  [...(result.ancestorTitles ?? []), result.title].join(" > ");
+
+function durationOf(text: string, name: string): number | undefined {
   try {
     const report = JSON.parse(text) as VitestReport;
     const test = report.testResults
       ?.flatMap((file) => file.assertionResults ?? [])
-      .find((result) => result.fullName === fullName);
+      .find((result) => nameOf(result) === name);
     return typeof test?.duration === "number" ? test.duration : undefined;
   } catch {
     return undefined;
