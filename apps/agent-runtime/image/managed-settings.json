@@ -1,4 +1,5 @@
 {
+  "allowManagedPermissionRulesOnly": true,
   "disableClaudeAiConnectors": true,
   "enableArtifact": false,
   "env": {

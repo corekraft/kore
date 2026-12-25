@@ -32,11 +32,12 @@ test("the image copies the managed settings to their path as root, read-only for
   );
 });
 
-test("Claude Code asks before each change", async () => {
+test("Claude Code starts in a mode that asks before a change", async () => {
   const settings = JSON.parse(await read("managed-settings.json"));
   assert.deepEqual(
     settings,
     {
+      allowManagedPermissionRulesOnly: true,
       disableClaudeAiConnectors: true,
       enableArtifact: false,
       env: {
