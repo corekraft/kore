@@ -50,7 +50,7 @@ test("has no record while the ConfigMap holds no data", async () => {
   expect(calls).toEqual([{ url, method: "GET" }]);
 });
 
-test("reads the record from the key that the node check reads", async () => {
+test("reads the record from the key digests.json of the ConfigMap", async () => {
   const record = { version: 1, snapshots: [] };
   const { opened } = await ledger(
     answer(configMap({ "digests.json": JSON.stringify(record) })),
