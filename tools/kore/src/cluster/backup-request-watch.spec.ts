@@ -53,7 +53,7 @@ test("records Started on a pending request, then ends when the signal fires afte
     ),
     [`GET ${cronJobPath}`]: cronJob(),
     [`GET ${jobsPath}/${jobName}`]: json(404, {}),
-    [`POST ${jobsPath}`]: json(201, {}),
+    [`POST ${jobsPath}`]: json(201, { metadata: { uid: "uid-new" } }),
     [`PUT ${statusPath(namespace, requestName)}`]: json(200, {}),
   });
 
@@ -80,7 +80,7 @@ test("starts every run from the CronJob template, so the Job differs from it onl
     ),
     [`GET ${cronJobPath}`]: cronJob(),
     [`GET ${jobsPath}/${jobName}`]: json(404, {}),
-    [`POST ${jobsPath}`]: json(201, {}),
+    [`POST ${jobsPath}`]: json(201, { metadata: { uid: "uid-new" } }),
     [`PUT ${statusPath(namespace, requestName)}`]: json(200, {}),
   });
 
@@ -107,7 +107,7 @@ test("ends after the request in progress when the signal fires, and serves no la
   const pause = vi.fn(async () => {});
   const start: StartRun = async () => {
     controller.abort();
-    return jobName;
+    return { job: jobName, uid: "uid-new" };
   };
   const { request, calls } = fakeApi({
     [`GET ${jobsPath}`]: json(200, { items: [] }),
@@ -187,7 +187,7 @@ test("runs the result pass before the serve pass, so a finished run is recorded 
     ),
     [`GET ${cronJobPath}`]: cronJob(),
     [`GET ${jobsPath}/${jobName}`]: json(404, {}),
-    [`POST ${jobsPath}`]: json(201, {}),
+    [`POST ${jobsPath}`]: json(201, { metadata: { uid: "uid-new" } }),
     [`PUT ${statusPath(namespace, requestName)}`]: json(200, {}),
     [`PUT ${statusPath(namespace, "auth-next")}`]: json(200, {}),
   });
@@ -251,4 +251,52 @@ test("beats nothing when the signal has already fired", async () => {
   });
 
   expect(beat).not.toHaveBeenCalled();
+});
+
+test("records the uid the API server gave its Job on the request status, with the Started phase", async () => {
+  const { controller, pause } = stopAfterPass();
+  const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
+    [`GET ${listPath}`]: listing(
+      pending(requestName, namespace, "2026-12-18T10:00:00Z"),
+    ),
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
+    [`POST ${jobsPath}`]: json(201, { metadata: { uid: "uid-new" } }),
+    [`PUT ${statusPath(namespace, requestName)}`]: json(200, {}),
+  });
+
+  await watchBackupRequests({
+    request,
+    start: startBackupRun,
+    signal: controller.signal,
+    pause,
+  });
+
+  const status = calls.find((call) => call.method === "PUT");
+  expect(status?.body).toMatchObject({
+    status: { phase: "Started", jobUID: "uid-new" },
+  });
+});
+
+test("writes no status when the created Job has no uid, so the next pass reads the request again", async () => {
+  const { controller, pause } = stopAfterPass();
+  const { request, calls } = fakeApi({
+    [`GET ${jobsPath}`]: json(200, { items: [] }),
+    [`GET ${listPath}`]: listing(
+      pending(requestName, namespace, "2026-12-18T10:00:00Z"),
+    ),
+    [`GET ${cronJobPath}`]: cronJob(),
+    [`GET ${jobsPath}/${jobName}`]: json(404, {}),
+    [`POST ${jobsPath}`]: json(201, {}),
+  });
+
+  await watchBackupRequests({
+    request,
+    start: startBackupRun,
+    signal: controller.signal,
+    pause,
+  });
+
+  expect(calls.some((call) => call.method === "PUT")).toBe(false);
 });
