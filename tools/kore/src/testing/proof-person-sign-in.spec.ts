@@ -313,3 +313,20 @@ test("reads the codes that were sent before the reader was started", async () =>
 
   expect(codes).toEqual(["ABCD-EFGH", "WXYZ-1234"]);
 });
+
+test.each([302, 303])(
+  "follows a %i redirect without repeating the password",
+  async (status) => {
+    const { curls } = await signInWith([
+      replied({ body: signInFormAt("/login") }),
+      redirected({ status, location: "/realms/platform/login-2" }),
+      replied({ body: donePage }),
+    ]);
+
+    expect(curls[2]!.input).toContain(
+      `url = "${issuer}/realms/platform/login-2"`,
+    );
+    expect(curls[2]!.input).not.toContain("password");
+    expect(curls[2]!.input).not.toContain("data-urlencode");
+  },
+);
