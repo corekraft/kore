@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The platform chart gives agent-runtime one worker pool with room for one agent sandbox, one actor template named after its content with no environment value and no volume, and an access policy in which agent-runtime is the only editor; the readiness check of the platform component covers the pool.
+summary: The platform chart gives agent-runtime one worker pool with room for one agent sandbox, one actor template named after its content with no environment value and no volume, and an access policy in which agent-runtime is the only editor; the flag does not turn on in nonprod until a readiness check covers the pool.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -48,10 +48,9 @@ who writes the template or who can use the atespace.
    `apiServer.bootstrapOwners` names it. The chart default names nobody. So the
    Job has a right only while git gives it one. Each run sets a changed access
    policy back to git.
-8. The readiness check of the component covers the worker pool. It waits for
-   the Deployment of the pool, and a pool with no available worker is not ready.
-   Without this check, a worker that cannot start leaves the component ready,
-   and nothing names the cause.
+8. The flag `agent-substrate` does not turn on in nonprod until a readiness
+   check of the component covers the worker pool. Without it, a worker that
+   cannot start leaves the component ready, and nothing names the cause.
 
 ## Alternatives
 

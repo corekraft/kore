@@ -92,10 +92,6 @@ permits: an agent can make the limit stricter.
     `kore-standard`, and no backup covers it, because a golden build makes the
     snapshots again.
 
-    The network policy of the store admits `ate-api-server` and `atelet`. It
-    also admits, by its own label, the Job that records the digests of the
-    golden snapshots and compares the store with them.
-
     The store mounts one of two identities files of one Secret. The writer has
     a write right only while `store.substrateWrites` is true, for one golden
     build. No part of Agent Substrate refuses a suspend, and actor snapshots
@@ -240,9 +236,6 @@ permits: an agent can make the limit stricter.
        `kubectl --context <context> --namespace ate-system delete statefulset postgres ate-golden-store --ignore-not-found`
        and then
        `kubectl --context <context> --namespace ate-system delete persistentvolumeclaim data-postgres-0 data-ate-golden-store-0 --ignore-not-found`.
-
-       The record of the golden digests still names the snapshots of the old store. Remove its key:
-       `kubectl --context <context> --namespace agent-runtime-substrate-setup patch configmap golden-snapshot-digests --type merge --patch '{"data":{"digests.json":null}}'`.
     4. Run `kore platform up --environment <environment>`. It makes an empty
        database and an empty store. The start of the database makes the roles and
        the schema. It also opens the store writes and the setup account, until
@@ -273,11 +266,7 @@ permits: an agent can make the limit stricter.
        other pool, skip this command. Wait until each pod of
        `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
        is ready. If it fails, do step 9, the close, and stop.
-    8. Record the golden digest while the writes are open: do the golden record step of the image
-       change. Go on only when you see what that step asks for. While the build is not complete, run
-       it again later, as that step says. Where that step says to close the writes, do the close of
-       this rebuild instead. With `result different`, or with another failure of the Job, do that
-       close and stop. After a good record, check that an agent sandbox starts.
+    8. Check that an agent sandbox starts.
 
        An earlier run can leave its test actor. Then first run the suspend and the
        delete below with the `<name>` of that run. Run the delete also when the
@@ -306,10 +295,8 @@ permits: an agent can make the limit stricter.
        request, because step 9, the close, already ran the platform up.
 
        Then do the refusal check, with each of its commands. Where it says to
-       close the writes again, do this close again. Then verify the golden digest, as the verify step
-       of the image change says. With `result different`, or when its Job fails, no agent sandbox starts.
-       Only after all of these checks, and only when the golden record and the test sandbox passed,
-       turn `agent-runtime.sandbox-api` on again.
+       close the writes again, do step 9 again. Only after both steps, turn
+       `agent-runtime.sandbox-api` on again.
 
     A run that stopped can go on. If step 9, the close, ran, do the values change
     and the platform up again. Do not delete the database again after the
@@ -563,28 +550,14 @@ permits: an agent can make the limit stricter.
        or work, or in doubt, that is the owner's yes that names it, through
        owner-main. Then run the command again.
 
-    3. Record the golden digest. Before the first run of this Job, read the record:
-       `kubectl --context <context> --namespace agent-runtime-substrate-setup get configmap golden-snapshot-digests -o 'jsonpath={.data.digests\.json}'`.
-       Each `snapshotUri` there ends with the tag of a recorded snapshot. Write each of these tags
-       into a comment on the ticket of the request. With no output, the comment says that the record
-       is empty.
-
-       A run that stopped does not make this read again. It compares with that comment, because the
-       record can already hold the new tag. Then run
+    3. Record the golden digest. Run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
        Each run uses a new Job name.
 
        You see: `result equal` at the end of
        `kubectl --context <context> --namespace ate-system logs job/<record-job>`.
-       The output also names a tag that the comment does not hold.
-       Go on only when you see both.
-
-       With no such tag, the build is not complete. This is also true when the store
-       holds no golden snapshot, or an upload is not complete. Then run the command
-       again later with a new Job name. If there is still no such tag one hour after the first run,
-       close the writes with the next step. Then stop, ask agent-runtime and do not turn
-       `agent-runtime.sandbox-api` on. With `result different`, no sandbox starts: go to the close
-       of the writes.
+       If the store holds no golden snapshot, the build is not complete. Run the
+       command again later with a new Job name.
 
     4. Make the next pull request on the same day, also when the Job failed.
        Take the account out and set `store.substrateWrites` to `false`. Then run
@@ -630,15 +603,15 @@ permits: an agent can make the limit stricter.
        `kubectl --context <context> --namespace ate-system logs job/<verify-job>`.
        With `result different`, no sandbox starts.
 
-    7. Turn `agent-runtime.sandbox-api` on again in one more pull request. Do this only
-       when the golden record passed. First
+    7. Turn `agent-runtime.sandbox-api` on again in one more pull request. First
        the close of the writes, the refusal check and the digest check show their
        results. No marked agent sandbox starts before that.
 
        You see: the spec `agent-substrate-sandbox-api-off` passes on that pull
        request. If it fails, do not merge. To go back, turn the flag off again.
 
-    No live run has tried these steps.
+    No live run has tried these steps. The golden digest Jobs are not on `main`
+    yet, so no change of the image runs before them.
 
 14. Some parts of Substrate have rights without a stored access policy.
     `ate-api-server` gives a system role to a client by the identity in its
@@ -702,23 +675,6 @@ permits: an agent can make the limit stricter.
     The one credential inside a sandbox stays the one of this record:
 
     - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md)
-
-17. A Job of Kore keeps a record of the golden snapshots. Each agent sandbox
-    starts from such a snapshot. No part of Agent Substrate compares it with an
-    older digest. The record is one ConfigMap,
-    `golden-snapshot-digests`. It holds the size and SHA-256 of each object and
-    of the file that the object unpacks to. So a person can compare the store,
-    and also the copy on a node.
-
-    The `record` mode adds a snapshot and never changes an entry. The `verify`
-    mode fails on each difference.
-
-    A person starts each run from a suspended
-    CronJob. `record` runs directly after the golden build, while the writes
-    are open. `verify` runs after the writes close. When `verify` does not
-    pass, no sandbox starts. A run by the service is a
-    condition before a second agent sandbox, because it needs the reader key
-    beside `agent-runtime`.
 
 The certificate signer chart came first. It edits one template, and its
 `NOTICE` lists the edits.
