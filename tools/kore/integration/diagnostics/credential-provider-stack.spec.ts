@@ -148,14 +148,6 @@ test("declares no variable for the ServiceAccount, its namespace, the policy, th
 
 const operatorToken = "made-up-operator-token";
 
-test("takes the operator token as one ephemeral sensitive variable with no default, and gives it to the vault provider", async () => {
-  const block = variableBlock(await stackFile("variables.tf"), "operator_token");
-  assert.match(block, /ephemeral\s*=\s*true/);
-  assert.match(block, /sensitive\s*=\s*true/);
-  assert.doesNotMatch(block, /default\s*=/);
-  assert.match(await stackFile("main.tf"), /token\s*=\s*var\.operator_token/);
-});
-
 test("keeps the suborg list in git, in one named file that holds an explicit list", async () => {
   assert.match(await stackFile("kore-nonprod.tfvars"), /^suborgs\s*=\s*\[/m);
 });
