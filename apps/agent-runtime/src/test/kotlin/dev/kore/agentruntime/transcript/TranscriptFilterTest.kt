@@ -253,6 +253,45 @@ class TranscriptFilterTest {
     }
 
     @Test
+    fun `masks a quoted value of 100000 characters, plain and escaped`() {
+        val value = filler(100000)
+
+        assertEquals("PASSWORD=\"" + stars(100000) + "\"", TranscriptFilter.mask("PASSWORD=\"$value\""))
+        assertEquals(
+            "{\\\"password\\\":\\\"" + stars(100000) + "\\\"}",
+            TranscriptFilter.mask("{\\\"password\\\":\\\"$value\\\"}"),
+        )
+    }
+
+    @Test
+    fun `masks a quoted value with many escape pairs up to its closing quote`() {
+        val plainPairs = "ab\\\"".repeat(20000)
+        val escapedPairs = "ab\\\\\\\"".repeat(20000)
+
+        assertEquals("PASSWORD=\"" + stars(plainPairs.length) + "\"", TranscriptFilter.mask("PASSWORD=\"$plainPairs\""))
+        assertEquals(
+            "{\\\"password\\\":\\\"" + stars(escapedPairs.length) + "\\\"}",
+            TranscriptFilter.mask("{\\\"password\\\":\\\"$escapedPairs\\\"}"),
+        )
+    }
+
+    @Test
+    fun `keeps the fields after a plain JSON value as they are`() {
+        assertEquals(
+            "{\"password\":\"" + stars(14) + "\",\"user\":\"bob\"}",
+            TranscriptFilter.mask("{\"password\":\"abcd\\\"efghijkl\",\"user\":\"bob\"}"),
+        )
+    }
+
+    @Test
+    fun `keeps the fields after an escaped JSON value as they are`() {
+        assertEquals(
+            "{\\\"password\\\":\\\"" + stars(16) + "\\\",\\\"user\\\":\\\"bob\\\"}",
+            TranscriptFilter.mask("{\\\"password\\\":\\\"abcd\\\\\\\"efghijkl\\\",\\\"user\\\":\\\"bob\\\"}"),
+        )
+    }
+
+    @Test
     fun `keeps the text around a masked form and its length`() {
         val token = "ghp" + "_" + filler(36)
 
