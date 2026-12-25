@@ -17,7 +17,7 @@ The service runs in kore-nonprod as a platform component behind the flag `agent-
 
 With the flag `agent-runtime-service` on, the service serves HTTPS only, on the same port 8080.
 
-- The certificate and its key come only from the Secret `agent-runtime-tls`. cert-manager issues it from the ClusterIssuer named by `tls.issuer`. For kore-nonprod that is `kore-local-ca`. No key enters git.
+- The certificate and its key come only from the Secret `agent-runtime-tls`. cert-manager issues it from the ClusterIssuer that the `issuer` of the component `kore-agent-runtime-certificate` selects. That `issuer` defaults to `kore-local-ca`, and another one can be set through `componentValues` of that component. It must equal `tls.issuer`, which the service chart requires to be set, and a test checks that the two are equal. For kore-nonprod both are `kore-local-ca`. No key enters git.
 - The certificate lasts 24 hours and renews 8 hours before it ends. Each renewal makes a new key, so `rotationPolicy` is `Always`. The service reads the new files without a restart.
 - The liveness, readiness and startup probes ask HTTPS.
 - The Certificate is rendered by the platform component `kore-agent-runtime-certificate`, from the chart `infra/charts/agent-runtime-certificate`, which is its own record. The component renders only while the flag `agent-runtime-service` is on. It starts after `kore-agent-substrate`, which makes the service namespace, and after `kore-local-tls`, which makes the issuer. The app chart renders no cert-manager object, so it needs no exception to the rule that apps use open standards.

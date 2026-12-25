@@ -283,11 +283,14 @@ test("with the service flag on, no chart owned by argocd renders an object into 
     ({ owner, kind }) => owner === "argocd" && kind === "local-chart",
   );
 
-  for (const { name } of argocd) {
+  for (const { name, namespace: releaseNamespace } of argocd) {
     const objects = (await rendered(repository, name)) as Object[];
     expect(
       objects
-        .filter(({ metadata }) => metadata?.namespace === namespace)
+        .filter(
+          ({ metadata }) =>
+            (metadata?.namespace ?? releaseNamespace) === namespace,
+        )
         .map(({ kind, metadata }) => `${kind}/${metadata?.name}`),
       `${name} renders into ${namespace}`,
     ).toEqual([]);
