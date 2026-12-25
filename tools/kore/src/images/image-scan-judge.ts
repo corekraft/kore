@@ -77,7 +77,7 @@ export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
   for (const scan of input.scans) {
     if (scan.status !== "scanned") {
       blocking.push(
-        `${scan.target}: scan ${scan.status}: ${scan.problem ?? "no cause was recorded"}`,
+        `${scan.target}: scan ${scan.status}: ${scan.problem ?? "no cause was recorded"} Read the scan step log, then scan again.`,
       );
     }
   }
@@ -111,7 +111,7 @@ export function renderImageScanVerdict(verdict: ImageScanVerdict): string {
   const found = (finding: GrypeFinding) =>
     `- ${finding.id} in ${finding.target}: ${finding.severity}, ${finding.fixed ? "fixed" : "no fix"}`;
   return [
-    "# Image vulnerability report",
+    "# Release image vulnerability report",
     "",
     "Mode: audit. Nothing is refused.",
     "",

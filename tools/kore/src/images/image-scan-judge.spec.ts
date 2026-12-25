@@ -134,11 +134,18 @@ test("names a failed or incomplete scan as blocking, and shows why", () => {
         findings: [],
         problem: "Syft exited with code 1.",
       },
+      {
+        target: "kore-backup",
+        status: "incomplete",
+        findings: [],
+        problem: "the SBOM lists no package.",
+      },
     ],
     ignore: [],
   });
   expect(verdict.blocking).toEqual([
-    "backstage: scan failed: Syft exited with code 1.",
+    "backstage: scan failed: Syft exited with code 1. Read the scan step log, then scan again.",
+    "kore-backup: scan incomplete: the SBOM lists no package. Read the scan step log, then scan again.",
   ]);
 });
 
@@ -165,5 +172,6 @@ test("renders each finding, missing entry and expired entry", () => {
   expect(text).toContain("CVE-2026-0002 in reference: High, no fix");
   expect(text).toContain("## Missing accepted entries");
   expect(text).toContain("Ignore entry CVE-2026-0001 expired on 2027-01-01");
+  expect(text).toContain("# Release image vulnerability report");
   expect(text).toContain("Mode: audit. Nothing is refused.");
 });
