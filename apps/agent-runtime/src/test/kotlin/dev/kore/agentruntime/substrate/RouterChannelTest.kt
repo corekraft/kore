@@ -107,6 +107,17 @@ class RouterChannelTest {
     }
 
     @Test
+    fun `an answer with no exit code names none of the answer in the text that logs carry`() {
+        val channel = channel(answer("200 OK", """{"stdout": "made-up-value"}"""))
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "true") }
+
+        assertTrue(failed.mayHaveRun, failed.withoutOutput)
+        assertTrue("atenet-router answered 200" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
     fun `a router that takes no connection is a failure of a command that did not run`() {
         val settings = AgentRuntimeSettings.Substrate()
         val channel = RouterChannel({ throw IOException("refused") }, "router.invalid", settings)

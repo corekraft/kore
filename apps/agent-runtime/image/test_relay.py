@@ -1,4 +1,6 @@
 import base64
+import contextlib
+import io
 import json
 import os
 import socket
@@ -292,6 +294,18 @@ class RelayTest(unittest.TestCase):
         with self.assertRaises(ValueError) as refused:
             connect(self.base + "/terminal?name=hung")
         self.assertIn("no answer in 0.5 seconds", str(refused.exception))
+
+    def test_an_uncaught_error_after_a_command_prints_none_of_its_output(self):
+        printed = io.StringIO()
+        failure = OSError("the answer could not be written")
+        with mock.patch.object(relay.json, "dumps", side_effect=failure), contextlib.redirect_stderr(printed):
+            with self.assertRaises(OSError):
+                self.post(b'{"command": "echo made-up-value"}')
+            deadline = time.monotonic() + 5
+            while "could not be written" not in printed.getvalue() and time.monotonic() < deadline:
+                time.sleep(0.05)
+        self.assertIn("the answer could not be written", printed.getvalue())
+        self.assertNotIn("made-up-value", printed.getvalue())
 
 
 class ImageTest(unittest.TestCase):
