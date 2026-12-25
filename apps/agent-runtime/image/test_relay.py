@@ -339,7 +339,7 @@ class ImageTest(unittest.TestCase):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Dockerfile")) as file:
             image = file.read()
         self.assertIn('CMD ["sh", "-c", "hc server start && exec python3 /usr/local/lib/kore/relay.py"]', image)
-        self.assertIn("git config --global --unset user.name && git config --global --unset user.email", image)
+        self.assertNotIn("git config --global user.", image)
 
 
 if __name__ == "__main__":

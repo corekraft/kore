@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bareGlob } from "./guard-bare-glob.js";
 import { checkBashSegment } from "./guard-bash-segment.js";
 import { domainLeak } from "./guard-leak.js";
+import { checkProcessKill } from "./guard-process-kill.js";
 import { evaluateBash } from "./guard-bash.js";
 import { unquotedGlob } from "./guard-unquoted-glob.js";
 import {
@@ -22,10 +23,14 @@ import {
   type Verdict,
 } from "./guard-verdict.js";
 
+vi.mock("./guard-heavy-form.js", () => ({
+  heavyRunFindings: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock("./guard-bash-segment.js", () => ({ checkBashSegment: vi.fn() }));
 vi.mock("./guard-bare-glob.js", () => ({ bareGlob: vi.fn() }));
 vi.mock("./guard-unquoted-glob.js", () => ({ unquotedGlob: vi.fn() }));
 vi.mock("./guard-leak.js", () => ({ domainLeak: vi.fn(() => null) }));
+vi.mock("./guard-process-kill.js", () => ({ checkProcessKill: vi.fn() }));
 vi.mock("./guard-shell.js", () => ({
   execGlobQualifier: vi.fn(),
   rawWords: vi.fn(),
@@ -60,6 +65,7 @@ beforeEach(() => {
   vi.mocked(rawWords).mockReturnValue([]);
   vi.mocked(unquotedGlob).mockReturnValue(null);
   vi.mocked(bareGlob).mockResolvedValue(null);
+  vi.mocked(checkProcessKill).mockReturnValue(null);
   vi.mocked(checkBashSegment).mockResolvedValue([]);
   vi.mocked(applyMode).mockImplementation((finding: Finding) => finding);
   vi.mocked(weigh).mockReturnValue(ALLOW);
@@ -90,6 +96,7 @@ describe("evaluateBash weighing", () => {
       bare,
       null,
       null,
+      null,
     ]);
   });
 
@@ -103,6 +110,17 @@ describe("evaluateBash weighing", () => {
       "platform.example.com",
     );
   });
+
+  it.each([true, false])(
+    "weighs a stop by name or by process search, with a verified bash: %s",
+    async (verifiedBash) => {
+      const stop = hit("process-kill");
+      vi.mocked(checkProcessKill).mockReturnValue(stop);
+      await evaluateBash("pkill x", { ...ctx, verifiedBash });
+      expect(checkProcessKill).toHaveBeenCalledWith("pkill x");
+      expect(vi.mocked(weigh).mock.calls[0]?.[0]).toContain(stop);
+    },
+  );
 
   it("applies each finding's mode before weighing it", async () => {
     vi.mocked(unquotedGlob).mockReturnValue(hit("unquoted-glob"));
@@ -135,7 +153,12 @@ describe("the zsh rules under a verified bash", () => {
     expect(unquotedGlob).not.toHaveBeenCalled();
     expect(bareGlob).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
-    expect(vi.mocked(weigh).mock.calls[0]?.[0]).toEqual([null, null, null]);
+    expect(vi.mocked(weigh).mock.calls[0]?.[0]).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("still checks every segment and the glob qualifier that runs code", async () => {
@@ -153,6 +176,7 @@ describe("the zsh rules under a verified bash", () => {
       null,
       hit("unquoted-glob"),
       segmentFinding,
+      null,
       null,
     ]);
   });

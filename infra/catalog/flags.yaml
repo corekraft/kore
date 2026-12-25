@@ -3,6 +3,11 @@
   "flags":
     [
       {
+        "name": "agent-runtime-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-mesh-enrollment",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -154,6 +159,12 @@
       },
       {
         "name": "argocd-core-sync-waves",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
+        "name": "argocd-registry-trust",
         "kind": "feature",
         "applies": ["nonprod", "prod"],
         "requires": ["platform-argocd-delivery"]
@@ -492,6 +503,17 @@
         "gates": ["apps/flagger/**"]
       },
       {
+        "name": "flag-service-gateway-route",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": [
+          "flag-service",
+          "external-gateway",
+          "external-gateway-static-listener",
+          "platform-shared-gateway"
+        ]
+      },
+      {
         "name": "grants-service",
         "kind": "feature",
         "applies": ["local", "vps", "nonprod", "prod"],
@@ -544,6 +566,11 @@
         "name": "platform-keycloak-wait",
         "kind": "feature",
         "applies": ["local"]
+      },
+      {
+        "name": "backstage-startup-probe",
+        "kind": "feature",
+        "applies": ["local", "vps", "nonprod", "prod"]
       },
       {
         "name": "platform-keycloak-realm-wait",
@@ -772,11 +799,35 @@
         "reason": "only the agent sandbox node of kore-nonprod gets the handler of these RuntimeClass objects; each other environment keeps the key false."
       },
       {
+        "name": "agent-runtime-service",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example", "prod"],
+        "reason": "only kore-nonprod runs the agent-runtime service, as a platform component for a limited time (agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time); each other environment keeps the key false."
+      },
+      {
+        "name": "agent-substrate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example", "prod"],
+        "reason": "this mark stays for each environment but kore-nonprod, because the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md) and The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store (https://github.com/corekraft/kore/blob/main/docs/domains/agent-runtime/decisions/0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md), cover only kore-nonprod and one local proof cluster"
+      },
+      {
+        "name": "agent-runtime-operator-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
         "applies": ["nonprod"],
         "pending": true,
         "reason": "The temporary sign-in test user chart is not delivered until its nonprod proof has run."
+      },
+      {
+        "name": "agent-runtime-owner-client",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
@@ -792,6 +843,16 @@
         "applies": ["prod"]
       },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
+      {
+        "name": "agent-runner-fstrim-four-hours",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
+      {
+        "name": "agent-runner-prune-finds-hc",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -1081,6 +1142,11 @@
         "applies": ["local"]
       },
       {
+        "name": "evidence-no-test-fails",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "proof-run-gate",
         "kind": "harness",
         "applies": ["local"],
@@ -1092,7 +1158,11 @@
         "applies": ["local"]
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
-      { "name": "runtime-proof-checks", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "runtime-proof-checks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
       {
         "name": "nonprod-clears-prod",
@@ -1195,6 +1265,16 @@
       },
       {
         "name": "local-up-skip-without-identity",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "lanes-images",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "lanes-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }

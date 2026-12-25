@@ -787,6 +787,89 @@
         "readiness": ["clusterrole/crossplane-postgresql-composition"]
       },
       {
+        "name": "kore-agent-substrate-pools",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-pools",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "5m",
+        "readiness": ["configmap/substrate-pools-script"]
+      },
+      {
+        "name": "kore-agent-substrate-signer",
+        "phase": "core",
+        "namespace": "podcertificate-controller-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-signer",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
+        "ownsCRDs": [],
+        "dependencies": ["kore-agent-substrate-pools"],
+        "timeout": "5m",
+        "readiness": ["deployment/podcertificate-controller"]
+      },
+      {
+        "name": "kore-agent-substrate-crds",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate-crds",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "ownsCRDs": ["sandboxconfigs.ate.dev", "workerpools.ate.dev"],
+        "dependencies": ["kore-agent-substrate-pools"],
+        "timeout": "5m",
+        "readiness": ["crd/workerpools.ate.dev", "crd/sandboxconfigs.ate.dev"]
+      },
+      {
+        "name": "kore-agent-substrate",
+        "phase": "core",
+        "namespace": "ate-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-substrate",
+        "version": "local",
+        "featureFlag": "agent-substrate",
+        "valuesFlags":
+          {
+            "infra/environments/nonprod/values/mirror/agent-substrate.yaml": "agent-substrate"
+          },
+        "layersFilteredByValuesFlags": true,
+        "ownsCRDs": [],
+        "dependencies":
+          [
+            "kore-agent-substrate-crds",
+            "kore-agent-substrate-signer",
+            "kore-storage"
+          ],
+        "timeout": "5m",
+        "readiness":
+          [
+            "sandboxconfig/gvisor-default",
+            "deployment/ate-api-server",
+            "deployment/ate-controller",
+            "deployment/atenet-router",
+            "deployment/atenet-egress",
+            "daemonset/atelet",
+            "statefulset/ate-golden-store",
+            "statefulset/postgres",
+            "agent-sandbox-workers:deployment/agent-runtime"
+          ]
+      },
+      {
         "name": "kore-crossplane-functions",
         "phase": "core",
         "namespace": "crossplane-system",
@@ -1290,8 +1373,10 @@
         "values": ["infra/environments/common/values/openbao.yaml"],
         "valuesFlags":
           {
-            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao"
+            "infra/environments/common/values/openbao-memory-seal.yaml": "openbao",
+            "infra/environments/nonprod/values/openbao-server-config.yaml": "openbao"
           },
+        "layersFilteredByValuesFlags": true,
         "readiness": ["statefulset/openbao"]
       },
       {
@@ -1352,12 +1437,32 @@
           [
             "clusterimagepolicy.policy.sigstore.dev/kore-platform-images",
             "clusterimagepolicy.policy.sigstore.dev/kore-upstream-images",
-            "clusterimagepolicy.policy.sigstore.dev/kore-template-images"
+            "clusterimagepolicy.policy.sigstore.dev/kore-template-images",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime"
           ],
         "readinessFlags":
           {
-            "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission"
+            "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime": "agent-runtime-service"
           }
+      },
+      {
+        "name": "kore-agent-runtime",
+        "phase": "configuration",
+        "namespace": "agent-runtime--nonprod",
+        "kind": "local-chart",
+        "chart": "apps/agent-runtime/charts/workload",
+        "version": "local",
+        "featureFlag": "agent-runtime-service",
+        "ownsCRDs": [],
+        "dependencies": [
+          "kore-agent-substrate",
+          "kore-image-policy",
+          "kore-storage"
+        ],
+        "timeout": "5m",
+        "values": ["infra/environments/common/values/agent-runtime.yaml"],
+        "readiness": ["deployment/agent-runtime"]
       },
       {
         "name": "kore-platform-config",
