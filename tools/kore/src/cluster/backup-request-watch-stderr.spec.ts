@@ -46,7 +46,9 @@ test("names the request and its cause on stderr when the result cannot be writte
     [`GET ${listPath}`]: json(200, { items: [pending()] }),
     [`GET ${cronJobPath}`]: cronJob(),
     [`GET ${jobsPath}/${jobName}`]: json(404, {}),
-    [`POST ${jobsPath}`]: json(201, {}),
+    [`POST ${jobsPath}`]: json(201, {
+      metadata: { name: jobName, uid: "uid-new" },
+    }),
     [`PUT ${statusPath}`]: json(500, { message: "unavailable" }),
   });
   const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -109,7 +111,9 @@ test("prints nothing on stderr when the result is recorded", async () => {
     [`GET ${listPath}`]: json(200, { items: [pending()] }),
     [`GET ${cronJobPath}`]: cronJob(),
     [`GET ${jobsPath}/${jobName}`]: json(404, {}),
-    [`POST ${jobsPath}`]: json(201, {}),
+    [`POST ${jobsPath}`]: json(201, {
+      metadata: { name: jobName, uid: "uid-new" },
+    }),
     [`PUT ${statusPath}`]: json(200, {}),
   });
   const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
