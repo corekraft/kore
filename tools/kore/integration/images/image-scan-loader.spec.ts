@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 
-const imagesDir = fileURLToPath(new URL(".", import.meta.url));
+const imagesDir = fileURLToPath(new URL("../../src/images/", import.meta.url));
 const scanSource = [
   "image-scan-run.ts",
   "image-scan-runner.ts",
