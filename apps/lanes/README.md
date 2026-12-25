@@ -32,6 +32,8 @@ The service follows the decision [Run the BFF on the JVM with the Java agent and
 | GET | `/requests` | bearer token with the scope `read` | 200 with the requests, narrowed by the query parameters `product` and `state`; 400 with the code `bad-request` when a filter is refused; 401 without a token; 403 without the scope; 404 while the flag `lanes-requests` is off |
 | GET | `/requests/{key}` | bearer token with the scope `read` | 200 with the request; 404 with the code `request-not-found` when no request has the key; 401 without a token; 403 without the scope; 404 while the flag `lanes-requests` is off |
 
+The requests live in memory, and the digest history is empty. A restart loses every request and starts each product's counter again at 1, so a repeat of a source link after a restart creates a new request with a key that was already used. The flag `lanes-requests` must stay off until a durable store holds the requests and the digest history.
+
 The product names come from the keys of the current weights, so a product whose weight is zero stays listed. The weights live in memory, so the names are gone after a restart until a weight is set again. The redirect leads to `/login`, which no route serves yet: the sign-in client waits for an answer from Identity.
 
 ## GitHub credential

@@ -82,6 +82,16 @@ class RequestsRouteTest {
         assertThat(closed.body()).isEqualTo("[]")
     }
 
+    @Test
+    fun `answers 401 to a read with no token, and 403 to a read with only the write scope`() {
+        call("POST", "/requests", writeToken, createBody(product = "route-reads", sourceLink = "https://example.test/route/reads/1"))
+
+        assertThat(call("GET", "/requests?product=route-reads", null, null).statusCode()).isEqualTo(401)
+        assertThat(call("GET", "/requests/route-reads-1", null, null).statusCode()).isEqualTo(401)
+        assertThat(call("GET", "/requests?product=route-reads", writeToken, null).statusCode()).isEqualTo(403)
+        assertThat(call("GET", "/requests/route-reads-1", writeToken, null).statusCode()).isEqualTo(403)
+    }
+
     private fun createBody(title: String = "An idea", product: String, sourceLink: String) =
         """{"title":"$title","product":"$product","sourceLink":"$sourceLink"}"""
 
