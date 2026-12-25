@@ -125,10 +125,6 @@ run = "KORE_CHECK_SUBSTRATE_DATABASE=1 npm --prefix tools/kore run test:integrat
 description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
 
-[tasks.github-ranges-compare]
-description = "Compare the GitHub ranges that the agent-runtime service of kore-nonprod can reach with api.github.com/meta. Run it before each platform up. It is no required check. Needs access to api.github.com"
-run = "KORE_CHECK_GITHUB_RANGES=1 npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-nonprod-egress.spec.ts"
-
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
@@ -404,6 +400,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/flag-m
 [tasks.test-integration-lanes-flags]
 description = "Run the integration spec of the lanes-images and lanes-delivery feature flags alone: their catalog entries, and their false value in every overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-flags.spec.ts"
+
+[tasks.test-integration-agent-runtime-nonprod-settings]
+description = "Run the config spec of the settings of the agent-runtime service on kore-nonprod: the person client, the caller keys with the issuer of the Keycloak host, no GitHub range in the network policy, and the policy equal to the default one. Needs Helm"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-nonprod-settings.spec.ts"
 
 [tasks.test-integration-agent-runtime-images-flag]
 description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry and its value in every overlay. No cluster and no Docker"
