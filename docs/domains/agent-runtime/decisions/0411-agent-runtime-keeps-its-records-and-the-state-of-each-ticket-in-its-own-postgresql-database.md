@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: "agent-runtime moves its sandbox records, its history and the state of each ticket from files to its own PostgreSQL database before a second instance or a second lane; memory, transcripts, credentials and changed files stay out of it."
 date: 2026-12-24
 last-verified: 2026-12-24
@@ -33,6 +33,8 @@ sandbox, and before prod.
 An agent sandbox can stop at any time. Its memory must not go to a snapshot,
 because it can hold a sign-in. So a new agent sandbox can continue a ticket only
 from facts that are outside the old one.
+
+The owner accepted this record on 2026-12-24.
 
 ## Decision
 
