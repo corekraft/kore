@@ -21,6 +21,8 @@ export function userCodesFrom(
 interface Page {
   body: string;
   address: string;
+  status: number;
+  redirect: string | undefined;
 }
 
 const line = (key: string, value: string): string =>
@@ -105,7 +107,9 @@ async function fetchPage(
   )) {
     cookies.set(match[1]!, match[2]!);
   }
-  return { body, address: url };
+  const status = Number(/^HTTP\/\S+ (\d+)/m.exec(head)?.[1] ?? 0);
+  const redirect = /^location:\s*(\S+)/im.exec(head)?.[1];
+  return { body, address: url, status, redirect };
 }
 
 export async function approveSignIn(
@@ -117,8 +121,17 @@ export async function approveSignIn(
 ): Promise<void> {
   const host = keycloakHostname(repository.environment);
   const cookies = new Map<string, string>();
-  const open = (url: string, fields: [string, string][] = []) =>
+  const fetchOnce = (url: string, fields: [string, string][] = []) =>
     fetchPage(runner, host, cookies, url, fields);
+  const open = async (url: string, fields: [string, string][] = []) => {
+    const page = await fetchOnce(url, fields);
+    if (page.redirect === undefined) {
+      return page;
+    }
+    const target = atIssuer(new URL(page.redirect, url).href, host, "redirect");
+    const keepsBody = page.status === 307 || page.status === 308;
+    return fetchOnce(target, keepsBody ? fields : []);
+  };
   const device = new URL(
     atIssuer(
       verificationAddress ?? `https://${host}/realms/${defaultRealm}/device`,
