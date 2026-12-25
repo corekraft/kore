@@ -13,7 +13,10 @@ vi.mock("../config/index.js", () => ({
   }),
 }));
 vi.mock("../runtime/index.js", () => ({ ProcessRunner: class {} }));
-vi.mock("./keycloak-test-user.js", () => ({ KeycloakTestUsers: class {} }));
+vi.mock("./keycloak-test-user.js", () => ({
+  defaultRealm: "platform",
+  KeycloakTestUsers: class {},
+}));
 
 test("applies the made-up person's subject as a ConfigMap, then restarts the service", async () => {
   const state = await emptyState();
