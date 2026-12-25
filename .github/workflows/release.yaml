@@ -106,8 +106,6 @@ jobs:
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
       TAG: ${{ github.ref_name }}
-    outputs:
-      scan_database: ${{ steps.collect.outputs.scan_database }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -461,11 +459,26 @@ jobs:
           name: kore-uptime-publisher-image.lock.json
           path: kore-uptime-publisher-image.lock.json
           if-no-files-found: error
-      - id: collect
-        name: Collect the image scan database records
+      - name: Collect the image scan database records
+        if: always()
         run: |
           set -euo pipefail
-          echo "scan_database=$(jq -c -s '.' "$RUNNER_TEMP"/image-scan/*.database.json)" >> "$GITHUB_OUTPUT"
+          records="$RUNNER_TEMP/image-scan-records"
+          mkdir -p "$records"
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/image-scan/*.database.json)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo '[]' > "$records/image-scan-database.json"
+          else
+            jq -s '.' "${files[@]}" > "$records/image-scan-database.json"
+          fi
+      - name: Upload the image scan database records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: image-scan-database-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image-scan-records/image-scan-database.json
+          if-no-files-found: error
 
   mirror:
     if: github.ref_type == 'tag'
@@ -695,14 +708,28 @@ jobs:
           else
             gh release upload "$TAG" template-images.lock.json
           fi
+
+  attach-scan-database:
+    needs: release
+    if: always() && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: image-scan-database-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Attach the image scan database record to the release
         env:
-          SCAN_DATABASE: ${{ needs.release.outputs.scan_database }}
           RECORD: image-scan-database-${{ github.run_id }}-${{ github.run_attempt }}.json
         run: |
           set -euo pipefail
-          : "${SCAN_DATABASE:?the release job produced no image scan database records}"
-          printf '%s\n' "$SCAN_DATABASE" > "$RECORD"
+          mv image-scan-database.json "$RECORD"
           gh release upload "$TAG" "$RECORD"
 
   attach-backstage-lock:
