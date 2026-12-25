@@ -1,6 +1,8 @@
 import {
   ACTIVATION_RECORDS,
   assertMayTurnOn,
+  pickActivationProof,
+  type ActivationProof,
   type Overlay,
   type OutcomeRecords,
 } from "../flag/index.js";
@@ -154,12 +156,40 @@ function missingEntry(flip: Flip, idea: string): string {
   return `${flip.flag} in ${flip.environment} is a production overlay, so its activation needs an entry in ${ACTIVATION_RECORDS} whose proof is ${idea}, the confirmed outcome on the head. The check reports this and does not refuse it; add that entry before the turn-on`;
 }
 
+async function sharedPickOf(
+  input: ActivationInput,
+  flip: Flip,
+): Promise<Try<ActivationProof>> {
+  return attempt(() =>
+    pickActivationProof(
+      input.outcomes,
+      flip.flag,
+      flip.environment,
+      flip.environment,
+      {
+        release: undefined,
+        production: flip.production,
+        nonprodAccepted: input.nonprodAccepted,
+        clearance: () => input.clearance(),
+      },
+    ),
+  );
+}
+
 function entryRefusals(
   flip: Flip,
-  entry: ActivationEntry | undefined,
-  idea: string,
+  entry: ActivationEntry,
+  shared: ActivationProof,
 ): string[] {
-  return entry === undefined || entry.proof === idea
+  if (shared.proof === undefined) {
+    const why =
+      shared.refused.length > 0 ? `: ${shared.refused.join("; ")}` : "";
+    return [
+      `The ${ACTIVATION_RECORDS} entry for ${flip.flag} in ${flip.environment} names proof ${entry.proof}, but no proof counts on the head${why}. Remove the entry or record a proof that counts, then rerun`,
+    ];
+  }
+  const idea = shared.proof.idea;
+  return entry.proof === idea
     ? []
     : [
         `The ${ACTIVATION_RECORDS} entry for ${flip.flag} in ${flip.environment} names proof ${entry.proof}, but the confirmed outcome on the head is ${idea}. Set its proof to ${idea}, then rerun`,
@@ -195,9 +225,25 @@ async function flipRefusals(
   const entry = entries.find(
     (e) => e.flag === flip.flag && e.environment === flip.environment,
   );
-  return entry === undefined && flip.production
-    ? { refusals: [], entryAudit: missingEntry(flip, proven.idea) }
-    : { refusals: entryRefusals(flip, entry, proven.idea) };
+  const shared = await sharedPickOf(input, flip);
+  if (entry !== undefined) {
+    if (!shared.ok) {
+      return {
+        refusals: [
+          `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${shared.error}`,
+        ],
+      };
+    }
+    return { refusals: entryRefusals(flip, entry, shared.value) };
+  }
+  if (!flip.production) {
+    return { refusals: [] };
+  }
+  const idea =
+    shared.ok && shared.value.proof !== undefined
+      ? shared.value.proof.idea
+      : proven.idea;
+  return { refusals: [], entryAudit: missingEntry(flip, idea) };
 }
 
 export async function activationCheck(

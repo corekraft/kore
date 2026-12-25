@@ -73,14 +73,15 @@ const failedRun: Outcome = {
 };
 
 describe("activation check takes a flip on a proof that shares its run with another record", () => {
-  it("accepts the flip, and names the shared run under the proof-run item", async () => {
+  it("refuses an entry that names that proof when no proof counts, and names the shared run under the proof-run item", async () => {
     const result = await activationCheck(
       input({
         overlays: [flipIn(true)],
         outcomes: outcomesOf(liveRun, failedRun),
       }),
     );
-    expect(result.refusals).toEqual([]);
+    expect(result.flips).toEqual([]);
+    expect(result.refusals.join(" ")).toContain("no proof counts on the head");
     expect(result.runAudits).toEqual([
       expect.stringContaining("shared run run-7 failed"),
     ]);
