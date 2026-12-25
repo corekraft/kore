@@ -44,6 +44,7 @@ function copyFor(
     put: vi.fn<ObjectStore["put"]>(async (key) => {
       log.push(`put:${key}`);
     }),
+    list: vi.fn<ObjectStore["list"]>(async () => []),
   };
   const encrypt = vi.fn<StageLedgerCopyOptions["encrypt"]>(async () => {
     log.push("encrypt");
@@ -256,7 +257,10 @@ test("a listing the target denies comes back as a freshness-unknown warning, and
 test("with the literal flag ledger-offsite-copy set off in the environment, nothing is listed and nothing is stored", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   const list = vi.fn(async () => []);
-  const store = { put: vi.fn<ObjectStore["put"]>(async () => undefined) };
+  const store = {
+    put: vi.fn<ObjectStore["put"]>(async () => undefined),
+    list: vi.fn<ObjectStore["list"]>(async () => []),
+  };
   const copy = stageLedgerCopy({
     environment: { name: "vps", features: { "ledger-offsite-copy": false } },
     recipients: RECIPIENTS,

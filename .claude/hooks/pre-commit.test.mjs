@@ -68,7 +68,14 @@ function script(path, body) {
 function commit(
   files,
   failing = [],
-  { withMise = true, seed = {}, gitCrash = false, rerun, deleting = [] } = {},
+  {
+    withMise = true,
+    seed = {},
+    gitCrash = false,
+    rerun,
+    deleting = [],
+    workers,
+  } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), "pre-commit-"));
   try {
@@ -126,7 +133,7 @@ function commit(
     );
     script(
       join(bin, "npm"),
-      `echo "$*" >> "${log}"\necho "$(basename "$PWD") $*" >> "${log}.npm"\ncase " ${failing.join(" ")} " in *" $2 "*|*" $(basename "$PWD"):$2 "*) exit 1;; esac`,
+      `echo "$*" >> "${log}"\necho "$(basename "$PWD") $*" >> "${log}.npm"\ncase " $* " in *" test:unit "*) echo "\${KORE_TEST_WORKERS-unset}" >> "${log}.workers";; esac\ncase " ${failing.join(" ")} " in *" $2 "*|*" $(basename "$PWD"):$2 "*) exit 1;; esac`,
     );
     if (gitCrash) {
       const realGit = spawnSync("which", ["git"], {
@@ -160,6 +167,10 @@ function commit(
       KORE_HOST_ROOT: root,
       PATH: withMise ? `${bin}:${process.env.PATH}` : `${bin}:/usr/bin:/bin`,
     };
+    delete hookEnv.KORE_TEST_WORKERS;
+    if (workers !== undefined) {
+      hookEnv.KORE_TEST_WORKERS = workers;
+    }
     let result = spawnSync("sh", ["-e", join(root, "hook.sh")], {
       ...opts,
       env: hookEnv,
@@ -185,7 +196,17 @@ function commit(
     try {
       npmCalls = readFileSync(`${log}.npm`, "utf8");
     } catch {}
-    return { status: result.status, stderr: result.stderr, calls, npmCalls };
+    let unitWorkers = "";
+    try {
+      unitWorkers = readFileSync(`${log}.workers`, "utf8");
+    } catch {}
+    return {
+      status: result.status,
+      stderr: result.stderr,
+      calls,
+      npmCalls,
+      unitWorkers,
+    };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -251,6 +272,24 @@ for (const file of [
     assert.doesNotMatch(result.calls, /test:related/);
   });
 }
+
+test("the full kore unit suite runs with four workers when KORE_TEST_WORKERS is unset", () => {
+  const result = commit(["tools/kore/package.json"]);
+  assert.equal(result.status, 0);
+  assert.equal(result.unitWorkers, "4\n");
+});
+
+test("the full kore unit suite keeps the KORE_TEST_WORKERS value that is already set", () => {
+  const result = commit(["tools/kore/package.json"], [], { workers: "6" });
+  assert.equal(result.status, 0);
+  assert.equal(result.unitWorkers, "6\n");
+});
+
+test("the harness unit suite gets no KORE_TEST_WORKERS when it is unset", () => {
+  const result = commit(["tools/harness/package.json"]);
+  assert.equal(result.status, 0);
+  assert.equal(result.unitWorkers, "unset\n");
+});
 
 test("staging an infra file runs the specs that name its directory and the tree-wide specs", () => {
   const result = commit(["infra/charts/c/values.yaml"], [], {
@@ -385,10 +424,24 @@ test("a failing related test blocks the commit with one actionable line", () => 
   );
 });
 
-test("a failing full unit suite blocks the commit with one actionable line", () => {
+test("a failing full unit suite blocks the commit with one actionable line that names four workers when unset", () => {
   const result = commit(["tools/kore/package.json"], ["test:unit"]);
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /^pre-commit: unit tests failed; run .+\n$/);
+  assert.equal(
+    result.stderr,
+    "pre-commit: unit tests failed; run 'KORE_TEST_WORKERS=4 npm run test:unit' in tools/kore and fix them\n",
+  );
+});
+
+test("a failing full unit suite names the KORE_TEST_WORKERS value that is already set", () => {
+  const result = commit(["tools/kore/package.json"], ["test:unit"], {
+    workers: "6",
+  });
+  assert.notEqual(result.status, 0);
+  assert.equal(
+    result.stderr,
+    "pre-commit: unit tests failed; run 'KORE_TEST_WORKERS=6 npm run test:unit' in tools/kore and fix them\n",
+  );
 });
 
 for (const file of ["tools/harness/src/a.ts", "tools/harness/tests/a.ts"]) {

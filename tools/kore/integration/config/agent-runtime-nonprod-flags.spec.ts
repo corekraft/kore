@@ -27,6 +27,8 @@ test("the nonprod flag file of agent-runtime holds its flags, each one off, and 
     flags: {
       "agent-runtime.sandbox-api": false,
       "agent-runtime.substrate": false,
+      "agent-runtime.caller-tokens": false,
+      "agent-runtime.start-waits": false,
     },
   });
 });

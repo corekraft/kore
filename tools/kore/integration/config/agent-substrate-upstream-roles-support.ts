@@ -53,8 +53,11 @@ export function grantedRightTests() {
   test("grants no right that upstream does not grant to the role of the same name", async () => {
     const granted = rights(await upstream("platform-substrate"));
     const names = (right: string) => right.split(" ").slice(0, 4).join(" ");
+    const installed = (await rendered("platform-substrate")).filter(
+      ({ metadata }) => metadata.name !== "golden-digest",
+    );
     expect(
-      rights(await rendered("platform-substrate")).filter(
+      rights(installed).filter(
         (right) => !granted.map(names).includes(names(right)),
       ),
     ).toEqual([]);

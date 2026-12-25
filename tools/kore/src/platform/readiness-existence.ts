@@ -27,7 +27,7 @@ function kubectlCheck(
   };
 }
 
-function afterExists(
+export function afterExists(
   { runner, base }: ExistenceContext,
   resource: string,
   check: Check,
