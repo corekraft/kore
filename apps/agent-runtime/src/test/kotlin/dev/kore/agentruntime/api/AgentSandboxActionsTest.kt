@@ -10,6 +10,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.TerminalsFull
@@ -45,6 +46,12 @@ internal class ActingCluster(
     val done = mutableListOf<String>()
     val suspended = mutableSetOf<String>()
     var broken = false
+    var failWrites = false
+
+    override fun remember(record: SandboxRecord) {
+        if (failWrites) throw SandboxActionFailed("The record of the agent sandbox cannot be written.")
+        pods.remember(record)
+    }
     var sends = true
     var mute = false
     var full = false

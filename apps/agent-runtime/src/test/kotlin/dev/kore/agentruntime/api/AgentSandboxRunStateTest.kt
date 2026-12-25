@@ -31,6 +31,38 @@ class AgentSandboxRunStateTest {
         }
 
     @Test
+    fun `a suspend whose record cannot be written publishes no run state, and its repeat then answers the new one`() =
+        withApi(cluster = cluster, suspendEnabled = true) {
+            val id = heldSandbox()
+            cluster.failWrites = true
+
+            runStateCall(id, "suspend", "req-1", 0).andExpect(status().isBadGateway)
+            mvc.perform(get("/api/v1/agent-sandboxes/$id"))
+                .andExpect(jsonPath("$.runState").value("RUNNING"))
+                .andExpect(jsonPath("$.runVersion").value(0))
+
+            cluster.failWrites = false
+            runStateCall(id, "suspend", "req-1", 0)
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.runState").value("SUSPENDED"))
+                .andExpect(jsonPath("$.runVersion").value(1))
+        }
+
+    @Test
+    fun `a resume that names the requestId of the last suspend is refused, and runs nothing`() =
+        withApi(cluster = cluster, suspendEnabled = true) {
+            val id = heldSandbox()
+            runStateCall(id, "suspend", "req-1", 0).andExpect(status().isOk)
+
+            runStateCall(id, "resume", "req-1", 1)
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("REQUEST_ID_REUSED"))
+                .andExpect(jsonPath("$.detail.id").value(id))
+
+            assertEquals(listOf("suspend $id"), cluster.done)
+        }
+
+    @Test
     fun `a new agent sandbox answers the run state RUNNING at version 0 in get`() = withApi(cluster = cluster) {
         val id = heldSandbox()
 
