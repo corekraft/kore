@@ -292,6 +292,87 @@ class TranscriptFilterTest {
     }
 
     @Test
+    fun `masks a single-quoted value with doubled apostrophes, and keeps the fields after it`() {
+        assertEquals(
+            "password: '" + stars(14) + "', user: 'bob'",
+            TranscriptFilter.mask("password: 'abcd''efghijkl', user: 'bob'"),
+        )
+    }
+
+    @Test
+    fun `masks a single-quoted value with a shell-escaped apostrophe, and keeps the fields after it`() {
+        assertEquals(
+            "PASSWORD='" + stars(16) + "' user=bob",
+            TranscriptFilter.mask("PASSWORD='abcd'\\''efghijkl' user=bob"),
+        )
+    }
+
+    @Test
+    fun `masks a single-quoted value with doubled apostrophes inside escaped JSON, and keeps the fields after it`() {
+        assertEquals(
+            "{\\\"cmd\\\":\\\"PASSWORD='" + stars(14) + "'\\\",\\\"user\\\":\\\"bob\\\"}",
+            TranscriptFilter.mask("{\\\"cmd\\\":\\\"PASSWORD='abcd''efghijkl'\\\",\\\"user\\\":\\\"bob\\\"}"),
+        )
+    }
+
+    @Test
+    fun `masks an escaped single-quoted value with doubled apostrophes, and keeps the fields after it`() {
+        assertEquals(
+            "{\\\"cmd\\\":\\\"PASSWORD=\\'" + stars(16) + "\\'\\\",\\\"user\\\":\\\"bob\\\"}",
+            TranscriptFilter.mask("{\\\"cmd\\\":\\\"PASSWORD=\\'abcd\\'\\'efghijkl\\'\\\",\\\"user\\\":\\\"bob\\\"}"),
+        )
+    }
+
+    @Test
+    fun `masks an escaped single-quoted value with a shell-escaped apostrophe, and keeps the fields after it`() {
+        assertEquals(
+            "PASSWORD=\\'" + stars(20) + "\\' user=bob",
+            TranscriptFilter.mask("PASSWORD=\\'abcd\\'\\\\\\'\\'efghijkl\\' user=bob"),
+        )
+    }
+
+    @Test
+    fun `masks a single-quoted value of 100000 characters with doubled apostrophes, plain and escaped JSON`() {
+        val value = "ab''".repeat(25000)
+
+        assertEquals("password: '" + stars(100000) + "'", TranscriptFilter.mask("password: '$value'"))
+        assertEquals(
+            "{\\\"cmd\\\":\\\"PASSWORD='" + stars(100000) + "'\\\"}",
+            TranscriptFilter.mask("{\\\"cmd\\\":\\\"PASSWORD='$value'\\\"}"),
+        )
+    }
+
+    @Test
+    fun `masks a single-quoted value of 100000 characters with shell-escaped apostrophes`() {
+        val value = "ab'\\''".repeat(16666) + "wxyz"
+
+        assertEquals("PASSWORD='" + stars(100000) + "' user=bob", TranscriptFilter.mask("PASSWORD='$value' user=bob"))
+    }
+
+    @Test
+    fun `masks an escaped single-quoted value of 100000 characters`() {
+        val value = filler(100000)
+
+        assertEquals("PASSWORD=\\'" + stars(100000) + "\\'", TranscriptFilter.mask("PASSWORD=\\'$value\\'"))
+    }
+
+    @Test
+    fun `masks a double-quoted value that holds apostrophes, and keeps the fields after it`() {
+        assertEquals(
+            "password: \"" + stars(9) + "\", user: \"bob\"",
+            TranscriptFilter.mask("password: \"ab'cd''ef\", user: \"bob\""),
+        )
+    }
+
+    @Test
+    fun `masks an unquoted value of 100000 characters, and keeps the fields after it`() {
+        assertEquals(
+            "password=" + stars(100000) + ",user=bob",
+            TranscriptFilter.mask("password=" + filler(100000) + ",user=bob"),
+        )
+    }
+
+    @Test
     fun `keeps the text around a masked form and its length`() {
         val token = "ghp" + "_" + filler(36)
 
