@@ -7,12 +7,30 @@ import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
 const run = promisify(execFile);
+const mirror = "ghcr.io/corekraft/kore/mirror";
+const serviceImage = `${mirror}/agent-runtime-service@sha256:337ee681776f640a3ad5937f548f54adac0b735c638a5a254ed9a4f1817770eb`;
+const sandboxImage = `${mirror}/agent-runtime-agent-sandbox@sha256:15e77756a14466f0469356fd7e41ce44b6cad3dbba27ce8d80ee6d03713220cd`;
+const setupAccount =
+  "system:serviceaccount:agent-runtime-substrate-setup:substrate-setup";
+
+interface Container {
+  image: string;
+  args?: string[];
+}
 
 interface Manifest {
   kind: string;
   metadata: { name: string };
   data?: Record<string, string>;
-  spec?: { template?: { spec: { containers: { args?: string[] }[] } } };
+  spec?: {
+    template?: {
+      spec: {
+        containers: Container[];
+        initContainers?: Container[];
+        volumes?: { secret?: { items?: { key: string }[] } }[];
+      };
+    };
+  };
 }
 
 async function substrateOfNonprod() {
@@ -38,34 +56,71 @@ async function substrateOfNonprod() {
   const manifests = parseAllDocuments(text)
     .map((document) => document.toJS() as Manifest | null)
     .filter((manifest) => manifest !== null);
-  expect(manifests.length, "nothing of Agent Substrate rendered").toBeGreaterThan(
-    0,
-  );
-  return { text, manifests };
+  expect(
+    manifests.length,
+    "nothing of Agent Substrate rendered",
+  ).toBeGreaterThan(0);
+  return { manifests };
 }
 
-test("kore-nonprod renders Agent Substrate with no setup Job", async () => {
-  const { manifests } = await substrateOfNonprod();
-  const jobs = manifests
-    .filter(({ kind }) => kind === "Job")
-    .map(({ metadata }) => metadata.name);
+function apiServerArgs(manifests: Manifest[]): string[] {
+  return manifests
+    .filter(
+      ({ kind, metadata }) =>
+        kind === "Deployment" && metadata.name === "ate-api-server",
+    )
+    .flatMap(({ spec }) => spec!.template!.spec.containers)
+    .flatMap((container) => container.args ?? []);
+}
 
-  expect(jobs.filter((name) => name.startsWith("substrate-setup"))).toEqual([]);
+test("kore-nonprod names the account of the setup Job as the only bootstrap owner of ate-api-server", async () => {
+  const { manifests } = await substrateOfNonprod();
+
+  expect(
+    apiServerArgs(manifests).filter((arg) =>
+      arg.startsWith("--authz-bootstrap-owners"),
+    ),
+  ).toEqual([`--authz-bootstrap-owners=${setupAccount}`]);
 });
 
-test("kore-nonprod renders Agent Substrate with no actor template", async () => {
+test("kore-nonprod renders the setup Job with kubectl-ate from the mirrored service image", async () => {
   const { manifests } = await substrateOfNonprod();
-  const keys = manifests.flatMap(({ data }) => Object.keys(data ?? {}));
-
-  expect(keys).not.toContain("actor-template.json");
-});
-
-test("kore-nonprod renders Agent Substrate with no image of agent-runtime", async () => {
-  const { text } = await substrateOfNonprod();
-
-  expect(text.match(/\S*(agent-runtime\/|agent-runtime-s)\S*@sha256:\S*/g)).toBe(
-    null,
+  const job = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "Job" && metadata.name === "substrate-setup",
   );
+
+  expect(job?.spec?.template?.spec.initContainers?.map((c) => c.image)).toEqual(
+    [serviceImage],
+  );
+});
+
+test("kore-nonprod renders the actor template with the mirrored sandbox image", async () => {
+  const { manifests } = await substrateOfNonprod();
+  const setup = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "ConfigMap" && metadata.name === "substrate-setup",
+  );
+  const template = JSON.parse(setup?.data?.["actor-template.json"] ?? "{}") as {
+    containers?: Container[];
+  };
+
+  expect(template.containers?.map((c) => c.image)).toEqual([sandboxImage]);
+});
+
+test("kore-nonprod opens the writes of Agent Substrate to the golden store", async () => {
+  const { manifests } = await substrateOfNonprod();
+  const keys = manifests
+    .filter(
+      ({ kind, metadata }) =>
+        kind === "StatefulSet" && metadata.name === "ate-golden-store",
+    )
+    .flatMap(({ spec }) => spec!.template!.spec.volumes ?? [])
+    .flatMap((volume) => volume.secret?.items ?? [])
+    .map((item) => item.key)
+    .filter((key) => key.startsWith("s3-"));
+
+  expect(keys).toEqual(["s3-open.json"]);
 });
 
 test("kore-nonprod waits for the worker of the pool agent-runtime", async () => {
@@ -86,15 +141,10 @@ test("kore-nonprod waits for the worker of the pool agent-runtime", async () => 
 
 test("kore-nonprod gives ate-api-server an empty egress gateway identity", async () => {
   const { manifests } = await substrateOfNonprod();
-  const args = manifests
-    .filter(
-      ({ kind, metadata }) =>
-        kind === "Deployment" && metadata.name === "ate-api-server",
-    )
-    .flatMap(({ spec }) => spec!.template!.spec.containers)
-    .flatMap((container) => container.args ?? []);
 
   expect(
-    args.filter((arg) => arg.startsWith("--egress-gateway-spiffe-id")),
+    apiServerArgs(manifests).filter((arg) =>
+      arg.startsWith("--egress-gateway-spiffe-id"),
+    ),
   ).toEqual(["--egress-gateway-spiffe-id="]);
 });
