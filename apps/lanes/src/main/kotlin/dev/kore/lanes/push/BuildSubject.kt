@@ -16,9 +16,15 @@ const val MAX_SUBJECT_BYTES = 16 * 1024
 const val MAX_TITLE_CHARACTERS = 120
 const val MAX_LINK_CHARACTERS = 80
 
+const val MAX_CURRENT_WORK = 10
+const val MAX_PULL_REQUESTS = 10
+const val MAX_BLOCKERS = 5
+const val MAX_ASKS = 5
+
 private const val MAX_KEY_CHARACTERS = 60
 private const val SUBJECT_REFUSED = "subject-refused"
 private val LINK_PATTERN = Regex("https://github\\.com/corekraft/[A-Za-z0-9._-]+/(issues|pull)/[0-9]+")
+private val PRODUCT_PATTERN = Regex("[a-z0-9-]{1,40}")
 private val SCHEMA_MARKERS = listOf("ghp_", "github_pat_", "-----BEGIN", "/home/", "/Users/", "~/", "@")
 
 sealed interface SubjectBuild {
@@ -29,7 +35,12 @@ sealed interface SubjectBuild {
 
 private class Candidate(val station: Station, val line: LineRequest, val dot: Dot)
 
-fun buildSubject(product: String, requests: List<SourceRequest>, now: Instant): SubjectBuild {
+fun buildSubject(
+    product: String,
+    requests: List<SourceRequest>,
+    now: Instant,
+    fields: SourceFields = SourceFields(),
+): SubjectBuild {
     val lines = lineOf(product, requests, now)
     val counts = lines.associate { it.station to it.requests.size }
     val maxSpend = lines.flatMap { it.requests }.mapNotNull { it.spendCents }.maxOrNull() ?: 0L
@@ -50,6 +61,7 @@ fun buildSubject(product: String, requests: List<SourceRequest>, now: Instant): 
             }
         }
     candidates.firstNotNullOfOrNull { refusalOf(it) }?.let { return it }
+    fieldsRefusalOf(fields)?.let { return it }
 
     val ranked =
         candidates.sortedWith(
@@ -59,10 +71,15 @@ fun buildSubject(product: String, requests: List<SourceRequest>, now: Instant): 
             ),
         )
     var chosen = ranked.take(MAX_SUBJECT_REQUESTS)
-    var subject = subjectOf(product, now, counts, chosen)
-    while (subject.toJson().toByteArray().size > MAX_SUBJECT_BYTES && chosen.isNotEmpty()) {
-        chosen = chosen.dropLast(1)
-        subject = subjectOf(product, now, counts, chosen)
+    var lists = listsOf(fields)
+    var subject = subjectOf(product, now, counts, chosen, lists)
+    while (subject.toJson().toByteArray().size > MAX_SUBJECT_BYTES) {
+        if (chosen.isNotEmpty()) {
+            chosen = chosen.dropLast(1)
+        } else {
+            lists = lists.dropLastItem() ?: break
+        }
+        subject = subjectOf(product, now, counts, chosen, lists)
     }
     return SubjectBuild.Built(subject)
 }
@@ -131,11 +148,102 @@ private fun bandRank(band: Band): Int =
         Band.UNKNOWN -> 3
     }
 
+private fun fieldsRefusalOf(fields: SourceFields): SubjectBuild.Refused? {
+    val anyList = listOf(fields.currentWork, fields.blockers, fields.asks, fields.pullRequests).any { it != null }
+    if (anyList && fields.fieldsReadAt == null) {
+        return refused(
+            "The subject holds current work, blockers, asks or pull requests, and it needs fieldsReadAt, the UTC time that Lanes read those sources. " +
+                "Give fieldsReadAt that time, then push again.",
+        )
+    }
+    fields.currentWork?.firstNotNullOfOrNull { itemRefusalOf(it, "current work item") }?.let { return it }
+    fields.blockers?.firstNotNullOfOrNull { blockerRefusalOf(it) }?.let { return it }
+    fields.asks?.firstNotNullOfOrNull { itemRefusalOf(it, "ask") }?.let { return it }
+    fields.pullRequests?.firstNotNullOfOrNull { itemRefusalOf(it, "pull request") }?.let { return it }
+    return null
+}
+
+private fun itemRefusalOf(item: SourceItem, kind: String): SubjectBuild.Refused? {
+    val named = itemNameOf(kind, item.link)
+    if (item.title.isEmpty()) {
+        return refused("The title of $named is empty. Give it a title of 1 to $MAX_TITLE_CHARACTERS characters, then push again.")
+    }
+    problemIn(item.title)?.let { problem ->
+        return refused("The title of $named holds text that Lanes refuses ($problem). Remove it from the title, then push again.")
+    }
+    if (!isValidLink(item.link)) {
+        return refused(
+            "The link of a $kind must be at most $MAX_LINK_CHARACTERS characters and match " +
+                "https://github.com/corekraft/<repo>/issues/<number> or .../pull/<number>. Link it by that address, then push again.",
+        )
+    }
+    return null
+}
+
+private fun blockerRefusalOf(blocker: SourceBlocker): SubjectBuild.Refused? {
+    itemRefusalOf(SourceItem(blocker.title, blocker.link), "blocker")?.let { return it }
+    if (!isValidLink(blocker.blockerLink)) {
+        return refused(
+            "The blocking link of ${itemNameOf("blocker", blocker.link)} must be at most $MAX_LINK_CHARACTERS characters and match " +
+                "https://github.com/corekraft/<repo>/issues/<number> or .../pull/<number>. Link the blocking issue by that address, then push again.",
+        )
+    }
+    if (!PRODUCT_PATTERN.matches(blocker.blockerProduct)) {
+        return refused(
+            "The blocking product of ${itemNameOf("blocker", blocker.link)} must be 1 to 40 characters, each a to z, 0 to 9 or -. " +
+                "Name the product of the blocking issue, then push again.",
+        )
+    }
+    return null
+}
+
+private fun itemNameOf(kind: String, link: String): String =
+    if (isValidLink(link)) "the $kind at $link" else "a $kind with an invalid link"
+
+private data class SubjectLists(
+    val fieldsReadAt: String?,
+    val currentWork: LaneList<LaneItem>?,
+    val blockers: LaneList<LaneBlocker>?,
+    val asks: LaneList<LaneItem>?,
+    val pullRequests: LaneList<LaneItem>?,
+) {
+    fun dropLastItem(): SubjectLists? =
+        currentWork?.takeIf { it.items.isNotEmpty() }?.let { copy(currentWork = it.withoutLastItem()) }
+            ?: pullRequests?.takeIf { it.items.isNotEmpty() }?.let { copy(pullRequests = it.withoutLastItem()) }
+            ?: blockers?.takeIf { it.items.isNotEmpty() }?.let { copy(blockers = it.withoutLastItem()) }
+            ?: asks?.takeIf { it.items.isNotEmpty() }?.let { copy(asks = it.withoutLastItem()) }
+}
+
+private fun <T> LaneList<T>.withoutLastItem(): LaneList<T> = copy(items = items.dropLast(1))
+
+private fun listsOf(fields: SourceFields): SubjectLists =
+    SubjectLists(
+        fieldsReadAt = fields.fieldsReadAt?.toString(),
+        currentWork = capped(fields.currentWork, MAX_CURRENT_WORK) { itemOf(it) },
+        blockers = capped(fields.blockers, MAX_BLOCKERS) { blockerOf(it) },
+        asks = capped(fields.asks, MAX_ASKS) { itemOf(it) },
+        pullRequests = capped(fields.pullRequests, MAX_PULL_REQUESTS) { itemOf(it) },
+    )
+
+private fun <S, T> capped(source: List<S>?, limit: Int, make: (S) -> T): LaneList<T>? =
+    source?.let { LaneList(total = it.size, items = it.take(limit).map(make)) }
+
+private fun itemOf(source: SourceItem): LaneItem = LaneItem(source.title.take(MAX_TITLE_CHARACTERS), source.link)
+
+private fun blockerOf(source: SourceBlocker): LaneBlocker =
+    LaneBlocker(
+        title = source.title.take(MAX_TITLE_CHARACTERS),
+        link = source.link,
+        blockerLink = source.blockerLink,
+        blockerProduct = source.blockerProduct,
+    )
+
 private fun subjectOf(
     product: String,
     now: Instant,
     counts: Map<Station, Int>,
     chosen: List<Candidate>,
+    lists: SubjectLists,
 ): LaneSubject =
     LaneSubject(
         product = product,
@@ -149,6 +257,11 @@ private fun subjectOf(
                 live = counts.getValue(Station.LIVE),
             ),
         requests = chosen.map { laneRequestOf(it) },
+        fieldsReadAt = lists.fieldsReadAt,
+        currentWork = lists.currentWork,
+        blockers = lists.blockers,
+        asks = lists.asks,
+        pullRequests = lists.pullRequests,
     )
 
 private fun laneRequestOf(candidate: Candidate): LaneRequest {
