@@ -10,7 +10,7 @@ with the changes of items 7 and 13, atenet-router, with the changes of item 15, 
 with the changes of item 16.
 
 Each change of Kore is in patches/ or in templates/, beside the unchanged copy.
-The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
+The flag `agent-substrate` is on only in kore-nonprod and off elsewhere.
 
 1. patches/narrowed-roles.yaml replaces the ClusterRoles ate-controller and atelet. Neither has a
    verb that writes. Their writes are in Roles of the namespace agent-sandbox-workers, one verb for
@@ -47,8 +47,7 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    The default owner is kore-no-bootstrap-owner, which names nobody, because upstream makes each
    listed account a global owner. It gives
    objectstore-plugin the s3 backend, the store endpoint and the writer keys of the store. Reason:
-   Kore installs from a release, with one store and a memory limit on each container. The flag
-   `agent-substrate` keeps these two servers off.
+   Kore installs from a release, with one store and a memory limit on each container.
 8. patches/server-config.yaml is new. It holds the ConfigMaps of ate-api-server: the log level, the
    trusted token issuer, the database connection, the schema and roles of upstream, the snapshot
    location and the telemetry exporters. Reason: the setup program of upstream writes these, and
@@ -56,8 +55,7 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 9. templates/store.yaml is ours: the store of the golden snapshots, SeaweedFS, one replica on a
    claim that no backup covers, because a golden build makes the snapshots again. It mounts one of
    two identities files of the Secret ate-golden-store: the closed one with no write right, or the
-   open one while store.substrateWrites is true. It sends no usage report. The flag
-   `agent-substrate` keeps the store off.
+   open one while store.substrateWrites is true. It sends no usage report.
 10. Each port of the store listens only on loopback, because SeaweedFS 4.58 opens its S3 gRPC
    port, which asks for no right, on the same address as S3 and has no flag to turn it off. A
    second container of the same image forwards only port 8333 of the pod address to S3, with a
@@ -102,13 +100,11 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
    actor template that git renders" gives each choice. Its file is
    docs/domains/agent-runtime/decisions/0377-agent-runtime-gives-its-agent-sandboxes-one-worker-and-one-actor-template-that-git-renders.md.
-   Before the flag is on in nonprod, a readiness check must cover the
-   pool.
 15. templates/router.yaml renders atenet-router. It changes these fields of the Deployment: the
    replica count, each image to a pinned one, each memory request and limit, and a CPU request and
    limit for each container, all from values.yaml. It adds the one caller that the router admits: the ServiceAccount of agent-runtime,
    in the namespace caller.namespace. Upstream leaves this list to its setup program, and a router
-   with no list serves no call. The flag `agent-substrate` keeps the router off.
+   with no list serves no call.
 
 16. templates/egress.yaml renders atenet-egress with patches/egress-gateway.yaml. The gateway opens
    no TLS traffic. It keeps the tunnel and the chain that passes a connection on by its name, and

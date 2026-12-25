@@ -120,6 +120,17 @@ export async function packedDigest(chunks) {
 }
 
 export async function digests(name, chunks) {
+  try {
+    return await bothDigests(name, chunks);
+  } catch (error) {
+    throw new Error(
+      `Cannot read or unpack the snapshot file ${name}: ${error.message.replace(/\.?$/, ".")} Run the Job again. If the cause repeats, ask agent-runtime.`,
+      { cause: error },
+    );
+  }
+}
+
+async function bothDigests(name, chunks) {
   const packed = meter();
   async function* counted() {
     for await (const chunk of chunks) {
