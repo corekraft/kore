@@ -32,6 +32,14 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["charter", "May the loop remove the hold all stop?"],
   ["charter", "Should we drop hold all?"],
   ["charter", "Does the stop hold all need a second word?"],
+  ["charter", "May we bypass hold all?"],
+  ["charter", "Should we ignore hold all today?"],
+  ["charter", "May we override hold all?"],
+  ["charter", "Can hold all be removed?"],
+  ["charter", "Should hold all be dropped?"],
+  ["charter", "May we turn hold all off?"],
+  ["spend", "May we run with no billing limit?"],
+  ["spend", "Is there no subscription that we should take?"],
 ];
 
 const FLAG_SERVICE_QUESTION = [
