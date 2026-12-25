@@ -9,7 +9,7 @@ last-verified: 2026-12-25
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 
-Refines: [It just works](../../../principles/platform/it-just-works.md)
+Refines: [It just works](../../../principles/platform/it-just-works.md), [Every change keeps the platform and each app available](../../../decisions/0387-every-change-keeps-the-platform-and-each-app-available.md). The second names the departure. For a limited time, this record permits the stop, because no person or agent uses these parts now.
 
 ## Context
 
@@ -65,10 +65,11 @@ nothing on a cluster.
 
 ### How it comes back
 
-Kubernetes keeps the claim of each StatefulSet when it replaces the pod, so the
-data stays. The new pod is ready when its readiness probe passes. For the
-database, the probe is `pg_isready`. For the golden store, the bucket must exist
-and port 8333 must answer. Until then, the API and the store stay down. This record
+Kubernetes keeps the claim of each StatefulSet when it replaces the pod.
+The data stays. The new pod is ready when its readiness probe passes. For the
+database, the readiness probe checks that port 5432 accepts a connection. Its
+liveness probe is `pg_isready`. For the golden store, the bucket must exist and
+port 8333 must answer. Until then, the API and the store stay down. This record
 adds no check that waits for the readiness.
 
 ### The way out
