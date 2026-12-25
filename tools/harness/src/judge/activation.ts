@@ -5,13 +5,14 @@ import {
   type OutcomeRecords,
 } from "../flag/index.js";
 import type { ActivationEntry, EntryPair } from "./activation-entry.js";
-import { activationGate } from "./activation-gate.js";
+import { activationGate, type ProofTarget } from "./activation-gate.js";
 import {
   activationRule,
   type Flip,
   type OverlayPair,
 } from "./activation-rule.js";
 import type { ChangedFile } from "./diff.js";
+import { proofRunAudit } from "./proof-run-audit.js";
 
 export interface ActivationInput {
   files: readonly ChangedFile[];
@@ -29,6 +30,7 @@ export interface ActivationInput {
 export interface ActivationResult {
   flips: Flip[];
   refusals: string[];
+  runAudits?: string[];
 }
 
 type Try<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -99,18 +101,34 @@ function headOverlay(pair: OverlayPair | undefined, flip: Flip): Overlay {
   };
 }
 
+function targetOf(input: ActivationInput, flip: Flip): ProofTarget {
+  return {
+    flag: flip.flag,
+    environment: flip.environment,
+    release: undefined,
+    production: flip.production,
+    accepted: () => input.clearance(),
+    nonprodAccepted: input.nonprodAccepted,
+  };
+}
+
+async function runAuditOf(
+  input: ActivationInput,
+  flip: Flip,
+): Promise<string | undefined> {
+  const audit = await attempt(() =>
+    proofRunAudit(input.outcomes, targetOf(input, flip)),
+  );
+  return audit.ok
+    ? audit.value
+    : `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${audit.error}`;
+}
+
 type Proven = { ok: true; idea: string } | { ok: false; refusal: string };
 
 async function provenOf(input: ActivationInput, flip: Flip): Promise<Proven> {
   const found = await attempt(() =>
-    activationGate(input.outcomes, {
-      flag: flip.flag,
-      environment: flip.environment,
-      release: undefined,
-      production: flip.production,
-      accepted: () => input.clearance(),
-      nonprodAccepted: input.nonprodAccepted,
-    }),
+    activationGate(input.outcomes, targetOf(input, flip)),
   );
   if (!found.ok) {
     return {
@@ -187,12 +205,17 @@ export async function activationCheck(
     return refused([stop.value]);
   }
   const refusals = await decisionRefusals(input, rule.flips);
+  const runAudits: string[] = [];
   for (const flip of rule.flips) {
     refusals.push(...(await flipRefusals(input, flip, rule.entries ?? [])));
+    const audit = await runAuditOf(input, flip);
+    if (audit !== undefined) {
+      runAudits.push(audit);
+    }
   }
-  return refusals.length === 0
-    ? { flips: rule.flips, refusals }
-    : refused(refusals);
+  const result: ActivationResult =
+    refusals.length === 0 ? { flips: rule.flips, refusals } : refused(refusals);
+  return runAudits.length === 0 ? result : { ...result, runAudits };
 }
 
 function refused(refusals: string[]): ActivationResult {
