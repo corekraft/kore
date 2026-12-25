@@ -13,8 +13,11 @@ const noStore = (error, url, tried) =>
     { cause: error },
   );
 
+const unreachable =
+  /^(ECONNREFUSED|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|EHOSTUNREACH|ENETUNREACH)$/;
+
 const noApi = (error) =>
-  error.cause?.code
+  unreachable.test(error.cause?.code)
     ? new Error(
         `Cannot reach the Kubernetes API (${error.cause.code}). The address of the API server can have changed since the install. Run \`kore platform up --environment <environment>\` again, then run the Job again.`,
       )

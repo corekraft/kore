@@ -9,7 +9,7 @@ export const ledger = "golden-snapshot-digests";
 export const setup = "agent-runtime-substrate-setup";
 export const tag = "6b1f2c9e-4d7a-4f0b-9a3e-2c8d5e1f7a90";
 
-const env = {
+export const env = {
   KUBERNETES_SERVICE_HOST: "10.43.0.1",
   KUBERNETES_SERVICE_PORT: "443",
   ATE_GOLDEN_STORE_SERVICE_HOST: "10.43.7.7",
