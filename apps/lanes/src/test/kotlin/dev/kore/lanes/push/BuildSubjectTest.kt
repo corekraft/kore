@@ -373,6 +373,40 @@ class BuildSubjectTest {
     }
 
     @Test
+    fun `refuses the subject when a current work item title holds a joined token, and the message does not hold it`() {
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+
+        val refusal = refusedWith(SourceFields(currentWork = listOf(item(title = "Work on $token")), fieldsReadAt = readAt))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message).contains(linkOf8291).doesNotContain(token)
+    }
+
+    @Test
+    fun `refuses the subject when a blocker title holds a joined token, and the message does not hold it`() {
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+
+        val refusal = refusedWith(SourceFields(blockers = listOf(blockerOf(title = "Blocked by $token")), fieldsReadAt = readAt))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message).contains("blocker").doesNotContain(token)
+    }
+
+    @Test
+    fun `cuts requests before list items when the subject is over 16 KiB, and keeps every list item`() {
+        val requests =
+            (1..50).map { request("k$it".padEnd(60, 'x'), Station.GRILLING, title = "t".repeat(120), link = "https://github.com/corekraft/" + "x".repeat(40) + "/issues/12") }
+        val currentWork = (1..3).map { item("Work $it") }
+
+        val outcome = buildSubject("undercurrent", requests, now, SourceFields(currentWork = currentWork, fieldsReadAt = readAt))
+
+        assertThat(outcome).isInstanceOf(SubjectBuild.Built::class.java)
+        val subject = (outcome as SubjectBuild.Built).subject
+        assertThat(subject.requests.size).isLessThan(50)
+        assertThat(subject.currentWork).isEqualTo(LaneList(total = 3, items = currentWork.map { LaneItem(it.title, it.link) }))
+    }
+
+    @Test
     fun `refuses the subject when a blocker names a blocking link that is not a GitHub issue`() {
         val refusal = refusedWith(SourceFields(blockers = listOf(blockerOf(blockerLink = "https://example.com/issues/8")), fieldsReadAt = readAt))
 
