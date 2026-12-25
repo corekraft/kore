@@ -728,8 +728,8 @@ description = "Run tofu validate in every infra/tofu/stacks directory that holds
 run = "infra/tofu/validate-stacks.sh"
 
 [tasks.test-integration-credential-provider-stack]
-description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider. Its apply script runs from scratch git checkouts against a stub OpenBao with made-up values. It refuses each flag, head of main and suborg list that it checks, and it reads no token yet: no cluster, no apply to a real OpenBao"
-run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/credential-provider-stack.spec.ts"
+description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider. Its apply script runs from scratch git checkouts against a stub OpenBao with made-up values. It refuses each flag, head of main, suborg list, stack change and hidden git bit that it checks, and it reads no token yet: no cluster, no apply to a real OpenBao"
+run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/credential-provider-stack.spec.ts integration/diagnostics/credential-provider-stack-clean.spec.ts"
 
 [tasks.test-opa]
 description = "Run colocated Rego policy specifications with the OPA CLI; the image-policy chart's rules run as Rego v0, the way Policy Controller parses them"
