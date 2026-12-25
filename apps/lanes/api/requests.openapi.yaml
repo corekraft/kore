@@ -304,7 +304,7 @@ components:
       type: object
       required: [title, product, sourceLink]
       properties:
-        title: {type: string}
+        title: {type: string, minLength: 1, maxLength: 200}
         product: {$ref: '#/components/schemas/ProductSlug'}
         sourceLink: {type: string, format: uri}
     SpecRequest:

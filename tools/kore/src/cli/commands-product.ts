@@ -1,4 +1,13 @@
+import { featureEnabled } from "../config/index.js";
 import type { CommandContext } from "./context.js";
+import { stringFlag } from "./flags.js";
+import {
+  discoverEndpoints,
+  pollForToken,
+  requestDeviceCode,
+  type GrantHttp,
+} from "./login-device-grant.js";
+import { print } from "./output.js";
 import {
   attachmentEnabled,
   memoryStore,
@@ -38,4 +47,76 @@ export async function serviceCommand(
   const result = serviceStatusCommand(name, records);
   process.stdout.write(result.text);
   return result.code;
+}
+
+export const loginFlag = "kore-login";
+
+export interface LoginDeps {
+  http: GrantHttp;
+  now(): number;
+  sleep(ms: number): Promise<void>;
+  announce(line: string): void;
+}
+
+async function jsonReply(response: Response): Promise<{
+  status: number;
+  body: unknown;
+}> {
+  return {
+    status: response.status,
+    body: await response.json().catch(() => null),
+  };
+}
+
+export function liveLoginDeps(): LoginDeps {
+  return {
+    http: {
+      get: async (url) =>
+        jsonReply(
+          await fetch(url, { headers: { accept: "application/json" } }),
+        ),
+      postForm: async (url, form) =>
+        jsonReply(
+          await fetch(url, {
+            method: "POST",
+            headers: {
+              accept: "application/json",
+              "content-type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams(form),
+          }),
+        ),
+    },
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    announce: (line) => {
+      process.stderr.write(`${line}\n`);
+    },
+  };
+}
+
+export async function loginCommand(
+  context: CommandContext,
+  deps: LoginDeps = liveLoginDeps(),
+): Promise<number> {
+  const { repository, environmentName, parsed, json } = context;
+  if (!featureEnabled(repository.environment, loginFlag)) {
+    throw new Error(
+      `kore login is off in environment ${environmentName}: the feature "${loginFlag}" is off in its overlay. The flag is turned on only after its activation; see infra/catalog/flags.yaml.`,
+    );
+  }
+  const issuer = stringFlag(parsed, "issuer");
+  if (issuer === undefined) {
+    throw new Error(
+      "kore login needs --issuer <url>: name the identity provider's realm URL, such as https://identity.example/realms/kore.",
+    );
+  }
+  const endpoints = await discoverEndpoints(deps.http, issuer);
+  const device = await requestDeviceCode(deps.http, endpoints);
+  deps.announce(
+    `Open ${device.verificationUri} and enter the code ${device.userCode}. The code expires in ${device.expiresIn} seconds.`,
+  );
+  const token = await pollForToken(deps.http, endpoints, device, deps);
+  print({ login: "approved", tokenExpiresIn: token.expiresIn }, json);
+  return 0;
 }

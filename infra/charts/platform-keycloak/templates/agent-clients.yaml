@@ -24,7 +24,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-options: Prune=false
 spec:
-  deletionPolicy: Orphan
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
   providerConfigRef:
     kind: ClusterProviderConfig
     name: keycloak
@@ -32,14 +32,14 @@ spec:
     realmId: platform
     clientId: {{ .clientId }}
     name: {{ .displayName }}
-    enabled: true
+    enabled: {{ if .disabled }}false{{ else }}true{{ end }}
     accessType: CONFIDENTIAL
     standardFlowEnabled: false
     implicitFlowEnabled: false
     directAccessGrantsEnabled: false
     serviceAccountsEnabled: true
     oauth2DeviceAuthorizationGrantEnabled: false
-    standardTokenExchangeEnabled: true
+    standardTokenExchangeEnabled: {{ if .audience }}false{{ else }}true{{ end }}
 {{- if .audience }}
     fullScopeAllowed: false
     accessTokenLifespan: "300"
@@ -57,7 +57,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-options: Prune=false
 spec:
-  deletionPolicy: Orphan
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
   providerConfigRef:
     kind: ClusterProviderConfig
     name: keycloak
@@ -78,7 +78,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-options: Prune=false
 spec:
-  deletionPolicy: Orphan
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
   providerConfigRef:
     kind: ClusterProviderConfig
     name: keycloak

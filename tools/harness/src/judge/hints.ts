@@ -22,6 +22,7 @@ import {
   existingFlags,
   flipEntered,
   undeclaredAppFlags,
+  unreadableAppFlagFiles,
 } from "./feature-flags.js";
 export { NOT_BEHAVIOUR };
 export type { FlagConstant };
@@ -37,6 +38,7 @@ export type Hints = Record<string, unknown>;
 export interface BaseOverlay {
   environment: string;
   features: Record<string, unknown> | null;
+  production?: boolean;
 }
 
 const ENTRY = /"?([\w.-]+)"?\s*:\s*(true|false)\b/g;
@@ -209,11 +211,17 @@ const BUILDERS: Record<Pattern, Builder> = {
     const flags = [...flagChanges(files), ...appFlagChanges(files)];
     if (flags.length > 0) {
       const undeclared = undeclaredAppFlags(files, overlays);
+      const production = productionTurnOns(flagChanges(files), overlays);
+      const appProduction = productionTurnOns(appFlagChanges(files), overlays);
       return {
         flags,
         flagPresentAndOff:
           flags.every((f) => !f.value) || flipEntered(files, flags, overlays),
         ...(undeclared.length > 0 ? { undeclaredAppFlags: undeclared } : {}),
+        ...(production.length > 0 ? { productionTurnOns: production } : {}),
+        ...(appProduction.length > 0
+          ? { productionAppFlagTurnOns: appProduction }
+          : {}),
       };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
@@ -287,6 +295,19 @@ const BUILDERS: Record<Pattern, Builder> = {
   }),
 };
 
+function productionTurnOns(
+  flags: readonly FlagChange[],
+  overlays: readonly BaseOverlay[],
+): FlagChange[] {
+  return flags.filter(
+    (f) =>
+      f.value &&
+      overlays.some(
+        (o) => o.environment === f.environment && o.production === true,
+      ),
+  );
+}
+
 export function hintsFor(
   pattern: Pattern,
   files: readonly ChangedFile[],
@@ -294,5 +315,9 @@ export function hintsFor(
   constants: readonly FlagConstant[] = [],
   gates: FeatureGates = NO_GATE_TEXTS,
 ): Hints {
-  return BUILDERS[pattern](files, overlays, constants, gates);
+  const hints = BUILDERS[pattern](files, overlays, constants, gates);
+  const unreadableFiles = unreadableAppFlagFiles(files, overlays);
+  return unreadableFiles.length > 0 && pattern === "feature-flagged"
+    ? { ...hints, unreadableAppFlagFiles: unreadableFiles }
+    : hints;
 }
