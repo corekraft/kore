@@ -80,7 +80,7 @@
       "additionalProperties": false,
       "required": ["title", "link"],
       "properties": {
-        "title": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 120 },
+        "title": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 80 },
         "link": { "$ref": "#/$defs/link" }
       }
     },
@@ -89,7 +89,7 @@
       "additionalProperties": false,
       "required": ["title", "link", "blockerLink", "blockerProduct"],
       "properties": {
-        "title": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 120 },
+        "title": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 80 },
         "link": { "$ref": "#/$defs/link" },
         "blockerLink": { "$ref": "#/$defs/link" },
         "blockerProduct": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" }

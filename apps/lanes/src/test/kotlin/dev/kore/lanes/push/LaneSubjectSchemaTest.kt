@@ -133,6 +133,24 @@ class LaneSubjectSchemaTest {
         assertThat(problems).containsExactly("\$.asks.items[0].link does not match the pattern of the schema.")
     }
 
+    @Test
+    fun `accepts a list item title of 80 characters, the longest list item title the schema allows`() {
+        val title = "a".repeat(80)
+
+        val problems = LaneSubjectSchemaCheck.problems(withLists.copy(asks = LaneList(total = 1, items = listOf(LaneItem(title, LINK)))).toJson())
+
+        assertThat(problems).isEmpty()
+    }
+
+    @Test
+    fun `refuses a list item title of 81 characters, one longer than the schema allows`() {
+        val title = "a".repeat(81)
+
+        val problems = LaneSubjectSchemaCheck.problems(withLists.copy(asks = LaneList(total = 1, items = listOf(LaneItem(title, LINK)))).toJson())
+
+        assertThat(problems).containsExactly("\$.asks.items[0].title is longer than the schema allows.")
+    }
+
     @ParameterizedTest
     @MethodSource("fakeSecretMarkers")
     fun `refuses a list item title that holds a token marker, a key marker, a home path or an email address`(marker: String) {
