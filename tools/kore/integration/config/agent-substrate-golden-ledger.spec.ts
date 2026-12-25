@@ -90,9 +90,23 @@ test("says to run again when another write came first", async () => {
   ).rejects.toThrow("Nothing was written. Run the Job again.");
 });
 
-test("names the call that the API refused", async () => {
-  const { opened } = await ledger(new Response("{}", { status: 403 }));
-  await expect(opened.read()).rejects.toThrow(
-    "answered 403 to the GET of the ConfigMap setup/golden-snapshot-digests",
-  );
-});
+const chart =
+  "Check that the chart made the ConfigMap, the Role and the RoleBinding, then run the Job again.";
+const short =
+  "The API failed for a short time. Run the Job again. If it repeats, ask agent-runtime.";
+
+test.each([
+  [403, chart],
+  [404, chart],
+  [429, short],
+  [500, short],
+  [503, short],
+])(
+  "names the call that the API refused with %i, and says what to do",
+  async (status, next) => {
+    const { opened } = await ledger(new Response("{}", { status }));
+    await expect(opened.read()).rejects.toThrow(
+      `answered ${status} to the GET of the ConfigMap setup/golden-snapshot-digests. ${next}`,
+    );
+  },
+);
