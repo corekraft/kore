@@ -478,7 +478,7 @@
           "idea": { "type": "string" },
           "holder": { "type": ["string", "null"] },
           "signIn": { "type": "boolean", "description": "True when the agent sandbox is marked for sign-in." },
-          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"], "description": "The run state that a suspend or a resume set last. SUSPENDED after a suspend, RUNNING after a resume. Substrate can suspend an actor by itself; then this field can still read RUNNING until the sweep ends the agent sandbox, and the view shows no other fact about it." },
+          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"], "description": "The run state that a suspend or a resume set last. SUSPENDED after a suspend, RUNNING after a resume. The platform can suspend a sandbox on its own; then this field can still read RUNNING until the sweep ends the agent sandbox." },
           "runVersion": { "type": "integer", "description": "The version of the run state, which a suspend or a resume names." },
           "endWarning": {
             "type": ["string", "null"],
