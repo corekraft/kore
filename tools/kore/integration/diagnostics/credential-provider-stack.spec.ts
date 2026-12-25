@@ -236,7 +236,7 @@ test.each(refusals)("$name", async (refusal) => {
   });
 }, 300_000);
 
-test("clears the TF_ and GIT_ variables before any program starts, so a git wrapper records none", async () => {
+test("clears the TF_, GIT_ and VAULT_ variables before any program starts, so a git wrapper records none", async () => {
   await withApplyFixtures(async ({ stack, openBao }) => {
     const parent = join(stack, "../../../../..");
     const record = join(parent, "git-environment.txt");
@@ -247,9 +247,10 @@ test("clears the TF_ and GIT_ variables before any program starts, so a git wrap
       REAL_PATH: process.env.PATH ?? "",
       TF_VAR_made_up: "made up",
       GIT_AUTHOR_NAME: "Made Up",
+      VAULT_ADDR: "http://127.0.0.1:1",
     });
     assert.match(run.output, /applies nothing/);
-    assert.doesNotMatch(await readFile(record, "utf8"), /^(TF_|GIT_)/m);
+    assert.doesNotMatch(await readFile(record, "utf8"), /^(TF_|GIT_|VAULT_)/m);
     assert.deepEqual(openBao.requests, []);
   });
 }, 300_000);

@@ -3,7 +3,7 @@ set -euo pipefail
 
 for variable in $(compgen -e); do
   case "$variable" in
-    GIT_* | TF_*) unset "$variable" ;;
+    GIT_* | TF_* | VAULT_*) unset "$variable" ;;
   esac
 done
 
