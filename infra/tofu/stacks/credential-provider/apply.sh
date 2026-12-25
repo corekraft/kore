@@ -66,5 +66,28 @@ if [ -n "$suborg_status" ] || ! git diff --quiet origin/main -- "$suborgs"; then
   exit 2
 fi
 
+prefix=$(git rev-parse --show-prefix)
+if ! porcelain=$(git status --porcelain --untracked-files=all --ignored -- .); then
+  printf 'The stack checks could not run: git status failed. Fix the checkout, then run the apply again.\n' >&2
+  exit 2
+fi
+unexpected=$(printf '%s\n' "$porcelain" | grep -v -E "^!! ${prefix}(\.terraform/|terraform\.tfstate(\.backup)?\$)" || true)
+if [ -n "$unexpected" ]; then
+  printf '%s\n' "$unexpected" >&2
+  printf 'The stack has changes that are not committed, or files that git ignores and OpenTofu would load. Commit or remove each path listed above, then run the apply from the head of main.\n' >&2
+  exit 2
+fi
+
+if ! listing=$(git ls-files -v -- . "$suborgs"); then
+  printf 'The stack checks could not run: git ls-files failed. Fix the checkout, then run the apply again.\n' >&2
+  exit 2
+fi
+hidden=$(printf '%s\n' "$listing" | grep -E '^[a-zS] ' || true)
+if [ -n "$hidden" ]; then
+  printf '%s\n' "$hidden" >&2
+  printf 'git hides these paths from status and diff, with assume-unchanged or skip-worktree. Clear the bit with `git update-index --no-assume-unchanged` or `--no-skip-worktree`, then run the apply again.\n' >&2
+  exit 2
+fi
+
 printf 'All checks pass. This change applies nothing and reads no token. The apply that the person approves is a later change.\n' >&2
 exit 2
