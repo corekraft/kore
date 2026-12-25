@@ -45,6 +45,8 @@ interface PodSpec {
   automountServiceAccountToken: boolean;
   securityContext?: { fsGroup?: number };
   containers: {
+    startupProbe?: unknown;
+    livenessProbe?: unknown;
     env: { name: string; value?: string }[];
     volumeMounts: { name: string; mountPath: string }[];
   }[];
@@ -104,6 +106,24 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
   expect(deployment.spec?.template?.spec.containers[0]?.env).toContainEqual({
     name: "AGENT_RUNTIME_API_ENABLED",
     value: "false",
+  });
+});
+
+test("the startupProbe value adds a startup probe on the liveness path, and the liveness probe does not change", async () => {
+  const app = only(
+    await render('startupProbe={"periodSeconds":5,"failureThreshold":36}'),
+    "Deployment",
+  ).spec!.template!.spec.containers[0]!;
+  const httpGet = { path: "/actuator/health/liveness", port: "http" };
+  expect(app.startupProbe).toEqual({
+    httpGet,
+    periodSeconds: 5,
+    failureThreshold: 36,
+  });
+  expect(app.livenessProbe).toEqual({
+    httpGet,
+    initialDelaySeconds: 10,
+    periodSeconds: 10,
   });
 });
 
