@@ -148,7 +148,24 @@ export class KeycloakTestUsers {
       this.token = await this.renew();
       reply = await this.send("DELETE", path);
     }
+    if (reply.status === 404) {
+      return;
+    }
     expectStatus(reply, 204, `remove the test user ${userId}`);
+  }
+
+  async findIdByUsername(username: string): Promise<string | undefined> {
+    const reply = await this.send(
+      "GET",
+      `/admin/realms/${this.realm}/users?username=${encodeURIComponent(username)}&exact=true`,
+    );
+    if (reply.status !== 200) {
+      throw new Error(
+        `Keycloak refused to look up the test user ${username}: HTTP ${reply.status}. Check that Keycloak runs with kore platform up and that the keycloak-admin Secret matches it, then run the make step again.`,
+      );
+    }
+    const users = JSON.parse(reply.body) as { id: string; username: string }[];
+    return users.find((user) => user.username === username)?.id;
   }
 
   private async send(

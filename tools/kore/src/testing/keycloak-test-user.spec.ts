@@ -166,6 +166,46 @@ describe("KeycloakTestUsers", () => {
     expect(del?.input).toContain("/admin/realms/platform/users/u-42");
     expect(del?.input).toContain('request = "DELETE"');
   });
+
+  it("treats a test user that is already gone as removed", async () => {
+    const { runner, curlCalls } = fakeRunner(() => "HTTP/2 404\n\n");
+    const users = await KeycloakTestUsers.connect(repository, runner);
+    await expect(users.remove("u-42")).resolves.toBeUndefined();
+    expect(curlCalls().at(-1)?.input).toContain('request = "DELETE"');
+  });
+});
+
+describe("KeycloakTestUsers lookup by username", () => {
+  it("finds the id of a test user by its exact username", async () => {
+    const { runner, curlCalls } = fakeRunner(
+      () => 'HTTP/2 200\n\n[{"id":"u-7","username":"proof-person-ab12"}]',
+    );
+    const users = await KeycloakTestUsers.connect(repository, runner);
+    await expect(users.findIdByUsername("proof-person-ab12")).resolves.toBe(
+      "u-7",
+    );
+    expect(curlCalls().at(-1)?.input).toContain(
+      "/admin/realms/platform/users?username=proof-person-ab12&exact=true",
+    );
+  });
+
+  it("finds no id when no test user has that exact username", async () => {
+    const { runner } = fakeRunner(
+      () => 'HTTP/2 200\n\n[{"id":"u-8","username":"proof-person-other"}]',
+    );
+    const users = await KeycloakTestUsers.connect(repository, runner);
+    await expect(
+      users.findIdByUsername("proof-person-ab12"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("names the next step when Keycloak refuses the lookup", async () => {
+    const { runner } = fakeRunner(() => "HTTP/2 500\n\n");
+    const users = await KeycloakTestUsers.connect(repository, runner);
+    await expect(users.findIdByUsername("proof-person-ab12")).rejects.toThrow(
+      /HTTP 500.*kore platform up.*run the make step again/,
+    );
+  });
 });
 
 describe("KeycloakTestUsers check user", () => {
