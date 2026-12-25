@@ -2,6 +2,8 @@ gateway:
   certificateSecret: kore-local-tls
 issuer:
   name: kore-local-ca
+agentRuntime:
+  namespace: ""
 features:
   in-cluster-ca: false
   acme-dns01: false

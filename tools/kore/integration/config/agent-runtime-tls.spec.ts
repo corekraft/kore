@@ -25,6 +25,7 @@ interface Probe {
 
 interface Manifest {
   kind: string;
+  metadata?: { name: string; namespace?: string };
   spec?: {
     type?: string;
     template?: {
@@ -42,6 +43,12 @@ interface Manifest {
   };
 }
 
+function manifestsOf(stdout: string): Manifest[] {
+  return parseAllDocuments(stdout)
+    .map((document) => document.toJS() as Manifest | null)
+    .filter((manifest): manifest is Manifest => manifest !== null);
+}
+
 async function chart(...args: string[]): Promise<Manifest[]> {
   const { stdout } = await run("helm", [
     "template",
@@ -51,9 +58,31 @@ async function chart(...args: string[]): Promise<Manifest[]> {
     namespace,
     ...args,
   ]);
-  return parseAllDocuments(stdout)
-    .map((document) => document.toJS() as Manifest | null)
-    .filter((manifest): manifest is Manifest => manifest !== null);
+  return manifestsOf(stdout);
+}
+
+async function platformCertificates(
+  args: string[],
+  nonprodOverlay = true,
+): Promise<Manifest[]> {
+  const root = await findRoot();
+  const { stdout } = await run("helm", [
+    "template",
+    "kore-local-tls",
+    join(root, "infra/charts/platform-certificate"),
+    "--namespace",
+    "kore-system",
+    "--set",
+    "gateway.hostname=kore.internal",
+    ...(nonprodOverlay
+      ? [
+          "-f",
+          join(root, "infra/environments/nonprod/values/kore-local-tls.yaml"),
+        ]
+      : []),
+    ...args,
+  ]);
+  return manifestsOf(stdout);
 }
 
 function pod(manifests: Manifest[]) {
@@ -112,11 +141,38 @@ test("with the service flag on and no certificate issuer, the render refuses and
   );
 });
 
-test("with a certificate issuer, a short-lived certificate names the service in its namespace", async () => {
-  const certificate = (await chart(...issued)).find(
-    ({ kind }) => kind === "Certificate",
+test("the service chart renders no certificate of its own, the platform certificate chart issues it", async () => {
+  expect((await chart(...issued)).map(({ kind }) => kind)).not.toContain(
+    "Certificate",
+  );
+});
+
+test("with the service flag off, the platform certificate chart issues no service certificate", async () => {
+  expect(
+    (await platformCertificates([], false)).filter(
+      ({ metadata }) => metadata?.name === "agent-runtime-tls",
+    ),
+  ).toEqual([]);
+});
+
+test("with the service flag on and no namespace of the service, the platform certificate chart refuses and names the value to set", async () => {
+  await expect(
+    platformCertificates(["--set", `${flag}=true`], false),
+  ).rejects.toThrow(/agentRuntime\.namespace.*agent-runtime-service/s);
+});
+
+test("with the service flag on, the platform certificate chart issues a short-lived certificate that names the service in its namespace", async () => {
+  const certificate = (
+    await platformCertificates(["--set", `${flag}=true`])
+  ).find(
+    ({ kind, metadata }) =>
+      kind === "Certificate" && metadata?.name === "agent-runtime-tls",
   )!;
 
+  expect(certificate.metadata).toEqual({
+    name: "agent-runtime-tls",
+    namespace,
+  });
   expect(certificate.spec).toEqual({
     secretName: "agent-runtime-tls",
     duration: "24h",

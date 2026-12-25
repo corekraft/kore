@@ -257,19 +257,3 @@ metadata:
 spec:
   selector: {app.kubernetes.io/name: agent-runtime}
   ports: [{name: http, port: 8080, targetPort: http}]
-{{- with $issuer }}
----
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: agent-runtime-tls
-spec:
-  secretName: agent-runtime-tls
-  duration: 24h
-  renewBefore: 8h
-  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
-  dnsNames:
-    - agent-runtime.{{ $.Release.Namespace }}.svc
-    - agent-runtime.{{ $.Release.Namespace }}.svc.cluster.local
-  issuerRef: {kind: ClusterIssuer, name: {{ . | quote }}}
-{{- end }}
