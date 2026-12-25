@@ -98,7 +98,19 @@ test("reads the schemaVersion, built and from of grype db status", () => {
 test("names the cause database missing when grype db status cannot be read", () => {
   const database = readDatabase(fakeDeps({ db: exited(1) }));
   expect(database.cause).toBe("database missing");
+  expect(database.problem).toBe("grype db status exited with code 1.");
+});
+
+test("names the cause tool missing when Grype is not installed for the database check", () => {
+  const database = readDatabase(fakeDeps({ db: exited(127) }));
+  expect(database.cause).toBe("tool missing");
+  expect(database.problem).toBe("Grype is not on PATH.");
+});
+
+test("names the cause database missing when grype db status prints no database fields", () => {
+  const database = readDatabase(fakeDeps({ db: ok("{}") }));
+  expect(database.cause).toBe("database missing");
   expect(database.problem).toBe(
-    "grype db status exited with code 1. Run grype db update, then scan again.",
+    "grype db status printed no schemaVersion, built and from.",
   );
 });

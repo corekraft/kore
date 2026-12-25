@@ -83,13 +83,13 @@ export function readDatabase(deps: ScanDeps): DatabaseCheck {
   if (result.code === missingToolCode) {
     return {
       cause: "tool missing",
-      problem: "Grype is not on PATH. Install Grype, then scan again.",
+      problem: "Grype is not on PATH.",
     };
   }
   if (result.code !== 0) {
     return {
       cause: "database missing",
-      problem: `grype db status exited with code ${result.code}. Run grype db update, then scan again.`,
+      problem: `grype db status exited with code ${result.code}.`,
     };
   }
   const status = databaseStatus(result.stdout);
@@ -97,8 +97,7 @@ export function readDatabase(deps: ScanDeps): DatabaseCheck {
     ? { status }
     : {
         cause: "database missing",
-        problem:
-          "grype db status printed no schemaVersion, built and from. Run grype db update, then scan again.",
+        problem: "grype db status printed no schemaVersion, built and from.",
       };
 }
 
