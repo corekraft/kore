@@ -151,6 +151,7 @@ class SubstrateSandboxCluster(
                 runState = before?.runState ?: record.runState,
                 runVersion = before?.runVersion ?: record.runVersion,
                 runRequestId = before?.runRequestId,
+                commandKeys = before?.commandKeys ?: emptyList(),
             )
         }
         val started = record.copy(startedAt = stored.startedAt, lastActiveAt = stored.lastActiveAt)
@@ -362,6 +363,7 @@ class SubstrateSandboxCluster(
                 runState = record.runState,
                 runVersion = record.runVersion,
                 runRequestId = record.runRequestId,
+                commandKeys = record.commandKeys,
             )
         }
     }

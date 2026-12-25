@@ -1014,6 +1014,7 @@ class SandboxService(
                 runState = own.runState,
                 runVersion = own.runVersion,
                 runRequestId = own.runRequestId,
+                commandKeys = own.commandKeys,
             )
         }
 
