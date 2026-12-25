@@ -13,7 +13,10 @@ vi.mock("../config/index.js", () => ({
     environment: { kubeContext: "k3d-kore-local" },
   }),
 }));
-vi.mock("../runtime/index.js", () => ({ ProcessRunner: class {} }));
+vi.mock("../runtime/index.js", () => ({
+  liveEnvironment: () => "local",
+  ProcessRunner: class {},
+}));
 vi.mock("./keycloak-test-user.js", () => ({
   defaultRealm: "platform",
   KeycloakTestUsers: class {},

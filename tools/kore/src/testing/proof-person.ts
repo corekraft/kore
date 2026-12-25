@@ -3,7 +3,11 @@ import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadRepository, type Repository } from "../config/index.js";
-import { ProcessRunner, type Runner } from "../runtime/index.js";
+import {
+  liveEnvironment,
+  ProcessRunner,
+  type Runner,
+} from "../runtime/index.js";
 import { KeycloakTestUsers } from "./keycloak-test-user.js";
 
 const serviceNamespace = "agent-runtime";
@@ -145,7 +149,7 @@ export async function runProofPerson(
 }
 
 async function main([step, state]: string[]): Promise<void> {
-  const repository = await loadRepository("local");
+  const repository = await loadRepository(liveEnvironment());
   const runner = new ProcessRunner();
   if (step === "make" && state !== undefined) {
     const users = await KeycloakTestUsers.connect(repository, runner);
