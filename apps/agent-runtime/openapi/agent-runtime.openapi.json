@@ -185,11 +185,13 @@
       "post": {
         "operationId": "suspendAgentSandbox",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunCallRequest" } } } },
         "responses": {
           "200": {
-            "description": "The agent sandbox is suspended.",
+            "description": "The agent sandbox is suspended. The fields runState and runVersion give the run state after the call. A repeat of the most recent call with the same requestId answers the same and changes nothing. An older call is refused with RUN_STATE_STALE.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
+          "400": { "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } } },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -203,7 +205,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId is the requestId of the most recent call on this agent sandbox, which was for the other action, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -225,11 +227,13 @@
       "post": {
         "operationId": "resumeAgentSandbox",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunCallRequest" } } } },
         "responses": {
           "200": {
-            "description": "The agent sandbox runs.",
+            "description": "The agent sandbox runs. The fields runState and runVersion give the run state after the call. A repeat of the most recent call with the same requestId answers the same and changes nothing. An older call is refused with RUN_STATE_STALE.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
+          "400": { "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } } },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -243,7 +247,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId is the requestId of the most recent call on this agent sandbox, which was for the other action, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -378,10 +382,19 @@
     "schemas": {
       "SandboxRunState": {
         "type": "object",
-        "required": ["id", "runState"],
+        "required": ["id", "runState", "runVersion"],
         "properties": {
           "id": { "type": "string" },
-          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] }
+          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] },
+          "runVersion": { "type": "integer", "description": "The version of the run state. Each successful suspend or resume with a new requestId adds one." }
+        }
+      },
+      "RunCallRequest": {
+        "type": "object",
+        "required": ["requestId", "runVersion"],
+        "properties": {
+          "requestId": { "type": "string", "description": "A new id for each call, such as a UUID. A repeat of the most recent call with the same id answers the same and changes nothing." },
+          "runVersion": { "type": "integer", "description": "The runVersion that get gives, or that the last suspend or resume gave." }
         }
       },
       "CommandRequest": {
@@ -465,8 +478,8 @@
           "idea": { "type": "string" },
           "holder": { "type": ["string", "null"] },
           "signIn": { "type": "boolean", "description": "True when the agent sandbox is marked for sign-in." },
-          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"], "description": "The run state of the agent sandbox." },
-          "runVersion": { "type": "integer", "description": "The version of the run state." },
+          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"], "description": "The run state that a suspend or a resume set last. SUSPENDED after a suspend, RUNNING after a resume. The platform can suspend a sandbox on its own; then this field can still read RUNNING until the sweep ends the agent sandbox." },
+          "runVersion": { "type": "integer", "description": "The version of the run state, which a suspend or a resume names." },
           "endWarning": {
             "type": ["string", "null"],
             "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start."

@@ -87,13 +87,17 @@ class SubstrateSandboxCluster(
 ) : SandboxCluster, SandboxActions {
     private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
 
-    override fun suspend(id: String) {
+    override fun refuseSuspendIfMarked(id: String) {
         if (records.get(id)?.spec?.signIn == true) {
             throw SandboxActionUnavailable(
                 "blocked: the agent sandbox $id is marked for sign-in, and a suspend writes its memory to a " +
                     "snapshot; leave it running, or stop it",
             )
         }
+    }
+
+    override fun suspend(id: String) {
+        refuseSuspendIfMarked(id)
         change("suspend", "suspend the actor", id)
     }
 
@@ -144,6 +148,9 @@ class SubstrateSandboxCluster(
                 startedAt = before?.startedAt ?: startedAt,
                 lastActiveAt = before?.lastActiveAt ?: startedAt,
                 unfinished = before?.unfinished ?: true,
+                runState = before?.runState ?: record.runState,
+                runVersion = before?.runVersion ?: record.runVersion,
+                runRequestId = before?.runRequestId,
             )
         }
         val started = record.copy(startedAt = stored.startedAt, lastActiveAt = stored.lastActiveAt)
@@ -347,7 +354,16 @@ class SubstrateSandboxCluster(
         records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)
 
     override fun remember(record: SandboxRecord) {
-        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy, earlyArchive = record.earlyArchive) }
+        records.update(record.spec.id) {
+            it.copy(
+                lastActiveAt = record.lastActiveAt,
+                endedBy = record.endedBy,
+                earlyArchive = record.earlyArchive,
+                runState = record.runState,
+                runVersion = record.runVersion,
+                runRequestId = record.runRequestId,
+            )
+        }
     }
 
     override fun delete(id: String) {

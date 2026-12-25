@@ -36,6 +36,7 @@ data class SandboxRecord(
     val unfinished: Boolean = false,
     val runState: RunState = RunState.RUNNING,
     val runVersion: Long = 0,
+    val runRequestId: String? = null,
 )
 
 data class SandboxRequest(
