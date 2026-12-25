@@ -121,7 +121,7 @@ export async function approveSignIn(
   const signIn = actionOf(signInPage.body);
   if (signIn === undefined) {
     throw new Error(
-      "Keycloak showed no sign-in form for that code. Start the sign-in again and pass the new code.",
+      "Keycloak showed no sign-in form for that code. Run the make step again with make <state-directory>, then start the sign-in again and pass the new code.",
     );
   }
   let page = await open(formTarget(signIn, signInPage, host), [
@@ -142,7 +142,7 @@ export async function approveSignIn(
   }
   if (!page.body.includes(deviceLoginSuccess)) {
     throw new Error(
-      `Keycloak answered HTTP ${page.status} without the device login success page, so the code was not granted. Start the sign-in again and pass the new code.`,
+      `Keycloak answered HTTP ${page.status} without the device login success page, so the code was not granted. Run the make step again with make <state-directory>, then start the sign-in again and pass the new code.`,
     );
   }
 }
