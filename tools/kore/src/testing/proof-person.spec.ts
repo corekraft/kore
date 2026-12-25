@@ -2,6 +2,7 @@ import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
+import type { Runner } from "../runtime/index.js";
 import { runProofPerson } from "./proof-person.js";
 import { emptyState, fakeUsers, recording } from "./proof-person.fixtures.js";
 
