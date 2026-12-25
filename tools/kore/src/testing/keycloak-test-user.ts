@@ -159,7 +159,11 @@ export class KeycloakTestUsers {
       "GET",
       `/admin/realms/${this.realm}/users?username=${encodeURIComponent(username)}&exact=true`,
     );
-    expectStatus(reply, 200, `look up the test user ${username}`);
+    if (reply.status !== 200) {
+      throw new Error(
+        `Keycloak refused to look up the test user ${username}: HTTP ${reply.status}. Check that Keycloak runs with kore platform up and that the keycloak-admin Secret matches it, then run the make step again.`,
+      );
+    }
     const users = JSON.parse(reply.body) as { id: string; username: string }[];
     return users.find((user) => user.username === username)?.id;
   }

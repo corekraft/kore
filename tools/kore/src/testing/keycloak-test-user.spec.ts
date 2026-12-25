@@ -198,6 +198,14 @@ describe("KeycloakTestUsers lookup by username", () => {
       users.findIdByUsername("proof-person-ab12"),
     ).resolves.toBeUndefined();
   });
+
+  it("names the next step when Keycloak refuses the lookup", async () => {
+    const { runner } = fakeRunner(() => "HTTP/2 500\n\n");
+    const users = await KeycloakTestUsers.connect(repository, runner);
+    await expect(users.findIdByUsername("proof-person-ab12")).rejects.toThrow(
+      /HTTP 500.*kore platform up.*run the make step again/,
+    );
+  });
 });
 
 describe("KeycloakTestUsers check user", () => {

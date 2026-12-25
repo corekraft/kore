@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -184,6 +184,26 @@ test("leaves one person at most when a run stops, and removes it on the next run
 
   expect(fake.peak()).toBe(1);
   expect(fake.live.size).toBe(0);
+});
+
+test("leaves the state directory with only the state file while a run is stopped, and empty after it", async () => {
+  const state = await emptyState();
+  const repository = await loadRepository("local");
+  const fake = fakeUsers(state);
+
+  await expect(
+    runProofPerson(
+      repository,
+      recording({ failRollout: true }).runner,
+      fake.users,
+      state,
+    ),
+  ).rejects.toThrow("rollout did not finish");
+  expect(await readdir(state)).toEqual(["proof-person.json"]);
+
+  await runProofPerson(repository, recording().runner, fake.users, state);
+
+  expect(await readdir(state)).toEqual([]);
 });
 
 test("refuses to replace a ConfigMap that another owner set, and changes nothing", async () => {

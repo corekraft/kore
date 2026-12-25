@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadRepository, type Repository } from "../config/index.js";
@@ -17,6 +17,15 @@ interface SavedPerson {
 }
 
 const stateFile = (state: string): string => join(state, "proof-person.json");
+
+async function saveState(state: string, saved: SavedPerson): Promise<void> {
+  const temporary = join(
+    state,
+    `proof-person.${randomBytes(4).toString("hex")}.tmp`,
+  );
+  await writeFile(temporary, JSON.stringify(saved));
+  await rename(temporary, stateFile(state));
+}
 
 const configMapName = "agent-runtime-person";
 
@@ -98,9 +107,9 @@ async function makeProofPerson(
 ): Promise<string> {
   const username = `${login}-${randomBytes(4).toString("hex")}`;
   const password = randomBytes(24).toString("base64url");
-  await writeFile(stateFile(state), JSON.stringify({ username }));
+  await saveState(state, { username });
   const subject = await users.create(username, password);
-  await writeFile(stateFile(state), JSON.stringify({ username, subject }));
+  await saveState(state, { username, subject });
   const kubectl = (args: string[], input?: string) =>
     runKubectl(repository, runner, args, input);
   await kubectl(
