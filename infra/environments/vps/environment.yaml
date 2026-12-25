@@ -177,6 +177,7 @@
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,

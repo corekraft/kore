@@ -72,8 +72,10 @@
       "argocd-registry-trust": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
-      "agent-substrate": false,
+      "agent-substrate": true,
+      "agent-runtime-operator-client": false,
       "agent-runtime-owner-client": false,
       "database-backups": false,
       "backup-request-hook": false,
@@ -170,14 +172,21 @@
     },
   "componentValues":
     {
+      "kore-agent-runtime":
+        ["infra/environments/nonprod/values/agent-runtime.yaml"],
       "kore-agent-substrate":
-        ["infra/environments/nonprod/values/mirror/agent-substrate.yaml"],
+        [
+          "infra/environments/nonprod/values/agent-substrate.yaml",
+          "infra/environments/nonprod/values/mirror/agent-substrate.yaml"
+        ],
       "kore-agent-substrate-pools":
         ["infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml"],
       "kore-agent-substrate-signer":
         ["infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
+      "kore-platform-keycloak":
+        ["infra/environments/nonprod/values/platform-keycloak.yaml"],
       "kore-image-policy":
         ["infra/environments/nonprod/values/image-policy.yaml"],
       "kore-storage":

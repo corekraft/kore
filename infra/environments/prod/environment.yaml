@@ -72,6 +72,7 @@
       "argocd-registry-trust": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,
