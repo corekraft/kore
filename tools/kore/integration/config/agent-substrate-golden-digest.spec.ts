@@ -12,20 +12,6 @@ const first = "6b1f2c9e-4d7a-4f0b-9a3e-2c8d5e1f7a90";
 const second = "0c2a7e11-9d3b-4a6f-8b21-5e4c9d7f3a12";
 const now = () => "2026-12-30T10:00:00Z";
 
-interface Recorded {
-  name: string;
-  size: number;
-  sha256: string;
-  contentSize: number;
-  contentSha256: string;
-}
-
-interface Snapshot {
-  snapshotUri: string;
-  recordedAt: string;
-  objects: Recorded[];
-}
-
 interface Outcome {
   lines: string[];
   passed: boolean;
@@ -47,7 +33,7 @@ function golden(tag: string) {
 function cluster(...snapshots: Map<string, Buffer>[]) {
   const objects = new Map(snapshots.flatMap((snapshot) => [...snapshot]));
   const state = {
-    record: undefined as { version: number; snapshots: Snapshot[] } | undefined,
+    record: undefined as { version: number; snapshots: object[] } | undefined,
     writes: 0,
   };
   return {
@@ -181,6 +167,33 @@ test("adds a new snapshot and leaves each older entry as it is", async () => {
   expect(world.state.record!.snapshots).toHaveLength(2);
   expect(world.state.record!.snapshots).toContainEqual(before);
 });
+
+test("adds nothing in verify mode, and fails on a snapshot with no entry", async () => {
+  const world = await recorded(golden(first));
+  for (const [key, data] of golden(second)) {
+    world.objects.set(key, data);
+  }
+  const outcome = await run("verify", world);
+  expect(outcome.passed).toBe(false);
+  expect(outcome.lines).toContain(`${second}/checkpoint.img.zstd different`);
+  expect(world.state.writes).toBe(1);
+});
+
+test.each(["record", "verify"])(
+  "fails in %s mode when a recorded snapshot is gone from the store",
+  async (mode) => {
+    const world = await recorded(golden(first), golden(second));
+    const before = structuredClone(world.state.record);
+    for (const key of golden(second).keys()) {
+      world.objects.delete(key);
+    }
+    const outcome = await run(mode, world);
+    expect(outcome.passed).toBe(false);
+    expect(outcome.lines).toContain(`${second}/checkpoint.img.zstd different`);
+    expect(world.state.record).toEqual(before);
+    expect(world.state.writes).toBe(1);
+  },
+);
 
 test("never changes an entry, and fails when the store differs from it", async () => {
   const world = await recorded(golden(first));
