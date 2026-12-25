@@ -110,10 +110,13 @@ const fourFalse = {
   },
 };
 
-test("the four flags of the nonprod file reach the service as one ConfigMap, all false", async () => {
+test("the flags of the nonprod file reach the service as one ConfigMap, the same as the file", async () => {
+  const fileText = await readFile(join(await findRoot(), flagFileName), "utf8");
   const text = await renderService(withService(await loadRepository("nonprod")));
 
-  expect(JSON.parse(flagsConfigMapOf(text)!["flags.json"]!)).toEqual(fourFalse);
+  expect(JSON.parse(flagsConfigMapOf(text)!["flags.json"]!)).toEqual(
+    JSON.parse(fileText),
+  );
 });
 
 test("a flag set to true in the file reaches the service ConfigMap", async () => {
