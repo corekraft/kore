@@ -18,8 +18,8 @@ import {
 const disabled = { disabled: true, clientId: nonprodId };
 const enabledNonprod = { flagOn: true };
 
-test("with the flag on in nonprod by default and disabled true, the five objects still render and the Client is disabled", async () => {
-  const owned = await resources("nonprod", disabled);
+test("with the flag off and disabled true, the five objects still render and the Client is disabled", async () => {
+  const owned = await resources("nonprod", { flagOn: false, ...disabled });
   assert.deepEqual(owned.map((resource) => resource.kind).sort(), ownedKinds);
   const client = owned.find((resource) => resource.kind === "Client");
   assert.equal(client?.spec.forProvider.enabled, false);
@@ -42,7 +42,9 @@ test("disabled changes only the Client's enabled, so the names, Orphan and Prune
     enabledOwned,
   );
   assert.deepEqual(
-    (await resources("nonprod", disabled)).map(withoutEnabled),
+    (await resources("nonprod", { flagOn: false, ...disabled })).map(
+      withoutEnabled,
+    ),
     enabledOwned,
   );
 });
