@@ -12,6 +12,7 @@ import dev.kore.agentruntime.sandbox.EndReason
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.NoSignIn
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.RunState
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
@@ -123,6 +124,19 @@ class SubstrateRestartTest {
         assertThrows(QuotaExceeded::class.java) { after.start(request()) }
         assertEquals(2, ate.actors.size)
         assertEquals(clock.now, cluster().find(second.id)?.lastActiveAt)
+    }
+
+    @Test
+    fun `after a restart, the run state and version of an agent sandbox are the ones remembered`() {
+        val view = started().start(request())
+        val record = checkNotNull(cluster().find(view.id))
+
+        cluster().remember(record.copy(runState = RunState.SUSPENDED, runVersion = 3, runRequestId = "req-3"))
+
+        val after = checkNotNull(cluster().find(view.id))
+        assertEquals(RunState.SUSPENDED, after.runState)
+        assertEquals(3L, after.runVersion)
+        assertEquals("req-3", after.runRequestId)
     }
 
     @Test

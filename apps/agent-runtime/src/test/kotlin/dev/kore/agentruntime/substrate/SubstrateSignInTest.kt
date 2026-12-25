@@ -9,6 +9,7 @@ import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.EndReason
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.RunCall
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotFound
@@ -163,7 +164,7 @@ class SubstrateSignInTest {
         val before = ate.calls.count { it.startsWith("resume") }
 
         val command = assertThrows(SandboxActionUnavailable::class.java) { service.runCommand("7", "uname") }
-        assertThrows(SandboxActionUnavailable::class.java) { service.resume("7") }
+        assertThrows(SandboxActionUnavailable::class.java) { service.resume("7", RunCall("req-1", 0)) }
 
         assertEquals(
             "blocked: the agent sandbox 7 crashed or was suspended, so it runs nothing. The service deletes it " +

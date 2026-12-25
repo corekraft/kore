@@ -1,0 +1,85 @@
+package dev.kore.agentruntime.api
+
+import dev.kore.agentruntime.sandbox.SandboxRequest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+private fun Api.heldSandbox(): String =
+    service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
+
+class AgentSandboxRunStateTest {
+    private val cluster = ActingCluster()
+
+    @Test
+    fun `a late suspend after a resume changes nothing and answers the current run state`() =
+        withApi(cluster = cluster, suspendEnabled = true) {
+            val id = heldSandbox()
+            runStateCall(id, "suspend", "req-1", 0).andExpect(status().isOk)
+            runStateCall(id, "resume", "req-2", 1).andExpect(status().isOk)
+
+            runStateCall(id, "suspend", "req-3", 0)
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("RUN_STATE_STALE"))
+                .andExpect(jsonPath("$.detail.id").value(id))
+                .andExpect(jsonPath("$.detail.runState").value("RUNNING"))
+                .andExpect(jsonPath("$.detail.runVersion").value(2))
+
+            assertEquals(listOf("suspend $id", "resume $id"), cluster.done)
+        }
+
+    @Test
+    fun `a new agent sandbox answers the run state RUNNING at version 0 in get`() = withApi(cluster = cluster) {
+        val id = heldSandbox()
+
+        mvc.perform(get("/api/v1/agent-sandboxes/$id"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.runState").value("RUNNING"))
+            .andExpect(jsonPath("$.runVersion").value(0))
+    }
+
+    @Test
+    fun `get and list give the run state and version of a suspended agent sandbox`() =
+        withApi(cluster = cluster, suspendEnabled = true) {
+            val id = heldSandbox()
+            runStateCall(id, "suspend", "req-1", 0).andExpect(status().isOk)
+
+            mvc.perform(get("/api/v1/agent-sandboxes/$id"))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.runState").value("SUSPENDED"))
+                .andExpect(jsonPath("$.runVersion").value(1))
+            mvc.perform(get("/api/v1/agent-sandboxes?suborg=factory"))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.sandboxes[0].id").value(id))
+                .andExpect(jsonPath("$.sandboxes[0].runState").value("SUSPENDED"))
+                .andExpect(jsonPath("$.sandboxes[0].runVersion").value(1))
+        }
+
+    @Test
+    fun `a suspend without a requestId is refused, and runs nothing`() = withApi(cluster = cluster, suspendEnabled = true) {
+        val id = heldSandbox()
+
+        act(id, "suspend", """{"runVersion": 0}""").refuses(
+            400,
+            "FIELD_INVALID",
+            "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID.",
+        )
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+
+    @Test
+    fun `a resume without a runVersion is refused, and names the field`() = withApi(cluster = cluster) {
+        val id = heldSandbox()
+
+        act(id, "resume", """{"requestId": "req-1"}""").refuses(
+            400,
+            "FIELD_INVALID",
+            "The field runVersion is missing. Send the runVersion that get gives.",
+        )
+
+        assertEquals(emptyList<String>(), cluster.done)
+    }
+}
