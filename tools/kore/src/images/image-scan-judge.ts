@@ -108,10 +108,10 @@ export function databaseProblem(
   const built = check.status?.built ?? "";
   const ageMs = Date.parse(now) - Date.parse(built);
   if (Number.isNaN(ageMs)) {
-    return "The vulnerability database has no readable build date. Run grype db update, then scan again.";
+    return "The vulnerability database has no readable build date.";
   }
   if (ageMs > maxDatabaseAgeMs) {
-    return `The vulnerability database was built ${built}, more than five days before this scan. Run grype db update, then scan again.`;
+    return `The vulnerability database was built ${built}, more than five days before this scan.`;
   }
   return undefined;
 }
@@ -142,7 +142,9 @@ export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
   }
   const database = databaseProblem(input.database, input.now);
   if (database) {
-    blocking.push(database);
+    blocking.push(
+      `${database} ${fixFor(databaseCause(input.database, input.now))}`,
+    );
   }
   for (const scan of input.scans) {
     if (scan.status !== "scanned") {

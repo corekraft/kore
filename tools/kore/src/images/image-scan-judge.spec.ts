@@ -144,12 +144,11 @@ test("accepts a database built exactly five days before the scan", () => {
   ).toBeUndefined();
 });
 
-test("names a database that cannot be read as blocking, and shows the problem", () => {
+test("names a database that cannot be read as blocking, with its problem and one fix for its cause", () => {
   const verdict = judgeImageScan({
     now,
     database: {
-      problem:
-        "grype db status failed: no database. Run grype db update, then scan again.",
+      problem: "grype db status failed: no database.",
     },
     scans: [],
     ignore: [],
@@ -157,6 +156,31 @@ test("names a database that cannot be read as blocking, and shows the problem", 
   expect(verdict.blocking).toEqual([
     "grype db status failed: no database. Run grype db update, then scan again.",
   ]);
+});
+
+test("names a database built more than five days before the scan as blocking, with one fix for its cause", () => {
+  const verdict = judgeImageScan({
+    now,
+    database: {
+      status: { ...freshDatabase.status!, built: "2027-01-04T05:59:59Z" },
+    },
+    scans: [],
+    ignore: [],
+  });
+  expect(verdict.blocking).toEqual([
+    "The vulnerability database was built 2027-01-04T05:59:59Z, more than five days before this scan. Run grype db update, then scan again.",
+  ]);
+});
+
+test("states a database problem without a fix, which the judge adds for its cause", () => {
+  expect(
+    databaseProblem(
+      { status: { ...freshDatabase.status!, built: "2027-01-04T05:59:59Z" } },
+      now,
+    ),
+  ).toBe(
+    "The vulnerability database was built 2027-01-04T05:59:59Z, more than five days before this scan.",
+  );
 });
 
 test("names an ignore file that cannot be read as blocking", () => {
