@@ -221,6 +221,31 @@ class TranscriptFilterTest {
     }
 
     @Test
+    fun `masks a quoted value that follows a token or password after a space`() {
+        val token = filler(24)
+        val password = filler(26)
+
+        assertMasks("token \"$token\"", token)
+        assertMasks("--password '$password'", password)
+    }
+
+    @Test
+    fun `masks a password and its value escaped inside a JSON string`() {
+        val value = filler(20)
+
+        assertMasks("{\\\"password\\\":\\\"$value\\\"}", value)
+    }
+
+    @Test
+    fun `masks a value after a passphrase or a credential word`() {
+        val passphrase = filler(20)
+        val credential = filler(22)
+
+        assertMasks("passphrase=$passphrase", passphrase)
+        assertMasks("credential: $credential", credential)
+    }
+
+    @Test
     fun `keeps the text around a masked form and its length`() {
         val token = "ghp" + "_" + filler(36)
 
