@@ -465,6 +465,8 @@
           "idea": { "type": "string" },
           "holder": { "type": ["string", "null"] },
           "signIn": { "type": "boolean", "description": "True when the agent sandbox is marked for sign-in." },
+          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"], "description": "The run state of the agent sandbox." },
+          "runVersion": { "type": "integer", "description": "The version of the run state." },
           "endWarning": {
             "type": ["string", "null"],
             "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start."

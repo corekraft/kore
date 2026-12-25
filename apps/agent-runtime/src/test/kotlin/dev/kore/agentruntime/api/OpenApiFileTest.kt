@@ -154,6 +154,14 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the view lists the run state and its version`() {
+        val properties = schema("AgentSandbox").path("properties")
+
+        assertEquals(listOf("RUNNING", "SUSPENDED"), names(properties.path("runState").path("enum")))
+        assertEquals("integer", properties.path("runVersion").path("type").asString())
+    }
+
+    @Test
     fun `the owner notices route says that it answers no caller with the caller check off`() {
         val route = file.path("paths").path("/api/v1/agent-sandboxes/owner-notices").path("get")
         val text = route.path("responses").path("200").path("description").asString("")
