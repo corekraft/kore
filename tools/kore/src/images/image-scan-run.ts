@@ -43,7 +43,7 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   });
   for (const target of targets) {
     deps.write(
-      `${outDir}/${target.name}.json`,
+      `${outDir}/${target.name}.database.json`,
       `${JSON.stringify({ target: target.name, database: database.status ?? { problem: database.problem } }, null, 2)}\n`,
     );
   }

@@ -2,10 +2,16 @@ import { expect, test } from "vitest";
 import { main, runImageScan } from "./image-scan-run.js";
 import { fakeDeps, grypeClean, ok, runArgs } from "./image-scan.fixtures.js";
 
+test("writes the database record of each target under its own .database.json name, and no other file", () => {
+  const deps = fakeDeps({});
+  runImageScan(runArgs, deps);
+  expect(Object.keys(deps.written)).toEqual(["out/reference.database.json"]);
+});
+
 test("writes one record per target with the database it used, and no finding", () => {
   const deps = fakeDeps({});
   runImageScan(runArgs, deps);
-  expect(JSON.parse(deps.written["out/reference.json"]!)).toEqual({
+  expect(JSON.parse(deps.written["out/reference.database.json"]!)).toEqual({
     target: "reference",
     database: {
       schemaVersion: "v6.1.3",

@@ -465,7 +465,7 @@ jobs:
         name: Collect the image scan database records
         run: |
           set -euo pipefail
-          echo "scan_database=$(jq -c -s '.' "$RUNNER_TEMP"/image-scan/*.json)" >> "$GITHUB_OUTPUT"
+          echo "scan_database=$(jq -c -s '.' "$RUNNER_TEMP"/image-scan/*.database.json)" >> "$GITHUB_OUTPUT"
 
   mirror:
     if: github.ref_type == 'tag'
