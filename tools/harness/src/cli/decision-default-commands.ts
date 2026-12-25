@@ -55,7 +55,7 @@ interface Flags {
   readonly zeroCostOn?: boolean;
   readonly moneyOnlyOn?: boolean;
   readonly dedupeOn: boolean;
-  readonly trust?: { readonly owner: string };
+  readonly trust: { readonly owner: string } | undefined;
 }
 
 function modeOf({
@@ -166,7 +166,7 @@ async function flagsOf(
         ? { moneyOnlyOn: true }
         : {}),
       dedupeOn: await decisionBriefDedupeOn(fs, root),
-      ...(trust.value === undefined ? {} : { trust: trust.value }),
+      trust: trust.value,
     };
   } catch (error) {
     if (error instanceof FlagError) {
@@ -269,7 +269,7 @@ const decisionDefault: Command = {
         chains: flags.dedupeOn ? opened.ledger : undefined,
         charterOn: flags.charterOn,
         ...(flags.unreadableOn ? { unreadableOn: true } : {}),
-        ...(flags.trust === undefined ? {} : { trust: flags.trust }),
+        trust: flags.trust,
       },
     );
     if ("error" in read) {

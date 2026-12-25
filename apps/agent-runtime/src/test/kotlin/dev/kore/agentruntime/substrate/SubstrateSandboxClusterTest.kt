@@ -3,21 +3,30 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxNotFound
+import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
+import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 internal class FakeAte : AteCommand {
     val actors = linkedMapOf<String, String>()
@@ -26,6 +35,7 @@ internal class FakeAte : AteCommand {
     val lostAnswers = mutableSetOf<String>()
     var garbled = false
     var refused = false
+    val unanswered = mutableSetOf<String>()
     val policies = linkedMapOf<String, String>()
     var livePolicy: String? = null
     var policyAfterResume: String? = null
@@ -39,6 +49,7 @@ internal class FakeAte : AteCommand {
         if (kind == "egress-policy") return policy(verb, checkNotNull(name), arguments)
         assertEquals("actor", kind)
         if (garbled && verb == "get") return AteResult(0, "not json", "")
+        if (verb == "get" && name in unanswered) return failed("failed to get actor: rpc error: code = Unavailable")
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
         if (verb == "create") {
             if (actors.containsKey(name)) {
@@ -85,20 +96,18 @@ internal class FakeAte : AteCommand {
         """{"metadata": {"name": "$name"}, "status": {"state": "${actors[name]}"}}"""
 }
 
+@ExtendWith(OutputCaptureExtension::class)
 class SubstrateSandboxClusterTest {
     private val ate = FakeAte()
     private var installed = CommandResult("Claude Code 2.1.357 is at /home/agent/.local/bin/claude.\n", "", 0)
     private val records = SandboxRecordFiles(Files.createTempDirectory(shared, "records"))
-    private val cluster = SubstrateSandboxCluster(
-        ate,
-        AgentRuntimeSettings.Substrate(
-            atespace = "trial-space",
-            template = "shell-template",
-            vcpu = 2,
-            memoryGiB = 1,
-        ),
-        records,
-    ) { actor, command ->
+    private val settings = AgentRuntimeSettings.Substrate(
+        atespace = "trial-space",
+        template = "shell-template",
+        vcpu = 2,
+        memoryGiB = 1,
+    )
+    private val cluster = SubstrateSandboxCluster(ate, settings, records) { actor, command ->
         ate.calls += "in $actor: $command"
         installed
     }
@@ -317,6 +326,85 @@ class SubstrateSandboxClusterTest {
         assertEquals(emptyList<String>(), asked)
     }
 
+    private fun attaching(asked: MutableList<String>) = SubstrateSandboxCluster(
+        ate,
+        AgentRuntimeSettings.Substrate(atespace = "trial-space"),
+        records,
+        object : ActorChannel {
+            override fun run(actor: String, command: String) = CommandResult("", "", 0)
+
+            override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int, person: Boolean): SandboxTerminal {
+                asked += actor
+                throw SandboxActionUnavailable()
+            }
+        },
+    )
+
+    @Test
+    fun `no terminal opens in an actor whose policy is absent, empty or different`() {
+        val asked = mutableListOf<String>()
+        val talking = attaching(asked)
+        ate.actors["sandbox-7"] = "ACTOR_STATE_RUNNING"
+
+        for (live in others) {
+            ate.livePolicy = live
+
+            assertThrows(SubstrateFailed::class.java, { talking.terminal("7", "main", "k", 24, 80) }, live)
+        }
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test
+    fun `the person of the owner right opens no terminal in a marked sandbox with an absent, empty or other policy`() {
+        val asked = mutableListOf<String>()
+        val talking = attaching(asked)
+        talking.create(spec("7").copy(signIn = true), "lane-writer", started)
+        val service = serving(talking)
+
+        for (live in others) {
+            ate.livePolicy = live
+
+            assertThrows(SubstrateFailed::class.java, { service.openPersonTerminal("7", "main", "k", 24, 80) }, live)
+        }
+        assertEquals(emptyList<String>(), asked)
+
+        ate.livePolicy = null
+        assertThrows(SandboxActionUnavailable::class.java) { service.openPersonTerminal("7", "main", "k", 24, 80) }
+        assertEquals(listOf("sandbox-7"), asked)
+    }
+
+    private fun serving(cluster: SandboxCluster) = SandboxService(
+        cluster,
+        AgentRuntimeSettings(
+            sizes = AgentRuntimeSettings.Sizes(
+                AgentRuntimeSettings.Dimensions(2, 4),
+                AgentRuntimeSettings.Dimensions(4, 8),
+            ),
+            warmPool = 0,
+            quotas = mapOf("factory" to 1),
+            quotasDefault = 0,
+            expiry = AgentRuntimeSettings.Expiry(idleHours = 2, aliveHours = 24),
+            links = AgentRuntimeSettings.Links("https://telemetry.example", "https://transcripts.example"),
+            kubernetes = AgentRuntimeSettings.Kubernetes("https://kubernetes.example", "/nonexistent/token"),
+            pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
+        ),
+        Clock.fixed(started, ZoneOffset.UTC),
+        object : SandboxIds {
+            override fun next() = "7"
+        },
+    )
+
+    @Test
+    fun `a terminal goes to an actor that has the listed policy`() {
+        val asked = mutableListOf<String>()
+        val talking = attaching(asked)
+        talking.create(spec("7"), "session-1", started)
+
+        assertThrows(SandboxActionUnavailable::class.java) { talking.terminal("7", "main", "k", 24, 80) }
+
+        assertEquals(listOf("sandbox-7"), asked)
+    }
+
     @Test
     fun `a policy answer that is not JSON names the command that reads the policy`() {
         cluster.create(spec("7"), "session-1", started)
@@ -378,6 +466,33 @@ class SubstrateSandboxClusterTest {
         assertEquals("session-1", record.holder)
         assertEquals(record, cluster.find("7"))
         assertEquals("ACTOR_STATE_RUNNING", ate.actors["sandbox-7"])
+    }
+
+    @Test
+    fun `the service makes only these Substrate calls, each on an actor of its atespace`() {
+        val talking = SubstrateSandboxCluster(ate, settings, records) { _, _ -> CommandResult("", "", 0) }
+
+        talking.create(spec("7"), "session-1", started)
+        talking.find("7")
+        talking.list("factory")
+        talking.suspend("7")
+        talking.resume("7")
+        talking.run("7", "uname -a")
+        talking.runEnded("7")
+        talking.delete("7")
+
+        assertEquals(
+            setOf(
+                "create actor",
+                "get actor",
+                "resume actor",
+                "suspend actor",
+                "delete actor",
+                "create egress-policy",
+                "get egress-policy",
+            ),
+            ate.calls.map { call -> call.split(" ").take(2).joinToString(" ") }.toSet(),
+        )
     }
 
     @Test
@@ -569,6 +684,27 @@ class SubstrateSandboxClusterTest {
         assertEquals("SERVICES_NOT_AVAILABLE", services.code)
         assertEquals("SHAPE_NOT_AVAILABLE", shape.code)
         assertTrue(ate.calls.isEmpty())
+    }
+
+    @Test
+    fun `one marked actor that cannot be asked for does not hide the other lost ones`() {
+        listOf("7", "8").forEach { cluster.create(spec(it).copy(signIn = true), "session-1", started) }
+        ate.actors.clear()
+        ate.unanswered += "sandbox-7"
+
+        assertEquals(listOf("8"), cluster.lost("factory").map { it.spec.id })
+    }
+
+    @Test
+    fun `an actor that cannot be asked for is logged with the cause that kubectl-ate gave`(output: CapturedOutput) {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        ate.actors.clear()
+        ate.unanswered += "sandbox-7"
+
+        cluster.lost("factory")
+
+        assertTrue("Substrate did not report the actor: " in output.out, output.out)
+        assertTrue("code = Unavailable" in output.out, output.out)
     }
 
     @Test

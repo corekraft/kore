@@ -16,13 +16,23 @@ vi.mock("./lane-publish.js", () => ({
   unsafeTextsOf: vi.fn(),
 }));
 
-const PARTS = {} as Exclude<Awaited<ReturnType<typeof factoryPartsOf>>, string>;
+const PARTS = { main: { causes: [] } } as unknown as Exclude<
+  Awaited<ReturnType<typeof factoryPartsOf>>,
+  string
+>;
+const ISSUE = "https://github.com/corekraft/kore/issues/7";
+const PULL = "https://github.com/corekraft/kore/pull/31";
 const RECORD = {
   owner: [
-    { url: "https://github.com/corekraft/kore/issues/7" },
-    { url: "https://github.com/corekraft/kore/pull/31" },
+    { text: "invented item", url: ISSUE },
+    { text: "invented change", url: PULL },
   ],
 };
+const HELD = {
+  owner: [RECORD.owner[0], { text: "#31: title not shown", url: PULL }],
+};
+const NOTICE = `The title of ${PULL} breaks the path or address rule. The record holds \`#31: title not shown\` in its place. Change that title to show it.\n`;
+const TITLE = { pointer: "$.owner[1].text", rule: "path or address" };
 const TEXTS: [string, string][] = [["$.owner[0].text", "invented title"]];
 const INPUT = { root: "/repo" } as FactoryCheckInput;
 const PASSED = { code: 0, stdout: "", stderr: "" };
@@ -44,11 +54,11 @@ describe("the checked factory record", () => {
   it("is the built record, after the redaction check of its texts and the schema check", async () => {
     const outcome = await checkedFactoryRecordOf(INPUT);
 
-    expect(outcome).toEqual({ ok: true, record: RECORD });
+    expect(outcome).toEqual({ ok: true, record: RECORD, notices: [] });
     expect(factoryRecordOf).toHaveBeenCalledWith(PARTS);
     expect(vi.mocked(unsafeTextsOf).mock.calls[0]?.[1]).toBe(TEXTS);
     const [, , value, args] = vi.mocked(checkedFile).mock.calls[0]!;
-    expect(value).toBe(RECORD);
+    expect(value).toEqual(RECORD);
     expect(args("/record.json")).toEqual([
       "/repo/apps/undercurrent/schema/check-cli.mjs",
       "/repo/apps/undercurrent/schema/factory-record.schema.json",
@@ -70,15 +80,25 @@ describe("the checked factory record", () => {
     expect(checkedFile).not.toHaveBeenCalled();
   });
 
-  it("is refused with each field, its rule and the address of its item, and without the text", async () => {
+  it("gives a refused waiting title a neutral text with its number, and says so", async () => {
+    vi.mocked(unsafeTextsOf).mockResolvedValue([TITLE]);
+
+    const outcome = await checkedFactoryRecordOf(INPUT);
+
+    expect(outcome).toEqual({ ok: true, record: HELD, notices: [NOTICE] });
+    expect(vi.mocked(checkedFile).mock.calls[0]?.[2]).toEqual(HELD);
+  });
+
+  it("is refused with each field of the factory itself and its rule, and without the text", async () => {
     vi.mocked(unsafeTextsOf).mockResolvedValue([
-      { pointer: "$.owner[1].text", rule: "path or address" },
+      TITLE,
+      { pointer: "$.totals.terminals[0].host", rule: "path or address" },
       { pointer: "$.release", rule: "owner name or secret" },
     ]);
 
     expect(await checkedFactoryRecordOf(INPUT)).toEqual(
       refusal(
-        "The factory record is not clean. Nothing is posted. Fix the source of each field, a title of a waiting item, a release tag, a tier label or a host name:\n$.owner[1].text: path or address rule, https://github.com/corekraft/kore/pull/31\n$.release: owner name or secret rule\n",
+        "The factory record is not clean. Nothing is posted. Fix the source of each field, a release tag, a tier label or a host name:\n$.totals.terminals[0].host: path or address rule\n$.release: owner name or secret rule\n",
       ),
     );
     expect(checkedFile).not.toHaveBeenCalled();
@@ -110,6 +130,42 @@ describe("the dry run of the factory record", () => {
     expect(await factoryDryRunOf(INPUT)).toEqual({
       ok: true,
       stdout: `${JSON.stringify(RECORD, null, 2)}\n`,
+    });
+  });
+
+  it("says on stderr why main is not known", async () => {
+    const parts = { main: { causes: ["gh cannot. Run it again."] } };
+    vi.mocked(factoryPartsOf).mockResolvedValue(
+      parts as unknown as typeof PARTS,
+    );
+
+    expect(await factoryDryRunOf(INPUT)).toMatchObject({
+      stderr: ["The state of main is not known. gh cannot. Run it again.\n"],
+    });
+  });
+
+  it("says why main is not known and which title it replaced", async () => {
+    const parts = { main: { causes: ["gh cannot. Run it again."] } };
+    vi.mocked(factoryPartsOf).mockResolvedValue(
+      parts as unknown as typeof PARTS,
+    );
+    vi.mocked(unsafeTextsOf).mockResolvedValue([TITLE]);
+
+    expect(await factoryDryRunOf(INPUT)).toMatchObject({
+      stderr: [
+        "The state of main is not known. gh cannot. Run it again.\n",
+        NOTICE,
+      ],
+    });
+  });
+
+  it("says which title it replaced", async () => {
+    vi.mocked(unsafeTextsOf).mockResolvedValue([TITLE]);
+
+    expect(await factoryDryRunOf(INPUT)).toEqual({
+      ok: true,
+      stdout: `${JSON.stringify(HELD, null, 2)}\n`,
+      stderr: [NOTICE],
     });
   });
 

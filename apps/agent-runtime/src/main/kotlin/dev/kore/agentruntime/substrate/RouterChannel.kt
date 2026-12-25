@@ -3,11 +3,13 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
+import dev.kore.agentruntime.sandbox.TerminalsFull
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.ConnectException
 import java.net.Socket
 import java.security.MessageDigest
 import java.time.Duration
@@ -17,13 +19,14 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
 
 private val CLOSE_WAIT = Duration.ofSeconds(1)
 private val GIVEN_UP = Socket()
+private val START_PAUSE = Duration.ofMillis(200)
+private val CANNOT_CONNECT = setOf(502, 503)
 private const val BODY_LIMIT = 65536
 private const val ANSWER_LIMIT = 8 * 1024 * 1024
 private const val DETAIL_LIMIT = 300
@@ -52,8 +55,8 @@ private class RoutedTerminal(
     private val closed = AtomicBoolean()
 
     override fun close() {
-        socket.close()
         if (closed.compareAndSet(false, true)) release()
+        socket.close()
     }
 }
 
@@ -61,9 +64,11 @@ class RouterChannel(
     private val open: () -> Socket,
     private val host: String,
     private val settings: AgentRuntimeSettings.Substrate,
+    private val startWaits: () -> Boolean = { false },
 ) : ActorChannel {
     private val json = JsonMapper.builder().build()
-    private val sessions = AtomicInteger()
+    private var sessions = 0
+    private var agentSessions = 0
 
     private val usual = Limit(settings.timeoutSeconds, "agent-runtime.substrate.timeout-seconds")
     private val installing =
@@ -72,6 +77,39 @@ class RouterChannel(
     override fun run(actor: String, command: String): CommandResult = send(actor, command, usual)
 
     override fun install(actor: String, command: String): CommandResult = send(actor, command, installing)
+
+    override fun awaitListening(actor: String) {
+        if (!startWaits()) return
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(settings.startWaitSeconds)
+        while (true) {
+            val refusal = knock(actor, end) ?: return
+            if (System.nanoTime() + START_PAUSE.toNanos() >= end) throw refusal
+            try {
+                Thread.sleep(START_PAUSE)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw refusal
+            }
+        }
+    }
+
+    private fun knock(actor: String, end: Long): SubstrateFailed? {
+        val left = TimeUnit.NANOSECONDS.toSeconds(end - System.nanoTime()) + 1
+        val limit = Limit(left, "agent-runtime.substrate.start-wait-seconds", starts = true)
+        return try {
+            reach(STARTED_ACTOR, command = false, limit) { socket ->
+                socket.use {
+                    val answer = ask(it, "GET /", actor, emptyList(), limit = limit)
+                    if (answer.status !in CANNOT_CONNECT) return@use null
+                    val detail = reason(answer).replace(actor, STARTED_ACTOR)
+                    refused(STARTED_ACTOR, answer.status, detail, command = false)
+                }
+            }
+        } catch (lost: SubstrateFailed) {
+            if (generateSequence<Throwable>(lost) { it.cause }.none { it is ConnectException }) throw lost
+            lost
+        }
+    }
 
     private fun send(actor: String, command: String, limit: Limit): CommandResult {
         val body = json.writeValueAsBytes(mapOf("command" to command))
@@ -106,7 +144,14 @@ class RouterChannel(
         }
     }
 
-    override fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal {
+    override fun terminal(
+        actor: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean,
+    ): SandboxTerminal {
         if (!TERMINAL_NAME.matches(name)) {
             throw SandboxActionUnavailable(
                 "blocked: the terminal name is not valid. Send 1 to 63 letters, digits, - and _, " +
@@ -124,18 +169,28 @@ class RouterChannel(
             "Sec-WebSocket-Version: 13",
             "Sec-WebSocket-Key: $key",
         )
-        if (sessions.incrementAndGet() > settings.terminalSessions) {
-            sessions.decrementAndGet()
-            throw SandboxActionUnavailable(
-                "blocked: this service has ${settings.terminalSessions} terminals open. Close one, then send again.",
-            )
-        }
+        take(person)
         return try {
-            openTerminal(actor, name, key, rows, cols, headers)
+            openTerminal(actor, name, key, rows, cols, headers) { free(person) }
         } catch (failure: Throwable) {
-            sessions.decrementAndGet()
+            free(person)
             throw failure
         }
+    }
+
+    @Synchronized
+    private fun take(person: Boolean) {
+        val ofAgents = settings.terminalSessions - 1
+        val full = sessions >= settings.terminalSessions || (!person && agentSessions >= ofAgents)
+        if (full) throw TerminalsFull(if (person) settings.terminalSessions else ofAgents, person)
+        sessions++
+        if (!person) agentSessions++
+    }
+
+    @Synchronized
+    private fun free(person: Boolean) {
+        sessions--
+        if (!person) agentSessions--
     }
 
     private fun openTerminal(
@@ -145,6 +200,7 @@ class RouterChannel(
         rows: Int,
         cols: Int,
         headers: List<String>,
+        free: () -> Unit,
     ): SandboxTerminal {
         return reach(actor, command = false) { socket ->
             try {
@@ -162,7 +218,7 @@ class RouterChannel(
                 }
                 socket.soTimeout = (settings.terminalIdleSeconds * 1000).toInt()
                 socket.keepAlive = true
-                RoutedTerminal(accept, answer.rest, socket) { sessions.decrementAndGet() }
+                RoutedTerminal(accept, answer.rest, socket, free)
             } catch (failure: Exception) {
                 socket.close()
                 throw failure
@@ -216,7 +272,7 @@ class RouterChannel(
         cause is IOException && !connected -> SubstrateFailed(
             "No connection to atenet-router for the actor $actor: ${cause.message}. " +
                 "Check agent-runtime.substrate.router, router-credentials and router-ca.",
-        )
+        ).apply { initCause(cause) }
         cause is IOException -> SubstrateFailed(
             "atenet-router did not answer for the actor $actor: ${cause.message}. " +
                 "Check that the router allows the identity of agent-runtime.",
@@ -273,11 +329,18 @@ class RouterChannel(
         return answer.rest.readNBytes(minOf(length.coerceAtLeast(0), DETAIL_LIMIT)).decodeToString()
     }
 
-    private fun refused(actor: String, status: Int, detail: String, command: Boolean = true) = SubstrateFailed(
-        "atenet-router answered $status for the actor $actor: ${detail.take(DETAIL_LIMIT)} " +
-            if (actor == STARTED_ACTOR) READ_THE_ROUTER_LOG else
-                "Run kubectl-ate get actor $actor -a ${settings.atespace} and read the log of atenet-router.",
-        retry = command || status >= 500 || status == 408 || status == 429,
-        mayHaveRun = command,
-    )
+    private fun refused(actor: String, status: Int, detail: String, command: Boolean = true): SubstrateFailed {
+        val answered = "atenet-router answered $status for the actor $actor"
+        val next = if (actor == STARTED_ACTOR) {
+            READ_THE_ROUTER_LOG
+        } else {
+            "Run kubectl-ate get actor $actor -a ${settings.atespace} and read the log of atenet-router."
+        }
+        return SubstrateFailed(
+            "$answered: ${detail.take(DETAIL_LIMIT)} $next",
+            retry = command || status >= 500 || status == 408 || status == 429,
+            mayHaveRun = command,
+            withoutOutput = "$answered. $next",
+        )
+    }
 }

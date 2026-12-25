@@ -15,15 +15,6 @@ const agentRuntime = {
   },
 };
 
-const setupJob = {
-  namespaceSelector: {
-    matchLabels: {
-      "kubernetes.io/metadata.name": "agent-runtime-substrate-setup",
-    },
-  },
-  podSelector: { matchLabels: { app: "substrate-setup" } },
-};
-
 async function networkPolicies(
   manifests: Promise<Manifest[]>,
   namespace = "ate-system",
@@ -91,7 +82,7 @@ export function workerPolicyTests() {
 }
 
 export function callerPolicyTests() {
-  test("lets only agent-runtime and the setup Job, beside the parts of Substrate, reach the Substrate API, on its API port", async () => {
+  test("lets only agent-runtime, beside the parts of Substrate, reach the Substrate API, on its API port", async () => {
     const api = (await installedPolicies())["ate-api-server"]!;
     expect(api.spec!.ingress![0]!.from).toEqual([
       {
@@ -111,7 +102,6 @@ export function callerPolicyTests() {
         },
       },
       agentRuntime,
-      setupJob,
     ]);
     expect(api.spec!.ingress![0]!.ports).toEqual([
       { protocol: "TCP", port: 443 },
@@ -148,7 +138,12 @@ function installedPolicyTests() {
   });
 
   test("changes no other network policy of upstream, and leaves out the two that it must not install", async () => {
-    const changed = ["ate-api-server", "atenet-router"];
+    const changed = ["ate-api-server", "atenet-router", "atenet-egress"];
+    const added = [
+      "ate-golden-store",
+      "atenet-egress-outbound",
+      "golden-digest",
+    ];
     const others = (all: Record<string, Manifest>) =>
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();
@@ -160,11 +155,11 @@ function installedPolicyTests() {
     expect(identity).toBeDefined();
     expect(open!.spec!.ingress![0]).not.toHaveProperty("from");
     expect(Object.keys(installed).sort()).toEqual(
-      [...Object.keys(original), "ate-golden-store"].sort(),
+      [...Object.keys(original), ...added].sort(),
     );
-    expect(
-      others(installed).filter(([name]) => name !== "ate-golden-store"),
-    ).toEqual(others(original));
+    expect(others(installed).filter(([name]) => !added.includes(name))).toEqual(
+      others(original),
+    );
     expect(installed["ate-api-server"]!.spec!.ingress!.slice(1)).toEqual(
       original["ate-api-server"]!.spec!.ingress!.slice(1),
     );

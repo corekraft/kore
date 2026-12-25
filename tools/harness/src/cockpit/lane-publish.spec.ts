@@ -204,7 +204,7 @@ describe("a terminal that a Writer line names", () => {
 });
 
 const UNCLEAN =
-  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit`, a pull title or a terminal name:\n";
+  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n";
 
 describe("the checks before a lane record leaves the host", () => {
   it.each([
@@ -221,9 +221,9 @@ describe("the checks before a lane record leaves the host", () => {
   });
 
   it("refuses the fields the owner-name and token check names, and leaves no scratch file", async () => {
-    const lane = reading({ redaction: "Refused:\n$.owner[2].text\n" });
+    const lane = reading({ redaction: "Refused:\n$.owner[1].text\n" });
 
-    expect(await lane.run()).toEqual(refusal(`${UNCLEAN}$.pulls[0].title`));
+    expect(await lane.run()).toEqual(refusal(`${UNCLEAN}$.now`));
     expect([...lane.files.keys()]).toEqual([STATE, STALE, HANDOFF]);
   });
 

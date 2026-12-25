@@ -127,9 +127,11 @@ test("renders each role binding, each other role and the admission policy as ups
         manifest.metadata.namespace !== workers &&
         (rbacKinds.includes(manifest.kind) ||
           manifest.kind.startsWith("ValidatingAdmission")) &&
-        !["agent-substrate-worker-pod", "agent-substrate-node-state"].includes(
-          manifest.metadata.name,
-        ),
+        ![
+          "agent-substrate-worker-pod",
+          "agent-substrate-node-state",
+          "golden-digest",
+        ].includes(manifest.metadata.name),
     );
   expect(kept(await rendered("platform-substrate"))).toEqual(
     kept(await upstream("platform-substrate")),
@@ -153,6 +155,30 @@ test("renders the admission rule of the worker pod, which refuses in the worker 
         },
       },
     },
+  });
+});
+
+test("renders the admission rule of the node state, which refuses in each namespace", async () => {
+  const [policy, binding, ...more] = (
+    await rendered("platform-substrate")
+  ).filter(({ metadata }) => metadata.name === "agent-substrate-node-state");
+  expect(more).toEqual([]);
+  expect(policy!.kind).toBe("ValidatingAdmissionPolicy");
+  expect(policy!.spec!["failurePolicy"]).toBe("Fail");
+  expect(policy!.spec!["matchConditions"]).toBeUndefined();
+  expect(policy!.spec!["matchConstraints"]).toEqual({
+    resourceRules: [
+      {
+        apiGroups: [""],
+        apiVersions: ["v1"],
+        operations: ["CREATE", "UPDATE"],
+        resources: ["pods", "persistentvolumes"],
+      },
+    ],
+  });
+  expect(binding!.spec).toEqual({
+    policyName: "agent-substrate-node-state",
+    validationActions: ["Deny"],
   });
 });
 

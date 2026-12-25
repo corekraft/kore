@@ -1,16 +1,11 @@
 import type { Terminal } from "../terminal/index.js";
 import { hostRowsOf, waitingOf, type WaitingItem } from "./factory-sources.js";
+import type { MainReading } from "./main-reading.js";
 
 const RUN_URL = "https://github.com/corekraft/kore/actions/runs/";
 const TIER_LIMIT = 20;
 const TIER_PREFIX = "tier:";
 const TIER_GROUPS = ["now", "next", "then", "later", "someday", "factory"];
-const FAILED = new Set([
-  "failure",
-  "timed_out",
-  "startup_failure",
-  "action_required",
-]);
 const NO_VERDICT = new Set(["cancelled", "skipped"]);
 
 export type EnvState = "up" | "down" | "unknown";
@@ -19,11 +14,12 @@ export interface MainRun {
   databaseId: number;
   status: string;
   conclusion: string | null;
+  updatedAt: string;
 }
 
 export interface FactoryParts {
   observedAt: string;
-  main: {
+  main: MainReading & {
     headSha: string | null;
     fullRuns: readonly MainRun[];
     pushRuns: readonly MainRun[];
@@ -51,30 +47,20 @@ function newestWithVerdictOf(runs: readonly MainRun[]): MainRun | undefined {
     .toSorted((a, b) => b.databaseId - a.databaseId)[0];
 }
 
-function passed(run: MainRun): boolean {
-  return run.conclusion === "success";
-}
-
-function mainStateOf(full: MainRun | undefined, push: MainRun | undefined) {
-  if ([full, push].some((run) => FAILED.has(run?.conclusion ?? ""))) {
-    return "red";
-  }
-  const green =
-    push !== undefined && passed(push) && (full === undefined || passed(full));
-  return green ? "green" : "unknown";
-}
-
 function mainOf({ main, observedAt }: FactoryParts) {
   const full = newestWithVerdictOf(main.fullRuns);
   const push = newestWithVerdictOf(main.pushRuns);
   const idOf = (run?: MainRun) => (run ? String(run.databaseId) : null);
   const urlOf = (run?: MainRun) => (run ? `${RUN_URL}${run.databaseId}` : null);
+  const completedAtOf = (run?: MainRun) => run?.updatedAt ?? null;
   return {
-    state: mainStateOf(full, push),
+    state: main.state,
     fullRun: idOf(full),
     pushRun: idOf(push),
     fullRunUrl: urlOf(full),
     pushRunUrl: urlOf(push),
+    fullRunCompletedAt: completedAtOf(full),
+    pushRunCompletedAt: completedAtOf(push),
     headSha: main.headSha?.slice(0, 8) ?? null,
     checkedAt: observedAt,
   };

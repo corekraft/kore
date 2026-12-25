@@ -11,6 +11,8 @@ Source: [issue #1481](https://github.com/corekraft/kore/issues/1481), grilled ag
 
 Refines [Local export and restore of retained data](0029-local-export-and-restore.md) (the export and restore of retained data), [Declare recovery objectives and check upgrades offline](0070-recovery-objectives-and-offline-ops-checks.md) (scheduled backups were managed-only and `planned`) and [Report backup freshness against the recovery point objective](0074-backup-freshness-row.md) (there was no scheduler). Builds on [The VPS host is converged by an Ansible playbook in the repository](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) and [The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md).
 
+Refined 2026-12-24 ([A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927)): validation refuses each `backup.databaseTargets` entry while `database-backups` is on, and the write command and the restore refuse an own backup target for good. The reason is that a second write identity for one database, on the box, sits outside the secrets store, and no recorded exception names it. The new parts are in the refinements of 2026-12-24 in [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md).
+
 ## Status
 
 Accepted on 2026-12-02 by the owner on issue #2568, as written, except the bullet "What restorable means", which the owner settled on issue #2611 (option A, answered 2026-11-30) and which this ADR now states as decided. The backup role's password placement is recorded from issue #2533 (option A, answered 2026-11-30). No gate reads the target object for now (issue #2610, option 2, answered 2026-11-30).
@@ -106,3 +108,11 @@ The owner has no off-host storage yet. Decision 4 asks the mechanics to be built
 - The dump passes through a pod rather than the controller, which [Local export and restore of retained data](0029-local-export-and-restore.md) said was acceptable locally and not for a managed environment.
 - The off-host bucket is still to be chosen (an S3-compatible provider outside the box's failure domain, with object lock); until it is, every report, drill record and status row says "mechanics proven, not off-host".
 - The recovery kit and the second recovery identity are the owner's to hold; the repository lists only where each item is held, never a value.
+
+## Refinement, 2026-12-23: a dump may be gzip-compressed before age encrypts it
+
+The stored dumps reach the free storage limit about 12 months after the first upload. Gzip before age makes each dump smaller, which delays that limit. The cost is a change of format: a compressed object is binary age output with no armor, so the restore side must read bytes and gunzip them before it loads the SQL.
+
+A dump may be compressed with gzip before age encrypts it. The write side that does so is a later change, tracked by [feat(undercurrent): compress a dump before age encrypts it, with the ratio measured](https://github.com/corekraft/kore/issues/5840), and it sits behind a default-off flag. The manifest names the compression in an optional `compression` field. A manifest with no such field is a plain backup, and every backup written before this refinement is one. A manifest that names any other compression is refused, and nothing is decrypted from it. The byte read of a gzip object is the only path that reads it as bytes. The text path refuses a gzip object, so a compressed object is never read as text.
+
+The compression ratio is not measured here. It needs a live run on a real dump, and the issue above keeps its estimate open until that run is recorded.
