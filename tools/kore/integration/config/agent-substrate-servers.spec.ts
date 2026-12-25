@@ -124,15 +124,17 @@ test("counts the component ready only when each server that it renders is availa
   const servers = (await rendered())
     .filter((m) => ["Deployment", "DaemonSet"].includes(m.kind))
     .map((m) => `${m.kind.toLowerCase()}/${m.metadata.name}`);
-  expect(servers).toHaveLength(3);
+  expect(servers).toHaveLength(5);
   expect(component.readiness).toEqual(expect.arrayContaining(servers));
   expect(component.dependencies).toContain("kore-agent-substrate-signer");
 });
 
-test("refuses an empty list of bootstrap owners, and names the value to set", async () => {
+test("refuses an empty list of bootstrap owners, and names the value to set and when to name the setup account", async () => {
   await expect(
     rendered(["--set-json", "apiServer.bootstrapOwners=[]"]),
-  ).rejects.toThrow("apiServer.bootstrapOwners is empty");
+  ).rejects.toThrow(
+    "apiServer.bootstrapOwners is empty. ate-api-server does not start without an owner. Set it to [kore-no-bootstrap-owner], which names nobody. For a first setup, a rebuild or a new sandbox image only, name the setup ServiceAccount, as system:serviceaccount:<namespace>:<name>, with agent-runtime.sandbox-api off.",
+  );
 });
 
 test("gives the writer keys of the store only to the object-store plugin, by reference", async () => {
@@ -177,7 +179,7 @@ test("points the object-store plugin at the store that the values name, over S3"
   });
 });
 
-test("gives only ate-api-server the entry pool of the actor CA, and no part the whole Secret", async () => {
+test("gives only ate-api-server the entry pool of the actor CA, the gateway only its certificate, and no part the whole Secret", async () => {
   const mounts: string[] = [];
   for (const m of await rendered()) {
     const pod = m.spec?.template?.spec;
@@ -201,7 +203,7 @@ test("gives only ate-api-server the entry pool of the actor CA, and no part the 
       expect(JSON.stringify([c.env, c.envFrom])).not.toContain(actorPool);
     }
   }
-  expect(mounts).toEqual(["ate-api-server pool"]);
+  expect(mounts).toEqual(["atenet-egress ca.crt", "ate-api-server pool"]);
 });
 
 test.each([
@@ -218,7 +220,8 @@ test.each([
         delete container.resources;
         container.image = "";
         container.args = container.args?.filter(
-          (arg) => !arg.startsWith("--authz-bootstrap-owners="),
+          (arg) =>
+            !/^--(authz-bootstrap-owners|egress-gateway-spiffe-id)=/.test(arg),
         );
         container.env = container.env?.filter(
           (e) => !/^(ATE_STORAGE_BACKEND|AWS_.*)$/.test(e.name),
@@ -249,8 +252,9 @@ test("renders each service account, service and disruption budget of the servers
     ...(await upstream("atelet.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
+  const testedElsewhere = [store, "atenet-router", "atenet-egress", "postgres"];
   const installed = (await rendered()).filter(
-    (m) => ![store, "postgres"].includes(m.metadata.name),
+    (m) => !testedElsewhere.includes(m.metadata.name),
   );
   expect(workloadless(installed)).toEqual(expected);
 });

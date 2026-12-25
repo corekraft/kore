@@ -11,7 +11,7 @@ Source: [`infra/plans/28-agent-runner-migration.md` § Stage 1](../../../../infr
 
 ## Context
 
-Kore publishes no image that holds Claude Code. owner-main ordered this on 2026-12-23, on the ticket [the agent-writer image holds no Claude Code, and its workflow refuses an image that does](https://github.com/corekraft/kore/issues/8482).
+Kore publishes no image that holds Claude Code. owner-main ordered this on 2026-12-23. The order is on the ticket [the agent-writer image holds no Claude Code, and its workflow refuses an image that does](https://github.com/corekraft/kore/issues/8482).
 
 The image of the agent sandbox used the agent-writer image as its base, so it held Claude Code and files that accept its prompts. A person signs in to Claude Code in an agent sandbox, so a sandbox needs Claude Code. The ticket of that sign-in is [a person signs in to Claude Code from the terminal of an agent sandbox](https://github.com/corekraft/kore/issues/8474).
 
@@ -27,5 +27,6 @@ The image of the agent sandbox used the agent-writer image as its base, so it he
 
 - A new release needs a change of the pin in git.
 - A sandbox needs `downloads.claude.ai` among the hosts that it may reach.
-- No part runs the installer yet. Until one does, an agent sandbox has no Claude Code.
+- The service runs the installer during the start of a sandbox, before the start returns. See
+  [The service gives each actor an egress policy from one host list before the actor runs](0373-the-service-gives-each-actor-an-egress-policy-from-one-host-list-before-the-actor-runs.md).
 - A start of a sandbox depends on the download host of Anthropic.
