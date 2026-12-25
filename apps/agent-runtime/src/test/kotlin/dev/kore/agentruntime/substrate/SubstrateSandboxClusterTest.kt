@@ -288,6 +288,19 @@ class SubstrateSandboxClusterTest {
         val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
 
         assertTrue("The installer ended with exit code 1" in failed.withoutOutput, failed.withoutOutput)
+        assertTrue("egress list of agent-runtime" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `an installer that refuses the download for good names the pinned release in the text that logs carry`() {
+        installed = CommandResult("", "made-up-value\n", 3)
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+        assertTrue("The installer ended with exit code 3" in failed.withoutOutput, failed.withoutOutput)
+        assertTrue("claude-release.json" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse(failed.retry, failed.message)
         assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
     }
 
