@@ -76,6 +76,10 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 description = "Run the tests of the Agent runtime app under pinned Gradle and Java. The app has no database, so the task needs no Docker"
 run = ["mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image", "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/agent-runtime-notices", "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"]
 
+[tasks.test-agent-runtime-work]
+description = "Run the tests of the work of a ticket in the agent sandbox image: the relay takes one ticket at a time, refuses a run number that is not higher than the ones before it, and types nothing for the same run number again. Python only, so it needs no Gradle and no Docker"
+run = "mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image -p test_work.py"
+
 [tasks.test-credential-provider]
 description = "Run the tests of the credential provider in apps/credential-provider under pinned Gradle and Java. It starts no server and needs no Docker or network store"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/credential-provider test"
