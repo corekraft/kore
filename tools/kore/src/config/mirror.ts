@@ -116,9 +116,9 @@ export const unmirroredImages: Record<string, string> = {
   keycloak:
     "nothing deploys the image until the Identity chart takes it behind a flag; the release's mirror job copies it, and an overlay rewrites it when the chart deploys it",
   "agent-runtime-service":
-    "the agent-runtime service runs only on kore-nonprod, behind the agent-runtime-service flag, which is off in every environment; the release's mirror job copies it, and an overlay rewrites it when an environment turns the flag on",
+    "the agent-runtime service runs only on kore-nonprod, behind the agent-runtime-service flag and the setup job of agent substrate, both off in every environment; the release's mirror job copies it, and the exemption ends when either flag turns on, so an overlay rewrites it first",
   "agent-runtime-agent-sandbox":
-    "the agent sandbox image is the template that the agent-runtime service starts its workers from, and no environment runs the service while agent-runtime-service is off; the release's mirror job copies it, and an overlay rewrites it when an environment turns the flag on",
+    "agent substrate renders the agent sandbox image for the agent-runtime service, and agent substrate is off in every environment; the release's mirror job copies it, and the exemption ends when agent substrate turns on, so an overlay rewrites it first",
   "substrate-pools-node":
     "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
   "substrate-podcertcontroller":
@@ -180,13 +180,20 @@ function activeOverlayLayers(repository: Repository): string[] {
   );
 }
 
+const flagsRenderingImage: Record<string, string[]> = {
+  "agent-runtime-service": ["agent-runtime-service", "agent-substrate"],
+  "agent-runtime-agent-sandbox": ["agent-substrate"],
+};
+
 function exemptImages(environment: Environment): Record<string, string> {
-  if (!featureEnabled(environment, "agent-substrate")) {
-    return unmirroredImages;
-  }
+  const substrate = featureEnabled(environment, "agent-substrate");
   return Object.fromEntries(
     Object.entries(unmirroredImages).filter(
-      ([name]) => !name.startsWith("substrate-"),
+      ([name]) =>
+        !(substrate && name.startsWith("substrate-")) &&
+        !(flagsRenderingImage[name] ?? []).some((flag) =>
+          featureEnabled(environment, flag),
+        ),
     ),
   );
 }

@@ -8,7 +8,7 @@ import {
   fakeEnvironment,
   fakeRepository,
 } from "./config-support.js";
-import { featureEnabled, valuesGatedOff } from "./features.js";
+import { valuesGatedOff } from "./features.js";
 import { manifestImages } from "./manifest-images.js";
 import { managedMirrorErrors, mirrorRewriteErrors } from "./mirror.js";
 
@@ -308,16 +308,4 @@ test("an overlay layer its flag gates on is read, and its rewrites count", async
   ]);
   expect(readFile).toHaveBeenCalledWith("/repo/env/ui-disk.json", "utf8");
   expect(errors).toEqual([]);
-});
-
-test("an agent-runtime image stays exempt with agent substrate on, because only the substrate names follow that flag", async () => {
-  vi.mocked(featureEnabled).mockImplementation(
-    (_environment, feature) => feature === "agent-substrate",
-  );
-  expect(
-    await managedMirrorErrors(environment(), [
-      approved("agent-runtime-service", A),
-      approved("agent-runtime-agent-sandbox", B),
-    ]),
-  ).toEqual([]);
 });

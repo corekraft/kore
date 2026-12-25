@@ -30,5 +30,11 @@
     "substrate-setup": {
       "repository": "ghcr.io/corekraft/kore/mirror/substrate-pools-node"
     }
+  },
+  "setup": {
+    "mirror": "ghcr.io/corekraft/kore/mirror/agent-runtime-service"
+  },
+  "sandbox": {
+    "mirror": "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox"
   }
 }
