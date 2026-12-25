@@ -1,10 +1,14 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { openLedger } from "./cluster.mjs";
 import { digestRun } from "./record.mjs";
 import { openStore } from "./store.mjs";
 
-const noStore = (error, url) =>
+const storeTries = 5;
+const storeWaitMilliseconds = 2000;
+
+const noStore = (error, url, tried) =>
   new Error(
-    `Cannot reach the store at ${new URL(url).host} (${error.cause?.code ?? error.message}). Check that the pod of ate-golden-store is ready.`,
+    `Cannot reach the store at ${new URL(url).host} (${error.cause?.code ?? error.message}${tried > 1 ? `, ${tried} tries` : ""}). Check that the pod of ate-golden-store is ready.`,
     { cause: error },
   );
 
@@ -13,18 +17,25 @@ const noApi = (error) =>
     `Cannot reach the Kubernetes API (${error.cause?.code ?? "no error code"}). The address of the API server can have changed since the install. Run \`kore platform up --environment <environment>\` again.`,
   );
 
-const reach = (fetch, failed) => async (url, init) => {
-  try {
-    return await fetch(url, init);
-  } catch (error) {
-    throw failed(error, url);
-  }
-};
+const reach =
+  (fetch, failed, tries = 1, wait) =>
+  async (url, init) => {
+    for (let tried = 1; ; tried += 1) {
+      try {
+        return await fetch(url, init);
+      } catch (error) {
+        if (tried === tries || error.cause?.code !== "ECONNREFUSED") {
+          throw failed(error, url, tried);
+        }
+        await wait(storeWaitMilliseconds);
+      }
+    }
+  };
 
 const address = (host, port) =>
   `${host.includes(":") ? `[${host}]` : host}:${port}`;
 
-export function digestJob({ mode, env, token, fetch, now }) {
+export function digestJob({ mode, env, token, fetch, now, wait = sleep }) {
   function setting(name) {
     if (!env[name]) {
       throw new Error(
@@ -42,7 +53,7 @@ export function digestJob({ mode, env, token, fetch, now }) {
       bucket: setting("STORE_BUCKET"),
       key: setting("AWS_ACCESS_KEY_ID"),
       secret: setting("AWS_SECRET_ACCESS_KEY"),
-      fetch: reach(fetch, noStore),
+      fetch: reach(fetch, noStore, storeTries, wait),
       now,
     }),
     ledger: openLedger({

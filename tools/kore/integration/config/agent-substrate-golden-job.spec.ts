@@ -189,7 +189,12 @@ const files: Record<string, Buffer> = {
 };
 const prefix = `atespaces/agent-runtime/tags/${tag}/`;
 
-async function run(mode: string, fail?: (url: URL) => boolean) {
+async function run(
+  mode: string,
+  fail?: (url: URL) => boolean,
+  code = "ETIMEDOUT",
+  waits: number[] = [],
+) {
   const { env } = await given(mode);
   const file = join(await findRoot(), scripts, "job.mjs");
   const { digestJob } = await import(pathToFileURL(file).href);
@@ -198,12 +203,15 @@ async function run(mode: string, fail?: (url: URL) => boolean) {
     mode,
     env,
     token: "a made-up token",
+    wait: async (milliseconds: number) => {
+      waits.push(milliseconds);
+    },
     now: () => new Date("2026-12-30T10:00:00Z"),
     fetch: async (asked: string | URL, init: RequestInit = {}) => {
       const url = new URL(asked);
       if (fail?.(url)) {
         throw new TypeError("fetch failed", {
-          cause: { code: "ETIMEDOUT", address: url.hostname },
+          cause: { code, address: url.hostname },
         });
       }
       if (url.host === "10.43.7.7:8333") {
@@ -253,6 +261,37 @@ test("says to check the store pod when it cannot reach the store", async () => {
   ).rejects.toThrow(
     /at 10\.43\.7\.7:8333 \(ETIMEDOUT\)\. Check that the pod of ate-golden-store is ready/,
   );
+});
+
+const atStore = (url: URL) => url.host === "10.43.7.7:8333";
+
+test("records the digest when the store refuses the first connection and then answers", async () => {
+  const waits: number[] = [];
+  let refusals = 1;
+  const { written } = await run(
+    "record",
+    (url) => atStore(url) && refusals-- > 0,
+    "ECONNREFUSED",
+    waits,
+  );
+  expect(written).toHaveLength(1);
+  expect(waits).toEqual([2000]);
+});
+
+test("stops after five tries at a store that refuses each connection, and names them", async () => {
+  const waits: number[] = [];
+  await expect(run("verify", atStore, "ECONNREFUSED", waits)).rejects.toThrow(
+    /at 10\.43\.7\.7:8333 \(ECONNREFUSED, 5 tries\)\. Check that the pod of ate-golden-store is ready/,
+  );
+  expect(waits).toEqual([2000, 2000, 2000, 2000]);
+});
+
+test("does not try the store again after another error", async () => {
+  const waits: number[] = [];
+  await expect(run("record", atStore, "ETIMEDOUT", waits)).rejects.toThrow(
+    /\(ETIMEDOUT\)/,
+  );
+  expect(waits).toEqual([]);
 });
 
 test("says that the address of the Kubernetes API can have changed, and prints no address", async () => {
