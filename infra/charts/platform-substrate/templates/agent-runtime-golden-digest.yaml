@@ -92,7 +92,7 @@ spec:
   {{- $addresses = concat $addresses .addresses }}
   {{- end }}
   {{- if or (not $addresses) (not $slice.ports) }}
-  {{- fail "The EndpointSlice kubernetes in the namespace default gives no address or no port of the Kubernetes API, and the golden digest Job needs both. Check the cluster, then run kore platform up again." }}
+  {{- fail "The EndpointSlice kubernetes in the namespace default gives no address or no port of the Kubernetes API, and the golden digest Job needs both. Check the cluster, then run kore platform up --environment <environment> again." }}
   {{- end }}
     - to:
       {{- range $addresses }}

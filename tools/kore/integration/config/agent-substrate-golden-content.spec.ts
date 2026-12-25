@@ -104,6 +104,16 @@ test.each([
     stream(10, 0, 10, Buffer.alloc(3)),
     "before its end mark",
   ],
-])("refuses a snapshot file %s", async (_, data, cause) => {
-  await expect(measure("pages.img.zstd", data)).rejects.toThrow(cause);
-});
+])(
+  "refuses a snapshot file %s, names the file and says what to do",
+  async (_, data, cause) => {
+    const refusal = await measure("pages.img.zstd", data).catch(
+      (error: Error) => error,
+    );
+    expect(refusal.message).toMatch(
+      /^Cannot read or unpack the snapshot file pages\.img\.zstd: .+\. Run the Job again\. If the cause repeats, ask agent-runtime\.$/,
+    );
+    expect(refusal.message).toContain(cause);
+    expect(refusal.cause).toBeInstanceOf(Error);
+  },
+);

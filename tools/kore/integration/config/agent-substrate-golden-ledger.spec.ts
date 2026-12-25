@@ -110,3 +110,31 @@ test.each([
     );
   },
 );
+
+test.each([
+  [
+    422,
+    '{"message":"the made-up field is too long"}',
+    "It said: the made-up field is too long. Ask agent-runtime.",
+  ],
+  [
+    401,
+    '{"message":"Unauthorized."}',
+    "It said: Unauthorized. Ask agent-runtime.",
+  ],
+  [400, "not JSON", "setup/golden-snapshot-digests. Ask agent-runtime."],
+  [
+    503,
+    '{"message":"made-up overload"}',
+    `It said: made-up overload. ${short}`,
+  ],
+])(
+  "gives the answer of the API for %i and says to ask",
+  async (status, body, rest) => {
+    const { opened } = await ledger(new Response(body, { status }));
+    const refusal = await opened.read().catch((error: Error) => error);
+    expect(refusal.message).toContain(`answered ${status} to the GET of`);
+    expect(refusal.message).not.toContain("Check that the chart made");
+    expect(refusal.message).toContain(rest);
+  },
+);

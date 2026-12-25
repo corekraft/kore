@@ -53,7 +53,7 @@ async function measure(store, uri, objects) {
       measured.push({ name, ...(await digests(name, store.read(key))) });
     } catch (error) {
       throw new Error(
-        `Cannot read or unpack ${tagOf(uri)}/${name}: ${sentence(error.message)} Recorded nothing. Run the Job again. If the cause repeats, start no agent sandbox and ask agent-runtime. A new golden build does not remove a bad tag. ${onlyRebuild}`,
+        `Cannot read or unpack ${tagOf(uri)}/${name}: ${sentence(error.cause.message)} Recorded nothing. Run the Job again. If the cause repeats, start no agent sandbox and ask agent-runtime. A new golden build does not remove a bad tag. ${onlyRebuild}`,
         { cause: error },
       );
     }

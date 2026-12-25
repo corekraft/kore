@@ -76,7 +76,7 @@ test.each([
     const release = fakeComponent({ name: "kore-agent-substrate" });
 
     await expect(versionFor(reply, release).version).rejects.toThrow(
-      "EndpointSlice default/kubernetes gives no address or no port of the Kubernetes API, and kore-agent-substrate needs both, so nothing was installed. Run `kubectl --context k3d-kore-local --namespace default get endpointslice/kubernetes`, repair the cluster, then run kore platform up again.",
+      "EndpointSlice default/kubernetes gives no address or no port of the Kubernetes API, and kore-agent-substrate needs both, so nothing was installed. Run `kubectl --context k3d-kore-local --namespace default get endpointslice/kubernetes`, repair the cluster, then run kore platform up --environment local again.",
     );
   },
 );

@@ -90,7 +90,7 @@ test.each<[string, string[], number[]]>([
   "stops the install when the cluster gives %s of its Kubernetes API",
   async (_what, addresses, ports) => {
     await expect(policyOnCluster(addresses, ports)).rejects.toThrow(
-      /gives no address or no port of the Kubernetes API.*run kore platform up again/,
+      /gives no address or no port of the Kubernetes API.*run kore platform up --environment <environment> again/,
     );
   },
 );
