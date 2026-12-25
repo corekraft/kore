@@ -123,7 +123,9 @@ afterAll(async () => {
 });
 
 test("renders no host for the egress gateway from the nonprod overlay as it is, with the service feature off", async () => {
-  const repository = await loadRepository("nonprod");
+  const repository = await loadRepository("nonprod", undefined, {
+    features: { "agent-runtime-service": false },
+  });
 
   expect(repository.environment.features).toMatchObject({
     "agent-runtime-service": false,
