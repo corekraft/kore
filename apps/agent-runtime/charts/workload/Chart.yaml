@@ -1,5 +1,9 @@
 apiVersion: v2
 name: agent-runtime-workload
+description: >-
+  The service of agent-runtime. Install it with kore platform up. With agent substrate on, the install reads the
+  addresses of the Kubernetes API from the cluster, which an offline render cannot do, so an offline render names a
+  placeholder that no cluster accepts.
 type: application
 version: 0.1.0
 appVersion: 0.1.0

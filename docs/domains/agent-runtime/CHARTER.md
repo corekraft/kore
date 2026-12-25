@@ -90,6 +90,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
   A marked agent sandbox that crashed, or that lost its actor, has no files left
   to archive. The service ends it at the next sweep.
-- **No agent sandbox sees another** unless a grant names it.
+- **No agent sandbox sees another** unless a grant names it. One exception: each
+  caller of a suborg reads the owner notices of that suborg, which name its
+  marked agent sandboxes. See
+  [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
 - **No downtime.** A change to the agent runtime or its node stops no running
   lane.
