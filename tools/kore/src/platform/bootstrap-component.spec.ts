@@ -7,7 +7,10 @@ import {
 } from "../images/index.js";
 import { waitForApiserverReady } from "./apiserver-ready.js";
 import { bootstrapComponent } from "./bootstrap-component.js";
-import { enrollSharedGatewayRoute } from "./enrollment.js";
+import {
+  enrollSharedGatewayRoute,
+  ensureServiceNamespace,
+} from "./enrollment.js";
 import { waitForGatekeeperAdmission } from "./gatekeeper-admission.js";
 import {
   fakeComponent,
@@ -74,6 +77,9 @@ beforeEach(() => {
   vi.mocked(reconcileIfNeeded).mockImplementation(async (_r, _n, c) => {
     order.push(`reconcile:${c.name}`);
   });
+  vi.mocked(ensureServiceNamespace).mockImplementation(
+    record("service-namespace"),
+  );
 });
 
 test("a component after Gatekeeper is applied only once Gatekeeper's webhook answers", async () => {
@@ -183,6 +189,13 @@ test("a metrics-server ClusterRole owned by the k3s add-on stops the release bef
     "owned by the k3s add-on",
   );
   expect(reconcileIfNeeded).not.toHaveBeenCalled();
+});
+
+test("the namespace of the agent runtime service is there before Substrate is installed, which writes the actor template into it", async () => {
+  expect(await steps("kore-agent-substrate")).toEqual([
+    "service-namespace",
+    "reconcile:kore-agent-substrate",
+  ]);
 });
 
 test("an ordinary component is reconciled with no secret or trust step", async () => {

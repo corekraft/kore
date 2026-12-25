@@ -11,6 +11,7 @@ import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.Executor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
@@ -61,8 +62,10 @@ class SandboxAdmissionTest {
     private val cluster = FakeSandboxCluster()
     private val admission = RecordingAdmission()
 
-    private fun service(of: SandboxCluster = cluster) =
-        SandboxService(of, settings, clock, CountingIds(), FakeArchivePort(), admission = admission)
+    private fun service(of: SandboxCluster = cluster) = SandboxService(
+        of, settings, clock, CountingIds(), FakeArchivePort(), admission = admission,
+        refills = Executor(Runnable::run),
+    )
 
     private fun request(requestKey: String? = "key-a", services: List<String> = emptyList()) =
         SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-1", false, requestKey, services)

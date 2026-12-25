@@ -12,6 +12,7 @@ import { helmUpgradeArgs } from "./helm.js";
 export interface HelmRuntime {
   secretVersion?: string | undefined;
   setupVersion?: string | undefined;
+  apiAddressVersion?: string | undefined;
 }
 
 export function helmRuntimeArgs(
@@ -25,6 +26,12 @@ export function helmRuntimeArgs(
     ...(runtime.setupVersion === undefined
       ? []
       : ["--set-string", `substrateSetupVersion=${runtime.setupVersion}`]),
+    ...(runtime.apiAddressVersion === undefined
+      ? []
+      : [
+          "--set-string",
+          `kubernetesApiAddressVersion=${runtime.apiAddressVersion}`,
+        ]),
   ];
 }
 
