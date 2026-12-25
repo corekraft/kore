@@ -45,6 +45,9 @@ interface PodSpec {
   automountServiceAccountToken: boolean;
   securityContext?: { fsGroup?: number };
   containers: {
+    startupProbe?: Probe;
+    livenessProbe?: Probe;
+    resources?: { limits?: Record<string, string> };
     env: { name: string; value?: string }[];
     volumeMounts: { name: string; mountPath: string }[];
   }[];
@@ -53,6 +56,13 @@ interface PodSpec {
     configMap?: { name: string };
     persistentVolumeClaim?: { claimName: string };
   }[];
+}
+
+interface Probe {
+  httpGet: { path: string; port: string };
+  initialDelaySeconds?: number;
+  periodSeconds: number;
+  failureThreshold?: number;
 }
 
 async function render(...values: string[]): Promise<Manifest[]> {
@@ -105,6 +115,28 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
     name: "AGENT_RUNTIME_API_ENABLED",
     value: "false",
   });
+});
+
+test("a slow start has 180 seconds before liveness can restart the service", async () => {
+  const app = only(await render(), "Deployment").spec!.template!.spec
+    .containers[0]!;
+  const startup = app.startupProbe!;
+  expect(startup.httpGet).toEqual({
+    path: "/actuator/health/liveness",
+    port: "http",
+  });
+  expect(startup.periodSeconds * startup.failureThreshold!).toBe(180);
+  expect(app.livenessProbe).toEqual({
+    httpGet: { path: "/actuator/health/liveness", port: "http" },
+    initialDelaySeconds: 10,
+    periodSeconds: 10,
+  });
+});
+
+test("the service has the CPU and memory limits with which it got Ready", async () => {
+  const app = only(await render(), "Deployment").spec!.template!.spec
+    .containers[0]!;
+  expect(app.resources?.limits).toEqual({ cpu: "2", memory: "768Mi" });
 });
 
 test("the chart value substrate.installTimeoutSeconds sets the time limit of the Claude Code install", async () => {

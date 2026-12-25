@@ -88,6 +88,10 @@ spec:
             - name: SPRING_APPLICATION_JSON
               value: {{ dict "agent-runtime" . | toJson | quote }}
             {{- end }}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
           livenessProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 10
