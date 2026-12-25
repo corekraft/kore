@@ -7,7 +7,7 @@ last-verified: 2026-12-24
 
 # ADR 0399: The cockpit judges main as the merge gate does, plus the required checks of the head commit
 
-Source: [`infra/plans/24-undercurrent-cockpit.md` § Step 16](../../../../infra/plans/24-undercurrent-cockpit.md#step-16-the-factory-band-and-the-agent-statistics)
+Source: [Undercurrent Cockpit Plan § The Factory Band And The Agent Statistics](../../../../infra/plans/24-undercurrent-cockpit.md#step-16-the-factory-band-and-the-agent-statistics)
 
 Builds on: [A merge waits while main is red, and only a rerun or a repair pull request clears the red state](0267-a-merge-waits-while-main-is-red-and-only-a-rerun-or-a-repair-pull-request-clears-the-red-state.md), which sets the reading of the merge gate
 
@@ -35,6 +35,8 @@ The cockpit judges main as the merge gate does, and it also reads the required c
 6. **The push workflow of the same name.** A passed check does not count while a push workflow of its name runs on the head commit. It also does not count when a push run of that workflow ended without success. Such a run may not have posted its checks. The release workflow posts a check with the name `integration` too. So one passed check of that name does not show that the integration workflow passed.
 7. **A skipped check run.** A skipped or neutral check run does not count against a passed run of the same name.
 8. **The cause.** When the state is unknown, `harness cockpit factory-publish` prints the causes on stderr, each with a next step.
+
+**Why the screen says unknown.** The merge gate counts a failed read as red, because a wrong green lets a merge through. The screen decides nothing, so it says "unknown" and names the cause. A red on the screen would claim a fault that nobody saw.
 
 ## Consequences
 
