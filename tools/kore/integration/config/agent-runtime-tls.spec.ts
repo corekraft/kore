@@ -226,16 +226,16 @@ test("on an empty cluster the issuer is installed before the certificate, and th
   const repository = withService(await loadRepository("nonprod"));
   const bootstrapped = enabledComponents(repository)
     .filter(
-      (component) =>
-        component.phase !== "configuration" &&
-        component.phase !== "enforcement",
+      (candidate) =>
+        candidate.phase !== "configuration" &&
+        candidate.phase !== "enforcement",
     )
     .map(({ name }) => name);
   const configured = helmInstalledComponents(repository, false)
     .filter(
-      (component) =>
-        component.phase === "configuration" ||
-        component.phase === "enforcement",
+      (candidate) =>
+        candidate.phase === "configuration" ||
+        candidate.phase === "enforcement",
     )
     .map(({ name }) => name);
   const installed = [...bootstrapped, ...configured];
