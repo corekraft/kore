@@ -21,7 +21,10 @@ import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.CredentialFilter
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.NoFilter
+import dev.kore.agentruntime.sandbox.NoResults
 import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.ServiceHistory
@@ -177,6 +180,7 @@ class AgentRuntimeConfiguration {
         notices: ServiceHistory,
         flags: FlagSource,
         person: PersonValues,
+        credentialFilter: ObjectProvider<CredentialFilter>,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -188,9 +192,10 @@ class AgentRuntimeConfiguration {
         identity = identity.getIfAvailable(),
         signIns = signIns.getIfAvailable { signInFor(cluster) },
         history = notices,
-        results = results.getIfAvailable { ResultsPort { false } },
+        results = results.getIfAvailable { NoResults },
         flags = flags,
         personClientId = person.clientId,
+        credentialFilter = credentialFilter.getIfAvailable { NoFilter },
     )
 
     @Bean
