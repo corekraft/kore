@@ -1562,4 +1562,9 @@
       "home": "agent-runtime",
       "why": "Decides where agent-runtime keeps its own records and the state of each ticket.",
     },
+  "0412":
+    {
+      "home": "agent-runtime",
+      "why": "Decides the interim retained volume for the command transcript of an agent sandbox with no mark, on kore-nonprod only.",
+    },
 }
