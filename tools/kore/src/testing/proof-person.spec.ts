@@ -3,7 +3,15 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { loadRepository } from "../config/index.js";
 import { runProofPerson } from "./proof-person.js";
-import { emptyState, fakeUsers, recording } from "./proof-person.fixtures.js";
+import {
+  donePage,
+  emptyState,
+  fakeUsers,
+  lines,
+  recording,
+  replied,
+  signInFormAt,
+} from "./proof-person.fixtures.js";
 
 test("gives the service the subject of the made-up person, and restarts it", async () => {
   const state = await emptyState();
@@ -138,5 +146,47 @@ test("refuses to replace a ConfigMap that another owner set, and changes nothing
     runProofPerson(repository, runner, fake.users, state),
   ).rejects.toThrow('owned by "someone-else", not by proof-person');
   expect(calls.map(({ args }) => args.slice(4, 5))).toEqual([["get"]]);
+  expect(fake.live.size).toBe(0);
+});
+
+test("approves each code in turn, then removes the person", async () => {
+  const state = await emptyState();
+  const repository = await loadRepository("local");
+  const { calls, runner } = recording({
+    replies: [
+      replied({ body: signInFormAt("/login") }),
+      replied({ body: donePage }),
+      replied({ body: signInFormAt("/login") }),
+      replied({ body: donePage }),
+    ],
+  });
+  const fake = fakeUsers(state);
+
+  await runProofPerson(
+    repository,
+    runner,
+    fake.users,
+    state,
+    lines("ABCD-EFGH", "WXYZ-1234"),
+  );
+
+  const curls = calls.filter(({ command }) => command === "curl");
+  expect(curls).toHaveLength(4);
+  expect(curls[0]!.input).toContain("user_code=ABCD-EFGH");
+  expect(curls[2]!.input).toContain("user_code=WXYZ-1234");
+  expect(fake.live.size).toBe(0);
+});
+
+test("removes the person when a sign-in is refused", async () => {
+  const state = await emptyState();
+  const repository = await loadRepository("local");
+  const { runner } = recording({
+    replies: [replied({ body: "<p>Invalid code</p>" })],
+  });
+  const fake = fakeUsers(state);
+
+  await expect(
+    runProofPerson(repository, runner, fake.users, state, lines("ABCD-EFGH")),
+  ).rejects.toThrow("no sign-in form");
   expect(fake.live.size).toBe(0);
 });

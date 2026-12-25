@@ -1,3 +1,4 @@
+import { createInterface } from "node:readline";
 import {
   gatewayEntryPort,
   keycloakHostname,
@@ -9,6 +10,12 @@ import { defaultRealm } from "./keycloak-test-user.js";
 export interface SignInPerson {
   username: string;
   password: string;
+}
+
+export function userCodesFrom(
+  input: NodeJS.ReadableStream,
+): AsyncIterable<string> {
+  return createInterface({ input });
 }
 
 interface Page {
@@ -106,12 +113,19 @@ export async function approveSignIn(
   runner: Runner,
   person: SignInPerson,
   userCode: string,
+  verificationAddress?: string,
 ): Promise<void> {
   const host = keycloakHostname(repository.environment);
   const cookies = new Map<string, string>();
   const open = (url: string, fields: [string, string][] = []) =>
     fetchPage(runner, host, cookies, url, fields);
-  const device = new URL(`https://${host}/realms/${defaultRealm}/device`);
+  const device = new URL(
+    atIssuer(
+      verificationAddress ?? `https://${host}/realms/${defaultRealm}/device`,
+      host,
+      "verification address",
+    ),
+  );
   device.searchParams.set("user_code", userCode);
   const signInPage = await open(device.href);
   const signIn = actionOf(signInPage.body);

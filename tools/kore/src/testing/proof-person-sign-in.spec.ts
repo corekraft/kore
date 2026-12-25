@@ -183,3 +183,41 @@ test.each([
     expect(failure!.message).not.toContain("ABCD-EFGH");
   },
 );
+
+test("opens the verification address when it is on the origin of the issuer", async () => {
+  const repository = await loadRepository("local");
+  const { calls, runner } = recording({
+    replies: [
+      replied({ body: signInFormAt("/login") }),
+      replied({ body: donePage }),
+    ],
+  });
+
+  await approveSignIn(
+    repository,
+    runner,
+    person,
+    "ABCD-EFGH",
+    `${issuer}/realms/other/device`,
+  );
+
+  expect(calls[0]!.input).toContain(
+    `url = "${issuer}/realms/other/device?user_code=ABCD-EFGH"`,
+  );
+});
+
+test("sends no request to a verification address on another origin", async () => {
+  const repository = await loadRepository("local");
+  const { calls, runner } = recording();
+
+  await expect(
+    approveSignIn(
+      repository,
+      runner,
+      person,
+      "ABCD-EFGH",
+      "https://other.example/realms/platform/device",
+    ),
+  ).rejects.toThrow(refusedOutsideIssuer);
+  expect(calls).toHaveLength(0);
+});

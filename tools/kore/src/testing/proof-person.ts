@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { loadRepository, type Repository } from "../config/index.js";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
 import { KeycloakTestUsers } from "./keycloak-test-user.js";
+import { approveSignIn, userCodesFrom } from "./proof-person-sign-in.js";
 
 const serviceNamespace = "agent-runtime";
 const login = "proof-person";
@@ -14,6 +15,12 @@ type Users = Pick<KeycloakTestUsers, "create" | "remove" | "findIdByUsername">;
 interface SavedPerson {
   username?: string;
   subject?: string;
+}
+
+interface MadePerson {
+  username: string;
+  password: string;
+  subject: string;
 }
 
 const stateFile = (state: string): string => join(state, "proof-person.json");
@@ -104,7 +111,7 @@ async function makeProofPerson(
   runner: Runner,
   users: Pick<KeycloakTestUsers, "create">,
   state: string,
-): Promise<string> {
+): Promise<MadePerson> {
   const username = `${login}-${randomBytes(4).toString("hex")}`;
   const password = randomBytes(24).toString("base64url");
   await saveState(state, { username });
@@ -128,7 +135,7 @@ async function makeProofPerson(
     "deployment/agent-runtime",
     "--timeout=300s",
   ]);
-  return subject;
+  return { username, password, subject };
 }
 
 export async function runProofPerson(
@@ -136,12 +143,19 @@ export async function runProofPerson(
   runner: Runner,
   users: Users,
   state: string,
+  codes: AsyncIterable<string> | Iterable<string> = [],
 ): Promise<void> {
   await refuseForeignConfigMap(repository, runner);
   await removeEarlierPerson(users, state);
-  const subject = await makeProofPerson(repository, runner, users, state);
-  await users.remove(subject);
-  await rm(stateFile(state), { force: true });
+  const person = await makeProofPerson(repository, runner, users, state);
+  try {
+    for await (const code of codes) {
+      await approveSignIn(repository, runner, person, code);
+    }
+  } finally {
+    await users.remove(person.subject);
+    await rm(stateFile(state), { force: true });
+  }
 }
 
 async function main([step, state]: string[]): Promise<void> {
@@ -149,7 +163,13 @@ async function main([step, state]: string[]): Promise<void> {
   const runner = new ProcessRunner();
   if (step === "make" && state !== undefined) {
     const users = await KeycloakTestUsers.connect(repository, runner);
-    await runProofPerson(repository, runner, users, state);
+    await runProofPerson(
+      repository,
+      runner,
+      users,
+      state,
+      userCodesFrom(process.stdin),
+    );
   } else {
     throw new Error("Give a step: 'make <state-directory>'.");
   }
