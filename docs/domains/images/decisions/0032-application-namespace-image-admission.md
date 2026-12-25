@@ -88,8 +88,10 @@ back to legacy signatures, so kore's own verify is unchanged. These flags are
 deprecated in cosign 3; when Policy Controller reads key bundles
 (`signatureFormat: bundle` for key authorities) switch back and drop them. Images
 signed before this change carry only a bundle and must be re-signed by `kore
-local up`. The managed (keyless) path is unaffected: it will use
-`signatureFormat: bundle`.
+local up`. The managed (keyless) path sets no `signatureFormat` either, so
+Policy Controller reads the legacy form there too. The app image workflow thus
+signs each app image digest two times: in the bundle form, then in the legacy
+form.
 
 **2. Opting in already enforced for unmatched images.** `no-match-policy` is a
 cluster-wide key of `config-policy-controller`; the chart ships only `_example`,
