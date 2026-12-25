@@ -160,7 +160,7 @@ class RegistrationSettingsTest {
 
     @Test
     fun `refuses a value that is not a base address, naming the variable, the value and the fix`() {
-        for (value in listOf("http://[bad", "ftp://127.0.0.1:8080", "mailto:someone@example.com")) {
+        for (value in listOf("http://[bad", "ftp://127.0.0.1:8080", "mailto:someone@example.com", "http:///path")) {
             assertThatThrownBy { baseAddress(value) }
                 .hasMessageContaining(RegistrationTarget.VARIABLE)
                 .hasMessageContaining(value)
