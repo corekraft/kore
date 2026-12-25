@@ -409,6 +409,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-
 description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry and its value in every overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-images-flag.spec.ts"
 
+[tasks.test-integration-agent-runtime-flag-file]
+description = "Run the config specs of the flag file of the agent-runtime service, rendered by helm alone: the file of an environment reaches the pod's ConfigMap, an environment with no file renders as before, and a file of the wrong shape stops the render. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-flags.spec.ts integration/config/agent-runtime-pod-access.spec.ts"
+
 [tasks.test-integration-flag-manifest-vps]
 description = "Run the flag manifest and vps overlay specs alone: every flag the vps overlay lists is declared in the manifest as applying to vps, and every flag that applies to vps is listed. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-manifest.spec.ts integration/config/vps-environment.spec.ts"
