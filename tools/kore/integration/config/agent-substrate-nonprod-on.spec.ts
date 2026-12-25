@@ -8,7 +8,10 @@ import { withAbsoluteChart } from "../../src/testing/index.js";
 
 const run = promisify(execFile);
 const mirror = "ghcr.io/corekraft/kore/mirror";
+const serviceImage = `${mirror}/agent-runtime-service@sha256:c75bf0a10c6323cdad64bb69d8aeb4d6bff0e38dfbf92a7e10400adc1ef37db3`;
 const sandboxImage = `${mirror}/agent-runtime-agent-sandbox@sha256:15e77756a14466f0469356fd7e41ce44b6cad3dbba27ce8d80ee6d03713220cd`;
+const setupAccount =
+  "system:serviceaccount:agent-runtime-substrate-setup:substrate-setup";
 
 interface Container {
   image: string;
@@ -70,23 +73,26 @@ function apiServerArgs(manifests: Manifest[]): string[] {
     .flatMap((container) => container.args ?? []);
 }
 
-test("kore-nonprod names only the bootstrap owner that names nobody", async () => {
+test("kore-nonprod names the account of the setup Job as the only bootstrap owner of ate-api-server", async () => {
   const { manifests } = await substrateOfNonprod();
 
   expect(
     apiServerArgs(manifests).filter((arg) =>
       arg.startsWith("--authz-bootstrap-owners"),
     ),
-  ).toEqual(["--authz-bootstrap-owners=kore-no-bootstrap-owner"]);
+  ).toEqual([`--authz-bootstrap-owners=${setupAccount}`]);
 });
 
-test("kore-nonprod renders Agent Substrate with no setup Job", async () => {
+test("kore-nonprod renders the setup Job with kubectl-ate from the mirrored service image", async () => {
   const { manifests } = await substrateOfNonprod();
-  const jobs = manifests
-    .filter(({ kind }) => kind === "Job")
-    .map(({ metadata }) => metadata.name);
+  const job = manifests.find(
+    ({ kind, metadata }) =>
+      kind === "Job" && metadata.name === "substrate-setup",
+  );
 
-  expect(jobs.filter((name) => name.startsWith("substrate-setup"))).toEqual([]);
+  expect(job?.spec?.template?.spec.initContainers?.map((c) => c.image)).toEqual(
+    [serviceImage],
+  );
 });
 
 test("kore-nonprod renders the actor template with the mirrored sandbox image", async () => {
@@ -102,7 +108,7 @@ test("kore-nonprod renders the actor template with the mirrored sandbox image", 
   expect(template.containers?.map((c) => c.image)).toEqual([sandboxImage]);
 });
 
-test("kore-nonprod closes the writes of Agent Substrate to the golden store", async () => {
+test("kore-nonprod opens the writes of Agent Substrate to the golden store", async () => {
   const { manifests } = await substrateOfNonprod();
   const keys = manifests
     .filter(
@@ -114,7 +120,7 @@ test("kore-nonprod closes the writes of Agent Substrate to the golden store", as
     .map((item) => item.key)
     .filter((key) => key.startsWith("s3-"));
 
-  expect(keys).toEqual(["s3-closed.json"]);
+  expect(keys).toEqual(["s3-open.json"]);
 });
 
 test("kore-nonprod waits for the worker of the pool agent-runtime", async () => {
