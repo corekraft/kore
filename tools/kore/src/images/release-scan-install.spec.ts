@@ -32,6 +32,37 @@ test("lets a failed Syft or Grype install stop no release", () => {
   expect(install?.["continue-on-error"]).toBe(true);
 });
 
+const kotlinBffStep = releaseSteps.find(
+  (step) =>
+    step.name === "Build, push, sign and verify the Kotlin BFF template image",
+);
+const kotlinBffLines = (kotlinBffStep?.run ?? "")
+  .split("\n")
+  .map((line) => line.trim());
+
+test("publishes the Kotlin BFF image with the same Gradle command as main", () => {
+  expect(kotlinBffLines).toContain(
+    'mise exec -- gradle --no-daemon jib --image="$BFF_TEMPLATE_IMAGE:$TAG"',
+  );
+});
+
+test("reads the Kotlin BFF digest from the file that the publish writes, as main does", () => {
+  expect(kotlinBffLines).toContain(
+    'BFF_TEMPLATE_DIGEST="$(cat build/jib-image.digest)"',
+  );
+});
+
+test("scans a local tar copy of the Kotlin BFF image, not the published one", () => {
+  expect(kotlinBffLines).toContain(
+    'mise exec -- gradle --no-daemon stageExtras jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG"',
+  );
+  expect(
+    kotlinBffLines.some((line) =>
+      line.startsWith("docker load --input build/jib-image.tar"),
+    ),
+  ).toBe(true);
+});
+
 test("lets a failed image scan build stop no release", () => {
   const build = releaseSteps.find(
     (step) => step.name === "Build the image scan",
