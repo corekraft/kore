@@ -139,3 +139,38 @@ describe("assess feature-flagged gives a turn-on in local the same verdict while
     expect(on.patternMatches).toBe(passes);
   });
 });
+
+const PRODUCTION_FLAGS = "infra/environments/prod/flags/undercurrent.json";
+const PRODUCTION_REFUSED = `${FLAG} in prod is refused: ${REASON}`;
+
+const PRODUCTION_OVERLAYS: BaseOverlay[] = [
+  { environment: "local", features: {} },
+  { environment: "nonprod", features: { [FLAG]: false } },
+  { environment: "prod", features: {}, production: true },
+];
+
+describe("assess feature-flagged gives the app flag refusal as the reason when a production app flag file is also unreadable", () => {
+  it("holds both hints and refuses with the app flag refusal text", () => {
+    const unreadable = file(PRODUCTION_FLAGS, [
+      [
+        del(JSON.stringify({ flags: { [FLAG]: false } })),
+        add(`{"flags":{"${FLAG}":"yes"}}`),
+      ],
+    ]);
+    const hints = hintsFor(
+      "feature-flagged",
+      [unreadable],
+      PRODUCTION_OVERLAYS,
+      [],
+      { ...NO_GATE_TEXTS, appFlagRefusal: PRODUCTION_REFUSED },
+    );
+    expect(hints).toMatchObject({
+      appFlagRefusal: PRODUCTION_REFUSED,
+      unreadableAppFlagFiles: [PRODUCTION_FLAGS],
+    });
+    expect(assess("feature-flagged", hints, [unreadable])).toMatchObject({
+      patternMatches: false,
+      patternMismatch: `feature-flagged, but ${PRODUCTION_REFUSED}`,
+    });
+  });
+});
