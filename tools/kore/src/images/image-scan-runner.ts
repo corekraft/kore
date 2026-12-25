@@ -8,10 +8,12 @@ import {
   type DatabaseStatus,
   type TargetScan,
 } from "./image-scan-judge.js";
+import { missingToolCode, resultOfSpawn } from "./image-scan-spawn.js";
 
 export interface CommandResult {
   code: number;
   stdout: string;
+  stderr: string;
   timedOut?: boolean;
   durationMs: number;
 }
@@ -37,7 +39,6 @@ const toolVariables = [
   "DOCKER_HOST",
   "GRYPE_DB_CACHE_DIR",
 ];
-const missingToolCode = 127;
 
 export function scanTarget(
   deps: ScanDeps,
@@ -133,16 +134,7 @@ export const realDeps: ScanDeps = {
       timeout: options.timeoutMs,
       env: options.env,
     });
-    const durationMs = Date.now() - started;
-    if (result.error?.message.includes("ENOENT")) {
-      return { code: missingToolCode, stdout: "", durationMs };
-    }
-    return {
-      code: result.status ?? 1,
-      stdout: result.stdout ?? "",
-      timedOut: result.error?.message.includes("ETIMEDOUT") ?? false,
-      durationMs,
-    };
+    return resultOfSpawn(command, result, Date.now() - started);
   },
   readText: (path) =>
     existsSync(path) ? readFileSync(path, "utf8") : undefined,
@@ -161,12 +153,7 @@ function grypeOutcome(name: string, grype: CommandResult): TargetScan {
   if (grype.code !== 0) {
     return grype.code === missingToolCode
       ? failure(name, "failed", "tool missing", "Grype is not on PATH.")
-      : failure(
-          name,
-          "failed",
-          "scan incomplete",
-          `Grype exited with code ${grype.code}.`,
-        );
+      : failure(name, "failed", "scan incomplete", exitProblem("Grype", grype));
   }
   const findings = readFindings(name, grype.stdout);
   if (!findings) {
@@ -209,12 +196,7 @@ function syftFailure(
   }
   return syft.code === missingToolCode
     ? failure(name, "failed", "tool missing", "Syft is not on PATH.")
-    : failure(
-        name,
-        "failed",
-        "image not readable",
-        `Syft exited with code ${syft.code}.`,
-      );
+    : failure(name, "failed", "image not readable", exitProblem("Syft", syft));
 }
 
 function budgetFailure(target: string, problem: string): TargetScan {
@@ -228,6 +210,14 @@ function timeLimitFailure(target: string, tool: string): TargetScan {
     "scan incomplete",
     `${tool} ran past its time limit.`,
   );
+}
+
+function exitProblem(tool: string, result: CommandResult): string {
+  const lines = result.stderr.trim().split("\n").filter(Boolean).slice(-3);
+  const exit = `${tool} exited with code ${result.code}.`;
+  return lines.length === 0
+    ? exit
+    : `${exit} Last output: ${lines.join(" | ")}`;
 }
 
 function failure(

@@ -1,0 +1,30 @@
+import type { CommandResult } from "./image-scan-runner.js";
+
+export const missingToolCode = 127;
+
+export function resultOfSpawn(
+  command: string,
+  spawned: {
+    status: number | null;
+    stdout: string | null;
+    stderr: string | null;
+    error?: NodeJS.ErrnoException | undefined;
+  },
+  durationMs: number,
+): CommandResult {
+  const stdout = spawned.stdout ?? "";
+  const stderr = spawned.stderr ?? "";
+  const error = spawned.error;
+  if (error?.code === "ENOENT") {
+    return { code: missingToolCode, stdout: "", stderr: "", durationMs };
+  }
+  if (error?.code === "ETIMEDOUT") {
+    return { code: 1, stdout, stderr, timedOut: true, durationMs };
+  }
+  if (error) {
+    throw new Error(
+      `${command} could not start: ${error.message}. Check that ${command} is installed and can run, then scan again.`,
+    );
+  }
+  return { code: spawned.status ?? 1, stdout, stderr, durationMs };
+}

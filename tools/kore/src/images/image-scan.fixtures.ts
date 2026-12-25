@@ -8,17 +8,20 @@ export const reference = "ghcr.io/corekraft/kore/reference:v1.2.3";
 export const ok = (stdout = ""): CommandResult => ({
   code: 0,
   stdout,
+  stderr: "",
   durationMs: 0,
 });
 export const exited = (code: number): CommandResult => ({
   code,
   stdout: "",
+  stderr: "",
   durationMs: 0,
 });
 export const timedOut = (): CommandResult => ({
   code: 1,
   stdout: "",
   timedOut: true,
+  stderr: "",
   durationMs: 0,
 });
 export const took = (durationMs: number, result: CommandResult) => ({

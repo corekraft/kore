@@ -4,12 +4,10 @@ import {
   dbJson,
   exited,
   fakeDeps,
-  grypeWithFinding,
   ok,
   reference,
   sbom,
   timedOut,
-  took,
 } from "./image-scan.fixtures.js";
 
 test("runs Syft on the built image and Grype on its SBOM, then reads the findings", () => {
@@ -151,90 +149,48 @@ test("names the cause scan incomplete when grype db status reaches its time limi
   expect(database.cause).toBe("scan incomplete");
 });
 
-test("keeps the time that the commands of the job used in the output folder", () => {
-  const deps = fakeDeps({
-    syft: took(60_000, ok()),
-    grype: took(30_000, ok(grypeWithFinding)),
-  });
-  scanTarget(deps, { name: "reference", reference, outDir: "out" });
-  expect(deps.written["out/scan-budget.json"]).toBe(
-    JSON.stringify({ usedMs: 90_000 }),
+test("keeps the last three lines of the error output of Syft in the problem of a failed scan", () => {
+  const scan = scanTarget(
+    fakeDeps({
+      syft: {
+        code: 1,
+        stdout: "",
+        stderr:
+          "line one\nline two\nline three\nline four\nfatal: image unknown\n",
+        durationMs: 0,
+      },
+    }),
+    { name: "reference", reference, outDir: "out" },
+  );
+  expect(scan.problem).toBe(
+    "Syft exited with code 1. Last output: line three | line four | fatal: image unknown",
   );
 });
 
-test("gives a command the smaller of five minutes and the time that remains in the budget", () => {
-  const first = fakeDeps({ syft: took(8 * 60_000, ok()) });
-  scanTarget(first, { name: "reference", reference, outDir: "out" });
-  const later = fakeDeps({ written: first.written });
-  scanTarget(later, { name: "reference", reference, outDir: "out" });
-  expect(later.calls.map((call) => call.options.timeoutMs)).toEqual([
-    2 * 60_000,
-    2 * 60_000,
-  ]);
-});
-
-test("a long pause between two scans uses no budget", () => {
-  const first = fakeDeps({ syft: took(60_000, ok()) });
-  scanTarget(first, { name: "reference", reference, outDir: "out" });
-  const later = fakeDeps({ written: first.written });
-  scanTarget(later, { name: "reference", reference, outDir: "out" });
-  expect(later.calls.map((call) => call.options.timeoutMs)).toEqual([
-    5 * 60 * 1000,
-    5 * 60 * 1000,
-  ]);
-  expect(later.written["out/scan-budget.json"]).toBe(
-    JSON.stringify({ usedMs: 60_000 }),
+test("keeps the last lines of the error output of Grype in the problem of a failed scan", () => {
+  const scan = scanTarget(
+    fakeDeps({
+      grype: {
+        code: 2,
+        stdout: "",
+        stderr: "database is locked",
+        durationMs: 0,
+      },
+    }),
+    { name: "reference", reference, outDir: "out" },
+  );
+  expect(scan.problem).toBe(
+    "Grype exited with code 2. Last output: database is locked",
   );
 });
 
-test("does not start a command of a later scan once the budget is used up", () => {
-  const first = fakeDeps({ syft: took(10 * 60_000, ok()) });
-  scanTarget(first, { name: "reference", reference, outDir: "out" });
-  const later = fakeDeps({ written: first.written });
-  const scan = scanTarget(later, {
+test("names a failed scan without a last output when the tool wrote nothing to its error output", () => {
+  const scan = scanTarget(fakeDeps({ syft: exited(1) }), {
     name: "reference",
     reference,
     outDir: "out",
   });
-  expect(later.calls).toEqual([]);
-  expect(scan.status).toBe("incomplete");
-  expect(scan.cause).toBe("scan incomplete");
-  expect(scan.problem).toBe(
-    "The scan budget of the job is used up before Syft starts. The time used is kept in out/scan-budget.json.",
-  );
-});
-
-test("names the budget file when the file that keeps the time used cannot be read", () => {
-  const scan = scanTarget(
-    fakeDeps({
-      written: { "out/scan-budget.json": "not json" },
-    }),
-    { name: "reference", reference, outDir: "out" },
-  );
-  expect(scan.cause).toBe("scan incomplete");
-  expect(scan.problem).toBe(
-    "The scan budget file out/scan-budget.json cannot be read.",
-  );
-});
-
-test("does not start grype db status once the budget is used up", () => {
-  const first = fakeDeps({ syft: took(10 * 60_000, ok()) });
-  scanTarget(first, { name: "reference", reference, outDir: "out" });
-  const later = fakeDeps({ written: first.written });
-  const database = readDatabase(later, "out");
-  expect(later.calls).toEqual([]);
-  expect(database.cause).toBe("scan incomplete");
-  expect(database.problem).toBe(
-    "The scan budget of the job is used up before grype db status starts. The time used is kept in out/scan-budget.json.",
-  );
-});
-
-test("the database check spends its time from the shared budget", () => {
-  const deps = fakeDeps({ db: took(30_000, ok(dbJson)) });
-  readDatabase(deps, "out");
-  expect(deps.written["out/scan-budget.json"]).toBe(
-    JSON.stringify({ usedMs: 30_000 }),
-  );
+  expect(scan.problem).toBe("Syft exited with code 1.");
 });
 
 const fakeSecret = () => ["fake", "secret", "value"].join("-");
