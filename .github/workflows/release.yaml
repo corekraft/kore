@@ -165,7 +165,7 @@ jobs:
       - name: Build and push the reference image
         run: |
           docker build --tag "$IMAGE:$TAG" apps/reference
-          node tools/kore/dist/src/images/image-scan-run.js --target reference="$IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, fix it, then run the release again.' >&2
+          node tools/kore/dist/src/images/image-scan-run.js --target reference="$IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, and fix it before the next release.' >&2
           docker push "$IMAGE:$TAG"
           DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE:$TAG")"
           echo "DIGEST=${DIGEST##*@}" >> "$GITHUB_ENV"
@@ -193,7 +193,7 @@ jobs:
           TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/static-frontend
         run: |
           docker build --tag "$TEMPLATE_IMAGE:$TAG" templates/static-frontend
-          node tools/kore/dist/src/images/image-scan-run.js --target static-frontend="$TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, fix it, then run the release again.' >&2
+          node tools/kore/dist/src/images/image-scan-run.js --target static-frontend="$TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, and fix it before the next release.' >&2
           docker push "$TEMPLATE_IMAGE:$TAG"
           TEMPLATE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$TEMPLATE_IMAGE:$TAG")"
           TEMPLATE_DIGEST="${TEMPLATE_DIGEST##*@}"
@@ -219,7 +219,7 @@ jobs:
           java -version 2>&1 | grep -q '"21\.' || { echo "Gradle needs JDK 21, runner has another" >&2; exit 1; }
           mise exec -- gradle --no-daemon stageExtras jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG"
           docker load --input build/jib-image.tar
-          node "$GITHUB_WORKSPACE/tools/kore/dist/src/images/image-scan-run.js" --target kotlin-bff="$BFF_TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, fix it, then run the release again.' >&2
+          node "$GITHUB_WORKSPACE/tools/kore/dist/src/images/image-scan-run.js" --target kotlin-bff="$BFF_TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, and fix it before the next release.' >&2
           docker push "$BFF_TEMPLATE_IMAGE:$TAG"
           BFF_TEMPLATE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$BFF_TEMPLATE_IMAGE:$TAG")"
           BFF_TEMPLATE_DIGEST="${BFF_TEMPLATE_DIGEST##*@}"
@@ -269,7 +269,7 @@ jobs:
           BACKSTAGE_IMAGE: ghcr.io/corekraft/kore/backstage
         run: |
           docker build --tag "$BACKSTAGE_IMAGE:$TAG" images/backstage
-          node tools/kore/dist/src/images/image-scan-run.js --target backstage="$BACKSTAGE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, fix it, then run the release again.' >&2
+          node tools/kore/dist/src/images/image-scan-run.js --target backstage="$BACKSTAGE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, and fix it before the next release.' >&2
           docker push "$BACKSTAGE_IMAGE:$TAG"
           BACKSTAGE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$BACKSTAGE_IMAGE:$TAG")"
           BACKSTAGE_DIGEST="${BACKSTAGE_DIGEST##*@}"
@@ -307,7 +307,7 @@ jobs:
           KORE_BACKUP_IMAGE: ghcr.io/corekraft/kore/kore-backup
         run: |
           docker build --file images/kore-backup/Dockerfile --tag "$KORE_BACKUP_IMAGE:$TAG" tools/kore
-          node tools/kore/dist/src/images/image-scan-run.js --target kore-backup="$KORE_BACKUP_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, fix it, then run the release again.' >&2
+          node tools/kore/dist/src/images/image-scan-run.js --target kore-backup="$KORE_BACKUP_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, and fix it before the next release.' >&2
           docker push "$KORE_BACKUP_IMAGE:$TAG"
           KORE_BACKUP_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KORE_BACKUP_IMAGE:$TAG")"
           KORE_BACKUP_DIGEST="${KORE_BACKUP_DIGEST##*@}"
@@ -359,7 +359,7 @@ jobs:
       - name: Scan the Keycloak image before its push
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
-        run: node tools/kore/dist/src/images/image-scan-run.js --target keycloak="$KEYCLOAK_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, fix it, then run the release again.' >&2
+        run: node tools/kore/dist/src/images/image-scan-run.js --target keycloak="$KEYCLOAK_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, and fix it before the next release.' >&2
       - name: Push, sign and verify the Keycloak image
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
@@ -403,7 +403,7 @@ jobs:
           CANARY_PROBER_IMAGE: ghcr.io/corekraft/kore/canary-prober
         run: |
           docker build --file images/canary-prober/Dockerfile --tag "$CANARY_PROBER_IMAGE:$TAG" tools/kore
-          node tools/kore/dist/src/images/image-scan-run.js --target canary-prober="$CANARY_PROBER_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, fix it, then run the release again.' >&2
+          node tools/kore/dist/src/images/image-scan-run.js --target canary-prober="$CANARY_PROBER_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, and fix it before the next release.' >&2
           docker push "$CANARY_PROBER_IMAGE:$TAG"
           CANARY_PROBER_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$CANARY_PROBER_IMAGE:$TAG")"
           CANARY_PROBER_DIGEST="${CANARY_PROBER_DIGEST##*@}"
@@ -441,7 +441,7 @@ jobs:
           KORE_UPTIME_PUBLISHER_IMAGE: ghcr.io/corekraft/kore/kore-uptime-publisher
         run: |
           docker build --file images/uptime-publisher/Dockerfile --tag "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG" tools/harness
-          node tools/kore/dist/src/images/image-scan-run.js --target kore-uptime-publisher="$KORE_UPTIME_PUBLISHER_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, fix it, then run the release again.' >&2
+          node tools/kore/dist/src/images/image-scan-run.js --target kore-uptime-publisher="$KORE_UPTIME_PUBLISHER_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan did not run, so it wrote no database record. Read the error above, and fix it before the next release.' >&2
           docker push "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG"
           KORE_UPTIME_PUBLISHER_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG")"
           KORE_UPTIME_PUBLISHER_DIGEST="${KORE_UPTIME_PUBLISHER_DIGEST##*@}"
