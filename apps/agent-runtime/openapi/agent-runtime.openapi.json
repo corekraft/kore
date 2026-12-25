@@ -191,7 +191,7 @@
         },
         "responses": {
           "200": {
-            "description": "The agent sandbox is suspended. The fields runState and runVersion give the run state after the call. A repeat of the call with the same requestId answers the same and changes nothing.",
+            "description": "The agent sandbox is suspended. The fields runState and runVersion give the run state after the call. A repeat of the most recent call with the same requestId answers the same and changes nothing. An older call is refused with RUN_STATE_STALE.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
           "400": {
@@ -211,7 +211,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId was used by another call on this agent sandbox, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -239,7 +239,7 @@
         },
         "responses": {
           "200": {
-            "description": "The agent sandbox runs. The fields runState and runVersion give the run state after the call. A repeat of the call with the same requestId answers the same and changes nothing.",
+            "description": "The agent sandbox runs. The fields runState and runVersion give the run state after the call. A repeat of the most recent call with the same requestId answers the same and changes nothing. An older call is refused with RUN_STATE_STALE.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
           "400": {
@@ -259,7 +259,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId was used by another call on this agent sandbox, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -405,7 +405,7 @@
         "type": "object",
         "required": ["requestId", "runVersion"],
         "properties": {
-          "requestId": { "type": "string", "description": "A new id for each call, such as a UUID. A repeat of a call with the same id answers the same and changes nothing." },
+          "requestId": { "type": "string", "description": "A new id for each call, such as a UUID. A repeat of the most recent call with the same id answers the same and changes nothing." },
           "runVersion": { "type": "integer", "description": "The runVersion that get gives, or that the last suspend or resume gave." }
         }
       },

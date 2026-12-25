@@ -318,7 +318,7 @@ class SandboxService(
 
     fun suspend(id: String, call: RunCall): RunStatus = locked(sandboxLocks, id) {
         val record = find(id)
-        repeatedAnswer(record, call)?.let { return@locked it }
+        repeatedAnswer(record, call, RunState.SUSPENDED)?.let { return@locked it }
         refuseStale(record, call, "suspend")
         val actions = held(record)
         if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
@@ -328,25 +328,34 @@ class SandboxService(
 
     fun resume(id: String, call: RunCall): RunStatus = locked(sandboxLocks, id) {
         val record = find(id)
-        repeatedAnswer(record, call)?.let { return@locked it }
+        repeatedAnswer(record, call, RunState.RUNNING)?.let { return@locked it }
         refuseStale(record, call, "resume")
         refuseFaulted(id)
         held(record).resume(id)
         moveRun(record, call, RunState.RUNNING)
     }
 
-    private fun repeatedAnswer(record: SandboxRecord, call: RunCall): RunStatus? =
-        if (record.runRequestId == call.requestId) runStatusOf(record) else null
+    private fun repeatedAnswer(record: SandboxRecord, call: RunCall, target: RunState): RunStatus? {
+        if (record.runRequestId != call.requestId) return null
+        if (record.runState != target) throw RequestIdReused(record.spec.id, call.requestId)
+        return runStatusOf(record)
+    }
 
     private fun refuseStale(record: SandboxRecord, call: RunCall, action: String) {
         if (call.runVersion != record.runVersion) throw RunStateStale(runStatusOf(record), action)
     }
 
     private fun moveRun(record: SandboxRecord, call: RunCall, target: RunState): RunStatus {
-        val changed = keep(record) { current ->
-            current.copy(runState = target, runVersion = current.runVersion + 1, runRequestId = call.requestId)
+        val moved = record.copy(runState = target, runVersion = record.runVersion + 1, runRequestId = call.requestId)
+        cluster.remember(moved)
+        kept.compute(record.spec.id) { _, own ->
+            (own ?: moved).copy(
+                runState = moved.runState,
+                runVersion = moved.runVersion,
+                runRequestId = moved.runRequestId,
+            )
         }
-        return runStatusOf(changed)
+        return runStatusOf(moved)
     }
 
     private fun runStatusOf(record: SandboxRecord) = RunStatus(record.spec.id, record.runState, record.runVersion)
