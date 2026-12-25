@@ -6,10 +6,12 @@ import {
 } from "./image-scan-ignore.js";
 import {
   databaseCause,
+  fixByCause,
   judgeImageScan,
   renderImageScanVerdict,
   type DatabaseCheck,
   type ImageScanVerdict,
+  type ScanCause,
   type TargetScan,
 } from "./image-scan-judge.js";
 import {
@@ -23,8 +25,14 @@ import {
 
 export interface ImageScanRun {
   publicLines: string[];
+  scanFailed: boolean;
   verdict: ImageScanVerdict;
 }
+
+export const databaseUpdateWarning =
+  "Warning: the vulnerability database did not update. Run grype db update, then scan again.";
+
+const scanNotRunCode = 1;
 
 export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   const { targets, outDir, reportFile } = parseArguments(argv);
@@ -34,7 +42,7 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
     ignorePath,
     deps.readText(ignorePath),
   );
-  updateDatabase(deps);
+  const databaseUpdated = updateDatabase(deps);
   const database = readDatabase(deps);
   const now = deps.now();
   const scans = targets.map((target) =>
@@ -56,15 +64,14 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   if (reportFile) {
     deps.write(reportFile, renderImageScanVerdict(verdict, database));
   }
-  return {
-    publicLines: publicOutput(
-      scans,
-      database,
-      now,
-      ignoreProblem !== undefined,
-    ),
-    verdict,
-  };
+  const output = publicOutput(
+    scans,
+    database,
+    now,
+    ignoreProblem !== undefined,
+    databaseUpdated,
+  );
+  return { publicLines: output.lines, scanFailed: output.failed, verdict };
 }
 
 function publicOutput(
@@ -72,28 +79,41 @@ function publicOutput(
   database: DatabaseCheck,
   now: string,
   ignoreUnread: boolean,
-): string[] {
+  databaseUpdated: boolean,
+): { lines: string[]; failed: boolean } {
   const databaseFault = databaseCause(database, now);
+  const causes = scans.map((scan) =>
+    scan.status === "scanned" ? databaseFault : scan.cause,
+  );
   const lines = [
     "Mode: audit. Nothing is refused.",
     database.status
       ? `Database: schemaVersion ${database.status.schemaVersion}, built ${database.status.built}, from ${database.status.from}.`
       : "Database: not read.",
   ];
-  for (const scan of scans) {
-    const cause = scan.status === "scanned" ? databaseFault : scan.cause;
+  if (!databaseUpdated) {
+    lines.push(databaseUpdateWarning);
+  }
+  scans.forEach((scan, index) => {
+    const cause = causes[index];
     lines.push(
       cause
         ? `${scan.target}: scan failed: ${cause}`
         : `${scan.target}: scan ran`,
     );
-  }
+  });
   if (ignoreUnread) {
     lines.push(
       `Ignore file: not read. Restore ${imageScanIgnoreFile} as JSON with an entries array, then scan again.`,
     );
   }
-  return lines;
+  const distinct = [...new Set(causes)].filter(
+    (cause): cause is ScanCause => cause !== undefined,
+  );
+  for (const cause of distinct) {
+    lines.push(`Warning: ${cause}. ${fixByCause[cause]}`);
+  }
+  return { lines, failed: distinct.length > 0 };
 }
 
 function readIgnore(
@@ -161,11 +181,11 @@ export function main(
   deps: ScanDeps = realDeps,
   print: (line: string) => void = console.log,
 ): number {
-  const { publicLines } = runImageScan(argv, deps);
+  const { publicLines, scanFailed } = runImageScan(argv, deps);
   for (const line of publicLines) {
     print(line);
   }
-  return 0;
+  return scanFailed ? scanNotRunCode : 0;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

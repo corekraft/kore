@@ -116,6 +116,44 @@ test("exits with the same code with and without a finding", () => {
   expect(withFinding.join("\n")).not.toContain("CVE-2026-0001");
 });
 
+test("exits with a code other than zero when a scan does not run", () => {
+  expect(main(runArgs, fakeDeps({ syft: exited(1) }), () => {})).not.toBe(0);
+});
+
+test("exits with zero when every scan runs", () => {
+  expect(main(runArgs, fakeDeps({}), () => {})).toBe(0);
+});
+
+test("prints one constant warning line when the database update fails", () => {
+  const { publicLines } = runImageScan(
+    runArgs,
+    fakeDeps({ dbUpdate: exited(1) }),
+  );
+  expect(
+    publicLines.filter(
+      (line) =>
+        line ===
+        "Warning: the vulnerability database did not update. Run grype db update, then scan again.",
+    ),
+  ).toHaveLength(1);
+});
+
+test("prints no database update warning when the update succeeds", () => {
+  const { publicLines } = runImageScan(runArgs, fakeDeps({}));
+  expect(publicLines.join("\n")).not.toContain("did not update");
+});
+
+test("prints the fix for a cause in one constant warning line, and no fix in an image's line", () => {
+  const { publicLines } = runImageScan(
+    runArgs,
+    fakeDeps({ syft: exited(127) }),
+  );
+  expect(publicLines).toContain("reference: scan failed: tool missing");
+  expect(
+    publicLines.filter((line) => line.startsWith("Warning: tool missing.")),
+  ).toHaveLength(1);
+});
+
 test("refuses no release in audit mode, even with a blocking finding", () => {
   const { verdict } = runImageScan(runArgs, fakeDeps({}));
   expect(verdict.mode).toBe("audit");
