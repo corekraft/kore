@@ -28,37 +28,53 @@ class RegistrationContractFakeTest {
     }
 
     @Test
-    fun `names the method, the address and the status when the registration API refuses the token`() {
+    fun `fails with the method, the address, the status and the settings to give Undercurrent when the registration API refuses the token`() {
         withFake(FakeMode.STORES_WHAT_IT_GETS) { _, api ->
             RegistrationKeys().use { foreign ->
                 assertThatThrownBy { RegistrationContract(api.baseUrl, foreign).verify(RegistrationFixture.text()) }
                     .hasMessageContaining("401")
                     .hasMessageContaining("POST ${api.baseUrl}/api/registration/subjects")
                     .hasMessageContaining("Read the log of that registration API.")
-                    .hasMessageNotContaining("UNDERCURRENT_REGISTRATION")
+                    .hasMessageContaining(foreign.issuer)
+                    .hasMessageContaining(foreign.keySetAddress)
+                    .hasMessageContaining("subject ${RegistrationKeys.SUBJECT} in UNDERCURRENT_REGISTRATION_SUBJECTS")
+                    .hasMessageContaining("127.0.0.1, localhost and [::1]")
+                    .hasMessageContaining("10 seconds")
             }
         }
     }
 
     @Test
-    fun `names the method, the address and the cause when the registration API cannot be reached`() {
+    fun `names the method, the address, the cause and the base URL variable when the registration API cannot be reached`() {
         val closed = java.net.ServerSocket(0).use { "http://127.0.0.1:${it.localPort}" }
         RegistrationKeys().use { keys ->
             assertThatThrownBy { RegistrationContract(closed, keys).verify(RegistrationFixture.text()) }
                 .hasMessageContaining("Cannot reach POST $closed/api/registration/subjects")
-                .hasMessageNotContaining("Check the base address")
                 .hasMessageContaining("Check that the base URL reaches a running registration API.")
+                .hasMessageContaining(RegistrationTarget.VARIABLE)
                 .hasCauseInstanceOf(java.io.IOException::class.java)
         }
     }
 
     @Test
-    fun `names the method and the address when the read answers with a page that is not JSON`() {
+    fun `names the method, the address and the base URL variable when the read answers with a page that is not JSON`() {
         withFake(FakeMode.READS_AS_HTML) { keys, api ->
             assertThatThrownBy { RegistrationContract(api.baseUrl, keys).verify(RegistrationFixture.text()) }
                 .hasMessageContaining("is not JSON")
                 .hasMessageContaining("GET ${api.baseUrl}/api/registration/subjects/lane/pilot-product")
                 .hasMessageContaining("Check that the base URL reaches a running registration API, not a page.")
+                .hasMessageContaining(RegistrationTarget.VARIABLE)
+        }
+    }
+
+    @Test
+    fun `names the method, the address, the status and the base URL variable when the registration API answers 404`() {
+        withFake(FakeMode.STORES_WHAT_IT_GETS) { keys, api ->
+            assertThatThrownBy { RegistrationContract("${api.baseUrl}/nope", keys).verify(RegistrationFixture.text()) }
+                .hasMessageContaining("404")
+                .hasMessageContaining("POST ${api.baseUrl}/nope/api/registration/subjects")
+                .hasMessageContaining("Read the log of that registration API.")
+                .hasMessageContaining(RegistrationTarget.VARIABLE)
         }
     }
 

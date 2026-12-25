@@ -34,17 +34,38 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
         } catch (failure: JacksonException) {
             throw AssertionError(
                 "The answer of ${response.request().method()} ${response.uri()} is not JSON. " +
-                    "Check that the base URL reaches a running registration API, not a page.",
+                    "Check that the base URL reaches a running registration API, not a page. " +
+                    "The base URL comes from ${RegistrationTarget.VARIABLE}.",
                 failure,
             )
         }
 
     private fun assertSuccess(response: HttpResponse<String>) {
         val request = "${response.request().method()} ${response.uri()}"
-        assertThat(response.statusCode())
-            .describedAs("the status of $request. Read the log of that registration API.")
+        val status = response.statusCode()
+        val message = listOfNotNull("the status of $request. Read the log of that registration API.", settingsAdvice(status))
+        assertThat(status)
+            .describedAs(message.joinToString(" "))
             .isBetween(200, 299)
     }
+
+    private fun settingsAdvice(status: Int): String? =
+        when (status) {
+            401, 403 ->
+                "Undercurrent refused the token. Give Undercurrent this issuer, key set address, audience and subject, " +
+                    "as the run printed them: issuer ${keys.issuer}, key set address ${keys.keySetAddress}, " +
+                    "audience ${RegistrationKeys.AUDIENCE}, and the subject ${RegistrationKeys.SUBJECT} " +
+                    "in UNDERCURRENT_REGISTRATION_SUBJECTS. " +
+                    "Undercurrent accepts an http key set address only for 127.0.0.1, localhost and [::1], so keep " +
+                    "${RegistrationTarget.KEY_SET_HOST_VARIABLE} at one of those three. When Undercurrent runs on another " +
+                    "machine, make the key set port answer on that machine's 127.0.0.1 through a tunnel. " +
+                    "Undercurrent must read the new key of this run, which changes on every run. " +
+                    "Set ${RegistrationTarget.KEY_SET_HOST_VARIABLE} and ${RegistrationTarget.KEY_SET_PORT_VARIABLE} " +
+                    "to keep the address the same between runs. Undercurrent does not fetch the key set again " +
+                    "for 10 seconds after a fetch, so wait 10 seconds, then run the test again."
+            404 -> "The base URL comes from ${RegistrationTarget.VARIABLE}."
+            else -> null
+        }
 
     private fun assertStationsUnchanged(sent: JsonNode, read: JsonNode) {
         for (station in STATIONS) {
@@ -85,7 +106,9 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
             client.send(request, HttpResponse.BodyHandlers.ofString())
         } catch (failure: IOException) {
             throw AssertionError(
-                "Cannot reach $method $url: ${failure.message}. Check that the base URL reaches a running registration API.",
+                "Cannot reach $method $url: ${failure.message}. " +
+                    "Check that the base URL reaches a running registration API. " +
+                    "The base URL comes from ${RegistrationTarget.VARIABLE}.",
                 failure,
             )
         }
