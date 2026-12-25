@@ -1448,6 +1448,19 @@
           }
       },
       {
+        "name": "kore-agent-runtime-certificate",
+        "phase": "configuration",
+        "namespace": "agent-runtime--nonprod",
+        "kind": "local-chart",
+        "chart": "infra/charts/agent-runtime-certificate",
+        "version": "local",
+        "featureFlag": "agent-runtime-service",
+        "ownsCRDs": [],
+        "dependencies": ["kore-agent-substrate", "kore-local-tls"],
+        "timeout": "5m",
+        "readiness": ["certificate/agent-runtime-tls"]
+      },
+      {
         "name": "kore-agent-runtime",
         "phase": "configuration",
         "namespace": "agent-runtime--nonprod",

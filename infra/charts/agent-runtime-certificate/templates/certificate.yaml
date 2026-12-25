@@ -1,0 +1,18 @@
+{{- if index (.Values.features | default dict) "agent-runtime-service" }}
+{{- $issuer := required "set issuer in infra/environments/<environment>/values/agent-runtime-certificate.yaml to the ClusterIssuer that signs the service certificate, for example kore-local-ca, or turn agent-runtime-service off" .Values.issuer }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: agent-runtime-tls
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: agent-runtime-tls
+  duration: 24h
+  renewBefore: 8h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  dnsNames:
+    - agent-runtime.{{ .Release.Namespace }}.svc
+    - agent-runtime.{{ .Release.Namespace }}.svc.cluster.local
+  issuerRef: {kind: ClusterIssuer, name: {{ $issuer | quote }}}
+{{- end }}
