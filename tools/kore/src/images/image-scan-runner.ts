@@ -43,20 +43,23 @@ const missingToolCode = 127;
 
 export function scanTarget(
   deps: ScanDeps,
-  input: { name: string; reference: string; outDir: string },
+  {
+    name,
+    reference,
+    outDir,
+  }: { name: string; reference: string; outDir: string },
 ): TargetScan {
-  const { name } = input;
-  const spdx = `${input.outDir}/${name}.spdx.json`;
-  const cyclonedx = `${input.outDir}/${name}.cdx.json`;
-  const env = toolEnvironment(deps, input.outDir);
-  const budgetLeft = scanBudgetLeft(deps, input.outDir);
-  if (!budgetLeft()) {
-    return budgetFailure(name, "Syft");
+  const spdx = `${outDir}/${name}.spdx.json`;
+  const cyclonedx = `${outDir}/${name}.cdx.json`;
+  const env = toolEnvironment(deps, outDir);
+  const syftBudget = budgetFailure(deps, outDir, name, "Syft");
+  if (syftBudget) {
+    return syftBudget;
   }
   const syft = deps.run(
     "syft",
     [
-      `docker:${input.reference}`,
+      `docker:${reference}`,
       "-o",
       `spdx-json=${spdx}`,
       "-o",
@@ -76,8 +79,9 @@ export function scanTarget(
       "the SBOM lists no package.",
     );
   }
-  if (!budgetLeft()) {
-    return budgetFailure(name, "Grype");
+  const grypeBudget = budgetFailure(deps, outDir, name, "Grype");
+  if (grypeBudget) {
+    return grypeBudget;
   }
   const grype = deps.run("grype", [`sbom:${spdx}`, "-o", "json"], {
     timeoutMs: commandLimitMs,
@@ -109,6 +113,10 @@ export function scanTarget(
 }
 
 export function readDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
+  const budgetProblem = scanBudgetProblem(deps, outDir, "grype db status");
+  if (budgetProblem) {
+    return { cause: "scan incomplete", problem: budgetProblem };
+  }
   const result = deps.run("grype", ["db", "status", "-o", "json"], {
     timeoutMs: commandLimitMs,
     env: toolEnvironment(deps, outDir),
@@ -205,12 +213,21 @@ function syftFailure(
       );
 }
 
-function scanBudgetLeft(deps: ScanDeps, outDir: string): () => boolean {
+function scanBudgetProblem(
+  deps: ScanDeps,
+  outDir: string,
+  tool: string,
+): string | undefined {
   const path = `${outDir}/${scanBudgetFile}`;
   const stored = deps.readText(path);
   const endsAt =
     stored === undefined ? startScanBudget(deps, path) : storedEndsAt(stored);
-  return () => Date.parse(deps.now()) < endsAt;
+  if (Number.isNaN(endsAt)) {
+    return `The scan budget file ${path} cannot be read.`;
+  }
+  return Date.parse(deps.now()) < endsAt
+    ? undefined
+    : `The scan budget of the job ended before ${tool} started. The end is kept in ${path}.`;
 }
 
 function startScanBudget(deps: ScanDeps, path: string): number {
@@ -228,13 +245,16 @@ function storedEndsAt(text: string): number {
   }
 }
 
-function budgetFailure(target: string, tool: string): TargetScan {
-  return failure(
-    target,
-    "incomplete",
-    "scan incomplete",
-    `The scan budget of the job ended before ${tool} started.`,
-  );
+function budgetFailure(
+  deps: ScanDeps,
+  outDir: string,
+  target: string,
+  tool: string,
+): TargetScan | undefined {
+  const problem = scanBudgetProblem(deps, outDir, tool);
+  return problem === undefined
+    ? undefined
+    : failure(target, "incomplete", "scan incomplete", problem);
 }
 
 function timeLimitFailure(target: string, tool: string): TargetScan {

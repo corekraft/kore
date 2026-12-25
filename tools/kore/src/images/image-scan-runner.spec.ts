@@ -183,6 +183,43 @@ test("does not start a command of a later scan after the end of the shared budge
   expect(later.calls).toEqual([]);
   expect(scan.status).toBe("incomplete");
   expect(scan.cause).toBe("scan incomplete");
+  expect(scan.problem).toBe(
+    "The scan budget of the job ended before Syft started. The end is kept in out/scan-budget.json.",
+  );
+});
+
+test("names the budget file when the file that keeps the end of the budget cannot be read", () => {
+  const scan = scanTarget(
+    fakeDeps({
+      now: "2027-01-10T06:00:00.000Z",
+      written: { "out/scan-budget.json": "not json" },
+    }),
+    { name: "reference", reference, outDir: "out" },
+  );
+  expect(scan.cause).toBe("scan incomplete");
+  expect(scan.problem).toBe(
+    "The scan budget file out/scan-budget.json cannot be read.",
+  );
+});
+
+test("does not start grype db status after the end of the shared budget", () => {
+  const first = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+  scanTarget(first, { name: "reference", reference, outDir: "out" });
+  const later = fakeDeps({
+    now: "2027-01-10T06:10:00.000Z",
+    written: first.written,
+  });
+  const database = readDatabase(later, "out");
+  expect(later.calls).toEqual([]);
+  expect(database.cause).toBe("scan incomplete");
+});
+
+test("starts the shared budget with the database check, before the first scan", () => {
+  const deps = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+  readDatabase(deps, "out");
+  expect(deps.written["out/scan-budget.json"]).toBe(
+    JSON.stringify({ endsAt: "2027-01-10T06:10:00.000Z" }),
+  );
 });
 
 const fakeSecret = () => ["fake", "secret", "value"].join("-");
