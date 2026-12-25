@@ -263,6 +263,45 @@ class SubstrateSandboxClusterTest {
         assertEquals(install, ate.calls.last())
     }
 
+    @Test
+    fun `a lost install names none of the router answer in the text that logs carry`() {
+        val lostAnswer = ActorChannel { _, _ ->
+            throw SubstrateFailed("made-up-value", retry = true, withoutOutput = "No answer.")
+        }
+        val leaking = SubstrateSandboxCluster(
+            ate,
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", template = "shell-template", vcpu = 2, memoryGiB = 1),
+            records,
+            lostAnswer,
+        )
+
+        val failed = assertThrows(SubstrateFailed::class.java) { leaking.create(spec("7"), "s-1", started) }
+
+        assertTrue("No answer. Send the start again." in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `an installer that ends with an error names none of its printed text in the text that logs carry`() {
+        installed = CommandResult("", "made-up-value\n", 1)
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+        assertTrue("The installer ended with exit code 1" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a failed install that also fails to delete its actor names none of the installer text in the text that logs carry`() {
+        installed = CommandResult("", "made-up-value\n", 1)
+        ate.broken += "delete"
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+        assertTrue("Substrate did not confirm" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
     private data class Ending(val exit: Int, val printed: String, val again: Boolean, val wanted: String)
 
     @Test

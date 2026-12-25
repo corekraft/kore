@@ -110,9 +110,28 @@ class SandboxStopTest {
         val refusal = assertThrows(ArchiveNotConfirmed::class.java) { service.stop("sbx-1") }
 
         assertEquals(
-            "blocked: archive not confirmed for sbx-1; the agent sandbox stays until it is; fix the archive and run stop again (archive: the archive store is down)",
+            "blocked: archive not confirmed for sbx-1; the agent sandbox stays until it is; fix the archive and run stop again",
             refusal.message,
         )
+    }
+
+    @Test
+    fun `a failed archive at the warning logs the agent sandbox and no reason from the archive`(output: CapturedOutput) {
+        held("sbx-1")
+        val leaking = SandboxService(
+            cluster,
+            settings,
+            clock,
+            ids,
+            ArchivePort { ArchiveResult.Failed("made-up-value") },
+            WarmPool(cluster, settings, clock, ids),
+            refills = inline,
+        )
+
+        leaking.archiveAtWarning("sbx-1")
+
+        assertTrue("archive at the warning of the agent sandbox sbx-1 is not confirmed" in output.all, output.all)
+        assertFalse("made-up-value" in output.all, output.all)
     }
 
     @Test

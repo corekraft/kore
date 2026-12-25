@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.api
 
+import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -16,5 +17,14 @@ class ApiErrorsTest {
 
         assertTrue("The sandbox cluster did not do a call" in output.out, output.out)
         assertFalse("made-up-value" in output.out, output.out)
+    }
+
+    @Test
+    fun `an archive that is not confirmed answers with the id and no reason from the archive`() {
+        val answer = ApiErrors().archiveNotConfirmed(ArchiveNotConfirmed("sbx-1", "made-up-value"))
+
+        val message = checkNotNull(answer.body).message.orEmpty()
+        assertTrue("archive not confirmed for sbx-1" in message, message)
+        assertFalse("made-up-value" in message, message)
     }
 }
