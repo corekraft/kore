@@ -37,7 +37,8 @@ def screen(name):
 
 
 class Hc:
-    def __init__(self, status=IDLE, text=None, sent=(0, '{"started":true,"status":"idle","turn":3}'), after=None):
+    def __init__(self, status=IDLE, text=None, sent=(0, '{"started":true,"status":"idle","turn":3}'), after=None, folder=None):
+        self.foreground = {"cwd": claude_input.work_folder() if folder is None else folder}
         self.status = [status, status if after is None else after[0]]
         self.turn = [3, 3 if after is None else after[1]]
         self.answers = {"read": (0, screen("empty-manual") if text is None else text), "send": sent}
@@ -48,7 +49,7 @@ class Hc:
         if verb == "send":
             self.typed.append(argv[2:])
         later = 1 if self.typed else 0
-        shown = (0, json.dumps({"name": "main", "status": self.status[later], "turn": self.turn[later]}))
+        shown = (0, json.dumps({"name": "main", "status": self.status[later], "turn": self.turn[later], "foreground": self.foreground}))
         answer = self.answers.get(verb, shown)
         if isinstance(answer, BaseException):
             raise answer
@@ -140,11 +141,78 @@ class SayTest(unittest.TestCase):
         class Lost(Hc):
             def __call__(self, argv, **options):
                 if argv[1] == "get" and self.typed:
-                    raise subprocess.TimeoutExpired("hc", 30)
+                    raise self.failure
                 return super().__call__(argv, **options)
 
-        hc = Lost(sent=(0, '{"started":false,"status":"idle","turn":3}'))
-        self.assert_not_started(hc, "hc get main --json did not answer in 30 seconds")
+        for failure, cause in (
+            (subprocess.TimeoutExpired("hc", 30), "hc get main --json did not answer in 30 seconds"),
+            (OSError(11, "Resource temporarily unavailable"), "Resource temporarily unavailable"),
+        ):
+            with self.subTest(cause=cause):
+                hc = Lost(sent=(0, '{"started":false,"status":"idle","turn":3}'))
+                hc.failure = failure
+                self.assert_not_started(hc, cause)
+
+
+class FolderTest(unittest.TestCase):
+    def test_types_nothing_into_a_claude_code_that_did_not_start_in_the_work_folder(self):
+        for folder in ("/home/agent", claude_input.work_folder() + "/below", ""):
+            hc = Hc(folder=folder)
+            with self.subTest(folder=folder), self.assertRaisesRegex(claude_input.NotWaiting, "cd ~/work"):
+                claude_input.say(SENTENCE, hc)
+            self.assertEqual([], hc.typed)
+
+    def test_types_nothing_when_hc_names_no_folder(self):
+        for foreground in (None, {}, "made-up"):
+            hc = Hc()
+            hc.foreground = foreground
+            with self.subTest(foreground=foreground), self.assertRaises(claude_input.NotWaiting):
+                claude_input.say(SENTENCE, hc)
+            self.assertEqual([], hc.typed)
+
+
+class OddHcTest(unittest.TestCase):
+    def test_says_that_claude_code_does_not_wait_when_hc_cannot_start(self):
+        hc = Hc()
+        hc.answers["get"] = OSError(11, "Resource temporarily unavailable")
+        with self.assertRaisesRegex(claude_input.NotWaiting, "Resource temporarily unavailable.*hc server status"):
+            claude_input.say(SENTENCE, hc)
+        self.assertEqual([], hc.typed)
+        with self.assertRaisesRegex(claude_input.HcFailed, "Resource temporarily unavailable"):
+            claude_input.is_working(hc)
+
+    def test_types_nothing_after_an_answer_of_an_unknown_kind(self):
+        nested = Hc()
+        nested.answers["get"] = (0, "[" * 200000)
+        for hc in (Hc(status="x"), nested):
+            with self.subTest(status=hc.status[0]), self.assertRaises(claude_input.NotWaiting):
+                claude_input.say(SENTENCE, hc)
+            self.assertEqual([], hc.typed)
+
+    def test_says_not_started_for_each_odd_answer_after_the_sentence(self):
+        silent = (0, '{"started":false}')
+        for hc in (
+            Hc(sent=(0, "[" * 200000)),
+            Hc(sent=silent, after=(IDLE, "4")),
+            Hc(sent=silent, after=(IDLE, None)),
+            Hc(sent=silent, after=("x", 4)),
+        ):
+            with self.subTest(after=(hc.status[1], hc.turn[1])), self.assertRaises(claude_input.NotStarted):
+                claude_input.say(SENTENCE, hc)
+
+
+class WorkingTest(unittest.TestCase):
+    def test_is_true_only_while_claude_code_works(self):
+        for status, expected in ((WORKING, True), (IDLE, False), (QUESTION, False), (None, False)):
+            with self.subTest(status=status):
+                self.assertIs(expected, claude_input.is_working(Hc(status=status)))
+
+    def test_does_not_take_a_failed_hc_for_a_wait(self):
+        hc = Hc()
+        hc.answers["get"] = (1, "")
+        with self.assertRaises(claude_input.HcFailed) as failed:
+            claude_input.is_working(hc)
+        self.assertIn("no such terminal", str(failed.exception))
 
 
 class ProbedVersionsTest(unittest.TestCase):

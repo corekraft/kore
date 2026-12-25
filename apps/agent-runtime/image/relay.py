@@ -1,4 +1,6 @@
+import base64
 import contextlib
+import errno
 import fcntl
 import io
 import json
@@ -13,9 +15,12 @@ import sys
 import termios
 import threading
 import time
+import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import claude_input
+import work
 import ws
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
@@ -26,8 +31,15 @@ COMMAND_DEADLINE = COMMAND_SECONDS + 30
 HC_SECONDS = 30
 STOP_SECONDS = 5
 BODY_LIMIT = 65536
+FULL_DISK = (errno.ENOSPC, errno.EDQUOT, errno.EROFS)
+WORK_LIMIT = 32 * 1024 * 1024
+WORK_PATH = re.compile(r"/work/([1-9][0-9]{0,9})")
 OUTPUT_LIMIT = 512 * 1024
 CONNECTIONS = 16
+
+
+class WorkFolderFailed(Exception):
+    pass
 
 
 class Reader(io.RawIOBase):
@@ -77,7 +89,7 @@ class Relay(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def do_POST(self):
-        size = length(self.headers.get("Content-Length") or "0")
+        size = length(self.headers.get("Content-Length") or "0", BODY_LIMIT)
         if size is None:
             return self.refuse(413, "Send a Content-Length from 0 to %d bytes." % BODY_LIMIT)
         try:
@@ -89,7 +101,34 @@ class Relay(BaseHTTPRequestHandler):
         start = [self.hc, "exec", "--timeout", str(COMMAND_SECONDS), "--", "sh", "-c", command]
         self.answer(200, run(start))
 
+    def do_PUT(self):
+        size = length(self.headers.get("Content-Length") or "0", WORK_LIMIT)
+        if size is None:
+            return self.refuse(413, "Send a Content-Length from 0 to %d bytes. A larger source fails again." % WORK_LIMIT)
+        route = WORK_PATH.fullmatch(self.path)
+        given = given_work(self.rfile.read(size))
+        if route is None or given is None:
+            return self.refuse(400, 'Send {"ticket": "<text>", "source": "<base64 of a tar.gz with one top folder>"} to PUT /work/<number>.')
+        try:
+            said = self.work.start(int(route[1]), *given)
+        except (work.Busy, claude_input.NotWaiting) as refused:
+            return self.refuse(409, str(refused))
+        except work.BadSource as refused:
+            return self.refuse(400, str(refused))
+        except work.BaseFailed as failed:
+            return self.refuse(500, str(failed))
+        except work.Damaged as damaged:
+            return self.refuse(500, str(damaged))
+        except (OSError, subprocess.TimeoutExpired) as failed:
+            return self.refuse(500, "The relay cannot start the work: %s. %s, then call again." % (failed, advice(failed)))
+        except Exception as defect:
+            return self.refuse_for_a_defect(defect)
+        self.answer(200, said)
+
     def do_GET(self):
+        route = WORK_PATH.fullmatch(self.path)
+        if route:
+            return self.give_work(int(route[1]))
         url = urllib.parse.urlsplit(self.path)
         query = dict(urllib.parse.parse_qsl(url.query))
         name = query.get("name", "main")
@@ -98,7 +137,10 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(400, "Open a websocket on GET /terminal?name=<terminal>.")
         if not NAME.fullmatch(name):
             return self.refuse(400, "Send a name of 1 to 63 letters, digits, - and _ that starts with no -.")
-        failure = self.ensure(name)
+        try:
+            failure = self.ensure(name)
+        except WorkFolderFailed as failed:
+            return self.refuse(503, str(failed))
         if failure is not None:
             return self.refuse(503, "hc did not start a shell: %s. Run hc server status in the actor." % failure)
         self.send_response(101)
@@ -109,15 +151,48 @@ class Relay(BaseHTTPRequestHandler):
         self.close_connection = True
         self.attach(name, number(query.get("rows"), 24), number(query.get("cols"), 80))
 
+    def give_work(self, number):
+        try:
+            found = self.work.read(number)
+        except work.Replaced as gone:
+            return self.refuse(404, str(gone))
+        except work.Damaged as damaged:
+            return self.refuse(500, str(damaged))
+        except claude_input.HcFailed as failed:
+            return self.refuse(500, "The relay cannot read the state of Claude Code: %s. Run hc server status in the sandbox, open terminal main, then call again." % failed)
+        except (OSError, subprocess.TimeoutExpired) as failed:
+            return self.refuse(500, "The relay cannot read the result: %s. %s, then call again." % (failed, advice(failed)))
+        except Exception as defect:
+            return self.refuse_for_a_defect(defect)
+        if found is None:
+            return self.refuse(404, "The relay holds no work of run number %d. Start it with PUT /work/%d." % (number, number))
+        self.answer(200, found)
+
+    def refuse_for_a_defect(self, defect):
+        traceback.print_exc()
+        said = "The relay has a defect: %s: %s. Its log holds the trace: read terminal main before another call, because the work can have started."
+        self.refuse(500, said % (type(defect).__name__, defect))
+
     def ensure(self, name):
         quiet = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": HC_SECONDS}
-        start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, "--", "bash"]
         try:
             if subprocess.run([self.hc, "get", name], **quiet).returncode == 0:
                 return None
+            folder = []
+            if name == claude_input.TERMINAL:
+                folder = ["--cwd", claude_input.work_folder()]
+                try:
+                    os.makedirs(folder[1], exist_ok=True)
+                except OSError as failed:
+                    raise WorkFolderFailed(
+                        "The relay cannot make the work folder ~/work: %s. Remove or rename what is there, then open terminal main again." % failed.strerror
+                    ) from None
+            start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, *folder, "--", "bash"]
             ran = subprocess.run(start, **quiet)
         except subprocess.TimeoutExpired:
             return "no answer in %s seconds" % HC_SECONDS
+        except OSError as failed:
+            return str(failed)
         return None if ran.returncode == 0 else ran.stderr.decode(errors="replace").strip()[-300:]
 
     def attach(self, name, rows, cols):
@@ -232,8 +307,23 @@ def keep_alive(connection, done):
             return
 
 
-def length(text):
-    return int(text) if text.isascii() and text.isdigit() and int(text) <= BODY_LIMIT else None
+def length(text, limit):
+    return int(text) if text.isascii() and text.isdigit() and int(text) <= limit else None
+
+
+def advice(failed):
+    full = getattr(failed, "errno", None) in FULL_DISK
+    return "Free the disk of the sandbox" if full else "Remove the cause that it names, under ~/ticket"
+
+
+def given_work(body):
+    try:
+        given = json.loads(body)
+        ticket = given["ticket"]
+        ticket.encode()
+        return ticket, base64.b64decode(given["source"], validate=True)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return None
 
 
 def number(text, default):
@@ -272,8 +362,9 @@ class Server(ThreadingHTTPServer):
             self.slots.release()
 
 
-def server(address, hc):
-    handler = type("BoundRelay", (Relay,), {"hc": hc})
+def server(address, hc, ticket_work=None):
+    ticket_work = ticket_work or work.Work(os.path.expanduser("~/ticket"))
+    handler = type("BoundRelay", (Relay,), {"hc": hc, "work": ticket_work})
     return Server(address, handler)
 
 

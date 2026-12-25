@@ -128,6 +128,12 @@ class ImageTest(unittest.TestCase):
         for name in ("install_claude.py", "claude-release.json", "relay.py", "ws.py"):
             self.assertIn(name, copied)
 
+    def test_holds_each_module_of_the_relay(self):
+        copied = " ".join(re.findall(r"^COPY\s+(.+)$", self.text, re.MULTILINE)).split()
+        modules = [name for name in os.listdir(HERE) if name.endswith(".py") and not name.startswith("test_")]
+
+        self.assertEqual([], sorted(set(modules) - set(copied)))
+
 
 if __name__ == "__main__":
     unittest.main()
