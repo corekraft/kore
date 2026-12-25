@@ -152,7 +152,9 @@ test("refuses to replace a ConfigMap that another owner set, and changes nothing
 
   await expect(
     runProofPerson(repository, runner, fake.users, state),
-  ).rejects.toThrow('owned by "someone-else", not by proof-person');
+  ).rejects.toThrow(
+    /owned by "someone-else", not by proof-person.*Leave that ConfigMap unchanged/,
+  );
   expect(calls.map(({ args }) => args.slice(4, 5))).toEqual([["get"]]);
   expect(fake.live.size).toBe(0);
 });
