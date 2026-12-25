@@ -10,11 +10,44 @@ export interface GrypeFinding {
   fixed: boolean;
 }
 
+export type ScanCause =
+  | "tool missing"
+  | "image not readable"
+  | "database missing"
+  | "database out of date"
+  | "scan incomplete";
+
+export const fixByCause: Record<ScanCause, string> = {
+  "tool missing": "Install Syft and Grype, then scan again.",
+  "image not readable": "Build the image locally, then scan again.",
+  "database missing": "Run grype db update, then scan again.",
+  "database out of date": "Run grype db update, then scan again.",
+  "scan incomplete":
+    "Read the scan step log, fix the image or the scanner, then scan again.",
+};
+
+export function fixFor(cause: ScanCause | undefined): string {
+  return cause ? fixByCause[cause] : "Read the scan step log, then scan again.";
+}
+
 export interface TargetScan {
   target: string;
   status: "scanned" | "failed" | "incomplete";
   findings: GrypeFinding[];
   problem?: string;
+  cause?: ScanCause;
+}
+
+export interface DatabaseStatus {
+  schemaVersion: string;
+  built: string;
+  from: string;
+}
+
+export interface DatabaseCheck {
+  status?: DatabaseStatus;
+  problem?: string;
+  cause?: ScanCause;
 }
 
 export interface ImageScanVerdict {
@@ -28,11 +61,13 @@ export interface ImageScanVerdict {
 
 export interface ImageScanInput {
   now: string;
+  database: DatabaseCheck;
   scans: TargetScan[];
   ignore: ImageScanIgnoreEntry[];
   ignoreProblem?: string | undefined;
 }
 
+const maxDatabaseAgeMs = 5 * 24 * 60 * 60 * 1000;
 const ignoreFile = "infra/catalog/image-scan-ignore.json";
 
 interface GrypeMatch {
@@ -63,6 +98,37 @@ export function parseGrypeFindings(
     }));
 }
 
+export function databaseProblem(
+  check: DatabaseCheck,
+  now: string,
+): string | undefined {
+  if (check.problem) {
+    return check.problem;
+  }
+  const built = check.status?.built ?? "";
+  const ageMs = Date.parse(now) - Date.parse(built);
+  if (Number.isNaN(ageMs)) {
+    return "The vulnerability database has no readable build date. Run grype db update, then scan again.";
+  }
+  if (ageMs > maxDatabaseAgeMs) {
+    return `The vulnerability database was built ${built}, more than five days before this scan. Run grype db update, then scan again.`;
+  }
+  return undefined;
+}
+
+export function databaseCause(
+  check: DatabaseCheck,
+  now: string,
+): ScanCause | undefined {
+  if (check.cause) {
+    return check.cause;
+  }
+  if (check.problem) {
+    return "database missing";
+  }
+  return databaseProblem(check, now) ? "database out of date" : undefined;
+}
+
 export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
   const findings = input.scans.flatMap((scan) => scan.findings);
   const { active, expired } = splitByExpiry(
@@ -74,10 +140,14 @@ export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
   if (input.ignoreProblem) {
     blocking.push(input.ignoreProblem);
   }
+  const database = databaseProblem(input.database, input.now);
+  if (database) {
+    blocking.push(database);
+  }
   for (const scan of input.scans) {
     if (scan.status !== "scanned") {
       blocking.push(
-        `${scan.target}: scan ${scan.status}: ${scan.problem ?? "no cause was recorded"}`,
+        `${scan.target}: scan ${scan.status}: ${scan.problem ?? "no cause was recorded"} ${fixFor(scan.cause)}`,
       );
     }
   }
@@ -107,13 +177,20 @@ export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
   };
 }
 
-export function renderImageScanVerdict(verdict: ImageScanVerdict): string {
+export function renderImageScanVerdict(
+  verdict: ImageScanVerdict,
+  database: DatabaseCheck,
+): string {
   const found = (finding: GrypeFinding) =>
     `- ${finding.id} in ${finding.target}: ${finding.severity}, ${finding.fixed ? "fixed" : "no fix"}`;
+  const databaseLine = database.status
+    ? `Database: schemaVersion ${database.status.schemaVersion}, built ${database.status.built}, from ${database.status.from}`
+    : "Database: not read. See the reasons below.";
   return [
     "# Image vulnerability report",
     "",
     "Mode: audit. Nothing is refused.",
+    databaseLine,
     "",
     "## Findings",
     ...section(verdict.findings.map(found)),
