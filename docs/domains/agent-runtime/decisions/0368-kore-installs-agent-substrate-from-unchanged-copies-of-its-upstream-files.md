@@ -275,8 +275,9 @@ permits: an agent can make the limit stricter.
        is ready. If it fails, do step 9, the close, and stop.
     8. Record the golden digest while the writes are open: do step 3 of the image change. Go on
        only when you see what that step asks for. While the build is not complete, run it again
-       later, as that step says. With `result different`, or with another failure of the Job, do
-       step 9, the close, and stop. After a good record, check that an agent sandbox starts.
+       later, as that step says. Where that step says to do step 4, do step 9, the close,
+       instead. With `result different`, or with another failure of the Job, do step 9 and stop.
+       After a good record, check that an agent sandbox starts.
 
        An earlier run can leave its test actor. Then first run the suspend and the
        delete below with the `<name>` of that run. Run the delete also when the
@@ -307,7 +308,8 @@ permits: an agent can make the limit stricter.
        Then do the refusal check, with each of its commands. Where it says to
        close the writes again, do step 9 again. Then verify the golden digest, as step 6 of the
        image change says. With `result different`, or when its Job fails, no agent sandbox starts.
-       Only after all of these checks, turn `agent-runtime.sandbox-api` on again.
+       Only after all of these checks, and only when step 8 passed, turn
+       `agent-runtime.sandbox-api` on again.
 
     A run that stopped can go on. If step 9, the close, ran, do the values change
     and the platform up again. Do not delete the database again after the
@@ -561,21 +563,27 @@ permits: an agent can make the limit stricter.
        or work, or in doubt, that is the owner's yes that names it, through
        owner-main. Then run the command again.
 
-    3. Record the golden digest. Before the first run, read the record, and keep the output:
+    3. Record the golden digest. Before the first run of this Job, read the record:
        `kubectl --context <context> --namespace agent-runtime-substrate-setup get configmap golden-snapshot-digests -o 'jsonpath={.data.digests\.json}'`.
-       Each `snapshotUri` there ends with the tag of a recorded snapshot. Then run
+       Each `snapshotUri` there ends with the tag of a recorded snapshot. Write each of these tags
+       into a comment on the ticket of the request. With no output, the comment says that the record
+       is empty.
+
+       A run that stopped does not make this read again. It compares with that comment, because the
+       record can already hold the new tag. Then run
        `kubectl --context <context> --namespace ate-system create job <record-job> --from=cronjob/golden-digest-record`.
        Each run uses a new Job name.
 
        You see: `result equal` at the end of
        `kubectl --context <context> --namespace ate-system logs job/<record-job>`.
-       The output also names a tag that the record did not hold before this build.
+       The output also names a tag that the comment does not hold.
        Go on only when you see both.
 
        With no such tag, the build is not complete. This is also true when the store
        holds no golden snapshot, or an upload is not complete. Then run the command
-       again later with a new Job name. With `result different`, no sandbox starts:
-       go to step 4, the close of the writes.
+       again later with a new Job name. If there is still no such tag one hour after the first run,
+       do step 4, the close of the writes. Then stop, ask agent-runtime and do not do step 7.
+       With `result different`, no sandbox starts: go to step 4, the close of the writes.
 
     4. Make the next pull request on the same day, also when the Job failed.
        Take the account out and set `store.substrateWrites` to `false`. Then run
@@ -621,7 +629,8 @@ permits: an agent can make the limit stricter.
        `kubectl --context <context> --namespace ate-system logs job/<verify-job>`.
        With `result different`, no sandbox starts.
 
-    7. Turn `agent-runtime.sandbox-api` on again in one more pull request. First
+    7. Turn `agent-runtime.sandbox-api` on again in one more pull request. Do this only
+       when step 3, the golden record, passed. First
        the close of the writes, the refusal check and the digest check show their
        results. No marked agent sandbox starts before that.
 

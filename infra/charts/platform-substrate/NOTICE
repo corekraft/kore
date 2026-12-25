@@ -148,7 +148,8 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    record, close the writes, run verify. The record Job does not wait for the golden build. So go on
    only when its output names a snapshot that the record did not hold before the build. The record
    "Kore installs Agent Substrate from unchanged copies of its upstream files" gives each command
-   in its image change steps.
+   in its image change steps. Those steps write the tags of the first read into a ticket. A run
+   that stopped compares with that comment, not with a new read.
    store.substrateWrites opens and closes the writes. When
    verify does not end with result equal, start no sandbox. The Job reads the store with the reader keys.
    Its own ServiceAccount can only get and update that ConfigMap. Its network policy lets it reach
