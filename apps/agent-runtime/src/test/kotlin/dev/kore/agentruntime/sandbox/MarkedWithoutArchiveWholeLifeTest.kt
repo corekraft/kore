@@ -45,7 +45,7 @@ class MarkedWithoutArchiveWholeLifeTest {
     )
 
     @Test
-    fun `a marked agent sandbox with no archive adapter writes no transcript, telemetry or archive from its start to its delete`() {
+    fun `a marked agent sandbox with no archive adapter gets no early archive, and its delete says that no archive exists`() {
         service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false, signIn = true))
 
         service.archiveAtWarning("7")
