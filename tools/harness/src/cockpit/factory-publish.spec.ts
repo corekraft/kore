@@ -16,7 +16,10 @@ vi.mock("./lane-publish.js", () => ({
   unsafeTextsOf: vi.fn(),
 }));
 
-const PARTS = {} as Exclude<Awaited<ReturnType<typeof factoryPartsOf>>, string>;
+const PARTS = { main: { causes: [] } } as unknown as Exclude<
+  Awaited<ReturnType<typeof factoryPartsOf>>,
+  string
+>;
 const ISSUE = "https://github.com/corekraft/kore/issues/7";
 const PULL = "https://github.com/corekraft/kore/pull/31";
 const RECORD = {
@@ -127,6 +130,32 @@ describe("the dry run of the factory record", () => {
     expect(await factoryDryRunOf(INPUT)).toEqual({
       ok: true,
       stdout: `${JSON.stringify(RECORD, null, 2)}\n`,
+    });
+  });
+
+  it("says on stderr why main is not known", async () => {
+    const parts = { main: { causes: ["gh cannot. Run it again."] } };
+    vi.mocked(factoryPartsOf).mockResolvedValue(
+      parts as unknown as typeof PARTS,
+    );
+
+    expect(await factoryDryRunOf(INPUT)).toMatchObject({
+      stderr: ["The state of main is not known. gh cannot. Run it again.\n"],
+    });
+  });
+
+  it("says why main is not known and which title it replaced", async () => {
+    const parts = { main: { causes: ["gh cannot. Run it again."] } };
+    vi.mocked(factoryPartsOf).mockResolvedValue(
+      parts as unknown as typeof PARTS,
+    );
+    vi.mocked(unsafeTextsOf).mockResolvedValue([TITLE]);
+
+    expect(await factoryDryRunOf(INPUT)).toMatchObject({
+      stderr: [
+        "The state of main is not known. gh cannot. Run it again.\n",
+        NOTICE,
+      ],
     });
   });
 
