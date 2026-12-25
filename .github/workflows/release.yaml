@@ -206,6 +206,18 @@ jobs:
           # Controller reads only this form; the bundle above is cosign 3's default.
           # Both flags are deprecated in cosign 3.1.x and accepted until it drops them.
           mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "${TEMPLATE_IMAGE}@${TEMPLATE_DIGEST}"
+      - name: Scan a local copy of the Kotlin BFF image
+        env:
+          BFF_TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/kotlin-bff
+        working-directory: templates/kotlin-bff
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          if mise exec -- gradle --no-daemon stageExtras jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG" && docker load --input build/jib-image.tar; then
+            node --import "$GITHUB_WORKSPACE/tools/kore/src/images/image-scan-loader.mjs" "$GITHUB_WORKSPACE/tools/kore/src/images/image-scan-run.ts" --target kotlin-bff="$BFF_TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
+          else
+            echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
+          fi
       - name: Build, push, sign and verify the Kotlin BFF template image
         env:
           BFF_TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/kotlin-bff
@@ -215,9 +227,6 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           java -version 2>&1 | grep -q '"21\.' || { echo "Gradle needs JDK 21, runner has another" >&2; exit 1; }
-          mise exec -- gradle --no-daemon stageExtras jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG"
-          docker load --input build/jib-image.tar
-          node --import "$GITHUB_WORKSPACE/tools/kore/src/images/image-scan-loader.mjs" "$GITHUB_WORKSPACE/tools/kore/src/images/image-scan-run.ts" --target kotlin-bff="$BFF_TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
           mise exec -- gradle --no-daemon jib --image="$BFF_TEMPLATE_IMAGE:$TAG"
           BFF_TEMPLATE_DIGEST="$(cat build/jib-image.digest)"
           echo "BFF_TEMPLATE_IMAGE=$BFF_TEMPLATE_IMAGE" >> "$GITHUB_ENV"

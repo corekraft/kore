@@ -68,14 +68,13 @@ test("reads the Kotlin BFF digest from the file that the publish writes, as main
 });
 
 test("scans a local tar copy of the Kotlin BFF image, not the published one", () => {
-  expect(kotlinBffLines).toContain(
-    'mise exec -- gradle --no-daemon stageExtras jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG"',
+  const copyStep = releaseSteps.find(
+    (step) => step.name === "Scan a local copy of the Kotlin BFF image",
   );
-  expect(
-    kotlinBffLines.some((line) =>
-      line.startsWith("docker load --input build/jib-image.tar"),
-    ),
-  ).toBe(true);
+  expect(copyStep?.run).toContain(
+    'mise exec -- gradle --no-daemon stageExtras jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG" && docker load --input build/jib-image.tar',
+  );
+  expect(kotlinBffStep?.run).not.toContain("stageExtras");
 });
 
 const warning =
