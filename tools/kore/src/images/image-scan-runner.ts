@@ -11,7 +11,6 @@ import {
 export interface CommandResult {
   code: number;
   stdout: string;
-  stderr: string;
 }
 
 export interface ScanDeps {
@@ -45,7 +44,7 @@ export function scanTarget(
           name,
           "failed",
           "image not readable",
-          exitProblem("Syft", syft),
+          `Syft exited with code ${syft.code}.`,
         );
   }
   if (!sbomHasPackages(deps.readText(spdx))) {
@@ -60,7 +59,12 @@ export function scanTarget(
   if (grype.code !== 0) {
     return grype.code === missingToolCode
       ? failure(name, "failed", "tool missing", "Grype is not on PATH.")
-      : failure(name, "failed", "scan incomplete", exitProblem("Grype", grype));
+      : failure(
+          name,
+          "failed",
+          "scan incomplete",
+          `Grype exited with code ${grype.code}.`,
+        );
   }
   const findings = readFindings(name, grype.stdout);
   if (!findings) {
@@ -97,39 +101,16 @@ export function readDatabase(deps: ScanDeps): DatabaseCheck {
       };
 }
 
-export function resultOfSpawn(
-  command: string,
-  spawned: {
-    status: number | null;
-    stdout: string | null;
-    stderr: string | null;
-    error?: NodeJS.ErrnoException;
-  },
-): CommandResult {
-  if (spawned.error?.code === "ENOENT") {
-    return { code: missingToolCode, stdout: "", stderr: "" };
-  }
-  if (spawned.error) {
-    throw new Error(
-      `${command} could not start: ${spawned.error.message}. Check that ${command} is installed and can run, then scan again.`,
-    );
-  }
-  return {
-    code: spawned.status ?? 1,
-    stdout: spawned.stdout ?? "",
-    stderr: spawned.stderr ?? "",
-  };
-}
-
 export const realDeps: ScanDeps = {
   run(command, args) {
-    return resultOfSpawn(
-      command,
-      spawnSync(command, args, {
-        encoding: "utf8",
-        maxBuffer: 512 * 1024 * 1024,
-      }),
-    );
+    const result = spawnSync(command, args, {
+      encoding: "utf8",
+      maxBuffer: 512 * 1024 * 1024,
+    });
+    if (result.error?.message.includes("ENOENT")) {
+      return { code: missingToolCode, stdout: "" };
+    }
+    return { code: result.status ?? 1, stdout: result.stdout ?? "" };
   },
   readText: (path) =>
     existsSync(path) ? readFileSync(path, "utf8") : undefined,
@@ -140,14 +121,6 @@ export const realDeps: ScanDeps = {
   mkdir: (path) => mkdirSync(path, { recursive: true }),
   now: () => new Date().toISOString(),
 };
-
-function exitProblem(tool: string, result: CommandResult): string {
-  const lines = result.stderr.trim().split("\n").filter(Boolean).slice(-3);
-  const exit = `${tool} exited with code ${result.code}.`;
-  return lines.length === 0
-    ? exit
-    : `${exit} Last output: ${lines.join(" | ")}`;
-}
 
 function failure(
   target: string,
