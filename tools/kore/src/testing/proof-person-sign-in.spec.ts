@@ -165,7 +165,7 @@ test("sends no consent to a consent form on another origin", async () => {
 test.each([
   [
     [replied({ body: "<p>Invalid code</p>" })],
-    /no sign-in form .* Start the sign-in again/,
+    /no sign-in form .* then start the sign-in again/,
   ],
   [
     [replied({ body: loginPage }), replied({ body: loginPage })],
@@ -244,7 +244,7 @@ test.each([
 
     expect(failure?.message).toMatch(
       new RegExp(
-        `HTTP ${status} without the device login success page.*Start the sign-in again`,
+        `HTTP ${status} without the device login success page.*then start the sign-in again`,
       ),
     );
     expect(failure?.message).not.toContain("secret-value");
