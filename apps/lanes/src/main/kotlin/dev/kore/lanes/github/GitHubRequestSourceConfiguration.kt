@@ -1,6 +1,7 @@
 package dev.kore.lanes.github
 
 import dev.kore.lanes.credentials.ChartCredentialSource
+import dev.kore.lanes.credentials.chartCredentialConfigured
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.line.RequestSource
 import java.time.Instant
@@ -23,9 +24,11 @@ class GitHubRequestSourceConfiguration {
             baseUrl = baseUrl,
             repository = repository,
             credentials = ChartCredentialSource(credentialFile, environment = System::getenv),
+            credentialConfigured = chartCredentialConfigured(credentialFile, System::getenv, GitHubPortSelector.REFERENCE),
             flags = flags,
             log = log::info,
             now = { Instant.now() },
+            pause = { Thread.sleep(it.toMillis()) },
         )
     }
 }
