@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { featureFlaggedMismatch } from "./verdict-production.js";
+import {
+  featureFlaggedMismatch,
+  productionMismatch,
+} from "./verdict-production.js";
 
 const OPEN = "https://github.com/corekraft/kore/issues/8895";
 
@@ -9,10 +12,9 @@ const turnOn = {
   value: true,
 };
 
-describe("featureFlaggedMismatch names the open question for an app flag turn-on in production", () => {
+describe("productionMismatch names the open question for an app flag turn-on in production", () => {
   it("refuses the turn-on, names owner-main and links the open question", () => {
-    const reason = featureFlaggedMismatch({
-      flagPresentAndOff: false,
+    const reason = productionMismatch("feature-flagged", {
       productionAppFlagTurnOns: [turnOn],
     });
     expect(reason).toContain("ask owner-main");
@@ -21,18 +23,23 @@ describe("featureFlaggedMismatch names the open question for an app flag turn-on
   });
 
   it("refuses an overlay turn-on with the declare-activation advice", () => {
-    const reason = featureFlaggedMismatch({
-      flagPresentAndOff: false,
+    const reason = productionMismatch("feature-flagged", {
       productionTurnOns: [turnOn],
     });
     expect(reason).toContain("declare activation");
   });
+
+  it("names the declared pattern in the refusal", () => {
+    const reason = productionMismatch("expand-contract", {
+      productionTurnOns: [turnOn],
+    });
+    expect(reason).toContain("expand-contract, but the diff turns on");
+  });
 });
 
-describe("featureFlaggedMismatch refuses an app flag file the check cannot read", () => {
+describe("productionMismatch refuses an app flag file the check cannot read", () => {
   it("refuses it even when no flag change is readable", () => {
-    const reason = featureFlaggedMismatch({
-      flagPresentAndOff: true,
+    const reason = productionMismatch("feature-flagged", {
       unreadableAppFlagFiles: ["infra/environments/prod/flags/app.json"],
     });
     expect(reason).toContain("cannot read");

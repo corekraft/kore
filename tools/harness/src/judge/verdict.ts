@@ -10,7 +10,10 @@ import {
   uncheckedFailures,
 } from "./none-files.js";
 import { UPSTREAM_RULE, type UpstreamGate } from "./upstream-gate.js";
-import { featureFlaggedMismatch } from "./verdict-production.js";
+import {
+  featureFlaggedMismatch,
+  productionMismatch,
+} from "./verdict-production.js";
 
 export { clusterFacing };
 
@@ -258,7 +261,9 @@ export function assess(
 ): Assessment {
   const excused = expandProven && pattern === "expand-contract";
   const effective = afterIdentity(pattern, hints, identityProven);
-  const found = excused ? undefined : MISMATCH[pattern](effective);
+  const found =
+    productionMismatch(pattern, effective) ??
+    (excused ? undefined : MISMATCH[pattern](effective));
   const gates = pattern === "feature-flagged" ? upstreamGatesOf(effective) : [];
   const held = found !== undefined && gates.length > 0;
   const enforced = effective["upstreamMode"] === "enforce";

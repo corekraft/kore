@@ -91,6 +91,19 @@ export function unreadableAppFlagFiles(
     .map((file) => file.path);
 }
 
+export function productionTurnOns(
+  flags: readonly FlagChange[],
+  overlays: readonly BaseOverlay[],
+): FlagChange[] {
+  return flags.filter(
+    (f) =>
+      f.value &&
+      overlays.some(
+        (o) => o.environment === f.environment && o.production === true,
+      ),
+  );
+}
+
 export interface UndeclaredAppFlag {
   flag: string;
   environment: string;

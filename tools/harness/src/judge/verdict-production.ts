@@ -1,3 +1,4 @@
+import type { Pattern } from "./declaration.js";
 import type { FlagChange, Hints } from "./hints.js";
 import type { UndeclaredAppFlag } from "./feature-flags.js";
 
@@ -8,13 +9,16 @@ const listOf = (
   flags: readonly { flag: string; environment: string }[],
 ): string => flags.map((f) => `${f.flag} in ${f.environment}`).join(", ");
 
-function appFlagMismatch(detail: string): string {
-  return `feature-flagged, but ${detail}. ${OPEN_QUESTION}`;
+function appFlagMismatch(pattern: Pattern, detail: string): string {
+  return `${pattern}, but ${detail}. ${OPEN_QUESTION}`;
 }
 
-function productionTurnOnMismatch(flags: FlagChange[]): string {
+function productionTurnOnMismatch(
+  pattern: Pattern,
+  flags: FlagChange[],
+): string {
   const environments = [...new Set(flags.map((f) => f.environment))].join(", ");
-  return `feature-flagged, but the diff turns on ${listOf(flags)}, and ${environments} is a production environment: declare activation. Its activation is a change of its own, with Safety pattern: activation, and the turn-on needs a recorded verification outcome`;
+  return `${pattern}, but the diff turns on ${listOf(flags)}, and ${environments} is a production environment: declare activation. Its activation is a change of its own, with Safety pattern: activation, and the turn-on needs a recorded verification outcome`;
 }
 
 function undeclaredAppFlagsMismatch(flags: UndeclaredAppFlag[]): string {
@@ -30,19 +34,20 @@ function overlayEditSuffix(hints: Hints): string {
     : "";
 }
 
-export function featureFlaggedMismatch(h: Hints): string | undefined {
+export function productionMismatch(
+  pattern: Pattern,
+  h: Hints,
+): string | undefined {
   const unreadable = h["unreadableAppFlagFiles"] as string[] | undefined;
   if (unreadable !== undefined) {
     return appFlagMismatch(
+      pattern,
       `the check cannot read the value of a flag in ${unreadable.join(", ")}, an app flag file of a production environment, where each value must be true or false`,
     );
   }
-  if (h["flagPresentAndOff"] === true) {
-    return undefined;
-  }
   const production = h["productionTurnOns"] as FlagChange[] | undefined;
   if (production !== undefined && production.length > 0) {
-    return productionTurnOnMismatch(production);
+    return productionTurnOnMismatch(pattern, production);
   }
   const appProduction = h["productionAppFlagTurnOns"] as
     FlagChange[] | undefined;
@@ -51,8 +56,16 @@ export function featureFlaggedMismatch(h: Hints): string | undefined {
       ...new Set(appProduction.map((f) => f.environment)),
     ].join(", ");
     return appFlagMismatch(
+      pattern,
       `the diff turns on ${listOf(appProduction)} through an app flag file, and ${environments} is a production environment`,
     );
+  }
+  return undefined;
+}
+
+export function featureFlaggedMismatch(h: Hints): string | undefined {
+  if (h["flagPresentAndOff"] === true) {
+    return undefined;
   }
   const undeclared = h["undeclaredAppFlags"] as UndeclaredAppFlag[] | undefined;
   return undeclared === undefined || undeclared.length === 0

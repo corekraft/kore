@@ -21,6 +21,7 @@ import {
   appFlagChanges,
   existingFlags,
   flipEntered,
+  productionTurnOns,
   undeclaredAppFlags,
   unreadableAppFlagFiles,
 } from "./feature-flags.js";
@@ -211,17 +212,11 @@ const BUILDERS: Record<Pattern, Builder> = {
     const flags = [...flagChanges(files), ...appFlagChanges(files)];
     if (flags.length > 0) {
       const undeclared = undeclaredAppFlags(files, overlays);
-      const production = productionTurnOns(flagChanges(files), overlays);
-      const appProduction = productionTurnOns(appFlagChanges(files), overlays);
       return {
         flags,
         flagPresentAndOff:
           flags.every((f) => !f.value) || flipEntered(files, flags, overlays),
         ...(undeclared.length > 0 ? { undeclaredAppFlags: undeclared } : {}),
-        ...(production.length > 0 ? { productionTurnOns: production } : {}),
-        ...(appProduction.length > 0
-          ? { productionAppFlagTurnOns: appProduction }
-          : {}),
       };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
@@ -295,17 +290,22 @@ const BUILDERS: Record<Pattern, Builder> = {
   }),
 };
 
-function productionTurnOns(
-  flags: readonly FlagChange[],
+function productionFacts(
+  files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
-): FlagChange[] {
-  return flags.filter(
-    (f) =>
-      f.value &&
-      overlays.some(
-        (o) => o.environment === f.environment && o.production === true,
-      ),
-  );
+): Hints {
+  const production = productionTurnOns(flagChanges(files), overlays);
+  const appProduction = productionTurnOns(appFlagChanges(files), overlays);
+  const unreadableFiles = unreadableAppFlagFiles(files, overlays);
+  return {
+    ...(production.length > 0 ? { productionTurnOns: production } : {}),
+    ...(appProduction.length > 0
+      ? { productionAppFlagTurnOns: appProduction }
+      : {}),
+    ...(unreadableFiles.length > 0
+      ? { unreadableAppFlagFiles: unreadableFiles }
+      : {}),
+  };
 }
 
 export function hintsFor(
@@ -316,8 +316,7 @@ export function hintsFor(
   gates: FeatureGates = NO_GATE_TEXTS,
 ): Hints {
   const hints = BUILDERS[pattern](files, overlays, constants, gates);
-  const unreadableFiles = unreadableAppFlagFiles(files, overlays);
-  return unreadableFiles.length > 0 && pattern === "feature-flagged"
-    ? { ...hints, unreadableAppFlagFiles: unreadableFiles }
-    : hints;
+  return pattern === "activation"
+    ? hints
+    : { ...hints, ...productionFacts(files, overlays) };
 }
