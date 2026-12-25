@@ -79,13 +79,17 @@ spec:
             - name: AGENTRUNTIME_FLAGSFILE
               value: /etc/agent-runtime/flags/flags.json
             {{- end }}
-            {{- with .Values.callerTokens.issuer }}
+            {{- if and .Values.callerTokens.issuer .Values.callerTokens.jwkSetUri }}
             - name: AGENTRUNTIME_CALLERTOKENS_ISSUER
+              value: {{ .Values.callerTokens.issuer | quote }}
+            - name: AGENTRUNTIME_CALLERTOKENS_JWKSETURI
+              value: {{ .Values.callerTokens.jwkSetUri | quote }}
+            {{- end }}
+            {{- if $serving }}
+            {{- with .Values.person.clientId }}
+            - name: AGENTRUNTIME_PERSON_CLIENTID
               value: {{ . | quote }}
             {{- end }}
-            {{- with .Values.callerTokens.jwkSetUri }}
-            - name: AGENTRUNTIME_CALLERTOKENS_JWKSETURI
-              value: {{ . | quote }}
             {{- end }}
             {{- with .Values.serviceLimits }}
             {{- range $name, $limit := . }}

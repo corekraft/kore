@@ -1,19 +1,11 @@
-egressAllow:
-  - to:
-      - ipBlock:
-          cidr: 140.82.112.0/20
-      - ipBlock:
-          cidr: 192.30.252.0/22
-      - ipBlock:
-          cidr: 185.199.108.0/22
-      - ipBlock:
-          cidr: 143.55.64.0/20
-    ports:
-      - protocol: TCP
-        port: 443
+egressAllow: []
 startupProbe:
   periodSeconds: 5
   failureThreshold: 36
+person:
+  clientId: kore-terminal
+callerTokens:
+  jwkSetUri: http://keycloak-service.keycloak.svc:8080/realms/platform/protocol/openid-connect/certs
 resources:
   limits:
     cpu: "2"

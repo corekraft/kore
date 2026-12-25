@@ -1,0 +1,168 @@
+{{- $name := "golden-digest" }}
+{{- $ledger := "golden-snapshot-digests" }}
+{{- $namespace := .Values.setup.namespace }}
+{{- $atespace := "agent-runtime" }}
+{{- $node := index .Values.images "substrate-setup" }}
+{{- $env := dict
+  "ATESPACE" $atespace
+  "AWS_REGION" .Values.store.region
+  "STORE_BUCKET" (urlParse .Values.store.snapshotLocation).host
+  "LEDGER_NAMESPACE" $namespace
+  "LEDGER_NAME" $ledger
+  "NODE_EXTRA_CA_CERTS" "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: ate-system
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $ledger }}
+  namespace: {{ $namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  resourceNames:
+  - {{ $ledger }}
+  verbs:
+  - get
+  - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+- kind: ServiceAccount
+  namespace: ate-system
+  name: {{ $name }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-script
+  namespace: ate-system
+data:
+{{- range $path, $_ := .Files.Glob "files/golden-digest/*.mjs" }}
+  {{ base $path }}: |
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: ate-system
+spec:
+  podSelector:
+    matchLabels: {app: {{ $name }}}
+  policyTypes: ["Ingress", "Egress"]
+  ingress: []
+  egress:
+    - to:
+        - podSelector: {matchLabels: {app: ate-golden-store}}
+      ports:
+        - {protocol: TCP, port: 8333}
+  {{- $slice := lookup "discovery.k8s.io/v1" "EndpointSlice" "default" "kubernetes" }}
+  {{- if not $slice }}
+    - to:
+        - ipBlock: {cidr: the-kubernetes-api-address-was-not-read-install-with-kore-platform-up}
+      ports:
+        - {protocol: TCP, port: 443}
+  {{- else }}
+  {{- $addresses := list }}
+  {{- range $slice.endpoints }}
+  {{- $addresses = concat $addresses .addresses }}
+  {{- end }}
+  {{- if or (not $addresses) (not $slice.ports) }}
+  {{- fail "The EndpointSlice kubernetes in the namespace default gives no address or no port of the Kubernetes API, and the golden digest Job needs both. Check the cluster, then run kore platform up --environment <environment> again." }}
+  {{- end }}
+    - to:
+      {{- range $addresses }}
+        - ipBlock: {cidr: {{ printf "%s/%s" . (ternary "128" "32" (contains ":" .)) | quote }}}
+      {{- end }}
+      ports:
+      {{- range $slice.ports }}
+        - {protocol: {{ .protocol }}, port: {{ .port }}}
+      {{- end }}
+  {{- end }}
+{{- range $mode := list "record" "verify" }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-{{ $mode }}
+  namespace: ate-system
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: {{ $name }}
+        spec:
+          serviceAccountName: {{ $name }}
+          automountServiceAccountToken: true
+          enableServiceLinks: true
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: {{ $name }}
+            image: {{ printf "%s:%s@%s" $node.repository $node.tag $node.digest }}
+            args: ["/script/main.mjs", "{{ $mode }}"]
+            env:
+            {{- range $key, $value := $env }}
+            - {name: {{ $key }}, value: {{ $value | quote }}}
+            {{- end }}
+            {{- range $entry := list (list "AWS_ACCESS_KEY_ID" "reader-access-key-id") (list "AWS_SECRET_ACCESS_KEY" "reader-secret-access-key") }}
+            - name: {{ index $entry 0 }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.store.secretName }}
+                  key: {{ index $entry 1 }}
+            {{- end }}
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            volumeMounts:
+            - name: script
+              mountPath: /script
+              readOnly: true
+          volumes:
+          - name: script
+            configMap:
+              name: {{ $name }}-script
+{{- end }}
