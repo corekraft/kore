@@ -9,13 +9,13 @@ last-verified: 2026-12-25
 
 ## Context
 
-The bootstrap installs the components of the phases that are not configuration. The platform issuer `kore-local-tls` is a configuration component, so it is installed after the bootstrap. A certificate that the release of kore-agent-substrate renders is installed before its issuer. The certificate of the service needs its issuer, so it cannot stay in that release.
+The bootstrap installs the components of the phases that are not configuration. The platform issuer `kore-local-tls` is a configuration component, so it is installed after the bootstrap. A certificate that the release of `kore-agent-substrate` renders would be installed before its issuer, so that release does not render it.
 
 ## Decision
 
 The certificate is the component `kore-agent-runtime-certificate`, a local chart in `infra/charts/agent-runtime-certificate`.
 
-- Its dependencies are `kore-agent-substrate` and `kore-local-tls`. The substrate makes the service namespace with its labels, and the issuer makes the issuer. The component starts after both.
+- Its dependencies are `kore-agent-substrate` and `kore-local-tls`. The substrate makes the service namespace with its labels, and `kore-local-tls` makes the issuer. The component starts after both.
 - It renders only while the flag `agent-runtime-service` is on, in the namespace of the component. With the flag on and no `issuer`, it refuses to render, and the refusal names the file to set.
 - The issuer is set in `infra/environments/nonprod/values/agent-runtime-certificate.yaml`.
 - The catalog gives it no owner, so kore installs it. It needs no lock entry.
