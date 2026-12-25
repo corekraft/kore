@@ -111,6 +111,15 @@ describe("findSecrets judges a path by where it starts", () => {
   });
 });
 
+describe("findSecrets refuses each path form in a title", () => {
+  it.each(["read /été", "read /$HOME", "http://[::1]", "https://éxample.test"])(
+    "refuses a path form, case %#",
+    (title) => {
+      expect(findSecrets({ title })).toEqual(["$.title"]);
+    },
+  );
+});
+
 describe("findSecrets passes what holds no secret", () => {
   it("passes a clean snapshot", () => {
     expect(
