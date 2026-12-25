@@ -935,6 +935,8 @@ class SandboxService(
         signInEnd = record.takeIf { it.spec.signIn }
             ?.let { "End its session in the account settings by ${ends.lastEnd(it)} in each case." },
         archiveNote = archiveNote?.takeIf { record.spec.signIn },
+        runState = record.runState,
+        runVersion = record.runVersion,
     )
 
     private fun linksOf(spec: SandboxSpec): SandboxLinks = SandboxLinks(

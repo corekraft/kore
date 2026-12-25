@@ -34,6 +34,8 @@ data class SandboxRecord(
     val telemetryUrl: String? = null,
     val earlyArchive: ArchiveResult.Confirmed? = null,
     val unfinished: Boolean = false,
+    val runState: RunState = RunState.RUNNING,
+    val runVersion: Long = 0,
 )
 
 data class SandboxRequest(
@@ -86,6 +88,8 @@ data class SandboxView(
     val takesNewTickets: Boolean = true,
     val signInEnd: String? = null,
     val archiveNote: String? = null,
+    val runState: RunState = RunState.RUNNING,
+    val runVersion: Long = 0,
 )
 
 private const val OVERHEAD_MIB = 1224
