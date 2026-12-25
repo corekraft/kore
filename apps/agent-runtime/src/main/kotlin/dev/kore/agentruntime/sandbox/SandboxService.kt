@@ -109,14 +109,14 @@ class SandboxService(
             if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             if (repeated.spec.signIn && repeated.state == SandboxState.GONE) throw StartEnded()
-            refuseChangedFields(repeated.spec.startFields(), fieldsOf(request))
+            refuseChangedFields(repeated.spec.startFields(), namesOf(request))
             return StartResult(view(repeated), true)
         }
         requireStartsOn()
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
         asked?.let { waitingMarks[it] }?.let { waiting ->
             if (waiting.signIn != request.signIn) throw SignInChanged()
-            refuseChangedFields(waiting.fields, fieldsOf(request))
+            refuseChangedFields(waiting.fields, namesOf(request))
         }
         if (request.requestKey != null && history.hasEnded(request.suborg, request.requestKey)) throw StartEnded()
         if (!request.signIn && noArchive) throw SandboxActionUnavailable(NO_UNMARKED)
@@ -154,7 +154,7 @@ class SandboxService(
         val created = try {
             createAdmitted(spec, request.holder)
         } catch (waiting: SandboxWaiting) {
-            asked?.let { waitingMarks[it] = WaitingStart(request.signIn, fieldsOf(request)) }
+            asked?.let { waitingMarks[it] = WaitingStart(request.signIn, namesOf(request)) }
             throw waiting
         }
         asked?.let(waitingMarks::remove)
@@ -284,15 +284,22 @@ class SandboxService(
         return names.distinct()
     }
 
-    private fun fieldsOf(request: SandboxRequest) = StartFields(
+    private fun namesOf(request: SandboxRequest) = StartFields(
         request.lane,
         request.product,
         request.idea,
-        sizeOf(request).name,
-        knownServices(request.services),
+        sizeNameOf(request),
+        request.services.distinct(),
     )
 
-    private fun sizeOf(request: SandboxRequest): SandboxSize {
+    private fun sizeNameOf(request: SandboxRequest): String {
+        refusePresetAndShape(request)
+        request.preset?.let { return it }
+        if (request.shape != null) return SHAPE_SIZE_NAME
+        return sizeOf(request).name
+    }
+
+    private fun refusePresetAndShape(request: SandboxRequest) {
         if (request.preset != null && request.shape != null) {
             throw ShapeRefused(
                 ShapeRefusal(
@@ -301,6 +308,10 @@ class SandboxService(
                 ),
             )
         }
+    }
+
+    private fun sizeOf(request: SandboxRequest): SandboxSize {
+        refusePresetAndShape(request)
         request.preset?.let { name ->
             val preset = shapes.preset(name) ?: throw ShapeRefused(shapes.unknownPreset(name))
             return sizeOf(preset.name, preset.shape)
