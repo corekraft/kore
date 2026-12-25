@@ -86,6 +86,23 @@ test("refuses no release in audit mode, even with a blocking finding", () => {
   expect(verdict.blocking).toHaveLength(1);
 });
 
+test("an error from one scan fails only that target, and the other scans run", () => {
+  const deps = fakeDeps({});
+  const run = deps.run;
+  deps.run = (command, args, options) => {
+    if (args.includes("docker:ghcr.io/corekraft/kore/broken:v1.0.0")) {
+      throw new Error("spawn exploded");
+    }
+    return run(command, args, options);
+  };
+  const { publicLines } = runImageScan(
+    [...runArgs, "--target", "broken=ghcr.io/corekraft/kore/broken:v1.0.0"],
+    deps,
+  );
+  expect(publicLines).toContain("broken: scan failed: scan incomplete");
+  expect(publicLines).toContain("reference: scan ran");
+});
+
 function runKeepingMarker(
   replies: Parameters<typeof fakeDeps>[0],
   marker: string,

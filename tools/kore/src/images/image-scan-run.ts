@@ -35,10 +35,8 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   deps.mkdir(outDir);
   const { ignore, ignoreProblem } = readIgnore(deps.readText(ignoreFile));
   const now = deps.now();
-  const database = readDatabase(deps, outDir);
-  const scans = targets.map((target) =>
-    scanTarget(deps, { ...target, outDir }),
-  );
+  const database = checkDatabase(deps, outDir);
+  const scans = targets.map((target) => scanOne(deps, { ...target, outDir }));
   const verdict = judgeImageScan({
     now,
     database,
@@ -65,6 +63,31 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
     ),
     verdict,
   };
+}
+
+function checkDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
+  try {
+    return readDatabase(deps, outDir);
+  } catch (error) {
+    return { cause: "scan incomplete", problem: messageOf(error) };
+  }
+}
+
+function scanOne(
+  deps: ScanDeps,
+  target: { name: string; reference: string; outDir: string },
+): TargetScan {
+  try {
+    return scanTarget(deps, target);
+  } catch (error) {
+    return {
+      target: target.name,
+      status: "incomplete",
+      findings: [],
+      cause: "scan incomplete",
+      problem: messageOf(error),
+    };
+  }
 }
 
 function messageOf(error: unknown): string {
