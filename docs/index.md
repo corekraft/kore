@@ -807,6 +807,10 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0352-prove-agent-substrate-on-kore-nonprod.md`](ideas/0352-prove-agent-substrate-on-kore-nonprod.md) — The nonprod step of agent-substrate: one platform up with the flag on installs Agent Substrate on kore-nonprod
 - [`docs/ideas/0353-prove-agent-runtime-images-on-kore-nonprod.md`](ideas/0353-prove-agent-runtime-images-on-kore-nonprod.md) — Prove agent-runtime-images on kore-nonprod
 - [`docs/ideas/0354-prove-the-second-publish-of-the-agent-runtime-image-on-kore.md`](ideas/0354-prove-the-second-publish-of-the-agent-runtime-image-on-kore.md) — Prove the second publish of the agent-runtime image on kore-nonprod
+- [`docs/ideas/0355-prove-agent-runtime-owner-client-on-kore-local.md`](ideas/0355-prove-agent-runtime-owner-client-on-kore-local.md) — Local proof that the flag agent-runtime-owner-client gives the realm platform the public client kore-terminal with a device-flow token for agent-runtime
+- [`docs/ideas/0356-prove-agent-runtime-operator-client-on-kore-local.md`](ideas/0356-prove-agent-runtime-operator-client-on-kore-local.md) — Local proof that the flag agent-runtime-operator-client gives the realm platform one confidential client with the client credentials grant for agent-runtime
+- [`docs/ideas/0357-release-gate-clearance-of-agent-runtime-owner-client-from-lo.md`](ideas/0357-release-gate-clearance-of-agent-runtime-owner-client-from-lo.md) — Release-gate clearance of agent-runtime-owner-client from local proof lets the flag turn on in kore-nonprod
+- [`docs/ideas/0358-release-gate-clearance-of-agent-runtime-operator-client-from.md`](ideas/0358-release-gate-clearance-of-agent-runtime-operator-client-from.md) — Release-gate clearance of agent-runtime-operator-client from local proof lets the flag turn on in kore-nonprod
 
 ## Operations and Guides
 
