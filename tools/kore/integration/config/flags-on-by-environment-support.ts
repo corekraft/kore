@@ -7,6 +7,7 @@ export const flagsOnByEnvironment: Readonly<
     "agent-runtime-images",
     "agent-runtime-operator-client",
     "agent-runtime-owner-client",
+    "agent-runtime-service",
     "agent-substrate",
     "app-delivery",
     "app-delivery-bump-checklist",
