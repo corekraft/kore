@@ -20,16 +20,19 @@ import java.security.Principal
 class LanesPagesController(
     private val catalog: ProductCatalog,
     private val flags: FlagSource,
+    private val lines: LineDrawing,
 ) {
     @GetMapping("/lanes")
     fun index(principal: Principal?): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         if (principal == null) return signInRedirect()
-        val links = catalog.products().map { product ->
+        val products = catalog.products()
+        val drawn = lines.linesOf(products)
+        val items = products.map { product ->
             "<li><a href=\"/lanes/${UriUtils.encodePathSegment(product, StandardCharsets.UTF_8)}\">" +
-                "${HtmlUtils.htmlEscape(product)}</a></li>"
+                "${HtmlUtils.htmlEscape(product)}</a>${drawn.getValue(product)}</li>"
         }
-        return page("Lanes", links)
+        return page("Lanes", items)
     }
 
     @GetMapping("/lanes/{product}")
@@ -52,7 +55,7 @@ class LanesPagesController(
         ResponseEntity.status(HttpStatus.FOUND).location(URI.create(SecurityConfiguration.SIGN_IN_PATH)).build()
 
     private fun page(title: String, items: List<String>): ResponseEntity<String> {
-        val body = "<!doctype html><html><head><title>$title</title></head>" +
+        val body = "<!doctype html><html><head><title>$title</title><style>${LineStyle.css}</style></head>" +
             "<body><h1>$title</h1><ul>${items.joinToString("")}</ul></body></html>"
         return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(body)
     }
