@@ -813,3 +813,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/releas
 description = "Lint the kore-epyc playbook epyc.yaml in infra/hosts/vps with ansible-lint --strict. Touches no host"
 dir = "infra/hosts/vps"
 run = "ansible-lint --strict epyc.yaml"
+
+[tasks.test-integration-agent-runtime-mirror-trust]
+description = "Run the config spec of the enforce rule for the service image in the platform mirror, rendered by helm alone: it matches the mirror repository by digest and tag, reads the signature at the original repository through source.oci, names only the signers in trust.agentRuntimeMirrorSubjects, refuses other signers beside the warn rule, and fails when that list is empty. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-mirror-trust.spec.ts"
