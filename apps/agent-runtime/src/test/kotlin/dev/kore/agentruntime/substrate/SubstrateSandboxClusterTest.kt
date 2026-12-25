@@ -293,6 +293,18 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `an installer that crashes names no download cause in the text that logs carry`() {
+        installed = CommandResult("", "Traceback (most recent call last):\nKeyError: 'pin'\n", 1)
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+        assertTrue("The installer ended with exit code 1" in failed.withoutOutput, failed.withoutOutput)
+        assertTrue("check the installer in the image of the actor template" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("egress list" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("KeyError" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
     fun `an installer that refuses the download for good names the pinned release in the text that logs carry`() {
         installed = CommandResult("", "made-up-value\n", 3)
 
@@ -300,6 +312,10 @@ class SubstrateSandboxClusterTest {
 
         assertTrue("The installer ended with exit code 3" in failed.withoutOutput, failed.withoutOutput)
         assertTrue("claude-release.json" in failed.withoutOutput, failed.withoutOutput)
+        assertTrue(
+            "has no release for the version and platform in claude-release.json" in failed.withoutOutput,
+            failed.withoutOutput,
+        )
         assertFalse(failed.retry, failed.message)
         assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
     }
