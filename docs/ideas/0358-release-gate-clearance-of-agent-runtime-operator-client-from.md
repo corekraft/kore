@@ -6,6 +6,19 @@ measurement: Run idea show on this idea and read the outcome record for agent-ru
 safety-pattern: feature-flagged
 date: 2026-12-25
 issue: https://github.com/corekraft/kore/issues/9160
+outcome: confirmed
 ---
 
 # Idea 0358: Release-gate clearance of agent-runtime-operator-client from local proof
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: release-gate-clearance
+- Flag: agent-runtime-operator-client
+- Environment: local
+- Evidence: https://github.com/corekraft/kore/issues/9158#issuecomment-8068403286
+- Recorded: 2026-12-25
+
+The local proof of agent-runtime-operator-client, idea 0356, clears the flag for every environment outside local. With the flag on, the client got a token with aud agent-runtime and no role claim. With the client disabled, the issuer gave no token. The release gate granted the clearance on 2026-12-25. This record turns no flag on.
