@@ -47,8 +47,9 @@ const appSubjectsByEnvironment = {
   ],
 };
 
-function withoutAppSubjects(
+function withoutTrustKeys(
   values: Record<string, unknown> | undefined,
+  keys: readonly string[],
 ): Record<string, unknown> | undefined {
   const trust = values?.["trust"];
   if (values === undefined || typeof trust !== "object" || trust === null) {
@@ -57,9 +58,20 @@ function withoutAppSubjects(
   return {
     ...values,
     trust: Object.fromEntries(
-      Object.entries(trust).filter(([key]) => key !== "appSubjects"),
+      Object.entries(trust).filter(([key]) => !keys.includes(key)),
     ),
   };
+}
+
+function mirrorSubjectsOf(
+  values: Record<string, unknown> | undefined,
+): unknown {
+  const trust = values?.["trust"];
+  return typeof trust === "object" &&
+    trust !== null &&
+    "agentRuntimeMirrorSubjects" in trust
+    ? trust.agentRuntimeMirrorSubjects
+    : undefined;
 }
 
 function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
@@ -78,9 +90,20 @@ test("the nonprod and prod overlays read their own image-policy values, a copy o
     assert.deepEqual(paths, [
       `infra/environments/${name}/values/image-policy.yaml`,
     ]);
+    if (name === "nonprod") {
+      assert.deepEqual(
+        mirrorSubjectsOf(repository.imageTrustValues),
+        [newPinAppSubject],
+        name,
+      );
+    }
+    const mirrorKeys = name === "nonprod" ? ["agentRuntimeMirrorSubjects"] : [];
     assert.deepEqual(
-      withoutAppSubjects(repository.imageTrustValues),
-      withoutAppSubjects(vps.imageTrustValues),
+      withoutTrustKeys(repository.imageTrustValues, [
+        "appSubjects",
+        ...mirrorKeys,
+      ]),
+      withoutTrustKeys(vps.imageTrustValues, ["appSubjects"]),
       name,
     );
     assert.deepEqual(
