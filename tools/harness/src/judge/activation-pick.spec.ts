@@ -54,7 +54,7 @@ function recordsOf(...outcomes: Outcome[]): OutcomeRecords {
 
 const ACCEPT = async () => true;
 
-describe("the check and flag activate name the same proof for the same records", () => {
+describe("activationGate picks the proof that pickActivationProof picks for the same environment names", () => {
   const sets: Array<[string, OutcomeRecords]> = [
     [
       "a failed run beside a clearance",
