@@ -1562,4 +1562,9 @@
       "home": "agent-runtime",
       "why": "Decides where agent-runtime keeps its own records and the state of each ticket.",
     },
+  "0415":
+    {
+      "home": "agent-runtime",
+      "why": "Sets a time-limited exception to It just works for the two one-replica stores of Agent Substrate on kore-nonprod.",
+    },
 }
