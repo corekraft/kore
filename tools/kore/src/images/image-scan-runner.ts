@@ -11,16 +11,22 @@ import {
 export interface CommandResult {
   code: number;
   stdout: string;
+  timedOut?: boolean;
+}
+
+export interface CommandOptions {
+  timeoutMs: number;
 }
 
 export interface ScanDeps {
-  run(command: string, args: string[]): CommandResult;
+  run(command: string, args: string[], options: CommandOptions): CommandResult;
   readText(path: string): string | undefined;
   write(path: string, text: string): void;
   mkdir(path: string): void;
   now(): string;
 }
 
+export const commandLimitMs = 5 * 60 * 1000;
 const missingToolCode = 127;
 
 export function scanTarget(
@@ -30,22 +36,23 @@ export function scanTarget(
   const { name } = input;
   const spdx = `${input.outDir}/${name}.spdx.json`;
   const cyclonedx = `${input.outDir}/${name}.cdx.json`;
-  const syft = deps.run("syft", [
-    `docker:${input.reference}`,
-    "-o",
-    `spdx-json=${spdx}`,
-    "-o",
-    `cyclonedx-json=${cyclonedx}`,
-  ]);
-  if (syft.code !== 0) {
-    return syft.code === missingToolCode
-      ? failure(name, "failed", "tool missing", "Syft is not on PATH.")
-      : failure(
-          name,
-          "failed",
-          "image not readable",
-          `Syft exited with code ${syft.code}.`,
-        );
+  const syft = deps.run(
+    "syft",
+    [
+      `docker:${input.reference}`,
+      "-o",
+      `spdx-json=${spdx}`,
+      "-o",
+      `cyclonedx-json=${cyclonedx}`,
+    ],
+    { timeoutMs: commandLimitMs },
+  );
+  if (syft.timedOut) {
+    return timeLimitFailure(name, "Syft");
+  }
+  const syftFailed = syftFailure(name, syft);
+  if (syftFailed) {
+    return syftFailed;
   }
   if (!sbomHasPackages(deps.readText(spdx))) {
     return failure(
@@ -55,7 +62,12 @@ export function scanTarget(
       "the SBOM lists no package.",
     );
   }
-  const grype = deps.run("grype", [`sbom:${spdx}`, "-o", "json"]);
+  const grype = deps.run("grype", [`sbom:${spdx}`, "-o", "json"], {
+    timeoutMs: commandLimitMs,
+  });
+  if (grype.timedOut) {
+    return timeLimitFailure(name, "Grype");
+  }
   if (grype.code !== 0) {
     return grype.code === missingToolCode
       ? failure(name, "failed", "tool missing", "Grype is not on PATH.")
@@ -79,7 +91,15 @@ export function scanTarget(
 }
 
 export function readDatabase(deps: ScanDeps): DatabaseCheck {
-  const result = deps.run("grype", ["db", "status", "-o", "json"]);
+  const result = deps.run("grype", ["db", "status", "-o", "json"], {
+    timeoutMs: commandLimitMs,
+  });
+  if (result.timedOut) {
+    return {
+      cause: "scan incomplete",
+      problem: "grype db status ran past its time limit.",
+    };
+  }
   if (result.code === missingToolCode) {
     return {
       cause: "tool missing",
@@ -102,15 +122,20 @@ export function readDatabase(deps: ScanDeps): DatabaseCheck {
 }
 
 export const realDeps: ScanDeps = {
-  run(command, args) {
+  run(command, args, options) {
     const result = spawnSync(command, args, {
       encoding: "utf8",
       maxBuffer: 512 * 1024 * 1024,
+      timeout: options.timeoutMs,
     });
     if (result.error?.message.includes("ENOENT")) {
       return { code: missingToolCode, stdout: "" };
     }
-    return { code: result.status ?? 1, stdout: result.stdout ?? "" };
+    return {
+      code: result.status ?? 1,
+      stdout: result.stdout ?? "",
+      timedOut: result.error?.message.includes("ETIMEDOUT") ?? false,
+    };
   },
   readText: (path) =>
     existsSync(path) ? readFileSync(path, "utf8") : undefined,
@@ -121,6 +146,32 @@ export const realDeps: ScanDeps = {
   mkdir: (path) => mkdirSync(path, { recursive: true }),
   now: () => new Date().toISOString(),
 };
+
+function syftFailure(
+  name: string,
+  syft: CommandResult,
+): TargetScan | undefined {
+  if (syft.code === 0) {
+    return undefined;
+  }
+  return syft.code === missingToolCode
+    ? failure(name, "failed", "tool missing", "Syft is not on PATH.")
+    : failure(
+        name,
+        "failed",
+        "image not readable",
+        `Syft exited with code ${syft.code}.`,
+      );
+}
+
+function timeLimitFailure(target: string, tool: string): TargetScan {
+  return failure(
+    target,
+    "incomplete",
+    "scan incomplete",
+    `${tool} ran past its time limit.`,
+  );
+}
 
 function failure(
   target: string,

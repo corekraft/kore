@@ -1,8 +1,17 @@
-import type { CommandResult, ScanDeps } from "./image-scan-runner.js";
+import type {
+  CommandOptions,
+  CommandResult,
+  ScanDeps,
+} from "./image-scan-runner.js";
 
 export const reference = "ghcr.io/corekraft/kore/reference:v1.2.3";
 export const ok = (stdout = ""): CommandResult => ({ code: 0, stdout });
 export const exited = (code: number): CommandResult => ({ code, stdout: "" });
+export const timedOut = (): CommandResult => ({
+  code: 1,
+  stdout: "",
+  timedOut: true,
+});
 export const sbom = JSON.stringify({ packages: [{ name: "express" }] });
 export const grypeWithFinding = JSON.stringify({
   matches: [
@@ -29,10 +38,11 @@ export function fakeDeps(replies: {
   db?: CommandResult;
   files?: Record<string, string>;
 }): ScanDeps & {
-  calls: { command: string; args: string[] }[];
+  calls: { command: string; args: string[]; options: CommandOptions }[];
   written: Record<string, string>;
 } {
-  const calls: { command: string; args: string[] }[] = [];
+  const calls: { command: string; args: string[]; options: CommandOptions }[] =
+    [];
   const written: Record<string, string> = {};
   const files: Record<string, string> = {
     "infra/catalog/image-scan-ignore.json": '{"entries": []}',
@@ -42,8 +52,8 @@ export function fakeDeps(replies: {
   return {
     calls,
     written,
-    run(command, args) {
-      calls.push({ command, args });
+    run(command, args, options) {
+      calls.push({ command, args, options });
       if (command === "syft") {
         return replies.syft ?? ok();
       }

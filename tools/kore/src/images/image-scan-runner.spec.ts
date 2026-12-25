@@ -7,6 +7,7 @@ import {
   ok,
   reference,
   sbom,
+  timedOut,
 } from "./image-scan.fixtures.js";
 
 test("runs Syft on the built image and Grype on its SBOM, then reads the findings", () => {
@@ -113,4 +114,37 @@ test("names the cause database missing when grype db status prints no database f
   expect(database.problem).toBe(
     "grype db status printed no schemaVersion, built and from.",
   );
+});
+
+test("limits each command of a scan to five minutes", () => {
+  const deps = fakeDeps({});
+  scanTarget(deps, { name: "reference", reference, outDir: "out" });
+  expect(deps.calls.map((call) => call.options.timeoutMs)).toEqual([
+    5 * 60 * 1000,
+    5 * 60 * 1000,
+  ]);
+});
+
+test("names the cause scan incomplete when Syft reaches its time limit", () => {
+  const scan = scanTarget(fakeDeps({ syft: timedOut() }), {
+    name: "reference",
+    reference,
+    outDir: "out",
+  });
+  expect(scan.status).toBe("incomplete");
+  expect(scan.cause).toBe("scan incomplete");
+});
+
+test("names the cause scan incomplete when Grype reaches its time limit", () => {
+  const scan = scanTarget(fakeDeps({ grype: timedOut() }), {
+    name: "reference",
+    reference,
+    outDir: "out",
+  });
+  expect(scan.cause).toBe("scan incomplete");
+});
+
+test("names the cause scan incomplete when grype db status reaches its time limit", () => {
+  const database = readDatabase(fakeDeps({ db: timedOut() }));
+  expect(database.cause).toBe("scan incomplete");
 });
