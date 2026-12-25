@@ -75,4 +75,15 @@ class LinkedIssuesControllerTest {
         assertThat(body.code).isEqualTo("not-enabled")
         assertThat(body.message).isEqualTo("The adapter reads no pull requests yet.")
     }
+
+    @Test
+    fun `tells the caller to set the credential when the port reports credential-absent`() {
+        given(gate.check("Bearer t", "read")).willReturn(GateVerdict.Admitted)
+        given(port.openPullRequests()).willReturn(GitHubResult.Refused("credential-absent", "The credential is absent."))
+
+        val response = controller.list(null, "Bearer t")
+
+        val body = response.body as ErrorBody
+        assertThat(body.next).contains("credential").contains("restart")
+    }
 }
