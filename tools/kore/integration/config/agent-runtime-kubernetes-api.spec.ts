@@ -21,6 +21,7 @@ beforeAll(async () => {
 const served: Record<string, string[]> = {
   v1: ["ConfigMap", "PersistentVolumeClaim", "Service", "ServiceAccount"],
   "apps/v1": ["Deployment"],
+  "cert-manager.io/v1": ["Certificate"],
   "discovery.k8s.io/v1": ["EndpointSlice"],
   "networking.k8s.io/v1": ["NetworkPolicy"],
   "rbac.authorization.k8s.io/v1": ["ClusterRole", "ClusterRoleBinding"],
