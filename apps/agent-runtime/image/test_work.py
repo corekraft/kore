@@ -248,7 +248,7 @@ class WorkTest(WorkCase):
         self.end()
         with self.assertRaises(work.Busy) as refused:
             self.work.start(8519, TICKET, SOURCE)
-        self.assertIn("A later ticket replaced ticket 8519", str(refused.exception))
+        self.assertIn("A later ticket replaced run number 8519", str(refused.exception))
         self.assertEqual("next", self.read("ticket.md"))
 
     def test_starts_no_ticket_a_second_time_when_a_late_request_arrives(self):
@@ -261,7 +261,7 @@ class WorkTest(WorkCase):
                     self.end()
                 with self.assertRaises(work.Busy) as refused:
                     self.work.start(8519, TICKET, SOURCE)
-                self.assertIn("replaced ticket 8519" if ended else "8520", str(refused.exception))
+                self.assertIn("replaced run number 8519" if ended else "8520", str(refused.exception))
         self.assertEqual("next", self.read("ticket.md"))
         self.assertEqual(2, len(self.claude.said))
 
@@ -400,7 +400,7 @@ class ReadWorkTest(WorkCase):
         with self.assertRaises(work.Replaced) as gone:
             self.work.read(8519)
 
-        self.assertIn("A later ticket replaced ticket 8519", str(gone.exception))
+        self.assertIn("A later ticket replaced run number 8519", str(gone.exception))
         self.assertNotIn("PUT", str(gone.exception))
 
     def test_keeps_the_result_of_the_last_ticket_when_a_dialog_opens_before_the_sentence(self):
@@ -524,6 +524,15 @@ class ReadWorkTest(WorkCase):
                 self.assertIn("above 8519", str(refused.exception))
         self.assertEqual(TICKET, self.read("ticket.md"))
         self.assertEqual(1, len(self.claude.said))
+
+    def test_an_older_ticket_after_a_newer_one_starts(self):
+        newer = "Fix the newer ticket, #200.\n"
+        older = "Fix the older ticket, #100.\n"
+        self.assertEqual({"state": "working"}, self.work.start(1, newer, SOURCE))
+        self.end()
+        self.assertEqual({"state": "working"}, self.work.start(2, older, SOURCE))
+        self.assertEqual(older, self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
 
     def test_asks_for_the_archive_again_only_when_it_is_broken(self):
         for broken in (b"not a tar", SOURCE[:40]):
@@ -918,7 +927,7 @@ class PutWorkTest(unittest.TestCase):
 
     def test_answers_why_it_started_nothing(self):
         causes = (
-            (409, work.Busy("The work of ticket 1 is open.")),
+            (409, work.Busy("The work of run number 1 is open.")),
             (409, claude_input.NotWaiting("No Claude Code waits.")),
             (400, work.BadSource("The source holds no file.")),
             (500, work.BaseFailed("git cannot make the base commit.")),
@@ -1003,9 +1012,9 @@ class PutWorkTest(unittest.TestCase):
         self.assertIn("PUT /work/<number>", answer["error"])
 
     def test_says_why_a_replaced_ticket_has_no_result(self):
-        self.work.answer = work.Replaced("A later ticket replaced ticket 8519. Drop this request.")
+        self.work.answer = work.Replaced("A later ticket replaced run number 8519. Drop this request.")
 
-        self.assertEqual((404, {"error": "A later ticket replaced ticket 8519. Drop this request."}), self.get())
+        self.assertEqual((404, {"error": "A later ticket replaced run number 8519. Drop this request."}), self.get())
 
     def test_says_to_call_again_when_it_cannot_read_the_result(self):
         self.work.answer = OSError("git add exited 128")

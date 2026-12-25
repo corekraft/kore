@@ -22,7 +22,7 @@ For the work of a ticket, the relay unpacks the source to `~/ticket/source`, mak
 
 Claude Code starts in an empty work folder: the relay opens the terminal `main` in `~/work`. It takes a ticket only when the running Claude Code started there.
 
-From a source, the relay takes only plain files and folders with plain names. A plain name is printable ASCII, with no part that is empty, `.`, `..` or `.git`. The relay takes at most 200 files, 1 MiB in one file and 5 MiB in total. A new ticket needs a number higher than each number before it.
+From a source, the relay takes only plain files and folders with plain names. A plain name is printable ASCII, with no part that is empty, `.`, `..` or `.git`. The relay takes at most 200 files, 1 MiB in one file and 5 MiB in total. A new ticket needs a run number higher than each run number before it.
 
 A ticket that does not end keeps the relay busy, and it takes no other ticket. The signed-in person can end it and keep the sign-in: open the terminal, stop Claude Code with Esc, and type `! touch ~/ticket/done` in Claude Code. `GET /work/<number>` then gives the files that changed until then, and the relay takes the next ticket. Nobody has tried these keys with an account.
 

@@ -165,7 +165,7 @@ class Relay(BaseHTTPRequestHandler):
         except Exception as defect:
             return self.refuse_for_a_defect(defect)
         if found is None:
-            return self.refuse(404, "The relay holds no work of ticket %d. Start it with PUT /work/%d." % (number, number))
+            return self.refuse(404, "The relay holds no work of run number %d. Start it with PUT /work/%d." % (number, number))
         self.answer(200, found)
 
     def refuse_for_a_defect(self, defect):

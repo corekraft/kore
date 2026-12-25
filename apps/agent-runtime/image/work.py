@@ -124,9 +124,9 @@ class Work:
                 if number == self.number:
                     return {"state": "ended" if ended else "working"}
                 if not ended:
-                    raise Busy("The work of ticket %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
+                    raise Busy("The work of run number %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
             if number in self.started:
-                raise Busy("A later ticket replaced ticket %d in the relay. It takes no ticket twice: drop this request." % number)
+                raise Busy("A later ticket replaced run number %d in the relay. It takes no run number twice: drop this request." % number)
             highest = max(self.started | {self.number or 0})
             if number < highest:
                 raise Busy(taken_before(number, highest))
@@ -170,7 +170,7 @@ class Work:
             self.require_a_record()
             if number != self.number:
                 if number in self.started:
-                    raise Replaced("A later ticket replaced ticket %d, and the relay holds its result no more. Drop this request." % number)
+                    raise Replaced("A later ticket replaced run number %d, and the relay holds its result no more. Drop this request." % number)
                 highest = max(self.started | {self.number or 0})
                 if number < highest:
                     raise Replaced(taken_before(number, highest))
@@ -296,8 +296,8 @@ def require_a_plain_member(member, name):
 
 def taken_before(number, highest):
     return (
-        "The relay takes ticket %d no more: ticket %d came before it. Give this work to a new agent sandbox, "
-        "which takes any number. Send the next ticket to this sandbox with a number above %d." % (number, highest, highest)
+        "The relay takes run number %d no more: run number %d came before it. Give this work to a new agent sandbox, "
+        "which takes any run number. Send the next ticket to this sandbox with a run number above %d." % (number, highest, highest)
     )
 
 
