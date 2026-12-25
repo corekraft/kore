@@ -203,7 +203,7 @@ describe("KeycloakTestUsers lookup by username", () => {
     const { runner } = fakeRunner(() => "HTTP/2 500\n\n");
     const users = await KeycloakTestUsers.connect(repository, runner);
     await expect(users.findIdByUsername("proof-person-ab12")).rejects.toThrow(
-      /HTTP 500.*kore platform up.*run the make step again/,
+      /HTTP 500.*kore platform up.*run the same command again/,
     );
   });
 });
