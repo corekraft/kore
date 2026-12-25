@@ -159,6 +159,15 @@ class WorkTest(WorkCase):
         self.assertEqual("changed by the agent\n", self.read("source", "README.md"))
         self.assertEqual(1, len(self.claude.said))
 
+    def test_an_older_ticket_after_a_newer_one_starts(self):
+        newer = "Fix the newer ticket, #200.\n"
+        older = "Fix the older ticket, #100.\n"
+        self.assertEqual({"state": "working"}, self.work.start(1, newer, SOURCE))
+        self.end()
+        self.assertEqual({"state": "working"}, self.work.start(2, older, SOURCE))
+        self.assertEqual(older, self.read("ticket.md"))
+        self.assertEqual(2, len(self.claude.said))
+
     def test_refuses_another_number_while_one_is_open(self):
         self.work.start(8519, TICKET, SOURCE)
         with self.assertRaises(work.Busy) as refused:
@@ -524,15 +533,6 @@ class ReadWorkTest(WorkCase):
                 self.assertIn("above 8519", str(refused.exception))
         self.assertEqual(TICKET, self.read("ticket.md"))
         self.assertEqual(1, len(self.claude.said))
-
-    def test_an_older_ticket_after_a_newer_one_starts(self):
-        newer = "Fix the newer ticket, #200.\n"
-        older = "Fix the older ticket, #100.\n"
-        self.assertEqual({"state": "working"}, self.work.start(1, newer, SOURCE))
-        self.end()
-        self.assertEqual({"state": "working"}, self.work.start(2, older, SOURCE))
-        self.assertEqual(older, self.read("ticket.md"))
-        self.assertEqual(2, len(self.claude.said))
 
     def test_asks_for_the_archive_again_only_when_it_is_broken(self):
         for broken in (b"not a tar", SOURCE[:40]):
