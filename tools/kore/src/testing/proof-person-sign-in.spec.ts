@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
-import { approveSignIn } from "./proof-person-sign-in.js";
+import { PassThrough } from "node:stream";
+import { approveSignIn, userCodesFrom } from "./proof-person-sign-in.js";
 import {
   consentButtonPage,
   consentPage,
@@ -165,7 +166,7 @@ test("sends no consent to a consent form on another origin", async () => {
 test.each([
   [
     [replied({ body: "<p>Invalid code</p>" })],
-    /no sign-in form .* Start the sign-in again/,
+    /no sign-in form .* then start the sign-in again/,
   ],
   [
     [replied({ body: loginPage }), replied({ body: loginPage })],
@@ -292,10 +293,23 @@ test.each([
 
     expect(failure?.message).toMatch(
       new RegExp(
-        `HTTP ${status} without the device login success page.*Start the sign-in again`,
+        `HTTP ${status} without the device login success page.*then start the sign-in again`,
       ),
     );
     expect(failure?.message).not.toContain("secret-value");
     expect(curls).toHaveLength(2);
   },
 );
+
+test("reads the codes that were sent before the reader was started", async () => {
+  const input = new PassThrough();
+  input.end("ABCD-EFGH\nWXYZ-1234\n");
+  await new Promise((done) => setImmediate(done));
+
+  const codes: string[] = [];
+  for await (const code of userCodesFrom(input)) {
+    codes.push(code);
+  }
+
+  expect(codes).toEqual(["ABCD-EFGH", "WXYZ-1234"]);
+});
