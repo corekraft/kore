@@ -9,8 +9,11 @@ vi.mock("./snapshot-builder.js", async (importOriginal) => ({
 }));
 
 const NOW = "2026-12-16T09:00:00Z";
+const NONPROD_INGEST =
+  "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshots";
+const OLD_INGEST = "https://ingest.example.test/cockpit/snapshot";
 const ENV = {
-  COCKPIT_INGEST_URL: "https://ingest.example.test/cockpit/snapshot",
+  COCKPIT_TARGET: "nonprod",
   ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.example.test/oidc?run=7",
   ACTIONS_ID_TOKEN_REQUEST_TOKEN: "runner-request-secret",
 };
@@ -86,7 +89,7 @@ describe("publishOf prints the body size on stderr and posts the same body", () 
     const outcome = await publishOf(demoFileSystem(), "/repo", NOW, ENV, fetch);
 
     const ingest = fetch.mock.calls.find(
-      ([input]) => String(input) === ENV.COCKPIT_INGEST_URL,
+      ([input]) => String(input) === NONPROD_INGEST,
     );
     const body = ingest?.[1]?.body as string;
     expect(outcome).toEqual({
@@ -112,7 +115,7 @@ describe("publishOf warns on stderr when the body is above 48 KiB", () => {
     const outcome = await publishOf(demoFileSystem(), "/repo", NOW, ENV, fetch);
 
     const ingest = fetch.mock.calls.find(
-      ([input]) => String(input) === ENV.COCKPIT_INGEST_URL,
+      ([input]) => String(input) === NONPROD_INGEST,
     );
     const body = ingest?.[1]?.body as string;
     const bytes = new TextEncoder().encode(body).length;
@@ -129,5 +132,35 @@ describe("publishOf warns on stderr when the body is above 48 KiB", () => {
       },
     });
     expect(bytes).toBeGreaterThan(49152);
+  });
+});
+
+describe("publishOf posts to COCKPIT_INGEST_URL when only that variable is set", () => {
+  it("posts the snapshot to the address of COCKPIT_INGEST_URL and reports the status", async () => {
+    vi.mocked(buildSnapshot).mockReturnValue(
+      snapshotWithServiceNames(["demo"]),
+    );
+    const fetch = fetchThatAccepts();
+
+    const outcome = await publishOf(
+      demoFileSystem(),
+      "/repo",
+      NOW,
+      {
+        COCKPIT_INGEST_URL: OLD_INGEST,
+        ACTIONS_ID_TOKEN_REQUEST_URL: ENV.ACTIONS_ID_TOKEN_REQUEST_URL,
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN: ENV.ACTIONS_ID_TOKEN_REQUEST_TOKEN,
+      },
+      fetch,
+    );
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      stdout:
+        "Posted the snapshot of 1 service to Undercurrent (status 202).\n",
+    });
+    expect(fetch.mock.calls.map(([input]) => String(input))).toContain(
+      OLD_INGEST,
+    );
   });
 });

@@ -132,7 +132,10 @@ function skippedByRender(
   );
 }
 
-const flagDarkComponents = new Set<string>(["kore-platform-canary"]);
+const flagDarkComponents = new Set<string>([
+  "kore-platform-canary",
+  "kore-agent-runtime",
+]);
 
 function omittedFromRender(
   repository: Repository,
