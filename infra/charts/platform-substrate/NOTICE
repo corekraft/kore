@@ -310,15 +310,16 @@ Then install again with the rebuild steps of the record "Kore installs Agent Sub
 unchanged copies of its upstream files". Turn the flag agent-substrate on, and keep
 agent-runtime.sandbox-api off. Do these rebuild steps, in this order:
 
-- Step 2, the values change. It sets setup.image, apiServer.bootstrapOwners and
-  store.substrateWrites to true.
-- Step 4, the platform up.
-- Steps 5 and 6, the setup account and the check of its Job. The Job makes the atespace, the access
-  policy and the actor template again, and a golden build makes the snapshot again.
-- Step 8, the golden record and the test sandbox.
-- Step 9, the close. It takes the values out, runs the platform up and verifies the digests.
+- The values change. It sets setup.image, apiServer.bootstrapOwners and store.substrateWrites to
+  true.
+- The platform up.
+- The setup account and the check of its Job. The Job makes the atespace, the access policy and the
+  actor template again, and a golden build makes the snapshot again.
+- The golden record and the test sandbox.
+- The close of the writes. It takes the values out, runs the platform up and verifies the digests.
 
-Leave out steps 1 and 3. The removal leaves no actor state, and the command above deletes the
-volumes. The uninstall removes the golden record. Leave out step 7, because the removal saves no
-file of the worker pools. The platform up makes the pool agent-runtime from git. No run proved this
-way back yet.
+Leave out the delete of the worker pools and the actor state, and the delete of the database and the
+store. The removal leaves no actor state, and the command above deletes the volumes. The uninstall
+removes the golden record. Leave out the step that makes the worker pools again, because the removal
+saves no file of the worker pools. The platform up makes the pool agent-runtime from git. No run
+proved this way back yet.

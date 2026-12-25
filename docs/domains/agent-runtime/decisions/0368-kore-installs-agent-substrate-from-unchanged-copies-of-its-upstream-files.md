@@ -273,11 +273,11 @@ permits: an agent can make the limit stricter.
        other pool, skip this command. Wait until each pod of
        `kubectl --context <context> get pods --all-namespaces -l ate.dev/worker-pool`
        is ready. If it fails, do step 9, the close, and stop.
-    8. Record the golden digest while the writes are open: do step 3 of the image change. Go on
-       only when you see what that step asks for. While the build is not complete, run it again
-       later, as that step says. Where that step says to do step 4, do step 9, the close,
-       instead. With `result different`, or with another failure of the Job, do step 9 and stop.
-       After a good record, check that an agent sandbox starts.
+    8. Record the golden digest while the writes are open: do the golden record step of the image
+       change. Go on only when you see what that step asks for. While the build is not complete, run
+       it again later, as that step says. Where that step says to close the writes, do the close of
+       this rebuild instead. With `result different`, or with another failure of the Job, do that
+       close and stop. After a good record, check that an agent sandbox starts.
 
        An earlier run can leave its test actor. Then first run the suspend and the
        delete below with the `<name>` of that run. Run the delete also when the
@@ -306,10 +306,10 @@ permits: an agent can make the limit stricter.
        request, because step 9, the close, already ran the platform up.
 
        Then do the refusal check, with each of its commands. Where it says to
-       close the writes again, do step 9 again. Then verify the golden digest, as step 6 of the
-       image change says. With `result different`, or when its Job fails, no agent sandbox starts.
-       Only after all of these checks, and only when step 8 passed, turn
-       `agent-runtime.sandbox-api` on again.
+       close the writes again, do this close again. Then verify the golden digest, as the verify step
+       of the image change says. With `result different`, or when its Job fails, no agent sandbox starts.
+       Only after all of these checks, and only when the golden record and the test sandbox passed,
+       turn `agent-runtime.sandbox-api` on again.
 
     A run that stopped can go on. If step 9, the close, ran, do the values change
     and the platform up again. Do not delete the database again after the
@@ -582,8 +582,9 @@ permits: an agent can make the limit stricter.
        With no such tag, the build is not complete. This is also true when the store
        holds no golden snapshot, or an upload is not complete. Then run the command
        again later with a new Job name. If there is still no such tag one hour after the first run,
-       do step 4, the close of the writes. Then stop, ask agent-runtime and do not do step 7.
-       With `result different`, no sandbox starts: go to step 4, the close of the writes.
+       close the writes with the next step. Then stop, ask agent-runtime and do not turn
+       `agent-runtime.sandbox-api` on. With `result different`, no sandbox starts: go to the close
+       of the writes.
 
     4. Make the next pull request on the same day, also when the Job failed.
        Take the account out and set `store.substrateWrites` to `false`. Then run
@@ -630,7 +631,7 @@ permits: an agent can make the limit stricter.
        With `result different`, no sandbox starts.
 
     7. Turn `agent-runtime.sandbox-api` on again in one more pull request. Do this only
-       when step 3, the golden record, passed. First
+       when the golden record passed. First
        the close of the writes, the refusal check and the digest check show their
        results. No marked agent sandbox starts before that.
 
