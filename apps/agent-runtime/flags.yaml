@@ -42,6 +42,18 @@
         "criteria": ["a live run on kore-nonprod refuses an anonymous call and accepts a token of the realm platform"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "agent-runtime.start-waits",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-local starts an agent sandbox that takes its first command after the start answers"],
+        "soakHours": 24
+      }
     }
   ]
 }

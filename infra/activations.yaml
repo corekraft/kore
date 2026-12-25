@@ -146,6 +146,18 @@
       "environment": "prod",
       "activatedAt": "2026-12-23T05:51:51.149Z",
       "proof": "0340"
+    },
+    {
+      "flag": "agent-runtime-images",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-25T02:02:15.262Z",
+      "proof": "0353"
+    },
+    {
+      "flag": "agent-substrate",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-25T02:39:10.014Z",
+      "proof": "0352"
     }
   ]
 }
