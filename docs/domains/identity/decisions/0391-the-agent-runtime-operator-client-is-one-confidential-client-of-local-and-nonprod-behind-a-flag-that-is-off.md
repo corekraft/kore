@@ -40,7 +40,7 @@ The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded e
 - Only the Mac session reads the secret, through one shell pipe. The pipe writes no file and prints nothing.
 - The cluster keeps the secret the same way as the other client secrets of the realm on nonprod.
 - A local run with the flag on writes the same Secret on that local cluster. The exception covers this Secret too. The Mac session deletes that local cluster after the proof run, and in every case by 2027-01-31.
-- Owner-main added these words to the exception for a local proof cluster: "On a local proof cluster, identity-lead reads the secret of that cluster one time, through one shell pipe to the local issuer. The pipe writes no file and prints only claims. The secret is new for that cluster and works nowhere else."
+- Owner-main added these words to the exception for a local proof cluster: "[On a local proof cluster, identity-lead reads the secret of that cluster one time, through one shell pipe to the local issuer. The pipe writes no file and prints only claims. The secret is new for that cluster and works nowhere else.](https://github.com/corekraft/kore/issues/9170#issuecomment-8068801271)"
 - The secret does not rotate on its own. How a renewal rotates it is not decided yet. A renewal needs a new decision record that names the rotation.
 - The exception ends at step 6 below, at the latest on 2027-01-31. The Secret is covered by the exception until then. A renewal needs a new decision record, accepted by 2027-01-31.
 - `disabled: true` ends the client, not the Secret. The Secret is deleted by the Mac session, on the own line of owner-main, after the steps below.

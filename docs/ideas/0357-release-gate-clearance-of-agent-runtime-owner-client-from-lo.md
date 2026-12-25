@@ -21,4 +21,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/9157#issuecomment-8068403003
 - Recorded: 2026-12-25
 
-The local proof of agent-runtime-owner-client, idea 0355, clears the flag for every environment outside local. With the flag on, the device flow gave a token with aud agent-runtime and azp kore-terminal. With the client disabled, the issuer refused the sign-in. The release gate granted the clearance on 2026-12-25. This record turns no flag on.
+The local proof of agent-runtime-owner-client, [Prove agent-runtime-owner-client on kore-local](0355-prove-agent-runtime-owner-client-on-kore-local.md), clears the flag for every environment outside local. With the flag on, the device flow gave a token with aud agent-runtime and azp kore-terminal. With the client disabled, the issuer refused the sign-in. The release gate granted the clearance on 2026-12-25. This record turns no flag on.

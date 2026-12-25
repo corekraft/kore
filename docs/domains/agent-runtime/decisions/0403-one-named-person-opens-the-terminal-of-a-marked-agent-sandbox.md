@@ -82,6 +82,9 @@ of them still reaches each agent sandbox. See
 - The caller rule for agent clients stays. The person is the one caller that has
   no suborg.
 - No real person can use the right before the public client `kore-terminal` is on.
-  It is on main and off in every environment
+  It is on in kore-nonprod by
+  [Turn the two agent runtime Keycloak clients on in kore-nonprod](https://github.com/corekraft/kore/issues/9170),
+  and off in every other environment, prod included
   ([The kore-terminal client is a separate public client that gives a person a token for agent-runtime](../../identity/decisions/0386-the-kore-terminal-client-is-a-separate-public-client-that-gives-a-person-a-token-for-agent-runtime.md)).
-  To turn it on is a separate request to owner-main.
+  owner-main approved this line in [its answer](https://github.com/corekraft/kore/issues/9170#issuecomment-8068801271).
+  To turn it on in another environment is a separate request to owner-main.
