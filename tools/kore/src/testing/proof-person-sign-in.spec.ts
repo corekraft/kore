@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
 import { approveSignIn } from "./proof-person-sign-in.js";
 import {
@@ -11,6 +11,13 @@ import {
   replied,
   signInFormAt,
 } from "./proof-person.fixtures.js";
+
+vi.mock("../config/index.js", () => ({
+  gatewayEntryPort: 443,
+  keycloakHostname: () => "keycloak.platform.kore.internal",
+  loadRepository: async () => ({ environment: {} }),
+}));
+vi.mock("./keycloak-test-user.js", () => ({ defaultRealm: "platform" }));
 
 const person = { username: "proof-person-ab12", password: "secret-value" };
 
