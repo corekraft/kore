@@ -1,5 +1,7 @@
 package dev.kore.lanes.github
 
+import dev.kore.lanes.credentials.CredentialSource
+import dev.kore.lanes.credentials.CredentialUnreadable
 import dev.kore.lanes.line.RequestRead
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
@@ -14,13 +16,24 @@ class GitHubRequestSourceTest {
     private val start = Instant.parse("2026-12-24T12:00:00Z")
     private var clock = start
     private var flagOn = true
+    private var credentialValue: String? = FakeCredential.value
+    private var credentialConfigured = true
+    private var credentialFailure: RuntimeException? = null
     private val logged = mutableListOf<String>()
+    private val credentials =
+        object : CredentialSource {
+            override fun read(reference: String): String? {
+                credentialFailure?.let { throw it }
+                return credentialValue
+            }
+        }
 
     private fun reader(stub: RequestListingStub) =
         GitHubRequestSource(
             baseUrl = stub.baseUrl,
             repository = repository,
-            credential = FakeCredential.value,
+            credentials = credentials,
+            credentialConfigured = credentialConfigured,
             flags = { flagOn },
             log = { logged += it },
             now = { clock },
@@ -38,9 +51,11 @@ class GitHubRequestSourceTest {
     }
 
     @Test
-    fun `sends no Authorization header when no credential is set`() {
+    fun `sends no Authorization header when no credential is configured`() {
+        credentialValue = null
+        credentialConfigured = false
         RequestListingStub { StubAnswer(200, "[]") }.use { stub ->
-            GitHubRequestSource(stub.baseUrl, repository, null, { flagOn }, { logged += it }, { clock }).read()
+            reader(stub).read()
 
             assertThat(stub.hits).isNotEmpty()
             assertThat(stub.hits.map { it.authorization }).containsOnlyNulls()
@@ -125,6 +140,15 @@ class GitHubRequestSourceTest {
         }
     }
 
+    @Test
+    fun `stamps the read with the time it started`() {
+        RequestListingStub { StubAnswer(200, "[]") }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Done::class.java) { done ->
+                assertThat(done.readAt).isEqualTo(start)
+            }
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["number", "title", "html_url", "state", "created_at", "sub_issues_summary"])
     fun `refuses the read and returns no list when an issue has no field`(field: String) {
@@ -174,11 +198,101 @@ class GitHubRequestSourceTest {
     }
 
     @Test
-    fun `stamps the read with the time it started`() {
+    fun `refuses the read with no call when the configured credential cannot be read`() {
+        credentialFailure = CredentialUnreadable("/run/lanes/github")
         RequestListingStub { StubAnswer(200, "[]") }.use { stub ->
-            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Done::class.java) { done ->
-                assertThat(done.readAt).isEqualTo(start)
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("credential-unreadable")
             }
+            assertThat(stub.hits).isEmpty()
+        }
+    }
+
+    @Test
+    fun `refuses the read with no call when a configured credential gives no value`() {
+        credentialValue = null
+        RequestListingStub { StubAnswer(200, "[]") }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("credential-unreadable")
+            }
+            assertThat(stub.hits).isEmpty()
+        }
+    }
+
+    @Test
+    fun `refuses a refused or expired credential and never reads again without it`() {
+        RequestListingStub { StubAnswer(401, """{"message":"Bad credentials"}""") }.use { stub ->
+            val source = reader(stub)
+
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("credential-refused")
+                assertThat(refusal.message).doesNotContain(FakeCredential.value)
+            }
+            assertThat(source.read()).isInstanceOf(RequestRead.Refused::class.java)
+
+            assertThat(stub.hits).hasSize(2)
+            assertThat(stub.hits.map { it.authorization }).containsOnly("Bearer ${FakeCredential.value}")
+        }
+    }
+
+    @Test
+    fun `refuses a rate limit answer with the rate-limited code`() {
+        RequestListingStub { StubAnswer(403, """{"message":"rate limit"}""", mapOf("x-ratelimit-remaining" to "0")) }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+        }
+    }
+
+    @Test
+    fun `makes the same calls with no credential as with one, and never more`() {
+        val answer: (String) -> StubAnswer = { target ->
+            when {
+                "state=closed" in target -> StubAnswer(200, "[]")
+                pageOf(target) == 1 -> StubAnswer(200, issues(100))
+                else -> StubAnswer(200, issues(1, from = 101))
+            }
+        }
+        val withCredential = RequestListingStub(answer).use { stub ->
+            reader(stub).read()
+            stub.hits.map { it.target }
+        }
+
+        credentialValue = null
+        credentialConfigured = false
+        val withoutCredential = RequestListingStub(answer).use { stub ->
+            reader(stub).read()
+            stub.hits.map { it.target }
+        }
+
+        assertThat(withoutCredential).isEqualTo(withCredential)
+    }
+
+    @Test
+    fun `refuses the read at the page limit of 50 pages and returns no list`() {
+        RequestListingStub { target ->
+            if (pageOf(target) <= 60) StubAnswer(200, issues(100)) else StubAnswer(500, """{"message":"Server Error"}""")
+        }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("page-limit")
+            }
+            assertThat(stub.hits).hasSize(50)
+        }
+    }
+
+    @Test
+    fun `reads a list that uses exactly the 50 pages of the limit`() {
+        RequestListingStub { target ->
+            when {
+                "state=closed" in target -> StubAnswer(200, "[]")
+                pageOf(target) <= 48 -> StubAnswer(200, issues(100))
+                else -> StubAnswer(200, issues(1, from = 4801))
+            }
+        }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Done::class.java) { done ->
+                assertThat(done.requests).hasSize(48 * 100 + 1)
+            }
+            assertThat(stub.hits).hasSize(50)
         }
     }
 
