@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { main, runImageScan } from "./image-scan-run.js";
+import { ScanFailure } from "./image-scan-spawn.js";
 import {
   exited,
   fakeDeps,
@@ -10,6 +11,10 @@ import {
 
 const scannerMarker = ["scanner", "output", "marker"].join("-");
 const databaseMarker = ["database", "output", "marker"].join("-");
+const brokenTarget = [
+  "--target",
+  "broken=ghcr.io/corekraft/kore/broken:v1.0.0",
+];
 
 test("writes one record per target with the database it used, and no finding", () => {
   const deps = fakeDeps({});
@@ -86,11 +91,78 @@ test("refuses no release in audit mode, even with a blocking finding", () => {
   expect(verdict.blocking).toHaveLength(1);
 });
 
+test("an error from one scan fails only that target, and the other scans run", () => {
+  const deps = fakeDeps({});
+  const run = deps.run.bind(deps);
+  deps.run = (command, args, options) => {
+    if (args.includes("docker:ghcr.io/corekraft/kore/broken:v1.0.0")) {
+      throw new ScanFailure("spawn exploded");
+    }
+    return run(command, args, options);
+  };
+  const { publicLines } = runImageScan([...runArgs, ...brokenTarget], deps);
+  expect(publicLines).toContain("broken: scan failed: scan incomplete");
+  expect(publicLines).toContain("reference: scan ran");
+});
+
+test("a database check that cannot start fails only the database, the other scans run, and its error output stays out", () => {
+  const deps = fakeDeps({});
+  const run = deps.run.bind(deps);
+  deps.run = (command, args, options) => {
+    if (args[0] === "db") {
+      throw new ScanFailure(`${databaseMarker} could not start`);
+    }
+    return run(command, args, options);
+  };
+  const printed: string[] = [];
+  const errors: string[] = [];
+  const exitCode = main(
+    [...runArgs, "--report", "private/report.md"],
+    deps,
+    (line) => printed.push(line),
+    (line) => errors.push(line),
+  );
+  expect(exitCode).toBe(0);
+  expect(printed).toContain("reference: scan failed: scan incomplete");
+  expect(JSON.parse(deps.written["out/reference.json"]!).database).toEqual({
+    cause: "scan incomplete",
+  });
+  expect(printed.join("\n")).not.toContain(databaseMarker);
+  expect(errors.join("\n")).not.toContain(databaseMarker);
+  for (const [path, text] of Object.entries(deps.written)) {
+    if (path !== "private/report.md") {
+      expect(text).not.toContain(databaseMarker);
+    }
+  }
+  expect(deps.written["private/report.md"]).toContain(databaseMarker);
+});
+
+test("an error that is not a scan failure stops the run and prints one fixed line, without its message", () => {
+  const deps = fakeDeps({});
+  const run = deps.run.bind(deps);
+  deps.run = (command, args, options) => {
+    if (args.includes("docker:ghcr.io/corekraft/kore/broken:v1.0.0")) {
+      throw new Error("bug at /secret/path");
+    }
+    return run(command, args, options);
+  };
+  const errors: string[] = [];
+  const exitCode = main(
+    [...runArgs, ...brokenTarget],
+    deps,
+    () => {},
+    (line) => errors.push(line),
+  );
+  expect(exitCode).toBe(2);
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).not.toContain("bug at");
+  expect(errors[0]).toContain("--report");
+});
+
 function runKeepingMarker(
-  replies: Parameters<typeof fakeDeps>[0],
+  deps: ReturnType<typeof fakeDeps>,
   marker: string,
 ): void {
-  const deps = fakeDeps(replies);
   const printed: string[] = [];
   const errors: string[] = [];
   main(
@@ -111,28 +183,28 @@ function runKeepingMarker(
 
 test("keeps the scanner's error output out of the printed lines, the error stream and the records", () => {
   runKeepingMarker(
-    {
+    fakeDeps({
       syft: {
         code: 1,
         stdout: "",
         stderr: `${scannerMarker} image pull failed`,
         durationMs: 0,
       },
-    },
+    }),
     scannerMarker,
   );
 });
 
 test("keeps the database check's error output out of the printed lines, the error stream and the records", () => {
   runKeepingMarker(
-    {
+    fakeDeps({
       db: {
         code: 1,
         stdout: "",
         stderr: `${databaseMarker} no database`,
         durationMs: 0,
       },
-    },
+    }),
     databaseMarker,
   );
 });

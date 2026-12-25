@@ -18,6 +18,7 @@ import {
   scanTarget,
   type ScanDeps,
 } from "./image-scan-runner.js";
+import { ScanFailure } from "./image-scan-spawn.js";
 
 export interface ImageScanRun {
   publicLines: string[];
@@ -35,10 +36,8 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   deps.mkdir(outDir);
   const { ignore, ignoreProblem } = readIgnore(deps.readText(ignoreFile));
   const now = deps.now();
-  const database = readDatabase(deps, outDir);
-  const scans = targets.map((target) =>
-    scanTarget(deps, { ...target, outDir }),
-  );
+  const database = checkDatabase(deps, outDir);
+  const scans = targets.map((target) => scanOne(deps, { ...target, outDir }));
   const verdict = judgeImageScan({
     now,
     database,
@@ -65,6 +64,33 @@ export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
     ),
     verdict,
   };
+}
+
+function checkDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
+  try {
+    return readDatabase(deps, outDir);
+  } catch (error) {
+    rethrowUnexpected(error);
+    return { cause: "scan incomplete", problem: messageOf(error) };
+  }
+}
+
+function scanOne(
+  deps: ScanDeps,
+  target: { name: string; reference: string; outDir: string },
+): TargetScan {
+  try {
+    return scanTarget(deps, target);
+  } catch (error) {
+    rethrowUnexpected(error);
+    return {
+      target: target.name,
+      status: "incomplete",
+      findings: [],
+      cause: "scan incomplete",
+      problem: messageOf(error),
+    };
+  }
 }
 
 function messageOf(error: unknown): string {
@@ -197,4 +223,10 @@ export function main(
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
+}
+
+function rethrowUnexpected(error: unknown): void {
+  if (!(error instanceof ScanFailure)) {
+    throw error;
+  }
 }
