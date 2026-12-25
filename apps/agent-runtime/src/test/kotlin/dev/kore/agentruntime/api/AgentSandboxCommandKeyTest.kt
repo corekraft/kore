@@ -24,8 +24,8 @@ private const val RESULT_UNKNOWN =
         "again. Look at its effect in the agent sandbox, then send a new Idempotency-Key only if you want it " +
         "to run again."
 private const val KEYS_FULL =
-    "This agent sandbox has used 100 Idempotency-Keys for commands, so this command did not run. " +
-        "Start a new agent sandbox for more commands."
+    "This agent sandbox has used 100 Idempotency-Keys for commands, and it keeps each key until it ends, so this " +
+        "command did not run. A place for a new key gets free only in a new agent sandbox: start one for more commands."
 private const val NOT_CONFIRMED =
     "The sandbox cluster did not confirm the command, and it may have run. Look at its effect before you send it " +
         "again; the service log names the cause."
