@@ -73,7 +73,7 @@ spec:
             {{- end }}
             {{- $serving := index (.Values.features | default dict) "agent-runtime-service" }}
             {{- $issuer := .Values.callerTokens.issuer }}
-            {{- if and $serving .Values.callerTokens.jwkSetUri (not $issuer) }}
+            {{- if and .Values.callerTokens.jwkSetUri (not $issuer) }}
             {{- $issuer = printf "https://%s/realms/platform" (required "set keycloakHostname, which kore passes from the environment's platform field" .Values.keycloakHostname) }}
             {{- end }}
             {{- with $issuer }}

@@ -118,3 +118,16 @@ function egressOf(manifests: Manifest[]): Egress[] {
 test("on kore-nonprod the service opens no address outside the cluster: its network policy equals the policy of the default render", async () => {
   expect(egressOf(await nonprod())).toEqual(egressOf(await withoutOverlay()));
 });
+
+test("with the service flag off, the person client is not set, and the caller issuer and key set come as a pair", async () => {
+  const manifests = await rendered(
+    await loadRepository("nonprod"),
+    release,
+    "--set-string",
+    `image.digest=sha256:${"a".repeat(64)}`,
+  );
+
+  expect(value(manifests, "AGENTRUNTIME_PERSON_CLIENTID")).toBe(undefined);
+  expect(value(manifests, "AGENTRUNTIME_CALLERTOKENS_ISSUER")).toBeDefined();
+  expect(value(manifests, "AGENTRUNTIME_CALLERTOKENS_JWKSETURI")).toBeDefined();
+});
