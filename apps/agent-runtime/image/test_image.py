@@ -47,7 +47,7 @@ class ImageTest(unittest.TestCase):
         self.assertIn(copy, self.text)
         self.assertLess(self.text.index(directory), self.text.index(copy))
 
-    def test_claude_code_starts_in_an_empty_work_folder_and_asks_before_each_change(self):
+    def test_claude_code_asks_before_each_change(self):
         with open(os.path.join(HERE, "managed-settings.json")) as file:
             settings = json.load(file)
 
