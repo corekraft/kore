@@ -13,9 +13,11 @@ const noStore = (error, url, tried) =>
   );
 
 const noApi = (error) =>
-  new Error(
-    `Cannot reach the Kubernetes API (${error.cause?.code ?? "no error code"}). The address of the API server can have changed since the install. Run \`kore platform up --environment <environment>\` again.`,
-  );
+  error.cause?.code
+    ? new Error(
+        `Cannot reach the Kubernetes API (${error.cause.code}). The address of the API server can have changed since the install. Run \`kore platform up --environment <environment>\` again.`,
+      )
+    : error;
 
 const reach =
   (fetch, failed, tries = 1, wait) =>

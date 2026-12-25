@@ -303,3 +303,17 @@ test("says that the address of the Kubernetes API can have changed, and prints n
   );
   expect(failure).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
 });
+
+test("gives back an error of the Kubernetes API that has no code, with its message and cause", async () => {
+  const broken = new TypeError("made-up failure", {
+    cause: new Error("made-up cause"),
+  });
+  await expect(
+    run("record", (url) => {
+      if (url.host === "10.43.0.1") {
+        throw broken;
+      }
+      return false;
+    }),
+  ).rejects.toBe(broken);
+});
