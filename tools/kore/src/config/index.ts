@@ -23,6 +23,7 @@ export {
   type ServiceRecord,
 } from "./service-registrations.js";
 export { parseRecord } from "./yaml-record.js";
+export { loadYaml } from "./yaml-package.js";
 export { probeTargetHelmArgs } from "./probe-targets.js";
 export { probeAlertHelmArgs } from "./alert-probe-rule.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
