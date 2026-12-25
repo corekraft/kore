@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -187,3 +187,21 @@ export function applyArguments(openBao: OpenBaoStub, suborgs: string | undefined
     openBao.address,
   ];
 }
+
+export async function failingGit(stack: string, failOn: string): Promise<Record<string, string>> {
+  const bin = join(stack, "../../../../../bin");
+  const realPath = process.env.PATH ?? "";
+  await mkdir(bin);
+  await writeFile(join(bin, "git"), `#!/bin/sh\ncase "$*" in *"$FAIL_ON"*) exit 128 ;; esac\nexport PATH="$REAL_PATH"\nexec git "$@"\n`, { mode: 0o755 });
+  return { PATH: `${bin}:${realPath}`, REAL_PATH: realPath, FAIL_ON: failOn };
+}
+
+export type Refusal = {
+  name: string;
+  arrange?: (stack: string) => Promise<void>;
+  env?: (stack: string) => Promise<Record<string, string>>;
+  args: (openBao: OpenBaoStub) => string[];
+  input?: string;
+  message: RegExp;
+  code?: number;
+};

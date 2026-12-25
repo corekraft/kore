@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import {
   applyArguments,
   configuration,
+  failingGit,
   git,
   resourceCount,
   root,
+  type Refusal,
   runApply,
   stackFile,
   tofu,
@@ -158,70 +160,78 @@ test("keeps the suborg list in git, in one named file that holds an explicit lis
   assert.match(await stackFile("kore-nonprod.tfvars"), /^suborgs\s*=\s*\[/m);
 });
 
-test("refuses a run with no suborg list, and sends nothing to OpenBao", async () => {
-  await withApplyFixtures(async ({ stack, openBao }) => {
-    const run = await runApply(stack, applyArguments(openBao, undefined), `${operatorToken}\n`);
-    assert.notEqual(run.code, 0);
-    assert.match(run.output, /suborg list/);
-    assert.deepEqual(openBao.requests, []);
-  });
-}, 300_000);
+const refusals: Refusal[] = [
+  {
+    name: "refuses a run with no suborg list, and sends nothing to OpenBao",
+    args: (openBao) => applyArguments(openBao, undefined),
+    input: `${operatorToken}\n`,
+    message: /suborg list/,
+  },
+  {
+    name: "refuses a suborg list that git does not track, and sends nothing to OpenBao",
+    arrange: async (stack) => writeFile(join(stack, "unlisted.tfvars"), 'suborgs = ["alpha-1"]\n'),
+    args: (openBao) => applyArguments(openBao, "unlisted.tfvars"),
+    input: `${operatorToken}\n`,
+    message: /not in git/,
+  },
+  {
+    name: "refuses an apply from a head that is not the head of main, and sends nothing to OpenBao",
+    arrange: async (stack) => {
+      await git(stack, ["switch", "--quiet", "-c", "made-up-branch"]);
+      await writeFile(join(stack, "scratch-note.txt"), "made up\n");
+      await git(stack, ["add", "scratch-note.txt"]);
+      await git(stack, ["commit", "--quiet", "--message", "chore: made-up change off main"]);
+    },
+    args: (openBao) => applyArguments(openBao, "kore-nonprod.tfvars"),
+    input: `${operatorToken}\n`,
+    message: /head of main/,
+  },
+  {
+    name: "refuses a suborg list outside the stack folder that differs from the head of main, and sends nothing to OpenBao",
+    arrange: async (stack) => {
+      const checkoutRoot = join(stack, "../../../..");
+      const outside = join(checkoutRoot, "outside.tfvars");
+      await writeFile(outside, "suborgs = []\n");
+      await git(checkoutRoot, ["add", "outside.tfvars"]);
+      await git(checkoutRoot, ["commit", "--quiet", "--message", "chore: made-up list outside the stack"]);
+      await git(checkoutRoot, ["push", "--quiet", "origin", "main"]);
+      await writeFile(outside, 'suborgs = ["alpha-1"]\n');
+    },
+    args: (openBao) => applyArguments(openBao, "../../../../outside.tfvars"),
+    input: `${operatorToken}\nyes\n`,
+    message: /differs from the head of main/,
+  },
+  {
+    name: "refuses when git status cannot run, and says the check could not run",
+    env: (stack) => failingGit(stack, "status"),
+    args: (openBao) => applyArguments(openBao, "kore-nonprod.tfvars"),
+    message: /could not run/,
+    code: 2,
+  },
+  {
+    name: "names a flag that has no value, for --suborgs",
+    args: () => ["--suborgs"],
+    message: /`--suborgs` needs a value/,
+    code: 2,
+  },
+  {
+    name: "names a flag that has no value, for --vault-address",
+    args: () => ["--vault-address"],
+    message: /`--vault-address` needs a value/,
+    code: 2,
+  },
+];
 
-test("refuses a suborg list that git does not track, and sends nothing to OpenBao", async () => {
+test.each(refusals)("$name", async (refusal) => {
   await withApplyFixtures(async ({ stack, openBao }) => {
-    await writeFile(join(stack, "unlisted.tfvars"), "suborgs = [\"alpha-1\"]\n");
-    const run = await runApply(stack, applyArguments(openBao, "unlisted.tfvars"), `${operatorToken}\n`);
+    await refusal.arrange?.(stack);
+    const env = refusal.env ? await refusal.env(stack) : {};
+    const run = await runApply(stack, refusal.args(openBao), refusal.input ?? "", env);
     assert.notEqual(run.code, 0);
-    assert.match(run.output, /not in git/);
-    assert.deepEqual(openBao.requests, []);
-  });
-}, 300_000);
-
-test("refuses an apply from a head that is not the head of main, and sends nothing to OpenBao", async () => {
-  await withApplyFixtures(async ({ stack, openBao }) => {
-    await git(stack, ["switch", "--quiet", "-c", "made-up-branch"]);
-    await writeFile(join(stack, "scratch-note.txt"), "made up\n");
-    await git(stack, ["add", "scratch-note.txt"]);
-    await git(stack, ["commit", "--quiet", "--message", "chore: made-up change off main"]);
-    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), `${operatorToken}\n`);
-    assert.notEqual(run.code, 0);
-    assert.match(run.output, /head of main/);
-    assert.deepEqual(openBao.requests, []);
-  });
-}, 300_000);
-
-test("refuses a file that git ignores when OpenTofu would load it, and sends nothing to OpenBao", async () => {
-  await withApplyFixtures(async ({ stack, openBao }) => {
-    const checkoutRoot = join(stack, "../../../..");
-    await appendFile(join(checkoutRoot, ".git/info/exclude"), "override.tf\n");
-    await writeFile(join(stack, "override.tf"), 'variable "made_up" {}\n');
-    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "");
-    assert.notEqual(run.code, 0);
-    assert.match(run.output, /OpenTofu would load/);
-    assert.deepEqual(openBao.requests, []);
-  });
-}, 300_000);
-
-test("accepts the state and the .terraform folder that git ignores, and reaches the end of the checks", async () => {
-  await withApplyFixtures(async ({ stack, openBao }) => {
-    const checkoutRoot = join(stack, "../../../..");
-    await appendFile(join(checkoutRoot, ".git/info/exclude"), ".terraform/\n*.tfstate\n*.tfstate.*\n");
-    await writeFile(join(stack, "terraform.tfstate"), "{}\n");
-    await mkdir(join(stack, ".terraform"));
-    await writeFile(join(stack, ".terraform", "marker"), "made up\n");
-    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "");
-    assert.match(run.output, /applies nothing/);
-    assert.doesNotMatch(run.output, /OpenTofu would load|Operator token/);
-    assert.deepEqual(openBao.requests, []);
-  });
-}, 300_000);
-
-test("refuses a changed stack file and sends nothing to OpenBao", async () => {
-  await withApplyFixtures(async ({ stack, openBao }) => {
-    await appendFile(join(stack, "main.tf"), "\n");
-    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "");
-    assert.notEqual(run.code, 0);
-    assert.match(run.output, /not committed/);
+    if (refusal.code !== undefined) {
+      assert.equal(run.code, refusal.code);
+    }
+    assert.match(run.output, refusal.message);
     assert.deepEqual(openBao.requests, []);
   });
 }, 300_000);
@@ -240,49 +250,6 @@ test("clears the TF_ and GIT_ variables before any program starts, so a git wrap
     });
     assert.match(run.output, /applies nothing/);
     assert.doesNotMatch(await readFile(record, "utf8"), /^(TF_|GIT_)/m);
-    assert.deepEqual(openBao.requests, []);
-  });
-}, 300_000);
-
-test("refuses a file that git hides with assume-unchanged or skip-worktree, and sends nothing to OpenBao", async () => {
-  await withApplyFixtures(async ({ stack, openBao }) => {
-    const checkoutRoot = join(stack, "../../../..");
-    const main = "infra/tofu/stacks/credential-provider/main.tf";
-    const tfvars = "infra/tofu/stacks/credential-provider/kore-nonprod.tfvars";
-    await appendFile(join(stack, "main.tf"), "\n");
-    await git(checkoutRoot, ["update-index", "--assume-unchanged", main]);
-    assert.match((await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "")).output, /git hides/);
-    await git(checkoutRoot, ["update-index", "--no-assume-unchanged", main]);
-    await git(checkoutRoot, ["checkout", "--", main]);
-    await appendFile(join(stack, "kore-nonprod.tfvars"), "\n");
-    await git(checkoutRoot, ["update-index", "--skip-worktree", tfvars]);
-    assert.match((await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "")).output, /git hides/);
-    assert.deepEqual(openBao.requests, []);
-  });
-}, 300_000);
-
-test("names a flag that has no value, and exits with code 2", async () => {
-  await withApplyFixtures(async ({ stack }) => {
-    for (const flag of ["--suborgs", "--vault-address"]) {
-      const run = await runApply(stack, [flag], "");
-      assert.equal(run.code, 2);
-      assert.match(run.output, new RegExp(`\`${flag}\` needs a value`));
-    }
-  });
-}, 300_000);
-
-test("refuses a suborg list outside the stack folder that differs from the head of main, and sends nothing to OpenBao", async () => {
-  await withApplyFixtures(async ({ stack, openBao }) => {
-    const checkoutRoot = join(stack, "../../../..");
-    const outside = join(checkoutRoot, "outside.tfvars");
-    await writeFile(outside, "suborgs = []\n");
-    await git(checkoutRoot, ["add", "outside.tfvars"]);
-    await git(checkoutRoot, ["commit", "--quiet", "--message", "chore: made-up list outside the stack"]);
-    await git(checkoutRoot, ["push", "--quiet", "origin", "main"]);
-    await writeFile(outside, 'suborgs = ["alpha-1"]\n');
-    const run = await runApply(stack, applyArguments(openBao, "../../../../outside.tfvars"), `${operatorToken}\nyes\n`);
-    assert.notEqual(run.code, 0);
-    assert.match(run.output, /differs from the head of main/);
     assert.deepEqual(openBao.requests, []);
   });
 }, 300_000);

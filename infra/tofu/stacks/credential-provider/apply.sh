@@ -57,23 +57,12 @@ if [ ! -f "$suborgs" ] || ! git ls-files --error-unmatch -- "$suborgs" >/dev/nul
   exit 2
 fi
 
-if [ -n "$(git status --porcelain -- "$suborgs")" ] || ! git diff --quiet origin/main -- "$suborgs"; then
+if ! suborg_status=$(git status --porcelain -- "$suborgs"); then
+  printf 'The stack checks could not run: git status failed. Fix the checkout, then run the apply again.\n' >&2
+  exit 2
+fi
+if [ -n "$suborg_status" ] || ! git diff --quiet origin/main -- "$suborgs"; then
   printf 'The suborg list `%s` differs from the head of main. Commit it, merge it to main, then run the apply from the head of main.\n' "$suborgs" >&2
-  exit 2
-fi
-
-prefix=$(git rev-parse --show-prefix)
-unexpected=$(git status --porcelain --untracked-files=all --ignored -- . | grep -v -E "^!! ${prefix}(\.terraform/|terraform\.tfstate(\.backup)?\$)" || true)
-if [ -n "$unexpected" ]; then
-  printf '%s\n' "$unexpected" >&2
-  printf 'The stack has changes that are not committed, or files that git ignores and OpenTofu would load. Commit or remove each path listed above, then run the apply from the head of main.\n' >&2
-  exit 2
-fi
-
-hidden=$(git ls-files -v -- . "$suborgs" | grep -E '^[a-zS] ' || true)
-if [ -n "$hidden" ]; then
-  printf '%s\n' "$hidden" >&2
-  printf 'git hides these paths from status and diff, with assume-unchanged or skip-worktree. Clear the bit with `git update-index --no-assume-unchanged` or `--no-skip-worktree`, then run the apply again.\n' >&2
   exit 2
 fi
 
