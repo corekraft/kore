@@ -881,6 +881,40 @@
                 "identity": "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.75.0"
               }
           }
+      },
+      {
+        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_8288179ea239@sha256:337ee681776f640a3ad5937f548f54adac0b735c638a5a254ed9a4f1817770eb",
+        "name": "agent-runtime-service",
+        "component": "kore-agent-runtime",
+        "evidence":
+          {
+            "method": "cosign-keyless",
+            "source": "The image is built by the app-images workflow in run 51711267432 on main at 8288179ea2393c79d5a54af01b9ca66d7ad932d9. crane digest of ghcr.io/corekraft/agent-runtime/service:0.1.0_8288179ea239 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
+            "checked": "2026-12-25",
+            "provenance":
+              {
+                "signed": true,
+                "issuer": "https://token.actions.githubusercontent.com",
+                "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787"
+              }
+          }
+      },
+      {
+        "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_8288179ea239@sha256:15e77756a14466f0469356fd7e41ce44b6cad3dbba27ce8d80ee6d03713220cd",
+        "name": "agent-runtime-agent-sandbox",
+        "component": "kore-agent-substrate",
+        "evidence":
+          {
+            "method": "cosign-keyless",
+            "source": "The image is built by the app-images workflow in run 51711267432 on main at 8288179ea2393c79d5a54af01b9ca66d7ad932d9. crane digest of ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_8288179ea239 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
+            "checked": "2026-12-25",
+            "provenance":
+              {
+                "signed": true,
+                "issuer": "https://token.actions.githubusercontent.com",
+                "identity": "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787"
+              }
+          }
       }
     ]
 }
