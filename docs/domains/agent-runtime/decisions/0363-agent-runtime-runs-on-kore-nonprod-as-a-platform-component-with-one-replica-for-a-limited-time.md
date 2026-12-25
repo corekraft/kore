@@ -191,7 +191,11 @@ tells how to close the writes. Its step 8 has the form of steps 7 and 8.
 
 ## The service reaches no address outside the cluster
 
-owner-main decided this on 2026-12-24, for kore-nonprod.
+owner-main decided this on 2026-12-24, for kore-nonprod. It replaces the design
+that owner-main approved on 2026-12-23, which let the service send TCP 443 to
+four GitHub ranges. The reason: the policy limits addresses, not host names, and
+GitHub holds content of other persons in those ranges, while the service has no
+list of GitHub host names yet.
 
 - The network policy of the service pod opens no address outside the cluster.
   The chart gives the pod nothing of a GitHub App.

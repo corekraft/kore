@@ -88,3 +88,33 @@ test("on kore-nonprod the network policy of the service opens none of the four G
 
   expect(cidrs.filter((cidr) => githubRanges.includes(cidr))).toEqual([]);
 });
+
+async function withoutOverlay(): Promise<Manifest[]> {
+  const repository = withService(await loadRepository("nonprod"));
+
+  return rendered(
+    {
+      ...repository,
+      environment: {
+        ...repository.environment,
+        componentValues: {
+          ...repository.environment.componentValues,
+          [release]: [],
+        },
+      },
+    },
+    release,
+    "--set-string",
+    `image.digest=sha256:${"a".repeat(64)}`,
+  );
+}
+
+function egressOf(manifests: Manifest[]): Egress[] {
+  const policy = manifests.find(({ kind }) => kind === "NetworkPolicy")!;
+
+  return (policy.spec as { egress: Egress[] }).egress;
+}
+
+test("on kore-nonprod the service opens no address outside the cluster: its network policy equals the policy of the default render", async () => {
+  expect(egressOf(await nonprod())).toEqual(egressOf(await withoutOverlay()));
+});
