@@ -18,11 +18,6 @@ shows that the API and the golden store still answer during the restart.
 Its record is
 [The two one-replica stores of Agent Substrate stop during an update on kore-nonprod, for a limited time](../../domains/agent-runtime/decisions/0412-the-two-one-replica-stores-of-agent-substrate-stop-during-an-update-on-kore-nonprod-for-a-limited-time.md).
 
-Until [feat(agent-runtime): a scheduled job compares the GitHub ranges of kore-nonprod and reports a difference](https://github.com/corekraft/kore/issues/8893)
-runs (latest 2027-01-31), agent-runtime on kore-nonprod needs the hand compare
-before `kore platform up`
-([agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time](../../domains/agent-runtime/decisions/0363-agent-runtime-runs-on-kore-nonprod-as-a-platform-component-with-one-replica-for-a-limited-time.md#the-service-reaches-github-by-address)).
-
 Until [feat(agent-runtime): a check finds an agent sandbox that has no record](https://github.com/corekraft/kore/issues/8918)
 runs (latest 2027-01-31), the operator hand-compares kore-nonprod actors and
 records. See
