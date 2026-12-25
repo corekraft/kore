@@ -249,19 +249,23 @@ test("with both flags on and a blank backupJob.image, the render refuses, naming
   );
 });
 
-test("with both flags on, the Deployment adds one object to the watcher rights and leaves every other object equal to the render with the hook off", async () => {
+test("with both flags on, the Deployment adds one object to the watcher rights and leaves every other object equal to the render with the hook off, but for the BackupRequest definition, which the hook changes", async () => {
   const withHook = await renderedDocs();
   const withoutHook = documentsOf<Document>(
     renderWatcherChart(await withWatcherFlags(true, false)),
   );
   const isWatcher = (doc: Document) => doc.metadata.name.startsWith(watcher);
+  const isBackupRequest = (doc: Document) =>
+    doc.metadata.name === "backuprequests.backup.kore.dev";
   const rights = documentsOf<Document>(
     renderWatcherChart(await withWatcherFlags(true, true), [
       "--show-only",
       "templates/backup-watcher-rbac.yaml",
     ]),
   );
-  expect(withHook.filter((doc) => !isWatcher(doc))).toEqual(withoutHook);
+  expect(
+    withHook.filter((doc) => !isWatcher(doc) && !isBackupRequest(doc)),
+  ).toEqual(withoutHook.filter((doc) => !isBackupRequest(doc)));
   const watcherObjects = withHook.filter(isWatcher);
   expect(watcherObjects).toHaveLength(rights.length + 1);
   expect(

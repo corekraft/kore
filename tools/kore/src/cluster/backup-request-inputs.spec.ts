@@ -5,24 +5,10 @@ const namespace = "auth--nonprod";
 const name = "release-backup";
 
 describe("clientInputs reads its inputs", () => {
-  test("reads the namespace, the request name and the clusters from arguments", () => {
+  test("reads the namespace and the request name from arguments", () => {
     expect(
-      clientInputs(
-        [
-          "--namespace",
-          namespace,
-          "--request",
-          name,
-          "--clusters",
-          "auth-cluster,billing-cluster",
-        ],
-        {},
-      ),
-    ).toEqual({
-      namespace,
-      name,
-      clusters: ["auth-cluster", "billing-cluster"],
-    });
+      clientInputs(["--namespace", namespace, "--request", name], {}),
+    ).toEqual({ namespace, name });
   });
 
   test("falls back to the environment when an argument is absent", () => {
@@ -30,24 +16,15 @@ describe("clientInputs reads its inputs", () => {
       clientInputs([], {
         KORE_BACKUP_NAMESPACE: namespace,
         KORE_BACKUP_REQUEST: name,
-        KORE_BACKUP_CLUSTERS: "auth-cluster",
       }),
-    ).toEqual({ namespace, name, clusters: ["auth-cluster"] });
+    ).toEqual({ namespace, name });
   });
 
   test("lets an argument win over the environment variable", () => {
     expect(
-      clientInputs(
-        [
-          "--namespace",
-          "billing--nonprod",
-          "--request",
-          name,
-          "--clusters",
-          "auth-cluster",
-        ],
-        { KORE_BACKUP_NAMESPACE: namespace },
-      ),
+      clientInputs(["--namespace", "billing--nonprod", "--request", name], {
+        KORE_BACKUP_NAMESPACE: namespace,
+      }),
     ).toMatchObject({ namespace: "billing--nonprod" });
   });
 });
@@ -60,34 +37,25 @@ describe("clientInputs refuses bad inputs", () => {
   });
 
   test("refuses a missing --request, and names the flag and the variable", () => {
-    expect(() =>
-      clientInputs(
-        ["--namespace", namespace, "--clusters", "auth-cluster"],
-        {},
-      ),
-    ).toThrow(
+    expect(() => clientInputs(["--namespace", namespace], {})).toThrow(
       "No request name given. Pass --request or set KORE_BACKUP_REQUEST",
     );
   });
 
-  test("refuses a missing --clusters, and names the flag and the variable", () => {
-    expect(() =>
-      clientInputs(["--namespace", namespace, "--request", name], {}),
-    ).toThrow("No clusters given. Pass --clusters or set KORE_BACKUP_CLUSTERS");
-  });
-
-  test("refuses a cluster list with no cluster name in it", () => {
+  test("refuses --clusters, which a request no longer takes, and names the flags it takes", () => {
     expect(() =>
       clientInputs(
-        ["--namespace", namespace, "--request", name, "--clusters", " , "],
+        ["--namespace", namespace, "--request", name, "--clusters", "a"],
         {},
       ),
-    ).toThrow("No clusters given. Pass --clusters or set KORE_BACKUP_CLUSTERS");
+    ).toThrow(
+      "The client takes --namespace and --request: pass only those flags",
+    );
   });
 
   test("refuses an unknown flag, and names the flags the client takes", () => {
     expect(() => clientInputs(["--bogus", "x"], {})).toThrow(
-      "The client takes --namespace, --request and --clusters",
+      "The client takes --namespace and --request",
     );
   });
 
@@ -99,46 +67,28 @@ describe("clientInputs refuses bad inputs", () => {
 describe("clientInputs refuses a value that is not a DNS-1123 label", () => {
   test.each([
     {
-      argv: ["--namespace", "x/../y", "--request", name, "--clusters", "a"],
+      argv: ["--namespace", "x/../y", "--request", name],
       env: {},
       variable: "--namespace",
     },
     {
-      argv: ["--namespace", "Upper", "--request", name, "--clusters", "a"],
+      argv: ["--namespace", "Upper", "--request", name],
       env: {},
       variable: "--namespace",
     },
     {
-      argv: [
-        "--namespace",
-        namespace,
-        "--request",
-        "name?x=1",
-        "--clusters",
-        "a",
-      ],
+      argv: ["--namespace", namespace, "--request", "name?x=1"],
       env: {},
       variable: "--request",
     },
     {
-      argv: [
-        "--namespace",
-        namespace,
-        "--request",
-        "a".repeat(64),
-        "--clusters",
-        "a",
-      ],
+      argv: ["--namespace", namespace, "--request", "a".repeat(64)],
       env: {},
       variable: "--request",
     },
     {
       argv: [],
-      env: {
-        KORE_BACKUP_NAMESPACE: "Upper",
-        KORE_BACKUP_REQUEST: name,
-        KORE_BACKUP_CLUSTERS: "a",
-      },
+      env: { KORE_BACKUP_NAMESPACE: "Upper", KORE_BACKUP_REQUEST: name },
       variable: "KORE_BACKUP_NAMESPACE",
     },
     {
@@ -146,7 +96,6 @@ describe("clientInputs refuses a value that is not a DNS-1123 label", () => {
       env: {
         KORE_BACKUP_NAMESPACE: namespace,
         KORE_BACKUP_REQUEST: "name?x=1",
-        KORE_BACKUP_CLUSTERS: "a",
       },
       variable: "KORE_BACKUP_REQUEST",
     },
