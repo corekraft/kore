@@ -5,7 +5,7 @@ expected-outcome: The idea records the decision of the release gate. A clearance
 measurement: Read the Outcome section of this idea and the local proof of idea 0359 that it uses
 safety-pattern: feature-flagged
 date: 2026-12-25
-parent: https://github.com/corekraft/kore/issues/8474
+parent: #8474
 issue: https://github.com/corekraft/kore/issues/9209
 outcome: confirmed
 ---
