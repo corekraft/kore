@@ -86,7 +86,7 @@ class SandboxStopTest {
 
         assertEquals(SandboxState.ARCHIVING, cluster.find("sbx-1")?.state)
         assertNull(cluster.find("sbx-2"))
-        assertEquals(listOf("sbx-1" to ARCHIVE_FAILED), unconfirmed.map { it.id to it.cause })
+        assertEquals(listOf("sbx-1" to ARCHIVE_FAILED), unconfirmed.map { it.id to it.because })
 
         archive.failing = emptySet()
         sweeper.sweep()
