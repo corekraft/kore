@@ -431,6 +431,9 @@ components:
             - leaf-already-claimed
             - claim-already-ended
             - leaf-not-eligible
+            - not-enabled
+            - credential-absent
+            - github-unavailable
         message:
           type: string
           description: What went wrong.

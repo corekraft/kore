@@ -37,11 +37,17 @@ class LinkedIssuesController(
                     ErrorBody(
                         code = result.code,
                         message = result.message,
-                        next = "Read the pull requests on GitHub until Lanes reads them, then call this route again.",
+                        next = nextStepOf(result.code),
                     ),
                 )
         }
     }
+
+    private fun nextStepOf(code: String): String =
+        when (code) {
+            "credential-absent" -> "Set the credential lanes-github, restart the service, then call this route again."
+            else -> "Read the pull requests on GitHub until Lanes reads them, then call this route again."
+        }
 
     companion object {
         const val PATH = "/pull-requests/linked-issues"
