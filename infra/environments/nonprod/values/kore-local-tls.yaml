@@ -1,4 +1,1 @@
-{
-  "acmeDns01": { "certificateIssuer": "letsencrypt-production" },
-  "agentRuntime": { "namespace": "agent-runtime--nonprod" }
-}
+{ "acmeDns01": { "certificateIssuer": "letsencrypt-production" } }

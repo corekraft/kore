@@ -1,0 +1,17 @@
+{{- if index (.Values.features | default dict) "agent-runtime-service" }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: agent-runtime-tls
+  namespace: {{ .Values.caller.namespace }}
+spec:
+  secretName: agent-runtime-tls
+  duration: 24h
+  renewBefore: 8h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  dnsNames:
+    - agent-runtime.{{ .Values.caller.namespace }}.svc
+    - agent-runtime.{{ .Values.caller.namespace }}.svc.cluster.local
+  issuerRef: {kind: ClusterIssuer, name: {{ .Values.certificate.issuer | quote }}}
+{{- end }}

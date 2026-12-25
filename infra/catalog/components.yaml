@@ -851,6 +851,7 @@
         "ownsCRDs": [],
         "dependencies":
           [
+            "cert-manager",
             "kore-agent-substrate-crds",
             "kore-agent-substrate-signer",
             "kore-storage"

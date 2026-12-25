@@ -224,7 +224,6 @@ test("the nonprod kore-local-tls values file sets the production ACME issuer, an
   );
   assert.deepEqual(values, {
     acmeDns01: { certificateIssuer: "letsencrypt-production" },
-    agentRuntime: { namespace: "agent-runtime--nonprod" },
   });
 });
 
