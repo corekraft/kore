@@ -91,7 +91,7 @@ describe("suborg API token store: Secrets wrote this test for the absent request
     );
   });
 
-  test("the provider's suborg token store keeps all three rules, loaded from its named module, which is skipped while that module is absent, until [Keep an API token for each suborg in the suborg OpenBao store](https://github.com/corekraft/kore/issues/5229) lands behind its flag", async () => {
+  test("the provider's suborg token store, loaded from its named module, keeps all three rules", async () => {
     const loaded: unknown = await import(providerStoreModule);
     assert.ok(
       exportsSuborgTokenStore(loaded),
