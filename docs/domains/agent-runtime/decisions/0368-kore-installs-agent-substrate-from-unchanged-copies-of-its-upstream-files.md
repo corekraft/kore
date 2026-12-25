@@ -353,14 +353,19 @@ permits: an agent can make the limit stricter.
        - The list of each holder. The `agent-runtime` service of `<environment>`
          shows each caller only the sandboxes that the caller holds or steers, on
          purpose. Each holder calls `GET /api/v1/agent-sandboxes?suborg=<name>`
-         with its own token.
+         with its own token. The one exception is
+         `GET /api/v1/agent-sandboxes/owner-notices`: it shows each caller of a
+         suborg the marked agent sandboxes of that suborg, with no grant. It does
+         not replace this list, because it shows no unmarked one.
        - The directories of each node. As root on each node of
          `kubectl --context <context> get nodes`, run
          `ls -A /var/lib/ate/actors /var/lib/ate/snapshots`.
-       - The records of the service, on its retained volume. Run
-         `kubectl --context <context> --namespace agent-runtime exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
+       - The records of the service, on its retained volume.
+         `<service namespace>` is `agent-runtime--nonprod` on kore-nonprod and
+         `agent-runtime` on kore-local. Run
+         `kubectl --context <context> --namespace <service namespace> exec deployment/agent-runtime -- ls -A /var/lib/agent-runtime/records`.
          For each `<id>.json` file there, run
-         `kubectl --context <context> --namespace agent-runtime exec deployment/agent-runtime -- cat /var/lib/agent-runtime/records/<id>.json`.
+         `kubectl --context <context> --namespace <service namespace> exec deployment/agent-runtime -- cat /var/lib/agent-runtime/records/<id>.json`.
          Each record gives `spec.id`, `spec.suborg`, `holder`, `state`,
          `spec.signIn` and `lastActiveAt`. The field `holder` can be null.
 
@@ -653,6 +658,11 @@ permits: an agent can make the limit stricter.
     connection on only for a name in `egress.hosts`, on port 443, over IPv4. It
     refuses each private, loopback and link-local address that a name resolves
     to. No identity holds the role that mints actor tokens and certificates.
+
+    No environment sets `egress.hosts`. While `agent-runtime-service` is on,
+    `platform up` reads the hosts from `sandbox-egress-hosts.txt` of
+    agent-runtime. Otherwise the list is empty. A change of the feature or of the
+    file reaches the gateway at the next `platform up`.
 
     Reason: a sandbox reaches only the hosts of a list in git, and no part of
     Kore reads its traffic. The gateway never opens the traffic of the sign-in

@@ -253,6 +253,7 @@ test("renders each service account, service and disruption budget of the servers
     ...(await upstream("atelet.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
+  const testedElsewhere = [store, "atenet-router", "atenet-egress", "postgres"];
   const installed = (await rendered()).filter(
     (m) => !testedElsewhere.includes(m.metadata.name),
   );

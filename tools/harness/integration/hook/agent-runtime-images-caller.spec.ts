@@ -11,7 +11,13 @@ afterEach(removeStepRoots);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const READ = "Read the agent-runtime-images flag from the nonprod overlay";
 const OVERLAY = "infra/environments/nonprod/environment.yaml";
-const SIGNERS_THAT_SCAN_THE_IMAGE = ["7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5"];
+const SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM = [
+  "f74adba696a53b244ebcb99276517051710a8299",
+];
+const SIGNERS_THAT_SCAN_THE_IMAGE = [
+  "7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5",
+  ...SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM,
+];
 
 const read = (path: string): Promise<string> =>
   nodeFileSystem.readFile(join(REPO, path));
@@ -136,6 +142,13 @@ describe("the images of agent-runtime are signed as each other app image", () =>
     const pinned = /app-images\.yml@([0-9a-f]{40})\n/.exec(images)?.[1];
 
     expect(SIGNERS_THAT_SCAN_THE_IMAGE).toContain(pinned);
+  });
+
+  it("calls a signer that also signs in the form that Policy Controller reads", async () => {
+    const images = callerJobText(await callerText(), "images");
+    const pinned = /app-images\.yml@([0-9a-f]{40})\n/.exec(images)?.[1];
+
+    expect(SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM).toContain(pinned);
   });
 
   it("keeps the publish off until the call pins a signer that is known to scan the image", async () => {

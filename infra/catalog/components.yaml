@@ -1437,12 +1437,32 @@
           [
             "clusterimagepolicy.policy.sigstore.dev/kore-platform-images",
             "clusterimagepolicy.policy.sigstore.dev/kore-upstream-images",
-            "clusterimagepolicy.policy.sigstore.dev/kore-template-images"
+            "clusterimagepolicy.policy.sigstore.dev/kore-template-images",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime"
           ],
         "readinessFlags":
           {
-            "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission"
+            "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime": "agent-runtime-service"
           }
+      },
+      {
+        "name": "kore-agent-runtime",
+        "phase": "configuration",
+        "namespace": "agent-runtime--nonprod",
+        "kind": "local-chart",
+        "chart": "apps/agent-runtime/charts/workload",
+        "version": "local",
+        "featureFlag": "agent-runtime-service",
+        "ownsCRDs": [],
+        "dependencies": [
+          "kore-agent-substrate",
+          "kore-image-policy",
+          "kore-storage"
+        ],
+        "timeout": "5m",
+        "values": ["infra/environments/common/values/agent-runtime.yaml"],
+        "readiness": ["deployment/agent-runtime"]
       },
       {
         "name": "kore-platform-config",

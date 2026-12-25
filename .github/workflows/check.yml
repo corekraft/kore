@@ -156,7 +156,7 @@ jobs:
             done <<<"$changed"
           fi
           flag_service=false
-          if grep -qE '^(apps/flagger/|apps/grants/|apps/lanes/|apps/credential-provider/|apps/agent-runtime/|images/keycloak/session-mapper/|\.github/workflows/check\.yml$)' <<<"$changed"; then
+          if grep -qE '^(apps/flagger/|apps/grants/|apps/lanes/|apps/credential-provider/|apps/agent-runtime/|tools/agent-runtime-notices/|images/keycloak/session-mapper/|\.github/workflows/check\.yml$)' <<<"$changed"; then
             flag_service=true
           fi
           if [ "$docs_only" = true ]; then

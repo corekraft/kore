@@ -118,7 +118,8 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    no TLS traffic. It keeps the tunnel and the chain that passes a connection on by its name, and
    drops the certificate minter, the chains that decrypt or read plain HTTP, their clusters and the
    certificate authority egress-mitm-ca-pool. It passes a connection on only for a name in
-   egress.hosts, which is empty by default, and dials that name on port 443. It resolves over IPv4 only,
+   egress.hosts, and dials that name on port 443. kore sets egress.hosts from sandbox-egress-hosts.txt
+   of agent-runtime while agent-runtime-service is on, and to [] in each other case. It resolves over IPv4 only,
    refuses the ranges of the patch and of egress.nodeRanges, and refuses the address of its own
    node, which the pod reads from status.hostIP. The Envoy configuration is an argument of the pod,
    so that the kubelet can put this address into it. The init container node-address runs first and
