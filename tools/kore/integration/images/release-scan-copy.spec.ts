@@ -28,8 +28,10 @@ const releaseSteps = workflow.jobs.release?.steps ?? [];
 const copyStep = releaseSteps.find(
   (step) => step.name === "Scan a local copy of the Kotlin BFF image",
 );
-const warning =
+const scanWarning =
   "::warning::An image scan failed. Read the cause and fix lines above.";
+const copyWarning =
+  "::warning::The job did not build or load the local copy of the Kotlin BFF image, so no scan ran. Read the Gradle or Docker error above and fix it.";
 
 let root: string | undefined;
 
@@ -85,22 +87,24 @@ function runCopyStep(fails: {
   return { status: result.status, stderr: result.stderr };
 }
 
-test("a failed Gradle copy of the Kotlin BFF image warns and exits zero, so the publish step still runs", () => {
+test("a failed Gradle copy of the Kotlin BFF image warns that no scan ran and exits zero, so the publish step still runs", () => {
   const result = runCopyStep({ gradle: true });
   expect(result.status).toBe(0);
-  expect(result.stderr).toContain(warning);
+  expect(result.stderr).toContain(copyWarning);
+  expect(result.stderr).not.toContain(scanWarning);
 });
 
-test("a failed docker load of the Kotlin BFF copy warns and exits zero, so the publish step still runs", () => {
+test("a failed docker load of the Kotlin BFF copy warns that no scan ran and exits zero, so the publish step still runs", () => {
   const result = runCopyStep({ docker: true });
   expect(result.status).toBe(0);
-  expect(result.stderr).toContain(warning);
+  expect(result.stderr).toContain(copyWarning);
+  expect(result.stderr).not.toContain(scanWarning);
 });
 
 test("a scan that does not run after the copy warns and exits zero", () => {
   const result = runCopyStep({ scan: true });
   expect(result.status).toBe(0);
-  expect(result.stderr).toContain(warning);
+  expect(result.stderr).toContain(scanWarning);
 });
 
 test("a copy that builds, loads and scans prints no warning", () => {

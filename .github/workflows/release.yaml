@@ -214,7 +214,7 @@ jobs:
           if mise exec -- gradle --no-daemon stageExtras jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG" && docker load --input build/jib-image.tar; then
             node --import "$GITHUB_WORKSPACE/tools/kore/src/images/image-scan-loader.mjs" "$GITHUB_WORKSPACE/tools/kore/src/images/image-scan-run.ts" --target kotlin-bff="$BFF_TEMPLATE_IMAGE:$TAG" --out "$RUNNER_TEMP/image-scan" || echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
           else
-            echo '::warning::An image scan failed. Read the cause and fix lines above.' >&2
+            echo '::warning::The job did not build or load the local copy of the Kotlin BFF image, so no scan ran. Read the Gradle or Docker error above and fix it.' >&2
           fi
       - name: Build, push, sign and verify the Kotlin BFF template image
         env:
