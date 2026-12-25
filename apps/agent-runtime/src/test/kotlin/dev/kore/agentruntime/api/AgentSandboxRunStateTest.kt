@@ -11,6 +11,12 @@ private const val RUN_CALL_BODY = "The body is not a run call. Send a JSON objec
     "which is a new id for each call, and the integer runVersion that get gives, such as " +
     "{\"requestId\": \"req-1\", \"runVersion\": 0}."
 
+private const val REQUEST_ID_LIMIT = "The field requestId must be 1 to 128 characters with no control character. " +
+    "Send a new requestId for each call, such as a UUID."
+
+private fun runCallBody(requestId: String, runVersion: Int) =
+    """{"requestId": "$requestId", "runVersion": $runVersion}"""
+
 private fun Api.heldSandbox(): String =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
 
@@ -122,6 +128,32 @@ class AgentSandboxRunStateTest {
                 "FIELD_INVALID",
                 "The field runVersion is missing. Send the runVersion that get gives.",
             )
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
+
+    @Test
+    fun `a requestId of 128 characters is accepted, and one of 129 is refused as a field, and runs nothing`() =
+        withApi(cluster = cluster, suspendEnabled = true) {
+            val id = heldSandbox()
+
+            act(id, "suspend", runCallBody("a".repeat(128), 0)).andExpect(status().isOk)
+            act(id, "resume", runCallBody("b".repeat(129), 1)).refuses(400, "FIELD_INVALID", REQUEST_ID_LIMIT)
+
+            assertEquals(listOf("suspend $id"), cluster.done)
+        }
+
+    @Test
+    fun `an empty requestId, or one with a control character, is refused as a field, and runs nothing`() =
+        withApi(cluster = cluster, suspendEnabled = true) {
+            val id = heldSandbox()
+
+            act(id, "suspend", runCallBody("", 0)).refuses(
+                400,
+                "FIELD_INVALID",
+                "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID.",
+            )
+            act(id, "suspend", runCallBody("req\\u0001", 0)).refuses(400, "FIELD_INVALID", REQUEST_ID_LIMIT)
 
             assertEquals(emptyList<String>(), cluster.done)
         }

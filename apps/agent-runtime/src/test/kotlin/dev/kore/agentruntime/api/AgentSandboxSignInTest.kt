@@ -63,6 +63,21 @@ class AgentSandboxSignInTest {
     }
 
     @Test
+    fun `a marked agent sandbox answers 422 before a long requestId is refused as a field`() = withSuspendOn {
+        start(startBody().dropLast(1) + ""","signIn":true}""").andExpect(status().isCreated)
+
+        mvc.perform(
+            post("/api/v1/agent-sandboxes/sbx-1/suspend").contentType(MediaType.APPLICATION_JSON)
+                .content("""{"requestId": "${"a".repeat(129)}", "runVersion": 0}"""),
+        ).refuses(
+            422,
+            "ACTION_NOT_AVAILABLE",
+            "blocked: the agent sandbox sbx-1 is marked for sign-in, and a suspend writes its memory to a " +
+                "snapshot; leave it running, or stop it",
+        )
+    }
+
+    @Test
     fun `with no archive adapter, the answer of a marked start and the list say that no archive is set`() =
         withApi(cluster = cluster(), archive = NoArchiveAdapter) {
             val note = "No archive adapter is set, so no transcript is kept, " +
