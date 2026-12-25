@@ -111,6 +111,7 @@ spec:
             {{- if kindIs "map" .Values.flags }}
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
             {{- end }}
+            - {name: person, mountPath: /etc/agent-runtime/person, readOnly: true}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -151,6 +152,8 @@ spec:
           configMap:
             name: agent-runtime-flags
         {{- end }}
+        - name: person
+          configMap: {name: agent-runtime-person, optional: true}
 {{- if $substrate }}
 ---
 apiVersion: v1

@@ -48,11 +48,11 @@ interface PodSpec {
     startupProbe?: unknown;
     livenessProbe?: unknown;
     env: { name: string; value?: string }[];
-    volumeMounts: { name: string; mountPath: string }[];
+    volumeMounts: { name: string; mountPath: string; readOnly?: boolean }[];
   }[];
   volumes: {
     name: string;
-    configMap?: { name: string };
+    configMap?: { name: string; optional?: boolean };
     persistentVolumeClaim?: { claimName: string };
   }[];
 }
@@ -188,6 +188,25 @@ test("the ServiceAccount token is mounted into the service pod only", async () =
   ).toHaveLength(1);
 });
 
+test("the pod mounts the ConfigMap of the person read only and optional, at the directory the service reads", async () => {
+  const pod = only(await render(), "Deployment").spec!.template!.spec;
+  const volume = pod.volumes.find(
+    (entry) => entry.configMap?.name === "agent-runtime-person",
+  );
+  expect(volume?.configMap).toEqual({
+    name: "agent-runtime-person",
+    optional: true,
+  });
+  const mount = pod.containers[0]!.volumeMounts.find(
+    (entry) => entry.name === volume?.name,
+  );
+  expect(mount).toEqual({
+    name: volume?.name,
+    mountPath: "/etc/agent-runtime/person",
+    readOnly: true,
+  });
+});
+
 function environmentOf(manifests: Manifest[]): Record<string, string> {
   const pod = only(manifests, "Deployment").spec!.template!.spec;
   return Object.fromEntries(
@@ -204,9 +223,7 @@ function flagChecksum(manifests: Manifest[]): string | undefined {
 test("with no flags declared, the pod gets no flag file", async () => {
   const manifests = await render();
   expect(ofKind(manifests, "ConfigMap")).toEqual([]);
-  expect(environmentOf(manifests)).not.toHaveProperty(
-    "AGENTRUNTIME_FLAGSFILE",
-  );
+  expect(environmentOf(manifests)).not.toHaveProperty("AGENTRUNTIME_FLAGSFILE");
 });
 
 test("declared flags reach the pod as the file that the service reads at its start", async () => {
