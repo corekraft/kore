@@ -1,12 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import {
-  parseGrypeFindings,
-  type DatabaseCheck,
-  type DatabaseStatus,
-  type TargetScan,
-} from "./image-scan-judge.js";
+import { parseGrypeFindings, type TargetScan } from "./image-scan-judge.js";
 
 export interface CommandResult {
   code: number;
@@ -72,29 +67,6 @@ export function scanTarget(
     );
   }
   return { target: name, status: "scanned", findings };
-}
-
-export function readDatabase(deps: ScanDeps): DatabaseCheck {
-  const result = deps.run("grype", ["db", "status", "-o", "json"]);
-  if (result.code === missingToolCode) {
-    return {
-      cause: "tool missing",
-      problem: "Grype is not on PATH.",
-    };
-  }
-  if (result.code !== 0) {
-    return {
-      cause: "database missing",
-      problem: `grype db status exited with code ${result.code}.`,
-    };
-  }
-  const status = databaseStatus(result.stdout);
-  return status
-    ? { status }
-    : {
-        cause: "database missing",
-        problem: "grype db status printed no schemaVersion, built and from.",
-      };
 }
 
 export const outputLimitBytes = 512 * 1024 * 1024;
@@ -180,24 +152,4 @@ function readFindings(target: string, report: string) {
   } catch {
     return undefined;
   }
-}
-
-function databaseStatus(stdout: string): DatabaseStatus | undefined {
-  try {
-    const status = JSON.parse(stdout) as Partial<DatabaseStatus>;
-    if (
-      typeof status.schemaVersion === "string" &&
-      typeof status.built === "string" &&
-      typeof status.from === "string"
-    ) {
-      return {
-        schemaVersion: status.schemaVersion,
-        built: status.built,
-        from: status.from,
-      };
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
 }
