@@ -64,12 +64,56 @@ class SandboxShapeStartTest {
     }
 
     @Test
-    fun `a late repeat of a completed start gives the stored sandbox, although the request is refused now`() {
-        val first = service.start(request.copy(requestKey = "key-a"))
+    fun `a late repeat of the same request gives the stored sandbox, though its preset and service are retired now`() {
+        cluster.create(
+            SandboxSpec(
+                id = "sbx-1",
+                suborg = "factory",
+                lane = "a6",
+                product = "agent-runtime",
+                idea = "sandboxes",
+                size = SandboxSize("retired", 4, 4),
+                requestKey = "key-a",
+                services = listOf("retired-svc"),
+            ),
+            "session-1",
+            Instant.parse("2026-12-22T08:00:00Z"),
+        )
 
-        val late = request.copy(requestKey = "key-a", preset = "retired", services = listOf("retired"))
+        val late = request.copy(requestKey = "key-a", preset = "retired", services = listOf("retired-svc"))
 
-        assertEquals(first, service.start(late))
+        assertEquals("sbx-1", service.start(late).id)
+        assertEquals(1, cluster.list("factory").size)
+    }
+
+    @Test
+    fun `a late repeat with another size under the same key is refused, and names the size`() {
+        service.start(request.copy(requestKey = "key-a"))
+
+        val refused = assertThrows(RequestKeyChanged::class.java) {
+            service.start(request.copy(requestKey = "key-a", preset = "writer-4gi"))
+        }
+
+        assertEquals(
+            "blocked: an earlier start with this Idempotency-Key has another value of size; " +
+                "send a new Idempotency-Key",
+            refused.message,
+        )
+    }
+
+    @Test
+    fun `a late repeat with other services under the same key is refused, and names the services`() {
+        service.start(request.copy(requestKey = "key-a"))
+
+        val refused = assertThrows(RequestKeyChanged::class.java) {
+            service.start(request.copy(requestKey = "key-a", services = listOf("other-svc")))
+        }
+
+        assertEquals(
+            "blocked: an earlier start with this Idempotency-Key has another value of services; " +
+                "send a new Idempotency-Key",
+            refused.message,
+        )
     }
 
     @Test
