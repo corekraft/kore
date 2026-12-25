@@ -144,9 +144,7 @@ jobs:
           node_binary="$(mise which node)"
           syft_binary="$(mise which syft)"
           grype_binary="$(mise which grype)"
-          dirname "$node_binary" >> "$GITHUB_PATH"
-          dirname "$syft_binary" >> "$GITHUB_PATH"
-          dirname "$grype_binary" >> "$GITHUB_PATH"
+          { dirname "$node_binary"; dirname "$syft_binary"; dirname "$grype_binary"; } >> "$GITHUB_PATH"
           "$node_binary" --version
           "$syft_binary" version
           "$grype_binary" version

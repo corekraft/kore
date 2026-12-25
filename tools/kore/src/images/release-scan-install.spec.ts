@@ -28,11 +28,12 @@ test("installs Node, Syft and Grype as the pinned mise tools, with no download i
   ).toBe(false);
 });
 
-test("adds each scanner and Node directory to the PATH without echoing a command substitution", () => {
+test("adds each scanner and Node directory to the PATH with one grouped redirect, and no echo of a command substitution", () => {
   expect(install?.run).not.toContain('echo "$(dirname');
-  expect(install?.run).toContain('dirname "$node_binary" >> "$GITHUB_PATH"');
-  expect(install?.run).toContain('dirname "$syft_binary" >> "$GITHUB_PATH"');
-  expect(install?.run).toContain('dirname "$grype_binary" >> "$GITHUB_PATH"');
+  expect(install?.run).not.toContain('>> "$GITHUB_PATH"\ndirname');
+  expect(install?.run).toContain(
+    '{ dirname "$node_binary"; dirname "$syft_binary"; dirname "$grype_binary"; } >> "$GITHUB_PATH"',
+  );
 });
 
 test("lets a failed Node, Syft or Grype install stop no release", () => {
