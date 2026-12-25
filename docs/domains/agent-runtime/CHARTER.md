@@ -40,6 +40,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md).
 - **An archive at the end.** The transcript goes to SeaweedFS and the
   OpenTelemetry data goes to the telemetry stack before the agent sandbox ends.
+  Until 2027-02-26, on kore-nonprod only, the transcript of an agent sandbox with no mark goes to the service's own retained volume instead. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0412-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
+  Until 2027-02-26, on kore-nonprod only, the OpenTelemetry data of an agent sandbox with no mark does not go to the telemetry stack. See [For a limited time, agent-runtime keeps the command transcript of an agent sandbox with no mark on its own volume, on kore-nonprod only, until 2027-02-26](decisions/0412-for-a-limited-time-agent-runtime-keeps-the-command-transcript-of-an-agent-sandbox-with-no-mark-on-its-own-volume-on-kore-nonprod-only-until-2027-02-26.md).
 
 ## What it does not offer
 

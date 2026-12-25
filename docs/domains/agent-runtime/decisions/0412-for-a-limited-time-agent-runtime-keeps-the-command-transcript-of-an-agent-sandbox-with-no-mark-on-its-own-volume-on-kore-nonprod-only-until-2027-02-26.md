@@ -13,7 +13,7 @@ Source: [`docs/domains/agent-runtime/CHARTER.md` § Invariants](../CHARTER.md#in
 
 No archive adapter exists on main. So no agent sandbox with no mark starts on kore-nonprod, and an API agent cannot use the service. The ticket [agent-runtime keeps the transcript of an agent sandbox with no mark on its own volume for a limited time](https://github.com/corekraft/kore/issues/9228) asks for an interim. The interim lasts until the adapter exists.
 
-The charter names SeaweedFS as the destination of a transcript. The full route to that destination is [the adapter route, issue 7390](https://github.com/corekraft/kore/issues/7390). That issue stays open and is the way out of this interim.
+The charter names SeaweedFS as the destination of a transcript. The full route to that destination is [feat(agent-runtime): the archive of one agent sandbox, a transcript object and a telemetry confirmation](https://github.com/corekraft/kore/issues/7390). That issue stays open and is the way out of this interim.
 
 ## Decision
 
@@ -26,8 +26,8 @@ For a limited time, on kore-nonprod only:
 5. An agent sandbox with a mark writes no transcript to this volume. Its behaviour does not change.
 6. The service has no telemetry sender. The state of the service says so. Nothing in the service or in this record reports a telemetry confirmation.
 7. A full disk refuses a new start with a clear error. The service raises an alert. No transcript is lost without a message. The service never removes a younger transcript to make room.
-8. The flag that turns this interim on is off at the merge of this record. It is on only in kore-nonprod.
-9. The interim ends on 2027-02-26. Its way out is the full route, issue 7390.
+8. The flag that turns this interim on is off at the merge of this record. It turns on first in kore-local, for the proof run in the stages below. Then it turns on in kore-nonprod, and only after those stages.
+9. The interim ends on 2027-02-26. The way out is [feat(agent-runtime): the archive of one agent sandbox, a transcript object and a telemetry confirmation](https://github.com/corekraft/kore/issues/7390). The full route stays open.
 
 ### Rules and what the interim does
 
@@ -48,6 +48,11 @@ The exceptions to the rules below each apply only on kore-nonprod and end on 202
 - [Each claim that keeps its data has a backup](../../../principles/safety/restore-drills-prove-each-backup.md) (the copy rule of the restore drill principle). The transcript volume has one disk and no copy.
 - [Restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md): no backup of the transcript volume exists, so no restore drill proves one.
 - [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md): the only exception is the deletion of a transcript after 14 days, with no explicit purge. The volume stays when the pod or the release goes. A test shows it.
+- [The charter line "OpenTelemetry data goes to the telemetry stack before the agent sandbox ends"](../CHARTER.md#what-it-offers). The OpenTelemetry data of an agent sandbox with no mark does not go to the telemetry stack. The ticket that builds the sender is [agent-runtime: an agent sandbox sends its OpenTelemetry data to the telemetry stack](https://github.com/corekraft/kore/issues/9235).
+
+### Archive first
+
+The charter rule [Archive first](../CHARTER.md#invariants) says that an agent sandbox ends only after the archive check passes. For an agent sandbox with no mark in this interim, the archive is the transcript, and the transcript alone confirms it. The telemetry is not part of that confirmation.
 
 ## Consequences
 
@@ -55,18 +60,21 @@ The exceptions to the rules below each apply only on kore-nonprod and end on 202
 - A reader gets a transcript only through the service, with the operator client of the same suborg.
 - The state says "no telemetry sender". Nothing in the service reports a telemetry confirmation.
 - A full disk refuses the new start, and the service raises an alert. The alert is the only signal. The service removes no transcript to make room.
+- A person loses the traces and metrics of the work inside an unmarked agent sandbox. The transcript stays.
 
-## Proof required before the flag turns on
+## Stages and proof
 
-These tests and runs must pass before the flag turns on in kore-nonprod:
+The flag is off at the merge. Each stage needs the stage before it.
 
-- a test that the service masks a transcript before it stores it, and that a size limit holds
-- a test that a failed write does not confirm the archive
-- a test that the adapter confirms only after it reads back the size and the hash
-- a test that a different client and the named person of a marked agent sandbox read nothing
-- a test of the deletion after 14 days
-- a test that a full disk refuses a new start, raises an alert and removes no transcript
-- a test that the retained volume keeps its transcripts when the pod or the release goes
-- a test that, for delete, for the warm pool and for a marked start, a marked agent sandbox behaves as before
-- a recorded run on kore-local that shows an agent sandbox with no mark answers a command, and that the operator client reads its transcript
-- a recorded run on kore-nonprod that shows the same
+1. Stage 1, tests. Before the flag turns on in kore-local, these tests pass:
+   - a test that the service masks a transcript before it stores it, and that a size limit holds
+   - a test that a failed write does not confirm the archive
+   - a test that the adapter confirms only after it reads back the size and the hash
+   - a test that a different client and the named person of a marked agent sandbox read nothing
+   - a test of the deletion after 14 days
+   - a test that a full disk refuses a new start, raises an alert and removes no transcript
+   - a test that the retained volume keeps its transcripts when the pod or the release goes
+   - a test that, for delete, for the warm pool and for a marked start, a marked agent sandbox behaves as before
+2. Stage 2, kore-local proof. Turn the flag on in kore-local. Record one run that shows an agent sandbox with no mark answers a command. The run also shows that the operator client reads its transcript.
+3. Stage 3, kore-nonprod. Turn the flag on in kore-nonprod only after the record holds the stage 2 run.
+4. Stage 4, kore-nonprod proof. Record a run on kore-nonprod that shows the same as stage 2.
