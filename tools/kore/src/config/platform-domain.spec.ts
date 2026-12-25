@@ -128,7 +128,7 @@ test("each chart that read a hand-set domain is handed it as a derived value", (
   ]);
   expect(platformHelmArgs(local, "kore-agent-runtime")).toEqual([
     "--set-string",
-    "keycloakHostname=keycloak.kore.internal",
+    "callerTokens.issuer=https://keycloak.kore.internal/realms/platform",
   ]);
   expect(platformHelmArgs(local, "kore-platform-config")).toEqual([
     "--set-string",

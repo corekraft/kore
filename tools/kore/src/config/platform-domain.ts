@@ -198,7 +198,6 @@ function backstageHostArgs(
 const keycloakHostComponents = [
   "kore-platform-keycloak",
   "kore-platform-backstage",
-  "kore-agent-runtime",
 ];
 
 function keycloakHostArgs(
@@ -208,6 +207,19 @@ function keycloakHostArgs(
 ): string[] {
   return keycloakHostComponents.includes(component)
     ? ["--set-string", `keycloakHostname=${keycloakHostname(environment, env)}`]
+    : [];
+}
+
+function callerIssuerArgs(
+  environment: Environment,
+  component: string,
+  env: NodeJS.ProcessEnv,
+): string[] {
+  return component === "kore-agent-runtime"
+    ? [
+        "--set-string",
+        `callerTokens.issuer=https://${keycloakHostname(environment, env)}/realms/platform`,
+      ]
     : [];
 }
 
@@ -284,6 +296,7 @@ export function platformHelmArgs(
   const shared = [
     ...backstageHostArgs(environment, component, env),
     ...keycloakHostArgs(environment, component, env),
+    ...callerIssuerArgs(environment, component, env),
     ...platformFlagArgs(environment, component),
     ...zoneArgs(environment, component, env),
     ...sharedGatewayArgs(environment, component, plan),
