@@ -10,8 +10,10 @@ import {
   mergedReadOf,
   nextPageOnce,
 } from "./mandate-github-merged.js";
+import { openPagesOf } from "./mandate-github-open.js";
 import {
   type IssueLabels,
+  type PullNode,
   type PullPage,
   earliestOf,
   isRecord,
@@ -42,7 +44,7 @@ interface Reply {
 }
 
 interface Snapshot {
-  open: PullPage | null;
+  open: PullNode[] | null;
   merged: MergedRead | null;
   labelsReady: boolean;
 }
@@ -86,10 +88,10 @@ export function githubMandateSourceOf(
 
     async openPulls(label): Promise<OpenPulls | null> {
       const { open, labelsReady } = await snapshot();
-      if (open === null || !labelsReady || open.hasNextPage) {
+      if (open === null || !labelsReady) {
         return null;
       }
-      const pulls = pullsNaming(open.pulls, label, labels);
+      const pulls = pullsNaming(open, label, labels);
       return {
         count: pulls.length,
         oldestCreatedAt: earliestOf(pulls.map((pull) => pull.createdAt)),
@@ -209,19 +211,25 @@ async function snapshotOf(
   learn: (pages: (PullPage | null)[]) => Promise<boolean>,
 ): Promise<Snapshot> {
   const qualifiers = `is:merged merged:>=${sinceDate()} sort:updated-desc`;
-  const open = await reads.pullPage(
-    "is:open",
-    `The open pull requests of ${repo}`,
+  const what = `The open pull requests of ${repo}`;
+  const read = await openPagesOf((openQualifiers, after) =>
+    reads.pullPage(openQualifiers, what, after),
   );
   const first = await reads.pullPage(qualifiers, mergedWhatOf(repo));
-  if (open?.hasNextPage === true) {
+  if (read === "no-cursor") {
     warn(
-      `The open pull requests of ${repo} run past the first page of 100, so their counts are unknown. Close open pull requests until fewer than 100 are open, or make the reader in tools/harness/src/cockpit/mandate-github.ts read more pages, then run the command again.`,
+      `${what} could not be counted: GitHub reported a next page without an end cursor, so the reader cannot read it. Run the command again. If it repeats, check the query in tools/harness/src/cockpit/mandate-pulls.ts.`,
     );
   }
-  const labelsReady = await learn([open, first]);
+  if (read === "past-limit") {
+    warn(
+      `${what} run past five pages of 100, so their counts are unknown. The reader stops at five pages to keep within the GitHub rate limit. Close open pull requests, or change the page cap in tools/harness/src/cockpit/mandate-github-open.ts after a rate-limit check, then run the command again.`,
+    );
+  }
+  const open = typeof read === "string" ? null : read;
+  const labelsReady = await learn([...(open ?? []), first]);
   return {
-    open,
+    open: open === null ? null : open.flatMap((page) => page.pulls),
     merged: first === null ? null : mergedReadOf(first, qualifiers),
     labelsReady,
   };

@@ -59,6 +59,12 @@ The owner then decided on 2026-12-22: "Yes, we should adopt agent substrate".
 
 - Adopt Agent Substrate in place of the Kata setup that Kore builds. Substrate
   gives the agent sandbox, its workers, its warm state, and suspend and resume.
+- Suspend is off, because it writes the memory of an agent sandbox to a
+  snapshot. agent-runtime refuses each suspend while the setting
+  `agent-runtime.suspend-enabled` is false. No environment sets it. A second
+  record keeps suspend off for a marked agent sandbox:
+
+  - [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 - agent-runtime stays the one API. It keeps the callers, the shape, the quota,
   the expiry, the archive and the links to telemetry and transcript. One adapter
   behind the cluster port calls Substrate.
@@ -120,7 +126,9 @@ commands and for the terminal.
   close to root on the node.
 - The router has one list of allowed SPIFFE IDs for all actors. It holds only the
   ID of agent-runtime. So agent-runtime checks the caller: only the holder of an
-  agent sandbox runs a command in it or opens its terminal.
+  agent sandbox without the mark runs a command in it or opens its terminal. For
+  the terminal of a marked agent sandbox, see
+  [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md).
 
 A trial of 2026-12-22 showed this route. The router admitted the ID of
 agent-runtime and refused another ServiceAccount and `kubectl ate proxy actor`.
@@ -137,8 +145,8 @@ The limits of this route:
 - A cluster administrator still reaches each agent sandbox.
 - No test showed the reach between actors with an egress policy.
 - The trial had one fixed local caller. The route for commands has a test that
-  refuses a caller who is not the holder. The route for the terminal is not in
-  agent-runtime yet. It must have such a test before a person uses it.
+  refuses a caller who is not the holder. The route for the terminal is in
+  agent-runtime, and a test refuses a caller who is not the holder.
 
 ## The flag for the adapter
 
@@ -151,6 +159,13 @@ A switch at a start of the service does the same. The new adapter does not list,
 stop or expire the agent sandboxes of the other one. So switch the flag only when
 no agent sandbox runs in the adapter that the switch leaves.
 
+The service starts agent sandboxes only on Substrate. With the flag off, the
+service starts no agent sandbox for a caller or for the warm pool, and the expiry
+sweep does not run. The service does not start when the flag
+`agent-runtime.sandbox-api` reads on at start for the subject `cluster`. The
+reason is that the pod adapter is not the isolation that this record selects, and
+no environment has run it.
+
 ## The store of the records
 
 Substrate keeps no data of Kore with an actor. So agent-runtime keeps one JSON
@@ -158,6 +173,140 @@ file for each agent sandbox in the directory `agent-runtime.substrate.records`,
 on a volume that stays when the service stops. A record holds no token. A
 database or a Kubernetes object needs one more thing to run or one more right.
 The limit: only one instance of the service can use the directory.
+
+A record file that the service cannot read stops no end of another agent
+sandbox. The service tells the owner of that file.
+
+## The mark for sign-in
+
+A suspend writes the memory of an agent sandbox to a snapshot. A snapshot of a
+signed-in agent sandbox holds the sign-in of the owner. So a start can set a mark
+for sign-in, before the sign-in. No call removes the mark. The service refuses to
+suspend a marked agent sandbox. The adapter makes no golden snapshot from it.
+
+A repeat of a start cannot change the mark: the service refuses it. A start that
+waits has no record, so the service keeps its mark in memory. A restart loses
+that memory.
+
+A start with `signIn` true asks for no worker identity, so that agent sandbox
+gets no outbound credential. The sandbox holds the sign-in of the owner, so it
+gets no other credential.
+
+No agent client runs a command in a marked agent sandbox or opens its terminal.
+The sessions on one host share one agent client. So without this rule, each
+session can read the sign-in. The rule refines
+[The route for commands and the terminal](#the-route-for-commands-and-the-terminal):
+the holder of a marked agent sandbox gets a refusal too. The record
+[One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md)
+gives the one right to that terminal.
+
+A marked agent sandbox needs the adapter for Substrate, because only that
+adapter keeps records through a restart. So without it the service refuses the
+start of a marked agent sandbox.
+
+The sweep deletes a marked agent sandbox that Substrate suspends or has
+suspended. It does this at its next sweep, at most 60 seconds later, with no
+archive, because the copy of its memory must go. This is an exception to the rule
+Archive first, and the sweep logs an alarm.
+
+The sweep also deletes a marked agent sandbox that crashed. Its files are
+already gone, so there is nothing to archive. A marked agent sandbox that has no
+actor also ends with no new archive.
+
+No sign-out can run in an agent sandbox that Substrate suspended or that crashed.
+So the owner must end the session.
+
+These ends refine
+[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
+That record names the same ends.
+
+In both cases the owner gets a notice. It says that the service deletes the
+agent sandbox with no archive, and that the owner must end the session. The work
+that the agent sandbox did not send is lost. The service starts no new one by
+itself, and a person decides. An agent sandbox with no mark keeps the rule
+Archive first with no exception.
+
+A start that did not finish gets no notice from these ends only when the service
+knows that nobody signed in there. If the service saw a sign-in there, or
+cannot tell, the owner gets the notice. The service runs no
+command in such an agent sandbox, so nobody can sign in to it. The sweep removes
+it if the actor does not exist, or if Substrate reports the actor as suspended or
+crashed. It deletes the actor, the record and the worker identity.
+
+No check for a sign-in can run there, so the service counts it as a sign-in. It
+refuses a repeat of the start, and the owner starts a new agent sandbox with a
+new `Idempotency-Key`.
+
+The alarm and the delete are in the service, and no monitoring tool is in their
+path. The sweep reads the state one time for each run, so it does not see a
+suspend and a resume between two runs. Until the sweep deletes such a sandbox,
+the service refuses a command or a resume of it.
+
+## The end of a marked agent sandbox
+
+The 2 hour idle end ends the sign-in of the owner in one night with no work. So a
+marked agent sandbox has its own end rules. This refines the end of an agent
+sandbox in
+[Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
+All other agent sandboxes keep 2 hours idle and 24 hours alive.
+The rules are in
+[`The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox`](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#when-a-marked-agent-sandbox-ends).
+
+- A marked agent sandbox ends after 24 hours with no work.
+- It ends 7 days after its start.
+- With no sign-in, it ends 24 hours after its start.
+
+The service does not see a model call yet. So it counts a command and an opening of
+a terminal as work. An opening counts from its start, also when the terminal then
+does not open. Typing in a terminal does not count. No agent client runs a command
+in a marked agent sandbox, so there only an opening of its terminal is work.
+This refines the first end rule of that record, which also counts a model call.
+
+A worker identity ends at most 24 hours after the service asks for it. The record
+[A worker identity is a grants record that ends with its sandbox](../../identity/decisions/0333-a-worker-identity-is-a-grants-record-that-ends-with-its-sandbox.md)
+describes that identity.
+A marked agent sandbox can live longer.
+[A live agent sandbox gets a new worker identity before the old one ends](https://github.com/corekraft/kore/issues/8593)
+closes that gap. A shape with `timeLimitHours` 24 does not shorten these rules.
+On Substrate, the service refuses a start with a shape.
+
+Each end of an agent sandbox that can still run signs out before the delete. A
+sign-out that fails does not stop the delete, because the delete removes the disk
+that holds the sign-in. The service tells the owner to end the session in the
+account settings.
+
+Each end of a marked agent sandbox tells the owner that the service deletes or
+deleted it, why, and to end the session. The one exception is the start above
+with no sign-in.
+
+A restart must lose no notice. So the service keeps each notice and each ended
+marked agent sandbox in the file `history/history.json` of the directory for the
+records. The record file of an agent sandbox keeps the archive of its warning.
+
+The service writes each end there before the delete. So a stop between the
+delete and the notice loses nothing, and the next sweep finishes that end. The
+file also keeps the key of each ended marked start, so a late repeat of it makes
+no new sandbox. An ended start with no mark leaves no key.
+
+A save that fails stops no end, because the end removes the sign-in. The log then
+says how to repair the directory. A history file that does not parse moves aside.
+Then no marked sandbox starts until a person repairs or deletes that file.
+
+With no confirmed archive, a marked agent sandbox takes no work. The service
+tries the archive again, and also a sign-out that failed. The archive also starts
+2 hours before the end at 7 days.
+
+The rule Archive first has three exceptions. At 7 days the service deletes a marked
+agent sandbox also with no confirmed archive, and tells the owner. The reason is
+that a sign-in must not live longer than 7 days.
+
+The other exception is a
+marked agent sandbox that Substrate suspends or has suspended, as the section on
+the mark for sign-in says. The third applies while the service has no archive adapter.
+[While the service has no archive adapter, a marked agent sandbox ends with no archive and no unmarked one starts](0375-while-the-service-has-no-archive-adapter-a-marked-agent-sandbox-ends-with-no-archive-and-no-unmarked-one-starts.md)
+gives it. In that state, no agent sandbox with no mark starts.
+
+The notices go out through the port `OwnerNotice`, and the list shows them.
 
 ## Consequences
 

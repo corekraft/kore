@@ -84,12 +84,18 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
       id: "Deployment/podcertificate-controller/controller",
       memory: "128Mi",
     },
+    { id: "DaemonSet/atelet/objectstore-plugin", memory: "512Mi" },
+    { id: "DaemonSet/atelet/atelet", memory: "512Mi" },
+    { id: "Deployment/atenet-router/atenet-router", memory: "256Mi" },
+    { id: "Deployment/atenet-router/envoy", memory: "512Mi" },
     {
       id: "Deployment/ate-api-server/objectstore-plugin",
       memory: "256Mi",
     },
     { id: "Deployment/ate-api-server/ate-api-server", memory: "512Mi" },
     { id: "Deployment/ate-controller/ate-controller", memory: "256Mi" },
+    { id: "StatefulSet/postgres/tls-reloader", memory: "32Mi" },
+    { id: "StatefulSet/postgres/postgres", memory: "512Mi" },
     { id: "StatefulSet/ate-golden-store/ate-golden-store", memory: "512Mi" },
     {
       id: "StatefulSet/ate-golden-store/ate-golden-store-forwarder",
@@ -98,7 +104,7 @@ test("each part of Agent Substrate has the memory limit that this list gives", a
   ]);
 });
 
-test("each image of Agent Substrate is an approved image pinned by digest: release v1.1.0, the object store, and the Node runtime of the pool Job", async () => {
+test("each image of Agent Substrate is an approved image pinned by digest: release v1.1.0, the object store, the database, and the Node runtime of the pool Job", async () => {
   const approved = approvedImageList(await loadRepository("local")).map(
     (entry) => entry.image,
   );
@@ -106,7 +112,7 @@ test("each image of Agent Substrate is an approved image pinned by digest: relea
   expect(images.length).toBeGreaterThan(0);
   for (const image of images) {
     expect(image).toMatch(
-      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|chrislusf\/seaweedfs:4\.58|gcr\.io\/distroless\/nodejs26-debian13:nonroot)@sha256:[0-9a-f]{64}$/,
+      /^(ghcr\.io\/agent-substrate\/substrate\/[a-z-]+:v1\.1\.0|chrislusf\/seaweedfs:4\.58|postgres:18-alpine|gcr\.io\/distroless\/nodejs26-debian13:nonroot)@sha256:[0-9a-f]{64}$/,
     );
     expect(approved).toContain(image);
   }
@@ -118,8 +124,12 @@ test("an environment can point each image at its mirror with no chart change", a
       "image",
       "images.ateapi",
       "images.atecontroller",
+      "images.atelet",
+      "images.atenet",
+      "images.envoy-dataplane",
       "images.objectstore-plugin",
       "images.seaweedfs",
+      "images.postgres",
     ].flatMap((key) => ["--set", `${key}.repository=mirror.test/a`]),
   );
   expect(mirrored.map(({ image }) => image)).toEqual(
@@ -185,7 +195,7 @@ test.each(["local", "managed-example", "nonprod", "prod", "vps"])(
       },
     };
     await expect(validateRepository(on)).rejects.toThrow(
-      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the record that permits their signing keys as a secrets-store exception, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542), covers only kore-nonprod and one local proof cluster); keep it off there`,
+      `flag ${flag} is on in the ${name} overlay but infra/catalog/flags.yaml marks it not applicable to ${name} (this mark stays until a k3s run proves the parts of Agent Substrate and shows that the certificate signer cannot delete a trust bundle of another name; the two records that permit their keys as secrets-store exceptions, The Agent Substrate signing keys that a Job makes in kore-nonprod (https://github.com/corekraft/kore/pull/8542) and The object store keys that a Job makes for Agent Substrate in kore-nonprod (https://github.com/corekraft/kore/pull/8591) cover only kore-nonprod and one local proof cluster); keep it off there`,
     );
   },
 );
