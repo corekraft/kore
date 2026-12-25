@@ -5,6 +5,7 @@ import { test } from "vitest";
 import {
   applyArguments,
   failingGit,
+  failingGrep,
   git,
   type Refusal,
   runApply,
@@ -66,6 +67,20 @@ const cleanRefusals: Refusal[] = [
   {
     name: "refuses when git ls-files -v cannot run, and says the check could not run",
     env: (stack) => failingGit(stack, "ls-files -v"),
+    args: (openBao) => applyArguments(openBao, "kore-nonprod.tfvars"),
+    message: /could not run/,
+    code: 2,
+  },
+  {
+    name: "refuses when grep cannot run on the unexpected-paths check, and says the check could not run",
+    env: (stack) => failingGrep(stack, "!!"),
+    args: (openBao) => applyArguments(openBao, "kore-nonprod.tfvars"),
+    message: /could not run/,
+    code: 2,
+  },
+  {
+    name: "refuses when grep cannot run on the hidden-bits check, and says the check could not run",
+    env: (stack) => failingGrep(stack, "[a-zS]"),
     args: (openBao) => applyArguments(openBao, "kore-nonprod.tfvars"),
     message: /could not run/,
     code: 2,

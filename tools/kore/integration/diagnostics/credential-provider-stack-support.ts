@@ -196,6 +196,14 @@ export async function failingGit(stack: string, failOn: string): Promise<Record<
   return { PATH: `${bin}:${realPath}`, REAL_PATH: realPath, FAIL_ON: failOn };
 }
 
+export async function failingGrep(stack: string, failOn: string): Promise<Record<string, string>> {
+  const bin = join(stack, "../../../../../bin");
+  const realPath = process.env.PATH ?? "";
+  await mkdir(bin);
+  await writeFile(join(bin, "grep"), `#!/bin/sh\ncase "$*" in *"$FAIL_ON"*) exit 2 ;; esac\nexport PATH="$REAL_PATH"\nexec grep "$@"\n`, { mode: 0o755 });
+  return { PATH: `${bin}:${realPath}`, REAL_PATH: realPath, FAIL_ON: failOn };
+}
+
 export type Refusal = {
   name: string;
   arrange?: (stack: string) => Promise<void>;
