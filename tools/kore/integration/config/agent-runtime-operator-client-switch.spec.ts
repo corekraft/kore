@@ -18,7 +18,7 @@ import {
 const disabled = { disabled: true, clientId: nonprodId };
 const enabledNonprod = { flagOn: true };
 
-test("with the flag off and disabled true, the five objects still render and the Client is disabled", async () => {
+test("with the flag on in nonprod by default and disabled true, the five objects still render and the Client is disabled", async () => {
   const owned = await resources("nonprod", disabled);
   assert.deepEqual(owned.map((resource) => resource.kind).sort(), ownedKinds);
   const client = owned.find((resource) => resource.kind === "Client");
