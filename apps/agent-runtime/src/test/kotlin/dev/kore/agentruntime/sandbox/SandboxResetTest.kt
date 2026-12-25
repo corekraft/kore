@@ -6,6 +6,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.Executor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -39,7 +40,8 @@ class SandboxResetTest {
 
     private val cluster = FakeSandboxCluster()
     private val archive = FakeArchivePort()
-    private val service = SandboxService(cluster, settings, clock, CountingIds(), archive)
+    private val service =
+        SandboxService(cluster, settings, clock, CountingIds(), archive, refills = Executor(Runnable::run))
     private val sweeper = ExpirySweeper(service, settings, clock)
 
     private fun held(id: String = "sbx-1", age: Duration = Duration.ZERO) {

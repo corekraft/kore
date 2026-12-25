@@ -11,7 +11,15 @@ afterEach(removeStepRoots);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const READ = "Read the agent-runtime-images flag from the nonprod overlay";
 const OVERLAY = "infra/environments/nonprod/environment.yaml";
-const SIGNERS_THAT_SCAN_THE_IMAGE: string[] = [];
+const NEW_COMMIT = "47edb19a16c1ffd4be0596585c826df5bdc8f787";
+const SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM = [
+  "f74adba696a53b244ebcb99276517051710a8299",
+  NEW_COMMIT,
+];
+const SIGNERS_THAT_SCAN_THE_IMAGE = [
+  "7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5",
+  ...SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM,
+];
 
 const read = (path: string): Promise<string> =>
   nodeFileSystem.readFile(join(REPO, path));
@@ -109,6 +117,14 @@ describe("a change to one application starts only its own image build", () => {
 });
 
 describe("the images of agent-runtime are signed as each other app image", () => {
+  it("calls the signer that loads Java from the release file checked by sha256", async () => {
+    const images = callerJobText(await callerText(), "images");
+
+    expect(images).toContain(
+      `    uses: corekraft/kore/.github/workflows/app-images.yml@${NEW_COMMIT}\n`,
+    );
+  });
+
   it("calls the images workflow at a commit that the policy of the cluster trusts", async () => {
     const images = callerJobText(await callerText(), "images");
     const called =
@@ -131,6 +147,20 @@ describe("the images of agent-runtime are signed as each other app image", () =>
     );
   });
 
+  it("calls a signer that is known to scan the image, so the flag publishes no image unscanned", async () => {
+    const images = callerJobText(await callerText(), "images");
+    const pinned = /app-images\.yml@([0-9a-f]{40})\n/.exec(images)?.[1];
+
+    expect(SIGNERS_THAT_SCAN_THE_IMAGE).toContain(pinned);
+  });
+
+  it("calls a signer that also signs in the form that Policy Controller reads", async () => {
+    const images = callerJobText(await callerText(), "images");
+    const pinned = /app-images\.yml@([0-9a-f]{40})\n/.exec(images)?.[1];
+
+    expect(SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM).toContain(pinned);
+  });
+
   it("keeps the publish off until the call pins a signer that is known to scan the image", async () => {
     const images = callerJobText(await callerText(), "images");
     const pinned = /app-images\.yml@([0-9a-f]{40})\n/.exec(images)?.[1];
@@ -144,11 +174,21 @@ describe("the images of agent-runtime are signed as each other app image", () =>
     expect(!on || SIGNERS_THAT_SCAN_THE_IMAGE.includes(pinned ?? "")).toBe(true);
   });
 
-  it("publishes the service image alone, so the flag makes no sandbox image public", async () => {
+  it("publishes the service image and the sandbox image from the Dockerfile that refuses Claude Code, and no other image", async () => {
     const images = JSON.parse(
       await read("apps/agent-runtime/images.json"),
-    ) as { name: string }[];
+    ) as { name: string; context?: string; dockerfile?: string }[];
 
-    expect(images.map((image) => image.name)).toEqual(["service"]);
+    expect(images.map((image) => image.name)).toEqual([
+      "service",
+      "agent-sandbox",
+    ]);
+    expect(images).toContainEqual({
+      name: "agent-sandbox",
+      context: "image",
+      dockerfile: "image/Dockerfile",
+      carriesPlan: false,
+      visibility: "public",
+    });
   });
 });

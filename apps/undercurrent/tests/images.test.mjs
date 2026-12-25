@@ -90,12 +90,12 @@ test('every path that images.json names exists in the repository', () => {
   }
 });
 
-test('flags.yaml names the undercurrent service and declares the cockpit screen, ingest, availability, heartbeat, records, snapshot, activation source, lanes, factory and lane publish flags in the shape the platform manifest reads', () => {
+test('flags.yaml names the undercurrent service and declares the cockpit screen, ingest, availability, heartbeat, records, snapshot, activation source, lanes, factory, lane publish and BFF health route flags in the shape the platform manifest reads', () => {
   const manifest = JSON.parse(read(flagsPath));
   assert.equal(manifest.service, 'undercurrent');
   assert.deepEqual(
     manifest.flags.map((flag) => flag.name),
-    ['undercurrent.cockpit-screen', 'undercurrent.cockpit-ingest', 'undercurrent.cockpit-availability', 'undercurrent.cockpit-heartbeat', 'undercurrent.cockpit-records', 'undercurrent.cockpit-snapshot', 'undercurrent.cockpit-activation-source', 'undercurrent.cockpit-lanes', 'undercurrent.cockpit-factory', 'undercurrent.cockpit-lane-publish'],
+    ['undercurrent.cockpit-screen', 'undercurrent.cockpit-ingest', 'undercurrent.cockpit-availability', 'undercurrent.cockpit-heartbeat', 'undercurrent.cockpit-records', 'undercurrent.cockpit-snapshot', 'undercurrent.cockpit-activation-source', 'undercurrent.cockpit-lanes', 'undercurrent.cockpit-factory', 'undercurrent.cockpit-lane-publish', 'undercurrent.bff-health-route'],
   );
   for (const flag of manifest.flags) {
     assert.deepEqual(Object.keys(flag).sort(), ['default', 'expiry', 'name', 'owner', 'rollout', 'safetyPattern']);

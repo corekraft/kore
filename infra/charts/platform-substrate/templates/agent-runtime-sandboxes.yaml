@@ -1,0 +1,86 @@
+{{- $atespace := "agent-runtime" }}
+{{- $labels := dict "workload" "agent-runtime" }}
+{{- $readerName := "agent-runtime-template-reader" }}
+{{- $reader := printf "user:system:serviceaccount:%s:%s" .Values.setup.namespace $readerName }}
+{{- $agentRuntime := printf "user:system:serviceaccount:%s:%s" .Values.caller.namespace .Values.caller.name }}
+{{- $egress := printf "user:spiffe://cluster.local/ns/%s/sa/atenet-egress" .Release.Namespace }}
+{{- $worker := index .Values.images "ateworker-gvisor" }}
+{{- $policy := dict "bindings" (list
+  (dict "role" "editor" "members" (list $agentRuntime))
+  (dict "role" "viewer" "members" (list $egress $reader))
+) }}
+{{- $files := dict "access-policy.json" (toPrettyJson $policy) }}
+{{- with .Values.sandbox.image }}
+{{- $repository := "ghcr.io/corekraft/agent-runtime/agent-sandbox" }}
+{{- $allowed := compact (list $repository $.Values.sandbox.mirror) }}
+{{- if not (and (regexMatch "@sha256:[0-9a-f]{64}$" .) (has (first (splitList "@" .)) $allowed)) }}
+{{- fail (printf "sandbox.image is %s. Set sandbox.image to %s@sha256:<digest>, or name the repository of its mirror in sandbox.mirror." . $repository) }}
+{{- end }}
+{{- $template := dict
+  "workerSelector" (dict "matchLabels" $labels)
+  "containers" (list (dict
+    "name" "sandbox"
+    "image" .
+    "securityContext" (dict "runAsUser" 1000 "runAsGroup" 1000 "capabilities" (dict "drop" (list "ALL")))
+  ))
+  "resources" (dict "limits" (dict "cpuMillicores" 2000 "memoryBytes" 2147483648))
+  "snapshotConfig" (dict "preferredFidelity" "SNAPSHOT_FIDELITY_MEMORY")
+}}
+{{- $name := printf "sandbox-%s" (toYaml $template | sha256sum | trunc 12) }}
+{{- $_ := set $template "metadata" (dict "atespace" $atespace "name" $name) }}
+{{- $_ := set $files "actor-template.json" (toPrettyJson $template) }}
+{{- end }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Values.setup.namespace }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $readerName }}
+  namespace: {{ .Values.setup.namespace }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: substrate-setup
+  namespace: {{ .Values.setup.namespace }}
+data:
+  {{- toYaml $files | nindent 2 }}
+{{- if index (.Values.features | default dict) "agent-runtime-service" }}
+{{- $actorTemplate := index $files "actor-template.json" }}
+{{- if not $actorTemplate }}
+{{- fail "The flag agent-runtime-service is on and there is no actor template for the service. Set sandbox.image to the sandbox image with its digest, or turn agent-runtime-service off." }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-runtime-actor-template
+  namespace: {{ .Values.caller.namespace }}
+data:
+  actor-template.json: {{ quote $actorTemplate }}
+{{- end }}
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: agent-runtime
+  namespace: agent-sandbox-workers
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+spec:
+  replicas: 1
+  workerImage: {{ printf "%s:%s@%s" $worker.repository $worker.tag $worker.digest }}
+  sandboxClasses:
+    - name: gvisor
+  template:
+    resources:
+      requests:
+        cpu: 500m
+        memory: 2304Mi
+      limits:
+        cpu: "2"
+        memory: 2304Mi
