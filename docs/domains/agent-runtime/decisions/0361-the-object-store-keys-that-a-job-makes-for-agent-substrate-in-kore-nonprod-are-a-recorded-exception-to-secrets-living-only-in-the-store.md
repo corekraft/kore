@@ -192,6 +192,9 @@ Job. These limits apply also:
 In the run of 2026-12-23, a run script makes the key pairs in three Secrets:
 `ate-system/s3-server`, `ate-system/s3-writer` and `proof-digest/s3-reader`.
 
+Until 2027-01-06, the exception also covers one throwaway local cluster at a time
+for the rehearsal of the rotation steps, with the same limits.
+
 ## Consequences
 
 - The principle and [AGENTS.md](../../../../AGENTS.md) name this record as an
