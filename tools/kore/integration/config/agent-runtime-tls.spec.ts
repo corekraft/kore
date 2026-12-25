@@ -210,3 +210,12 @@ test("the issuer of the service certificate exists before the service starts", a
   expect(order.indexOf("kore-local-tls")).toBeGreaterThan(-1);
   expect(order.indexOf("kore-local-tls")).toBeLessThan(order.indexOf(release));
 });
+
+test("the rollout of the service waits for its certificate before its deployment", async () => {
+  const repository = withService(await loadRepository("nonprod"));
+
+  expect(component(repository, "kore-agent-runtime").readiness).toEqual([
+    "certificate/agent-runtime-tls",
+    "deployment/agent-runtime",
+  ]);
+});
