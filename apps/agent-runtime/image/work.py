@@ -129,10 +129,7 @@ class Work:
                 raise Busy("A later ticket replaced ticket %d in the relay. It takes no ticket twice: drop this request." % number)
             highest = max(self.started | {self.number or 0})
             if number < highest:
-                raise Busy(
-                    "The relay takes ticket %d no more: ticket %d came before it. Give this work to a new agent sandbox, "
-                    "which takes any number. Send the next ticket to this sandbox with a number above %d." % (number, highest, highest)
-                )
+                raise Busy(taken_before(number, highest))
             self.claude.ensure_waiting()
             return self.begin(number, ticket, archive)
 
@@ -174,6 +171,9 @@ class Work:
             if number != self.number:
                 if number in self.started:
                     raise Replaced("A later ticket replaced ticket %d, and the relay holds its result no more. Drop this request." % number)
+                highest = max(self.started | {self.number or 0})
+                if number < highest:
+                    raise Replaced(taken_before(number, highest))
                 return None
             self.see_a_start()
             if self.state == "notStarted":
@@ -292,6 +292,13 @@ def require_a_plain_member(member, name):
         raise tarfile.FilterError("%r is no plain file and no folder" % name)
     if any(part in ("", ".", "..") or part.lower() == ".git" or not all(" " <= letter <= "~" for letter in part) for part in name.split("/")):
         raise tarfile.FilterError("%r is not a plain name: use printable ASCII, and no part that is empty, ., .. or .git" % name)
+
+
+def taken_before(number, highest):
+    return (
+        "The relay takes ticket %d no more: ticket %d came before it. Give this work to a new agent sandbox, "
+        "which takes any number. Send the next ticket to this sandbox with a number above %d." % (number, highest, highest)
+    )
 
 
 def require_within_the_limits(name, sizes):

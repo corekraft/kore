@@ -380,6 +380,13 @@ class ReadWorkTest(WorkCase):
     def test_holds_no_work_of_another_number(self):
         self.assertIsNone(self.work.read(8520))
 
+    def test_refuses_a_read_of_an_older_number_with_the_same_next_step_as_a_start(self):
+        with self.assertRaises(work.Replaced) as refused:
+            self.work.read(8000)
+
+        self.assertIn("a new agent sandbox", str(refused.exception))
+        self.assertIn("above 8519", str(refused.exception))
+
     def test_gives_the_result_after_a_stopped_git_left_its_lock(self):
         self.write("README.md", b"new\n")
         open(self.path("changes.index.lock"), "w").close()
