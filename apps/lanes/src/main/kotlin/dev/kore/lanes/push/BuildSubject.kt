@@ -14,6 +14,7 @@ import kotlin.math.abs
 const val MAX_SUBJECT_REQUESTS = 50
 const val MAX_SUBJECT_BYTES = 16 * 1024
 const val MAX_TITLE_CHARACTERS = 120
+const val MAX_ITEM_TITLE_CHARACTERS = 80
 const val MAX_LINK_CHARACTERS = 80
 
 const val MAX_CURRENT_WORK = 10
@@ -166,7 +167,7 @@ private fun fieldsRefusalOf(fields: SourceFields): SubjectBuild.Refused? {
 private fun itemRefusalOf(item: SourceItem, kind: String): SubjectBuild.Refused? {
     val named = itemNameOf(kind, item.link)
     if (item.title.isEmpty()) {
-        return refused("The title of $named is empty. Give it a title of 1 to $MAX_TITLE_CHARACTERS characters, then push again.")
+        return refused("The title of $named is empty. Give it a title of 1 to $MAX_ITEM_TITLE_CHARACTERS characters, then push again.")
     }
     problemIn(item.title)?.let { problem ->
         return refused("The title of $named holds text that Lanes refuses ($problem). Remove it from the title, then push again.")
@@ -228,11 +229,11 @@ private fun listsOf(fields: SourceFields): SubjectLists =
 private fun <S, T> capped(source: List<S>?, limit: Int, make: (S) -> T): LaneList<T>? =
     source?.let { LaneList(total = it.size, items = it.take(limit).map(make)) }
 
-private fun itemOf(source: SourceItem): LaneItem = LaneItem(source.title.take(MAX_TITLE_CHARACTERS), source.link)
+private fun itemOf(source: SourceItem): LaneItem = LaneItem(source.title.take(MAX_ITEM_TITLE_CHARACTERS), source.link)
 
 private fun blockerOf(source: SourceBlocker): LaneBlocker =
     LaneBlocker(
-        title = source.title.take(MAX_TITLE_CHARACTERS),
+        title = source.title.take(MAX_ITEM_TITLE_CHARACTERS),
         link = source.link,
         blockerLink = source.blockerLink,
         blockerProduct = source.blockerProduct,

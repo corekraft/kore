@@ -296,10 +296,10 @@ class BuildSubjectTest {
     }
 
     @Test
-    fun `cuts a list item title to 120 characters`() {
+    fun `cuts a list item title to 80 characters`() {
         val subject = builtWith(SourceFields(asks = listOf(item("Ask. ".repeat(50))), fieldsReadAt = readAt))
 
-        assertThat(subject.asks?.items?.single()?.title).hasSize(120)
+        assertThat(subject.asks?.items?.single()?.title).hasSize(80)
     }
 
     @Test
