@@ -3,6 +3,20 @@ const dataKey = "digests.json";
 export function openLedger({ api, token, namespace, name, fetch }) {
   const url = `${api}/api/v1/namespaces/${namespace}/configmaps/${name}`;
   const where = `the ConfigMap ${namespace}/${name}`;
+  async function nextStep(response) {
+    if (response.status === 403 || response.status === 404) {
+      return "Check that the chart made the ConfigMap, the Role and the RoleBinding, then run the Job again.";
+    }
+    const said = await response.json().then(
+      (body) => body?.message,
+      () => undefined,
+    );
+    const next =
+      response.status === 429 || response.status >= 500
+        ? "The API failed for a short time. Run the Job again. If it repeats, ask agent-runtime."
+        : "Ask agent-runtime.";
+    return said ? `It said: ${said.replace(/\.?$/, ".")} ${next}` : next;
+  }
   async function call(verb, init) {
     const response = await fetch(url, {
       ...init,
@@ -19,7 +33,7 @@ export function openLedger({ api, token, namespace, name, fetch }) {
     }
     if (!response.ok) {
       throw new Error(
-        `The Kubernetes API answered ${response.status} to the ${verb} of ${where}. Check that the chart made the ConfigMap, the Role and the RoleBinding.`,
+        `The Kubernetes API answered ${response.status} to the ${verb} of ${where}. ${await nextStep(response)}`,
       );
     }
     return response.json();
