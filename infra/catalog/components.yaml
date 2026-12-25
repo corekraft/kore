@@ -1463,7 +1463,7 @@
         ],
         "timeout": "5m",
         "values": ["infra/environments/common/values/agent-runtime.yaml"],
-        "readiness": ["deployment/agent-runtime"]
+        "readiness": ["certificate/agent-runtime-tls", "deployment/agent-runtime"]
       },
       {
         "name": "kore-platform-config",
