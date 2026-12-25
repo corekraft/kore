@@ -146,7 +146,9 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
 
    Do these steps in this order: open the writes of the store, build the golden snapshot, run
    record, close the writes, run verify. The record Job does not wait for the golden build. So go on
-   only when its output names a snapshot that the record did not hold before the build.
+   only when its output names a snapshot that the record did not hold before the build. The record
+   "Kore installs Agent Substrate from unchanged copies of its upstream files" gives each command
+   in its image change steps.
    store.substrateWrites opens and closes the writes. When
    verify does not end with result equal, start no sandbox. The Job reads the store with the reader keys.
    Its own ServiceAccount can only get and update that ConfigMap. Its network policy lets it reach
@@ -241,9 +243,9 @@ docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unc
 If a command fails or a check is not true, stop at that step. The deletion of the pools does not go
 back.
 
-After the uninstall, install again only on new volumes: the last steps of this section delete the
-old ones. If the removal stopped before the uninstall, delete no volume: the release still runs on
-them. To install again, turn the flag agent-substrate on and run
+After the uninstall, install again only on new volumes, with the way back at the end of this
+section. If the removal stopped before the uninstall, delete no volume: the release still runs on
+them. To install again after such a stop, turn the flag agent-substrate on and run
 `kore platform up --environment <environment>`. The sandboxes do not come back.
 
 A second run can follow a run that stopped. Each command below can run again. First run this
@@ -303,7 +305,21 @@ needs its own approval of owner-main.
 
     kubectl --context <context> --namespace ate-system delete persistentvolumeclaim --all
 
-Delete all the volumes or none, because the database names snapshots that are in the store. Then
-install as for a first install, with apiServer.bootstrapOwners set to the setup Job for its first
-run. The setup Job makes the atespace, the access policy and the actor template again, and a golden
-build makes the snapshot again. Then record its digests. No run proved this way back yet.
+Delete all the volumes or none, because the database names snapshots that are in the store.
+
+Then install again with the rebuild steps of the record "Kore installs Agent Substrate from
+unchanged copies of its upstream files". Turn the flag agent-substrate on, and keep
+agent-runtime.sandbox-api off. Do these rebuild steps, in this order:
+
+- Step 2, the values change. It sets setup.image, apiServer.bootstrapOwners and
+  store.substrateWrites to true.
+- Step 4, the platform up.
+- Steps 5 and 6, the setup account and the check of its Job. The Job makes the atespace, the access
+  policy and the actor template again, and a golden build makes the snapshot again.
+- Step 8, the golden record and the test sandbox.
+- Step 9, the close. It takes the values out, runs the platform up and verifies the digests.
+
+Leave out steps 1 and 3. The removal leaves no actor state, and the command above deletes the
+volumes. The uninstall removes the golden record. Leave out step 7, because the removal saves no
+file of the worker pools. The platform up makes the pool agent-runtime from git. No run proved this
+way back yet.
