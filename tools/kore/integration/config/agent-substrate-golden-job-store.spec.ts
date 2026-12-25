@@ -62,3 +62,20 @@ test("does not try the store again after another error", async () => {
   );
   expect(waits).toEqual([]);
 });
+
+test("prints one line for each try after a refused connection, with its number and the store", async () => {
+  let refusals = 2;
+  const { printed } = await run(
+    "record",
+    (url) => atStore(url) && refusals-- > 0,
+    "ECONNREFUSED",
+  );
+  expect(printed).toEqual([
+    "Try 1 of 5: the store at 10.43.7.7:8333 refused the connection (ECONNREFUSED). The Job tries again.",
+    "Try 2 of 5: the store at 10.43.7.7:8333 refused the connection (ECONNREFUSED). The Job tries again.",
+  ]);
+});
+
+test("prints nothing when the store answers at the first try", async () => {
+  expect((await run("record")).printed).toEqual([]);
+});

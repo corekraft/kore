@@ -21,7 +21,7 @@ const noApi = (error) =>
     : error;
 
 const reach =
-  (fetch, failed, now, tries = 1, wait) =>
+  (fetch, failed, now, tries = 1, wait, log) =>
   async (url, init) => {
     const started = now().getTime();
     for (let tried = 1; ; tried += 1) {
@@ -36,6 +36,9 @@ const reach =
         ) {
           throw failed(error, url, tried);
         }
+        log(
+          `Try ${tried} of ${tries}: the store at ${new URL(url).host} refused the connection (ECONNREFUSED). The Job tries again.`,
+        );
         await wait(storeWaitMilliseconds);
       }
     }
@@ -44,7 +47,15 @@ const reach =
 const address = (host, port) =>
   `${host.includes(":") ? `[${host}]` : host}:${port}`;
 
-export function digestJob({ mode, env, token, fetch, now, wait = sleep }) {
+export function digestJob({
+  mode,
+  env,
+  token,
+  fetch,
+  now,
+  wait = sleep,
+  log = console.log,
+}) {
   function setting(name) {
     if (!env[name]) {
       throw new Error(
@@ -62,7 +73,7 @@ export function digestJob({ mode, env, token, fetch, now, wait = sleep }) {
       bucket: setting("STORE_BUCKET"),
       key: setting("AWS_ACCESS_KEY_ID"),
       secret: setting("AWS_SECRET_ACCESS_KEY"),
-      fetch: reach(fetch, noStore, now, storeTries, wait),
+      fetch: reach(fetch, noStore, now, storeTries, wait, log),
       now,
     }),
     ledger: openLedger({

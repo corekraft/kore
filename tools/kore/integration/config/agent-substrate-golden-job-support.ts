@@ -95,6 +95,7 @@ export async function run(
 ) {
   let clock = Date.parse("2026-12-30T10:00:00Z");
   const asked: string[] = [];
+  const printed: string[] = [];
   const { env } = await given(mode);
   const file = join(await findRoot(), scripts, "job.mjs");
   const { digestJob } = await import(pathToFileURL(file).href);
@@ -108,6 +109,7 @@ export async function run(
       clock += milliseconds;
     },
     now: () => new Date(clock),
+    log: (line: string) => printed.push(line),
     fetch: async (target: string | URL, init: RequestInit = {}) => {
       const url = new URL(target);
       asked.push(url.href);
@@ -140,7 +142,7 @@ export async function run(
       );
     },
   });
-  return { outcome, written, asked };
+  return { outcome, written, asked, printed };
 }
 
 export const atStore = (url: URL) => url.host === "10.43.7.7:8333";
