@@ -9,16 +9,29 @@ const definition = readFileSync(
 );
 
 describe("the product lead's flag rule (the owner keeps only money)", () => {
-  it("makes a production activation a decision of the factory, with a recorded outcome and owner-main's written yes", () => {
+  it("makes a production activation a decision of the factory, with a recorded outcome and owner-main's yes recorded on the flag's ticket", () => {
     expect(definition).toContain(
-      "A production activation is a decision of the factory. It needs a recorded outcome and a written yes of owner-main.",
+      "A production activation is a decision of the factory.",
+    );
+    expect(definition).toContain(
+      "The activation needs a recorded outcome and a yes of owner-main recorded on the ticket of the flag.",
     );
   });
 
-  it("sends only a change that costs money to the owner", () => {
+  it("has the advisor or a challenged brief decide a production activation first", () => {
     expect(definition).toContain(
-      "Only a change that costs money goes to the owner",
+      "In a production environment, the advisor or a challenged brief must decide it first.",
     );
+  });
+
+  it("sends to the owner only what rule 5 sends and a change that costs money", () => {
+    expect(definition).toContain(
+      "Apart from what rule 5 sends to the owner, only a change that costs money goes to the owner",
+    );
+  });
+
+  it("does not let the owner alone turn a flag on", () => {
+    expect(definition).not.toContain("Only the owner turns a flag on");
   });
 
   it("never lets a merge, an approval or an easy rollback turn a flag on, local included", () => {
