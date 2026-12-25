@@ -31,3 +31,20 @@ test("lets a failed Syft or Grype install stop no release", () => {
   expect(install).toBeDefined();
   expect(install?.["continue-on-error"]).toBe(true);
 });
+
+test("lets a failed image scan build stop no release", () => {
+  const build = releaseSteps.find(
+    (step) => step.name === "Build the image scan",
+  );
+  expect(build?.["continue-on-error"]).toBe(true);
+});
+
+test("makes each image scan warn instead of stopping the release", () => {
+  const scanCalls = releaseSteps
+    .flatMap((step) => (step.run ?? "").split("\n"))
+    .filter((line) => line.includes("image-scan-run.js"));
+  expect(scanCalls).toHaveLength(8);
+  for (const call of scanCalls) {
+    expect(call).toContain("|| echo '::warning::");
+  }
+});

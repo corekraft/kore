@@ -30,9 +30,7 @@ const collect = releaseSteps.find(
   (step) => step.name === "Collect the image scan database records",
 );
 const upload = releaseSteps.find(
-  (step) =>
-    step.uses?.startsWith("actions/upload-artifact") &&
-    step.with?.name?.startsWith("image-scan-database"),
+  (step) => step.name === "Upload the image scan database records",
 );
 const attach = jobs["attach-scan-database"];
 const download = attach?.steps?.find((step) =>
@@ -47,8 +45,9 @@ test("uploads the records as an artifact, even when the release stops", () => {
   expect(upload?.if).toBe("always()");
 });
 
-test("passes the records to the attach job as an artifact, not as a job output", () => {
-  expect(jobs.release?.outputs).toBeUndefined();
+test("passes the records to the attach job as an artifact, and only the artifact name as a job output", () => {
+  expect(Object.keys(jobs.release?.outputs ?? {})).toEqual(["scan_record"]);
+  expect(upload?.with?.name).toBe("${{ steps.record.outputs.name }}");
 });
 
 test("attaches the records in a job of its own that runs after a stopped release", () => {
@@ -56,10 +55,9 @@ test("attaches the records in a job of its own that runs after a stopped release
   expect(attach?.if).toBe("always() && github.ref_type == 'tag'");
 });
 
-test("downloads the same artifact that the release job uploads", () => {
-  expect(upload).toBeDefined();
+test("downloads the artifact that the release job names in its output, so a re-run of this job finds it", () => {
   expect(download).toBeDefined();
-  expect(download?.with?.name).toBe(upload?.with?.name);
+  expect(download?.with?.name).toBe("${{ needs.release.outputs.scan_record }}");
 });
 
 test("leaves the record out of the template lock attach job", () => {
