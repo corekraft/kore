@@ -141,7 +141,7 @@ test("says that the address of the Kubernetes API can have changed, and prints n
     (error: unknown) => inspect(error),
   );
   expect(failure).toContain(
-    "Cannot reach the Kubernetes API (ETIMEDOUT). The address of the API server can have changed since the install. Run `kore platform up --environment <environment>` again.",
+    "Cannot reach the Kubernetes API (ETIMEDOUT). The address of the API server can have changed since the install. Run `kore platform up --environment <environment>` again, then run the Job again.",
   );
   expect(failure).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
 });

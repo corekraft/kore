@@ -98,7 +98,8 @@ test("names the answer of the store and no key when it refuses", async () => {
   expect(refusal).not.toContain(example.secret);
 });
 
-const rights = "Check that the Secret holds the reader keys";
+const rights =
+  "Check that the Secret holds the reader keys and that the reader identity has Read and List on the golden snapshots. Then run the Job again.";
 const ready =
   "Check that the pod of ate-golden-store is ready and that its bucket exists. Then run the Job again.";
 

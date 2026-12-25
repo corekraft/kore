@@ -9,14 +9,14 @@ const storeLimitMilliseconds = 10000;
 
 const noStore = (error, url, tried) =>
   new Error(
-    `Cannot reach the store at ${new URL(url).host} (${error.cause?.code ?? error.message}${tried > 1 ? `, ${tried} tries` : ""}). Check that the pod of ate-golden-store is ready.`,
+    `Cannot reach the store at ${new URL(url).host} (${error.cause?.code ?? error.message}${tried > 1 ? `, ${tried} tries` : ""}). Check that the pod of ate-golden-store is ready. Then run the Job again.`,
     { cause: error },
   );
 
 const noApi = (error) =>
   error.cause?.code
     ? new Error(
-        `Cannot reach the Kubernetes API (${error.cause.code}). The address of the API server can have changed since the install. Run \`kore platform up --environment <environment>\` again.`,
+        `Cannot reach the Kubernetes API (${error.cause.code}). The address of the API server can have changed since the install. Run \`kore platform up --environment <environment>\` again, then run the Job again.`,
       )
     : error;
 

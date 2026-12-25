@@ -76,7 +76,7 @@ export function openStore({
     if (!response.ok) {
       const [code] = values(await response.text(), "Code");
       const advice = [401, 403].includes(response.status)
-        ? "Check that the Secret holds the reader keys and that the reader identity has Read and List on the golden snapshots."
+        ? "Check that the Secret holds the reader keys and that the reader identity has Read and List on the golden snapshots. Then run the Job again."
         : "Check that the pod of ate-golden-store is ready and that its bucket exists. Then run the Job again.";
       throw new Error(
         `The store answered ${response.status}${code ? ` ${code}` : ""} to ${what}. ${advice}`,

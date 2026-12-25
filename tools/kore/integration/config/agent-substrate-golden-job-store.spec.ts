@@ -5,7 +5,7 @@ test("says to check the store pod when it cannot reach the store", async () => {
   await expect(
     run("record", (url) => url.host === "10.43.7.7:8333"),
   ).rejects.toThrow(
-    /at 10\.43\.7\.7:8333 \(ETIMEDOUT\)\. Check that the pod of ate-golden-store is ready/,
+    /at 10\.43\.7\.7:8333 \(ETIMEDOUT\)\. Check that the pod of ate-golden-store is ready\. Then run the Job again\./,
   );
 });
 
@@ -25,7 +25,7 @@ test("records the digest when the store refuses the first connection and then an
 test("stops after five tries at a store that refuses each connection, and names them", async () => {
   const waits: number[] = [];
   await expect(run("verify", atStore, "ECONNREFUSED", waits)).rejects.toThrow(
-    /at 10\.43\.7\.7:8333 \(ECONNREFUSED, 5 tries\)\. Check that the pod of ate-golden-store is ready/,
+    /at 10\.43\.7\.7:8333 \(ECONNREFUSED, 5 tries\)\. Check that the pod of ate-golden-store is ready\. Then run the Job again\./,
   );
   expect(waits).toEqual([2000, 2000, 2000, 2000]);
 });
