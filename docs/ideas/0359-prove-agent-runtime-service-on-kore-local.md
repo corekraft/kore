@@ -5,7 +5,7 @@ expected-outcome: The service becomes ready on a local test cluster. This proves
 measurement: Read the ready state of the service in a run on a local test cluster
 safety-pattern: feature-flagged
 date: 2026-12-25
-parent: https://github.com/corekraft/kore/issues/8474
+parent: #8474
 issue: https://github.com/corekraft/kore/issues/9208
 outcome: confirmed
 ---
