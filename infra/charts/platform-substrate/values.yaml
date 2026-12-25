@@ -98,8 +98,6 @@ apiServer:
   bootstrapOwners:
     - kore-no-bootstrap-owner
 clusterIssuer: https://kubernetes.default.svc.cluster.local
-goldenDigest:
-  apiServerCidrs: []
 store:
   secretName: ate-golden-store
   maxConnections: 64

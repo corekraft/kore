@@ -2,19 +2,22 @@ import { openLedger } from "./cluster.mjs";
 import { digestRun } from "./record.mjs";
 import { openStore } from "./store.mjs";
 
-const api =
-  "Set goldenDigest.apiServerCidrs in the values of kore-agent-substrate to the addresses that `kubectl get service kubernetes -n default` and `kubectl get endpointslices -n default` show, each with /32.";
-const storePod = "Check that the pod of ate-golden-store is ready.";
+const noStore = (error, url) =>
+  new Error(
+    `Cannot reach the store at ${new URL(url).host} (${error.cause?.code ?? error.message}). Check that the pod of ate-golden-store is ready.`,
+    { cause: error },
+  );
 
-const reach = (fetch, what, action) => async (url, init) => {
+const noApi = (error) =>
+  new Error(
+    `Cannot reach the Kubernetes API (${error.cause?.code ?? "no error code"}). The address of the API server can have changed since the install. Run \`kore platform up --environment <environment>\` again.`,
+  );
+
+const reach = (fetch, failed) => async (url, init) => {
   try {
     return await fetch(url, init);
   } catch (error) {
-    const cause = error.cause?.code ?? error.message;
-    throw new Error(
-      `Cannot reach ${what} at ${new URL(url).host} (${cause}). ${action}`,
-      { cause: error },
-    );
+    throw failed(error, url);
   }
 };
 
@@ -39,7 +42,7 @@ export function digestJob({ mode, env, token, fetch, now }) {
       bucket: setting("STORE_BUCKET"),
       key: setting("AWS_ACCESS_KEY_ID"),
       secret: setting("AWS_SECRET_ACCESS_KEY"),
-      fetch: reach(fetch, "the store", storePod),
+      fetch: reach(fetch, noStore),
       now,
     }),
     ledger: openLedger({
@@ -47,7 +50,7 @@ export function digestJob({ mode, env, token, fetch, now }) {
       token,
       namespace: setting("LEDGER_NAMESPACE"),
       name: setting("LEDGER_NAME"),
-      fetch: reach(fetch, "the Kubernetes API", api),
+      fetch: reach(fetch, noApi),
     }),
     now: () => now().toISOString(),
   });

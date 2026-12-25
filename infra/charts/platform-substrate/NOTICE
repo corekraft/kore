@@ -149,10 +149,12 @@ The flag `agent-substrate` in infra/catalog/flags.yaml keeps this component off.
    record, close the writes, run verify. store.substrateWrites opens and closes the writes. When
    verify does not end with result equal, start no sandbox. The Job reads the store with the reader keys.
    Its own ServiceAccount can only get and update that ConfigMap. Its network policy lets it reach
-   the store and, at the addresses of goldenDigest.apiServerCidrs, the Kubernetes API. With no
-   address it cannot reach the API, and it says so. goldenDigest.apiServerCidrs takes only
-   private IPv4 addresses with /32. The removal of the release removes the record, so a later
-   install does these steps again.
+   the store on port 8333 and the Kubernetes API of its cluster, and nothing else. At the install,
+   the chart reads the addresses and the ports of the API from the EndpointSlice kubernetes in the
+   namespace default. When the slice gives no address or no port, the install fails. A render with
+   no cluster names a placeholder that no cluster accepts. When the Job cannot reach the API, run
+   `kore platform up --environment <environment>` again. The removal of the release removes the
+   record, so a later install does these steps again.
 
 While an agent sandbox with a sign-in or work runs, change no worker pool, worker image or actor
 template. A change ends the sandbox. Its holder must sign in again, and the work can be lost. The

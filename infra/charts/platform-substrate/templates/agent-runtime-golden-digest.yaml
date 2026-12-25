@@ -11,17 +11,6 @@
   "LEDGER_NAME" $ledger
   "NODE_EXTRA_CA_CERTS" "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
 }}
-{{- $octet := "(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])" }}
-{{- $private := printf "^(10\\.%s|172\\.(1[6-9]|2[0-9]|3[01])|192\\.168)\\.%s\\.%s/32$" $octet $octet $octet }}
-{{- $api := .Values.goldenDigest.apiServerCidrs }}
-{{- if not (kindIs "slice" $api) }}
-{{- fail "goldenDigest.apiServerCidrs is not a list. Set it to a list of private IPv4 addresses of the API server, each with /32." }}
-{{- end }}
-{{- range $api }}
-{{- if not (regexMatch $private (toString .)) }}
-{{- fail (printf "goldenDigest.apiServerCidrs holds %v. Set each entry to one private IPv4 address of the API server with /32. `kubectl get endpointslices -n default` shows the node address." .) }}
-{{- end }}
-{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -91,15 +80,29 @@ spec:
         - podSelector: {matchLabels: {app: ate-golden-store}}
       ports:
         - {protocol: TCP, port: 8333}
-    {{- with $api }}
+  {{- $slice := lookup "discovery.k8s.io/v1" "EndpointSlice" "default" "kubernetes" }}
+  {{- if not $slice }}
     - to:
-        {{- range . }}
-        - ipBlock: {cidr: {{ . }}}
-        {{- end }}
+        - ipBlock: {cidr: the-kubernetes-api-address-was-not-read-install-with-kore-platform-up}
       ports:
         - {protocol: TCP, port: 443}
-        - {protocol: TCP, port: 6443}
-    {{- end }}
+  {{- else }}
+  {{- $addresses := list }}
+  {{- range $slice.endpoints }}
+  {{- $addresses = concat $addresses .addresses }}
+  {{- end }}
+  {{- if or (not $addresses) (not $slice.ports) }}
+  {{- fail "The EndpointSlice kubernetes in the namespace default gives no address or no port of the Kubernetes API, and the golden digest Job needs both. Check the cluster, then run kore platform up again." }}
+  {{- end }}
+    - to:
+      {{- range $addresses }}
+        - ipBlock: {cidr: {{ printf "%s/%s" . (ternary "128" "32" (contains ":" .)) | quote }}}
+      {{- end }}
+      ports:
+      {{- range $slice.ports }}
+        - {protocol: {{ .protocol }}, port: {{ .port }}}
+      {{- end }}
+  {{- end }}
 {{- range $mode := list "record" "verify" }}
 ---
 apiVersion: batch/v1

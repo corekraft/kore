@@ -1,8 +1,10 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { inspect } from "node:util";
 import { zstdCompressSync } from "node:zlib";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import { renderedOnCluster } from "./agent-substrate-api-slice-support.js";
 import { rendered } from "./agent-substrate-store-render-support.js";
 
 const scripts = "infra/charts/platform-substrate/files/golden-digest";
@@ -86,71 +88,71 @@ test("lets its ServiceAccount get and update only the one ConfigMap", async () =
   expect((await object("ConfigMap", ledger)).data).toBeUndefined();
 });
 
-test("lets the pod reach only the store while no address of the API server is set", async () => {
-  const policy = await object("NetworkPolicy", name);
-  expect(policy.spec.podSelector).toEqual({ matchLabels: { app: name } });
-  expect(policy.spec.policyTypes).toEqual(["Ingress", "Egress"]);
-  expect(policy.spec.ingress).toEqual([]);
-  expect(policy.spec.egress).toEqual([
-    {
-      to: [{ podSelector: { matchLabels: { app: "ate-golden-store" } } }],
-      ports: [{ protocol: "TCP", port: 8333 }],
-    },
-  ]);
-});
+const toStore = {
+  to: [{ podSelector: { matchLabels: { app: "ate-golden-store" } } }],
+  ports: [{ protocol: "TCP", port: 8333 }],
+};
 
-test("adds the API server at the addresses that the environment sets, and nothing else", async () => {
-  const policy = await object("NetworkPolicy", name, [
-    "--set",
-    "goldenDigest.apiServerCidrs={10.43.0.1/32,192.168.0.10/32}",
-  ]);
-  expect(policy.spec.egress[1]).toEqual({
-    to: [
-      { ipBlock: { cidr: "10.43.0.1/32" } },
-      { ipBlock: { cidr: "192.168.0.10/32" } },
-    ],
-    ports: [
-      { protocol: "TCP", port: 443 },
-      { protocol: "TCP", port: 6443 },
-    ],
-  });
-  expect(policy.spec.egress).toHaveLength(2);
-});
+async function policyOnCluster(addresses: string[], ports: number[]) {
+  const found = (await renderedOnCluster({
+    addresses,
+    ports,
+  })) as unknown as Manifest[];
+  return found.find(
+    (m) => m.kind === "NetworkPolicy" && m.metadata.name === name,
+  )!;
+}
 
 test.each([
-  "0.0.0.0/0",
-  "8.8.8.8/32",
-  "192.0.2.10/32",
-  "172.32.0.1/32",
-  "192.169.0.1/32",
-  "10.0.0.0/8",
-  "10.43.0.1/24",
-  "10.0.0.256/32",
-  "10.43.0.1",
-  "fd00::1/128",
-])("refuses %s as an address of the API server", async (cidr) => {
-  await expect(
-    manifests(["--set", `goldenDigest.apiServerCidrs={${cidr}}`]),
-  ).rejects.toThrow(
-    `goldenDigest.apiServerCidrs holds ${cidr}. Set each entry to one private IPv4 address of the API server with /32.`,
-  );
-});
-
-test.each(["172.16.0.1/32", "172.31.255.254/32", "10.255.255.255/32"])(
-  "takes %s as an address of the API server",
-  async (cidr) => {
-    const policy = await object("NetworkPolicy", name, [
-      "--set",
-      `goldenDigest.apiServerCidrs={${cidr}}`,
+  [["192.0.2.10"], ["192.0.2.10/32"]],
+  [
+    ["192.0.2.10", "198.51.100.7"],
+    ["192.0.2.10/32", "198.51.100.7/32"],
+  ],
+])(
+  "lets the pod reach only the store and the Kubernetes API at %j, on the port of the cluster",
+  async (addresses, cidrs) => {
+    const policy = await policyOnCluster(addresses, [6443]);
+    expect(policy.spec.podSelector).toEqual({ matchLabels: { app: name } });
+    expect(policy.spec.policyTypes).toEqual(["Ingress", "Egress"]);
+    expect(policy.spec.ingress).toEqual([]);
+    expect(policy.spec.egress).toEqual([
+      toStore,
+      {
+        to: cidrs.map((cidr) => ({ ipBlock: { cidr } })),
+        ports: [{ protocol: "TCP", port: 6443 }],
+      },
     ]);
-    expect(policy.spec.egress).toHaveLength(2);
   },
 );
 
-test("says to give a list when the addresses are one string", async () => {
-  await expect(
-    manifests(["--set-string", "goldenDigest.apiServerCidrs=10.43.0.1/32"]),
-  ).rejects.toThrow("goldenDigest.apiServerCidrs is not a list.");
+test.each<[string, string[], number[]]>([
+  ["no address", [], [6443]],
+  ["no port", ["192.0.2.10"], []],
+])(
+  "stops the install when the cluster gives %s of its Kubernetes API",
+  async (_what, addresses, ports) => {
+    await expect(policyOnCluster(addresses, ports)).rejects.toThrow(
+      /gives no address or no port of the Kubernetes API.*run kore platform up again/,
+    );
+  },
+);
+
+test("names a placeholder that is no address when no cluster is read, so no cluster accepts it", async () => {
+  const policy = await object("NetworkPolicy", name);
+  expect(policy.spec.egress).toEqual([
+    toStore,
+    {
+      to: [
+        {
+          ipBlock: {
+            cidr: "the-kubernetes-api-address-was-not-read-install-with-kore-platform-up",
+          },
+        },
+      ],
+      ports: [{ protocol: "TCP", port: 443 }],
+    },
+  ]);
 });
 
 test("lets the store admit the Job by the label of its pod", async () => {
@@ -200,7 +202,9 @@ async function run(mode: string, fail?: (url: URL) => boolean) {
     fetch: async (asked: string | URL, init: RequestInit = {}) => {
       const url = new URL(asked);
       if (fail?.(url)) {
-        throw new TypeError("fetch failed", { cause: { code: "ETIMEDOUT" } });
+        throw new TypeError("fetch failed", {
+          cause: { code: "ETIMEDOUT", address: url.hostname },
+        });
       }
       if (url.host === "10.43.7.7:8333") {
         if (url.searchParams.has("list-type")) {
@@ -243,11 +247,20 @@ test("reads the store with the reader keys of the Secret", async () => {
   ]);
 });
 
-test.each([
-  ["10.43.0.1", "Set goldenDigest.apiServerCidrs"],
-  ["10.43.7.7:8333", "Check that the pod of ate-golden-store is ready"],
-])("says what to do when it cannot reach %s", async (host, action) => {
-  await expect(run("record", (url) => url.host === host)).rejects.toThrow(
-    new RegExp(`at ${host} \\(ETIMEDOUT\\)\\. .*${action}`),
+test("says to check the store pod when it cannot reach the store", async () => {
+  await expect(
+    run("record", (url) => url.host === "10.43.7.7:8333"),
+  ).rejects.toThrow(
+    /at 10\.43\.7\.7:8333 \(ETIMEDOUT\)\. Check that the pod of ate-golden-store is ready/,
   );
+});
+
+test("says that the address of the Kubernetes API can have changed, and prints no address", async () => {
+  const failure = await run("record", (url) => url.host === "10.43.0.1").catch(
+    (error: unknown) => inspect(error),
+  );
+  expect(failure).toContain(
+    "Cannot reach the Kubernetes API (ETIMEDOUT). The address of the API server can have changed since the install. Run `kore platform up --environment <environment>` again.",
+  );
+  expect(failure).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
 });
