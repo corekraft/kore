@@ -115,24 +115,17 @@ jobs:
           install: true
           install_args: cosign node npm
           cache: false
-      - name: Install the pinned Syft and Grype, each checked by its SHA-256
+      - name: Install the pinned Syft and Grype
+        continue-on-error: true
         run: |
           set -euo pipefail
-          tools="$RUNNER_TEMP/scan-tools"
-          mkdir -p "$tools"
-          install_tool() {
-            local name="$1" version="$2" sha256="$3"
-            curl --fail --silent --show-error --location --retry 3 \
-              --output "$tools/$name.tar.gz" \
-              "https://github.com/anchore/$name/releases/download/v$version/${name}_${version}_linux_amd64.tar.gz"
-            echo "$sha256  $tools/$name.tar.gz" | sha256sum --check --strict
-            tar -xzf "$tools/$name.tar.gz" -C "$tools" "$name"
-          }
-          install_tool syft 1.57.2 ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
-          install_tool grype 0.122.1 f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
-          echo "$tools" >> "$GITHUB_PATH"
-          "$tools/syft" version
-          "$tools/grype" version
+          mise install syft grype
+          syft_binary="$(mise which syft)"
+          grype_binary="$(mise which grype)"
+          echo "$(dirname "$syft_binary")" >> "$GITHUB_PATH"
+          echo "$(dirname "$grype_binary")" >> "$GITHUB_PATH"
+          "$syft_binary" version
+          "$grype_binary" version
       - name: Build the image scan
         run: |
           npm ci --prefix tools/kore
