@@ -14,7 +14,8 @@ private const val RUN_CALL_BODY = "The body is not a run call. Send a JSON objec
 private const val REQUEST_ID_LIMIT = "The field requestId must be 1 to 128 characters with no control character. " +
     "Send a new requestId for each call, such as a UUID."
 
-private fun runCallBody(requestId: String, runVersion: Int) = """{"requestId": "$requestId", "runVersion": $runVersion}"""
+private fun runCallBody(requestId: String, runVersion: Int) =
+    """{"requestId": "$requestId", "runVersion": $runVersion}"""
 
 private fun Api.heldSandbox(): String =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id

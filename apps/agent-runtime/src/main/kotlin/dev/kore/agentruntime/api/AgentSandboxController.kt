@@ -85,7 +85,11 @@ class NotTheHolder(id: String) :
     )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
-private const val MISSING_REQUEST_ID = "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID."
+private const val MAX_REQUEST_ID = 128
+private const val BAD_REQUEST_ID = "The field requestId must be 1 to 128 characters with no control character. " +
+    "Send a new requestId for each call, such as a UUID."
+private const val MISSING_RUN_VERSION = "The field runVersion is missing. Send the runVersion that get gives."
+private const val MISSING_REQUEST_ID ="The field requestId is missing or empty. Send a new requestId for each call, such as a UUID."
 private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
@@ -161,10 +165,7 @@ class AgentSandboxController(
         request: HttpServletRequest,
     ): SandboxRunState {
         seen(id, request)
-        val call = body?.toRunCall() ?: run {
-            service.checkSuspend(id)
-            throw FieldInvalid("body", NOT_A_RUN_CALL)
-        }
+        val call = body.toRunCall { service.checkSuspend(id) }
         return runStateOf(service.suspend(id, call))
     }
 
@@ -175,19 +176,27 @@ class AgentSandboxController(
         request: HttpServletRequest,
     ): SandboxRunState {
         seen(id, request)
-        val call = body?.toRunCall() ?: run {
-            service.checkResume(id)
-            throw FieldInvalid("body", NOT_A_RUN_CALL)
-        }
+        val call = body.toRunCall { service.checkResume(id) }
         return runStateOf(service.resume(id, call))
     }
 
     private fun runStateOf(status: RunStatus) = SandboxRunState(status.id, status.runState, status.runVersion)
 
-    private fun RunCallRequest.toRunCall(): RunCall = RunCall(
-        requestId?.takeIf { it.isNotBlank() } ?: throw FieldInvalid("requestId", MISSING_REQUEST_ID),
-        runVersion ?: throw FieldInvalid("runVersion", "The field runVersion is missing. Send the runVersion that get gives."),
-    )
+    private fun RunCallRequest?.toRunCall(checkFirst: () -> Unit): RunCall {
+        if (this == null) refuseAfter(checkFirst, "body", NOT_A_RUN_CALL)
+        val id = requestId?.takeIf { it.isNotBlank() } ?: refuseAfter(checkFirst, "requestId", MISSING_REQUEST_ID)
+        if (!legalRequestId(id)) refuseAfter(checkFirst, "requestId", BAD_REQUEST_ID)
+        val version = runVersion ?: refuseAfter(checkFirst, "runVersion", MISSING_RUN_VERSION)
+        return RunCall(id, version)
+    }
+
+    private fun refuseAfter(checkFirst: () -> Unit, field: String, message: String): Nothing {
+        checkFirst()
+        throw FieldInvalid(field, message)
+    }
+
+    private fun legalRequestId(id: String): Boolean =
+        id.codePointCount(0, id.length) <= MAX_REQUEST_ID && id.none { it.isISOControl() }
 
     @PostMapping("/{id}/commands")
     fun run(

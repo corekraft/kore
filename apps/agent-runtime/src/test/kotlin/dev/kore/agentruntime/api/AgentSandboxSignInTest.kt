@@ -63,7 +63,7 @@ class AgentSandboxSignInTest {
     }
 
     @Test
-    fun `a marked agent sandbox answers 422 before a requestId that is too long is refused as a field`() = withSuspendOn {
+    fun `a marked agent sandbox answers 422 before a long requestId is refused as a field`() = withSuspendOn {
         start(startBody().dropLast(1) + ""","signIn":true}""").andExpect(status().isCreated)
 
         mvc.perform(

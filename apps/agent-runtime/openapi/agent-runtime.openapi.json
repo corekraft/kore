@@ -393,7 +393,7 @@
         "type": "object",
         "required": ["requestId", "runVersion"],
         "properties": {
-          "requestId": { "type": "string", "description": "A new id for each call, such as a UUID. A repeat of the most recent call with the same id answers the same and changes nothing." },
+          "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "description": "A new id of 1 to 128 characters with no control character for each call, such as a UUID. A repeat of the most recent call with the same id answers the same and changes nothing. Any other value answers 400 FIELD_INVALID." },
           "runVersion": { "type": "integer", "description": "The runVersion that get gives, or that the last suspend or resume gave." }
         }
       },
