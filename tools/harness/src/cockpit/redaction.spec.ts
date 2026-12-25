@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { findSecrets } from "./redaction.js";
+import { findSecrets, isOtherOwnerLink } from "./redaction.js";
+
+const RESOLVES_OUTSIDE_CORE = [
+  "https://github.com/corekraft/../other/invented",
+  "https://github.com/corekraft/%2e%2e/other/invented",
+  "https://github.com/corekraft/%2E%2E/other/invented",
+  "https://github.com/corekraft/%2E./other/invented",
+  "https://github.com/corekraft/..\\other\\invented",
+  "https://github.com/corekraft/é/%2e%2e/%2e%2e/other/invented",
+];
+
+const PLAIN_CORE = [
+  "https://github.com/corekraft/kore/pull/11",
+  "https://github.com/corekraft/kore/pull/11.",
+  "https://github.com/corekraft/kore/pull/11,",
+];
 
 function scan(text: string): string[] {
   return findSecrets(JSON.parse(text));
@@ -140,4 +155,40 @@ describe("findSecrets passes what holds no secret", () => {
       scan('{"name":"github-sync","note":"the link start/homepage"}'),
     ).toEqual([]);
   });
+});
+
+describe("findSecrets judges a web address by where it resolves", () => {
+  it.each(RESOLVES_OUTSIDE_CORE)("refuses a web address, case %#", (title) => {
+    expect(findSecrets({ title })).toEqual(["$.title"]);
+  });
+
+  it.each(PLAIN_CORE)(
+    "passes a plain corekraft web address, case %#",
+    (title) => {
+      expect(findSecrets({ title })).toEqual([]);
+    },
+  );
+});
+
+describe("isOtherOwnerLink judges a web address by where it resolves", () => {
+  it.each(RESOLVES_OUTSIDE_CORE)(
+    "reports a web address that resolves outside corekraft, case %#",
+    (url) => {
+      expect(isOtherOwnerLink(url)).toBe(true);
+    },
+  );
+
+  it.each(PLAIN_CORE)(
+    "passes a plain corekraft web address, case %#",
+    (url) => {
+      expect(isOtherOwnerLink(url)).toBe(false);
+    },
+  );
+
+  it.each(["github.com/corekraft/kore", "https://"])(
+    "reports a value that is not a readable web address, case %#",
+    (url) => {
+      expect(isOtherOwnerLink(url)).toBe(true);
+    },
+  );
 });
