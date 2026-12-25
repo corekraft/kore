@@ -17,6 +17,19 @@ export type ScanCause =
   | "database out of date"
   | "scan incomplete";
 
+export const fixByCause: Record<ScanCause, string> = {
+  "tool missing": "Install Syft and Grype, then scan again.",
+  "image not readable": "Build the image locally, then scan again.",
+  "database missing": "Run grype db update, then scan again.",
+  "database out of date": "Run grype db update, then scan again.",
+  "scan incomplete":
+    "Read the scan step log, fix the image or the scanner, then scan again.",
+};
+
+export function fixFor(cause: ScanCause | undefined): string {
+  return cause ? fixByCause[cause] : "Read the scan step log, then scan again.";
+}
+
 export interface TargetScan {
   target: string;
   status: "scanned" | "failed" | "incomplete";
@@ -134,7 +147,7 @@ export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
   for (const scan of input.scans) {
     if (scan.status !== "scanned") {
       blocking.push(
-        `${scan.target}: scan ${scan.status}: ${scan.problem ?? "no cause was recorded"}`,
+        `${scan.target}: scan ${scan.status}: ${scan.problem ?? "no cause was recorded"} ${fixFor(scan.cause)}`,
       );
     }
   }
