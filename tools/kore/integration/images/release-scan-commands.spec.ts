@@ -13,6 +13,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 import { parse } from "yaml";
+import { cleanGitEnv } from "../delivery/app-images-proof-support.js";
 
 interface Step {
   name?: string;
@@ -76,14 +77,14 @@ function argumentsPassedToNode(
   spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", line], {
     cwd: repository,
     encoding: "utf8",
-    env: {
+    env: cleanGitEnv({
       ...placeholders,
       ...literal,
       PATH: `${bin}:/usr/bin:/bin`,
       ARGS_FILE: argsFile,
       GITHUB_WORKSPACE: repository,
       RUNNER_TEMP: directory,
-    },
+    }),
   });
   if (!existsSync(argsFile)) {
     return [];
