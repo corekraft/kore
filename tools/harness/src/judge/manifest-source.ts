@@ -86,7 +86,7 @@ export async function mergeBaseOf(
   ).trim();
 }
 
-const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
+export const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
 
 const lines = (text: string): string[] =>
   text.split("\n").filter((line) => line.length > 0);
