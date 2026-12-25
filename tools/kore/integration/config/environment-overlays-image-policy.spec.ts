@@ -16,6 +16,12 @@ const penultimateAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@17c325a7249ac73e60e6964dd2a2e4fd2eef0147";
 const newestAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@b0cf702dce033b19dff40c4dfa73359fc1606c2c";
+const scanningAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5";
+const legacyFormAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@f74adba696a53b244ebcb99276517051710a8299";
+const newPinAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787";
 
 const appSubjectsByEnvironment = {
   nonprod: [
@@ -26,6 +32,9 @@ const appSubjectsByEnvironment = {
     antepenultimateAppSubject,
     penultimateAppSubject,
     newestAppSubject,
+    scanningAppSubject,
+    legacyFormAppSubject,
+    newPinAppSubject,
   ],
   prod: [
     previousAppSubject,
@@ -34,6 +43,7 @@ const appSubjectsByEnvironment = {
     antepenultimateAppSubject,
     penultimateAppSubject,
     newestAppSubject,
+    scanningAppSubject,
   ],
 };
 

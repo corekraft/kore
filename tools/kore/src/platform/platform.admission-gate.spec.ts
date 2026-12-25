@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 vi.mock("./enrollment.js", () => ({
   enrollPlatformNamespaces: async () => undefined,
   enrollSharedGatewayRoute: async () => undefined,
+  enrollBeforeRelease: async () => undefined,
 }));
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -17,8 +18,12 @@ const control = vi.hoisted(() => ({
 }));
 
 vi.mock("../cluster/index.js", () => ({
+  backupJobNamespace: "kore-backup",
+  databaseBackupsFlag: "database-backups",
+  freshnessNamespace: "kore-backup-freshness",
 
-  assertManagedCluster: async () => undefined,  assertExpectedCluster: async () => undefined,
+  assertManagedCluster: async () => undefined,
+  assertExpectedCluster: async () => undefined,
   assertRunningK3dMatchesOverlay: async () => undefined,
   ClusterUnavailableError: class extends Error {},
   clusterUp: async () => undefined,

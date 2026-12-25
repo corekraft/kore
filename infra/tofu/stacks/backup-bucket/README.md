@@ -9,8 +9,10 @@ The stack holds three buckets:
 - `kore-backups` holds the database backups.
 - `kore-stage-ledger` holds the copy of the stage ledger. Its key scope is this
   bucket only.
-- `kore-flagger-backups` holds the backups of the Flagger database. The path of
-  each object starts with `<org>/<suborg>/svc/<service>/`.
+- `kore-flagger-backups` stays unused. The Flagger database's backups go into
+  `kore-backups` under the shared key form
+  `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`,
+  because no database may have its own backup target, bucket, path or key.
 
 OpenTofu owns each bucket, its lock rule and its lifecycle rule. OpenTofu owns
 no key. A person makes each key by hand, after the bucket exists.
@@ -64,12 +66,12 @@ only** to the one bucket that the key serves, and set a 12-month TTL. The
 dashboard shows the Secret Access Key once. A token scope is per bucket, so each
 bucket needs its own key.
 
-| Key               | Bucket               | Permission          | Where it is kept                                    |
-| ----------------- | -------------------- | ------------------- | --------------------------------------------------- |
-| Box               | kore-backups         | Object Read & Write | sops, applied through stdin                         |
-| Controller read   | kore-backups         | Object Read only    | the controller's keychain, and the recovery kit     |
-| Stage-ledger copy | kore-stage-ledger    | Object Read & Write | the stage-ledger copy's own change sets it          |
-| Flagger backup    | kore-flagger-backups | Object Read & Write | the change that turns on the Flagger backup sets it |
+| Key               | Bucket               | Permission                    | Where it is kept                                                   |
+| ----------------- | -------------------- | ----------------------------- | ------------------------------------------------------------------ |
+| Box               | kore-backups         | Object Read & Write           | sops, applied through stdin                                        |
+| Controller read   | kore-backups         | Object Read only              | the controller's keychain, and the recovery kit                    |
+| Stage-ledger copy | kore-stage-ledger    | Object Read & Write           | the stage-ledger copy's own change sets it                         |
+| Flagger backup    | kore-flagger-backups | none, the bucket stays unused | the Flagger backups go into kore-backups under the shared key form |
 
 R2 has no write-only permission. So the box key can also read and list. The
 objects are age-encrypted to public recipients only. A read gives no plaintext.
