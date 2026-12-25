@@ -173,6 +173,8 @@
     {
       "kore-agent-runtime":
         ["infra/environments/nonprod/values/agent-runtime.yaml"],
+      "kore-agent-runtime-certificate":
+        ["infra/environments/nonprod/values/agent-runtime-certificate.yaml"],
       "kore-agent-substrate":
         [
           "infra/environments/nonprod/values/agent-substrate.yaml",
