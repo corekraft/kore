@@ -41,38 +41,40 @@ test("with agent-runtime-service on, it renders one certificate for the service 
   ]);
 });
 
-test("with agent-runtime-service on and no issuer, it refuses and names the file to set", async () => {
-  const repository = withService(await loadRepository("nonprod"));
-  const withoutIssuer = {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      componentValues: {
-        ...repository.environment.componentValues,
-        [release]: [],
-      },
-    },
-  };
-
-  await expect(rendered(withoutIssuer, release)).rejects.toThrow(
-    "infra/environments/<environment>/values/agent-runtime-certificate.yaml",
+test("with agent-runtime-service on and an empty issuer, it refuses and names the values to set", async () => {
+  await expect(
+    rendered(
+      withService(await loadRepository("nonprod")),
+      release,
+      "--set",
+      "issuer=",
+    ),
+  ).rejects.toThrow(
+    "set issuer in the values of kore-agent-runtime-certificate",
   );
 });
 
-test("with agent-runtime-service off and no issuer, it neither renders nor refuses", async () => {
-  const repository = await loadRepository("nonprod");
-  const withoutIssuer = {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      componentValues: {
-        ...repository.environment.componentValues,
-        [release]: [],
-      },
-    },
-  };
+test("with agent-runtime-service off and an empty issuer, it neither renders nor refuses", async () => {
+  await expect(
+    rendered(await loadRepository("nonprod"), release, "--set", "issuer="),
+  ).resolves.toEqual([]);
+});
 
-  await expect(rendered(withoutIssuer, release)).resolves.toEqual([]);
+test("the default issuer is the ClusterIssuer that the platform certificate chart renders", async () => {
+  const repository = await loadRepository("nonprod");
+  const issuers = (await rendered(repository, "kore-local-tls"))
+    .filter(({ kind }) => kind === "ClusterIssuer")
+    .map(({ metadata }) => metadata?.name);
+  const issued = (await rendered(withService(repository), release)).filter(
+    ({ kind }) => kind === "Certificate",
+  ) as {
+    spec: { issuerRef: { name: string } };
+  }[];
+
+  expect(issued.map(({ spec }) => spec.issuerRef.name)).toEqual([
+    "kore-local-ca",
+  ]);
+  expect(issuers).toContain("kore-local-ca");
 });
 
 test("on an empty cluster the issuer is installed before the certificate", async () => {
