@@ -34,6 +34,6 @@ test("the activation of the cockpit lanes in nonprod states the limit that holds
   )?.limit;
   assert.equal(
     limit,
-    `At most five lane names are posted to nonprod: undercurrent, agent-runtime, lanes, identity and secrets, and no sixth. Each record is at most 6 KiB. The leads check that size before each post with a check that is not in this repository, and the ingest route refuses only above 16 KiB. All posts stop if a post answers anything but 202 or the screen stops reading. No lane posts on a schedule, except the lane undercurrent, by harness cockpit watch, at most once in 4 minutes. owner-main decided this exception on 2026-12-24. These limits hold until ${SIZE_GUARD} lands. owner-relay, acting owner-main, raised the limit from 3 names on 2026-12-22: ${RAISE}`,
+    `At most five lane names are posted to nonprod: undercurrent, agent-runtime, lanes, identity and secrets, and no sixth. Each record is at most 6 KiB. The leads check that size before each post with a check that is not in this repository, and the ingest route refuses only above 16 KiB. All posts stop if a post answers anything but 202 or the screen stops reading. No lane posts on a schedule. These limits hold until ${SIZE_GUARD} lands. owner-relay, acting owner-main, raised the limit from 3 names on 2026-12-22: ${RAISE}`,
   );
 });
