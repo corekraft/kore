@@ -13,7 +13,8 @@ import { graphOf } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
 vi.mock("./queue-gh.js", () => ({ listRows: vi.fn() }));
-vi.mock("./queue-judge-reads.js", () => ({
+vi.mock("./queue-judge-reads.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./queue-judge-reads.js")>()),
   judgeRead: (read: () => Promise<unknown>) => read(),
   evidenceAt: vi.fn(),
 }));

@@ -6,15 +6,11 @@ import {
 } from "../queue/index.js";
 import {
   CI_JOB,
-  gatherAppChecks,
-  gatherChecks,
   approvedHead,
   authoredOf,
   carriedTrailOf,
   INTEGRATION_JOB,
-  isLightPullRequest,
   job,
-  lightHeadsOf,
   localFlagOn,
   sendBackStanding,
   readPr,
@@ -22,11 +18,7 @@ import {
   releaseProofOn,
   SCAN_JOB,
   trailFromRecord,
-  withLightReview,
-  type AppChecks,
   type FullRunRow,
-  type GatherTarget,
-  type PrView,
 } from "../judge/index.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import type { CommandContext } from "../runtime/index.js";
@@ -35,6 +27,7 @@ import { listRows } from "./queue-gh.js";
 import {
   evidenceAt,
   fullRunsOf,
+  checksOf,
   judgeRead,
   type Pull,
 } from "./queue-judge-reads.js";
@@ -104,38 +97,6 @@ const NO_FULL_FACTS: FullFacts = {
   readyExceptCoverage: false,
   fullRunInFlight: false,
 };
-
-type Checks = AppChecks["checks"];
-
-async function checksOf(
-  { context, root, mode }: ReadScope,
-  target: GatherTarget,
-  view: PrView,
-  reviewers: string[],
-): Promise<Checks> {
-  const { runner } = context.deps;
-  if (mode.app) {
-    const app = await gatherAppChecks(runner, root, target, view, reviewers);
-    return app.checks;
-  }
-  const gathered = await gatherChecks(runner, root, target, view, reviewers);
-  const light = await isLightPullRequest(
-    context,
-    root,
-    target.repo,
-    target.pr,
-    view,
-  );
-  const heads = light
-    ? await lightHeadsOf(
-        { runner, root, repo: target.repo },
-        view,
-        reviewers,
-        target.carry,
-      )
-    : [view.headSha];
-  return withLightReview(gathered, view, light, heads);
-}
 
 async function fullFactsOf(
   scope: ReadScope,

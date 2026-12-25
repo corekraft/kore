@@ -1,7 +1,13 @@
 import type { Sender } from "../sender/index.js";
 import type { PrView } from "./checks.js";
 import { JudgeError } from "./errors.js";
-import { earlierReview, type EarlierReview } from "./review-delta.js";
+import {
+  earlierReview,
+  ignoredSendBackOf,
+  ignoredVerdictLine,
+  type DeltaTrust,
+  type EarlierReview,
+} from "./review-delta.js";
 import { postReview } from "./review-post.js";
 import { VERDICT_HEAD_LENGTH } from "./review-verdict.js";
 import { readVerdict } from "./review-verdict-read.js";
@@ -12,6 +18,8 @@ export const MAX_REVIEW_RUNS = 3;
 export interface ReviewPorts {
   view(pr: number): Promise<PrView>;
   deltaOn(): Promise<boolean>;
+  trust(): Promise<DeltaTrust>;
+  notice(line: string): void;
   reviewers(): Promise<readonly string[] | undefined>;
   comment(pr: number, body: string): Promise<string>;
   spawn(name: string, brief: string): Promise<void>;
@@ -96,16 +104,32 @@ export class ReviewRun {
     private readonly app?: string,
   ) {}
 
+  private notice(seen: PrView, pr: number, trust: DeltaTrust): void {
+    const lines = [
+      ignoredSendBackOf(seen, trust, pr),
+      ignoredVerdictLine(seen.comments, trust, pr),
+    ];
+    for (const left of lines) {
+      if (left !== undefined) {
+        this.ports.notice(left);
+      }
+    }
+  }
+
   async run(pr: number, sender: Sender): Promise<ReviewRunResult> {
     const delta = await this.ports.deltaOn();
     const reviewers = await this.ports.reviewers();
+    const trust = delta ? await this.ports.trust() : undefined;
     for (let runs = 1; runs <= this.maxRuns; runs++) {
       const seen = await this.ports.view(pr);
       const reviewed = seen.headSha;
+      if (delta && runs === 1) {
+        this.notice(seen, pr, trust);
+      }
       const findings = await this.review(
         pr,
         reviewed,
-        delta ? earlierReview(seen) : undefined,
+        delta ? earlierReview(seen, trust) : undefined,
       );
       const now = await this.ports.view(pr);
       if (now.headSha !== reviewed) {

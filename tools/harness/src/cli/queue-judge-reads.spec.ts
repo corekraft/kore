@@ -2,13 +2,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fullRunListArgs,
   fullWorkflowPresent,
+  gatherAppChecks,
+  gatherChecks,
+  ignoredVerdictLine,
+  isLightPullRequest,
   JudgeError,
+  lightHeadsOf,
+  trustOf,
   verdictHeads,
+  withLightReview,
+  type PrView,
 } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
 import { QueueError } from "./queue-error.js";
 import { gh } from "./queue-gh.js";
-import { evidenceAt, fullRunsOf, judgeRead } from "./queue-judge-reads.js";
+import {
+  checksOf,
+  evidenceAt,
+  fullRunsOf,
+  judgeRead,
+} from "./queue-judge-reads.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn() }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
@@ -17,6 +30,13 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   verdictHeads: vi.fn(),
   fullRunListArgs: (repo: string) => ["run", "list", "--repo", repo],
   fullWorkflowPresent: vi.fn(),
+  gatherAppChecks: vi.fn(),
+  gatherChecks: vi.fn(),
+  ignoredVerdictLine: vi.fn(),
+  isLightPullRequest: vi.fn(),
+  lightHeadsOf: vi.fn(),
+  trustOf: vi.fn(),
+  withLightReview: vi.fn(),
 }));
 
 const HEAD = "a".repeat(40);
@@ -206,6 +226,78 @@ describe("fullRunsOf lists the full runs with the arguments the coverage check u
     await expect(
       fullRunsOf(repoAt.context, "o/r", "/repo", false),
     ).rejects.toThrow("run `gh run list --repo o/r` by hand");
+  });
+});
+
+describe("checksOf reads the checks of a pull request, and gives a light one the owner trust", () => {
+  const VIEW = { headSha: HEAD, comments: [] } as unknown as PrView;
+  const TARGET = { repo: "o/r", pr: 7 };
+  const CHECKS = { ci: { result: "pass" } } as never;
+  const LEFT =
+    "Left out 1 comment on PR #7 that holds a verdict, because its author is not trusted (marker-known-authors).";
+  const scopeOf = (app: boolean) => {
+    const stderr = vi.fn<(text: string) => void>();
+    const context = contextWith({ runner: { run: vi.fn() }, stderr });
+    return { scope: { context, root: "/repo", mode: { app } }, stderr };
+  };
+
+  it("gives a pull request that is not light no trust and hands its checks to withLightReview as not light", async () => {
+    const { scope } = scopeOf(false);
+    vi.mocked(gatherChecks).mockResolvedValue(CHECKS);
+    vi.mocked(isLightPullRequest).mockResolvedValue(false);
+    vi.mocked(withLightReview).mockImplementation((checks) => checks);
+
+    expect(await checksOf(scope, TARGET, VIEW, ["bot"])).toBe(CHECKS);
+    expect(withLightReview).toHaveBeenCalledWith(
+      CHECKS,
+      VIEW,
+      false,
+      [HEAD],
+      undefined,
+    );
+    expect(trustOf).not.toHaveBeenCalled();
+  });
+
+  it("gives a light pull request the owner trust and prints its left-out verdict notice once", async () => {
+    const { scope, stderr } = scopeOf(false);
+    vi.mocked(gatherChecks).mockResolvedValue(CHECKS);
+    vi.mocked(isLightPullRequest).mockResolvedValue(true);
+    vi.mocked(lightHeadsOf).mockResolvedValue([HEAD]);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+    vi.mocked(ignoredVerdictLine).mockReturnValue(LEFT);
+    vi.mocked(withLightReview).mockImplementation((checks) => checks);
+
+    await checksOf(scope, TARGET, VIEW, ["bot"]);
+
+    expect(withLightReview).toHaveBeenCalledWith(CHECKS, VIEW, true, [HEAD], {
+      owner: "junners",
+    });
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(`${LEFT}\n`);
+  });
+
+  it("prints no notice when the trust leaves no verdict out", async () => {
+    const { scope, stderr } = scopeOf(false);
+    vi.mocked(gatherChecks).mockResolvedValue(CHECKS);
+    vi.mocked(isLightPullRequest).mockResolvedValue(true);
+    vi.mocked(lightHeadsOf).mockResolvedValue([HEAD]);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+    vi.mocked(ignoredVerdictLine).mockReturnValue(undefined);
+    vi.mocked(withLightReview).mockImplementation((checks) => checks);
+
+    await checksOf(scope, TARGET, VIEW, ["bot"]);
+
+    expect(stderr).not.toHaveBeenCalled();
+  });
+
+  it("returns the app checks of an app repository, and reads no light path", async () => {
+    const { scope } = scopeOf(true);
+    vi.mocked(gatherAppChecks).mockResolvedValue({
+      checks: CHECKS,
+      unverified: [],
+    });
+
+    expect(await checksOf(scope, TARGET, VIEW, [])).toBe(CHECKS);
+    expect(isLightPullRequest).not.toHaveBeenCalled();
   });
 });
 

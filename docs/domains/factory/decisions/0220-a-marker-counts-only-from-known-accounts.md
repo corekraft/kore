@@ -113,3 +113,7 @@ No ticket below is filed yet. Harness has no command that files an issue with it
 ## Note, 2026-12-24
 
 Dated note: `decision-default-on-silence` is off in local from the merge of [fix(flags): stop the default on silence in local until marker-known-authors is on](https://github.com/corekraft/kore/pull/8971). Verdict comments of any account count until `marker-known-authors` is on. The flag goes on again after that, by its own request.
+
+## Note, 2026-12-24: the judge readers apply the filter
+
+Dated note: this replaces the 2026-12-06 sentence that pull request comment and review readers are unchanged by the flag, for three readers only: `judge/send-back.ts` (`hasSentBack`, `sentBackAt`), `judge/light-review.ts` (`lightReview`) and `judge/review-delta.ts` (`earlierReview`). While `marker-known-authors` is on, they count a verdict or send-back comment only from a trusted account. Their callers apply the same filter: the judge precheck and `queue merge` for a light pull request, `judge send-back`, `review run` with `review-delta` on, and the conflict refusal of `session spawn`. The other rows of the table of readers that need the filter are still open. While the flag is off, every comment counts, as before.
