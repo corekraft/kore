@@ -1,6 +1,7 @@
 import type { CommandResult } from "./image-scan-runner.js";
 
 export const missingToolCode = 127;
+export const outputLimitBytes = 512 * 1024 * 1024;
 
 export function resultOfSpawn(
   command: string,
@@ -20,6 +21,11 @@ export function resultOfSpawn(
   }
   if (error?.code === "ETIMEDOUT") {
     return { code: 1, stdout, stderr, timedOut: true, durationMs };
+  }
+  if (error?.code === "ENOBUFS") {
+    throw new Error(
+      `${command} wrote more output than the ${outputLimitBytes} byte limit. Raise outputLimitBytes in image-scan-spawn.ts, then scan again.`,
+    );
   }
   if (error) {
     throw new Error(

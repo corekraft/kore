@@ -7,7 +7,11 @@ import {
   type DatabaseStatus,
   type TargetScan,
 } from "./image-scan-judge.js";
-import { missingToolCode, resultOfSpawn } from "./image-scan-spawn.js";
+import {
+  missingToolCode,
+  outputLimitBytes,
+  resultOfSpawn,
+} from "./image-scan-spawn.js";
 
 export interface CommandResult {
   code: number;
@@ -118,7 +122,7 @@ export const realDeps: ScanDeps = {
     const started = Date.now();
     const result = spawnSync(command, args, {
       encoding: "utf8",
-      maxBuffer: 512 * 1024 * 1024,
+      maxBuffer: outputLimitBytes,
       timeout: options.timeoutMs,
       env: options.env,
     });
