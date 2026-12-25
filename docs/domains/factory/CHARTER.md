@@ -21,6 +21,7 @@ owns:
     "tools/harness/src/flow/**",
     "tools/harness/src/goal/**",
     "tools/harness/src/guardrail/**",
+    "tools/harness/src/heavy/**",
     "tools/harness/src/help/**",
     "tools/harness/src/hook/**",
     "tools/harness/src/idea/**",

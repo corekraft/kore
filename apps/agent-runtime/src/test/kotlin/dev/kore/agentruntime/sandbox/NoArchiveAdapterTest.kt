@@ -11,6 +11,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.Executor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -350,7 +351,7 @@ class NoArchiveAdapterTest {
             cluster, settingsWith(warmPool = 1), clock, object : SandboxIds {
                 override fun next(): String = "7"
             },
-            NoArchiveAdapter, signIns = signIns,
+            NoArchiveAdapter, signIns = signIns, refills = Executor(Runnable::run),
         )
 
         service.stop(service.started())

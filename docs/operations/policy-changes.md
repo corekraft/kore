@@ -87,6 +87,8 @@ A policy change that blocks legitimate work is reverted, not bypassed:
    so the release or manifest is reconciled).
 3. `kore platform status --environment local` confirms readiness.
 
+**Nonprod and prod.** Today a rollback reaches kore-nonprod and kore-prod in two hops. The first hop is `kore platform up`, which carries the digest pin on both environments. The second hop is Argo CD, which syncs the Application after it. Prune is false, so an object that Argo CD already created stays after a revert. No git path removes one constraint object today. Track the gap in [A git path removes one constraint object on kore-nonprod and kore-prod while Argo CD prune stays off](https://github.com/corekraft/kore/issues/6746).
+
 The offline suites above must pass on the reverted tree. The OPA authorizer
 fails closed when unavailable, so a broken bundle denies traffic until the
 chart is reverted.
