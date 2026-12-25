@@ -161,7 +161,7 @@ export class KeycloakTestUsers {
     );
     if (reply.status !== 200) {
       throw new Error(
-        `Keycloak refused to look up the test user ${username}: HTTP ${reply.status}. Check that Keycloak runs with kore platform up and that the keycloak-admin Secret matches it, then run the make step again.`,
+        `Keycloak refused to look up the test user ${username}: HTTP ${reply.status}. Check that Keycloak runs with kore platform up and that the keycloak-admin Secret matches it, then run the same command again.`,
       );
     }
     const users = JSON.parse(reply.body) as { id: string; username: string }[];
