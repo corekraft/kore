@@ -55,7 +55,7 @@ function runKubectl(
 async function refuseForeignConfigMap(
   repository: Repository,
   runner: Runner,
-): Promise<void> {
+): Promise<string | undefined> {
   const { stdout } = await runKubectl(repository, runner, [
     "get",
     "configmap",
@@ -64,17 +64,19 @@ async function refuseForeignConfigMap(
     "--output=json",
   ]);
   if (stdout.trim() === "") {
-    return;
+    return undefined;
   }
-  const owner =
-    (JSON.parse(stdout) as { data?: Record<string, string> }).data?.[
-      "owner-login"
-    ] ?? "nobody";
+  const existing = JSON.parse(stdout) as {
+    metadata?: { resourceVersion?: string };
+    data?: Record<string, string>;
+  };
+  const owner = existing.data?.["owner-login"] ?? "nobody";
   if (owner !== login) {
     throw new Error(
       `The ConfigMap ${configMapName} in ${serviceNamespace} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run the make step again on a cluster where no other owner has set it.`,
     );
   }
+  return existing.metadata?.resourceVersion ?? "";
 }
 
 async function earlierPerson(state: string): Promise<SavedPerson | undefined> {
@@ -108,6 +110,7 @@ async function makeProofPerson(
   runner: Runner,
   users: Pick<KeycloakTestUsers, "create">,
   state: string,
+  version: string | undefined,
 ): Promise<string> {
   const username = `${login}-${randomBytes(4).toString("hex")}`;
   const password = randomBytes(24).toString("base64url");
@@ -117,11 +120,15 @@ async function makeProofPerson(
   const kubectl = (args: string[], input?: string) =>
     runKubectl(repository, runner, args, input);
   await kubectl(
-    ["apply", "--filename=-"],
+    [version === undefined ? "create" : "replace", "--filename=-"],
     JSON.stringify({
       apiVersion: "v1",
       kind: "ConfigMap",
-      metadata: { name: "agent-runtime-person", namespace: serviceNamespace },
+      metadata: {
+        name: "agent-runtime-person",
+        namespace: serviceNamespace,
+        ...(version === undefined ? {} : { resourceVersion: version }),
+      },
       data: { "person-subject": subject, "owner-login": login },
     }),
   );
@@ -141,9 +148,15 @@ export async function runProofPerson(
   users: Users,
   state: string,
 ): Promise<void> {
-  await refuseForeignConfigMap(repository, runner);
+  const version = await refuseForeignConfigMap(repository, runner);
   await removeEarlierPerson(users, state);
-  const subject = await makeProofPerson(repository, runner, users, state);
+  const subject = await makeProofPerson(
+    repository,
+    runner,
+    users,
+    state,
+    version,
+  );
   await users.remove(subject);
   await rm(stateFile(state), { force: true });
 }
