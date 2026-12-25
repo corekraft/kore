@@ -65,17 +65,29 @@ test("the default issuer is the ClusterIssuer that the platform certificate char
   const issuers = (await rendered(repository, "kore-local-tls"))
     .filter(({ kind }) => kind === "ClusterIssuer")
     .map(({ metadata }) => metadata?.name);
-  const issued = (await rendered(withService(repository), release)).filter(
-    ({ kind }) => kind === "Certificate",
-  ) as {
-    spec: { issuerRef: { name: string } };
-  }[];
+  const issued = (await rendered(withService(repository), release)).flatMap(
+    ({ spec }) => issuerNames(spec),
+  );
 
-  expect(issued.map(({ spec }) => spec.issuerRef.name)).toEqual([
-    "kore-local-ca",
-  ]);
-  expect(issuers).toContain("kore-local-ca");
+  expect(issued).toEqual(["kore-local-ca"]);
+  expect(issuers).toEqual(expect.arrayContaining(issued));
 });
+
+function issuerNames(spec: unknown): string[] {
+  if (typeof spec !== "object" || spec === null || !("issuerRef" in spec)) {
+    return [];
+  }
+  const { issuerRef } = spec;
+  if (
+    typeof issuerRef !== "object" ||
+    issuerRef === null ||
+    !("name" in issuerRef) ||
+    typeof issuerRef.name !== "string"
+  ) {
+    return [];
+  }
+  return [issuerRef.name];
+}
 
 test("on an empty cluster the issuer is installed before the certificate", async () => {
   const repository = withService(await loadRepository("nonprod"));
