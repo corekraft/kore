@@ -38,6 +38,10 @@ OUTPUT_LIMIT = 512 * 1024
 CONNECTIONS = 16
 
 
+class WorkFolderFailed(Exception):
+    pass
+
+
 class Reader(io.RawIOBase):
     def __init__(self, stream, seconds):
         self.stream = stream
@@ -133,7 +137,10 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(400, "Open a websocket on GET /terminal?name=<terminal>.")
         if not NAME.fullmatch(name):
             return self.refuse(400, "Send a name of 1 to 63 letters, digits, - and _ that starts with no -.")
-        failure = self.ensure(name)
+        try:
+            failure = self.ensure(name)
+        except WorkFolderFailed as failed:
+            return self.refuse(503, str(failed))
         if failure is not None:
             return self.refuse(503, "hc did not start a shell: %s. Run hc server status in the actor." % failure)
         self.send_response(101)
@@ -174,7 +181,12 @@ class Relay(BaseHTTPRequestHandler):
             folder = []
             if name == claude_input.TERMINAL:
                 folder = ["--cwd", claude_input.work_folder()]
-                os.makedirs(folder[1], exist_ok=True)
+                try:
+                    os.makedirs(folder[1], exist_ok=True)
+                except OSError as failed:
+                    raise WorkFolderFailed(
+                        "The relay cannot make the work folder ~/work: %s. Remove or rename what is there, then open terminal main again." % failed.strerror
+                    ) from None
             start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, *folder, "--", "bash"]
             ran = subprocess.run(start, **quiet)
         except subprocess.TimeoutExpired:

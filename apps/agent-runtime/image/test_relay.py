@@ -195,7 +195,9 @@ class RelayTest(unittest.TestCase):
     def test_opens_no_terminal_main_when_it_cannot_make_the_work_folder(self):
         with mock.patch.dict(os.environ, {"HOME": self.hc}), self.assertRaises(ValueError) as refused:
             connect(self.base + "/terminal?name=main")
-        self.assertIn("Not a directory", str(refused.exception))
+        self.assertIn("cannot make the work folder ~/work", str(refused.exception))
+        self.assertIn("Remove or rename what is there, then open terminal main again", str(refused.exception))
+        self.assertNotIn("hc did not start a shell", str(refused.exception))
         self.assertFalse(os.path.exists(os.path.join(self.state.name, "runs")))
 
     def test_refuses_a_terminal_that_it_cannot_open_and_says_why(self):
