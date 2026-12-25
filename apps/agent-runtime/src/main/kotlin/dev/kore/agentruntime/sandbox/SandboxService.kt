@@ -316,6 +316,17 @@ class SandboxService(
 
     fun stop(id: String): SandboxView = view(end(id, null))
 
+    fun checkSuspend(id: String) = locked(sandboxLocks, id) {
+        val actions = held(find(id))
+        if (!settings.suspendEnabled) throw SandboxActionUnavailable(SUSPEND_OFF)
+        actions.refuseSuspendIfMarked(id)
+    }
+
+    fun checkResume(id: String) = locked(sandboxLocks, id) {
+        refuseFaulted(id)
+        held(find(id))
+    }
+
     fun suspend(id: String, call: RunCall): RunStatus = locked(sandboxLocks, id) {
         val record = find(id)
         repeatedAnswer(record, call, RunState.SUSPENDED)?.let { return@locked it }

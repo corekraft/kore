@@ -75,7 +75,7 @@ private const val MAY_HAVE_RUN = "The sandbox cluster did not confirm the comman
     "Look at its effect before you send it again; the service log names the cause."
 private const val NOT_A_COMMAND = "The body is not a command request. Send a JSON object with the string " +
     "command, such as {\"command\": \"uname -a\"}."
-private const val NOT_A_RUN_CALL = "The body is not a run call. Send a JSON object with the string requestId, " +
+internal const val NOT_A_RUN_CALL = "The body is not a run call. Send a JSON object with the string requestId, " +
     "which is a new id for each call, and the integer runVersion that get gives, such as " +
     "{\"requestId\": \"req-1\", \"runVersion\": 0}."
 private const val NOT_A_START =

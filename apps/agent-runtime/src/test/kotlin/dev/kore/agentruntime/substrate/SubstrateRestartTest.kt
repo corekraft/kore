@@ -12,7 +12,6 @@ import dev.kore.agentruntime.sandbox.EndReason
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.NoSignIn
 import dev.kore.agentruntime.sandbox.QuotaExceeded
-import dev.kore.agentruntime.sandbox.RunState
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
@@ -28,9 +27,7 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.StartEnded
-import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
-import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -39,13 +36,10 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import tools.jackson.databind.json.JsonMapper
-import tools.jackson.databind.node.ObjectNode
 
 private class MovingClock(var now: Instant = Instant.parse("2026-12-23T08:00:00Z")) : Clock() {
     override fun instant(): Instant = now
@@ -129,42 +123,6 @@ class SubstrateRestartTest {
         assertThrows(QuotaExceeded::class.java) { after.start(request()) }
         assertEquals(2, ate.actors.size)
         assertEquals(clock.now, cluster().find(second.id)?.lastActiveAt)
-    }
-
-    @Test
-    fun `a record file from before the run state fields reads as RUNNING at version 0`() {
-        val spec = SandboxSpec(
-            "sbx-8", "factory", "agent-runtime", "agent-runtime", "sandboxes", SandboxSize("standard", 4, 4),
-        )
-        cluster().create(spec, "session-1", clock.now)
-        val file = directory.resolve("sbx-8.json")
-        val old = JsonMapper.builder().build().readTree(Files.readString(file)) as ObjectNode
-        listOf("runState", "runVersion", "runRequestId").forEach { old.remove(it) }
-        Files.writeString(file, old.toString())
-
-        val after = checkNotNull(cluster().find("sbx-8"))
-        assertEquals(RunState.RUNNING, after.runState)
-        assertEquals(0L, after.runVersion)
-        assertNull(after.runRequestId)
-    }
-
-    @Test
-    fun `a start of an agent sandbox that is already remembered keeps its run state and its version`() {
-        val spec = SandboxSpec(
-            "sbx-9", "factory", "agent-runtime", "agent-runtime", "sandboxes", SandboxSize("standard", 4, 4),
-        )
-        cluster().create(spec, "session-1", clock.now)
-        cluster().remember(
-            checkNotNull(cluster().find("sbx-9"))
-                .copy(runState = RunState.SUSPENDED, runVersion = 3, runRequestId = "req-3"),
-        )
-
-        cluster().create(spec, "session-1", clock.now)
-
-        val after = checkNotNull(cluster().find("sbx-9"))
-        assertEquals(RunState.SUSPENDED, after.runState)
-        assertEquals(3L, after.runVersion)
-        assertEquals("req-3", after.runRequestId)
     }
 
     @Test

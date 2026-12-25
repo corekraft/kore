@@ -155,15 +155,31 @@ class AgentSandboxController(
     }
 
     @PostMapping("/{id}/suspend")
-    fun suspend(@PathVariable id: String, @RequestBody body: RunCallRequest, request: HttpServletRequest): SandboxRunState {
+    fun suspend(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunCallRequest?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         seen(id, request)
-        return runStateOf(service.suspend(id, body.toRunCall()))
+        val call = body?.toRunCall() ?: run {
+            service.checkSuspend(id)
+            throw FieldInvalid("body", NOT_A_RUN_CALL)
+        }
+        return runStateOf(service.suspend(id, call))
     }
 
     @PostMapping("/{id}/resume")
-    fun resume(@PathVariable id: String, @RequestBody body: RunCallRequest, request: HttpServletRequest): SandboxRunState {
+    fun resume(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunCallRequest?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         seen(id, request)
-        return runStateOf(service.resume(id, body.toRunCall()))
+        val call = body?.toRunCall() ?: run {
+            service.checkResume(id)
+            throw FieldInvalid("body", NOT_A_RUN_CALL)
+        }
+        return runStateOf(service.resume(id, call))
     }
 
     private fun runStateOf(status: RunStatus) = SandboxRunState(status.id, status.runState, status.runVersion)

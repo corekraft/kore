@@ -86,13 +86,17 @@ class SubstrateSandboxCluster(
 ) : SandboxCluster, SandboxActions {
     private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
 
-    override fun suspend(id: String) {
+    override fun refuseSuspendIfMarked(id: String) {
         if (records.get(id)?.spec?.signIn == true) {
             throw SandboxActionUnavailable(
                 "blocked: the agent sandbox $id is marked for sign-in, and a suspend writes its memory to a " +
                     "snapshot; leave it running, or stop it",
             )
         }
+    }
+
+    override fun suspend(id: String) {
+        refuseSuspendIfMarked(id)
         change("suspend", "suspend the actor", id)
     }
 

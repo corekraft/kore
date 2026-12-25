@@ -21,6 +21,7 @@ import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -244,6 +245,9 @@ class AgentSandboxSignInTest {
     fun `a start with no field signIn is not marked, and its holder suspends it`() = withSuspendOn {
         start().andExpect(status().isCreated).andExpect(jsonPath("$.signIn").value(false))
 
-        mvc.perform(post("/api/v1/agent-sandboxes/sbx-1/suspend")).andExpect(status().isOk)
+        mvc.perform(
+            post("/api/v1/agent-sandboxes/sbx-1/suspend").contentType(MediaType.APPLICATION_JSON)
+                .content("""{"requestId": "req-1", "runVersion": 0}"""),
+        ).andExpect(status().isOk)
     }
 }
