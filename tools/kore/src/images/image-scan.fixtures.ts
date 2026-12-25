@@ -24,6 +24,10 @@ export const timedOut = (): CommandResult => ({
   stderr: "",
   durationMs: 0,
 });
+export const took = (durationMs: number, result: CommandResult) => ({
+  ...result,
+  durationMs,
+});
 export const sbom = JSON.stringify({ packages: [{ name: "express" }] });
 export const grypeWithFinding = JSON.stringify({
   matches: [

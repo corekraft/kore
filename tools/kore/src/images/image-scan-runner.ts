@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { runWithinBudget } from "./image-scan-budget.js";
 import {
   parseGrypeFindings,
   type DatabaseCheck,
@@ -30,7 +31,6 @@ export interface ScanDeps {
   environment(): Record<string, string | undefined>;
 }
 
-const commandLimitMs = 5 * 60 * 1000;
 const emptyDockerConfigFolder = "docker-config";
 const toolVariables = [
   "PATH",
@@ -51,18 +51,21 @@ export function scanTarget(
   const spdx = `${outDir}/${name}.spdx.json`;
   const cyclonedx = `${outDir}/${name}.cdx.json`;
   const env = toolEnvironment(deps, outDir);
-  const syft = deps.run(
-    "syft",
-    [
+  const syftRun = runWithinBudget(deps, outDir, "Syft", {
+    command: "syft",
+    args: [
       `docker:${reference}`,
       "-o",
       `spdx-json=${spdx}`,
       "-o",
       `cyclonedx-json=${cyclonedx}`,
     ],
-    { timeoutMs: commandLimitMs, env },
-  );
-  const syftFailed = syftFailure(name, syft);
+    env,
+  });
+  if ("problem" in syftRun) {
+    return budgetFailure(name, syftRun.problem);
+  }
+  const syftFailed = syftFailure(name, syftRun.result);
   if (syftFailed) {
     return syftFailed;
   }
@@ -74,18 +77,27 @@ export function scanTarget(
       "the SBOM lists no package.",
     );
   }
-  const grype = deps.run("grype", [`sbom:${spdx}`, "-o", "json"], {
-    timeoutMs: commandLimitMs,
+  const grypeRun = runWithinBudget(deps, outDir, "Grype", {
+    command: "grype",
+    args: [`sbom:${spdx}`, "-o", "json"],
     env,
   });
-  return grypeOutcome(name, grype);
+  if ("problem" in grypeRun) {
+    return budgetFailure(name, grypeRun.problem);
+  }
+  return grypeOutcome(name, grypeRun.result);
 }
 
 export function readDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
-  const result = deps.run("grype", ["db", "status", "-o", "json"], {
-    timeoutMs: commandLimitMs,
+  const run = runWithinBudget(deps, outDir, "grype db status", {
+    command: "grype",
+    args: ["db", "status", "-o", "json"],
     env: toolEnvironment(deps, outDir),
   });
+  if ("problem" in run) {
+    return { cause: "scan incomplete", problem: run.problem };
+  }
+  const { result } = run;
   if (result.timedOut) {
     return {
       cause: "scan incomplete",
@@ -185,6 +197,10 @@ function syftFailure(
   return syft.code === missingToolCode
     ? failure(name, "failed", "tool missing", "Syft is not on PATH.")
     : failure(name, "failed", "image not readable", exitProblem("Syft", syft));
+}
+
+function budgetFailure(target: string, problem: string): TargetScan {
+  return failure(target, "incomplete", "scan incomplete", problem);
 }
 
 function timeLimitFailure(target: string, tool: string): TargetScan {
