@@ -4,6 +4,10 @@ import dev.kore.lanes.line.RequestRead
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 
 class GitHubRequestSourceTest {
     private val repository = "corekraft/kore"
@@ -121,6 +125,54 @@ class GitHubRequestSourceTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["number", "title", "html_url", "state", "created_at", "sub_issues_summary"])
+    fun `refuses the read and returns no list when an issue has no field`(field: String) {
+        RequestListingStub { target ->
+            if ("state=closed" in target) StubAnswer(200, "[]") else StubAnswer(200, "[${issueWithout(field)}]")
+        }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("issue-incomplete")
+                assertThat(refusal.message).contains(field)
+            }
+        }
+    }
+
+    @Test
+    fun `refuses the read and returns no list when a closed issue has no closed_at`() {
+        RequestListingStub { target ->
+            if ("state=closed" in target) StubAnswer(200, "[${closedIssue(without = "closed_at")}]") else StubAnswer(200, "[]")
+        }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("issue-incomplete")
+                assertThat(refusal.message).contains("closed_at")
+            }
+        }
+    }
+
+    @Test
+    fun `leaves a closed issue with no reason off the line, as not completed`() {
+        RequestListingStub { target ->
+            if ("state=closed" in target) StubAnswer(200, "[${closedIssue(without = "state_reason")}]") else StubAnswer(200, "[]")
+        }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Done::class.java) { done ->
+                assertThat(done.requests).isEmpty()
+            }
+            assertThat(logged).singleElement().asString().contains("not closed as completed")
+        }
+    }
+
+    @Test
+    fun `places an open issue whose summary counts zero sub-issues, which is not an unknown count`() {
+        RequestListingStub { target ->
+            if ("state=closed" in target) StubAnswer(200, "[]") else StubAnswer(200, "[${issueJson(8)}]")
+        }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Done::class.java) { done ->
+                assertThat(done.requests).hasSize(1)
+            }
+        }
+    }
+
     @Test
     fun `stamps the read with the time it started`() {
         RequestListingStub { StubAnswer(200, "[]") }.use { stub ->
@@ -130,7 +182,20 @@ class GitHubRequestSourceTest {
         }
     }
 
+    private val mapper = JsonMapper.builder().build()
+
     private fun pageOf(target: String): Int = target.substringAfterLast("page=").toInt()
+
+    private fun issueWithout(field: String): String = (mapper.readTree(issueJson(8)) as ObjectNode).apply { remove(field) }.toString()
+
+    private fun closedIssue(without: String): String {
+        val node = mapper.readTree(issueJson(8)) as ObjectNode
+        node.put("state", "closed")
+        node.put("state_reason", "completed")
+        node.put("closed_at", "2026-12-23T10:00:00Z")
+        node.remove(without)
+        return node.toString()
+    }
 
     private fun issues(count: Int, from: Int = 1): String =
         (from until from + count).joinToString(",", "[", "]") { issueJson(it) }

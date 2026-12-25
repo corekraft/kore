@@ -36,6 +36,8 @@ class GitHubRequestSource(
             RequestRead.Done(placed(open + closed, readAt), readAt)
         } catch (failure: GitHubRequestFailed) {
             RequestRead.Refused(code = "github-unavailable", message = failure.message.orEmpty())
+        } catch (incomplete: IncompleteIssue) {
+            RequestRead.Refused(code = "issue-incomplete", message = incomplete.message.orEmpty())
         }
     }
 
