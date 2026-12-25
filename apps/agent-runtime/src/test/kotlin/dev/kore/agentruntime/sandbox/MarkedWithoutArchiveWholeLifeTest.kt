@@ -57,7 +57,8 @@ class MarkedWithoutArchiveWholeLifeTest {
         assertNull(cluster.find("7"))
         assertEquals(
             "The agent sandbox 7 is deleted, because there was no work in it before its idle end. " +
-                "No archive of it exists, because no archive adapter is set. End its session in the account settings.",
+                "No archive of it exists, because no archive adapter is set. The last results were not read. " +
+                "End its session in the account settings.",
             service.notices("factory").last().message,
         )
     }
