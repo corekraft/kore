@@ -129,6 +129,8 @@ commands and for the terminal.
   agent sandbox without the mark runs a command in it or opens its terminal. For
   the terminal of a marked agent sandbox, see
   [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md).
+  Add no second caller to that list, and make no second atespace, until the
+  router limits a caller to its atespace.
 
 A trial of 2026-12-22 showed this route. The router admitted the ID of
 agent-runtime and refused another ServiceAccount and `kubectl ate proxy actor`.
@@ -241,6 +243,18 @@ The alarm and the delete are in the service, and no monitoring tool is in their
 path. The sweep reads the state one time for each run, so it does not see a
 suspend and a resume between two runs. Until the sweep deletes such a sandbox,
 the service refuses a command or a resume of it.
+
+One route gives the owner notices of a suborg to each caller of that suborg, with
+no grant. This is an exception to a rule of
+[Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
+The rule is "No other agent sees an agent sandbox".
+The reason is that a notice can tell the owner to end a sign-in, and its reader
+holds no agent sandbox. The reader is the script of
+[a script gives each new notice of a marked agent sandbox to the owner](https://github.com/corekraft/kore/pull/8681).
+
+The answer names each marked agent sandbox, owner notice and ended marked one of
+the suborg. It holds ids, states, times and the fixed texts of the service. It
+gives no right in an agent sandbox.
 
 ## The end of a marked agent sandbox
 
