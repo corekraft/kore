@@ -180,7 +180,7 @@ test("the certificate component renders the certificate of the service only whil
   ]);
 });
 
-test("the certificate issuer of the component is the tls.issuer of the service, and no other environment sets either", async () => {
+test("the certificate that the component renders is issued by the tls.issuer of the service, and no other environment sets either", async () => {
   const environments = (
     await readdir(join(await findRoot(), "infra/environments"), {
       withFileTypes: true,
@@ -188,20 +188,25 @@ test("the certificate issuer of the component is the tls.issuer of the service, 
   )
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
-  const certificate = await valuesOf(
-    "nonprod",
-    "agent-runtime-certificate.yaml",
-  );
   const service = await valuesOf("nonprod", "agent-runtime.yaml");
+  const certificates = (
+    await rendered(
+      withService(await loadRepository("nonprod")),
+      "kore-agent-runtime-certificate",
+    )
+  ).filter(({ kind }) => kind === "Certificate");
 
-  expect(certificate).toEqual({
-    issuer: (service.tls as { issuer: string }).issuer,
-  });
+  expect(certificates).toEqual([
+    expect.objectContaining({
+      spec: expect.objectContaining({
+        issuerRef: {
+          kind: "ClusterIssuer",
+          name: (service.tls as { issuer: string }).issuer,
+        },
+      }),
+    }),
+  ]);
   for (const environment of environments.filter((name) => name !== "nonprod")) {
-    expect(
-      (await valuesOf(environment, "agent-runtime-certificate.yaml")).issuer,
-      `infra/environments/${environment}/values/agent-runtime-certificate.yaml sets a certificate issuer`,
-    ).toBe(undefined);
     expect(
       (await valuesOf(environment, "agent-runtime.yaml")).tls,
       `infra/environments/${environment}/values/agent-runtime.yaml sets a certificate issuer`,
@@ -209,7 +214,7 @@ test("the certificate issuer of the component is the tls.issuer of the service, 
   }
 });
 
-test("the certificate component refuses a certificate with no issuer, and names the file to set", async () => {
+test("the certificate component refuses an empty issuer, and names the values to set", async () => {
   await expect(
     rendered(
       withService(await loadRepository("nonprod")),
@@ -218,7 +223,7 @@ test("the certificate component refuses a certificate with no issuer, and names 
       "issuer=",
     ),
   ).rejects.toThrow(
-    /infra\/environments\/<environment>\/values\/agent-runtime-certificate\.yaml/,
+    "set issuer in the values of kore-agent-runtime-certificate",
   );
 });
 
