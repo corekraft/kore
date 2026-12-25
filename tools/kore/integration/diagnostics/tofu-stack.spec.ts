@@ -79,7 +79,7 @@ function credentialMaterialFindings(stack: string, text: string): string[] {
     ];
   }
   return [
-    `"${match[0]}" in ${stack} carries credential material. Remove it. Read a secret from an ephemeral variable, as operator_token is read.`,
+    `"${match[0]}" in ${stack} carries credential material. Remove it. The only allowed credential line is token = var.operator_token in the credential-provider stack.`,
   ];
 }
 
@@ -123,19 +123,19 @@ describe.each(stacks)("stack %s", (stack) => {
   });
 });
 
-describe("the credential material check", () => {
-  const variable = [
-    'variable "operator_token" {',
-    '  description = "The operator token that applies the stack."',
-    "  type        = string",
-    "  sensitive   = true",
-    "  ephemeral   = true",
-    "}",
-  ].join("\n");
-  const line = "  token   = var.operator_token";
-  const sample = `${variable}\nprovider "vault" {\n${line}\n}\n`;
-  const provider = "credential-provider";
+const variable = [
+  'variable "operator_token" {',
+  '  description = "The operator token that applies the stack."',
+  "  type        = string",
+  "  sensitive   = true",
+  "  ephemeral   = true",
+  "}",
+].join("\n");
+const line = "  token   = var.operator_token";
+const sample = `${variable}\nprovider "vault" {\n${line}\n}\n`;
+const provider = "credential-provider";
 
+describe("the credential material check accepts the declaration and refuses its shape", () => {
   test("accepts the operator token line in the credential-provider stack", () => {
     assert.deepEqual(credentialMaterialFindings(provider, sample), []);
   });
@@ -186,6 +186,9 @@ describe("the credential material check", () => {
     assert.equal(splitFindings.length, 1, splitFindings.join("\n"));
   });
 
+});
+
+describe("the credential material check refuses each change to the allowed line", () => {
   test("refuses a literal in the operator token line", () => {
     const literal = line.replace("var.operator_token", '"made-up-value"');
     const findings = credentialMaterialFindings(
