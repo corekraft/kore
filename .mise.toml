@@ -602,8 +602,12 @@ run = "npm --prefix tools/kore run test:integration"
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
 
+[tasks.test-integration-tofu-stack]
+description = "Run the spec of the OpenTofu stacks: each stack pins OpenTofu and its providers, declares no backend, and carries no credential material beyond the one operator token line that the credential-provider stack allows."
+run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/tofu-stack.spec.ts"
+
 [tasks.test-integration-path-filter]
-description = "Run the spec of the integration merge check's path filter, and the tier spec that reads its gates: each job's paths in integration.yml, and the workflow's triggers and jobs. Yq only, no cluster and no build"
+description ="Run the spec of the integration merge check's path filter, and the tier spec that reads its gates: each job's paths in integration.yml, and the workflow's triggers and jobs. Yq only, no cluster and no build"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration -- integration/integration-path-filter.spec.ts integration/integration-tier.spec.ts"
 
 [tasks.test-workflow-file]
