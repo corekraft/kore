@@ -272,6 +272,20 @@ test("reads a valid operator token from stdin, prints no token, and applies noth
   });
 }, 300_000);
 
+test("keeps the operator token out of the shell trace when the caller turns tracing on", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(
+      stack,
+      applyArguments(openBao, "kore-nonprod.tfvars"),
+      `${operatorToken}\n`,
+      { SHELLOPTS: "xtrace" },
+    );
+    assert.match(run.output, /reads the operator token and applies nothing/);
+    assert.doesNotMatch(run.output, new RegExp(operatorToken));
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
 test("clears the TF_, GIT_ and VAULT_ variables before any program starts, so a git wrapper records none", async () => {
   await withApplyFixtures(async ({ stack, openBao }) => {
     const parent = join(stack, "../../../../..");

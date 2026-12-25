@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set +ax
 set -euo pipefail
 
 for variable in $(compgen -e); do
@@ -104,6 +105,7 @@ if [ -n "$hidden" ]; then
   exit 2
 fi
 
+unset token
 printf 'Operator token: ' >&2
 IFS= read -rs token || true
 printf '\n' >&2
