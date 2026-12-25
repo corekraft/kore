@@ -85,7 +85,7 @@ async function emptyState(): Promise<string> {
   return mkdtemp(join(tmpdir(), "proof-person-"));
 }
 
-test("gives the service the subject of the made-up person, and restarts it", async () => {
+test("applies the made-up person's subject as a ConfigMap, then restarts the service", async () => {
   const state = await emptyState();
   const repository = await loadRepository("local");
   const { calls, runner } = recording();
