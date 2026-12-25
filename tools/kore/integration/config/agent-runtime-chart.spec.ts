@@ -45,6 +45,7 @@ interface PodSpec {
   automountServiceAccountToken: boolean;
   securityContext?: { fsGroup?: number };
   containers: {
+    image?: string;
     startupProbe?: unknown;
     livenessProbe?: unknown;
     env: { name: string; value?: string }[];
@@ -267,4 +268,46 @@ test("the addresses of the caller token check reach the pod only when the enviro
   expect(environment.AGENTRUNTIME_CALLERTOKENS_JWKSETURI).toBe(
     "http://keys.example/certs",
   );
+});
+
+const serviceDigest = `sha256:${"c".repeat(64)}`;
+const serviceImage = `ghcr.io/corekraft/agent-runtime/service@${serviceDigest}`;
+
+function imageOf(manifests: Manifest[]): string | undefined {
+  return only(manifests, "Deployment").spec?.template?.spec.containers[0]?.image;
+}
+
+test("service.image gives the container image as that one reference, name and digest", async () => {
+  expect(imageOf(await render(`service={"image":"${serviceImage}"}`))).toBe(serviceImage);
+});
+
+test("service.image without a pinned digest fails, and the error names the value", async () => {
+  await expect(
+    render('service={"image":"ghcr.io/corekraft/agent-runtime/service:0.1.0"}'),
+  ).rejects.toThrow("service.image");
+});
+
+test("service.image with a digest that is not 64 hex characters fails, and the error names the value", async () => {
+  await expect(
+    render('service={"image":"ghcr.io/corekraft/agent-runtime/service@sha256:abc"}'),
+  ).rejects.toThrow("service.image");
+});
+
+test("service.image set together with image.digest fails, because one value gives the digest", async () => {
+  await expect(
+    render(`service={"image":"${serviceImage}"}`, `image.digest="${serviceDigest}"`),
+  ).rejects.toThrow("service.image");
+});
+
+test("with service.image empty, the image is the tagged repository, or the digest of image.digest, as before", async () => {
+  expect(imageOf(await render())).toBe("kore/agent-runtime:0.1.0");
+  expect(imageOf(await render(`image.digest="${serviceDigest}"`))).toBe(
+    `kore/agent-runtime@${serviceDigest}`,
+  );
+});
+
+test("service.image meets requireImageDigest, so the chart renders with both set", async () => {
+  expect(
+    imageOf(await render("requireImageDigest=true", `service={"image":"${serviceImage}"}`)),
+  ).toBe(serviceImage);
 });
