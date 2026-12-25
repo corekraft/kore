@@ -4,6 +4,7 @@ import dev.kore.agentruntime.admission.Admission
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.admission.AdmissionRequest
 import dev.kore.agentruntime.admission.SHAPE_CONFLICT
+import dev.kore.agentruntime.api.Api
 import dev.kore.agentruntime.api.refuses
 import dev.kore.agentruntime.api.start
 import dev.kore.agentruntime.api.withApi
@@ -12,9 +13,12 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.Executor
+import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -136,6 +140,75 @@ class SandboxAdmissionTest {
         assertEquals(listOf(view.id, view.id), admission.asked.map { it.sandboxId })
         assertEquals(view.id, service.start(request()).id)
         assertEquals(2, admission.asked.size)
+    }
+
+    private fun body(
+        lane: String = "a6",
+        product: String = "agent-runtime",
+        idea: String = "sandboxes",
+        live: Boolean = false,
+        services: String = "[]",
+    ) = """{"suborg":"factory","lane":"$lane","product":"$product","idea":"$idea","holder":"session-1",""" +
+        """"live":$live,"services":$services}"""
+
+    private fun Api.repeatWithOtherValueIsRefused(first: String, other: String, field: String, stored: String) {
+        start(first, "key-a").andExpect(status().isCreated)
+
+        start(other, "key-a")
+            .refuses(409, "REQUEST_KEY_CONFLICT", changedMessage(field))
+            .andExpect(content().string(not(containsString(stored))))
+    }
+
+    private fun changedMessage(field: String) =
+        "blocked: an earlier start with this Idempotency-Key has another value of $field; send a new Idempotency-Key"
+
+    @Test
+    fun `a repeat with the same key and another lane is refused over HTTP, and names the lane`() =
+        withApi(admission = admission) { repeatWithOtherValueIsRefused(body(), body(lane = "a7"), "lane", "a6") }
+
+    @Test
+    fun `a repeat with the same key and another product is refused over HTTP, and names the product`() =
+        withApi(admission = admission) {
+            repeatWithOtherValueIsRefused(body(), body(product = "other-product"), "product", "agent-runtime")
+        }
+
+    @Test
+    fun `a repeat with the same key and another idea is refused over HTTP, and names the idea`() =
+        withApi(admission = admission) {
+            repeatWithOtherValueIsRefused(body(), body(idea = "other-idea"), "idea", "sandboxes")
+        }
+
+    @Test
+    fun `a repeat with the same key and another size is refused over HTTP, and names the size`() =
+        withApi(admission = admission) { repeatWithOtherValueIsRefused(body(), body(live = true), "size", "standard") }
+
+    @Test
+    fun `a repeat with the same key and other services is refused over HTTP, and names the services`() =
+        withApi(admission = admission) {
+            repeatWithOtherValueIsRefused(body(services = """["postgresql"]"""), body(), "services", "postgresql")
+        }
+
+    @Test
+    fun `a waiting start with the same key and another lane is refused over HTTP while the node is still full`() {
+        admission.answer = Admission.Wait("the node is full")
+
+        withApi(admission = admission) {
+            start(body(), "key-a").andExpect(status().isAccepted)
+
+            start(body(lane = "a7"), "key-a").refuses(409, "REQUEST_KEY_CONFLICT", changedMessage("lane"))
+        }
+    }
+
+    @Test
+    fun `a waiting start with the same key and another lane is refused over HTTP once the node has room`() {
+        admission.answer = Admission.Wait("the node is full")
+
+        withApi(admission = admission) {
+            start(body(), "key-a").andExpect(status().isAccepted)
+            admission.answer = Admission.Start
+
+            start(body(lane = "a7"), "key-a").refuses(409, "REQUEST_KEY_CONFLICT", changedMessage("lane"))
+        }
     }
 
     @Test

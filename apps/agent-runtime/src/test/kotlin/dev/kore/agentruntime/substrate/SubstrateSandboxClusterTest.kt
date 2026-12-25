@@ -2,6 +2,7 @@ package dev.kore.agentruntime.substrate
 
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
+import dev.kore.agentruntime.sandbox.RequestKeyRefused
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxIds
@@ -608,6 +609,23 @@ class SubstrateSandboxClusterTest {
         ate.broken.clear()
         cluster.delete("7")
         assertTrue(ate.actors.isEmpty())
+    }
+
+    @Test
+    fun `a start with the key of a record whose actor is gone is refused when its lane differs, and makes no actor`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.actors.remove("sandbox-7")
+
+        val refused = assertThrows(RequestKeyRefused::class.java) {
+            cluster.create(spec("7").copy(lane = "other-lane"), "session-1", started)
+        }
+
+        assertEquals(
+            "blocked: an earlier start with this Idempotency-Key has another value of lane; " +
+                "send a new Idempotency-Key",
+            refused.message,
+        )
+        assertNull(ate.actors["sandbox-7"])
     }
 
     @Test
