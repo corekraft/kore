@@ -3,6 +3,7 @@ package dev.kore.lanes.push
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
 class LaneSubjectSchemaTest {
@@ -94,11 +95,12 @@ class LaneSubjectSchemaTest {
         assertThat(problems).isEmpty()
     }
 
-    @Test
-    fun `refuses a list that is present with no fieldsReadAt, and names the field and the list`() {
-        val problems = LaneSubjectSchemaCheck.problems(withLists.copy(fieldsReadAt = null).toJson())
+    @ParameterizedTest
+    @MethodSource("oneListWithoutTime")
+    fun `refuses a list that is present with no fieldsReadAt, and names the field and the list`(list: String, subject: LaneSubject) {
+        val problems = LaneSubjectSchemaCheck.problems(subject.toJson())
 
-        assertThat(problems).contains("\$ lacks the field fieldsReadAt, which the schema requires when the field currentWork is present.")
+        assertThat(problems).containsExactly("\$ lacks the field fieldsReadAt, which the schema requires when the field $list is present.")
     }
 
     @Test
@@ -163,6 +165,24 @@ class LaneSubjectSchemaTest {
 
     companion object {
         private const val LINK = "https://github.com/corekraft/kore/issues/8291"
+
+        @JvmStatic
+        fun oneListWithoutTime(): List<Arguments> =
+            listOf(
+                Arguments.of("currentWork", sampleSubject().copy(currentWork = LaneList(total = 1, items = listOf(LaneItem("Show the age of the full run", LINK))))),
+                Arguments.of(
+                    "blockers",
+                    sampleSubject().copy(
+                        blockers =
+                            LaneList(
+                                total = 1,
+                                items = listOf(LaneBlocker("Wait for the token", LINK, "https://github.com/corekraft/kore/issues/8000", "undercurrent")),
+                            ),
+                    ),
+                ),
+                Arguments.of("asks", sampleSubject().copy(asks = LaneList(total = 1, items = listOf(LaneItem("Approve the schema", LINK))))),
+                Arguments.of("pullRequests", sampleSubject().copy(pullRequests = LaneList(total = 1, items = listOf(LaneItem("Add the four lists", LINK))))),
+            )
 
         @JvmStatic
         fun fakeSecretMarkers(): List<String> =
