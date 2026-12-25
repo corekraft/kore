@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
-import { createServer, type ServerResponse } from "node:http";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -70,11 +70,6 @@ type OpenBaoStub = {
   close: () => Promise<void>;
 };
 
-function answer(response: ServerResponse, status: number, body?: unknown): void {
-  response.writeHead(status, { "content-type": "application/json" });
-  response.end(body === undefined ? undefined : JSON.stringify(body));
-}
-
 async function startOpenBaoStub(): Promise<OpenBaoStub> {
   const requests: OpenBaoRequest[] = [];
   const server = createServer((request, response) => {
@@ -84,7 +79,8 @@ async function startOpenBaoStub(): Promise<OpenBaoStub> {
       path: (request.url ?? "").replace(/^\/v1\//, ""),
       token: typeof header === "string" ? header : undefined,
     });
-    answer(response, 403, { errors: ["permission denied"] });
+    response.writeHead(403, { "content-type": "application/json" });
+    response.end(JSON.stringify({ errors: ["permission denied"] }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -137,7 +133,12 @@ async function scratchCheckout(): Promise<Checkout> {
 
 type ApplyRun = { code: number; output: string };
 
-export function runApply(stack: string, args: readonly string[], input: string): Promise<ApplyRun> {
+export function runApply(
+  stack: string,
+  args: readonly string[],
+  input: string,
+  environment: Record<string, string> = {},
+): Promise<ApplyRun> {
   return new Promise((resolve) => {
     const child = execFile(
       join(stack, "apply.sh"),
@@ -148,6 +149,7 @@ export function runApply(stack: string, args: readonly string[], input: string):
           ...process.env,
           VAULT_TOKEN: environmentToken,
           TF_VAR_operator_token: environmentToken,
+          ...environment,
         },
         timeout: 280_000,
         maxBuffer: 16 * 1024 * 1024,

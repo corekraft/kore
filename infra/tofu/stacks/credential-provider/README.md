@@ -26,9 +26,9 @@ owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
   the read in the plan, which is why the gate replaces instead.
 - `vault_address` has no default. The stack does not read `VAULT_ADDR`. The
   address does not identify the target. The name that the target reports does.
-- `apply.sh` clears `VAULT_AGENT_ADDR` and the other `VAULT_` connection
-  variables before a run. The name check covers them, because the client
-  carries them.
+- Clear `VAULT_AGENT_ADDR` and the other `VAULT_` connection variables before
+  a run. The name check covers them, because the client carries them. A run
+  with such a variable set to another target fails at apply, and writes nothing.
 - The policy and the role carry `prevent_destroy`. A `tofu destroy` refuses
   both resources. Revoke goes through apply, as described below.
 - Prod has no approval for this role. The refusal message says what to set.
@@ -69,14 +69,12 @@ owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
 
 ## Revoke
 
-- To revoke one suborg, remove it from `kore-nonprod.tfvars`, merge the change,
-  and apply from the head of main. Its read path goes. A token with the policy
-  gets permission denied for that suborg on its next read.
-- To revoke all suborgs, set the list in `kore-nonprod.tfvars` to `[]`, merge
-  the change, and apply from the head of main. The policy becomes one deny rule
-  below `kore-workers`. Every read gets permission denied.
-- To restore, put the suborg back in `kore-nonprod.tfvars`, merge the change,
-  and apply from the head of main.
+- To revoke one suborg, remove it from `suborgs` and apply. Its read path goes.
+  A token with the policy gets permission denied for that suborg on its next
+  read.
+- To revoke all suborgs, set `suborgs` to `[]` and apply. The policy becomes one
+  deny rule below `kore-workers`. Every read gets permission denied.
+- To restore, set `suborgs` back and apply.
 
 ## The policy and the role
 
@@ -89,25 +87,15 @@ owns the `secret/` KV v2 mount and the Kubernetes auth method. Read
   namespace `kore-credential-provider`, with the audience `openbao`. Its tokens
   live 60 seconds, work for one use and carry no default policy.
 - **The names.** `main.tf` fixes the names. The policy and the role are
-  `kore-credential-provider`. The auth method is `kubernetes`. The stack has
-  three variables, `vault_address`, `suborgs` and `operator_token`, and no other
-  input sets a name.
+  `kore-credential-provider`. The auth method is `kubernetes`. The stack has two
+  variables, `vault_address` and `suborgs`, and no other input sets a name.
 
 OpenTofu owns the policy and the role. The stack holds no credential. The
-operator token that applies it is short-lived. It goes only through stdin.
+operator token that applies it is short-lived, and it is never stored in this
+directory.
 
 The stack declares no backend. `tofu validate` runs offline in CI
-(`mise run validate-tofu`). A person runs `apply.sh`, as described in Apply.
-Only a person holds the recovery shares that make the operator token. Read
+(`mise run validate-tofu`). A person runs `tofu plan` and `tofu apply`. Only a
+person holds the recovery shares that make the operator token. Read
 [The kore-suborgs role and its templated policy are OpenTofu's](https://github.com/corekraft/kore/blob/main/docs/decisions/0212-the-kore-suborgs-role-and-its-templated-policy-are-opentofu-s-as-the-fallback-of-0167.md).
-
-## Apply
-
-1. Run `git fetch origin`, then `git switch --detach origin/main`. The apply
-   runs only from the head of main.
-2. Check that `kore-nonprod.tfvars` holds the suborg list that you intend. The
-   list lives in git and must equal the head of main, so a change to it goes
-   through a merged pull request.
-3. Run `./apply.sh --suborgs kore-nonprod.tfvars --vault-address <address of the OpenBao of kore-nonprod>`.
-4. Type the operator token at the prompt. The script reads it from stdin only.
-5. Read the plan. Type `yes` to apply it. Nothing changes until you type `yes`.
+This change holds no apply step.
