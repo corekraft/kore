@@ -1,0 +1,142 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-runtime
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: agent-runtime}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kore-system}}
+          podSelector:
+            matchLabels: {gateway.networking.k8s.io/gateway-name: kore-gateway}
+      ports: [{protocol: TCP, port: 8080}, {protocol: TCP, port: 15008}]
+    - from:
+        - ipBlock: {cidr: 169.254.7.127/32}
+      ports: [{protocol: TCP, port: 8080}]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: keycloak}}
+          podSelector: {matchLabels: {app: keycloak}}
+      ports: [{protocol: TCP, port: 8080}, {protocol: TCP, port: 15008}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: opentelemetry-collector}}
+      ports:
+        - {protocol: TCP, port: 4317}
+        - {protocol: TCP, port: 4318}
+        - {protocol: TCP, port: 15008}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ate-system}}
+          podSelector: {matchLabels: {app: ate-api-server}}
+      ports: [{protocol: TCP, port: 443}, {protocol: TCP, port: 15008}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ate-system}}
+          podSelector: {matchLabels: {app: atenet-router}}
+      ports: [{protocol: TCP, port: 8443}, {protocol: TCP, port: 15008}]
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent-runtime
+automountServiceAccountToken: false
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: agent-runtime-records
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    app.kubernetes.io/name: agent-runtime
+    app.kubernetes.io/part-of: agent-runtime
+    platform.kore.dev/retention: Retain
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: kore-retained
+  resources:
+    requests: {storage: 1Gi}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-runtime
+spec:
+  selector: {app.kubernetes.io/name: agent-runtime}
+  ports: [{name: http, port: 8080, targetPort: http}]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-runtime
+  labels:
+    app.kubernetes.io/name: agent-runtime
+    app.kubernetes.io/part-of: agent-runtime
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app.kubernetes.io/name: agent-runtime}}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-runtime
+        app.kubernetes.io/part-of: agent-runtime
+        platform.kore.dev/service-account: agent-runtime
+        istio.io/dataplane-mode: ambient
+    spec:
+      serviceAccountName: agent-runtime
+      automountServiceAccountToken: true
+      securityContext: {fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: app
+          image: "kore/agent-runtime:0.1.0"
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            - name: AGENT_RUNTIME_API_ENABLED
+              value: "false"
+            - name: AGENTRUNTIME_SUBSTRATE_RECORDS
+              value: /var/lib/agent-runtime/records
+            - name: AGENTRUNTIME_SUBSTRATE_INSTALLTIMEOUTSECONDS
+              value: "270"
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources: 
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 25m
+              memory: 256Mi
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: records, mountPath: /var/lib/agent-runtime/records}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            capabilities: {drop: [ALL]}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - name: records
+          persistentVolumeClaim: {claimName: agent-runtime-records}

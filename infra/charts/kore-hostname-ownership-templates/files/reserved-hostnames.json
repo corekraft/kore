@@ -2,6 +2,7 @@
   "$schema": "./schemas/reserved-hostnames.schema.json",
   "names": [
     "acme",
+    "agent-runtime--nonprod",
     "agent-sandbox-workers",
     "agent-sandboxes",
     "agentgateway-system",
