@@ -19,7 +19,7 @@ The judge reads each turn-on of a flag in a nonprod app flag file, `infra/enviro
 - `prodOverlayUnreadable`: the prod overlay cannot be read.
 - `prodOn`: prod has the flag on.
 - `noFalseDefault`: prod's release does not declare the flag, nonprod's declaration does not give it the default false, and prod sets no value for it.
-- `diffHoldsMore`: the diff holds a change to a file that is not a nonprod app flag file. A rename into nonprod's flag folder from another path counts as such a change. The reader refuses each nonprod turn-on in that diff.
+- `diffHoldsMore`: a nonprod app flag file in the diff has a previous path that is not a nonprod app flag file. That is a rename into nonprod's flag folder from another path, such as prod's flag file. The reader refuses each nonprod turn-on in that diff. Before the reader runs, [feature-gates.ts](../../../../tools/harness/src/judge/feature-gates.ts) passes it only the files whose path is a nonprod app flag file. Other files of the diff are not passed to the reader, so a change to any other file does not give this form.
 
 The reader and its audit items exist only in a change whose safety pattern is `feature-flagged`, and only while the harness flag `judge-app-flag-refusals` is on in the local overlay. The flag is off by default: the catalog lists it for `local`, and the local overlay sets it to `false`.
 
