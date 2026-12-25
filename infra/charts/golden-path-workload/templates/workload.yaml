@@ -20,8 +20,8 @@
 {{- if not (regexMatch "\\S" $projectedAudience) }}
 {{- fail "projectedToken.audience is empty: name the one audience the token is for, such as undercurrent-registration" }}
 {{- end }}
-{{- if or (regexMatch "kubernetes\\.default\\.svc" $projectedAudience) (eq $projectedAudience "k3s") }}
-{{- fail (printf "projectedToken.audience %q is the Kubernetes API's audience: name the audience of the service that reads the token, such as undercurrent-registration" $projectedAudience) }}
+{{- if not (regexMatch "^[a-z]+(-[a-z]+)+$" $projectedAudience) }}
+{{- fail (printf "projectedToken.audience %q is not an audience name: write lower-case words joined by hyphens, such as undercurrent-registration; name the audience of the service that reads the token" $projectedAudience) }}
 {{- end }}
 {{- $projectedSeconds = int ($projectedToken.expirationSeconds | default 0) }}
 {{- if or (lt $projectedSeconds 600) (gt $projectedSeconds 3600) }}

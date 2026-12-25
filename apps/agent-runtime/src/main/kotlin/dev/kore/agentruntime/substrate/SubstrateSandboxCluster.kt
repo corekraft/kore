@@ -35,6 +35,8 @@ fun interface ActorChannel {
 
     fun install(actor: String, command: String): CommandResult = run(actor, command)
 
+    fun awaitListening(actor: String) {}
+
     fun terminal(
         actor: String,
         name: String,
@@ -171,6 +173,7 @@ class SubstrateSandboxCluster(
     private fun install(id: String, kept: Boolean) {
         requirePolicy(actorOf(id), kept)
         val done = try {
+            channel.awaitListening(actorOf(id))
             channel.install(actorOf(id), INSTALL)
         } catch (lost: SubstrateFailed) {
             val again = if (lost.retry) " Send the start again." else ""
