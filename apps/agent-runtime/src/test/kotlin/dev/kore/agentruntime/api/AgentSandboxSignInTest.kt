@@ -118,6 +118,10 @@ class AgentSandboxSignInTest {
     private fun Api.textOf(path: String) =
         mvc.perform(get(path)).andExpect(status().isOk).andReturn().response.contentAsString
 
+    private fun Api.namedForSignIn(): List<Pair<String, String>> =
+        JsonMapper.builder().build().readTree(textOf(ownerNotices)).path("sandboxes").values()
+            .map { it.path("id").asString() to it.path("state").asString() }
+
     @Test
     fun `a caller of another suborg gets the same owner notices with and without a marked sandbox of this one`() {
         val history = ServiceHistory()
@@ -160,6 +164,17 @@ class AgentSandboxSignInTest {
             assertEquals(listOf("sbx-2"), answer.path("ended").values().map { it.path("id").asString() })
         }
     }
+
+    @Test
+    fun `the owner notices name each marked sandbox that waits for a sign-in, and no unmarked sandbox`() =
+        withApi(cluster = cluster()) {
+            val marked = startBody().dropLast(1) + ""","signIn":true}"""
+            start(marked).andExpect(status().isCreated)
+            start(marked).andExpect(status().isCreated)
+            start().andExpect(status().isCreated)
+
+            assertEquals(listOf("sbx-1" to "HELD", "sbx-2" to "HELD"), namedForSignIn())
+        }
 
     @Test
     fun `the owner notices hold only ids, states, times and fixed texts`() =
