@@ -31,6 +31,7 @@ export interface ActivationResult {
   flips: Flip[];
   refusals: string[];
   runAudits?: string[];
+  entryAudits?: string[];
 }
 
 type Try<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -149,45 +150,54 @@ async function provenOf(input: ActivationInput, flip: Flip): Promise<Proven> {
   return { ok: true, idea: found.value.proof.idea };
 }
 
+function missingEntry(flip: Flip, idea: string): string {
+  return `${flip.flag} in ${flip.environment} is a production overlay, so its activation needs an entry in ${ACTIVATION_RECORDS} whose proof is ${idea}, the confirmed outcome on the head. The check reports this and does not refuse it; add that entry before the turn-on`;
+}
+
 function entryRefusals(
   flip: Flip,
   entry: ActivationEntry | undefined,
   idea: string,
 ): string[] {
-  if (entry === undefined) {
-    return flip.production
-      ? [
-          `${flip.flag} in ${flip.environment} is a production overlay, so its activation needs an entry in ${ACTIVATION_RECORDS} whose proof is ${idea}, the confirmed outcome on the head. Add that entry, then rerun`,
-        ]
-      : [];
-  }
-  return entry.proof === idea
+  return entry === undefined || entry.proof === idea
     ? []
     : [
         `The ${ACTIVATION_RECORDS} entry for ${flip.flag} in ${flip.environment} names proof ${entry.proof}, but the confirmed outcome on the head is ${idea}. Set its proof to ${idea}, then rerun`,
       ];
 }
 
+interface FlipRead {
+  refusals: string[];
+  entryAudit?: string;
+}
+
 async function flipRefusals(
   input: ActivationInput,
   flip: Flip,
   entries: readonly ActivationEntry[],
-): Promise<string[]> {
+): Promise<FlipRead> {
   const pair = input.overlays.find((o) => o.environment === flip.environment);
   const requires = await attempt(() => input.requires(flip.flag));
   if (!requires.ok) {
-    return [requires.error];
+    return { refusals: [requires.error] };
   }
   try {
     assertMayTurnOn(headOverlay(pair, flip), flip.flag, requires.value);
   } catch (cause) {
-    return [cause instanceof Error ? cause.message : String(cause)];
+    return {
+      refusals: [cause instanceof Error ? cause.message : String(cause)],
+    };
   }
   const proven = await provenOf(input, flip);
+  if (!proven.ok) {
+    return { refusals: [proven.refusal] };
+  }
   const entry = entries.find(
     (e) => e.flag === flip.flag && e.environment === flip.environment,
   );
-  return proven.ok ? entryRefusals(flip, entry, proven.idea) : [proven.refusal];
+  return entry === undefined && flip.production
+    ? { refusals: [], entryAudit: missingEntry(flip, proven.idea) }
+    : { refusals: entryRefusals(flip, entry, proven.idea) };
 }
 
 export async function activationCheck(
@@ -206,8 +216,13 @@ export async function activationCheck(
   }
   const refusals = await decisionRefusals(input, rule.flips);
   const runAudits: string[] = [];
+  const entryAudits: string[] = [];
   for (const flip of rule.flips) {
-    refusals.push(...(await flipRefusals(input, flip, rule.entries ?? [])));
+    const read = await flipRefusals(input, flip, rule.entries ?? []);
+    refusals.push(...read.refusals);
+    if (read.entryAudit !== undefined) {
+      entryAudits.push(read.entryAudit);
+    }
     const audit = await runAuditOf(input, flip);
     if (audit !== undefined) {
       runAudits.push(audit);
@@ -215,7 +230,11 @@ export async function activationCheck(
   }
   const result: ActivationResult =
     refusals.length === 0 ? { flips: rule.flips, refusals } : refused(refusals);
-  return runAudits.length === 0 ? result : { ...result, runAudits };
+  return {
+    ...result,
+    ...(runAudits.length === 0 ? {} : { runAudits }),
+    ...(entryAudits.length === 0 ? {} : { entryAudits }),
+  };
 }
 
 function refused(refusals: string[]): ActivationResult {

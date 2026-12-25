@@ -20,12 +20,14 @@ describe("activationCheck passes or refuses a production turn-on by its entry an
     expect(result.flips).toHaveLength(1);
   });
 
-  it("refuses a production turn-on with no entry in the activations file", async () => {
+  it("reports a production turn-on with no entry in the activations file, and does not refuse it", async () => {
     const result = await activationCheck(
       input({ files: [file(VPS)], records: undefined }),
     );
-    expect(result.flips).toEqual([]);
-    expect(result.refusals.join(" ")).toContain(`needs an entry in ${RECORDS}`);
+    expect(result.refusals).toEqual([]);
+    expect(result.entryAudits?.join(" ")).toContain(
+      `needs an entry in ${RECORDS}`,
+    );
   });
 
   it("refuses a hand-written entry whose proof is not the confirmed outcome the check reads", async () => {
