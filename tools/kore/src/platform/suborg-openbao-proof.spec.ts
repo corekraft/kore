@@ -13,6 +13,7 @@ import {
   preflightGaps,
   proofSuborgs,
   readOperatorToken,
+  kvMount,
   suborgNamespace,
   suborgSecretPath,
   suborgStore,
@@ -116,7 +117,7 @@ describe("preflightGaps", () => {
       readerAccounts: [suborgNamespace("proof-one")],
     });
     expect(gaps).toHaveLength(1);
-    expect(gaps[0]).toMatch(/suborg-reader/);
+    expect(gaps[0]).toMatch(/kore-secret-reader/);
     expect(gaps[0]).toMatch(/#1595/);
     expect(gaps[0]).toContain(suborgNamespace("proof-two"));
   });
@@ -138,10 +139,10 @@ describe("preflightGaps", () => {
       openbao: { ...ready.openbao, kvMountFound: false },
     });
     expect(gaps).toHaveLength(1);
-    expect(gaps[0]).toMatch(/secret\//);
+    expect(gaps[0]).toMatch(/kore-suborgs\//);
     expect(gaps[0]).toMatch(/self-initialization/);
     expect(gaps[0]).toMatch(/OpenTofu/);
-    expect(gaps[0]).toMatch(/ADR 0207/);
+    expect(gaps[0]).toMatch(/pinned OpenTofu vault config record/);
     expect(gaps[0]).not.toMatch(/no owner/);
   });
 
@@ -227,8 +228,15 @@ describe("auditDeviceFound", () => {
 });
 
 describe("names", () => {
-  it("names a suborg's namespace kore-suborg-<name>, as ADR 0183 does", () => {
-    expect(suborgNamespace("proof-one")).toBe("kore-suborg-proof-one");
+  it("names a suborg's namespace <name>, where its kore-secret-reader sits", () => {
+    expect(suborgNamespace("proof-one")).toBe("proof-one");
+  });
+
+  it("reads and writes the proof in the kore-suborgs mount at <name>/proof", () => {
+    expect(kvMount).toBe("kore-suborgs");
+    expect(`${kvMount}/data/${suborgSecretPath("proof-one")}`).toBe(
+      "kore-suborgs/data/proof-one/proof",
+    );
   });
 
   it("names a suborg's store suborg-<name>, as ADR 0183 does", () => {
@@ -261,22 +269,22 @@ describe("claimVerdict", () => {
 describe("auditHas", () => {
   const denied = JSON.stringify({
     type: "response",
-    request: { path: "secret/data/proof-two/proof", operation: "read" },
+    request: { path: "kore-suborgs/data/proof-two/proof", operation: "read" },
     error: "1 error occurred: permission denied",
   });
   const allowed = JSON.stringify({
     type: "response",
-    request: { path: "secret/data/proof-one/proof", operation: "read" },
+    request: { path: "kore-suborgs/data/proof-one/proof", operation: "read" },
   });
   const seeded = JSON.stringify({
     type: "response",
-    request: { path: "secret/data/proof-one/proof", operation: "update" },
+    request: { path: "kore-suborgs/data/proof-one/proof", operation: "update" },
   });
 
   it("finds the denied request on the path it names", () => {
     expect(
       auditHas(`${allowed}\n${denied}\n`, {
-        path: "secret/data/proof-two/proof",
+        path: "kore-suborgs/data/proof-two/proof",
         denied: true,
         operation: "read",
       }),
@@ -286,7 +294,7 @@ describe("auditHas", () => {
   it("does not count an allowed request as denied", () => {
     expect(
       auditHas(`${allowed}\n`, {
-        path: "secret/data/proof-one/proof",
+        path: "kore-suborgs/data/proof-one/proof",
         denied: true,
         operation: "read",
       }),
@@ -296,7 +304,7 @@ describe("auditHas", () => {
   it("does not count a write to the path as the read the claim names", () => {
     expect(
       auditHas(`${seeded}\n`, {
-        path: "secret/data/proof-one/proof",
+        path: "kore-suborgs/data/proof-one/proof",
         denied: false,
         operation: "read",
       }),
@@ -306,7 +314,7 @@ describe("auditHas", () => {
   it("ignores lines that are not JSON rather than failing the proof on them", () => {
     expect(
       auditHas(`not json\n${allowed}\n`, {
-        path: "secret/data/proof-one/proof",
+        path: "kore-suborgs/data/proof-one/proof",
         denied: false,
         operation: "read",
       }),
