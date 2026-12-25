@@ -12,7 +12,10 @@ interface Call {
   input: string;
 }
 
-function recording({ failRollout = false } = {}) {
+function recording({
+  failRollout = false,
+  configMap = "",
+}: { failRollout?: boolean; configMap?: string } = {}) {
   const calls: Call[] = [];
   const runner: Runner = {
     run: (command, args, options) => {
@@ -20,7 +23,8 @@ function recording({ failRollout = false } = {}) {
       if (failRollout && args.includes("status")) {
         return Promise.reject(new Error("rollout did not finish"));
       }
-      return Promise.resolve({ stdout: "", stderr: "", code: 0 });
+      const stdout = args.includes("get") ? configMap : "";
+      return Promise.resolve({ stdout, stderr: "", code: 0 });
     },
   };
   return { calls, runner };
@@ -66,12 +70,13 @@ test("gives the service the subject of the made-up person, and restarts it", asy
 
   await runProofPerson(repository, runner, fakeUsers(state).users, state);
 
-  expect(JSON.parse(calls[0]!.input)).toMatchObject({
+  expect(JSON.parse(calls[1]!.input)).toMatchObject({
     kind: "ConfigMap",
     metadata: { name: "agent-runtime-person", namespace: "agent-runtime" },
     data: { "person-subject": "subject-1", "owner-login": "proof-person" },
   });
   expect(calls.map(({ args }) => args.slice(4, 6))).toEqual([
+    ["get", "configmap"],
     ["apply", "--filename=-"],
     ["rollout", "restart"],
     ["rollout", "status"],
@@ -124,5 +129,20 @@ test("leaves one person at most when a run stops, and removes it on the next run
   await runProofPerson(repository, recording().runner, fake.users, state);
 
   expect(fake.peak()).toBe(1);
+  expect(fake.live.size).toBe(0);
+});
+
+test("refuses to replace a ConfigMap that another owner set, and changes nothing", async () => {
+  const state = await emptyState();
+  const repository = await loadRepository("local");
+  const { calls, runner } = recording({
+    configMap: JSON.stringify({ data: { "owner-login": "someone-else" } }),
+  });
+  const fake = fakeUsers(state);
+
+  await expect(
+    runProofPerson(repository, runner, fake.users, state),
+  ).rejects.toThrow('owned by "someone-else", not by proof-person');
+  expect(calls.map(({ args }) => args.slice(4, 5))).toEqual([["get"]]);
   expect(fake.live.size).toBe(0);
 });

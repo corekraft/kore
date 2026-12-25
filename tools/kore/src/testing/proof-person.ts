@@ -13,6 +13,52 @@ type Users = Pick<KeycloakTestUsers, "create" | "remove">;
 
 const stateFile = (state: string): string => join(state, "proof-person.json");
 
+const configMapName = "agent-runtime-person";
+
+function runKubectl(
+  repository: Repository,
+  runner: Runner,
+  args: string[],
+  input?: string,
+) {
+  return runner.run(
+    "kubectl",
+    [
+      "--context",
+      repository.environment.kubeContext,
+      "--namespace",
+      serviceNamespace,
+      ...args,
+    ],
+    { capture: true, ...(input === undefined ? {} : { input }) },
+  );
+}
+
+async function refuseForeignConfigMap(
+  repository: Repository,
+  runner: Runner,
+): Promise<void> {
+  const { stdout } = await runKubectl(repository, runner, [
+    "get",
+    "configmap",
+    configMapName,
+    "--ignore-not-found",
+    "--output=json",
+  ]);
+  if (stdout.trim() === "") {
+    return;
+  }
+  const owner =
+    (JSON.parse(stdout) as { data?: Record<string, string> }).data?.[
+      "owner-login"
+    ] ?? "nobody";
+  if (owner !== login) {
+    throw new Error(
+      `The ConfigMap ${configMapName} in ${serviceNamespace} is owned by "${owner}", not by ${login}. Nothing was changed. Remove that ConfigMap or rename its owner, then run the make step again.`,
+    );
+  }
+}
+
 async function earlierSubject(state: string): Promise<string | undefined> {
   try {
     const { subject } = JSON.parse(
@@ -38,17 +84,7 @@ async function makeProofPerson(
   const subject = await users.create(username, password);
   await writeFile(stateFile(state), JSON.stringify({ subject }));
   const kubectl = (args: string[], input?: string) =>
-    runner.run(
-      "kubectl",
-      [
-        "--context",
-        repository.environment.kubeContext,
-        "--namespace",
-        serviceNamespace,
-        ...args,
-      ],
-      { capture: true, ...(input === undefined ? {} : { input }) },
-    );
+    runKubectl(repository, runner, args, input);
   await kubectl(
     ["apply", "--filename=-"],
     JSON.stringify({
@@ -74,6 +110,7 @@ export async function runProofPerson(
   users: Users,
   state: string,
 ): Promise<void> {
+  await refuseForeignConfigMap(repository, runner);
   const earlier = await earlierSubject(state);
   if (earlier !== undefined) {
     await users.remove(earlier);
