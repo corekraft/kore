@@ -140,6 +140,11 @@ export function judgeImageScan(input: ImageScanInput): ImageScanVerdict {
   if (input.ignoreProblem) {
     blocking.push(input.ignoreProblem);
   }
+  if (input.scans.length === 0) {
+    blocking.push(
+      "No image was scanned, so nothing is checked. Build the images in the release job, then scan again.",
+    );
+  }
   const database = databaseProblem(input.database, input.now);
   if (database) {
     blocking.push(
