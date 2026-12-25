@@ -80,8 +80,9 @@ class CommandResultUnknown : RuntimeException(
 )
 
 class CommandKeysFull : RuntimeException(
-    "This agent sandbox has used 100 Idempotency-Keys for commands, so this command did not run. " +
-        "Start a new agent sandbox for more commands.",
+    "This agent sandbox has used 100 Idempotency-Keys for commands, and it keeps each key until it ends, so this " +
+        "command did not run. A place for a new key gets free only in a new agent sandbox: start one for more " +
+        "commands.",
 )
 
 class AdmissionRefused(val code: String, message: String) : RuntimeException(message)
