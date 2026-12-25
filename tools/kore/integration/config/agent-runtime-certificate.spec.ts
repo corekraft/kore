@@ -4,13 +4,20 @@ import {
   helmInstalledComponents,
   loadRepository,
 } from "../../src/config/index.js";
-import { rendered, withService } from "./agent-runtime-component-support.js";
+import {
+  rendered,
+  withoutService,
+  withService,
+} from "./agent-runtime-component-support.js";
 
 const namespace = "agent-runtime--nonprod";
 const release = "kore-agent-runtime-certificate";
 
 test("with agent-runtime-service off, the certificate component renders nothing", async () => {
-  const manifests = await rendered(await loadRepository("nonprod"), release);
+  const manifests = await rendered(
+    withoutService(await loadRepository("nonprod")),
+    release,
+  );
 
   expect(manifests).toEqual([]);
 });
@@ -56,7 +63,12 @@ test("with agent-runtime-service on and an empty issuer, it refuses and names th
 
 test("with agent-runtime-service off and an empty issuer, it neither renders nor refuses", async () => {
   await expect(
-    rendered(await loadRepository("nonprod"), release, "--set", "issuer="),
+    rendered(
+      withoutService(await loadRepository("nonprod")),
+      release,
+      "--set",
+      "issuer=",
+    ),
   ).resolves.toEqual([]);
 });
 

@@ -13,6 +13,7 @@ import {
 import {
   component,
   rendered,
+  withoutService,
   withService,
 } from "./agent-runtime-component-support.js";
 
@@ -153,7 +154,7 @@ test("with a certificate issuer, the service opens no route, load balancer or no
 });
 
 test("the certificate component renders the certificate of the service only while the flag is on", async () => {
-  const off = await loadRepository("nonprod");
+  const off = withoutService(await loadRepository("nonprod"));
   const certificates = async (repository: typeof off) =>
     (await rendered(repository, "kore-agent-runtime-certificate")).filter(
       ({ kind }) => kind === "Certificate",
