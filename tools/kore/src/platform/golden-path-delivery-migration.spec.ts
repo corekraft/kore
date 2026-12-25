@@ -26,6 +26,7 @@ vi.mock("./golden-path-delivery-excluded-services.js");
 vi.mock("./kore-repository.js");
 vi.mock("../config/index.js", () => ({
   appDeliveryFlag: "app-delivery",
+  backupRequestHookFlag: "backup-request-hook",
   featureEnabled: vi.fn(() => false),
   recordOrganizationHostFlag: "record-organization-host",
   autoscalingFlag: "autoscaling-defaults",
@@ -64,6 +65,7 @@ const allOn = {
   "golden-path-databases": true,
   "app-delivery": true,
   "database-backups": true,
+  "backup-request-hook": true,
 };
 
 function compose(features: Record<string, boolean>) {
@@ -103,7 +105,7 @@ beforeEach(() => {
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(lock));
 });
 
-test("with golden-path-databases, app-delivery and database-backups all on, the values carry migrationHook, so the sync passes each record's migration to its workload", async () => {
+test("with golden-path-databases, app-delivery, database-backups and backup-request-hook all on, the values carry migrationHook, so the sync passes each record's migration to its workload", async () => {
   const composed = await compose(allOn);
   expect(composed.goldenPathDelivery?.migrationHook).toBe(true);
 });
@@ -121,7 +123,7 @@ test("with every flag off the values carry no migrationHook, so the flag-off App
   expect(composed.goldenPathDelivery).not.toHaveProperty("migrationHook");
 });
 
-test("with all three flags on, the records are checked with the migration hook on, so a record's migration is refused before anything is applied", async () => {
+test("with all four flags on, the records are checked with the migration hook on, so a record's migration is refused before anything is applied", async () => {
   await compose(allOn);
   expect(refuseUnacceptedDatabases).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ root: "/repo" }),
@@ -129,6 +131,18 @@ test("with all three flags on, the records are checked with the migration hook o
     sha,
     lock.entries,
     true,
+  );
+});
+
+test("with backup-request-hook off and the other three on, the values carry no migrationHook and the records are checked with the migration hook off", async () => {
+  const composed = await compose({ ...allOn, "backup-request-hook": false });
+  expect(composed.goldenPathDelivery).not.toHaveProperty("migrationHook");
+  expect(refuseUnacceptedDatabases).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ root: "/repo" }),
+    expect.anything(),
+    sha,
+    lock.entries,
+    false,
   );
 });
 

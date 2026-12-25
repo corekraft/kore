@@ -43,6 +43,21 @@ jobs:
           echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
           git merge --abort
           exit 1
+      - name: Cut the clone back to the depth integration.yml checks out
+        run: |
+          echo "The merge above needed history, and persist-credentials is false, so no later step can fetch it. The steps after this one see the clone that integration.yml checks out: one commit, with no history before it."
+          branch="$(git symbolic-ref --short -q HEAD || true)"
+          if [ -z "$branch" ]; then
+            echo "::error::This run is detached, so it has no branch to cut the clone back to. Dispatch full.yml on a branch, with gh workflow run full.yml --ref <branch>."
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          git clone -q --depth=1 --branch "$branch" "file://$PWD" "$scratch/shallow"
+          url="$(git config --get remote.origin.url)"
+          rm -rf .git
+          mv "$scratch/shallow/.git" .git
+          git remote set-url origin "$url"
+          rm -rf "$scratch"
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
@@ -87,6 +102,21 @@ jobs:
           echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
           git merge --abort
           exit 1
+      - name: Cut the clone back to the depth integration.yml checks out
+        run: |
+          echo "The merge above needed history, and persist-credentials is false, so no later step can fetch it. The steps after this one see the clone that integration.yml checks out: one commit, with no history before it."
+          branch="$(git symbolic-ref --short -q HEAD || true)"
+          if [ -z "$branch" ]; then
+            echo "::error::This run is detached, so it has no branch to cut the clone back to. Dispatch full.yml on a branch, with gh workflow run full.yml --ref <branch>."
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          git clone -q --depth=1 --branch "$branch" "file://$PWD" "$scratch/shallow"
+          url="$(git config --get remote.origin.url)"
+          rm -rf .git
+          mv "$scratch/shallow/.git" .git
+          git remote set-url origin "$url"
+          rm -rf "$scratch"
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
@@ -159,6 +189,9 @@ jobs:
         run: mise run validate
       - name: Validate OpenTofu stacks
         run: mise run validate-tofu
+      - name: Keep the full history that kb-check reads
+        run: |
+          echo "kb-check reads each document's last commit date from git log, so this job keeps the full history its checkout fetched. The unit jobs cut their clone back after the merge, as integration.yml does."
       - name: Knowledge base
         env:
           GH_TOKEN: ${{ github.token }}
@@ -193,6 +226,21 @@ jobs:
           echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
           git merge --abort
           exit 1
+      - name: Cut the clone back to the depth integration.yml checks out
+        run: |
+          echo "The merge above needed history, and persist-credentials is false, so no later step can fetch it. The steps after this one see the clone that integration.yml checks out: one commit, with no history before it."
+          branch="$(git symbolic-ref --short -q HEAD || true)"
+          if [ -z "$branch" ]; then
+            echo "::error::This run is detached, so it has no branch to cut the clone back to. Dispatch full.yml on a branch, with gh workflow run full.yml --ref <branch>."
+            exit 1
+          fi
+          scratch="$(mktemp -d)"
+          git clone -q --depth=1 --branch "$branch" "file://$PWD" "$scratch/shallow"
+          url="$(git config --get remote.origin.url)"
+          rm -rf .git
+          mv "$scratch/shallow/.git" .git
+          git remote set-url origin "$url"
+          rm -rf "$scratch"
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true

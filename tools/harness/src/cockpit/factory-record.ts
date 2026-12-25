@@ -19,6 +19,7 @@ export interface MainRun {
   databaseId: number;
   status: string;
   conclusion: string | null;
+  updatedAt: string;
 }
 
 export interface FactoryParts {
@@ -69,12 +70,15 @@ function mainOf({ main, observedAt }: FactoryParts) {
   const push = newestWithVerdictOf(main.pushRuns);
   const idOf = (run?: MainRun) => (run ? String(run.databaseId) : null);
   const urlOf = (run?: MainRun) => (run ? `${RUN_URL}${run.databaseId}` : null);
+  const completedAtOf = (run?: MainRun) => run?.updatedAt ?? null;
   return {
     state: mainStateOf(full, push),
     fullRun: idOf(full),
     pushRun: idOf(push),
     fullRunUrl: urlOf(full),
     pushRunUrl: urlOf(push),
+    fullRunCompletedAt: completedAtOf(full),
+    pushRunCompletedAt: completedAtOf(push),
     headSha: main.headSha?.slice(0, 8) ?? null,
     checkedAt: observedAt,
   };

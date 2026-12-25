@@ -37,6 +37,12 @@ interface Pod {
   containers: Container[];
 }
 
+interface Workload {
+  kind: string;
+  metadata: { name: string };
+  spec: { template: { spec: Pod } };
+}
+
 export interface Running {
   store: string;
   forwarder: string;
@@ -54,10 +60,12 @@ async function renderedPod(values: string[]): Promise<Pod> {
     ...values,
   ]);
   const set = parseAllDocuments(stdout)
-    .map((document) => document.toJS() as Record<string, never> | null)
-    .find((manifest) => manifest?.["kind"] === "StatefulSet")!;
-  return (set as unknown as { spec: { template: { spec: Pod } } }).spec.template
-    .spec;
+    .map((document) => document.toJS() as Workload | null)
+    .find(
+      (manifest) =>
+        manifest?.kind === "StatefulSet" && manifest.metadata.name === name,
+    )!;
+  return set.spec.template.spec;
 }
 
 function sandboxed(pod: Pod, container: Container): string[] {

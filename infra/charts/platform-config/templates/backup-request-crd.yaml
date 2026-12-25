@@ -49,4 +49,6 @@ spec:
                   - Refused
               message:
                 type: string
+              jobUID:
+                type: string
 {{- end }}

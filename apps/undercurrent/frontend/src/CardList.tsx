@@ -33,6 +33,7 @@ export function CardList({
   const stale = isPageGrey(snapshot.observedAt, now);
   return (
     <section className="cockpit cockpit-screen" aria-label="Cockpit" data-stale={String(stale)}>
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
       <header className="cockpit-header">
         <h1>Cockpit</h1>
         {stale ? <span className="cockpit-stale">stale</span> : null}
