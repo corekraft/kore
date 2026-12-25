@@ -62,7 +62,9 @@ function runRelay(script: string, userHome: string) {
 }
 
 function hcRuns(): string[] {
-  if (!existsSync(log)) return [];
+  if (!existsSync(log)) {
+    return [];
+  }
   return readFileSync(log, "utf8")
     .split("\n")
     .filter((line) => line.startsWith("run "));
