@@ -175,6 +175,31 @@ describe("KeycloakTestUsers", () => {
   });
 });
 
+describe("KeycloakTestUsers lookup by username", () => {
+  it("finds the id of a test user by its exact username", async () => {
+    const { runner, curlCalls } = fakeRunner(
+      () => 'HTTP/2 200\n\n[{"id":"u-7","username":"proof-person-ab12"}]',
+    );
+    const users = await KeycloakTestUsers.connect(repository, runner);
+    await expect(users.findIdByUsername("proof-person-ab12")).resolves.toBe(
+      "u-7",
+    );
+    expect(curlCalls().at(-1)?.input).toContain(
+      "/admin/realms/platform/users?username=proof-person-ab12&exact=true",
+    );
+  });
+
+  it("finds no id when no test user has that exact username", async () => {
+    const { runner } = fakeRunner(
+      () => 'HTTP/2 200\n\n[{"id":"u-8","username":"proof-person-other"}]',
+    );
+    const users = await KeycloakTestUsers.connect(repository, runner);
+    await expect(
+      users.findIdByUsername("proof-person-ab12"),
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe("KeycloakTestUsers check user", () => {
   it("creates the check user with a verified email, a name, a permanent password and no required actions, so no Keycloak required action can stop sign-in", async () => {
     const { runner, curlCalls } = fakeRunner(() => created);

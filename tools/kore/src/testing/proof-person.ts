@@ -9,7 +9,12 @@ import { KeycloakTestUsers } from "./keycloak-test-user.js";
 const serviceNamespace = "agent-runtime";
 const login = "proof-person";
 
-type Users = Pick<KeycloakTestUsers, "create" | "remove">;
+type Users = Pick<KeycloakTestUsers, "create" | "remove" | "findIdByUsername">;
+
+interface SavedPerson {
+  username?: string;
+  subject?: string;
+}
 
 const stateFile = (state: string): string => join(state, "proof-person.json");
 
@@ -59,17 +64,29 @@ async function refuseForeignConfigMap(
   }
 }
 
-async function earlierSubject(state: string): Promise<string | undefined> {
+async function earlierPerson(state: string): Promise<SavedPerson | undefined> {
   try {
-    const { subject } = JSON.parse(
-      await readFile(stateFile(state), "utf8"),
-    ) as { subject: string };
-    return subject;
+    return JSON.parse(await readFile(stateFile(state), "utf8")) as SavedPerson;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return undefined;
     }
     throw error;
+  }
+}
+
+async function removeEarlierPerson(users: Users, state: string): Promise<void> {
+  const earlier = await earlierPerson(state);
+  if (earlier === undefined) {
+    return;
+  }
+  const subject =
+    earlier.subject ??
+    (earlier.username === undefined
+      ? undefined
+      : await users.findIdByUsername(earlier.username));
+  if (subject !== undefined) {
+    await users.remove(subject);
   }
 }
 
@@ -81,8 +98,9 @@ async function makeProofPerson(
 ): Promise<string> {
   const username = `${login}-${randomBytes(4).toString("hex")}`;
   const password = randomBytes(24).toString("base64url");
+  await writeFile(stateFile(state), JSON.stringify({ username }));
   const subject = await users.create(username, password);
-  await writeFile(stateFile(state), JSON.stringify({ subject }));
+  await writeFile(stateFile(state), JSON.stringify({ username, subject }));
   const kubectl = (args: string[], input?: string) =>
     runKubectl(repository, runner, args, input);
   await kubectl(
@@ -111,10 +129,7 @@ export async function runProofPerson(
   state: string,
 ): Promise<void> {
   await refuseForeignConfigMap(repository, runner);
-  const earlier = await earlierSubject(state);
-  if (earlier !== undefined) {
-    await users.remove(earlier);
-  }
+  await removeEarlierPerson(users, state);
   const subject = await makeProofPerson(repository, runner, users, state);
   await users.remove(subject);
   await rm(stateFile(state), { force: true });

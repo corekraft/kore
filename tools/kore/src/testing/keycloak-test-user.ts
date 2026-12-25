@@ -154,6 +154,16 @@ export class KeycloakTestUsers {
     expectStatus(reply, 204, `remove the test user ${userId}`);
   }
 
+  async findIdByUsername(username: string): Promise<string | undefined> {
+    const reply = await this.send(
+      "GET",
+      `/admin/realms/${this.realm}/users?username=${encodeURIComponent(username)}&exact=true`,
+    );
+    expectStatus(reply, 200, `look up the test user ${username}`);
+    const users = JSON.parse(reply.body) as { id: string; username: string }[];
+    return users.find((user) => user.username === username)?.id;
+  }
+
   private async send(
     method: string,
     path: string,

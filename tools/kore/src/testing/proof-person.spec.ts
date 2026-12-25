@@ -32,19 +32,27 @@ function recording({
 
 function fakeUsers(state: string) {
   const live = new Set<string>();
+  const byUsername = new Map<string, string>();
   const passwords: string[] = [];
   const removed: string[] = [];
   const stateAtRemoval: string[] = [];
   let peak = 0;
   let made = 0;
   const users = {
-    create: (_username: string, password: string): Promise<string> => {
+    create: (username: string, password: string): Promise<string> => {
       made += 1;
       const subject = `subject-${made}`;
       passwords.push(password);
+      byUsername.set(username, subject);
       live.add(subject);
       peak = Math.max(peak, live.size);
       return Promise.resolve(subject);
+    },
+    findIdByUsername: (username: string): Promise<string | undefined> => {
+      const subject = byUsername.get(username);
+      return Promise.resolve(
+        subject !== undefined && live.has(subject) ? subject : undefined,
+      );
     },
     remove: async (subject: string): Promise<void> => {
       stateAtRemoval.push(
@@ -56,7 +64,21 @@ function fakeUsers(state: string) {
       live.delete(subject);
     },
   };
-  return { users, live, passwords, removed, stateAtRemoval, peak: () => peak };
+  const seed = (username: string): void => {
+    const subject = `subject-seed-${username}`;
+    byUsername.set(username, subject);
+    live.add(subject);
+    peak = Math.max(peak, live.size);
+  };
+  return {
+    users,
+    seed,
+    live,
+    passwords,
+    removed,
+    stateAtRemoval,
+    peak: () => peak,
+  };
 }
 
 async function emptyState(): Promise<string> {
@@ -84,7 +106,7 @@ test("gives the service the subject of the made-up person, and restarts it", asy
   expect(calls.every(({ args }) => args[1] === "k3d-kore-local")).toBe(true);
 });
 
-test("holds the password in memory and writes only the user id to disk", async () => {
+test("writes only the username and the user id to disk, never the password", async () => {
   const state = await emptyState();
   const repository = await loadRepository("local");
   const { calls, runner } = recording();
@@ -92,7 +114,10 @@ test("holds the password in memory and writes only the user id to disk", async (
 
   await runProofPerson(repository, runner, fake.users, state);
 
-  expect(fake.stateAtRemoval[0]).toBe(JSON.stringify({ subject: "subject-1" }));
+  expect(JSON.parse(fake.stateAtRemoval[0]!)).toEqual({
+    username: expect.stringMatching(/^proof-person-[0-9a-f]{8}$/),
+    subject: "subject-1",
+  });
   expect(fake.stateAtRemoval[0]).not.toContain(fake.passwords[0]!);
   expect(JSON.stringify(calls)).not.toContain(fake.passwords[0]!);
 });
@@ -109,6 +134,39 @@ test("removes the person that an earlier run left before it makes another", asyn
   await runProofPerson(repository, recording().runner, fake.users, state);
 
   expect(fake.removed).toEqual(["subject-earlier", "subject-1"]);
+});
+
+test("finds and removes the person of a run that stopped after it saved the username", async () => {
+  const state = await emptyState();
+  await writeFile(
+    join(state, "proof-person.json"),
+    JSON.stringify({ username: "proof-person-stopped" }),
+  );
+  const repository = await loadRepository("local");
+  const fake = fakeUsers(state);
+  fake.seed("proof-person-stopped");
+
+  await runProofPerson(repository, recording().runner, fake.users, state);
+
+  expect(fake.removed).toEqual([
+    "subject-seed-proof-person-stopped",
+    "subject-1",
+  ]);
+  expect(fake.live.size).toBe(0);
+});
+
+test("removes nothing for a run that stopped before the person was created", async () => {
+  const state = await emptyState();
+  await writeFile(
+    join(state, "proof-person.json"),
+    JSON.stringify({ username: "proof-person-never" }),
+  );
+  const repository = await loadRepository("local");
+  const fake = fakeUsers(state);
+
+  await runProofPerson(repository, recording().runner, fake.users, state);
+
+  expect(fake.removed).toEqual(["subject-1"]);
 });
 
 test("leaves one person at most when a run stops, and removes it on the next run", async () => {
