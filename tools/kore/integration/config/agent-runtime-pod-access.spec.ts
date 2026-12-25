@@ -205,7 +205,11 @@ test("in Substrate the service has rights only in its own atespace: the access p
   ]);
   const setup = parseAllDocuments(stdout)
     .map((document) => document.toJS() as Rendered | null)
-    .find((manifest) => manifest?.metadata.name === "substrate-setup")!.data!;
+    .find(
+      (manifest) =>
+        manifest?.kind === "ConfigMap" &&
+        manifest.metadata.name === "substrate-setup",
+    )!.data!;
   const account = deployed(await manifests(true)).serviceAccountName;
 
   expect(JSON.parse(setup["actor-template.json"]!).metadata.atespace).toBe(
