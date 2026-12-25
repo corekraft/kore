@@ -148,3 +148,39 @@ test("names the cause scan incomplete when grype db status reaches its time limi
   const database = readDatabase(fakeDeps({ db: timedOut() }));
   expect(database.cause).toBe("scan incomplete");
 });
+
+test("keeps the end of the ten-minute scan budget in the output folder, from the first command", () => {
+  const deps = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+  scanTarget(deps, { name: "reference", reference, outDir: "out" });
+  expect(deps.written["out/scan-budget.json"]).toBe(
+    JSON.stringify({ endsAt: "2027-01-10T06:10:00.000Z" }),
+  );
+});
+
+test("runs a later scan of the job before the end of the shared budget", () => {
+  const first = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+  scanTarget(first, { name: "reference", reference, outDir: "out" });
+  const later = fakeDeps({
+    now: "2027-01-10T06:09:00.000Z",
+    written: first.written,
+  });
+  scanTarget(later, { name: "reference", reference, outDir: "out" });
+  expect(later.calls).toHaveLength(2);
+});
+
+test("does not start a command of a later scan after the end of the shared budget", () => {
+  const first = fakeDeps({ now: "2027-01-10T06:00:00.000Z" });
+  scanTarget(first, { name: "reference", reference, outDir: "out" });
+  const later = fakeDeps({
+    now: "2027-01-10T06:10:00.000Z",
+    written: first.written,
+  });
+  const scan = scanTarget(later, {
+    name: "reference",
+    reference,
+    outDir: "out",
+  });
+  expect(later.calls).toEqual([]);
+  expect(scan.status).toBe("incomplete");
+  expect(scan.cause).toBe("scan incomplete");
+});

@@ -27,6 +27,8 @@ export interface ScanDeps {
 }
 
 export const commandLimitMs = 5 * 60 * 1000;
+const scanBudgetMs = 10 * 60 * 1000;
+const scanBudgetFile = "scan-budget.json";
 const missingToolCode = 127;
 
 export function scanTarget(
@@ -36,6 +38,10 @@ export function scanTarget(
   const { name } = input;
   const spdx = `${input.outDir}/${name}.spdx.json`;
   const cyclonedx = `${input.outDir}/${name}.cdx.json`;
+  const budgetLeft = scanBudgetLeft(deps, input.outDir);
+  if (!budgetLeft()) {
+    return budgetFailure(name, "Syft");
+  }
   const syft = deps.run(
     "syft",
     [
@@ -47,9 +53,6 @@ export function scanTarget(
     ],
     { timeoutMs: commandLimitMs },
   );
-  if (syft.timedOut) {
-    return timeLimitFailure(name, "Syft");
-  }
   const syftFailed = syftFailure(name, syft);
   if (syftFailed) {
     return syftFailed;
@@ -61,6 +64,9 @@ export function scanTarget(
       "scan incomplete",
       "the SBOM lists no package.",
     );
+  }
+  if (!budgetLeft()) {
+    return budgetFailure(name, "Grype");
   }
   const grype = deps.run("grype", [`sbom:${spdx}`, "-o", "json"], {
     timeoutMs: commandLimitMs,
@@ -151,6 +157,9 @@ function syftFailure(
   name: string,
   syft: CommandResult,
 ): TargetScan | undefined {
+  if (syft.timedOut) {
+    return timeLimitFailure(name, "Syft");
+  }
   if (syft.code === 0) {
     return undefined;
   }
@@ -162,6 +171,38 @@ function syftFailure(
         "image not readable",
         `Syft exited with code ${syft.code}.`,
       );
+}
+
+function scanBudgetLeft(deps: ScanDeps, outDir: string): () => boolean {
+  const path = `${outDir}/${scanBudgetFile}`;
+  const stored = deps.readText(path);
+  const endsAt =
+    stored === undefined ? startScanBudget(deps, path) : storedEndsAt(stored);
+  return () => Date.parse(deps.now()) < endsAt;
+}
+
+function startScanBudget(deps: ScanDeps, path: string): number {
+  const endsAt = new Date(Date.parse(deps.now()) + scanBudgetMs).toISOString();
+  deps.write(path, JSON.stringify({ endsAt }));
+  return Date.parse(endsAt);
+}
+
+function storedEndsAt(text: string): number {
+  try {
+    const { endsAt } = JSON.parse(text) as { endsAt?: unknown };
+    return typeof endsAt === "string" ? Date.parse(endsAt) : Number.NaN;
+  } catch {
+    return Number.NaN;
+  }
+}
+
+function budgetFailure(target: string, tool: string): TargetScan {
+  return failure(
+    target,
+    "incomplete",
+    "scan incomplete",
+    `The scan budget of the job ended before ${tool} started.`,
+  );
 }
 
 function timeLimitFailure(target: string, tool: string): TargetScan {

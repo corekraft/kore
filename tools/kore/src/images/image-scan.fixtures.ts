@@ -37,13 +37,15 @@ export function fakeDeps(replies: {
   grype?: CommandResult;
   db?: CommandResult;
   files?: Record<string, string>;
+  now?: string;
+  written?: Record<string, string>;
 }): ScanDeps & {
   calls: { command: string; args: string[]; options: CommandOptions }[];
   written: Record<string, string>;
 } {
   const calls: { command: string; args: string[]; options: CommandOptions }[] =
     [];
-  const written: Record<string, string> = {};
+  const written: Record<string, string> = { ...replies.written };
   const files: Record<string, string> = {
     "infra/catalog/image-scan-ignore.json": '{"entries": []}',
     "out/reference.spdx.json": sbom,
@@ -62,11 +64,11 @@ export function fakeDeps(replies: {
       }
       return replies.grype ?? ok(grypeWithFinding);
     },
-    readText: (path) => files[path],
+    readText: (path) => written[path] ?? files[path],
     write(path, text) {
       written[path] = text;
     },
     mkdir() {},
-    now: () => "2027-01-10T06:00:00Z",
+    now: () => replies.now ?? "2027-01-10T06:00:00Z",
   };
 }
