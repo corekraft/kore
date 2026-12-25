@@ -170,6 +170,17 @@ describe("findSecrets judges a web address by where it resolves", () => {
   );
 });
 
+describe("findSecrets keeps the text that follows a corekraft web address", () => {
+  it.each([
+    "https://github.com/corekraft/kore/pull/11,/invented",
+    "https://github.com/corekraft/kore/pull/11)/invented",
+    "https://github.com/corekraft/kore/pull/11?/invented",
+    "https://github.com/corekraft/kore/pull/11=/invented",
+  ])("refuses a path after a corekraft web address, case %#", (title) => {
+    expect(findSecrets({ title })).toEqual(["$.title"]);
+  });
+});
+
 describe("isOtherOwnerLink judges a web address by where it resolves", () => {
   it.each(RESOLVES_OUTSIDE_CORE)(
     "reports a web address that resolves outside corekraft, case %#",

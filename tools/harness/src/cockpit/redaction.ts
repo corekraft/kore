@@ -1,6 +1,7 @@
 const TOKEN_FRAGMENTS = ["ghp_", "github_pat_", "-----BEGIN"];
 const REJECTED_PATTERNS = [...TOKEN_FRAGMENTS, "/home/", "/Users/", "~/"];
 const WEB_ADDRESS = /https:\/\/github\.com\/\S*?(?=\s|https:|$)/g;
+const CORE_LEADING_ADDRESS = /^https:\/\/github\.com\/corekraft\/[\w./-]*/;
 const PATH_START = /(?<![\p{L}\p{Nd}])\/[^\s/]/u;
 const GITHUB_PREFIX = "https://github.com/";
 const CORE_PREFIX = "https://github.com/corekraft/";
@@ -30,8 +31,8 @@ export function isOtherOwnerLink(url: string): boolean {
 }
 
 export function outsideAllowedAddresses(text: string): string {
-  return text.replace(WEB_ADDRESS, (address) =>
-    resolvesIntoCore(address) ? " " : address,
+  return text.replace(WEB_ADDRESS, (token) =>
+    resolvesIntoCore(token) ? token.replace(CORE_LEADING_ADDRESS, " ") : token,
   );
 }
 
