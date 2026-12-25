@@ -70,14 +70,17 @@ async function switchedOn(changes: Changes = {}) {
   const substrateValues = parse(
     await readFile(join(root, nonprodSubstrateValues), "utf8"),
   ) as Record<string, unknown>;
-  const image = `ghcr.io/corekraft/agent-runtime/agent-sandbox@sha256:${"0".repeat(64)}`;
+  const sandboxMirror =
+    "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox";
+  const image = `${sandboxMirror}@sha256:15e77756a14466f0469356fd7e41ce44b6cad3dbba27ce8d80ee6d03713220cd`;
   const shadow = await temporary();
   await link(root, shadow, {
     ...changes,
     [catalogFlags]: JSON.stringify(manifest),
     [nonprodSubstrateValues]: JSON.stringify({
       ...substrateValues,
-      sandbox: { image },
+      setup: { mirror: "ghcr.io/corekraft/kore/mirror/agent-runtime-service" },
+      sandbox: { image, mirror: sandboxMirror },
     }),
   });
   return loadRepository("nonprod", shadow, {

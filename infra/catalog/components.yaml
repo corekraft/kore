@@ -865,7 +865,8 @@
             "deployment/atenet-egress",
             "daemonset/atelet",
             "statefulset/ate-golden-store",
-            "statefulset/postgres"
+            "statefulset/postgres",
+            "agent-sandbox-workers:deployment/agent-runtime"
           ]
       },
       {
