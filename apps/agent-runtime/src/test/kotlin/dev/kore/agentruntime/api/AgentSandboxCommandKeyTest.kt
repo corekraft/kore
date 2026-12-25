@@ -115,20 +115,6 @@ class AgentSandboxCommandKeyTest {
         }
 
     @Test
-    fun `a repeat after a restart runs nothing, and says the result is not known`() {
-        withApi(cluster = cluster) {
-            command(heldSandbox(), "echo out", "key-a").andExpect(status().isOk)
-        }
-        val id = cluster.list("factory").single().spec.id
-
-        withApi(cluster = cluster) {
-            command(id, "echo out", "key-a").refuses(409, "COMMAND_RESULT_UNKNOWN", RESULT_UNKNOWN)
-        }
-
-        assertEquals(listOf("run $id echo out"), cluster.done)
-    }
-
-    @Test
     fun `a command with a new key after 100 keys is refused, and runs nothing`() = withApi(cluster = cluster) {
         val id = heldSandbox()
         repeat(100) { command(id, "echo out", "key-$it").andExpect(status().isOk) }

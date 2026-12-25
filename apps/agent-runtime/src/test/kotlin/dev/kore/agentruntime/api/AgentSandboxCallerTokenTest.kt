@@ -107,6 +107,7 @@ private fun route(action: String, one: String) = when (action) {
     "resume" -> post("$one/resume").contentType(MediaType.APPLICATION_JSON).content(RUN_CALL)
     "open a terminal in" -> get("$one/terminal").upgrading()
     else -> post("$one/commands").contentType(MediaType.APPLICATION_JSON).content("""{"command": "id"}""")
+        .header("Idempotency-Key", "caller-key")
 }
 
 private fun Api.startAs(token: String, holder: String = "lane-writer", suborg: String = "factory") = send(

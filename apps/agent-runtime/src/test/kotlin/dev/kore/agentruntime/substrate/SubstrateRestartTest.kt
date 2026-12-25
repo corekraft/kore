@@ -75,14 +75,20 @@ class SubstrateRestartTest {
         pod = AgentRuntimeSettings.Pod("agent-sandboxes", "", ""),
     )
 
+    private var beforeRun: () -> Unit = {}
+
     private fun cluster() = SubstrateSandboxCluster(
         { arguments -> ate.run(arguments.also { fault(it.first()) }) },
         AgentRuntimeSettings.Substrate(atespace = "trial-space"),
         SandboxRecordFiles(directory),
-    ) { actor, _ ->
-        check(actor in ate.actors) { "no route to $actor" }
-        CommandResult("hello", "", 0)
-    }
+        object : ActorChannel {
+            override fun run(actor: String, command: String): CommandResult {
+                check(actor in ate.actors) { "no route to $actor" }
+                beforeRun()
+                return CommandResult("hello", "", 0)
+            }
+        },
+    )
 
     private fun started(
         identity: WorkerIdentityPort? = null,
@@ -207,7 +213,7 @@ class SubstrateRestartTest {
     fun `a command that ran is answered, also when its time of use cannot be stored`() {
         val service = started()
         val view = service.start(request())
-        Files.createDirectory(directory.resolve("${view.id}.partial"))
+        beforeRun = { Files.createDirectory(directory.resolve("${view.id}.partial")) }
 
         assertEquals("hello", service.runCommand(view.id, "echo hello", "test-key").stdout)
     }

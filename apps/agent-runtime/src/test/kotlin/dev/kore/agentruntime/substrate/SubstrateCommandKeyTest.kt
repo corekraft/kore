@@ -34,14 +34,18 @@ class SubstrateCommandKeyTest {
     private var failNext: RuntimeException? = null
     private var gate: (String) -> Unit = {}
 
-    private val channel = ActorChannel { _, command ->
-        gate(command)
-        failNext?.let {
-            failNext = null
-            throw it
+    private val channel = object : ActorChannel {
+        override fun run(actor: String, command: String): CommandResult {
+            gate(command)
+            failNext?.let {
+                failNext = null
+                throw it
+            }
+            ran += command
+            return CommandResult("out", "", 0)
         }
-        ran += command
-        CommandResult("out", "", 0)
+
+        override fun install(actor: String, command: String): CommandResult = CommandResult("", "", 0)
     }
 
     private val settings = AgentRuntimeSettings(

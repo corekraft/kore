@@ -84,6 +84,7 @@ private class FaultingCluster(private val inner: SandboxCluster = FakeSandboxClu
     var deleteFails = false
     var lostFails = false
     var storeFails = false
+    var storeFailsAfterRun = false
     var brokenSuborg: String? = null
 
     override fun fault(id: String) = fault
@@ -101,6 +102,7 @@ private class FaultingCluster(private val inner: SandboxCluster = FakeSandboxClu
     override fun suspend(id: String) = Unit
     override fun resume(id: String) = Unit
     override fun run(id: String, command: String): CommandResult {
+        if (storeFailsAfterRun) storeFails = true
         return CommandResult("", "", 0)
     }
 
@@ -891,7 +893,7 @@ class SignInEndRulesTest {
         val cluster = FaultingCluster()
         val service = service(cluster)
         val id = service.started(signIn = false)
-        cluster.storeFails = true
+        cluster.storeFailsAfterRun = true
 
         service.runCommand(id, "id", "test-key")
 
