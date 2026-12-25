@@ -28,7 +28,9 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.StartEnded
+import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -134,6 +136,24 @@ class SubstrateRestartTest {
         cluster().remember(record.copy(runState = RunState.SUSPENDED, runVersion = 3, runRequestId = "req-3"))
 
         val after = checkNotNull(cluster().find(view.id))
+        assertEquals(RunState.SUSPENDED, after.runState)
+        assertEquals(3L, after.runVersion)
+        assertEquals("req-3", after.runRequestId)
+    }
+
+    @Test
+    fun `a start of an agent sandbox that is already remembered keeps its run state and its version`() {
+        val spec = SandboxSpec(
+            "sbx-9", "factory", "agent-runtime", "agent-runtime", "sandboxes", SandboxSize("standard", 4, 4),
+        )
+        cluster().create(spec, "session-1", clock.now)
+        cluster().remember(
+            checkNotNull(cluster().find("sbx-9")).copy(runState = RunState.SUSPENDED, runVersion = 3, runRequestId = "req-3"),
+        )
+
+        cluster().create(spec, "session-1", clock.now)
+
+        val after = checkNotNull(cluster().find("sbx-9"))
         assertEquals(RunState.SUSPENDED, after.runState)
         assertEquals(3L, after.runVersion)
         assertEquals("req-3", after.runRequestId)

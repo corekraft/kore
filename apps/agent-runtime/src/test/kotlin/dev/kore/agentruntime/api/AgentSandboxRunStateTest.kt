@@ -7,6 +7,9 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
+private const val RUN_CALL_BODY = "The body is not a run call. Send a JSON object with the string requestId, which is a new " +
+    "id for each call, and the integer runVersion that get gives, such as {\"requestId\": \"req-1\", \"runVersion\": 0}."
+
 private fun Api.heldSandbox(): String =
     service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false)).id
 
@@ -101,6 +104,18 @@ class AgentSandboxRunStateTest {
 
         assertEquals(emptyList<String>(), cluster.done)
     }
+
+    @Test
+    fun `a suspend with no body, or with a runVersion that is no number, says what the body holds`() =
+        withApi(cluster = cluster, suspendEnabled = true) {
+            val id = heldSandbox()
+
+            act(id, "suspend").refuses(400, "FIELD_INVALID", RUN_CALL_BODY)
+            act(id, "suspend", """{"requestId": "req-1", "runVersion": "abc"}""")
+                .refuses(400, "FIELD_INVALID", RUN_CALL_BODY)
+
+            assertEquals(emptyList<String>(), cluster.done)
+        }
 
     @Test
     fun `a resume without a runVersion is refused, and names the field`() = withApi(cluster = cluster) {
