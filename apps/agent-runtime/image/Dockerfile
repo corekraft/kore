@@ -40,7 +40,7 @@ RUN --mount=type=bind,from=roots,source=/roots.deb,target=/tmp/roots.deb set -eu
     rm /tmp/hc.tar.gz; \
     useradd --uid 1000 --create-home --shell /bin/bash agent; \
     install -d -o root -g root -m 0755 /etc/claude-code;
-COPY relay.py ws.py install_claude.py claude-release.json refuse_claude_code.py /usr/local/lib/kore/
+COPY relay.py claude_input.py ws.py install_claude.py claude-release.json refuse_claude_code.py /usr/local/lib/kore/
 COPY --chown=0:0 --chmod=0644 managed-settings.json /etc/claude-code/managed-settings.json
 ENV HOME=/home/agent \
     PATH=/home/agent/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \

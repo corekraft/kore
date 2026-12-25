@@ -62,8 +62,8 @@ again.
 
 The pull request
 [feat(agent-runtime): the relay types into Claude Code only when its input line waits and is empty](https://github.com/corekraft/kore/pull/8634)
-holds the check and its test. The relay does not call the check yet, and the agent
-sandbox image does not hold it yet. A test fails a changed pin until a new probe.
+holds the check and its test. The agent sandbox image holds the check, and the relay
+does not call it yet. A test fails a changed pin until a new probe.
 
 ## Consequences
 
