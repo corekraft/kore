@@ -143,7 +143,7 @@ describe(absentRequester, () => {
   });
 
   test(
-    "the provider's secret reference kind keeps all four rules, loaded from its named module, which is skipped while that module is absent, until [Make the secret reference a namespaced kind with names only](https://github.com/corekraft/kore/issues/5228) lands behind its flag",
+    "the provider's secret reference kind keeps all four rules, loaded from its named module",
     async () => {
       const loaded: unknown = await import(providerKindModule);
       assert.ok(

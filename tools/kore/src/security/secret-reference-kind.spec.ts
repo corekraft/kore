@@ -82,8 +82,46 @@ describe("secretReferenceKind", () => {
   });
 });
 
+describe("secretReferenceKind in a suborg other than platform", () => {
+  test("accepts a secret reference in the namespace of its service and suborg when the suborg is not platform", () => {
+    const decision = secretReferenceKind(
+      requestOf({
+        suborg: "data",
+        namespace: "undercurrent-data-nonprod",
+      }),
+    );
+
+    expect(decision).toEqual({
+      accepted: true,
+      reference: {
+        namespace: "undercurrent-data-nonprod",
+        secretNames: ["billing-api-key"],
+      },
+    });
+  });
+
+  test("refuses a secret reference sent to the platform namespace of a service in another suborg, and the refusal names the namespace of that suborg", () => {
+    const decision = secretReferenceKind(
+      requestOf({
+        suborg: "data",
+        namespace: "undercurrent-platform-nonprod",
+      }),
+    );
+
+    expect(decision.accepted).toBe(false);
+    if (decision.accepted) {
+      return;
+    }
+    expect(decision.message).toContain("undercurrent-data-nonprod");
+  });
+});
+
 describe("namespaceOfService", () => {
   test("names the namespace of a service by its service and environment", () => {
     expect(namespaceOfService("flags", "prod")).toBe("flags-platform-prod");
+  });
+
+  test("names the namespace of a service in a suborg other than platform by its service, suborg and environment", () => {
+    expect(namespaceOfService("flags", "prod", "data")).toBe("flags-data-prod");
   });
 });

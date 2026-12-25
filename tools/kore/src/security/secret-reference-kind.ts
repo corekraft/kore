@@ -3,6 +3,7 @@ export interface SecretReferenceRequest {
   readonly environment: string;
   readonly namespace: string;
   readonly secretNames: readonly string[];
+  readonly suborg?: string;
   readonly value?: string;
 }
 
@@ -18,8 +19,9 @@ export type SecretReferenceDecision =
 export function namespaceOfService(
   service: string,
   environment: string,
+  suborg = "platform",
 ): string {
-  return `${service}-platform-${environment}`;
+  return `${service}-${suborg}-${environment}`;
 }
 
 const valueMessage =
@@ -35,7 +37,11 @@ export function secretReferenceKind(
   if (request.value !== undefined) {
     return refuse(valueMessage);
   }
-  const owned = namespaceOfService(request.service, request.environment);
+  const owned = namespaceOfService(
+    request.service,
+    request.environment,
+    request.suborg,
+  );
   if (request.namespace !== owned) {
     return refuse(
       `The secret reference of \`${request.service}\` in \`${request.environment}\` lives in its namespace \`${owned}\`. Send it to that namespace, not to \`${request.namespace}\`.`,
