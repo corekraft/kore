@@ -14,7 +14,10 @@ vi.mock("../config/index.js", () => ({
   }),
 }));
 vi.mock("../runtime/index.js", () => ({ ProcessRunner: class {} }));
-vi.mock("./keycloak-test-user.js", () => ({ KeycloakTestUsers: class {} }));
+vi.mock("./keycloak-test-user.js", () => ({
+  defaultRealm: "platform",
+  KeycloakTestUsers: class {},
+}));
 
 interface Call {
   command: string;
