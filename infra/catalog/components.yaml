@@ -851,7 +851,6 @@
         "ownsCRDs": [],
         "dependencies":
           [
-            "cert-manager",
             "kore-agent-substrate-crds",
             "kore-agent-substrate-signer",
             "kore-storage"
@@ -1470,6 +1469,7 @@
         "featureFlag": "agent-runtime-service",
         "ownsCRDs": [],
         "dependencies": [
+          "kore-agent-runtime-certificate",
           "kore-agent-substrate",
           "kore-image-policy",
           "kore-local-tls",

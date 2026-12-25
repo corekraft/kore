@@ -1,4 +1,2 @@
 caller:
   namespace: agent-runtime--nonprod
-certificate:
-  issuer: kore-local-ca

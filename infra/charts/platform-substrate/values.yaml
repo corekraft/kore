@@ -2,8 +2,6 @@ assetBase: gs://gvisor/releases
 caller:
   namespace: agent-runtime
   name: agent-runtime
-certificate:
-  issuer: ""
 setup:
   namespace: agent-runtime-substrate-setup
   app: substrate-setup
