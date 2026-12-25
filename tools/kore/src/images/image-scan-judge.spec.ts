@@ -1,22 +1,13 @@
 import { expect, test } from "vitest";
 import type { ImageScanIgnoreEntry } from "./image-scan-ignore.js";
 import {
-  databaseProblem,
   judgeImageScan,
   parseGrypeFindings,
   renderImageScanVerdict,
-  type DatabaseCheck,
   type TargetScan,
 } from "./image-scan-judge.js";
 
 const now = "2027-01-10T06:00:00Z";
-const freshDatabase: DatabaseCheck = {
-  status: {
-    schemaVersion: "v6.1.3",
-    built: "2027-01-09T12:00:00Z",
-    from: "https://example.invalid/vulnerability-db.tar.zst",
-  },
-};
 const fixedCritical = {
   target: "reference",
   id: "CVE-2026-0001",
@@ -70,7 +61,6 @@ test("reads a Grype report with no match list as an incomplete scan", () => {
 test("names a fixed Critical finding with no accepted entry as blocking after the switch", () => {
   const verdict = judgeImageScan({
     now,
-    database: freshDatabase,
     scans: [scanned([fixedCritical])],
     ignore: [],
   });
@@ -82,7 +72,6 @@ test("names a fixed Critical finding with no accepted entry as blocking after th
 test("lists a High finding with no fix and no accepted entry as missing, and blocks nothing for it", () => {
   const verdict = judgeImageScan({
     now,
-    database: freshDatabase,
     scans: [scanned([unfixedHigh])],
     ignore: [],
   });
@@ -93,7 +82,6 @@ test("lists a High finding with no fix and no accepted entry as missing, and blo
 test("accepts a fixed finding that an active entry names", () => {
   const verdict = judgeImageScan({
     now,
-    database: freshDatabase,
     scans: [scanned([fixedCritical])],
     ignore: [accepted],
   });
@@ -104,7 +92,6 @@ test("accepts a fixed finding that an active entry names", () => {
 test("names an expired entry as blocking when a built image still has its finding", () => {
   const verdict = judgeImageScan({
     now,
-    database: freshDatabase,
     scans: [scanned([fixedCritical])],
     ignore: [{ ...accepted, expires: "2027-01-01" }],
   });
@@ -117,7 +104,6 @@ test("names an expired entry as blocking when a built image still has its findin
 test("does not block on an expired entry that no built image has as a finding", () => {
   const verdict = judgeImageScan({
     now,
-    database: freshDatabase,
     scans: [scanned([])],
     ignore: [{ ...accepted, expires: "2027-01-01" }],
   });
@@ -125,43 +111,9 @@ test("does not block on an expired entry that no built image has as a finding", 
   expect(verdict.blocking).toEqual([]);
 });
 
-test("names a database built more than five days before the scan as blocking", () => {
-  expect(
-    databaseProblem(
-      { status: { ...freshDatabase.status!, built: "2027-01-04T05:59:59Z" } },
-      now,
-    ),
-  ).toContain("more than five days before this scan");
-});
-
-test("accepts a database built exactly five days before the scan", () => {
-  expect(
-    databaseProblem(
-      { status: { ...freshDatabase.status!, built: "2027-01-05T06:00:00Z" } },
-      now,
-    ),
-  ).toBeUndefined();
-});
-
-test("names a database that cannot be read as blocking, and shows the problem", () => {
-  const verdict = judgeImageScan({
-    now,
-    database: {
-      problem:
-        "grype db status failed: no database. Run grype db update, then scan again.",
-    },
-    scans: [],
-    ignore: [],
-  });
-  expect(verdict.blocking).toEqual([
-    "grype db status failed: no database. Run grype db update, then scan again.",
-  ]);
-});
-
 test("names an ignore file that cannot be read as blocking", () => {
   const verdict = judgeImageScan({
     now,
-    database: freshDatabase,
     scans: [],
     ignore: [],
     ignoreProblem:
@@ -175,7 +127,6 @@ test("names an ignore file that cannot be read as blocking", () => {
 test("names a failed or incomplete scan as blocking, and shows why", () => {
   const verdict = judgeImageScan({
     now,
-    database: freshDatabase,
     scans: [
       {
         target: "backstage",
@@ -194,7 +145,6 @@ test("names a failed or incomplete scan as blocking, and shows why", () => {
 test("refuses no release in audit mode, even with blocking findings", () => {
   const verdict = judgeImageScan({
     now,
-    database: freshDatabase,
     scans: [scanned([fixedCritical])],
     ignore: [],
   });
@@ -203,20 +153,17 @@ test("refuses no release in audit mode, even with blocking findings", () => {
   expect(verdict.blocking).toHaveLength(1);
 });
 
-test("renders each finding, missing entry, expired entry and the database record", () => {
+test("renders each finding, missing entry and expired entry", () => {
   const text = renderImageScanVerdict(
     judgeImageScan({
       now,
-      database: freshDatabase,
       scans: [scanned([fixedCritical, unfixedHigh])],
       ignore: [{ ...accepted, expires: "2027-01-01" }],
     }),
-    freshDatabase,
   );
   expect(text).toContain("CVE-2026-0001 in reference: Critical, fixed");
   expect(text).toContain("CVE-2026-0002 in reference: High, no fix");
   expect(text).toContain("## Missing accepted entries");
   expect(text).toContain("Ignore entry CVE-2026-0001 expired on 2027-01-01");
-  expect(text).toContain("schemaVersion v6.1.3, built 2027-01-09T12:00:00Z");
   expect(text).toContain("Mode: audit. Nothing is refused.");
 });
