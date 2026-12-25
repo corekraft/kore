@@ -6,6 +6,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.Executor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -38,7 +39,8 @@ class ExpirySweeperTest {
     }
 
     private val cluster = FakeSandboxCluster()
-    private val service = SandboxService(cluster, settings, clock, CountingIds())
+    private val inline = Executor(Runnable::run)
+    private val service = SandboxService(cluster, settings, clock, CountingIds(), refills = inline)
     private val sweeper = ExpirySweeper(service, settings, clock)
 
     private fun sandbox(age: Duration, holder: String? = "session-1", id: String = "sbx-1") {
@@ -64,7 +66,8 @@ class ExpirySweeperTest {
         sandbox(Duration.ofHours(2), id = "sbx-1")
         sandbox(Duration.ofHours(2), id = "sbx-2")
 
-        ExpirySweeper(SandboxService(failing, settings, clock, CountingIds()), settings, clock).sweep()
+        val overFailing = SandboxService(failing, settings, clock, CountingIds(), refills = inline)
+        ExpirySweeper(overFailing, settings, clock).sweep()
     }
 
     @Test
@@ -142,10 +145,11 @@ class ExpirySweeperTest {
     fun `touch moves the last-active time and so keeps the agent sandbox alive`() {
         listOf("sbx-1", "sbx-2", "sbx-3").forEach { sandbox(Duration.ofHours(3), id = it) }
         lateinit var touched: SandboxService
-        touched = SandboxService(cluster, settings, clock, CountingIds(), {
+        val archive = ArchivePort {
             touched.touch("sbx-3")
             ArchiveResult.Failed("the archive store is down")
-        })
+        }
+        touched = SandboxService(cluster, settings, clock, CountingIds(), archive, refills = inline)
 
         touched.touch("sbx-1")
         ExpirySweeper(touched, settings, clock).sweep()

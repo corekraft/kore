@@ -129,6 +129,8 @@ commands and for the terminal.
   agent sandbox without the mark runs a command in it or opens its terminal. For
   the terminal of a marked agent sandbox, see
   [One named person opens the terminal of a marked agent sandbox](0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md).
+  Add no second caller to that list, and make no second atespace, until the
+  router limits a caller to its atespace.
 
 A trial of 2026-12-22 showed this route. The router admitted the ID of
 agent-runtime and refused another ServiceAccount and `kubectl ate proxy actor`.

@@ -11,8 +11,10 @@ afterEach(removeStepRoots);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const READ = "Read the agent-runtime-images flag from the nonprod overlay";
 const OVERLAY = "infra/environments/nonprod/environment.yaml";
+const NEW_COMMIT = "47edb19a16c1ffd4be0596585c826df5bdc8f787";
 const SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM = [
   "f74adba696a53b244ebcb99276517051710a8299",
+  NEW_COMMIT,
 ];
 const SIGNERS_THAT_SCAN_THE_IMAGE = [
   "7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5",
@@ -115,6 +117,14 @@ describe("a change to one application starts only its own image build", () => {
 });
 
 describe("the images of agent-runtime are signed as each other app image", () => {
+  it("calls the signer that loads Java from the release file checked by sha256", async () => {
+    const images = callerJobText(await callerText(), "images");
+
+    expect(images).toContain(
+      `    uses: corekraft/kore/.github/workflows/app-images.yml@${NEW_COMMIT}\n`,
+    );
+  });
+
   it("calls the images workflow at a commit that the policy of the cluster trusts", async () => {
     const images = callerJobText(await callerText(), "images");
     const called =

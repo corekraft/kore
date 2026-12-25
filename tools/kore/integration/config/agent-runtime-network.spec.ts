@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { findRoot } from "../../src/config/index.js";
-import { substrateRouterPort } from "./agent-substrate-upstream-render-support.js";
+import { substrateRouterPodPort } from "./agent-substrate-upstream-render-support.js";
 
 const run = promisify(execFile);
 
@@ -63,7 +63,7 @@ const serviceRules: EgressRule[] = [
     mesh,
   ),
   inCluster("ate-system", { app: "ate-api-server" }, 443, mesh),
-  inCluster("ate-system", { app: "atenet-router" }, await substrateRouterPort(), mesh),
+  inCluster("ate-system", { app: "atenet-router" }, await substrateRouterPodPort(), mesh),
 ];
 
 async function policies(...args: string[]): Promise<NetworkPolicy[]> {
