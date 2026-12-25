@@ -129,7 +129,10 @@ class Work:
                 raise Busy("A later ticket replaced ticket %d in the relay. It takes no ticket twice: drop this request." % number)
             highest = max(self.started | {self.number or 0})
             if number < highest:
-                raise Busy("The relay takes ticket %d no more. Send this ticket with a number higher than %d." % (number, highest))
+                raise Busy(
+                    "The relay takes ticket %d no more: ticket %d came before it. Give this work to a new agent sandbox, "
+                    "which takes any number. Send the next ticket to this sandbox with a number above %d." % (number, highest, highest)
+                )
             self.claude.ensure_waiting()
             return self.begin(number, ticket, archive)
 

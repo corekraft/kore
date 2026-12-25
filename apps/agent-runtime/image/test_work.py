@@ -513,7 +513,8 @@ class ReadWorkTest(WorkCase):
                     self.restart()
                 with self.assertRaises(work.Busy) as refused:
                     self.work.start(8000, "made-up", SOURCE)
-                self.assertIn("higher than 8519", str(refused.exception))
+                self.assertIn("a new agent sandbox", str(refused.exception))
+                self.assertIn("above 8519", str(refused.exception))
         self.assertEqual(TICKET, self.read("ticket.md"))
         self.assertEqual(1, len(self.claude.said))
 
