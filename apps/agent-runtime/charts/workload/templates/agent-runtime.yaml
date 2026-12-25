@@ -71,12 +71,20 @@ spec:
             - name: AGENTRUNTIME_FLAGSFILE
               value: /etc/agent-runtime/flags/flags.json
             {{- end }}
-            {{- with .Values.callerTokens.issuer }}
+            {{- $issuer := .Values.callerTokens.issuer }}
+            {{- if and .Values.callerTokens.jwkSetUri (not $issuer) }}
+            {{- $issuer = printf "https://%s/realms/platform" (required "set keycloakHostname, which kore passes from the environment's platform field" .Values.keycloakHostname) }}
+            {{- end }}
+            {{- with $issuer }}
             - name: AGENTRUNTIME_CALLERTOKENS_ISSUER
               value: {{ . | quote }}
             {{- end }}
             {{- with .Values.callerTokens.jwkSetUri }}
             - name: AGENTRUNTIME_CALLERTOKENS_JWKSETURI
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.person.clientId }}
+            - name: AGENTRUNTIME_PERSON_CLIENTID
               value: {{ . | quote }}
             {{- end }}
             {{- with .Values.serviceLimits }}

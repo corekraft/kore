@@ -198,6 +198,7 @@ function backstageHostArgs(
 const keycloakHostComponents = [
   "kore-platform-keycloak",
   "kore-platform-backstage",
+  "kore-agent-runtime",
 ];
 
 function keycloakHostArgs(
