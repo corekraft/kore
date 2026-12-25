@@ -14,6 +14,8 @@ A different domain or product uses the capabilities of the owner. It never
 writes a resource that a different owner holds. With one writer, each change
 stays applied. No second writer can undo it.
 
+One recorded exception: [The closing-words step is a second writer of the release body, and the release content proof accepts the body it leaves](../../domains/factory/decisions/0405-the-closing-words-step-is-a-second-writer-of-the-release-body-and-the-release-content-proof-accepts-the-body-it-leaves.md).
+
 An app uses Kore only through Kore APIs
 ([Each app requests its desired state from its own repository](app-requests-its-desired-state.md)).
 Each Kore API is a capability of a domain. Thus each request from the app goes
