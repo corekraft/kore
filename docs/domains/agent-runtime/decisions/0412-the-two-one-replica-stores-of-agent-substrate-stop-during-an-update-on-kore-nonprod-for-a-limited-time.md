@@ -9,7 +9,7 @@ last-verified: 2026-12-25
 
 Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 
-Refines: [It just works](../../../principles/platform/it-just-works.md), [Every change keeps the platform and each app available](../../../decisions/0387-every-change-keeps-the-platform-and-each-app-available.md). The second names the departure. For a limited time, this record permits the stop, because no person or agent uses these parts now.
+Refines: [It just works](../../../principles/platform/it-just-works.md), [Every change keeps the platform and each app available](../../../decisions/0387-every-change-keeps-the-platform-and-each-app-available.md). The second does not list these two stores among its departures. This record adds them as a new, time-limited departure from that decision, because no person or agent uses them now.
 
 ## Context
 
