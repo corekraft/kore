@@ -14,6 +14,7 @@ export const copies: Record<string, string[]> = {
     `${installs}/ate-controller.yaml`,
     `${installs}/ate-system-networkpolicies.yaml`,
     `${installs}/atelet.yaml`,
+    `${installs}/atenet-egress.yaml`,
     `${installs}/atenet-router.yaml`,
     `${installs}/generated/role.yaml`,
     `${installs}/postgres/postgres.yaml`,
@@ -88,6 +89,15 @@ export function byName(manifests: Manifest[]): Manifest[] {
 
 export const workers = "agent-sandbox-workers";
 
+export const testedElsewhere = [
+  "ate-golden-store",
+  "atenet-router",
+  "atenet-egress",
+  "postgres",
+  "golden-digest",
+  "agent-runtime-template-reader",
+];
+
 export const roleKinds = ["Role", "ClusterRole"];
 
 export const rbacKinds = [...roleKinds, "RoleBinding", "ClusterRoleBinding"];
@@ -102,7 +112,37 @@ interface PodTemplate {
   };
 }
 
-export async function substrateRouterPort(): Promise<number> {
+interface ServiceSpec {
+  clusterIP?: string;
+  ports: { name: string; port: number; targetPort: number }[];
+}
+
+async function substrateDialPort(
+  service: string,
+  portName: string,
+): Promise<number> {
+  const found = (await upstream("platform-substrate")).find(
+    ({ kind, metadata }) => kind === "Service" && metadata.name === service,
+  );
+  const spec = found?.spec as ServiceSpec | undefined;
+  const named = spec?.ports.find((port) => port.name === portName);
+  if (!named) {
+    throw new Error(
+      `The Service ${service} has no port named ${portName}. Check infra/charts/platform-substrate/upstream/manifests/ate-install.`,
+    );
+  }
+  return spec?.clusterIP === "None" ? named.targetPort : named.port;
+}
+
+export function substrateRouterServicePort(): Promise<number> {
+  return substrateDialPort("atenet-router", "https");
+}
+
+export function substrateApiDialPort(): Promise<number> {
+  return substrateDialPort("api", "grpc");
+}
+
+export async function substrateRouterPodPort(): Promise<number> {
   const router = (await upstream("platform-substrate")).find(
     ({ kind, metadata }) =>
       kind === "Deployment" && metadata.name === "atenet-router",

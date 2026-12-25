@@ -49,11 +49,12 @@ Permit the keys in the table as Kubernetes Secrets.
 | `postgres-ca-pool`     | `podcertificate-controller-system` | CA          | `podcertificate-controller`        |
 | `actor-id-jwt-pool`    | `ate-system`                       | JWT signing | `ate-api-server`, `ate-idp-server` |
 | `actor-id-ca-pool`     | `ate-system`                       | CA          | `ate-api-server`                   |
-| `egress-mitm-ca-pool`  | `ate-system`                       | CA          | `atenet-egress`, `ate-controller`  |
+| `egress-mitm-ca-pool`  | `ate-system`                       | CA          | `ate-controller`                   |
 
 A part gets a key only when the table names it. Each part mounts its Secret.
 Only `ate-controller` reads one through the Kubernetes API, and only
-`egress-mitm-ca-pool` by its name.
+`egress-mitm-ca-pool` by its name. The egress gateway of this install does not
+read `egress-mitm-ca-pool`.
 
 ### Who makes the keys
 
@@ -95,7 +96,7 @@ On 2026-12-23, git configures no copy of these Secrets that leaves kore-nonprod.
   them there, as
   [its configuration](../../../../infra/hosts/vps/roles/k3s/templates/config.yaml.j2)
   sets. The key is on the same disk
-  ([the k3s key exception](../../secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
+  ([The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](../../secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
 - The backup jobs are off in
   [the kore-nonprod environment](../../../../infra/environments/nonprod/environment.yaml):
   `database-backups`, `ledger-offsite-copy`, `certificate-capture` and
@@ -118,7 +119,7 @@ On 2026-12-23, git configures no copy of these Secrets that leaves kore-nonprod.
 
 Rotate each key after a suspected leak. Rotate a CA before its certificate is
 300 days old. The certificate lives one year. Do a planned rotation only when
-no agent sandbox runs.
+no agent sandbox runs. Each `kubectl` step uses `--context kore-nonprod`.
 
 1. Get the approval of owner-main for the work in kore-nonprod.
 2. Confirm that no agent sandbox runs. After a suspected leak, stop each one.
@@ -133,6 +134,21 @@ fail until each part restarts.
 
 A rotation does not change a copy. An old copy of the datastore still holds the
 old key.
+
+### The exception to It just works
+
+On 2026-12-25, owner-main approved this exception to
+[It just works](../../../principles/platform/it-just-works.md). It covers a
+rotation of the keys in [the table](#the-keys-and-their-readers) and of the
+store keys of
+[The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store](0361-the-object-store-keys-that-a-job-makes-for-agent-substrate-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md).
+
+- The exception is for kore-nonprod only.
+- A rotation stops the agent sandboxes for some minutes.
+- The exception ends when the keys move to the secrets store. It ends on
+  2027-03-31 at the latest.
+- Rehearse the rotation steps of the two records on
+  [a local cluster](#the-local-proof-cluster) by 2027-01-06.
 
 ### When it ends
 
@@ -161,11 +177,14 @@ limits:
 - The cluster ends at most 24 hours after its start. The proof shows that no
   cluster, container or volume of the run stays.
 - The keys die with the cluster.
-- Before the start, the proof names the person or session that may delete the
-  cluster. No cluster starts without one. That party deletes it within 24 hours.
+- Before the start, the proof names the person who deletes the cluster. No
+  cluster starts without one. That person deletes it within 24 hours.
 - A guard refuses `k3d cluster delete` to an agent. No agent works around the
   guard.
 - The run takes the lease `~/lanes/local.lease` and obeys the load limits.
+
+Until 2027-01-06, the exception also covers one throwaway local cluster at a time
+for the rehearsal of the rotation steps, with the same limits.
 
 ## Consequences
 
@@ -177,6 +196,5 @@ limits:
   the hosts that the egress gateway inspects.
 - A later change that installs a part of the table adds its key to the Job. A
   key or a reader that the table does not name needs a new record.
-- A rotation is not yet free of downtime. The change that turns the flag on
-  solves this or records it as an exception to
-  [It just works](../../../principles/platform/it-just-works.md).
+- A rotation is not free of downtime.
+  [The exception to It just works](#the-exception-to-it-just-works) records this.

@@ -5,6 +5,8 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import {
+  componentValues,
+  featureHelmArgs,
   findRoot,
   loadRepository,
   platformHelmArgs,
@@ -17,21 +19,33 @@ interface Resource {
   kind: string;
   metadata: { name: string; annotations?: Record<string, string> };
   spec: {
-    deletionPolicy?: string;
+    managementPolicies?: string[];
     providerConfigRef?: { kind: string; name: string };
     forProvider: Record<string, unknown>;
   };
 }
 
-async function render(set: string[] = []): Promise<string> {
+async function render(
+  set: string[] = [],
+  environment = "local",
+): Promise<string> {
   const root = await findRoot();
-  const repository = await loadRepository("local");
+  const repository = await loadRepository(environment);
+  const component = repository.catalog.components.find(
+    (candidate) => candidate.name === "kore-platform-keycloak",
+  )!;
+  const valuesArgs = componentValues(repository, component).flatMap((file) => [
+    "--values",
+    join(root, file),
+  ]);
   const { stdout } = await run("helm", [
     "template",
     "kore-platform-keycloak",
     join(root, "infra/charts/platform-keycloak"),
     "--namespace",
     "keycloak",
+    ...valuesArgs,
+    ...featureHelmArgs(repository.environment),
     ...platformHelmArgs(repository.environment, "kore-platform-keycloak"),
     ...set,
   ]);
@@ -80,6 +94,30 @@ async function onlyOf(kind: string): Promise<Resource> {
 
 test("the default render names no kore-terminal object, so with the flag off nothing reaches a cluster", async () => {
   assert.deepEqual(await ownerResources([]), []);
+});
+
+test("the default render of nonprod names the four kore-terminal objects with the Client enabled, and the default render of local names none", async () => {
+  const local = parseAllDocuments(await render([], "local")).map(
+    (document) => document.toJS() as Resource | null,
+  );
+  assert.deepEqual(
+    local.filter(
+      (document) =>
+        document !== null && document.metadata.name.startsWith("kore-terminal"),
+    ),
+    [],
+  );
+  const nonprod = (
+    parseAllDocuments(await render([], "nonprod")).map(
+      (document) => document.toJS() as Resource | null,
+    )
+  ).filter(
+    (document): document is Resource =>
+      document !== null && document.metadata.name.startsWith("kore-terminal"),
+  );
+  assert.deepEqual(nonprod.map((resource) => resource.kind).sort(), ownedKinds);
+  const client = nonprod.find((resource) => resource.kind === "Client");
+  assert.equal(client?.spec.forProvider.enabled, true);
 });
 
 test("with the flag on and no disabled value, the kore-terminal Client is enabled", async () => {
@@ -188,20 +226,23 @@ test("the kore-terminal Client sets no session limit and no redirect, so the ses
   }
 });
 
-test("the audience mapper adds agent-runtime to the access token of kore-terminal and to no ID token, and the render holds no other audience mapper", async () => {
+test("the audience mapper adds the custom audience agent-runtime to the access token of kore-terminal and to no ID token, and names no client audience", async () => {
   const mapper = await onlyOf("AudienceProtocolMapper");
   assert.deepEqual(
     {
       realmId: mapper.spec.forProvider.realmId,
       clientIdRef: mapper.spec.forProvider.clientIdRef,
-      includedClientAudience: mapper.spec.forProvider.includedClientAudience,
+      includedCustomAudience: mapper.spec.forProvider.includedCustomAudience,
+      hasIncludedClientAudience:
+        "includedClientAudience" in mapper.spec.forProvider,
       addToAccessToken: mapper.spec.forProvider.addToAccessToken,
       addToIdToken: mapper.spec.forProvider.addToIdToken,
     },
     {
       realmId: "platform",
       clientIdRef: { name: "kore-terminal" },
-      includedClientAudience: "agent-runtime",
+      includedCustomAudience: "agent-runtime",
+      hasIncludedClientAudience: false,
       addToAccessToken: true,
       addToIdToken: false,
     },
@@ -259,7 +300,7 @@ test("each kore-terminal object is declared in the Keycloak API group that holds
   );
 });
 
-test("each kore-terminal object orphans on delete and is never pruned by a sync, like the other Keycloak clients", async () => {
+test("each kore-terminal object keeps the orphan rule and is never pruned by a sync, like the other Keycloak clients", async () => {
   const owned = await ownerResources();
   assert.deepEqual(owned.map((resource) => resource.kind).sort(), [
     "AudienceProtocolMapper",
@@ -268,10 +309,10 @@ test("each kore-terminal object orphans on delete and is never pruned by a sync,
     "ClientOptionalScopes",
   ]);
   for (const resource of owned) {
-    assert.equal(
-      resource.spec.deletionPolicy,
-      "Orphan",
-      `${resource.kind} orphans on delete`,
+    assert.deepEqual(
+      resource.spec.managementPolicies,
+      ["Observe", "Create", "Update", "LateInitialize"],
+      `${resource.kind} keeps the orphan rule`,
     );
     assert.equal(
       resource.metadata.annotations?.["argocd.argoproj.io/sync-options"],

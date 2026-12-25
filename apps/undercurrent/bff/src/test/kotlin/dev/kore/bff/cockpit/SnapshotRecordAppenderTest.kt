@@ -30,6 +30,9 @@ private const val PLAN_KEY = "undercurrent:plan:infra/plans/24-undercurrent-cock
 private fun planned(): ObjectNode =
     ObjectMapper().readTree(File("../schema/fixtures/plan-undercurrent.json")) as ObjectNode
 
+private fun products(): ObjectNode =
+    ObjectMapper().readTree(File("../schema/fixtures/products.json")) as ObjectNode
+
 private fun ObjectNode.withoutStep(index: Int): ObjectNode = also {
     (it.get("plans").get(0).get("steps") as ArrayNode).remove(index)
 }
@@ -106,6 +109,38 @@ private fun TestDatabase.heartbeatEpochSeconds(): String? =
 class SnapshotRecordAppenderTest :
     DescribeSpec({
         describe("SnapshotRecordAppender") {
+            it("appends a record for each product and for each service that names a domain") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool -> appenderOn(pool).append(SnapshotPost(products())) }
+
+                database
+                    .rows(
+                        "SELECT subjectKey, kind FROM record WHERE kind IN ('product', 'service') " +
+                            "ORDER BY subjectKey"
+                    )
+                    .shouldBe(
+                        listOf(
+                            listOf("delivery-probe:service:delivery-probe", "service"),
+                            listOf("flagger:product:flagger", "product"),
+                            listOf("undercurrent:product:undercurrent", "product"),
+                            listOf("undercurrent:service:undercurrent", "service"),
+                        )
+                    )
+            }
+
+            it("appends nothing when a repeated post of the products changes only its stamp") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    val appender = appenderOn(pool)
+                    appender.append(SnapshotPost(products()))
+                    appender.append(SnapshotPost(products().observedAt(LATER_OBSERVED)))
+                }
+
+                database.recordCount() shouldBe 4
+            }
+
             it("appends one record for each subject that a first post names") {
                 val database = PostgresForTests.migratedDatabase()
 

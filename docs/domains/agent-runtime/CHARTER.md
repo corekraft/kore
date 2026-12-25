@@ -17,8 +17,7 @@ exception, with its own conditions and limits. See
 
 The decision is
 [Agents run in throwaway Kata Containers agent sandboxes on Kubernetes, and tokens stay outside the sandbox](../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md).
-Where the agent sandboxes run is
-[kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](../host-node/decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md).
+The record [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md) replaces the runtime of that decision: Agent Substrate runs the agent sandboxes. No plan or record on main decides the node that the workers run on yet.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
@@ -36,7 +35,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   size, its start time, and links to its telemetry and its transcript.
 - **Steering through Herdr.** Each agent sandbox runs its own hc. The owner's
   Mac adds each held agent sandbox as an hc machine, and a holder steers the
-  agent sandboxes its grants name.
+  agent sandboxes its grants name. A marked agent sandbox is the exception: no
+  agent client steers it. It gets its work by ticket number only. See
+  [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md).
 - **An archive at the end.** The transcript goes to SeaweedFS and the
   OpenTelemetry data goes to the telemetry stack before the agent sandbox ends.
 
@@ -58,8 +59,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 - **Factory** spawns sessions through the API and moves its lanes into agent
   sandboxes one at a time.
-- **Host and node** runs kore-agent-runner as the agent sandbox node of
-  kore-nonprod.
+- **Host and node** has no agent sandbox node on main: the role that made
+  kore-agent-runner one is removed. No plan or record on main decides the node
+  that the workers run on yet.
 - **Identity** owns the grants. Until the Grants service is delivered, the
   grants of the `factory` suborg are one interim list. Identity approves that
   list, and this domain reads it.
@@ -88,6 +90,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
   A marked agent sandbox that crashed, or that lost its actor, has no files left
   to archive. The service ends it at the next sweep.
-- **No agent sandbox sees another** unless a grant names it.
+- **No agent sandbox sees another** unless a grant names it. One exception: each
+  caller of a suborg reads the owner notices of that suborg, which name its
+  marked agent sandboxes. See
+  [agent-runtime adopts Agent Substrate for its agent sandboxes and stays the one API in front of it](decisions/0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
 - **No downtime.** A change to the agent runtime or its node stops no running
   lane.

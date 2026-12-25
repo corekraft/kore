@@ -180,70 +180,138 @@ test("redacts a value that kubectl echoes in its error", async () => {
   expect(message).not.toContain(SECRET);
 });
 
-const flagger = {
-  database: "flag-service-db",
-  bucket: "kore-flagger-backups",
-  credentials: { secret: "flagger-backup-write" },
-  servicePath: {
-    organization: "corekraft",
-    suborganization: "platform",
-    service: "flagger",
+test.each(["vps", "nonprod"])(
+  "refuses --database in %s, naming the ticket that refuses an own backup target, before stdin is read or kubectl runs, so no database key replaces a shared one",
+  async (name) => {
+    const { runner, run } = kubectl();
+    const stdin = vi.fn(async () => document);
+    const message = await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, name }),
+        runner,
+        stdin,
+        "flag-service-db",
+      ),
+    );
+    expect(message).toContain(
+      "A database with its own backup target has no allowed key source",
+    );
+    expect(message).toContain("https://github.com/corekraft/kore/issues/8927");
+    expect(message).toContain("flag-service-db");
+    expect(stdin).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
   },
-};
+);
 
-test("with a database, the Secret is the one that its own target names, not the shared one", async () => {
-  const { runner, run } = kubectl();
-  const result = await writeBackupWriteCredential(
-    fakeRepository({
-      ...environment,
-      backup: { ...backup, databaseTargets: [flagger] },
-    }),
-    runner,
-    async () => document,
-    "flag-service-db",
+test("the --database refusal in vps has the exact text, with no entry to remove", async () => {
+  const { runner } = kubectl();
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(
+      fakeRepository(environment),
+      runner,
+      async () => document,
+      "flag-service-db",
+    ),
   );
-  expect(result.secret).toBe("flagger-backup-write");
-  expect(JSON.parse(applyCall(run)[2]!.input!).metadata.name).toBe(
-    "flagger-backup-write",
+  expect(message).toBe(
+    'kore backup write-credential refuses --database flag-service-db in vps. It read and applied nothing. No database gets its own backup target. Do not pipe this key. This command applies only the write key of the shared target, and only for a vps target of kind interim. See "A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927).',
   );
 });
 
-test("a database with no target of its own is refused before stdin is read, so its key never replaces the shared one", async () => {
-  const { runner, run } = kubectl();
-  const stdin = vi.fn(async () => document);
-  expect(
-    await refusalOf(() =>
-      writeBackupWriteCredential(
-        fakeRepository(environment),
-        runner,
-        stdin,
-        "flag-service-db",
-      ),
+test("the --database refusal says to remove the entry only when the overlay declares that entry", async () => {
+  const { runner } = kubectl();
+  const declared = fakeRepository({
+    ...environment,
+    backup: {
+      ...backup,
+      databaseTargets: [{ database: "flag-service-db" }],
+    },
+  });
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(
+      declared,
+      runner,
+      async () => document,
+      "flag-service-db",
     ),
-  ).toContain(
-    "backup.databaseTargets in the vps overlay names no flag-service-db",
   );
-  expect(stdin).not.toHaveBeenCalled();
-  expect(run).not.toHaveBeenCalled();
+  expect(message).toBe(
+    'kore backup write-credential refuses --database flag-service-db in vps. It read and applied nothing. No database gets its own backup target. Do not pipe this key. Remove the entry for flag-service-db from backup.databaseTargets in the vps overlay. This command applies only the write key of the shared target, and only for a vps target of kind interim. See "A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927).',
+  );
 });
 
-test("a target whose Secret has the name of another database's password copy is refused before stdin is read, so a key never replaces a password", async () => {
-  const { runner, run } = kubectl();
-  const stdin = vi.fn(async () => document);
-  const wrong = { ...flagger, credentials: { secret: "leads-db-backup" } };
+test("the --database refusal in nonprod has the same next step, with no branch per environment", async () => {
+  const { runner } = kubectl();
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(
+      fakeRepository({ ...environment, name: "nonprod" }),
+      runner,
+      async () => document,
+      "flag-service-db",
+    ),
+  );
+  expect(message).toBe(
+    'kore backup write-credential refuses --database flag-service-db in nonprod. It read and applied nothing. No database gets its own backup target. Do not pipe this key. This command applies only the write key of the shared target, and only for a vps target of kind interim. See "A database with its own backup target has no allowed key source" (https://github.com/corekraft/kore/issues/8927).',
+  );
+});
+
+test("with database-backups off, a database and a non-vps environment get the flag refusal, as on main, so the output stays the same", async () => {
+  const { runner } = kubectl();
+  const off = { "database-backups": false };
   expect(
     await refusalOf(() =>
       writeBackupWriteCredential(
-        fakeRepository({
-          ...environment,
-          backup: { ...backup, databaseTargets: [wrong] },
-        }),
+        fakeRepository({ ...environment, features: off }),
         runner,
-        stdin,
+        async () => document,
         "flag-service-db",
       ),
     ),
-  ).toContain("ends in -backup");
+  ).toContain("database-backups is off in vps");
+  expect(
+    await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, name: "nonprod", features: off }),
+        runner,
+        async () => document,
+      ),
+    ),
+  ).toContain("database-backups is off in nonprod");
+});
+
+test.each(["nonprod", "prod"])(
+  "refuses the main target in %s, naming docs/operations/backups.md, before stdin is read or kubectl runs: only vps may write its credential",
+  async (name) => {
+    const { runner, run } = kubectl();
+    const stdin = vi.fn(async () => document);
+    const message = await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository({ ...environment, name }),
+        runner,
+        stdin,
+      ),
+    );
+    expect(message).toBe(
+      `kore backup write-credential refuses ${name}. It read and applied nothing. Do not pipe this key. This command applies the write key only for a vps target of kind interim. No command applies it for ${name} yet. See docs/operations/backups.md.`,
+    );
+    expect(stdin).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  },
+);
+
+test("refuses a vps target that is off-host, before stdin is read or kubectl runs, so nothing is applied", async () => {
+  const { runner, run } = kubectl();
+  const stdin = vi.fn(async () => document);
+  const offHost = {
+    ...environment,
+    backup: { ...backup, target: { ...backup.target, kind: "off-host" } },
+  };
+  const message = await refusalOf(() =>
+    writeBackupWriteCredential(fakeRepository(offHost), runner, stdin),
+  );
+  expect(message).toBe(
+    "kore backup write-credential refuses vps. The backup target has kind off-host. The command read and applied nothing. Do not pipe this key, and do not change the kind to pass this check. This command applies the write key only for a vps target of kind interim. See docs/operations/backups.md.",
+  );
   expect(stdin).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
 });

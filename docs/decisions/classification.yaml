@@ -1362,6 +1362,11 @@
       "home": "identity",
       "why": "Agent identity and token exchange are Identity resources.",
     },
+  "0311":
+    {
+      "home": "policy",
+      "why": "Admission policy writes an app's admission rule to kore-nonprod or kore-prod only after owner-main's approval, and moves it to enforce only after a live revert round trip on local and three checks.",
+    },
   "0313":
     {
       "home": "kore-api",
@@ -1457,6 +1462,11 @@
       "home": "agent-runtime",
       "why": "Records the signing keys that Agent Substrate holds in the cluster, which only the agent runtime uses.",
     },
+  "0360":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how a marked agent sandbox gets its work and how a result leaves it, which only the agent runtime owns.",
+    },
   "0361":
     {
       "home": "agent-runtime",
@@ -1476,6 +1486,11 @@
     {
       "home": "agent-runtime",
       "why": "Sets how Kore installs Agent Substrate, the sandbox platform that only the agent runtime owns.",
+    },
+  "0369":
+    {
+      "home": "lanes",
+      "why": "Refuses a late put or delete by an attempt number, not by an expiry, so that Lanes holds no capacity for a released sandbox.",
     },
   "0372":
     {
@@ -1507,6 +1522,26 @@
       "home": "identity",
       "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
     },
+  "0387":
+    {
+      "home": "platform",
+      "why": "Binds the rollout defaults of every workload, operator, API and Helm release to Argo CD syncs and the live fail check, across golden-path, catalog-engine, host-node, data-services and policy.",
+    },
+  "0388":
+    {
+      "home": "app-release",
+      "why": "Sets the app test agent that runs the spec.md paths of each published app, which the app-release domain owns.",
+    },
+  "0389":
+    {
+      "home": "images",
+      "why": "Sets when a fixable Critical or High finding blocks the release job that builds a Kore image, after a clean audit window.",
+    },
+  "0391":
+    {
+      "home": "identity",
+      "why": "Sets the confidential client agent-runtime-operator of local and nonprod, and its recorded secret exception, which the identity domain owns.",
+    },
   "0403":
     {
       "home": "agent-runtime",
@@ -1516,5 +1551,20 @@
     {
       "home": "agent-runtime",
       "why": "Lets the chart of the agent runtime state flags of that one service from a file, and sets the limits of it.",
+    },
+  "0408":
+    {
+      "home": "catalog-engine",
+      "why": "The portability check skips YAML comments only in upstream copies of platform charts, and a projected token audience is lower-case words joined by hyphens.",
+    },
+  "0411":
+    {
+      "home": "agent-runtime",
+      "why": "Decides where agent-runtime keeps its own records and the state of each ticket.",
+    },
+  "0415":
+    {
+      "home": "agent-runtime",
+      "why": "Sets a time-limited exception to It just works for the two one-replica stores of Agent Substrate on kore-nonprod.",
     },
 }

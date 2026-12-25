@@ -141,6 +141,7 @@ spec:
     - from:
         - podSelector: {matchLabels: {app: ate-api-server}}
         - podSelector: {matchLabels: {app: atelet}}
+        - podSelector: {matchLabels: {app: golden-digest}}
       ports:
         - {protocol: TCP, port: 8333}
   egress: []

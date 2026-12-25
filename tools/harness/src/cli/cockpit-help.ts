@@ -5,7 +5,7 @@ export const publishHelp: CommandHelp = {
     "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. Only the plan block is built: each service's ideas and features are empty, and changes is empty, because this run reads no GitHub issue and no flag. Each service's uptime is empty, except the undercurrent service when --tiles-url names an environment. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses.",
   when: "To see the plan block that the cockpit would show for each service, before anything posts to Undercurrent.",
   whenNot:
-    "To post a snapshot by hand. The post runs in a workflow, and it stays off until COCKPIT_PUBLISH is 1.",
+    "To post a snapshot by hand. The post runs in a workflow, and it stays off until COCKPIT_PUBLISH is 1. Set COCKPIT_TARGET to nonprod or prod to select the ingest address. When COCKPIT_TARGET is unset, COCKPIT_INGEST_URL names the ingest address, and with neither variable set the post is refused. When both are set, COCKPIT_TARGET wins.",
   flags: {
     "dry-run":
       "Prints the snapshot to stdout and posts nothing. Without --tiles-url, the run makes no network call and reads no credential. With --tiles-url, the run makes the tiles requests, one per try, and reads no credential.",
@@ -35,7 +35,7 @@ export const publishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "--dry-run is missing, a plan holds a token, a key or a private path, a plan has no Purpose section, or the snapshot fails the contract; the reason is printed to stderr and nothing is printed to stdout",
+        "--dry-run is missing, a plan holds a token, a key or a private path, a plan has no Purpose section, COCKPIT_TARGET is not nonprod or prod, or neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set for a post, or the snapshot fails the contract; the reason is printed to stderr and nothing is printed to stdout",
     },
   ],
   effects: {
@@ -48,7 +48,7 @@ export const publishHelp: CommandHelp = {
 
 export const uptimeHelp: CommandHelp = {
   purpose:
-    "Reads the canary log day files in the folder named by COCKPIT_LOG_DIR and classifies the newest record as up, down, unknown or not-measured. The environment is the folder's name. It prints the uptime field, or with no --dry-run it posts the field of the service undercurrent to COCKPIT_INGEST_URL with COCKPIT_INGEST_TOKEN as the bearer credential, and only when COCKPIT_PUBLISH is 1. The strip, the worst day and the deploys are empty until the 14-day strip is built.",
+    "Reads the canary log day files in the folder named by COCKPIT_LOG_DIR and classifies the newest record as up, down, unknown or not-measured. The environment is the folder's name. It prints the uptime field. With no --dry-run, and only when COCKPIT_PUBLISH is 1, it posts the field of the service undercurrent with COCKPIT_INGEST_TOKEN as the bearer credential. The address comes from COCKPIT_TARGET, or from COCKPIT_INGEST_URL when COCKPIT_TARGET is unset. With neither set, the post is refused. The strip, the worst day and the deploys are empty until the 14-day strip is built.",
   when: "To see the uptime field of one environment's canary log before it is posted, or to post it from the uptime CronJob.",
   whenNot:
     "To read the canary report by day. The canary report reads the canary log through kubectl.",
@@ -71,13 +71,13 @@ export const uptimeHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "COCKPIT_LOG_DIR, COCKPIT_INGEST_URL or COCKPIT_INGEST_TOKEN is not set, COCKPIT_PUBLISH is not 1 for a post, the folder name is not an environment name, the field fails the contract, or the post is refused; the reason is printed to stderr",
+        "COCKPIT_LOG_DIR or COCKPIT_INGEST_TOKEN is not set, COCKPIT_TARGET is not nonprod or prod, neither COCKPIT_TARGET nor COCKPIT_INGEST_URL is set for a post, COCKPIT_PUBLISH is not 1 for a post, the folder name is not an environment name, the field fails the contract, or the post is refused; the reason is printed to stderr",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "Reads the day files of the log folder. Without --dry-run it also posts one request to COCKPIT_INGEST_URL; with --dry-run it makes no network call and reads no credential.",
+      "Reads the day files of the log folder. Without --dry-run it also posts one request to the ingest address that COCKPIT_TARGET selects, or COCKPIT_INGEST_URL when COCKPIT_TARGET is unset; with --dry-run it makes no network call and reads no credential.",
   },
   seeAlso: ["cockpit publish"],
 };
@@ -139,7 +139,7 @@ export const factoryPublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the GitHub query, a gh run list call, the read of the flag file on main, hc or the dispatch fails, a free text other than a title holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
+        "the GitHub query, a gh run list call, hc or the dispatch fails, a free text other than a title holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {

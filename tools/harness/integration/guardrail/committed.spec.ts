@@ -91,6 +91,7 @@ describe("the committed inventory", () => {
       "flag-activation",
       "flow-limits",
       "graph-check-whole",
+      "heavy-run",
       "idea-issue-body",
       "idea-issue-close",
       "idea-outcome",

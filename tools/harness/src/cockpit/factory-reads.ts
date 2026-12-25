@@ -91,7 +91,7 @@ async function listedRunsOf(
       "--limit",
       String(limit),
       "--json",
-      "databaseId,status,conclusion",
+      "databaseId,status,conclusion,updatedAt",
     ],
     { timeoutMs: CALL_LIMIT_MS },
   );

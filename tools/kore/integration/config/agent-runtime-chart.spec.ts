@@ -45,6 +45,8 @@ interface PodSpec {
   automountServiceAccountToken: boolean;
   securityContext?: { fsGroup?: number };
   containers: {
+    startupProbe?: unknown;
+    livenessProbe?: unknown;
     env: { name: string; value?: string }[];
     volumeMounts: { name: string; mountPath: string }[];
   }[];
@@ -104,6 +106,24 @@ test("the Deployment runs 1 replica and sets AGENT_RUNTIME_API_ENABLED to false"
   expect(deployment.spec?.template?.spec.containers[0]?.env).toContainEqual({
     name: "AGENT_RUNTIME_API_ENABLED",
     value: "false",
+  });
+});
+
+test("the startupProbe value adds a startup probe on the liveness path, and the liveness probe does not change", async () => {
+  const app = only(
+    await render('startupProbe={"periodSeconds":5,"failureThreshold":36}'),
+    "Deployment",
+  ).spec!.template!.spec.containers[0]!;
+  const httpGet = { path: "/actuator/health/liveness", port: "http" };
+  expect(app.startupProbe).toEqual({
+    httpGet,
+    periodSeconds: 5,
+    failureThreshold: 36,
+  });
+  expect(app.livenessProbe).toEqual({
+    httpGet,
+    initialDelaySeconds: 10,
+    periodSeconds: 10,
   });
 });
 
@@ -184,9 +204,7 @@ function flagChecksum(manifests: Manifest[]): string | undefined {
 test("with no flags declared, the pod gets no flag file", async () => {
   const manifests = await render();
   expect(ofKind(manifests, "ConfigMap")).toEqual([]);
-  expect(environmentOf(manifests)).not.toHaveProperty(
-    "AGENTRUNTIME_FLAGSFILE",
-  );
+  expect(environmentOf(manifests)).not.toHaveProperty("AGENTRUNTIME_FLAGSFILE");
 });
 
 test("declared flags reach the pod as the file that the service reads at its start", async () => {
@@ -212,6 +230,26 @@ test("a changed flag changes the pod template, so the pod starts again", async (
   const on = await render('flags={"agent-runtime.substrate":true}');
   expect(flagChecksum(off)).toMatch(/^[0-9a-f]{64}$/);
   expect(flagChecksum(on)).not.toBe(flagChecksum(off));
+});
+
+test("the chart reads the caller issuer that kore hands over, and builds no realm URL of its own", async () => {
+  const environment = environmentOf(
+    await render('callerTokens={"jwkSetUri":"http://keys.example/certs"}'),
+  );
+  expect(Object.keys(environment)).not.toContainEqual(
+    expect.stringContaining("CALLERTOKENS_ISSUER"),
+  );
+});
+
+test("the caller issuer reaches the pod only together with its key set", async () => {
+  const environment = environmentOf(
+    await render(
+      'callerTokens={"issuer":"https://id.example/realms/platform"}',
+    ),
+  );
+  expect(Object.keys(environment)).not.toContainEqual(
+    expect.stringContaining("CALLERTOKENS"),
+  );
 });
 
 test("the addresses of the caller token check reach the pod only when the environment states them", async () => {

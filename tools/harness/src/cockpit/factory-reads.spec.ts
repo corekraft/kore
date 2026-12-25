@@ -39,13 +39,19 @@ const ANSWER = {
   },
 };
 
-const PUSH = { databaseId: 22, status: "completed", conclusion: "success" };
+const PUSH = {
+  databaseId: 22,
+  status: "completed",
+  conclusion: "success",
+  updatedAt: "2026-03-04T09:30:00Z",
+};
 const TERMINALS = [{ id: "t1", state: "live" as const, labels: {}, cwd: "/" }];
 
 const FULL_OF_OLDER_COMMIT = {
   databaseId: 11,
   status: "completed",
   conclusion: "success",
+  updatedAt: "2026-03-01T09:00:00Z",
   headSha: "9ade7a11".repeat(5),
 };
 
@@ -178,7 +184,7 @@ describe("the parts of the factory record", () => {
     expect(runs.map((call) => call.join(" "))).toEqual(
       ["full.yml", "check.yml --event push"].map(
         (workflow) =>
-          `gh run list --repo corekraft/kore --workflow ${workflow} --branch main --status completed --limit 20 --json databaseId,status,conclusion`,
+          `gh run list --repo corekraft/kore --workflow ${workflow} --branch main --status completed --limit 20 --json databaseId,status,conclusion,updatedAt`,
       ),
     );
   });
