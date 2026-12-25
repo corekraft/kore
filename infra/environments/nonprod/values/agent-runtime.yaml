@@ -18,3 +18,5 @@ resources:
   limits:
     cpu: "2"
     memory: 768Mi
+tls:
+  issuer: kore-local-ca

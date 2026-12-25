@@ -26,7 +26,11 @@ test("on kore-nonprod the service has 180 seconds to start and limits of 2 CPUs 
   const app = (deployment?.spec as PodTemplate | undefined)?.template.spec
     .containers[0];
   expect(app?.startupProbe).toEqual({
-    httpGet: { path: "/actuator/health/liveness", port: "http" },
+    httpGet: {
+      path: "/actuator/health/liveness",
+      port: "http",
+      scheme: "HTTPS",
+    },
     periodSeconds: 5,
     failureThreshold: 36,
   });

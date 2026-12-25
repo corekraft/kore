@@ -1458,6 +1458,7 @@
         "dependencies": [
           "kore-agent-substrate",
           "kore-image-policy",
+          "kore-local-tls",
           "kore-storage"
         ],
         "timeout": "5m",
