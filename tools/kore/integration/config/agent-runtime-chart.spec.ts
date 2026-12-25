@@ -251,6 +251,26 @@ test("a changed flag changes the pod template, so the pod starts again", async (
   expect(flagChecksum(on)).not.toBe(flagChecksum(off));
 });
 
+test("the chart reads the caller issuer that kore hands over, and builds no realm URL of its own", async () => {
+  const environment = environmentOf(
+    await render('callerTokens={"jwkSetUri":"http://keys.example/certs"}'),
+  );
+  expect(Object.keys(environment)).not.toContainEqual(
+    expect.stringContaining("CALLERTOKENS_ISSUER"),
+  );
+});
+
+test("the caller issuer reaches the pod only together with its key set", async () => {
+  const environment = environmentOf(
+    await render(
+      'callerTokens={"issuer":"https://id.example/realms/platform"}',
+    ),
+  );
+  expect(Object.keys(environment)).not.toContainEqual(
+    expect.stringContaining("CALLERTOKENS"),
+  );
+});
+
 test("the addresses of the caller token check reach the pod only when the environment states them", async () => {
   expect(Object.keys(environmentOf(await render()))).not.toContainEqual(
     expect.stringContaining("CALLERTOKENS"),
