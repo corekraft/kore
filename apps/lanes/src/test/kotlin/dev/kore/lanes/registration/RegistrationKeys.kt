@@ -85,10 +85,6 @@ class RegistrationKeys(host: String = "127.0.0.1", port: Int = 0) : AutoCloseabl
         }
 
         private fun listenFailure(host: String, port: Int, failure: Exception): String =
-            "The registration key set cannot listen on $host port $port. " +
-                "${RegistrationTarget.KEY_SET_HOST_VARIABLE} is \"$host\" and ${RegistrationTarget.KEY_SET_PORT_VARIABLE} is \"$port\". " +
-                "The cause: ${failure.message}. " +
-                "Set ${RegistrationTarget.KEY_SET_HOST_VARIABLE} to an address this machine has, such as 127.0.0.1, or unset it. " +
-                "Set ${RegistrationTarget.KEY_SET_PORT_VARIABLE} to a free port, or unset it for a port that the system chooses."
+            "The registration key set cannot listen on $host port $port. The cause: ${failure.message}."
     }
 }
