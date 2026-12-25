@@ -116,7 +116,10 @@ class AgentSandboxMarkedTest {
 
                 call.upgrading()
 
-                mvc.perform(call.contentType(MediaType.APPLICATION_JSON).content(body))
+                mvc.perform(
+                    call.contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("Idempotency-Key", "marked-key"),
+                )
                     .andExpect(status().isForbidden)
                     .andExpect(jsonPath("$.code").value("SANDBOX_MARKED"))
             }

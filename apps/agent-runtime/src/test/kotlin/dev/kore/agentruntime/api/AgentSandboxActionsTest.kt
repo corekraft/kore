@@ -21,6 +21,7 @@ import java.io.OutputStream
 import java.net.Socket
 import java.net.URI
 import java.time.Clock
+import java.util.UUID
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -47,6 +48,7 @@ internal class ActingCluster(
     val suspended = mutableSetOf<String>()
     var broken = false
     var failWrites = false
+    var output = CommandResult("out\n", "err\n", 3)
 
     override fun remember(record: SandboxRecord) {
         if (failWrites) throw SandboxActionFailed("The record of the agent sandbox cannot be written.")
@@ -70,7 +72,7 @@ internal class ActingCluster(
     override fun run(id: String, command: String): CommandResult {
         if (mute) throw SandboxActionUnavailable()
         record("run $id $command")
-        return CommandResult("out\n", "err\n", 3)
+        return output
     }
 
     override fun terminal(id: String, name: String, key: String, rows: Int, cols: Int, person: Boolean): SandboxTerminal {
@@ -138,6 +140,7 @@ private fun Api.held(holder: String = "session-1") =
 
 internal fun Api.act(id: String, action: String, body: String? = null): ResultActions {
     val request = post("/api/v1/agent-sandboxes/$id/$action")
+    if (action == "commands") request.header("Idempotency-Key", UUID.randomUUID().toString())
     return mvc.perform(if (body == null) request else request.contentType(MediaType.APPLICATION_JSON).content(body))
 }
 
