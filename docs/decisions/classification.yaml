@@ -1527,6 +1527,11 @@
       "home": "platform",
       "why": "Binds the rollout defaults of every workload, operator, API and Helm release to Argo CD syncs and the live fail check, across golden-path, catalog-engine, host-node, data-services and policy.",
     },
+  "0388":
+    {
+      "home": "app-release",
+      "why": "Sets the app test agent that runs the spec.md paths of each published app, which the app-release domain owns.",
+    },
   "0389":
     {
       "home": "images",
