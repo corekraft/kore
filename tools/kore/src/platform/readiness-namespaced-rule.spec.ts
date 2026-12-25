@@ -45,10 +45,24 @@ test("a Deployment in another namespace with an available replica is ready", asy
   ]);
 });
 
-test("a Deployment in another namespace at 0 replicas is not ready, and the message gives the command that shows the cause", async () => {
+test("a Deployment in another namespace at 0 replicas is not ready, and the message names no worker pool", async () => {
   const { wait } = waitOn([ENTRY], () => "");
 
+  const failure = await wait().catch((error: Error) => error.message);
+
+  expect(failure).toMatch(
+    /^workers:deployment\/pool not ready .*deployment\/pool has no available replicas .*describe deployment\/pool` to see the cause\.$/,
+  );
+  expect(failure).not.toMatch(/worker pool|brake/i);
+});
+
+test("the Deployment of the worker pool at 0 replicas is not ready, and the message names the brake and the value in git", async () => {
+  const { wait } = waitOn(
+    ["agent-sandbox-workers:deployment/agent-runtime"],
+    () => "",
+  );
+
   await expect(wait()).rejects.toThrow(
-    /^workers:deployment\/pool not ready .*deployment\/pool has no available replicas .*describe deployment\/pool` to see the cause\./,
+    /has no available replicas .*The brake, a stop of all sandboxes by hand, may hold the WorkerPool agent-runtime at 0 .*infra\/charts\/platform-substrate\/templates\/agent-runtime-sandboxes\.yaml\.$/,
   );
 });
