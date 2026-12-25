@@ -15,12 +15,17 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.identity.FakeWorkerIdentityPort
 import dev.kore.agentruntime.identity.WorkerIdentityPort
+import dev.kore.agentruntime.sandbox.FakeArchivePort
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SandboxSpec
+import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Clock
+import java.util.concurrent.Executor
 import org.hamcrest.Matchers.startsWith
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
@@ -111,6 +116,35 @@ class AgentRuntimeWiringTest {
             )
 
             assertEquals(warm, pool.refill("factory").size)
+        }
+    }
+
+    @Test
+    fun `the refill after a stop runs on its own thread and starts nothing while the flag is off`() {
+        listOf(false to 0, true to 2).forEach { (on, warm) ->
+            val cluster = FakeSandboxCluster()
+            val ids = AgentRuntimeConfiguration().sandboxIds()
+            val pool = AgentRuntimeConfiguration().warmPool(
+                cluster,
+                settings,
+                Clock.systemUTC(),
+                ids,
+                LocalAdmission(),
+                FlagSource { flag, _ -> on && flag == SANDBOX_API },
+            )
+            val threads = mutableListOf<Thread>()
+            val service = SandboxService(
+                cluster, settings, Clock.systemUTC(), ids, FakeArchivePort(), pool,
+                refills = Executor { threads.add(Thread.ofVirtual().start(it)) },
+            )
+            val size = SandboxSize("standard", 4, 4)
+            val spec = SandboxSpec("sbx-held", "factory", "a6", "agent-runtime", "sandboxes", size)
+            cluster.create(spec, "session-1", Clock.systemUTC().instant())
+
+            service.stop("sbx-held")
+            threads.single().join()
+
+            assertEquals(warm, cluster.list("factory").count { it.state == SandboxState.WARM })
         }
     }
 
