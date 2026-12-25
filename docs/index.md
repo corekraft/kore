@@ -809,6 +809,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0352-prove-agent-substrate-on-kore-nonprod.md`](ideas/0352-prove-agent-substrate-on-kore-nonprod.md) — The nonprod step of agent-substrate: one platform up with the flag on installs Agent Substrate on kore-nonprod
 - [`docs/ideas/0353-prove-agent-runtime-images-on-kore-nonprod.md`](ideas/0353-prove-agent-runtime-images-on-kore-nonprod.md) — Prove agent-runtime-images on kore-nonprod
 - [`docs/ideas/0354-prove-the-second-publish-of-the-agent-runtime-image-on-kore.md`](ideas/0354-prove-the-second-publish-of-the-agent-runtime-image-on-kore.md) — Prove the second publish of the agent-runtime image on kore-nonprod
+- [`docs/ideas/0359-prove-agent-runtime-service-on-kore-local.md`](ideas/0359-prove-agent-runtime-service-on-kore-local.md) — Prove only the start of agent-runtime-service on a local test cluster
+- [`docs/ideas/0360-release-gate-clearance-of-agent-runtime-service-from-local-p.md`](ideas/0360-release-gate-clearance-of-agent-runtime-service-from-local-p.md) — The release gate decides the clearance of agent-runtime-service from the local proof of idea 0359
 
 ## Operations and Guides
 
