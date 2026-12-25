@@ -221,31 +221,35 @@ function pulled(
   );
 }
 
-function exemptImages(
+function exemptImages(environment: Environment): Record<string, string> {
+  if (!featureEnabled(environment, "agent-substrate")) {
+    return unmirroredImages;
+  }
+  return Object.fromEntries(
+    Object.entries(unmirroredImages).filter(
+      ([name]) => !name.startsWith("substrate-"),
+    ),
+  );
+}
+
+function pulledExemptions(
   environment: Environment,
   mirror: string,
   approved: ApprovedEntry[],
   overlays: unknown[],
 ): Record<string, string> {
-  const substrate = featureEnabled(environment, "agent-substrate");
-  const unpulled = Object.entries(pullExempt).filter(
-    ([name]) =>
-      !pulled(
-        environment,
-        name,
-        approved.find((entry) => entry.name === name),
-        mirror,
-        overlays,
-      ),
-  );
-  return {
-    ...Object.fromEntries(
-      Object.entries(unmirroredImages).filter(
-        ([name]) => !(substrate && name.startsWith("substrate-")),
-      ),
+  return Object.fromEntries(
+    Object.entries(pullExempt).filter(
+      ([name]) =>
+        !pulled(
+          environment,
+          name,
+          approved.find((entry) => entry.name === name),
+          mirror,
+          overlays,
+        ),
     ),
-    ...Object.fromEntries(unpulled),
-  };
+  );
 }
 
 export function postgresqlImageMirrorErrors(
@@ -290,6 +294,9 @@ export async function managedMirrorErrors(
     mirror,
     overlays,
     manifests: manifests.flat(),
-    exempt: exemptImages(repository.environment, mirror, approved, overlays),
+    exempt: {
+      ...exemptImages(repository.environment),
+      ...pulledExemptions(repository.environment, mirror, approved, overlays),
+    },
   });
 }
