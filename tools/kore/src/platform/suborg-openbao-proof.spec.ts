@@ -142,7 +142,16 @@ describe("preflightGaps", () => {
     expect(gaps[0]).toMatch(/kore-suborgs\//);
     expect(gaps[0]).toMatch(/self-initialization/);
     expect(gaps[0]).toMatch(/OpenTofu/);
-    expect(gaps[0]).toMatch(/pinned OpenTofu vault config record/);
+    expect(gaps[0]).toMatch(
+      /Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>\/proof in it/,
+    );
+    expect(gaps[0]).toMatch(
+      /https:\/\/github\.com\/corekraft\/kore\/blob\/main\/docs\/domains\/secrets\/decisions\/0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it\.md/,
+    );
+    expect(gaps[0]).toMatch(
+      /Switch platform-secrets to OpenBao on vps through a provider value behind a dark flag \(https:\/\/github\.com\/corekraft\/kore\/issues\/1595\)/,
+    );
+    expect(gaps[0]).not.toMatch(/#1595/);
     expect(gaps[0]).not.toMatch(/no owner/);
   });
 

@@ -257,7 +257,7 @@ function openbaoGaps(
   }
   if (!facts.kvMountFound) {
     gaps.push(
-      `the ${kvMount}/ KV mount is missing from OpenBao: self-initialization enables only the audit device, and the pinned OpenTofu vault config owns the mount (the pinned OpenTofu vault config record), so its config lands with #1595`,
+      `the ${kvMount}/ KV mount is missing from OpenBao: self-initialization enables only the audit device, and the pinned OpenTofu vault config owns the mount (the decision Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it, at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/decisions/0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md), so its config lands with the ticket Switch platform-secrets to OpenBao on vps through a provider value behind a dark flag (https://github.com/corekraft/kore/issues/1595)`,
     );
   }
   return gaps;
