@@ -143,6 +143,9 @@ class SubstrateSandboxCluster(
                 startedAt = before?.startedAt ?: startedAt,
                 lastActiveAt = before?.lastActiveAt ?: startedAt,
                 unfinished = before?.unfinished ?: true,
+                runState = before?.runState ?: record.runState,
+                runVersion = before?.runVersion ?: record.runVersion,
+                runRequestId = before?.runRequestId,
             )
         }
         val started = record.copy(startedAt = stored.startedAt, lastActiveAt = stored.lastActiveAt)
@@ -308,7 +311,16 @@ class SubstrateSandboxCluster(
         records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)
 
     override fun remember(record: SandboxRecord) {
-        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy, earlyArchive = record.earlyArchive) }
+        records.update(record.spec.id) {
+            it.copy(
+                lastActiveAt = record.lastActiveAt,
+                endedBy = record.endedBy,
+                earlyArchive = record.earlyArchive,
+                runState = record.runState,
+                runVersion = record.runVersion,
+                runRequestId = record.runRequestId,
+            )
+        }
     }
 
     override fun delete(id: String) {
