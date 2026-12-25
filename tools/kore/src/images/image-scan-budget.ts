@@ -19,32 +19,54 @@ export function runWithinBudget(
   invocation: Invocation,
 ): BudgetedRun {
   const path = `${outDir}/${scanBudgetFile}`;
-  const used = budgetUsedMs(deps.readText(path));
+  const runId = runIdentity(deps);
+  const used = budgetUsedMs(deps.readText(path), runId);
   if (Number.isNaN(used)) {
-    return { problem: `The scan budget file ${path} cannot be read.` };
+    return {
+      problem: `The scan budget file ${path} cannot be read. ${fixFor(path)}`,
+    };
   }
   const remainingMs = scanBudgetMs - used;
   if (remainingMs <= 0) {
     return {
-      problem: `The scan budget of the job is used up before ${tool} starts. The time used is kept in ${path}.`,
+      problem: `The scan budget of the job is used up before ${tool} starts. The time used is kept in ${path}. ${fixFor(path)}`,
     };
   }
   const result = deps.run(invocation.command, invocation.args, {
     timeoutMs: Math.min(commandLimitMs, remainingMs),
     env: invocation.env,
   });
-  deps.write(path, JSON.stringify({ usedMs: used + result.durationMs }));
+  deps.write(path, JSON.stringify({ runId, usedMs: used + result.durationMs }));
   return { result };
 }
 
-function budgetUsedMs(stored: string | undefined): number {
+function runIdentity(deps: ScanDeps): string {
+  const environment = deps.environment();
+  const runId = environment.GITHUB_RUN_ID;
+  const attempt = environment.GITHUB_RUN_ATTEMPT;
+  return runId !== undefined && attempt !== undefined
+    ? `github-${runId}-${attempt}`
+    : `process-${deps.processId()}`;
+}
+
+function budgetUsedMs(stored: string | undefined, runId: string): number {
   if (stored === undefined) {
     return 0;
   }
   try {
-    const { usedMs } = JSON.parse(stored) as { usedMs?: unknown };
-    return typeof usedMs === "number" && usedMs >= 0 ? usedMs : Number.NaN;
+    const { runId: storedRunId, usedMs } = JSON.parse(stored) as {
+      runId?: unknown;
+      usedMs?: unknown;
+    };
+    if (typeof usedMs !== "number" || usedMs < 0) {
+      return Number.NaN;
+    }
+    return storedRunId === runId ? usedMs : 0;
   } catch {
     return Number.NaN;
   }
+}
+
+function fixFor(path: string): string {
+  return `Delete ${path} or use a new output folder, then scan again.`;
 }

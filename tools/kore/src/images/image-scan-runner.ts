@@ -29,6 +29,7 @@ export interface ScanDeps {
   write(path: string, text: string): void;
   mkdir(path: string): void;
   environment(): Record<string, string | undefined>;
+  processId(): number;
 }
 
 const emptyDockerConfigFolder = "docker-config";
@@ -144,6 +145,7 @@ export const realDeps: ScanDeps = {
   },
   mkdir: (path) => mkdirSync(path, { recursive: true }),
   environment: () => process.env,
+  processId: () => process.pid,
 };
 
 function grypeOutcome(name: string, grype: CommandResult): TargetScan {
