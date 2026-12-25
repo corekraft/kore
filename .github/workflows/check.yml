@@ -164,7 +164,7 @@ jobs:
           fi
           echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
           undercurrent=false
-          if grep -qE '^(apps/undercurrent/|infra/environments/(common/values|nonprod/values/mirror|prod/values/mirror|vps/values/mirror|managed-example/values/mirror)/keycloak-operator\.yaml$|infra/charts/platform-apis/templates/organization-composition\.yaml$|\.github/workflows/check\.yml$)' <<<"$changed"; then
+          if grep -qE '^(apps/undercurrent/|\.github/workflows/check\.yml$)' <<<"$changed"; then
             undercurrent=true
           fi
           barrel_rule=false

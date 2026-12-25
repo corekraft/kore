@@ -197,6 +197,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the config spec of the nonprod release of Undercurrent: the release contract helper lists the release fields that change between two records, a release that changes only the commit, digest and attestation is inside the contract, a release that changes the image repository is outside it, the release file carries a digest and an attestation for each component, and the nonprod release files pass the ServiceRelease schema. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-release-nonprod.spec.ts"
 
+[tasks.test-integration-undercurrent-keycloak-version]
+description = "Run the config spec that holds the sign-in specs of Undercurrent to the Keycloak version that each platform environment runs: the image in the test support must carry the same tag and digest as the keycloak-operator values of every environment. Reads the files, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-keycloak-version.spec.ts"
+
+[tasks.test-integration-undercurrent-sign-out-text]
+description = "Run the config spec that holds the sign-out text of Undercurrent to the longest sign-in that the platform realm allows: the screen must say the realm's ssoSessionMaxLifespan in whole hours. Reads the files, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-sign-out-text.spec.ts"
+
 [tasks.test-integration-overlay-feature-keys]
 description = "Run the config spec that keeps each overlay's features map free of a flag name that appears twice: both readers keep the last value, so the earlier entry has no effect. Reads the overlay files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/overlay-feature-keys.spec.ts"
