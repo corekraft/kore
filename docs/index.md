@@ -804,6 +804,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0350-prove-judge-expand-proof-on-local.md`](ideas/0350-prove-judge-expand-proof-on-local.md) — Prove judge-expand-proof on local
 - [`docs/research/outside-access-model.md`](research/outside-access-model.md) — how Keycloak holds people outside the organization, the access they get and how the owner removes it. Recommendation: measure further.
 - [`docs/ideas/0351-prove-observability-query-data-on-kore-nonprod.md`](ideas/0351-prove-observability-query-data-on-kore-nonprod.md) — Prove the observability-query-data flag on kore-nonprod, so its alerts and dashboards show data
+- [`docs/ideas/0352-prove-agent-substrate-on-kore-nonprod.md`](ideas/0352-prove-agent-substrate-on-kore-nonprod.md) — The nonprod step of agent-substrate: one platform up with the flag on installs Agent Substrate on kore-nonprod
+- [`docs/ideas/0353-prove-agent-runtime-images-on-kore-nonprod.md`](ideas/0353-prove-agent-runtime-images-on-kore-nonprod.md) — Prove agent-runtime-images on kore-nonprod
 
 ## Operations and Guides
 
