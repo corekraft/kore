@@ -16,6 +16,7 @@ import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.FlaggerSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
@@ -133,7 +134,9 @@ class AgentRuntimeConfiguration {
             "The flag $SUBSTRATE is on and $outside. A sign-in must not live longer than the decision records allow."
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
-        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
+        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate) {
+            flags.isOn(START_WAITS, CLUSTER_SUBJECT)
+        }
         val records = SandboxRecordFiles(Path.of(substrate.records))
         return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
