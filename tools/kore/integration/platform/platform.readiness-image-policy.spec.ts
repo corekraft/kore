@@ -60,9 +60,12 @@ test("the image policy component waits on its ClusterImagePolicy by fully qualif
     "clusterimagepolicy.policy.sigstore.dev/kore-platform-images",
     "clusterimagepolicy.policy.sigstore.dev/kore-upstream-images",
     "clusterimagepolicy.policy.sigstore.dev/kore-template-images",
+    "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime",
   ]);
   assert.deepEqual(component.readinessFlags, {
     "clusterimagepolicy.policy.sigstore.dev/kore-template-images":
       "golden-path-template-admission",
+    "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime":
+      "agent-runtime-service",
   });
 });
