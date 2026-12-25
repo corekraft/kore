@@ -5,6 +5,7 @@ export const flagsOnByEnvironment: Readonly<
     "acme-dns01",
     "acme-issuers",
     "agent-runtime-images",
+    "agent-runtime-operator-client",
     "agent-runtime-owner-client",
     "agent-substrate",
     "app-delivery",

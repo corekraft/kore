@@ -74,7 +74,7 @@
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": true,
-      "agent-runtime-operator-client": false,
+      "agent-runtime-operator-client": true,
       "agent-runtime-owner-client": true,
       "database-backups": false,
       "backup-request-hook": false,
