@@ -76,6 +76,7 @@ class AgentRuntimeSettings(
         val memoryGiB: Int = 1,
         val timeoutSeconds: Long = 120,
         val installTimeoutSeconds: Long = 270,
+        val startWaitSeconds: Long = 30,
         val terminalIdleSeconds: Long = 900,
         val terminalSessions: Int = 8,
     )
