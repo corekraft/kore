@@ -98,16 +98,19 @@ async function startOpenBaoStub(): Promise<OpenBaoStub> {
   };
 }
 
+function cleanGitEnv(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+    ),
+  );
+}
+
 export async function git(cwd: string, args: readonly string[]): Promise<void> {
-  await execFileAsync("git", ["-c", "commit.gpgsign=false", ...args], {
+  const identity = ["-c", "user.name=Made Up", "-c", "user.email=made-up@example.invalid"];
+  await execFileAsync("git", ["-c", "commit.gpgsign=false", ...identity, ...args], {
     cwd,
-    env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: "Made Up",
-      GIT_AUTHOR_EMAIL: "made-up@example.invalid",
-      GIT_COMMITTER_NAME: "Made Up",
-      GIT_COMMITTER_EMAIL: "made-up@example.invalid",
-    },
+    env: cleanGitEnv(),
   });
 }
 
