@@ -113,7 +113,7 @@
       "environment": "nonprod",
       "activatedAt": "2026-12-21T23:30:17.000Z",
       "proof": "local proof of https://github.com/corekraft/kore/issues/8198",
-      "limit": "At most 3 lane names are posted to nonprod, and no lane posts on a schedule, until https://github.com/corekraft/kore/issues/8199 lands."
+      "limit": "At most five lane names are posted to nonprod: undercurrent, agent-runtime, lanes, identity and secrets, and no sixth. Each record is at most 6 KiB. The leads check that size before each post with a check that is not in this repository, and the ingest route refuses only above 16 KiB. All posts stop if a post answers anything but 202 or the screen stops reading. No lane posts on a schedule. These limits hold until https://github.com/corekraft/kore/issues/8199 lands. owner-relay, acting owner-main, raised the limit from 3 names on 2026-12-22: https://github.com/corekraft/kore/issues/8199#issuecomment-7965365657"
     },
     {
       "flag": "judge-expand-proof",
@@ -132,7 +132,7 @@
       "environment": "nonprod",
       "activatedAt": "2026-12-22T07:10:24.000Z",
       "proof": "hand post of the record that the command built, https://github.com/corekraft/kore/actions/runs/50994693746 (202), and a dry run on main 2250932b6",
-      "limit": "At most 3 lane names are posted to nonprod, and no lane posts on a schedule, until https://github.com/corekraft/kore/issues/8199 lands."
+      "limit": "The limit of undercurrent.cockpit-lanes in nonprod applies to these posts, until https://github.com/corekraft/kore/issues/8199 lands."
     },
     {
       "flag": "undercurrent.cockpit-factory",

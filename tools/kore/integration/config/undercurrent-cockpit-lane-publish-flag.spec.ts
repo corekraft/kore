@@ -45,6 +45,6 @@ test("the activation of the lane publisher in nonprod names the hand post and th
 test("the activation of the lane publisher in nonprod states the limit that holds until the size guard lands", async () => {
   assert.equal(
     (await nonprodActivation())?.limit,
-    `At most 3 lane names are posted to nonprod, and no lane posts on a schedule, until ${SIZE_GUARD} lands.`,
+    `The limit of undercurrent.cockpit-lanes in nonprod applies to these posts, until ${SIZE_GUARD} lands.`,
   );
 });
