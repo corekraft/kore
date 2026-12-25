@@ -47,7 +47,7 @@ class ImageTest(unittest.TestCase):
         self.assertIn(copy, self.text)
         self.assertLess(self.text.index(directory), self.text.index(copy))
 
-    def test_turns_off_connectors_artifacts_and_nonessential_traffic_of_claude_code(self):
+    def test_claude_code_starts_in_an_empty_work_folder_and_asks_before_each_change(self):
         with open(os.path.join(HERE, "managed-settings.json")) as file:
             settings = json.load(file)
 
@@ -56,6 +56,12 @@ class ImageTest(unittest.TestCase):
                 "disableClaudeAiConnectors": True,
                 "enableArtifact": False,
                 "env": {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "1"},
+                "permissions": {
+                    "defaultMode": "default",
+                    "disableAutoMode": "disable",
+                    "disableBypassPermissionsMode": "disable",
+                    "deny": ["Read(~/.claude/**)"],
+                },
             },
             settings,
         )

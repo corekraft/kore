@@ -32,7 +32,7 @@ test("the image copies the managed settings to their path as root, read-only for
   );
 });
 
-test("the managed settings turn off the claude.ai connectors, Artifacts, and the nonessential traffic and telemetry of Claude Code", async () => {
+test("Claude Code starts in an empty work folder and asks before each change", async () => {
   const settings = JSON.parse(await read("managed-settings.json"));
   assert.deepEqual(
     settings,
@@ -43,7 +43,13 @@ test("the managed settings turn off the claude.ai connectors, Artifacts, and the
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
         DISABLE_TELEMETRY: "1",
       },
+      permissions: {
+        defaultMode: "default",
+        disableAutoMode: "disable",
+        disableBypassPermissionsMode: "disable",
+        deny: ["Read(~/.claude/**)"],
+      },
     },
-    `${IMAGE}/managed-settings.json must hold exactly these settings: disableClaudeAiConnectors true, enableArtifact false, and the env names above set to "1"`,
+    `${IMAGE}/managed-settings.json must hold exactly the settings of the whole object, and no other key`,
   );
 });
