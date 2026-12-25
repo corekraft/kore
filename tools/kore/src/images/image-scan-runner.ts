@@ -16,6 +16,7 @@ export interface CommandResult {
 
 export interface CommandOptions {
   timeoutMs: number;
+  env: Record<string, string>;
 }
 
 export interface ScanDeps {
@@ -24,11 +25,20 @@ export interface ScanDeps {
   write(path: string, text: string): void;
   mkdir(path: string): void;
   now(): string;
+  environment(): Record<string, string | undefined>;
 }
 
 export const commandLimitMs = 5 * 60 * 1000;
 const scanBudgetMs = 10 * 60 * 1000;
 const scanBudgetFile = "scan-budget.json";
+const emptyDockerConfigFolder = "docker-config";
+const toolVariables = [
+  "PATH",
+  "HOME",
+  "TMPDIR",
+  "DOCKER_HOST",
+  "GRYPE_DB_CACHE_DIR",
+];
 const missingToolCode = 127;
 
 export function scanTarget(
@@ -38,6 +48,7 @@ export function scanTarget(
   const { name } = input;
   const spdx = `${input.outDir}/${name}.spdx.json`;
   const cyclonedx = `${input.outDir}/${name}.cdx.json`;
+  const env = toolEnvironment(deps, input.outDir);
   const budgetLeft = scanBudgetLeft(deps, input.outDir);
   if (!budgetLeft()) {
     return budgetFailure(name, "Syft");
@@ -51,7 +62,7 @@ export function scanTarget(
       "-o",
       `cyclonedx-json=${cyclonedx}`,
     ],
-    { timeoutMs: commandLimitMs },
+    { timeoutMs: commandLimitMs, env },
   );
   const syftFailed = syftFailure(name, syft);
   if (syftFailed) {
@@ -70,6 +81,7 @@ export function scanTarget(
   }
   const grype = deps.run("grype", [`sbom:${spdx}`, "-o", "json"], {
     timeoutMs: commandLimitMs,
+    env,
   });
   if (grype.timedOut) {
     return timeLimitFailure(name, "Grype");
@@ -96,9 +108,10 @@ export function scanTarget(
   return { target: name, status: "scanned", findings };
 }
 
-export function readDatabase(deps: ScanDeps): DatabaseCheck {
+export function readDatabase(deps: ScanDeps, outDir: string): DatabaseCheck {
   const result = deps.run("grype", ["db", "status", "-o", "json"], {
     timeoutMs: commandLimitMs,
+    env: toolEnvironment(deps, outDir),
   });
   if (result.timedOut) {
     return {
@@ -133,6 +146,7 @@ export const realDeps: ScanDeps = {
       encoding: "utf8",
       maxBuffer: 512 * 1024 * 1024,
       timeout: options.timeoutMs,
+      env: options.env,
     });
     if (result.error?.message.includes("ENOENT")) {
       return { code: missingToolCode, stdout: "" };
@@ -151,7 +165,25 @@ export const realDeps: ScanDeps = {
   },
   mkdir: (path) => mkdirSync(path, { recursive: true }),
   now: () => new Date().toISOString(),
+  environment: () => process.env,
 };
+
+function toolEnvironment(
+  deps: ScanDeps,
+  outDir: string,
+): Record<string, string> {
+  const dockerConfig = `${outDir}/${emptyDockerConfigFolder}`;
+  deps.mkdir(dockerConfig);
+  const environment = deps.environment();
+  const env: Record<string, string> = { DOCKER_CONFIG: dockerConfig };
+  for (const name of toolVariables) {
+    const value = environment[name];
+    if (value !== undefined) {
+      env[name] = value;
+    }
+  }
+  return env;
+}
 
 function syftFailure(
   name: string,

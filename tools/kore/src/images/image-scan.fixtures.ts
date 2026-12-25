@@ -32,6 +32,12 @@ export const dbJson = JSON.stringify({
 });
 export const runArgs = ["--target", `reference=${reference}`, "--out", "out"];
 
+const defaultEnvironment = {
+  PATH: "/usr/bin",
+  HOME: "/home/scanner",
+  TMPDIR: "/tmp/scanner",
+};
+
 export function fakeDeps(replies: {
   syft?: CommandResult;
   grype?: CommandResult;
@@ -39,10 +45,13 @@ export function fakeDeps(replies: {
   files?: Record<string, string>;
   now?: string;
   written?: Record<string, string>;
+  environment?: Record<string, string | undefined>;
 }): ScanDeps & {
   calls: { command: string; args: string[]; options: CommandOptions }[];
   written: Record<string, string>;
+  made: string[];
 } {
+  const made: string[] = [];
   const calls: { command: string; args: string[]; options: CommandOptions }[] =
     [];
   const written: Record<string, string> = { ...replies.written };
@@ -54,6 +63,8 @@ export function fakeDeps(replies: {
   return {
     calls,
     written,
+    made,
+    environment: () => replies.environment ?? defaultEnvironment,
     run(command, args, options) {
       calls.push({ command, args, options });
       if (command === "syft") {
@@ -68,7 +79,9 @@ export function fakeDeps(replies: {
     write(path, text) {
       written[path] = text;
     },
-    mkdir() {},
+    mkdir(path) {
+      made.push(path);
+    },
     now: () => replies.now ?? "2027-01-10T06:00:00Z",
   };
 }
