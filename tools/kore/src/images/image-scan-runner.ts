@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statfsSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname } from "node:path";
 import { runWithinBudget } from "./image-scan-budget.js";
 import {
@@ -34,6 +40,8 @@ export interface ScanDeps {
   mkdir(path: string): void;
   environment(): Record<string, string | undefined>;
   processId(): number;
+  now(): string;
+  freeBytes(path: string): number;
 }
 
 const emptyDockerConfigFolder = "docker-config";
@@ -150,6 +158,11 @@ export const realDeps: ScanDeps = {
   mkdir: (path) => mkdirSync(path, { recursive: true }),
   environment: () => process.env,
   processId: () => process.pid,
+  now: () => new Date().toISOString(),
+  freeBytes: (path) => {
+    const stats = statfsSync(path);
+    return stats.bavail * stats.bsize;
+  },
 };
 
 function grypeOutcome(name: string, grype: CommandResult): TargetScan {
