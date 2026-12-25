@@ -44,7 +44,7 @@ class LinkedIssuesRouteFlagOffTest {
     }
 
     @Test
-    fun `answers 404, not 401, to a call with no token while the flag is off, so the permit changes no answer`() {
+    fun `answers 404 to a call with no token while the flag is off, so the route looks absent`() {
         val request =
             HttpRequest.newBuilder(URI.create("http://localhost:$port/pull-requests/linked-issues?product=alpha"))
                 .GET()
