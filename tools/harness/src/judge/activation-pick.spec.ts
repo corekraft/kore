@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseIdea } from "../idea/index.js";
-import { pickActivationProof, type OutcomeRecords } from "../flag/index.js";
-import { activationGate } from "./activation-gate.js";
+import type { OutcomeRecords } from "../flag/index.js";
+import { proofRunAudit } from "./proof-run-audit.js";
 
 const FLAG = "in-cluster-ca";
 
@@ -53,62 +53,53 @@ function recordsOf(...outcomes: Outcome[]): OutcomeRecords {
 }
 
 const ACCEPT = async () => true;
+const REFUSE = async () => false;
+const target = (clearance: () => Promise<boolean>) => ({
+  flag: FLAG,
+  environment: "vps",
+  release: undefined,
+  production: true,
+  accepted: clearance,
+  nonprodAccepted: REFUSE,
+});
 
-describe("activationGate picks the proof that pickActivationProof picks for the same environment names", () => {
-  const sets: Array<[string, OutcomeRecords]> = [
-    [
-      "a failed run beside a clearance",
-      recordsOf(
-        {
-          number: "0101",
-          environment: "vps",
-          source: "live-run",
-          run: "run-7",
-        },
-        {
-          number: "0102",
-          flag: "other-flag",
-          environment: "vps",
-          result: "refuted",
-          source: "live-run",
-          run: "run-7",
-        },
-        {
-          number: "0103",
-          environment: "local",
-          source: "release-gate-clearance",
-        },
-      ),
-    ],
-    [
-      "a nonprod record and a local clearance",
-      recordsOf(
-        { number: "0101", environment: "nonprod", source: "live-run" },
-        {
-          number: "0103",
-          environment: "local",
-          source: "release-gate-clearance",
-        },
-      ),
-    ],
-  ];
+describe("proofRunAudit reports a proof the judge accepts and the run gate refuses", () => {
+  it("names the failed run when the only proof shares it and no clearance counts", async () => {
+    const repo = recordsOf(
+      { number: "0101", environment: "vps", source: "live-run", run: "run-7" },
+      {
+        number: "0102",
+        flag: "other-flag",
+        environment: "vps",
+        result: "refuted",
+        source: "live-run",
+        run: "run-7",
+      },
+    );
+    expect(await proofRunAudit(repo, target(REFUSE))).toContain(
+      "shared run run-7 failed",
+    );
+  });
 
-  it.each(sets)("names one proof for %s", async (_name, repo) => {
-    const onCheck = await activationGate(repo, {
-      flag: FLAG,
+  it("reports nothing when the run gate accepts the proof the judge names", async () => {
+    const repo = recordsOf({
+      number: "0101",
       environment: "vps",
-      release: undefined,
-      production: true,
-      accepted: ACCEPT,
-      nonprodAccepted: ACCEPT,
+      source: "live-run",
+      run: "run-7",
     });
-    const onFlag = await pickActivationProof(repo, FLAG, "vps", "vps", {
-      release: undefined,
-      production: true,
-      nonprodAccepted: ACCEPT,
-      clearance: ACCEPT,
+    expect(await proofRunAudit(repo, target(ACCEPT))).toBeUndefined();
+  });
+
+  it("reports nothing when the judge names no proof", async () => {
+    const repo = recordsOf({
+      number: "0101",
+      flag: "other-flag",
+      environment: "vps",
+      result: "refuted",
+      source: "live-run",
+      run: "run-7",
     });
-    expect(onCheck.proof).toBeDefined();
-    expect(onCheck.proof?.idea).toBe(onFlag.proof?.idea);
+    expect(await proofRunAudit(repo, target(REFUSE))).toBeUndefined();
   });
 });
