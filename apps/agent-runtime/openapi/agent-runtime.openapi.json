@@ -304,7 +304,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. COMMAND_KEY_CONFLICT: the Idempotency-Key was used for another command, which did not run. COMMAND_RESULT_UNKNOWN: a command with this key ran or may have run, and its result is not stored, so it did not run again. COMMAND_KEYS_FULL: the agent sandbox has used 100 keys for commands, and it keeps each key until it ends, so this command did not run. A place for a new key gets free only in a new agent sandbox.",
+            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more. COMMAND_KEY_CONFLICT: the Idempotency-Key was used for another command, which did not run. COMMAND_RESULT_UNKNOWN: a command with this key ran or may have run, and its result is not stored, so it did not run again. COMMAND_KEYS_FULL: the agent sandbox has used 1000 keys for commands, and it keeps each key until it ends, so this command did not run. A place for a new key gets free only in a new agent sandbox.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {

@@ -80,7 +80,7 @@ class CommandResultUnknown : RuntimeException(
 )
 
 class CommandKeysFull : RuntimeException(
-    "This agent sandbox has used 100 Idempotency-Keys for commands, and it keeps each key until it ends, so this " +
+    "This agent sandbox has used 1000 Idempotency-Keys for commands, and it keeps each key until it ends, so this " +
         "command did not run. A place for a new key gets free only in a new agent sandbox: start one for more " +
         "commands.",
 )

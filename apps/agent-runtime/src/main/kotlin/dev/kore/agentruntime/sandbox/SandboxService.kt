@@ -37,7 +37,7 @@ interface SandboxIds {
 data class StartResult(val view: SandboxView, val replayed: Boolean)
 
 private const val SHAPE_SIZE_NAME = "shape"
-private const val MAX_COMMAND_KEYS = 100
+private const val MAX_COMMAND_KEYS = 1000
 private const val MAX_STORED_BYTES = 64 * 1024
 private val COMMAND_RESULT_LIFETIME = Duration.ofHours(1)
 
