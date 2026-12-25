@@ -1,14 +1,21 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, vi } from "vitest";
 import type { ApprovedEntry } from "./approved.js";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
 import { featureEnabled } from "./features.js";
 import { managedMirrorErrors } from "./mirror.js";
 
+vi.mock("node:fs/promises", () => ({
+  readFile: vi.fn(),
+  readdir: vi.fn(),
+}));
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
 }));
+vi.mock("./manifest-images.js");
 
 const MIRROR = "ghcr.io/corekraft/kore/mirror";
+const LAYER = "infra/environments/nonprod/values/mirror/agent-substrate.yaml";
 const A = `sha256:${"a".repeat(64)}`;
 
 function approved(name: string): ApprovedEntry {
@@ -25,15 +32,25 @@ function approved(name: string): ApprovedEntry {
   };
 }
 
-function managed() {
+function managed(withLayer: boolean) {
   return fakeRepository({
     root: "/repo",
     environment: fakeEnvironment({
       platformMirror: MIRROR,
-      componentValues: {},
+      componentValues: withLayer ? { "kore-agent-substrate": [LAYER] } : {},
       componentSources: {},
     }),
   });
+}
+
+function layerHolds(value: unknown) {
+  vi.mocked(readFile).mockImplementation(async () => JSON.stringify(value));
+}
+
+function flagsOn(...flags: string[]) {
+  vi.mocked(featureEnabled).mockImplementation((_environment, flag) =>
+    flags.includes(flag),
+  );
 }
 
 const images = ["agent-runtime-service", "agent-runtime-agent-sandbox"].map(
@@ -45,24 +62,34 @@ const noRewrite = (name: string) =>
 
 test("both agent-runtime images are exempt while their flags are off", async () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
-  expect(await managedMirrorErrors(managed(), images)).toEqual([]);
+  expect(await managedMirrorErrors(managed(false), images)).toEqual([]);
 });
 
-test("an agent-runtime service and sandbox image is not exempt when agent substrate is on", async () => {
-  vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => flag === "agent-substrate",
-  );
-  expect(await managedMirrorErrors(managed(), images)).toEqual([
+test("with agent substrate on and no image value, the agent-runtime images stay exempt", async () => {
+  flagsOn("agent-substrate");
+  layerHolds({ caller: { namespace: "agent-runtime" } });
+  expect(await managedMirrorErrors(managed(true), images)).toEqual([]);
+});
+
+test("a value that names the upstream repository of an agent-runtime image refuses it with no managed rewrite", async () => {
+  flagsOn("agent-substrate");
+  layerHolds({
+    setup: { image: `docker.io/example/agent-runtime-service:1.0@${A}` },
+  });
+  expect(await managedMirrorErrors(managed(true), images)).toEqual([
     noRewrite("agent-runtime-service"),
-    noRewrite("agent-runtime-agent-sandbox"),
   ]);
 });
 
-test("an agent-runtime service image is not exempt when its own flag is on, and the sandbox stays exempt", async () => {
-  vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => flag === "agent-runtime-service",
-  );
-  expect(await managedMirrorErrors(managed(), images)).toEqual([
+test("a value that names the mirror repository of an agent-runtime image is its rewrite", async () => {
+  flagsOn("agent-substrate");
+  layerHolds({ setup: { image: `${MIRROR}/agent-runtime-service@${A}` } });
+  expect(await managedMirrorErrors(managed(true), images)).toEqual([]);
+});
+
+test("the service image is not exempt while its own flag is on, with no mirror value, and the sandbox stays exempt", async () => {
+  flagsOn("agent-runtime-service");
+  expect(await managedMirrorErrors(managed(false), images)).toEqual([
     noRewrite("agent-runtime-service"),
   ]);
 });

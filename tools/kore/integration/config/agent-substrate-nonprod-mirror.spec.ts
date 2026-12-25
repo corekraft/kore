@@ -130,44 +130,6 @@ test("with agent substrate on, nonprod names a mirrored copy of each approved im
   expect(await imageListErrors(await nonprodWithSubstrate())).toEqual([]);
 });
 
-test("with agent substrate on, the nonprod substrate values name the mirror of the service setup job and the sandbox", async () => {
-  const { root } = await loadRepository("nonprod");
-  const file = parse(
-    await readFile(
-      join(
-        root,
-        "infra/environments/nonprod/values/mirror/agent-substrate.yaml",
-      ),
-      "utf8",
-    ),
-  ) as { setup?: { mirror?: string }; sandbox?: { mirror?: string } };
-
-  expect(file.setup?.mirror).toBe(`${mirror}/agent-runtime-service`);
-  expect(file.sandbox?.mirror).toBe(`${mirror}/agent-runtime-agent-sandbox`);
-});
-
-test("with agent substrate on and no mirror of the agent-runtime images, nonprod names each one as having no rewrite", async () => {
-  const repository = await nonprodWithSubstrate();
-  const { environment } = repository;
-
-  const errors = await imageListErrors({
-    ...repository,
-    environment: {
-      ...environment,
-      componentValues: {
-        ...environment.componentValues,
-        "kore-agent-substrate": [],
-      },
-    },
-  });
-
-  for (const name of ["agent-runtime-service", "agent-runtime-agent-sandbox"]) {
-    expect(errors).toContain(
-      `${name}: no managed rewrite to ${mirror}/${name}; add it to the environment's mirror overlay or record why it is exempt`,
-    );
-  }
-});
-
 test("with agent substrate on, refuses nonprod that names no mirrored copy of an image", async () => {
   const repository = await nonprodWithSubstrate();
   const { environment } = repository;
