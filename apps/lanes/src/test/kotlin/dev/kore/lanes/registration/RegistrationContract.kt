@@ -33,7 +33,9 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
             mapper.readTree(response.body())
         } catch (failure: JacksonException) {
             throw AssertionError(
-                "The answer of ${response.request().method()} ${response.uri()} is not JSON.",
+                "The answer of ${response.request().method()} ${response.uri()} is not JSON. " +
+                    "Check that the base URL reaches a running registration API, not a page. " +
+                    "The base URL comes from ${RegistrationTarget.VARIABLE}.",
                 failure,
             )
         }
@@ -41,12 +43,13 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
     private fun assertSuccess(response: HttpResponse<String>) {
         val request = "${response.request().method()} ${response.uri()}"
         val status = response.statusCode()
+        val message = listOfNotNull("the status of $request. Read the log of that registration API.", settingsAdvice(status))
         assertThat(status)
-            .describedAs(listOfNotNull("the status of $request", fixFor(status)).joinToString(". "))
+            .describedAs(message.joinToString(" "))
             .isBetween(200, 299)
     }
 
-    private fun fixFor(status: Int): String? =
+    private fun settingsAdvice(status: Int): String? =
         when (status) {
             401, 403 ->
                 "Undercurrent refused the token. Give Undercurrent this issuer, key set address, audience and subject, " +
@@ -60,7 +63,7 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
                     "Set ${RegistrationTarget.KEY_SET_HOST_VARIABLE} and ${RegistrationTarget.KEY_SET_PORT_VARIABLE} " +
                     "to keep the address the same between runs. Undercurrent does not fetch the key set again " +
                     "for 10 seconds after a fetch, so wait 10 seconds, then run the test again."
-            404 -> "The route or the subject was not found. Check the base address in ${RegistrationTarget.VARIABLE}."
+            404 -> "The base URL comes from ${RegistrationTarget.VARIABLE}."
             else -> null
         }
 
@@ -103,7 +106,9 @@ class RegistrationContract(private val baseUrl: String, private val keys: Regist
             client.send(request, HttpResponse.BodyHandlers.ofString())
         } catch (failure: IOException) {
             throw AssertionError(
-                "Cannot reach $method $url: ${failure.message}.",
+                "Cannot reach $method $url: ${failure.message}. " +
+                    "Check that the base URL reaches a running registration API. " +
+                    "The base URL comes from ${RegistrationTarget.VARIABLE}.",
                 failure,
             )
         }

@@ -33,34 +33,70 @@ class RegistrationSettingsTest {
     }
 
     @Test
+    fun `defaults the key set host to loopback and the key set port to a free port`() {
+        assertThat(RegistrationTarget.keySetHostOf(emptyMap())).isEqualTo("127.0.0.1")
+        assertThat(RegistrationTarget.keySetPortOf(emptyMap())).isEqualTo(0)
+    }
+
+    @Test
+    fun `reads the key set host from the environment`() {
+        assertThat(
+            RegistrationTarget.keySetHostOf(mapOf(RegistrationTarget.KEY_SET_HOST_VARIABLE to "lanes-contract.example")),
+        ).isEqualTo("lanes-contract.example")
+    }
+
+    @Test
+    fun `reads the key set port from the environment`() {
+        assertThat(
+            RegistrationTarget.keySetPortOf(mapOf(RegistrationTarget.KEY_SET_PORT_VARIABLE to "8790")),
+        ).isEqualTo(8790)
+    }
+
+    @Test
+    fun `refuses a key set port that is not a number, naming the variable and the value`() {
+        assertThatThrownBy { RegistrationTarget.keySetPortOf(mapOf(RegistrationTarget.KEY_SET_PORT_VARIABLE to "eighty")) }
+            .hasMessageContaining(RegistrationTarget.KEY_SET_PORT_VARIABLE)
+            .hasMessageContaining("eighty")
+    }
+
+    @Test
+    fun `treats a blank base address as no base address`() {
+        assertThat(RegistrationTarget.baseAddressOf(mapOf(RegistrationTarget.VARIABLE to "  "))).isNull()
+    }
+
+    @Test
     fun `listens on loopback when no key set host is given`() {
         RegistrationKeys().use { keys -> assertThat(keys.listensOn.isLoopbackAddress).isTrue() }
     }
 
     @Test
-    fun `listens on the host that the run is given`() {
-        RegistrationKeys(host = "127.0.0.2").use { keys -> assertThat(keys.listensOn.hostAddress).isEqualTo("127.0.0.2") }
+    fun `listens on the key set host that the environment names`() {
+        val host = RegistrationTarget.keySetHostOf(mapOf(RegistrationTarget.KEY_SET_HOST_VARIABLE to "127.0.0.2"))
+        RegistrationKeys(host = host).use { keys -> assertThat(keys.listensOn.hostAddress).isEqualTo("127.0.0.2") }
     }
 
     @Test
-    fun `names the host, the port and the cause when the host is not a local address`() {
+    fun `names the host, the port, the cause, a next step and the key set variables when the host is not a local address`() {
         val port = java.net.ServerSocket(0).use { it.localPort }
         assertThatThrownBy { RegistrationKeys(host = "192.0.2.1", port = port) }
             .isInstanceOf(IllegalStateException::class.java)
             .hasCauseInstanceOf(java.net.BindException::class.java)
             .hasMessageContaining("192.0.2.1 port $port")
             .hasMessageContaining("The cause:")
-            .hasMessageNotContaining("Set ")
+            .hasMessageContaining("Pass a free port and a local host, or omit them for loopback and a free port.")
+            .hasMessageContaining(RegistrationTarget.KEY_SET_HOST_VARIABLE)
+            .hasMessageContaining(RegistrationTarget.KEY_SET_PORT_VARIABLE)
     }
 
     @Test
-    fun `names the host and the cause when the host does not resolve`() {
+    fun `names the host, the cause, a next step and the key set host variable when the host does not resolve`() {
         assertThatThrownBy { RegistrationKeys(host = "no-such-host.invalid") }
             .isInstanceOf(IllegalStateException::class.java)
             .hasCauseInstanceOf(java.net.UnknownHostException::class.java)
             .hasMessageContaining("no-such-host.invalid")
             .hasMessageContaining("The cause:")
-            .hasMessageNotContaining("Set ")
+            .hasMessageContaining("Pass a free port and a local host, or omit them for loopback and a free port.")
+            .hasMessageContaining(RegistrationTarget.KEY_SET_HOST_VARIABLE)
     }
 
     @Test
