@@ -115,6 +115,10 @@ export const unmirroredImages: Record<string, string> = {
     "nothing deploys the prober image on a mirror environment yet; the release's mirror job copies it, and an overlay rewrites it when such an environment deploys it",
   keycloak:
     "nothing deploys the image until the Identity chart takes it behind a flag; the release's mirror job copies it, and an overlay rewrites it when the chart deploys it",
+  "agent-runtime-service":
+    "the agent-runtime service runs only on kore-nonprod, behind the agent-runtime-service flag, which is off in every environment; the release's mirror job copies it, and an overlay rewrites it when an environment turns the flag on",
+  "agent-runtime-agent-sandbox":
+    "the agent sandbox image is the template that the agent-runtime service starts its workers from, and no environment runs the service while agent-runtime-service is off; the release's mirror job copies it, and an overlay rewrites it when an environment turns the flag on",
   "substrate-pools-node":
     "no mirror environment runs Agent Substrate while agent-substrate is off; the release's mirror job copies it, and an overlay rewrites it when such an environment turns it on",
   "substrate-podcertcontroller":
