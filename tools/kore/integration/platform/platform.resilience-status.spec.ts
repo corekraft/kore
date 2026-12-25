@@ -129,6 +129,7 @@ test("the same status run is fully ready once the controller is back", async () 
       "kore-hostname-ownership-listener-sets-templates",
       "kore-hostname-ownership-templates",
       "kore-agent-runtime",
+      "kore-agent-runtime-certificate",
       "kore-policy-sync",
       "kore-hostname-ownership",
       "kore-hostname-ownership-listener-sets",
