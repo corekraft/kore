@@ -237,6 +237,15 @@ class TranscriptFilterTest {
     }
 
     @Test
+    fun `masks a quoted password that holds a backslash, plain and escaped inside a JSON string`() {
+        val head = filler(10)
+        val tail = filler(10)
+
+        assertMasks("PASSWORD=\"$head\\$tail\"", head + "\\" + tail)
+        assertMasks("{\\\"password\\\":\\\"$head\\\\$tail\\\"}", head + "\\\\" + tail)
+    }
+
+    @Test
     fun `masks a value after a passphrase or a credential word`() {
         val passphrase = filler(20)
         val credential = filler(22)
