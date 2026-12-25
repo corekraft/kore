@@ -86,7 +86,7 @@ class SandboxStopTest {
 
         assertEquals(SandboxState.ARCHIVING, cluster.find("sbx-1")?.state)
         assertNull(cluster.find("sbx-2"))
-        assertEquals(listOf("sbx-1" to "the archive store is down"), unconfirmed.map { it.id to it.reason })
+        assertEquals(listOf("sbx-1" to ARCHIVE_FAILED), unconfirmed.map { it.id to it.cause })
 
         archive.failing = emptySet()
         sweeper.sweep()
@@ -110,7 +110,8 @@ class SandboxStopTest {
         val refusal = assertThrows(ArchiveNotConfirmed::class.java) { service.stop("sbx-1") }
 
         assertEquals(
-            "blocked: archive not confirmed for sbx-1; the agent sandbox stays until it is; fix the archive and run stop again",
+            "blocked: archive not confirmed for sbx-1, because the archive store did not confirm it; " +
+                "the agent sandbox stays until it is; fix the archive and run stop again",
             refusal.message,
         )
     }

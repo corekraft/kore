@@ -1,12 +1,12 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.sandbox.ARCHIVE_FAILED
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxCluster
 import java.time.Duration
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -52,8 +52,8 @@ class SweepScheduleTest {
     }
 
     @Test
-    fun `the sweep logs an archive that is not confirmed with no reason from the archive`(output: CapturedOutput) {
-        Mockito.`when`(sweeper.sweep()).thenReturn(listOf(ArchiveNotConfirmed("sandbox-7", "made-up-value")))
+    fun `the sweep logs an archive that is not confirmed with the cause that the service gives`(output: CapturedOutput) {
+        Mockito.`when`(sweeper.sweep()).thenReturn(listOf(ArchiveNotConfirmed("sandbox-7", ARCHIVE_FAILED)))
 
         runner()
             .withPropertyValues("agent-runtime.expiry.sweep-seconds=1")
@@ -61,8 +61,7 @@ class SweepScheduleTest {
                 Mockito.verify(sweeper, Mockito.timeout(10_000).atLeast(3)).sweep()
             }
 
-        assertTrue(output.all.contains("archive not confirmed for sandbox-7"), output.all)
-        assertFalse(output.all.contains("made-up-value"), output.all)
+        assertTrue(output.all.contains("archive not confirmed for sandbox-7, because $ARCHIVE_FAILED"), output.all)
     }
 
     @Test

@@ -188,31 +188,42 @@ class SubstrateSandboxCluster(
         val printed = done.stderr.ifBlank { done.stdout }.lines()
         val said = printed.lastOrNull { it.isNotBlank() && !it.startsWith("[relay:") }?.take(INSTALL_DETAIL_LIMIT)
         val reason = when {
-            done.exitCode < 0 || done.exitCode in SIGNAL_EXITS ->
-                "A signal ended the installer (exit code ${done.exitCode}). Try again. If a signal ends it again, " +
-                    "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
-            done.exitCode in IMAGE_EXITS ->
-                "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
-                    "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
+            done.exitCode < 0 || done.exitCode in SIGNAL_EXITS -> signalReason(done.exitCode)
+            done.exitCode in IMAGE_EXITS -> "${said ?: "The installer gave no reason."} ${imageReason()}"
             done.exitCode == INSTALLER_REFUSES_FOR_GOOD ->
                 said ?: "The installer gave no reason. Ask the owner of agent-runtime."
             said != null && done.exitCode == INSTALLER_REFUSES_FOR_NOW && "Traceback (" !in done.stderr -> said
             else ->
-                "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. Try again. If " +
-                    "the same exit code comes back, check the installer in the image of the actor template " +
-                    "${settings.template}, or ask the owner of agent-runtime."
+                "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. ${retryReason()}"
         }
         throw SubstrateFailed(
             "$NOT_INSTALLED $reason",
             retry = done.exitCode !in LASTING_INSTALL_EXITS,
-            withoutOutput = "$NOT_INSTALLED ${withoutInstallerText(done.exitCode)}",
+            withoutOutput = "$NOT_INSTALLED ${withheldReason(done.exitCode)}",
         )
     }
 
-    private fun withoutInstallerText(exitCode: Int): String =
-        "The installer ended with exit code $exitCode. Its printed text is left out of this message. " +
-            "Check the installer in the image of the actor template ${settings.template}, " +
-            "or ask the owner of agent-runtime."
+    private fun withheldReason(exitCode: Int): String {
+        val withheld = "The installer ended with exit code $exitCode, and its printed text is left out of this message."
+        return when {
+            exitCode < 0 || exitCode in SIGNAL_EXITS -> signalReason(exitCode)
+            exitCode in IMAGE_EXITS -> "$withheld ${imageReason()}"
+            exitCode == INSTALLER_REFUSES_FOR_GOOD -> "$withheld Ask the owner of agent-runtime."
+            else -> "$withheld ${retryReason()}"
+        }
+    }
+
+    private fun signalReason(exitCode: Int): String =
+        "A signal ended the installer (exit code $exitCode). Try again. If a signal ends it again, " +
+            "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
+
+    private fun imageReason(): String =
+        "Check that the image of the actor template ${settings.template} holds " +
+            "/usr/local/lib/kore/install_claude.py and python3."
+
+    private fun retryReason(): String =
+        "Try again. If the same exit code comes back, check the installer in the image of the actor template " +
+            "${settings.template}, or ask the owner of agent-runtime."
 
     private fun confine(name: String, kept: Boolean = true) {
         val manifest = Files.createTempFile("egress-", ".json")

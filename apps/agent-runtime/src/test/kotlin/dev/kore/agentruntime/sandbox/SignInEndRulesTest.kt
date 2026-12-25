@@ -1074,7 +1074,7 @@ class SignInEndRulesTest {
     }
 
     @Test
-    fun `an archive at the warning that is not confirmed is logged with no reason from the archive`(output: CapturedOutput) {
+    fun `an archive at the warning that is not confirmed is logged with the cause that the service gives`(output: CapturedOutput) {
         archives = false
         val service = service()
         val id = service.started()
@@ -1085,7 +1085,8 @@ class SignInEndRulesTest {
 
         service.stateAt(166)
 
-        val line = "The archive at the warning of the agent sandbox 7 is not confirmed. The next sweep tries again."
+        val line = "The archive at the warning of the agent sandbox 7 is not confirmed, because the archive store " +
+            "did not confirm it. The next sweep tries again. Check the archive store."
         assertTrue(line in output.out, output.out)
         assertFalse("confirmed: no answer" in output.out, output.out)
     }

@@ -646,9 +646,10 @@ class SandboxService(
                 is ArchiveResult.Confirmed -> keep(record) { it.copy(earlyArchive = result) }
                 is ArchiveResult.Failed ->
                     log.warn(
-                        "The archive at the warning of the agent sandbox {} is not confirmed. " +
-                            "The next sweep tries again.",
+                        "The archive at the warning of the agent sandbox {} is not confirmed, because {}. " +
+                            "The next sweep tries again. Check the archive store.",
                         id,
+                        archiveCause(result),
                     )
                 ArchiveResult.NotSet -> Unit
             }
@@ -747,7 +748,7 @@ class SandboxService(
         val archived = archive.archive(archiving)
         val lastDay = record.spec.signIn && ends.pastLastEnd(record, clock.instant())
         if (archived !is ArchiveResult.Confirmed && !lastDay) {
-            throw ArchiveNotConfirmed(id, (archived as? ArchiveResult.Failed)?.reason ?: "no archive adapter is set")
+            throw ArchiveNotConfirmed(id, archiveCause(archived))
         }
         val confirmed = archived as? ArchiveResult.Confirmed ?: record.earlyArchive
         if (record.spec.signIn) revokeOrKeep(record) else revoke(record.spec)
