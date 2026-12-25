@@ -883,13 +883,13 @@
           }
       },
       {
-        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_8288179ea239@sha256:337ee681776f640a3ad5937f548f54adac0b735c638a5a254ed9a4f1817770eb",
+        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_5fc47a5e19f9@sha256:c75bf0a10c6323cdad64bb69d8aeb4d6bff0e38dfbf92a7e10400adc1ef37db3",
         "name": "agent-runtime-service",
         "component": "kore-agent-runtime",
         "evidence":
           {
             "method": "cosign-keyless",
-            "source": "The image is built by the app-images workflow in run 51711267432 on main at 8288179ea2393c79d5a54af01b9ca66d7ad932d9. crane digest of ghcr.io/corekraft/agent-runtime/service:0.1.0_8288179ea239 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
+            "source": "The image is built by the app-images workflow in run 51762188867 on main at 5fc47a5e19f986222c09c933dd84408c1e4ff2b7. crane digest of ghcr.io/corekraft/agent-runtime/service:0.1.0_5fc47a5e19f9 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
             "checked": "2026-12-25",
             "provenance":
               {
