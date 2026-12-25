@@ -158,6 +158,18 @@
       "environment": "nonprod",
       "activatedAt": "2026-12-25T02:39:10.014Z",
       "proof": "0352"
+    },
+    {
+      "flag": "agent-runtime-owner-client",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-25T14:15:12.718Z",
+      "proof": "0357"
+    },
+    {
+      "flag": "agent-runtime-operator-client",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-25T14:15:19.941Z",
+      "proof": "0358"
     }
   ]
 }
