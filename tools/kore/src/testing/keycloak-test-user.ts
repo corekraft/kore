@@ -148,6 +148,9 @@ export class KeycloakTestUsers {
       this.token = await this.renew();
       reply = await this.send("DELETE", path);
     }
+    if (reply.status === 404) {
+      return;
+    }
     expectStatus(reply, 204, `remove the test user ${userId}`);
   }
 

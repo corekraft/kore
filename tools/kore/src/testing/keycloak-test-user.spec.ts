@@ -166,6 +166,13 @@ describe("KeycloakTestUsers", () => {
     expect(del?.input).toContain("/admin/realms/platform/users/u-42");
     expect(del?.input).toContain('request = "DELETE"');
   });
+
+  it("treats a test user that is already gone as removed", async () => {
+    const { runner, curlCalls } = fakeRunner(() => "HTTP/2 404\n\n");
+    const users = await KeycloakTestUsers.connect(repository, runner);
+    await expect(users.remove("u-42")).resolves.toBeUndefined();
+    expect(curlCalls().at(-1)?.input).toContain('request = "DELETE"');
+  });
 });
 
 describe("KeycloakTestUsers check user", () => {

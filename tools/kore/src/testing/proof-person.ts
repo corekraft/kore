@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadRepository, type Repository } from "../config/index.js";
@@ -9,20 +9,34 @@ import { KeycloakTestUsers } from "./keycloak-test-user.js";
 const serviceNamespace = "agent-runtime";
 const login = "proof-person";
 
+type Users = Pick<KeycloakTestUsers, "create" | "remove">;
+
 const stateFile = (state: string): string => join(state, "proof-person.json");
 
-export async function makeProofPerson(
+async function earlierSubject(state: string): Promise<string | undefined> {
+  try {
+    const { subject } = JSON.parse(
+      await readFile(stateFile(state), "utf8"),
+    ) as { subject: string };
+    return subject;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+async function makeProofPerson(
   repository: Repository,
   runner: Runner,
   users: Pick<KeycloakTestUsers, "create">,
   state: string,
-): Promise<void> {
+): Promise<string> {
   const username = `${login}-${randomBytes(4).toString("hex")}`;
   const password = randomBytes(24).toString("base64url");
-  await writeFile(stateFile(state), JSON.stringify({ username, password }), {
-    mode: 0o600,
-  });
   const subject = await users.create(username, password);
+  await writeFile(stateFile(state), JSON.stringify({ subject }));
   const kubectl = (args: string[], input?: string) =>
     runner.run(
       "kubectl",
@@ -51,6 +65,22 @@ export async function makeProofPerson(
     "deployment/agent-runtime",
     "--timeout=300s",
   ]);
+  return subject;
+}
+
+export async function runProofPerson(
+  repository: Repository,
+  runner: Runner,
+  users: Users,
+  state: string,
+): Promise<void> {
+  const earlier = await earlierSubject(state);
+  if (earlier !== undefined) {
+    await users.remove(earlier);
+  }
+  const subject = await makeProofPerson(repository, runner, users, state);
+  await users.remove(subject);
+  await rm(stateFile(state), { force: true });
 }
 
 async function main([step, state]: string[]): Promise<void> {
@@ -58,7 +88,7 @@ async function main([step, state]: string[]): Promise<void> {
   const runner = new ProcessRunner();
   if (step === "make" && state !== undefined) {
     const users = await KeycloakTestUsers.connect(repository, runner);
-    await makeProofPerson(repository, runner, users, state);
+    await runProofPerson(repository, runner, users, state);
   } else {
     throw new Error("Give a step: 'make <state-directory>'.");
   }
