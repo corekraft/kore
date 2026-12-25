@@ -22,7 +22,10 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.withLock
 import org.slf4j.LoggerFactory
 
@@ -37,6 +40,7 @@ private const val MAX_IDENTITY_HOURS = 24
 private const val MAX_IDENTITY_ATTEMPTS = 8
 private const val REVOKE_TRIES_BEFORE_ALARM = 10
 private val REVOKE_ALARM_AFTER = Duration.ofHours(1)
+private val REFILL_WAIT = Duration.ofSeconds(20)
 private const val IDENTITIES_USED_UP =
     "blocked: the worker identities of this Idempotency-Key are used up; send a new Idempotency-Key"
 private const val SUSPEND_OFF =
@@ -58,6 +62,7 @@ class SandboxService(
     private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
     private val flags: FlagSource = FlagSource { _, _ -> false },
     private val personClientId: String = "",
+    private val refills: Executor = Executor { Thread.ofVirtual().name("warm-pool-refill").start(it) },
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
@@ -71,6 +76,10 @@ class SandboxService(
     private val signOutFailed = ConcurrentHashMap.newKeySet<String>()
     private val signInUnchecked = ConcurrentHashMap.newKeySet<String>()
     private val defects = ConcurrentHashMap<String, RuntimeException>()
+    private val refillGate = ReentrantReadWriteLock()
+
+    @Volatile
+    private var closing = false
     private val catalog = ServiceCatalog(settings.serviceImageRepository)
     private val shapes = ShapeCheck(settings.shapeLimits)
     private val noArchive = archive === NoArchiveAdapter
@@ -668,7 +677,45 @@ class SandboxService(
 
     private fun freePlace(spec: SandboxSpec) {
         admission?.release(spec.id)
-        if (!noArchive) locked(suborgLocks, spec.suborg) { pool.refill(spec.suborg) }
+        if (!noArchive && settings.warmPool > 0) refills.execute { refill(spec.suborg) }
+    }
+
+    private fun refill(suborg: String) {
+        refillGate.readLock().withLock {
+            if (closing) return
+            try {
+                locked(suborgLocks, suborg) { pool.refill(suborg) }
+            } catch (failed: RuntimeException) {
+                log.warn(
+                    "The warm pool of the suborg {} is not filled again: {}. Check that a worker has room. The next " +
+                        "stop or end of an agent sandbox tries again.",
+                    suborg,
+                    withoutOutput(failed),
+                )
+                if (isDefect(failed)) {
+                    log.error(
+                        "A defect in the service, at the refill of the warm pool of the suborg {}. Correct the code " +
+                            "at the stack below.",
+                        suborg,
+                        Trace(failed),
+                    )
+                }
+            }
+        }
+    }
+
+    @PreDestroy
+    fun stopRefills() {
+        closing = true
+        if (refillGate.writeLock().tryLock(REFILL_WAIT.toSeconds(), TimeUnit.SECONDS)) {
+            refillGate.writeLock().unlock()
+        } else {
+            log.warn(
+                "A refill of the warm pool still runs after {} seconds, and the service stops now. After the " +
+                    "start, list the agent sandboxes and stop a warm one that does not answer.",
+                REFILL_WAIT.toSeconds(),
+            )
+        }
     }
 
     private fun gone(): List<SandboxRecord> = kept.values.filter { it.state == SandboxState.GONE }

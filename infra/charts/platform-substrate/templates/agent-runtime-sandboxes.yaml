@@ -41,6 +41,20 @@ metadata:
   namespace: {{ .Values.setup.namespace }}
 data:
   {{- toYaml $files | nindent 2 }}
+{{- if index (.Values.features | default dict) "agent-runtime-service" }}
+{{- $actorTemplate := index $files "actor-template.json" }}
+{{- if not $actorTemplate }}
+{{- fail "The flag agent-runtime-service is on and there is no actor template for the service. Set sandbox.image to the sandbox image with its digest, or turn agent-runtime-service off." }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-runtime-actor-template
+  namespace: {{ .Values.caller.namespace }}
+data:
+  actor-template.json: {{ quote $actorTemplate }}
+{{- end }}
 ---
 apiVersion: ate.dev/v1
 kind: WorkerPool

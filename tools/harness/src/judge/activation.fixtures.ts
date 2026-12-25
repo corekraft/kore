@@ -1,0 +1,92 @@
+import { vi } from "vitest";
+import { parseIdea, type IdeaRecord } from "../idea/index.js";
+import type { ChangedFile } from "./diff.js";
+import type { ActivationInput } from "./activation.js";
+import type { OverlayPair } from "./activation-rule.js";
+
+export const VPS = "infra/environments/vps/environment.yaml";
+export const COMMENT =
+  "https://github.com/corekraft/kore/issues/1404#issuecomment-7538719398";
+
+export const file = (path: string): ChangedFile =>
+  ({
+    path,
+    previousPath: path,
+    status: "modified",
+    deleted: false,
+    added: [],
+    addedLines: [],
+    removed: 0,
+    netRemoved: 0,
+    after: [],
+    trail: [],
+  }) as ChangedFile;
+
+export const vpsPair = (flipped: boolean): OverlayPair => ({
+  environment: "vps",
+  path: VPS,
+  before: { features: { "in-cluster-ca": false }, production: true },
+  after: {
+    features: { "in-cluster-ca": flipped },
+    production: true,
+  },
+});
+
+export const ideaText = (
+  flag: string,
+  environment: string,
+  result: string,
+  source: string,
+) =>
+  [
+    "---",
+    "summary: proof",
+    "hypothesis: a hypothesis",
+    "expected-outcome: the expected result",
+    "measurement: a measurement",
+    "safety-pattern: feature-flagged",
+    "date: 2026-12-09",
+    "outcome: confirmed",
+    "---",
+    "",
+    "# Idea 0100: proof",
+    "",
+    "## Outcome",
+    "",
+    `- Result: ${result}`,
+    "- Kind: verification",
+    `- Source: ${source}`,
+    `- Flag: ${flag}`,
+    `- Environment: ${environment}`,
+    "- Recorded: 2026-12-09",
+    "",
+  ].join("\n");
+
+export const recordOf = (text: string): IdeaRecord =>
+  parseIdea("docs/ideas/0100-proof.md", text);
+
+export const outcomesWith = (...texts: string[]) => ({
+  list: vi.fn(async () => texts.map(recordOf)),
+  source: vi.fn(async (record: IdeaRecord) => {
+    const found = texts.find((t) => recordOf(t).path === record.path);
+    return found ?? "";
+  }),
+});
+
+export const BODY = `Safety pattern: activation\nIdea: 0187\nDecision: ${COMMENT}`;
+
+export const input = (
+  overrides: Partial<ActivationInput> = {},
+): ActivationInput => ({
+  files: [file(VPS)],
+  body: BODY,
+  overlays: [vpsPair(true)],
+  requires: vi.fn(async () => []),
+  outcomes: outcomesWith(
+    ideaText("in-cluster-ca", "vps", "confirmed", "live-run"),
+  ),
+  clearance: vi.fn(async () => false),
+  stop: vi.fn(async () => undefined),
+  comment: vi.fn(async () => "a decision"),
+  ...overrides,
+});
