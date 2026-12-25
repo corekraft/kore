@@ -31,9 +31,10 @@ class WorkloadChartIdentityTest {
         assertEquals(
             manifests(golden),
             manifests(output),
-            "The default render of the chart changed. If you mean the change, write the new render to $golden: " +
-                "`${command.joinToString(" ")} > $golden`, then `mise run lint:yaml-flow --fix apps/agent-runtime/$golden`, " +
-                "and take out each `# Source:` line.",
+            "The default render of the chart changed. If you mean the change, run these in apps/agent-runtime: " +
+                "`${command.joinToString(" ")} > $golden`, then `sed -i '/^# Source: /d' $golden`. " +
+                "Then run `mise run lint:yaml-flow --fix apps/agent-runtime/$golden`. " +
+                "mise runs that task at the repository root, so its path starts there.",
         )
     }
 
