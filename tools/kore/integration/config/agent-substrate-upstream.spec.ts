@@ -158,6 +158,30 @@ test("renders the admission rule of the worker pod, which refuses in the worker 
   });
 });
 
+test("renders the admission rule of the node state, which refuses in each namespace", async () => {
+  const [policy, binding, ...more] = (
+    await rendered("platform-substrate")
+  ).filter(({ metadata }) => metadata.name === "agent-substrate-node-state");
+  expect(more).toEqual([]);
+  expect(policy!.kind).toBe("ValidatingAdmissionPolicy");
+  expect(policy!.spec!["failurePolicy"]).toBe("Fail");
+  expect(policy!.spec!["matchConditions"]).toBeUndefined();
+  expect(policy!.spec!["matchConstraints"]).toEqual({
+    resourceRules: [
+      {
+        apiGroups: [""],
+        apiVersions: ["v1"],
+        operations: ["CREATE", "UPDATE"],
+        resources: ["pods", "persistentvolumes"],
+      },
+    ],
+  });
+  expect(binding!.spec).toEqual({
+    policyName: "agent-substrate-node-state",
+    validationActions: ["Deny"],
+  });
+});
+
 test("names the procMount rule and each capability when it refuses the security context of a worker", async () => {
   const policy = (await rendered("platform-substrate")).find(
     ({ kind, metadata }) =>
