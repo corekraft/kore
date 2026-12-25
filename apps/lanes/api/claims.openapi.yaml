@@ -114,7 +114,7 @@ paths:
   /pull-requests/linked-issues:
     get:
       operationId: listLinkedIssues
-      summary: List the open pull requests that link an issue, filtered by product.
+      summary: List the open pull requests with the issues they link; product keeps only those that link an issue of the product.
       security:
         - oauth2:
             - read

@@ -37,7 +37,7 @@ class LinkedIssuesController(
                     ErrorBody(
                         code = result.code,
                         message = result.message,
-                        next = "Read the pull requests again once the GitHub port reads them.",
+                        next = "Read the pull requests on GitHub until Lanes reads them, then call this route again.",
                     ),
                 )
         }
