@@ -47,10 +47,7 @@ beforeEach(() => {
 function cluster(addresses: string[], ports = [6443], deployed = "") {
   return fakeRunner((command, args) => {
     if (command === "kubectl") {
-      return JSON.stringify({
-        endpoints: addresses.map((address) => ({ addresses: [address] })),
-        ports: ports.map((port) => ({ port, protocol: "TCP" })),
-      });
+      return [...addresses, ...ports.map((port) => `TCP/${port}`)].join(" ");
     }
     return args[0] === "history"
       ? JSON.stringify([{ status: "deployed", description: deployed }])
