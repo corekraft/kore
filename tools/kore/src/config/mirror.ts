@@ -176,6 +176,51 @@ function activeOverlayLayers(repository: Repository): string[] {
   );
 }
 
+const pullExempt: Record<string, string> = {
+  "agent-runtime-service":
+    "the agent-runtime service runs only on kore-nonprod, behind the agent-runtime-service flag, which is off in every environment; the release's mirror job copies it, and the exemption ends when a value pulls the image or the flag turns on, so an overlay rewrites it first",
+  "agent-runtime-agent-sandbox":
+    "agent substrate renders the agent sandbox image for the agent-runtime service, and no environment sets the value that pulls it; the release's mirror job copies it, and the exemption ends when a value pulls the image, so an overlay rewrites it first",
+};
+
+function namesImage(value: unknown, repository: string): boolean {
+  if (typeof value === "string") {
+    return (
+      value === repository ||
+      value.startsWith(`${repository}@`) ||
+      value.startsWith(`${repository}:`)
+    );
+  }
+  if (Array.isArray(value)) {
+    return value.some((item) => namesImage(item, repository));
+  }
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    Object.values(value).some((child) => namesImage(child, repository))
+  );
+}
+
+function pulled(
+  environment: Environment,
+  name: string,
+  entry: ApprovedEntry | undefined,
+  mirror: string,
+  overlays: unknown[],
+): boolean {
+  if (
+    name === "agent-runtime-service" &&
+    featureEnabled(environment, "agent-runtime-service")
+  ) {
+    return true;
+  }
+  const upstream = entry?.image.split("@")[0]?.replace(/:[^/:]*$/, "");
+  const repositories = [`${mirror}/${name}`, ...(upstream ? [upstream] : [])];
+  return overlays.some((overlay) =>
+    repositories.some((repository) => namesImage(overlay, repository)),
+  );
+}
+
 function exemptImages(environment: Environment): Record<string, string> {
   if (!featureEnabled(environment, "agent-substrate")) {
     return unmirroredImages;
@@ -183,6 +228,26 @@ function exemptImages(environment: Environment): Record<string, string> {
   return Object.fromEntries(
     Object.entries(unmirroredImages).filter(
       ([name]) => !name.startsWith("substrate-"),
+    ),
+  );
+}
+
+function pulledExemptions(
+  environment: Environment,
+  mirror: string,
+  approved: ApprovedEntry[],
+  overlays: unknown[],
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(pullExempt).filter(
+      ([name]) =>
+        !pulled(
+          environment,
+          name,
+          approved.find((entry) => entry.name === name),
+          mirror,
+          overlays,
+        ),
     ),
   );
 }
@@ -229,6 +294,9 @@ export async function managedMirrorErrors(
     mirror,
     overlays,
     manifests: manifests.flat(),
-    exempt: exemptImages(repository.environment),
+    exempt: {
+      ...exemptImages(repository.environment),
+      ...pulledExemptions(repository.environment, mirror, approved, overlays),
+    },
   });
 }
