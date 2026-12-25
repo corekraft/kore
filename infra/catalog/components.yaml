@@ -1469,13 +1469,15 @@
         "featureFlag": "agent-runtime-service",
         "ownsCRDs": [],
         "dependencies": [
+          "kore-agent-runtime-certificate",
           "kore-agent-substrate",
           "kore-image-policy",
+          "kore-local-tls",
           "kore-storage"
         ],
         "timeout": "5m",
         "values": ["infra/environments/common/values/agent-runtime.yaml"],
-        "readiness": ["deployment/agent-runtime"]
+        "readiness": ["certificate/agent-runtime-tls", "deployment/agent-runtime"]
       },
       {
         "name": "kore-platform-config",
