@@ -1547,4 +1547,9 @@
       "home": "catalog-engine",
       "why": "The portability check skips YAML comments only in upstream copies of platform charts, and a projected token audience is lower-case words joined by hyphens.",
     },
+  "0411":
+    {
+      "home": "agent-runtime",
+      "why": "Decides where agent-runtime keeps its own records and the state of each ticket.",
+    },
 }
