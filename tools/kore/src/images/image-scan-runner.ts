@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   statfsSync,
   writeFileSync,
 } from "node:fs";
@@ -41,6 +42,7 @@ export interface ScanDeps {
   environment(): Record<string, string | undefined>;
   processId(): number;
   now(): string;
+  remove(path: string): void;
   freeBytes(path: string): number;
 }
 
@@ -64,6 +66,8 @@ export function scanTarget(
   const spdx = `${outDir}/${name}.spdx.json`;
   const cyclonedx = `${outDir}/${name}.cdx.json`;
   const env = toolEnvironment(deps, outDir);
+  deps.remove(spdx);
+  deps.remove(cyclonedx);
   const syftRun = runWithinBudget(deps, outDir, "Syft", {
     command: "syft",
     args: [
@@ -159,6 +163,7 @@ export const realDeps: ScanDeps = {
   environment: () => process.env,
   processId: () => process.pid,
   now: () => new Date().toISOString(),
+  remove: (path) => rmSync(path, { force: true }),
   freeBytes: (path) => {
     const stats = statfsSync(path);
     return stats.bavail * stats.bsize;

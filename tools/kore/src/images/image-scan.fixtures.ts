@@ -61,6 +61,7 @@ export function fakeDeps(replies: {
   files?: Record<string, string>;
   written?: Record<string, string>;
   environment?: Record<string, string | undefined>;
+  sbomWritten?: boolean;
   processId?: number;
   now?: string;
   freeBytes?: number;
@@ -75,7 +76,6 @@ export function fakeDeps(replies: {
   const written: Record<string, string> = { ...replies.written };
   const files: Record<string, string> = {
     "infra/catalog/image-scan-ignore.json": '{"entries": []}',
-    "out/reference.spdx.json": sbom,
     ...replies.files,
   };
   return {
@@ -85,11 +85,19 @@ export function fakeDeps(replies: {
     environment: () => replies.environment ?? defaultEnvironment,
     processId: () => replies.processId ?? 1000,
     now: () => replies.now ?? "2027-01-10T06:00:00Z",
+    remove: (path) => {
+      delete written[path];
+    },
     freeBytes: () => replies.freeBytes ?? 50 * 1024 ** 3,
     run(command, args, options) {
       calls.push({ command, args, options });
       if (command === "syft") {
-        return replies.syft ?? ok();
+        const result = replies.syft ?? ok();
+        const spdx = args.find((arg) => arg.startsWith("spdx-json="));
+        if (result.code === 0 && replies.sbomWritten !== false && spdx) {
+          written[spdx.slice("spdx-json=".length)] = sbom;
+        }
+        return result;
       }
       if (args[0] === "db") {
         return replies.db ?? ok(dbJson);
