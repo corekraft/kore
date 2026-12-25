@@ -52,6 +52,11 @@ if [ "$head" != "$main" ]; then
   exit 2
 fi
 
+if [ -L "$suborgs" ] || [ "${suborgs#*/}" != "$suborgs" ]; then
+  printf 'The suborg list `%s` is a symbolic link or a path with a `/`. Pass the file name alone, such as `--suborgs kore-nonprod.tfvars`, for a plain file in the stack folder.\n' "$suborgs" >&2
+  exit 2
+fi
+
 if [ ! -f "$suborgs" ] || ! git ls-files --error-unmatch -- "$suborgs" >/dev/null 2>&1; then
   printf 'The suborg list `%s` is not in git. Commit it to main, then run the apply from the head of main.\n' "$suborgs" >&2
   exit 2
