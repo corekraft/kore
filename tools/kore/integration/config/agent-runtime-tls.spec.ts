@@ -22,6 +22,11 @@ const directory = "/var/run/secrets/agent-runtime-tls";
 const flag = "features.agent-runtime-service";
 const issued = ["--set", "tls.issuer=kore-local-ca", "--set", `${flag}=true`];
 const withStartupProbe = ["--set", "startupProbe.periodSeconds=5"];
+const sandbox = [
+  "--set",
+  `sandbox.image=ghcr.io/corekraft/agent-runtime/agent-sandbox@sha256:${"a".repeat(64)}`,
+];
+
 interface Probe {
   httpGet: { scheme?: string };
 }
@@ -249,6 +254,13 @@ test("on an empty cluster the issuer is installed before the certificate, and th
   expect(installed.indexOf(certificate)).toBeLessThan(
     installed.indexOf(release),
   );
+  expect(
+    (await rendered(repository, "kore-agent-substrate", ...sandbox)).filter(
+      ({ kind, metadata }) =>
+        kind === "Certificate" && metadata?.name === "agent-runtime-tls",
+    ),
+    "the bootstrap stage installs the certificate before its issuer",
+  ).toEqual([]);
 });
 
 test("the rollout of the service waits for its certificate before its deployment", async () => {
