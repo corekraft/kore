@@ -1,6 +1,6 @@
 import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
 import { runProofPerson } from "./proof-person.js";
 import {
@@ -12,6 +12,14 @@ import {
   replied,
   signInFormAt,
 } from "./proof-person.fixtures.js";
+
+vi.mock("../config/index.js", () => ({
+  loadRepository: async () => ({
+    environment: { kubeContext: "k3d-kore-local" },
+  }),
+}));
+vi.mock("../runtime/index.js", () => ({ ProcessRunner: class {} }));
+vi.mock("./keycloak-test-user.js", () => ({ KeycloakTestUsers: class {} }));
 
 test("applies the made-up person's subject as a ConfigMap, then restarts the service", async () => {
   const state = await emptyState();
