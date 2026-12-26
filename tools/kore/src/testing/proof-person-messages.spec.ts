@@ -1,8 +1,14 @@
 import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
-import { stateDirectoryOf } from "./proof-person.js";
+import { runProofPerson, stateDirectoryOf } from "./proof-person.js";
 import { approveSignIn } from "./proof-person-sign-in.js";
-import { loginPage, recording, replied } from "./proof-person.fixtures.js";
+import {
+  emptyState,
+  fakeUsers,
+  loginPage,
+  recording,
+  replied,
+} from "./proof-person.fixtures.js";
 
 vi.mock("../config/index.js", () => ({
   gatewayEntryPort: 443,
@@ -47,6 +53,31 @@ test("names the full make command when Keycloak answers without the device login
   ]);
 
   expect(failure.message).toContain(fullCommand);
+});
+
+test("names the full make command when Keycloak refuses the made-up person", async () => {
+  const failure = await signInFailure([
+    replied({ body: loginPage }),
+    replied({ body: loginPage }),
+  ]);
+
+  expect(failure.message).toContain(fullCommand);
+});
+
+test("names the full make command when another owner set the ConfigMap", async () => {
+  const state = await emptyState();
+  const { runner } = recording({
+    configMap: JSON.stringify({ data: { "owner-login": "someone-else" } }),
+  });
+
+  await expect(
+    runProofPerson(
+      await loadRepository("local"),
+      runner,
+      fakeUsers(state).users,
+      state,
+    ),
+  ).rejects.toThrow(fullCommand);
 });
 
 test("reads the state directory from a make step", () => {

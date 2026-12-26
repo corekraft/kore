@@ -74,7 +74,7 @@ async function refuseForeignConfigMap(
   const owner = existing.data?.["owner-login"] ?? "nobody";
   if (owner !== login) {
     throw new Error(
-      `The ConfigMap ${configMapName} in ${serviceNamespace} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run the make step again on a cluster where no other owner has set it.`,
+      `The ConfigMap ${configMapName} in ${serviceNamespace} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run \`${proofPersonMakeCommand}\` on a cluster where no other owner has set it.`,
     );
   }
   return existing.metadata?.resourceVersion ?? "";

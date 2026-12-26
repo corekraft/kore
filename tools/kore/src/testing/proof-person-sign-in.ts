@@ -165,7 +165,7 @@ export async function approveSignIn(
   }
   if (actionOf(page.body) !== undefined) {
     throw new Error(
-      "Keycloak refused the made-up person or asks for more than a password. Run the make step again on this cluster.",
+      `Keycloak refused the made-up person or asks for more than a password. Run \`${proofPersonMakeCommand}\` on this cluster.`,
     );
   }
   if (!page.body.includes(deviceLoginSuccess)) {
