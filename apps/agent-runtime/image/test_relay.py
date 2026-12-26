@@ -260,11 +260,11 @@ class RelayTest(unittest.TestCase):
         self.limit(CONNECTIONS=1)
         self.serve()
         connection = self.open_terminal()
-        with self.assertRaises(urllib.error.HTTPError) as refused:
-            self.command("true")
-        self.assertEqual(503, refused.exception.code)
-        self.assertIn("1 connections", json.load(refused.exception)["error"])
-        refused.exception.close()
+        # The relay refuses before it reads a request. Send none, or its close can break the write or drop the answer.
+        with socket.create_connection(self.server.server_address, timeout=5) as stream, stream.makefile("rb") as reader:
+            head, body = reader.read().split(b"\r\n\r\n", 1)
+        self.assertIn(b" 503 ", head.splitlines()[0])
+        self.assertIn("1 connections", json.loads(body)["error"])
         connection.close()
         deadline = time.monotonic() + 5
         while True:
