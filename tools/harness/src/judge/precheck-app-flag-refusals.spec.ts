@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CommandContext, Runner } from "../runtime/index.js";
 import { fakeDeps } from "./precheck-support.js";
 import { precheck } from "./precheck.js";
-import { arrange } from "./precheck-app-flag-refusals-arrange.js";
+import { arrange } from "./precheck-app-flag-refusals-arrange-support.js";
 import {
   APP,
   auditItem,

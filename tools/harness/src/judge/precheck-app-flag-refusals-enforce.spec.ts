@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CommandContext, Runner } from "../runtime/index.js";
-import { arrange } from "./precheck-app-flag-refusals-arrange.js";
+import { arrange } from "./precheck-app-flag-refusals-arrange-support.js";
 import {
   NONPROD_FORMS,
   REPO,
