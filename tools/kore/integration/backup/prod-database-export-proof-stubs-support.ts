@@ -52,6 +52,11 @@ if [ "$1" = pull ] && [ -n "\${DOCKER_FAIL_PULL:-}" ]; then
   echo "pull denied" >&2
   exit 1
 fi
+if [ "$1" = stop ]; then date +%s > "$DOCKER_LOG.stopped"; fi
+if [ "$1" = ps ] && [ -n "\${DOCKER_SLOW_REMOVE:-}" ] && [ -f "$DOCKER_LOG.stopped" ] && [ $(( $(date +%s) - $(cat "$DOCKER_LOG.stopped") )) -lt "\${DOCKER_SLOW_REMOVE}" ]; then
+  grep -o -m1 'kore-restore-proof-[0-9]*' "$DOCKER_LOG"
+  exit 0
+fi
 if [ "$1" = stop ] && [ -n "\${DOCKER_KEEP_COPY:-}" ] && [ "\${runs:-0}" -ge 2 ]; then exit 0; fi
 if [ "$1" = stop ] && [ -n "\${DOCKER_FAIL_STOP:-}" ]; then echo "Error response from daemon: stop refused" >&2; exit 1; fi
 if [ "$1" = exec ] && [ -n "\${DOCKER_FAIL_RESTORE_CONN:-}" ] && [[ "$*" == *--single-transaction* ]]; then echo "could not connect to the copy server" >&2; exit 2; fi
