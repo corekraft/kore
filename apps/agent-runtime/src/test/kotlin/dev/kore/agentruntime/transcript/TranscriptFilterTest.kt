@@ -60,7 +60,7 @@ class TranscriptFilterTest {
                 val secret = "Zk9w".repeat(length / 4)
                 val fragment = (name + separator + wrap(secret)).let { if (escaped) escapeLayer(it) else it }
                 val output = TranscriptFilter.mask(prefix + fragment + "; user=bob")
-                if (secret in output || !output.endsWith("user=bob")) {
+                if ("Zk9w" in output || stars(length) !in output || !output.endsWith("user=bob")) {
                     val place = "$name, separator of ${separator.length}, $style, escaped=$escaped, $before, $length"
                     failures += "$place: $output"
                 }
