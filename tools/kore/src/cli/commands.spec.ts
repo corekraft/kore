@@ -49,6 +49,7 @@ test("the command table names every command, in dispatch order", () => {
     "images",
     "app-secret",
     "service",
+    "ticket-result",
   ]);
 });
 
@@ -83,6 +84,7 @@ test("each command's mutating actions are exactly the actions that change its en
     images: ["lock", "copy-app"],
     "app-secret": [],
     service: [],
+    "ticket-result": [],
   });
 });
 
@@ -119,6 +121,9 @@ test("each command runs its own handler", () => {
   expect(runOf("images")).toBe(handlerOf(delivery, "imagesCommand"));
   expect(runOf("app-secret")).toBe(handlerOf(local, "appSecretCommand"));
   expect(runOf("service")).toBe(serviceCommand);
+  expect(runOf("ticket-result")).toBe(
+    handlerOf(delivery, "ticketResultCommand"),
+  );
 });
 
 test("a read-only command never mutates, whatever action it is given", () => {
