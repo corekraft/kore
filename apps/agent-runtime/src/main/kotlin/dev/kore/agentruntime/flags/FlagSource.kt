@@ -6,6 +6,7 @@ const val SUBSTRATE = "agent-runtime.substrate"
 const val CLUSTER_SUBJECT = "cluster"
 const val CALLER_TOKENS = "agent-runtime.caller-tokens"
 const val START_WAITS = "agent-runtime.start-waits"
+const val CREDENTIAL_FILTER = "agent-runtime.credential-filter"
 
 fun interface FlagSource {
     fun isOn(flag: String, subject: String): Boolean
