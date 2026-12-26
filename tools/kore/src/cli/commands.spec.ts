@@ -7,7 +7,7 @@ import * as read from "./commands-read.js";
 import * as ops from "./commands-ops.js";
 import * as policy from "./commands-policy.js";
 import { COMMANDS, isMutating, usage as commandsUsage } from "./commands.js";
-import { serviceCommand } from "./commands-product.js";
+import { serviceCommand, ticketWorkCommand } from "./commands-product.js";
 import { usage } from "./usage.js";
 
 function handlerOf(module: object, name: string): unknown {
@@ -49,6 +49,7 @@ test("the command table names every command, in dispatch order", () => {
     "images",
     "app-secret",
     "service",
+    "ticket-work",
   ]);
 });
 
@@ -83,6 +84,7 @@ test("each command's mutating actions are exactly the actions that change its en
     images: ["lock", "copy-app"],
     "app-secret": [],
     service: [],
+    "ticket-work": [],
   });
 });
 
@@ -119,6 +121,7 @@ test("each command runs its own handler", () => {
   expect(runOf("images")).toBe(handlerOf(delivery, "imagesCommand"));
   expect(runOf("app-secret")).toBe(handlerOf(local, "appSecretCommand"));
   expect(runOf("service")).toBe(serviceCommand);
+  expect(runOf("ticket-work")).toBe(ticketWorkCommand);
 });
 
 test("a read-only command never mutates, whatever action it is given", () => {
