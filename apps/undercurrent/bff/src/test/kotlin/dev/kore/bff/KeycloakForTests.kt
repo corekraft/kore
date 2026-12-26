@@ -57,7 +57,7 @@ private class KeycloakContainer(image: DockerImageName) : GenericContainer<Keycl
 
 internal object KeycloakForTests {
     private const val IMAGE =
-        "quay.io/keycloak/keycloak:26.8.2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0"
+        "quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165"
     private const val REALM = "platform"
     private const val CLIENT = "golden-path-undercurrent"
     private const val PORT = 8080
