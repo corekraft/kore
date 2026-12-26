@@ -1,0 +1,143 @@
+import { randomBytes } from "node:crypto";
+import { pathToFileURL } from "node:url";
+import { loadRepository, type Repository } from "../config/index.js";
+import {
+  liveEnvironment,
+  ProcessRunner,
+  type Runner,
+} from "../runtime/index.js";
+import { KeycloakTestUsers } from "./keycloak-test-user.js";
+import {
+  forgetState,
+  loadState,
+  refuseOtherContext,
+  removeEarlierPerson,
+  saveState,
+} from "./proof-person-state.js";
+
+const serviceNamespace = "agent-runtime";
+const login = "proof-person";
+
+type Users = Pick<KeycloakTestUsers, "create" | "remove" | "findIdByUsername">;
+
+const configMapName = "agent-runtime-person";
+
+function runKubectl(
+  repository: Repository,
+  runner: Runner,
+  args: string[],
+  input?: string,
+) {
+  return runner.run(
+    "kubectl",
+    [
+      "--context",
+      repository.environment.kubeContext,
+      "--namespace",
+      serviceNamespace,
+      ...args,
+    ],
+    { capture: true, ...(input === undefined ? {} : { input }) },
+  );
+}
+
+async function refuseForeignConfigMap(
+  repository: Repository,
+  runner: Runner,
+): Promise<string | undefined> {
+  const { stdout } = await runKubectl(repository, runner, [
+    "get",
+    "configmap",
+    configMapName,
+    "--ignore-not-found",
+    "--output=json",
+  ]);
+  if (stdout.trim() === "") {
+    return undefined;
+  }
+  const existing = JSON.parse(stdout) as {
+    metadata?: { resourceVersion?: string };
+    data?: Record<string, string>;
+  };
+  const owner = existing.data?.["owner-login"] ?? "nobody";
+  if (owner !== login) {
+    throw new Error(
+      `The ConfigMap ${configMapName} in ${serviceNamespace} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run the make step again on a cluster where no other owner has set it.`,
+    );
+  }
+  return existing.metadata?.resourceVersion ?? "";
+}
+
+async function makeProofPerson(
+  repository: Repository,
+  runner: Runner,
+  users: Pick<KeycloakTestUsers, "create">,
+  state: string,
+  version: string | undefined,
+): Promise<string> {
+  const username = `${login}-${randomBytes(4).toString("hex")}`;
+  const password = randomBytes(24).toString("base64url");
+  const kubeContext = repository.environment.kubeContext;
+  await saveState(state, { kubeContext, username });
+  const subject = await users.create(username, password);
+  await saveState(state, { kubeContext, username, subject });
+  const kubectl = (args: string[], input?: string) =>
+    runKubectl(repository, runner, args, input);
+  await kubectl(
+    [version === undefined ? "create" : "replace", "--filename=-"],
+    JSON.stringify({
+      apiVersion: "v1",
+      kind: "ConfigMap",
+      metadata: {
+        name: configMapName,
+        namespace: serviceNamespace,
+        ...(version === undefined ? {} : { resourceVersion: version }),
+      },
+      data: { "person-subject": subject, "owner-login": login },
+    }),
+  );
+  await kubectl(["rollout", "restart", "deployment/agent-runtime"]);
+  await kubectl([
+    "rollout",
+    "status",
+    "deployment/agent-runtime",
+    "--timeout=300s",
+  ]);
+  return subject;
+}
+
+export async function runProofPerson(
+  repository: Repository,
+  runner: Runner,
+  users: Users,
+  state: string,
+): Promise<void> {
+  const earlier = await loadState(state);
+  refuseOtherContext(repository.environment.kubeContext, state, earlier);
+  const version = await refuseForeignConfigMap(repository, runner);
+  await removeEarlierPerson(users, earlier);
+  const subject = await makeProofPerson(
+    repository,
+    runner,
+    users,
+    state,
+    version,
+  );
+  await users.remove(subject);
+  await forgetState(state);
+}
+
+async function main([step, state]: string[]): Promise<void> {
+  const repository = await loadRepository(liveEnvironment());
+  const runner = new ProcessRunner();
+  if (step === "make" && state !== undefined) {
+    const users = await KeycloakTestUsers.connect(repository, runner);
+    await runProofPerson(repository, runner, users, state);
+  } else {
+    throw new Error("Give a step: 'make <state-directory>'.");
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  await main(process.argv.slice(2));
+}
