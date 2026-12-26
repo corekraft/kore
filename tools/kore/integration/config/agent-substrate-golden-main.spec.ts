@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
-import { env, run, tag } from "./agent-substrate-golden-job-support.js";
+import { given, run, tag } from "./agent-substrate-golden-job-support.js";
 
 async function main(mode: string, made: Record<string, string> = {}) {
+  const { env } = await given(mode);
   const root = await findRoot();
   const preload = join(
     root,
