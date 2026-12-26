@@ -64,6 +64,15 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the answer 409 of the work route names the code WORK_REFUSED`() {
+        val description =
+            file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
+                .path("responses").path("409").path("description").asString()
+
+        assertTrue("WORK_REFUSED" in description, description)
+    }
+
+    @Test
     fun `the view lists the five values of step`() {
         assertEquals(
             listOf("waiting", "granting", "provisioning", "ready", "ended"),

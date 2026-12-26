@@ -16,6 +16,8 @@ import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkRefused
+import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkState
 import dev.kore.agentruntime.work.WorkStatus
 import jakarta.servlet.http.HttpServletRequest
@@ -23,6 +25,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -182,6 +185,7 @@ class AgentSandboxWorkTest {
     @CsvSource(
         "WORK_SANDBOX,409",
         "WORK_BUSY,409",
+        "WORK_REFUSED,409",
         "WORK_TICKET,422",
         "WORK_SOURCE,502",
         "WORK_SOURCE_SIZE,422",
@@ -191,6 +195,7 @@ class AgentSandboxWorkTest {
     fun `each refusal of the work has its code and a message that says what to do next`(code: String, status: Int) {
         val failure: RuntimeException = when (code) {
             "WORK_BUSY" -> WorkBusy()
+            "WORK_REFUSED" -> WorkRefused(WorkRefusal.CLAUDE_NOT_WAITING)
             "WORK_OWNER" -> OwnerLoginNotSet()
             "WORK_TICKET" -> TicketNotUsable()
             "WORK_SOURCE" -> SourceUnreadable()
@@ -202,6 +207,16 @@ class AgentSandboxWorkTest {
             sendTicket(personToken(), sandboxOf())
                 .refusedWith(status, code)
                 .andExpect(jsonPath("$.message").isNotEmpty())
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkRefusal::class)
+    fun `each text of a refused start says that nothing runs`(reason: WorkRefusal) {
+        withRealm(person = person, tickets = Stand { throw WorkRefused(reason) }) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(409, "WORK_REFUSED")
+                .andExpect(jsonPath("$.message").value(containsString("Nothing runs.")))
         }
     }
 

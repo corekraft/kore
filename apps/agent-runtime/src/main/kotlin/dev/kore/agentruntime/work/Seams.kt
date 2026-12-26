@@ -49,6 +49,10 @@ interface WorkRelay {
 
 class RelayFailed : RuntimeException()
 
+class RelayRefused(val status: Int) : RuntimeException()
+
+class RelayErrored : RuntimeException()
+
 enum class WorkState { WORKING, WAITING, CHECKED, REFUSED, FAILED }
 
 data class WorkStatus(
@@ -68,3 +72,7 @@ interface TicketWork {
 class SandboxRefusesWork : RuntimeException()
 
 class WorkBusy : RuntimeException()
+
+class WorkRefused(val reason: WorkRefusal) : RuntimeException()
+
+enum class WorkRefusal { CLAUDE_NOT_WAITING, SOURCE_REFUSED, RELAY_NOT_STARTED }

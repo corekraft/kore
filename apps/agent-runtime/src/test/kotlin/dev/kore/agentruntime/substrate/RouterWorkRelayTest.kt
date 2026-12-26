@@ -3,7 +3,9 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.result.DeletedFile
 import dev.kore.agentruntime.result.WrittenFile
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.work.RelayErrored
 import dev.kore.agentruntime.work.RelayFailed
+import dev.kore.agentruntime.work.RelayRefused
 import dev.kore.agentruntime.work.RelayState
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -131,14 +133,35 @@ class RouterWorkRelayTest {
     }
 
     @Test
-    fun `a start or a read answered with any other status throws RelayFailed without keeping the answer`() {
-        listOf("400 Bad Request", "409 Conflict", "500 Internal Server Error").forEach { status ->
-            val started = assertThrows(RelayFailed::class.java) {
+    fun `a start answered with a status from 400 to 499 throws RelayRefused without keeping the answer`() {
+        listOf("400 Bad Request", "409 Conflict", "413 Content Too Large").forEach { status ->
+            val refused = assertThrows(RelayRefused::class.java) {
                 relayAnswering(answer(status, MARKER)).start("sandbox-7", "fix", ByteArray(0))
             }
+
+            assertFalse(MARKER in refused.stackTraceToString(), refused.stackTraceToString())
+        }
+    }
+
+    @Test
+    fun `a start answered with 500 throws RelayErrored without keeping the answer`() {
+        val errored = assertThrows(RelayErrored::class.java) {
+            relayAnswering(answer("500 Internal Server Error", MARKER)).start("sandbox-7", "fix", ByteArray(0))
+        }
+
+        assertFalse(MARKER in errored.stackTraceToString(), errored.stackTraceToString())
+    }
+
+    @Test
+    fun `a start answered with 503 and a read answered with any status but 200 or 404 throw RelayFailed`() {
+        val started = assertThrows(RelayFailed::class.java) {
+            relayAnswering(answer("503 Service Unavailable", MARKER)).start("sandbox-7", "fix", ByteArray(0))
+        }
+        assertFalse(MARKER in started.stackTraceToString(), started.stackTraceToString())
+
+        listOf("400 Bad Request", "409 Conflict", "500 Internal Server Error").forEach { status ->
             val read = assertThrows(RelayFailed::class.java) { relayAnswering(answer(status, MARKER)).read("sandbox-7") }
 
-            assertFalse(MARKER in started.stackTraceToString(), started.stackTraceToString())
             assertFalse(MARKER in read.stackTraceToString(), read.stackTraceToString())
         }
     }

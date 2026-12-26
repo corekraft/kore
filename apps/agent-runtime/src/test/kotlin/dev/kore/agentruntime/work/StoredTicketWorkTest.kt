@@ -13,6 +13,7 @@ import java.util.zip.ZipOutputStream
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
@@ -64,7 +65,8 @@ class StoredTicketWorkTest {
     private class FakeRelay : WorkRelay {
         var startState: RelayState = RelayState.Working
         var readState: RelayState? = RelayState.Working
-        var failStart = false
+        var startFailure: RuntimeException? = null
+        var readFailure: RuntimeException? = null
         val starts = mutableListOf<Triple<String, String, ByteArray>>()
         var reads = 0
 
@@ -73,13 +75,14 @@ class StoredTicketWorkTest {
             ticket: String,
             archive: ByteArray,
         ): RelayState {
-            if (failStart) throw RelayFailed()
+            startFailure?.let { throw it }
             starts += Triple(sandbox, ticket, archive)
             return startState
         }
 
         override fun read(sandbox: String): RelayState? {
             reads += 1
+            readFailure?.let { throw it }
             return readState
         }
     }
@@ -116,8 +119,124 @@ class StoredTicketWorkTest {
 
     @Test
     fun `passes a relay failure to the caller`() {
-        relay.failStart = true
+        relay.startFailure = RelayFailed()
         assertThrows<RelayFailed> { work().call("sb", 1) }
+    }
+
+    @Test
+    fun `a start the relay refuses with 409 answers WorkRefused with the wait text and keeps no work file`() {
+        relay.startFailure = RelayRefused(409)
+        assertEquals(WorkRefusal.CLAUDE_NOT_WAITING, assertThrows<WorkRefused> { work().call("sb", 1) }.reason)
+        assertFalse(Files.exists(file("work.json")))
+        assertFalse(Files.exists(file("source-paths")))
+    }
+
+    @Test
+    fun `a start the relay refuses with 400 or 413 answers WorkRefused with the source text`() {
+        listOf(400, 413).forEachIndexed { index, status ->
+            relay.startFailure = RelayRefused(status)
+            val refused = assertThrows<WorkRefused> { work().call("source$index", 1) }
+            assertEquals(WorkRefusal.SOURCE_REFUSED, refused.reason, "status $status")
+            assertFalse(Files.exists(file("work.json", "source$index")))
+        }
+    }
+
+    @Test
+    fun `a start that gets no answer keeps its work file, and the next call starts the same ticket when the relay holds no run`() {
+        relay.startFailure = RelayFailed()
+        assertThrows<RelayFailed> { work().call("sb", 1) }
+        val kept = json.readTree(Files.readAllBytes(file("work.json")))
+        assertEquals("working", kept.get("state").asText())
+        assertFalse(kept.get("confirmed").asBoolean())
+        relay.startFailure = null
+        relay.readState = null
+        assertEquals(WorkStatus(1, WorkState.WORKING, null, null), work().call("sb", 1))
+        assertEquals(1, relay.reads)
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `reads a work file without confirmed as not confirmed, so a read of 404 starts the ticket again`() {
+        Files.createDirectories(volume.resolve("work/sb"))
+        Files.writeString(
+            file("work.json"),
+            """{"ticket":1,"base":"$base","ticketSha256":"x","state":"working","code":null,"digest":null}""",
+        )
+        relay.readState = null
+        assertEquals(WorkStatus(1, WorkState.WORKING, null, null), work().call("sb", 1))
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `records a start that got a state as confirmed`() {
+        relay.startState = RelayState.Waiting
+        work().call("sb", 1)
+        assertTrue(json.readTree(Files.readAllBytes(file("work.json"))).get("confirmed").asBoolean())
+    }
+
+    @Test
+    fun `a not started ticket is not settled, so the same ticket starts again, and another ticket gets WorkBusy`() {
+        relay.startState = RelayState.NotStarted
+        assertEquals(WorkStatus(1, WorkState.FAILED, "WORK_NOT_STARTED", null), work().call("sb", 1))
+        assertThrows<WorkBusy> { work().call("sb", 5) }
+        relay.startState = RelayState.Working
+        assertEquals(WorkStatus(1, WorkState.WORKING, null, null), work().call("sb", 1))
+        assertEquals(2, relay.starts.size)
+    }
+
+    @Test
+    fun `a refused start of a not started ticket keeps its confirmed record`() {
+        relay.startState = RelayState.NotStarted
+        work().call("sb", 1)
+        relay.startFailure = RelayRefused(409)
+        assertThrows<WorkRefused> { work().call("sb", 1) }
+        val kept = json.readTree(Files.readAllBytes(file("work.json")))
+        assertEquals("WORK_NOT_STARTED", kept.get("code").asText())
+        assertTrue(kept.get("confirmed").asBoolean())
+    }
+
+    @Test
+    fun `a start answered with 500 whose read answers 404 answers WorkRefused with the relay text and keeps no work file`() {
+        relay.startFailure = RelayErrored()
+        relay.readState = null
+        assertEquals(WorkRefusal.RELAY_NOT_STARTED, assertThrows<WorkRefused> { work().call("sb", 1) }.reason)
+        assertFalse(Files.exists(file("work.json")))
+    }
+
+    @Test
+    fun `a start answered with 500 takes the state that its read gives`() {
+        relay.startFailure = RelayErrored()
+        relay.readState = RelayState.Waiting
+        assertEquals(WorkStatus(1, WorkState.WAITING, null, null), work().call("sb", 1))
+        assertTrue(json.readTree(Files.readAllBytes(file("work.json"))).get("confirmed").asBoolean())
+    }
+
+    @Test
+    fun `a start answered with 500 whose read fails keeps its work file and throws RelayFailed`() {
+        relay.startFailure = RelayErrored()
+        relay.readFailure = RelayFailed()
+        assertThrows<RelayFailed> { work().call("sb", 1) }
+        assertTrue(Files.exists(file("work.json")))
+    }
+
+    @Test
+    fun `refuses a line or paragraph separator, a hangul filler, a private use or an unassigned character with RESULT_TEXT`() {
+        listOf(0x2028, 0x2029, 0x115F, 0x1160, 0x3164, 0xFFA0, 0xE0100, 0xE01EF, 0xE000, 0xF0000, 0x0378).forEachIndexed { index, code ->
+            relay.startState = RelayState.Ended(listOf(doc(text = "a${String(Character.toChars(code))}b")))
+            assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_TEXT", null), work().call("char$index", 1), "U+%04X".format(code))
+        }
+    }
+
+    @Test
+    fun `accepts a variation selector 16 in a written file`() {
+        relay.startState = RelayState.Ended(listOf(doc(text = "a\uFE0Fb")))
+        assertEquals(WorkState.CHECKED, work().call("selector", 1).state)
+    }
+
+    @Test
+    fun `refuses a path with a line separator with RESULT_PATH`() {
+        relay.startState = RelayState.Ended(listOf(doc("docs/a\u2028.md")))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null), work().call("separator", 1))
     }
 
     @Test
