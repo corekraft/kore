@@ -82,7 +82,7 @@ class TicketLeakTest {
 
         work.call("owner", 1234)
 
-        assertThrows(SandboxRefusesWork::class.java) { work.call("owner", 1235) }
+        assertThrows(SecretInResult::class.java) { work.call("owner", 1235) }
         assertEquals(listOf("owner" to fixedWarning), warnings)
     }
 
