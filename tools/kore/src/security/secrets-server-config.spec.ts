@@ -1,0 +1,183 @@
+import { describe, expect, test, vi } from "vitest";
+import {
+  secretsServerSettings,
+  signingKeysFor,
+  type SecretsServerDeps,
+} from "./secrets-server-config.js";
+import { serviceToken } from "./secrets-server-support.js";
+
+const mappingPath = "/etc/secrets-api/mapping.json";
+const openApiPath = "/app/dist/secrets-api.openapi.json";
+const jwksUrl =
+  "https://keycloak.example/realms/platform/protocol/openid-connect/certs";
+const serviceTokenPath = "/var/run/secrets/openbao/token";
+
+const files: Record<string, string> = {
+  [mappingPath]: JSON.stringify([
+    { group: "acme-writers", suborg: "acme", roles: ["read", "write"] },
+  ]),
+  [serviceTokenPath]: `${serviceToken}\n`,
+  [openApiPath]: JSON.stringify({ openapi: "3.1.0" }),
+};
+
+const variables: Record<string, string | undefined> = {
+  SECRETS_API_OPENBAO_ADDRESS: "https://openbao.kore-system.svc:8200",
+  SECRETS_API_KEYCLOAK_ISSUER: "https://keycloak.example/realms/platform",
+  SECRETS_API_KEYCLOAK_AUDIENCE: "secrets-api",
+  SECRETS_API_KEYCLOAK_JWKS_URL: jwksUrl,
+  SECRETS_API_MAPPING_FILE: mappingPath,
+};
+
+function depsWith(
+  overrides: Partial<SecretsServerDeps> = {},
+  readable: Record<string, string> = files,
+): SecretsServerDeps {
+  return {
+    readFile: vi.fn((path: string) => {
+      const text = readable[path];
+      if (text === undefined) {
+        throw new Error(`ENOENT: no such file ${path}`);
+      }
+      return text;
+    }),
+    fetch: vi.fn(
+      async () => new Response(JSON.stringify({ keys: [{ kty: "RSA" }] })),
+    ),
+    now: () => 0,
+    log: vi.fn(),
+    openApiPath,
+    ...overrides,
+  };
+}
+
+describe("secretsServerSettings", () => {
+  test("reads each setting from its variable, and takes the port and the token file at their defaults", async () => {
+    const deps = depsWith();
+    const settings = secretsServerSettings(variables, deps);
+    expect(settings.port).toBe(8080);
+    expect(settings.options.openBaoAddress).toBe(
+      "https://openbao.kore-system.svc:8200",
+    );
+    expect(await settings.options.readServiceAccountToken()).toBe(serviceToken);
+    expect(deps.readFile).toHaveBeenCalledWith(serviceTokenPath);
+    expect(settings.options.maxBodyBytes).toBe(65536);
+  });
+
+  test("names the missing variable and the way to set it", () => {
+    expect(() =>
+      secretsServerSettings(
+        { ...variables, SECRETS_API_KEYCLOAK_ISSUER: undefined },
+        depsWith(),
+      ),
+    ).toThrow(/Set `SECRETS_API_KEYCLOAK_ISSUER`/);
+  });
+
+  test("reads no first-value facts yet, so the gate refuses every write", async () => {
+    const settings = secretsServerSettings(variables, depsWith());
+    expect(await settings.options.firstValue.read()).toEqual({});
+  });
+});
+
+describe("secretsServerSettings flags and port", () => {
+  test.each(["0", "65536", "eighty"])(
+    "refuses the port %s, which is not a whole number from 1 to 65535",
+    (port) => {
+      expect(() =>
+        secretsServerSettings(
+          { ...variables, SECRETS_API_PORT: port },
+          depsWith(),
+        ),
+      ).toThrow(/SECRETS_API_PORT must be a whole number from 1 to 65535/);
+    },
+  );
+
+  test("keeps the flag secrets-api off when its variable is unset", () => {
+    const settings = secretsServerSettings(variables, depsWith());
+    expect(settings.options.flagOn()).toBe(false);
+  });
+
+  test("turns the flag on only for the value on", () => {
+    const settings = secretsServerSettings(
+      { ...variables, SECRETS_API_FLAG: "on" },
+      depsWith(),
+    );
+    expect(settings.options.flagOn()).toBe(true);
+  });
+
+  test("refuses a flag value that is neither on nor off, so a typo cannot turn the API on", () => {
+    expect(() =>
+      secretsServerSettings(
+        { ...variables, SECRETS_API_FLAG: "yes" },
+        depsWith(),
+      ),
+    ).toThrow(/SECRETS_API_FLAG must be `on` or `off`/);
+  });
+});
+
+describe("secretsServerSettings mapping file", () => {
+  test("refuses a mapping row that names no suborg, and names the row", () => {
+    const readable = {
+      ...files,
+      [mappingPath]: JSON.stringify([
+        { group: "acme-writers", roles: ["read"] },
+      ]),
+    };
+    expect(() =>
+      secretsServerSettings(variables, depsWith({}, readable)),
+    ).toThrow(/row 1 of the mapping file names no suborg/);
+  });
+
+  test("refuses a mapping row whose role is neither read nor write", () => {
+    const readable = {
+      ...files,
+      [mappingPath]: JSON.stringify([
+        { group: "acme-writers", suborg: "acme", roles: ["admin"] },
+      ]),
+    };
+    expect(() =>
+      secretsServerSettings(variables, depsWith({}, readable)),
+    ).toThrow(/roles of row 1 must be read or write/);
+  });
+
+  test("refuses a mapping row that names neither a group nor a client", () => {
+    const readable = {
+      ...files,
+      [mappingPath]: JSON.stringify([{ suborg: "acme", roles: ["read"] }]),
+    };
+    expect(() =>
+      secretsServerSettings(variables, depsWith({}, readable)),
+    ).toThrow(/row 1 must name exactly one of `group` or `client`/);
+  });
+
+  test("refuses a mapping file that is not a JSON array, and names the file", () => {
+    const readable = { ...files, [mappingPath]: JSON.stringify({}) };
+    expect(() =>
+      secretsServerSettings(variables, depsWith({}, readable)),
+    ).toThrow(
+      /The mapping file \/etc\/secrets-api\/mapping.json must hold a JSON array/,
+    );
+  });
+});
+
+describe("signingKeysFor", () => {
+  test("fetches the signing keys once, and fetches them again after five minutes", async () => {
+    let clock = 0;
+    const deps = depsWith({ now: () => clock });
+    const keys = signingKeysFor(jwksUrl, deps);
+    await keys();
+    await keys();
+    expect(deps.fetch).toHaveBeenCalledTimes(1);
+    clock = 5 * 60 * 1000;
+    await keys();
+    expect(deps.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  test("refuses a JWKS answer that holds no key list, and names the URL to check", async () => {
+    const deps = depsWith({
+      fetch: vi.fn(async () => new Response(JSON.stringify({}))),
+    });
+    await expect(signingKeysFor(jwksUrl, deps)()).rejects.toThrow(
+      /holds no key list.*SECRETS_API_KEYCLOAK_JWKS_URL/,
+    );
+  });
+});

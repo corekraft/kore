@@ -1,0 +1,180 @@
+import type { SecretRole } from "./secrets-api.js";
+import { noFirstValueFacts } from "./secrets-first-value-gate.js";
+import type { ServerOptions } from "./secrets-server.js";
+import {
+  keycloakTokenVerifier,
+  type SigningKey,
+  type TokenMapping,
+} from "./secrets-token-verifier.js";
+
+export type Variables = Record<string, string | undefined>;
+
+export interface SecretsServerDeps {
+  readFile: (path: string) => string;
+  fetch: (url: string) => Promise<Response>;
+  now: () => number;
+  log: (line: string) => void;
+  openApiPath: string;
+}
+
+export interface SecretsServerSettings {
+  port: number;
+  options: ServerOptions;
+}
+
+const defaultPort = 8080;
+const defaultServiceTokenFile = "/var/run/secrets/openbao/token";
+const maxBodyBytes = 65536;
+const keyCacheMilliseconds = 5 * 60 * 1000;
+
+function requiredSetting(variables: Variables, name: string): string {
+  const value = variables[name];
+  if (value === undefined || value === "") {
+    throw new Error(
+      `The setting \`${name}\` is not set. Set \`${name}\` in the chart values, then restart the server.`,
+    );
+  }
+  return value;
+}
+
+function portSetting(variables: Variables): number {
+  const raw = variables.SECRETS_API_PORT;
+  if (raw === undefined) {
+    return defaultPort;
+  }
+  const port = Number(raw);
+  if (!/^\d+$/.test(raw) || port < 1 || port > 65535) {
+    throw new Error(
+      "SECRETS_API_PORT must be a whole number from 1 to 65535. Set it to such a number, then restart the server.",
+    );
+  }
+  return port;
+}
+
+function flagSetting(variables: Variables): () => boolean {
+  const value = variables.SECRETS_API_FLAG ?? "off";
+  if (value !== "on" && value !== "off") {
+    throw new Error(
+      `SECRETS_API_FLAG must be \`on\` or \`off\`, not "${value}". Set it to on or off, then restart the server.`,
+    );
+  }
+  return () => value === "on";
+}
+
+function mappingRow(row: unknown, number: number): TokenMapping {
+  if (typeof row !== "object" || row === null) {
+    throw new Error(
+      `row ${number} of the mapping file is not an object. Write it as an object with a suborg, a group or client, and roles, then restart the server.`,
+    );
+  }
+  const record = row as Record<string, unknown>;
+  if (typeof record.suborg !== "string" || record.suborg === "") {
+    throw new Error(
+      `row ${number} of the mapping file names no suborg. Add a suborg name such as acme to row ${number}, then restart the server.`,
+    );
+  }
+  const hasGroup = record.group !== undefined;
+  const hasClient = record.client !== undefined;
+  if (
+    hasGroup === hasClient ||
+    (hasGroup && typeof record.group !== "string") ||
+    (hasClient && typeof record.client !== "string")
+  ) {
+    throw new Error(
+      `row ${number} must name exactly one of \`group\` or \`client\`, as a text value. Keep one of them in row ${number}, then restart the server.`,
+    );
+  }
+  const roles = record.roles;
+  if (
+    !Array.isArray(roles) ||
+    roles.length === 0 ||
+    !roles.every((role) => role === "read" || role === "write")
+  ) {
+    throw new Error(
+      `The roles of row ${number} must be read or write. Set roles to a list that holds read, write or both, then restart the server.`,
+    );
+  }
+  const base = { suborg: record.suborg, roles: roles as SecretRole[] };
+  if (typeof record.group === "string") {
+    return { ...base, group: record.group };
+  }
+  return { ...base, client: record.client as string };
+}
+
+function mappingSetting(text: string, path: string): TokenMapping[] {
+  const parsed: unknown = JSON.parse(text);
+  if (!Array.isArray(parsed)) {
+    throw new Error(
+      `The mapping file ${path} must hold a JSON array of rows. Rewrite it as an array, then restart the server.`,
+    );
+  }
+  return parsed.map((row: unknown, index) => mappingRow(row, index + 1));
+}
+
+export function signingKeysFor(
+  url: string,
+  deps: SecretsServerDeps,
+): () => Promise<SigningKey[]> {
+  let cached: { keys: SigningKey[]; loadedAt: number } | undefined;
+  return async () => {
+    if (
+      cached !== undefined &&
+      deps.now() - cached.loadedAt < keyCacheMilliseconds
+    ) {
+      return cached.keys;
+    }
+    const response = await deps.fetch(url);
+    if (!response.ok) {
+      throw new Error(
+        `The key set at ${url} answered ${response.status}. Check SECRETS_API_KEYCLOAK_JWKS_URL, then restart the server.`,
+      );
+    }
+    const body: unknown = await response.json();
+    const keys =
+      typeof body === "object" && body !== null && "keys" in body
+        ? body.keys
+        : undefined;
+    if (!Array.isArray(keys)) {
+      throw new Error(
+        `The key set at ${url} holds no key list. Check that SECRETS_API_KEYCLOAK_JWKS_URL names the realm's certs endpoint, then retry.`,
+      );
+    }
+    cached = { keys: keys as SigningKey[], loadedAt: deps.now() };
+    return cached.keys;
+  };
+}
+
+export function secretsServerSettings(
+  variables: Variables,
+  deps: SecretsServerDeps,
+): SecretsServerSettings {
+  const jwksUrl = requiredSetting(variables, "SECRETS_API_KEYCLOAK_JWKS_URL");
+  const mappingPath = requiredSetting(variables, "SECRETS_API_MAPPING_FILE");
+  const mapping = mappingSetting(deps.readFile(mappingPath), mappingPath);
+  const tokenFile =
+    variables.SECRETS_API_SERVICE_ACCOUNT_TOKEN_FILE ?? defaultServiceTokenFile;
+  const verifier = keycloakTokenVerifier({
+    issuer: requiredSetting(variables, "SECRETS_API_KEYCLOAK_ISSUER"),
+    audience: requiredSetting(variables, "SECRETS_API_KEYCLOAK_AUDIENCE"),
+    keys: signingKeysFor(jwksUrl, deps),
+    now: () => Math.floor(deps.now() / 1000),
+    mapping,
+    log: deps.log,
+  });
+  return {
+    port: portSetting(variables),
+    options: {
+      verifier,
+      openBaoAddress: requiredSetting(variables, "SECRETS_API_OPENBAO_ADDRESS"),
+      readServiceAccountToken: async () => deps.readFile(tokenFile).trim(),
+      openApiDocument: JSON.parse(deps.readFile(deps.openApiPath)) as Record<
+        string,
+        unknown
+      >,
+      flagOn: flagSetting(variables),
+      firstValue: noFirstValueFacts,
+      log: deps.log,
+      maxBodyBytes,
+    },
+  };
+}
