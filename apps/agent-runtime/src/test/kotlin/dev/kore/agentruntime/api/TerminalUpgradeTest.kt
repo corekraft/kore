@@ -15,6 +15,7 @@ import java.net.SocketTimeoutException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -45,6 +46,19 @@ private class Outgoing(private val target: ByteArrayOutputStream) : ServletOutpu
 
 private class Failing(private val failure: IOException) : InputStream() {
     override fun read(): Int = throw failure
+}
+
+private class BytesThenFailing(private val bytes: ByteArray, private val failure: IOException) : InputStream() {
+    private var sent = false
+
+    override fun read(): Int = throw failure
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (sent) throw failure
+        sent = true
+        bytes.copyInto(buffer, offset)
+        return bytes.size
+    }
 }
 
 private class Session(
@@ -122,5 +136,13 @@ class TerminalUpgradeTest {
         Session(silent(), Failing(IOException("Connection reset"))).ends()
 
         assertTrue("The $LABEL ended: Connection reset" in output.all, output.all)
+    }
+
+    @Test
+    fun `a stream that fails after its bytes passed logs the cause and none of the bytes`(output: CapturedOutput) {
+        Session(silent(), BytesThenFailing("made-up-value".toByteArray(), IOException("Connection reset"))).ends()
+
+        assertTrue("The $LABEL ended: Connection reset" in output.all, output.all)
+        assertFalse("made-up-value" in output.all, output.all)
     }
 }

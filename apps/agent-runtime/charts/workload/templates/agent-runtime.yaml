@@ -140,6 +140,7 @@ spec:
             {{- if kindIs "map" .Values.flags }}
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
             {{- end }}
+            - {name: person, mountPath: /etc/agent-runtime/person, readOnly: true}
             {{- if $issuer }}
             - {name: tls, mountPath: /var/run/secrets/agent-runtime-tls, readOnly: true}
             {{- end }}
@@ -183,6 +184,8 @@ spec:
           configMap:
             name: agent-runtime-flags
         {{- end }}
+        - name: person
+          configMap: {name: agent-runtime-person, optional: true}
         {{- if $issuer }}
         - name: tls
           secret: {secretName: agent-runtime-tls}

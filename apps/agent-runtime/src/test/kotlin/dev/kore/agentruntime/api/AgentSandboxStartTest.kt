@@ -4,6 +4,7 @@ import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.admission.AdmissionPort
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RecordingKubernetesApi
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.identity.WorkerIdentityPort
@@ -16,6 +17,10 @@ import dev.kore.agentruntime.sandbox.SandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.CredentialFilter
+import dev.kore.agentruntime.sandbox.FakeCredentialFilter
+import dev.kore.agentruntime.sandbox.NoResults
+import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.SandboxIds
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -60,7 +65,7 @@ private fun settings(suspendEnabled: Boolean) = AgentRuntimeSettings(
 class Api(val mvc: MockMvc, val service: SandboxService)
 
 fun withApi(
-    flags: FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API },
+    flags: FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API || flag == CREDENTIAL_FILTER },
     caller: Caller = Caller("session-1", "factory", emptySet()),
     archive: ArchivePort = ArchivePort { ArchiveResult.Failed("no archive adapter is set") },
     admission: AdmissionPort? = null,
@@ -70,6 +75,8 @@ fun withApi(
     notices: ServiceHistory = ServiceHistory(),
     callers: CallerResolver = CallerResolver { caller },
     suspendEnabled: Boolean = false,
+    results: ResultsPort? = null,
+    credentialFilter: CredentialFilter = FakeCredentialFilter,
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -79,6 +86,8 @@ fun withApi(
     val configured = settings(suspendEnabled)
     val service = SandboxService(
         cluster, configured, clock, ids, archive, admission = admission, identity = identity, history = notices,
+        results = results ?: NoResults,
+        credentialFilter = credentialFilter,
     )
     WebApplicationContextRunner()
         .withConfiguration(

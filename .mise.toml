@@ -105,6 +105,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/grants
 description = "Run the Grants image layout spec, the Grants charts spec and the Grants resources chart spec: the Dockerfile unpacks the jar so the class path of the migration Job matches, and the charts render. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/grants-image-layout.spec.ts integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
 
+[tasks.test-integration-agent-runtime-managed-settings]
+description = "Run the config spec of the agent sandbox image: the Dockerfile creates the folder of the Claude managed settings for root alone and copies the settings file into it, and the settings file turns off the claude.ai connectors, Artifacts, and the nonessential traffic and telemetry of Claude Code. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-managed-settings.spec.ts"
+
 [tasks.test-integration-agent-substrate]
 description = "Run the config specs of Agent Substrate: the pool Job, a memory limit and a pinned approved image for each part, the copied upstream files, and no environment turns it on. Needs Helm"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate"
@@ -416,6 +420,18 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 [tasks.test-integration-agent-runtime-images-flag]
 description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry and its value in every overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-images-flag.spec.ts"
+
+[tasks.test-integration-agent-runtime-flag-file]
+description = "Run the config specs of the flag file of the agent-runtime service, rendered by helm alone: the file of an environment reaches the pod's ConfigMap, an environment with no file renders as before, and a file of the wrong shape stops the render. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-flags.spec.ts integration/config/agent-runtime-pod-access.spec.ts"
+
+[tasks.test-integration-agent-runtime-chart]
+description = "Run the config spec of the agent-runtime chart, rendered by helm alone: the pod mounts the ConfigMap of the person as optional and read only at the directory that the service reads, and grants no right on pods or Secrets. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-chart.spec.ts"
+
+[tasks.test-integration-agent-runtime-work-folder]
+description = "Run the config spec of the work folder of terminal main in the agent sandbox image: the relay, started from a folder that holds only the files the image copies and with a fake hc, starts terminal main in ~/work and no other terminal in a folder, and refuses terminal main with its cause when ~/work cannot be made. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-work-folder.spec.ts"
 
 [tasks.test-integration-flag-manifest-vps]
 description = "Run the flag manifest and vps overlay specs alone: every flag the vps overlay lists is declared in the manifest as applying to vps, and every flag that applies to vps is listed. No cluster and no Docker"
