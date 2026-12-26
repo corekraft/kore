@@ -5,9 +5,6 @@ import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.api.CallerResolver
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
-import dev.kore.agentruntime.sandbox.SandboxRequest
-import dev.kore.agentruntime.sandbox.SandboxService
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.boot.builder.SpringApplicationBuilder
@@ -15,10 +12,6 @@ import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
-import org.springframework.http.MediaType
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
-import org.springframework.test.web.servlet.setup.MockMvcBuilders
-import org.springframework.web.context.WebApplicationContext
 
 class CommandKeyBeforeArchiveTest {
     @TestConfiguration(proxyBeanMethods = false)
@@ -35,30 +28,14 @@ class CommandKeyBeforeArchiveTest {
     }
 
     @Test
-    fun `a service with an archive adapter refuses a command call that has no Idempotency-Key`() =
+    fun `no archive adapter is set, because a command carries no Idempotency-Key yet`() =
         started {
             val archives = getBeansOfType(ArchivePort::class.java).values.filter { it !== NoArchiveAdapter }
-            if (archives.isNotEmpty()) {
-                val id = getBean(SandboxService::class.java).start(
-                    SandboxRequest("factory", "a6", "agent-runtime", "trial", "session-1", false, signIn = false),
-                ).id
-                val mvc = MockMvcBuilders.webAppContextSetup(this as WebApplicationContext).build()
-                val answer = mvc.perform(
-                    post("/api/v1/agent-sandboxes/$id/commands")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""{"command":"echo hi"}"""),
-                ).andReturn().response
-                val body = answer.contentAsString
-                assertEquals(
-                    400,
-                    answer.status,
-                    "a command call with no Idempotency-Key answered ${answer.status}: $body",
-                )
-                assertTrue(body.contains("\"code\":\"FIELD_INVALID\""), "the refusal is not FIELD_INVALID: $body")
-                assertTrue(
-                    body.contains("Idempotency-Key"),
-                    "the refusal does not name the missing Idempotency-Key: $body",
-                )
-            }
+            assertTrue(
+                archives.isEmpty(),
+                "An archive adapter is set, but a command carries no Idempotency-Key yet. Before you set an archive " +
+                    "adapter, add the command key first: the command call must refuse a call with no Idempotency-Key " +
+                    "with 400 FIELD_INVALID, and a test must assert that refusal. Then replace this test.",
+            )
         }
 }
