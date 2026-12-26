@@ -223,7 +223,7 @@ class AgentRuntimeConfiguration {
             )
         val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
         return StoredTicketWork(Path.of(settings.substrate.records), sources, relay) { sandbox, text ->
-            log.warn("The work of the sandbox {} stopped: {}", sandbox, text)
+            log.warn("The work of the sandbox {} stopped because a secret is in the result of the ticket: {}", sandbox, text)
         }
     }
 

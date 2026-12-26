@@ -161,7 +161,7 @@ async function scanWritten(
   const findings = stdout.split("\n").filter((line) => line.trim() !== "");
   if (findings.length > 0) {
     throw new Error(
-      `The secret scan found ${findings.length} secret(s), so the result was not unpacked. Remove each secret from the result, then rerun kore ticket-result unpack.`,
+      `The secret scan found ${findings.length} secret(s). Do not unpack this result. End the agent sandbox, then end the session in the account settings.`,
     );
   }
 }

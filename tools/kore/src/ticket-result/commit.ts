@@ -115,7 +115,14 @@ async function isResultCommit(
     return false;
   }
   const changed = (
-    await git(runner, directory, ["diff", "--name-only", "-z", "HEAD^", "HEAD"])
+    await git(runner, directory, [
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "-z",
+      "HEAD^",
+      "HEAD",
+    ])
   )
     .split("\0")
     .filter((path) => path !== "")

@@ -378,8 +378,12 @@
             "description": "WORK_TICKET: the ticket is not usable. WORK_SOURCE_SIZE: the source of the ticket is too large.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "500": {
+            "description": "WORK_RECORD: the work record is corrupted, and retry is false. The owner of agent-runtime must repair or remove it.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "502": {
-            "description": "WORK_SOURCE: the source of the ticket could not be read, and retry is true. WORK_RELAY: the relay to the agent sandbox failed. Send the same call again: it reads the state of the work and starts no second work.",
+            "description": "WORK_SOURCE: the source of the ticket could not be read. When retry is false, an answer of GitHub is over the limit of the service. When retry is true, send the call again: it reads the state of the work and starts no second work. WORK_RELAY: the relay to the agent sandbox failed. Send the same call again: it reads the state of the work and starts no second work.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "503": {

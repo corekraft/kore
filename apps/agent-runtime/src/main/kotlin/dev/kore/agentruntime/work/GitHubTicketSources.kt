@@ -26,6 +26,7 @@ private const val ARCHIVE_ENTRIES = 50_000
 private const val BUFFER = 8192
 private const val OK = 200
 private const val NOT_FOUND = 404
+private const val OVER_LIMIT_MESSAGE = "The answer of GitHub is over the limit of the service. The owner of agent-runtime raises the limit, then start the work again."
 
 class GitHubTicketSources(
     private val api: GitHubTransport,
@@ -117,8 +118,13 @@ class GitHubTicketSources(
                 throw SourceUnreadable(unreachable.message)
             }
         response.failure?.let { failure ->
+            val retry = response.retry
             log.warn("A source of the ticket failed on the way to GitHub: cause {}: {}", failure.javaClass.simpleName, sanitize(failure.message ?: ""))
-            throw SourceUnreadable(failure.message)
+            if (retry) {
+                throw SourceUnreadable(failure.message)
+            } else {
+                throw SourceUnreadable(OVER_LIMIT_MESSAGE, retry = false)
+            }
         }
         if (response.status == NOT_FOUND) {
             log.warn("GitHub answered status 404 for a source of the ticket, so the source is not found")
@@ -130,7 +136,7 @@ class GitHubTicketSources(
         }
         if (response.body.size > GITHUB_ANSWER_BYTES) {
             log.warn("GitHub answered a body of {} bytes over the limit of {}, so the source is unreadable", response.body.size, GITHUB_ANSWER_BYTES)
-            throw SourceUnreadable()
+            throw SourceUnreadable(OVER_LIMIT_MESSAGE, retry = false)
         }
         return response.body
     }

@@ -364,8 +364,16 @@ class StoredTicketWorkTest {
     fun `starts no work when its work file cannot be read`() {
         Files.createDirectories(volume.resolve("work/sb"))
         Files.writeString(file("work.json"), "{not json")
-        assertThrows<IllegalStateException> { work().call("sb", 1) }
+        assertThrows<WorkRecordUnreadable> { work().call("sb", 1) }
         assertEquals(0, relay.starts.size)
+    }
+
+    @Test
+    fun `refuses when source paths file cannot be read`() {
+        Files.createDirectories(volume.resolve("work/sb"))
+        Files.writeString(file("work.json"), """{"ticket":1,"base":"$base","ticketSha256":"x","state":"waiting","code":null,"digest":null,"confirmed":true}""")
+        relay.readState = RelayState.Ended(listOf(doc()))
+        assertThrows<WorkRecordUnreadable> { work().call("sb", 1) }
     }
 
     @Test

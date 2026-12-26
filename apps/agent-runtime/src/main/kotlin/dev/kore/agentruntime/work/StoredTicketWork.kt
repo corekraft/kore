@@ -255,10 +255,8 @@ class StoredTicketWork(
         return try {
             parse(json.readTree(Files.readAllBytes(file)))
         } catch (failure: Exception) {
-            throw IllegalStateException(
-                "Cannot read `$file`. Fix or remove that file; no new work starts until it reads.",
-                failure,
-            )
+            log.warn("The work record is corrupted: file {} class {}", file, failure.javaClass.simpleName)
+            throw WorkRecordUnreadable()
         }
     }
 
@@ -309,7 +307,8 @@ class StoredTicketWork(
         return try {
             Files.readAllLines(file).toSet()
         } catch (failure: Exception) {
-            throw IllegalStateException("Cannot read `$file`. Fix or remove that file; no result is checked until it reads.", failure)
+            log.warn("The source paths are corrupted: file {} class {}", file, failure.javaClass.simpleName)
+            throw WorkRecordUnreadable()
         }
     }
 
