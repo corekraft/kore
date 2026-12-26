@@ -98,8 +98,9 @@ private const val WORK_TICKET_NEXT = "The ticket is not usable for work. Send th
     "of corekraft/kore, then send the call again."
 private const val WORK_SOURCE_NEXT = "The source of the ticket could not be read. Send the call again. " +
     "If it fails again, ask the owner of agent-runtime; the service log names the cause."
-private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large for an agent sandbox. " +
-    "Split the ticket into smaller tickets, then send each call again."
+private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large for the agent sandbox: " +
+    "docs/ of main is over a limit of 1200 files, 2 MiB in one file or 12 MiB in total. " +
+    "A smaller ticket does not fix it. The owner of agent-runtime raises the limit or docs/ gets smaller."
 private const val WORK_RELAY_NEXT = "The relay to the agent sandbox failed, and the work may have started. " +
     "Get the agent sandbox to read its state before you send the call again. " +
     "If it fails again, ask the owner of agent-runtime; the service log names the cause."

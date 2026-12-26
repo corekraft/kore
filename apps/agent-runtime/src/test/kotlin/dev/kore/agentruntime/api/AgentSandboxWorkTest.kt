@@ -183,6 +183,16 @@ class AgentSandboxWorkTest {
     }
 
     @ParameterizedTest
+    @Test
+    fun `the size refusal names the limits of docs of main and the owner who raises them`() {
+        withRealm(person = person, tickets = Stand { throw SourceTooLarge() }) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(422, "WORK_SOURCE_SIZE")
+                .andExpect(jsonPath("$.message").value(containsString("docs/ of main is over a limit")))
+                .andExpect(jsonPath("$.message").value(containsString("The owner of agent-runtime raises the limit")))
+        }
+    }
+
     @CsvSource(
         "WORK_SANDBOX,409",
         "WORK_BUSY,409",
