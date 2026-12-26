@@ -7,6 +7,7 @@ import { chmod, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cleanGitEnv } from "../src/testing/index.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 export const STREAM = join(
@@ -62,7 +63,7 @@ export function runStreamClosedStdout(
     execFile(
       "/bin/sh",
       ["-c", 'exec python3 "$0" "$@" >&-', STREAM, ...args],
-      { env, encoding: "buffer", maxBuffer: MAX_OUTPUT },
+      { env: cleanGitEnv(env), encoding: "buffer", maxBuffer: MAX_OUTPUT },
       (error, stdout, stderr) => {
         done({
           code: exitCode(error),
