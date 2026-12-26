@@ -54,6 +54,20 @@ describe("refusalFor", () => {
     expect(refusalFor(409, { code })).toContain(step);
   });
 
+  test("says that a busy sandbox takes one ticket, and never tells the person to wait", () => {
+    const text = refusalFor(409, { code: "WORK_BUSY" });
+    expect(text).toContain("a new ticket needs a new sandbox");
+    expect(text).not.toContain("Wait");
+    expect(text).not.toContain("until it is free");
+  });
+
+  test("says that a refused start runs nothing, and sends the person to the message of the service", () => {
+    const text = refusalFor(409, { code: "WORK_REFUSED" });
+    expect(text).toContain("and nothing runs");
+    expect(text).toContain("Read the message of the service");
+    expect(text).toContain("run the same command again");
+  });
+
   test("tells a 401 to confirm the sign-in again", () => {
     expect(refusalFor(401, {})).toContain("confirm the sign-in in the browser");
   });
@@ -74,10 +88,24 @@ describe("refusalFor", () => {
 describe("nextStepFor", () => {
   test.each([
     ["WORK_NOT_STARTED", "did not start"],
-    ["WORK_EMPTY", "ended with no code"],
+    ["WORK_EMPTY", "ended with no changed file"],
     ["WORK_LOST", "was lost"],
   ])("names the next step for the failed state code %s", (code, step) => {
     expect(nextStepFor(code)).toContain(step);
+  });
+
+  test.each([["WORK_EMPTY"], ["WORK_LOST"]])(
+    "says that the failed state %s is final, with one ticket for each sandbox",
+    (code) => {
+      expect(nextStepFor(code)).toContain("a new ticket needs a new sandbox");
+      expect(nextStepFor(code)).not.toContain("Run the command again");
+    },
+  );
+
+  test("says that the same ticket can start again after the work did not start", () => {
+    expect(nextStepFor("WORK_NOT_STARTED")).toContain(
+      "Run the command again to start it.",
+    );
   });
 
   test("tells the person to end the sandbox and the session for RESULT_SECRET", () => {

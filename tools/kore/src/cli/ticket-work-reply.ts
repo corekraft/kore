@@ -23,19 +23,21 @@ const nextSteps: Record<string, string> = {
   WORK_TICKET:
     "The service does not take this ticket number. Check the number, then run the command again.",
   WORK_BUSY:
-    "The agent sandbox works on another ticket. Wait until it is free, then run the command again.",
+    "The agent sandbox works on another ticket. One ticket for each sandbox, and a new ticket needs a new sandbox.",
   WORK_SOURCE: `The service could not read the source of the ticket. ${retryStep}`,
   WORK_SOURCE_SIZE:
     "The source of the ticket is too large for the agent sandbox. Shorten the ticket, then run the command again.",
   WORK_RELAY: `The relay into the agent sandbox failed. ${retryStep}`,
   WORK_OWNER:
     "The service has no owner login, so it refuses the ticket of a person. Ask the owner of agent-runtime to set the file owner-login of the ConfigMap agent-runtime-person, then restart the service.",
+  WORK_REFUSED:
+    "The relay refused the start and nothing runs. Read the message of the service, correct that cause, then run the same command again.",
   WORK_NOT_STARTED:
     "The work did not start. Run the command again to start it.",
   WORK_EMPTY:
-    "The work ended with no code. Run the command again to start the ticket again.",
+    "The work ended with no changed file. One ticket for each sandbox, and a new ticket needs a new sandbox.",
   WORK_LOST:
-    "The work was lost when the agent sandbox stopped. Run the command again to start the ticket again.",
+    "The work was lost when the agent sandbox stopped. One ticket for each sandbox, and a new ticket needs a new sandbox.",
   RESULT_SECRET:
     "End the agent sandbox, then end the session in the account settings.",
 };
