@@ -84,7 +84,7 @@ test("with the flag on, nonprod installs the chart into its own namespace, with 
     repository,
     release,
     "--set-string",
-    `image.digest=${digest}`,
+    `service.image=${image}@${digest}`,
   );
   const deployment = manifests.find(({ kind }) => kind === "Deployment") as {
     spec: { template: { spec: { containers: { image: string }[] } } };
@@ -107,7 +107,14 @@ test.each(["", "latest", "sha256:abc"])(
     const repository = withService(await loadRepository("nonprod"));
 
     await expect(
-      rendered(repository, release, "--set-string", `image.digest=${value}`),
+      rendered(
+        repository,
+        release,
+        "--set-string",
+        "service.image=",
+        "--set-string",
+        `image.digest=${value}`,
+      ),
     ).rejects.toThrow(
       /Set image\.digest to .* in the values file that componentValues lists for kore-agent-runtime .* keep the flag agent-runtime-service off/,
     );

@@ -1572,4 +1572,9 @@
       "home": "agent-runtime",
       "why": "Decides the interim retained volume for the command transcript of an agent sandbox with no mark, on kore-nonprod only.",
     },
+  "0420":
+    {
+      "home": "agent-runtime",
+      "why": "Decides the signature rule that covers the service image in the platform mirror on kore-nonprod.",
+    },
 }
