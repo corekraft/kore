@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProofWithRunGate,
+  pickActivationProof,
   exitAfterCleanupTicket,
   flagRequires,
   parseManifest,
@@ -26,7 +26,7 @@ vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
 vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProofWithRunGate: vi.fn(),
+  pickActivationProof: vi.fn(),
   measurementAccepted: vi.fn(() => Promise.resolve(false)),
   exitAfterCleanupTicket: vi.fn(() => Promise.resolve(0)),
   flagRequires: vi.fn(),
@@ -73,7 +73,7 @@ beforeEach(() => {
   vi.mocked(parseManifest).mockReturnValue([]);
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(readOverlay).mockResolvedValue(overlay(false));
-  vi.mocked(activationProofWithRunGate).mockResolvedValue({
+  vi.mocked(pickActivationProof).mockResolvedValue({
     proof: PROOF,
     refused: [],
   });
@@ -156,7 +156,7 @@ describe("flag activate on a retired flag", () => {
   });
 
   it("refuses a flag with no verification outcome: passes the overlay to the wording module and throws what it returns, leaving the overlay unchanged", async () => {
-    vi.mocked(activationProofWithRunGate).mockResolvedValue(NO_PROOF);
+    vi.mocked(pickActivationProof).mockResolvedValue(NO_PROOF);
     noOutcome.mockReturnValue("NO OUTCOME MESSAGE");
     const { context, err, writeFile } = flagContext();
     expect(await activate.run(context)).toBe(FAILED);
@@ -182,7 +182,7 @@ describe("flag activate help names --path for a live run while proof-provenance 
 
 describe("flag activate refusal while proof-provenance is on", () => {
   it("tells the wording module that proof-provenance is on, so the live-run command names --path", async () => {
-    vi.mocked(activationProofWithRunGate).mockResolvedValue(NO_PROOF);
+    vi.mocked(pickActivationProof).mockResolvedValue(NO_PROOF);
     vi.mocked(provenanceOn).mockResolvedValue(true);
     noOutcome.mockReturnValue("NO OUTCOME MESSAGE");
     const { context, err, writeFile } = flagContext();
@@ -273,7 +273,7 @@ describe("flag activate writes", () => {
 
 describe("flag activate under an owner waiver", () => {
   it("says a flag turned on under an owner waiver rests on the waiver, not a live run", async () => {
-    vi.mocked(activationProofWithRunGate).mockResolvedValue({
+    vi.mocked(pickActivationProof).mockResolvedValue({
       proof: { ...PROOF, source: "owner-waiver" },
       refused: [],
     });
