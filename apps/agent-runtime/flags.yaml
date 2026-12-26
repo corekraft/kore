@@ -37,7 +37,8 @@
         "kind": "flag",
         "criteria": [
           "fix(agent-runtime): the Substrate adapter keeps its records through a restart, https://github.com/corekraft/kore/issues/8400, is done",
-          "fix(agent-runtime): a late suspend or resume is refused, and get and list show the run state, https://github.com/corekraft/kore/issues/8410, is done",
+          "the run state part of fix(agent-runtime): a late suspend or resume is refused, and get and list show the run state, https://github.com/corekraft/kore/issues/8410, is on main, through feat(agent-runtime): suspend and resume take a runVersion, and a late call is refused with the run state, https://github.com/corekraft/kore/pull/9186",
+          "the command key of fix(agent-runtime): a late suspend or resume is refused, and get and list show the run state, https://github.com/corekraft/kore/issues/8410, is done before an archive adapter is set, because until then no agent sandbox takes a command",
           "a live run on kore-nonprod starts one agent sandbox on Substrate through the API",
           "at each switch, on or off, no agent sandbox runs in the adapter that the switch leaves",
           "the flag is not set on through a Flagger address until a start of the service reads no answer from Flagger as an error and not as off"

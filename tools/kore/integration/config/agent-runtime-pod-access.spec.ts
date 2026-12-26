@@ -55,8 +55,6 @@ async function manifests(
   return rendered(
     { ...repository, environment: { ...environment, features } },
     "kore-agent-runtime",
-    "--set-string",
-    `image.digest=${digest}`,
     ...args,
   );
 }

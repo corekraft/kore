@@ -54,7 +54,7 @@
     },
   "features":
     {
-      "agent-runtime-images": false,
+      "agent-runtime-images": true,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,

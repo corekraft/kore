@@ -36,18 +36,12 @@ afterEach(async () => {
   );
 });
 
-const pinnedDigest = `sha256:${"a".repeat(64)}`;
-
 const helmForTheServiceOnly: Runner = {
   async run(command, args, options) {
     if (!args.some((argument) => argument.endsWith(chart))) {
       return { stdout: "", stderr: "", code: 0 };
     }
-    const output = await run(
-      command,
-      [...args, "--set-string", `image.digest=${pinnedDigest}`],
-      { cwd: options?.cwd },
-    );
+    const output = await run(command, args, { cwd: options?.cwd });
     return { ...output, code: 0 };
   },
 };
