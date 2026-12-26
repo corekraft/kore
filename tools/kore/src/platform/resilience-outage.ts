@@ -27,6 +27,8 @@ async function kubectl(runner: Runner, args: string[]): Promise<string> {
   return (await runner.run("kubectl", args, { capture: true })).stdout;
 }
 
+const declaredPolicy = { prune: false, selfHeal: true };
+
 function argocdArgs(context: string, verb: string[]): string[] {
   return ["--context", context, "--namespace", "argocd", ...verb];
 }
@@ -89,17 +91,21 @@ export async function printApplication(
   showApplication(target, await readApplication(target));
 }
 
+function patchCommand(target: ApplicationTarget, automated: unknown): string {
+  const args = patchArgs(target, automated);
+  const patch = args[args.length - 1] ?? "";
+  return `kubectl ${args.slice(0, -1).join(" ")} '${patch}'`;
+}
+
 async function restore(
   target: ApplicationTarget,
   saved: unknown,
 ): Promise<void> {
-  const args = patchArgs(target, saved);
   try {
-    await kubectl(target.runner, args);
+    await kubectl(target.runner, patchArgs(target, saved));
   } catch (error) {
-    const patch = args[args.length - 1] ?? "";
     throw new Error(
-      `could not restore the automated sync policy of Application ${target.application}; run \`kubectl ${args.slice(0, -1).join(" ")} '${patch}'\` to put it back`,
+      `could not restore the automated sync policy of Application ${target.application}; run \`${patchCommand(target, saved)}\` to put it back`,
       { cause: error },
     );
   }
@@ -112,6 +118,11 @@ export async function withSelfHealPaused<T>(
   const document = await readApplication(target);
   showApplication(target, document);
   const saved = document.spec?.syncPolicy?.automated ?? null;
+  if (saved === null) {
+    throw new Error(
+      `Application ${target.application} has no automated sync policy, so a stopped earlier run may have left self-heal off; run \`${patchCommand(target, declaredPolicy)}\` to put the declared policy back, then rerun`,
+    );
+  }
   await kubectl(target.runner, patchArgs(target, null));
   try {
     return await body();

@@ -15,10 +15,12 @@ const restoration = JSON.stringify({
 class FakeCluster implements Runner {
   readonly patches: string[] = [];
 
+  constructor(private readonly automated: unknown = savedPolicy) {}
+
   async run(_command: string, args: readonly string[]): Promise<RunResult> {
     if (args.includes("get")) {
       const stdout = JSON.stringify({
-        spec: { syncPolicy: { automated: savedPolicy } },
+        spec: { syncPolicy: { automated: this.automated } },
         status: {},
       });
       return { stdout, stderr: "", code: 0 };
@@ -57,5 +59,26 @@ describe("withSelfHealPaused", () => {
     );
 
     assert.deepEqual(cluster.patches, [removal, restoration]);
+  });
+
+  test("refuses to pause when no automated sync policy is saved, and sends no patch", async () => {
+    const cluster = new FakeCluster(null);
+    let bodyRan = false;
+
+    await assert.rejects(
+      withSelfHealPaused(targetFor(cluster), async () => {
+        bodyRan = true;
+      }),
+      (error: Error) =>
+        error.message.includes(
+          "Application opa-authorizer has no automated sync policy",
+        ) &&
+        error.message.includes(
+          `'${JSON.stringify({ spec: { syncPolicy: { automated: { prune: false, selfHeal: true } } } })}'`,
+        ),
+    );
+
+    assert.equal(bodyRan, false);
+    assert.deepEqual(cluster.patches, []);
   });
 });
