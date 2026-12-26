@@ -25,47 +25,15 @@ export const HARD_LIMITS: readonly HardLimit[] = [
 const TAKEN_OUT_PHRASES =
   /(?<!\w)(?:asks for no paid service|while hold all stands|Under hold all,|when hold all began|start time of hold all)(?!\w)/g;
 
-const SENTENCE_MARK = /[.!?](?=\s+[A-Z])/g;
-
-const SHORT_FORM_BEFORE_PERIOD = /(?<![A-Za-z])(?:e\.g|i\.e|vs|cf|etc)$/i;
-
-const CAPITAL_WORD_BEFORE_PERIOD = /(?<![A-Za-z])[A-Z][A-Za-z]{0,2}$/;
-
-function endsSentence(before: string, mark: string): boolean {
-  if (mark !== ".") {
-    return true;
-  }
-
-  return (
-    !SHORT_FORM_BEFORE_PERIOD.test(before) &&
-    !CAPITAL_WORD_BEFORE_PERIOD.test(before)
-  );
-}
-
-function sentencesOf(text: string): string[] {
-  const sentences: string[] = [];
-  let start = 0;
-
-  for (const match of text.matchAll(SENTENCE_MARK)) {
-    const end = match.index + 1;
-
-    if (endsSentence(text.slice(0, match.index), match[0])) {
-      sentences.push(text.slice(start, end));
-      start = end;
-    }
-  }
-
-  sentences.push(text.slice(start));
-
-  return sentences;
-}
+const PARAGRAPH_BREAK = /(\n[ \t\r]*\n)/;
 
 function withoutTakenOutPhrases(text: string): string {
-  return sentencesOf(text)
-    .map((sentence) =>
-      sentence.includes("?")
-        ? sentence
-        : sentence.replace(TAKEN_OUT_PHRASES, " "),
+  return text
+    .split(PARAGRAPH_BREAK)
+    .map((paragraph) =>
+      paragraph.includes("?")
+        ? paragraph
+        : paragraph.replace(TAKEN_OUT_PHRASES, " "),
     )
     .join("");
 }

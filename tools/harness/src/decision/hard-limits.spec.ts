@@ -77,6 +77,18 @@ const CHARTER_QUESTIONS = [
   "May we, while hold all stands, ask Dr. Smith to act?",
 ];
 
+const QUESTION_PARAGRAPHS = [
+  "May we, while hold all stands, ask Prof. Smith to act?",
+  "- The job runs while hold all stands.\n- May we end it?",
+  "> The job runs while hold all stands.\n> May we end it?",
+  "Should we wait? The job runs while hold all stands.",
+];
+
+const PARAGRAPH_WITHOUT_QUESTION: ReadonlyArray<readonly [string, string]> = [
+  ["LF", "May we end it?\n\nThe job runs while hold all stands."],
+  ["CRLF", "May we end it?\r\n\r\nThe job runs while hold all stands."],
+];
+
 const ANSWERS_AS_ORIGIN_MAIN: ReadonlyArray<readonly [string, string]> = [
   ["spend", "Without billing, can we add a card?"],
   ["spend", "No billing account exists, so we create one"],
@@ -158,7 +170,7 @@ describe("hardLimit with the phrases that the match takes out", () => {
     );
   });
 
-  it("answers as origin/main does for each sentence that the phrase rules touch", () => {
+  it("answers as origin/main does for each text that the phrase rules touch", () => {
     const answered = ANSWERS_AS_ORIGIN_MAIN.map(([, sentence]) => [
       hardLimit(sentence),
       sentence,
@@ -174,7 +186,7 @@ describe("hardLimit with the phrases that the match takes out", () => {
     },
   );
 
-  it("keeps a phrase whose capitals differ, so the sentence is refused as charter", () => {
+  it("keeps a phrase whose capitals differ, so the paragraph is refused as charter", () => {
     expect(hardLimit("The job, While hold all stands, runs.")).toBe("charter");
   });
 
@@ -192,11 +204,19 @@ describe("hardLimit with the phrases that the match takes out", () => {
     ).toBeUndefined();
   });
 
-  it("takes a phrase out only of its own sentence, so a question keeps its words", () => {
-    expect(
-      hardLimit("Should we wait? The job runs while hold all stands."),
-    ).toBeUndefined();
-  });
+  it.each(QUESTION_PARAGRAPHS)(
+    "refuses a paragraph that has a question mark as charter: %j",
+    (text) => {
+      expect(hardLimit(text)).toBe("charter");
+    },
+  );
+
+  it.each(PARAGRAPH_WITHOUT_QUESTION)(
+    "takes a phrase out of a paragraph with no question mark, after a question paragraph, with %s line ends",
+    (_lineEnds, text) => {
+      expect(hardLimit(text)).toBeUndefined();
+    },
+  );
 });
 
 describe("namesHardLimit", () => {
