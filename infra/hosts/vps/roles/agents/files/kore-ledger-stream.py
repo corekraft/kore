@@ -45,6 +45,10 @@ def open_ledger(path):
         )
 
 
+def stop_gzip(status):
+    stop(f"gzip exited with status {status}, so the stream is incomplete and no pull time was recorded. Read the error above, correct the cause and run the stream again")
+
+
 def close_quietly(pipe):
     try:
         pipe.close()
@@ -94,16 +98,18 @@ def main():
             gz.stdin.close()
         except BrokenPipeError:
             close_quietly(gz.stdin)
-            gz.wait()
-            status = age.wait()
+            gz_status = gz.wait()
+            age_status = age.wait()
+            if age_status == 0 and gz_status != 0:
+                stop_gzip(gz_status)
             stop(
-                f"age exited with status {status} before it read the whole ledger, so the stream is incomplete and no pull time was recorded. "
+                f"age exited with status {age_status} before it read the whole ledger, so the stream is incomplete and no pull time was recorded. "
                 "Read the error that age printed above, fix it, then rerun the stream"
             )
         gz_status = gz.wait()
         age_status = age.wait()
         if gz_status != 0:
-            stop(f"gzip exited with status {gz_status}, so the stream is incomplete and no pull time was recorded. Read the error above, correct the cause and run the stream again")
+            stop_gzip(gz_status)
         if age_status != 0:
             stop(f"age exited with status {age_status}, so the stream is incomplete and no pull time was recorded. Read the error above, correct the cause and run the stream again")
         if sent != count:

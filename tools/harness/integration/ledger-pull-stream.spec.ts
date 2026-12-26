@@ -177,6 +177,39 @@ describe("the stream command records the pull time, and writes no note when a st
   });
 });
 
+describe("the stream command names gzip, not age, when gzip stops early on a large ledger", () => {
+  let dir: string;
+  let env: Record<string, string>;
+  let ledger: string;
+  let note: string;
+
+  beforeEach(async () => {
+    ({ dir, env, ledger, note } = await fixture());
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("names gzip with its exit status, not age, when gzip stops at once on a large ledger", async () => {
+    const lines = Array.from({ length: 2048 }, () =>
+      randomBytes(1024).toString("hex"),
+    );
+    await writeFile(ledger, `${lines.join("\n")}\n`);
+    const gzip = join(dir, "bin", "gzip");
+    await writeFile(gzip, "#!/bin/sh\nexit 1\n");
+    await chmod(gzip, 0o755);
+
+    const result = await runStream([ledger, note], env);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("STOP: gzip exited with status 1");
+    expect(result.stderr).not.toContain("age exited");
+    expect(result.stderr).toContain("Read the error above");
+    expect(await exists(note)).toBe(false);
+  });
+});
+
 describe("the stream command stops with the path, the cause and the fix when the ledger cannot be read", () => {
   let dir: string;
   let env: Record<string, string>;
