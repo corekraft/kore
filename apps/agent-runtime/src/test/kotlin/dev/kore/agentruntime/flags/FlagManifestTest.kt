@@ -32,6 +32,14 @@ class FlagManifestTest {
     }
 
     @Test
+    fun `flags yaml declares the flag of the ticket work, and it is off`() {
+        val manifest = FlagManifest.bundled()
+
+        assertTrue(TICKET_WORK in manifest.names)
+        assertFalse(manifest.isOn(TICKET_WORK, "factory"))
+    }
+
+    @Test
     fun `a flag reads its default for each subject, and a flag that is not declared reads off`() {
         val manifest = FlagManifest.parse("""{"flags":[{"name":"a","default":true},{"name":"b","default":false}]}""")
 

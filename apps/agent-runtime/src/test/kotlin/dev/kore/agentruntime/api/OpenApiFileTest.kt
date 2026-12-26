@@ -53,6 +53,17 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the route POST work of a marked agent sandbox answers four fields and takes the ticket only`() {
+        val route = file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
+        val request = route.path("requestBody").path("content").path("application/json").path("schema")
+        val answer = route.path("responses").path("200").path("content").path("application/json").path("schema")
+
+        assertEquals("sendTicketToAgentSandbox", route.path("operationId").asString())
+        assertEquals(listOf("ticket"), names(request.path("required")))
+        assertEquals(listOf("ticket", "state", "code", "digest"), answer.path("properties").propertyNames().toList())
+    }
+
+    @Test
     fun `the view lists the five values of step`() {
         assertEquals(
             listOf("waiting", "granting", "provisioning", "ready", "ended"),
