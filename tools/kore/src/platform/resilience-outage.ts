@@ -1,0 +1,144 @@
+import type { Runner } from "../runtime/index.js";
+import { APPLICATIONS } from "./readiness-argocd.js";
+
+export interface ApplicationTarget {
+  context: string;
+  runner: Runner;
+  application: string;
+  log: (line: string) => void;
+}
+
+interface Operation {
+  phase?: string;
+  startedAt?: string;
+  operation?: { initiatedBy?: { username?: string; automated?: boolean } };
+}
+
+interface Application {
+  spec?: { syncPolicy?: { automated?: unknown } };
+  status?: {
+    sync?: { status?: string };
+    history?: { id?: number; revision?: string; deployedAt?: string }[];
+    operationState?: Operation;
+  };
+}
+
+async function kubectl(runner: Runner, args: string[]): Promise<string> {
+  return (await runner.run("kubectl", args, { capture: true })).stdout;
+}
+
+function argocdArgs(context: string, verb: string[]): string[] {
+  return ["--context", context, "--namespace", "argocd", ...verb];
+}
+
+function patchArgs(target: ApplicationTarget, automated: unknown): string[] {
+  return argocdArgs(target.context, [
+    "patch",
+    `${APPLICATIONS}/${target.application}`,
+    "--type",
+    "merge",
+    "--patch",
+    JSON.stringify({ spec: { syncPolicy: { automated } } }),
+  ]);
+}
+
+async function readApplication(
+  target: ApplicationTarget,
+): Promise<Application> {
+  const stdout = await kubectl(
+    target.runner,
+    argocdArgs(target.context, [
+      "get",
+      `${APPLICATIONS}/${target.application}`,
+      "--output=json",
+    ]),
+  );
+  return JSON.parse(stdout) as Application;
+}
+
+function starterOf(operation: Operation | undefined): string {
+  const initiator = operation?.operation?.initiatedBy;
+  if (initiator?.username) {
+    return `user ${initiator.username}`;
+  }
+  return initiator?.automated ? "automated sync" : "unknown";
+}
+
+function showApplication(
+  target: ApplicationTarget,
+  document: Application,
+): void {
+  const status = document.status ?? {};
+  const operation = status.operationState;
+  target.log(
+    `Application ${target.application} sync status: ${status.sync?.status ?? "unknown"}`,
+  );
+  for (const entry of (status.history ?? []).slice(-3)) {
+    target.log(
+      `  history id ${entry.id} revision ${entry.revision} deployed at ${entry.deployedAt}`,
+    );
+  }
+  target.log(
+    `Application ${target.application} last operation: phase ${operation?.phase ?? "none"}, started at ${operation?.startedAt ?? "unknown"}, started by ${starterOf(operation)}`,
+  );
+}
+
+export async function printApplication(
+  target: ApplicationTarget,
+): Promise<void> {
+  showApplication(target, await readApplication(target));
+}
+
+async function restore(
+  target: ApplicationTarget,
+  saved: unknown,
+): Promise<void> {
+  const args = patchArgs(target, saved);
+  try {
+    await kubectl(target.runner, args);
+  } catch (error) {
+    const patch = args[args.length - 1] ?? "";
+    throw new Error(
+      `could not restore the automated sync policy of Application ${target.application}; run \`kubectl ${args.slice(0, -1).join(" ")} '${patch}'\` to put it back`,
+      { cause: error },
+    );
+  }
+}
+
+export async function withSelfHealPaused<T>(
+  target: ApplicationTarget,
+  body: () => Promise<T>,
+): Promise<T> {
+  const document = await readApplication(target);
+  showApplication(target, document);
+  const saved = document.spec?.syncPolicy?.automated ?? null;
+  await kubectl(target.runner, patchArgs(target, null));
+  try {
+    return await body();
+  } finally {
+    await restore(target, saved);
+  }
+}
+
+export async function describeReplicas(
+  context: string,
+  runner: Runner,
+  namespace: string,
+  deployment: string,
+): Promise<string> {
+  const document = JSON.parse(
+    await kubectl(runner, [
+      "--context",
+      context,
+      "--namespace",
+      namespace,
+      "get",
+      `deployment/${deployment}`,
+      "--output=json",
+    ]),
+  ) as {
+    spec?: { replicas?: number };
+    status?: { availableReplicas?: number };
+  };
+  return `spec.replicas ${document.spec?.replicas ?? "unset"} status.availableReplicas ${document.status?.availableReplicas ?? 0}`;
+}

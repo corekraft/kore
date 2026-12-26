@@ -13,6 +13,12 @@ import {
   liveEnvironment,
 } from "../runtime/index.js";
 import { scaleDeployment } from "./admission-probe.js";
+import {
+  type ApplicationTarget,
+  describeReplicas,
+  printApplication,
+  withSelfHealPaused,
+} from "./resilience-outage.js";
 import { platformStatus } from "./status.js";
 
 const restartable = ["cert-manager", "gatekeeper", "crossplane"];
@@ -123,6 +129,37 @@ for (const component of restartable) {
   );
 }
 
+async function awaitOutage(
+  repository: Repository,
+  names: readonly string[],
+  application: ApplicationTarget,
+  namespace: string,
+  deployment: string,
+): Promise<string[]> {
+  try {
+    return await until("status to report the outage", async () => {
+      const rows = await platformStatus(repository, application.runner, names);
+      const row = rows.find(({ name }) => name === "opa-authorizer");
+      const replicas = await describeReplicas(
+        application.context,
+        application.runner,
+        namespace,
+        deployment,
+      );
+      application.log(
+        `${new Date().toISOString()} opa-authorizer ${row?.status ?? "missing"}: ${row?.detail ?? ""}; ${replicas}`,
+      );
+      const broken = rows
+        .filter(({ status }) => status !== "ready")
+        .map(({ name }) => name);
+      return broken.length > 0 ? broken : undefined;
+    });
+  } catch (error) {
+    await printApplication(application);
+    throw error;
+  }
+}
+
 test(
   "an OPA authorizer outage is reported degraded for that component only, then recovers",
   live,
@@ -148,21 +185,32 @@ test(
     const original = Number(stdout.trim());
     assert.ok(original >= 1, "the authorizer must be running before the spec");
 
+    const application: ApplicationTarget = {
+      context: repository.environment.kubeContext,
+      runner,
+      application: "opa-authorizer",
+      log: (line) => console.log(line),
+    };
+    const scale = (replicas: number) =>
+      scaleDeployment(repository, runner, namespace, deployment, replicas);
+
     try {
-      await scaleDeployment(repository, runner, namespace, deployment, 0);
-      const broken = await until("status to report the outage", async () => {
-        const result = await brokenComponents(repository, runner, names);
-        return result.length > 0 ? result : undefined;
+      await withSelfHealPaused(application, async () => {
+        try {
+          await scale(0);
+          const broken = await awaitOutage(
+            repository,
+            names,
+            application,
+            namespace,
+            deployment,
+          );
+          assert.deepEqual(broken, ["opa-authorizer"]);
+        } finally {
+          await scale(original);
+        }
       });
-      assert.deepEqual(broken, ["opa-authorizer"]);
     } finally {
-      await scaleDeployment(
-        repository,
-        runner,
-        namespace,
-        deployment,
-        original,
-      );
       await rollout(repository, runner, namespace, deployment, "status");
     }
 
