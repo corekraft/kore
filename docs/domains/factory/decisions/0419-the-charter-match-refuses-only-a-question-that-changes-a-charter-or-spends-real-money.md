@@ -24,6 +24,8 @@ The charter match refuses a question in two cases only:
 1. The question changes a charter, which is the owner's stop, a hard limit or the owner's charter.
 2. The question spends real money.
 
+A question about hold all counts as case 1 and is always refused.
+
 When the text is not clear, the match still refuses.
 
 The owner keeps the right to narrow or remove any match pattern. The loop does not change the pattern set beyond this record.
