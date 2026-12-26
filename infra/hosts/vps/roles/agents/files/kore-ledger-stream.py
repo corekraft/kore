@@ -83,11 +83,17 @@ def write_note(path):
     os.replace(temp, path)
 
 
+def write_all(fd, data):
+    view = memoryview(data)
+    while view:
+        view = view[os.write(fd, view):]
+
+
 class Relay(threading.Thread):
-    def __init__(self, source, sink):
+    def __init__(self, source, fd):
         super().__init__(daemon=True)
         self.source = source
-        self.sink = sink
+        self.fd = fd
         self.digest = hashlib.sha256()
         self.size = 0
         self.error = None
@@ -95,10 +101,9 @@ class Relay(threading.Thread):
     def run(self):
         try:
             while chunk := self.source.read(1 << 16):
-                self.sink.write(chunk)
+                write_all(self.fd, chunk)
                 self.digest.update(chunk)
                 self.size += len(chunk)
-            self.sink.flush()
         except OSError as error:
             self.error = error
             self.source.close()
@@ -128,7 +133,7 @@ def main():
         flags = [part for one in recipients for part in ("-r", one)]
         age = subprocess.Popen([age_binary, *flags], stdin=gz.stdout, stdout=subprocess.PIPE)
         gz.stdout.close()
-        relay = Relay(age.stdout, sys.stdout.buffer)
+        relay = Relay(age.stdout, sys.stdout.fileno())
         relay.start()
         ledger_digest = hashlib.sha256()
         sent = 0

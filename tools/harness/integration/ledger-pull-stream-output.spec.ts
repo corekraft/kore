@@ -9,6 +9,7 @@ import {
   runStream,
   runStreamClosedStdout,
   runStreamOnTerminal,
+  runStreamReaderClosedAtStart,
   runStreamReaderGone,
 } from "./ledger-pull-support.js";
 
@@ -113,6 +114,19 @@ describe("the stream command writes no note when its stdout cannot take the stre
     expect(result.stderr).not.toMatch(/Traceback|Exception ignored/);
     expect(await exists(note)).toBe(false);
   }, 10_000);
+
+  it("exits 1 with no flush error when stdout is gone before a short stream is flushed at the end", async () => {
+    await writeFile(ledger, "one\n");
+
+    const result = await runStreamReaderClosedAtStart([ledger, note], env);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      "STOP: writing the stream to stdout failed",
+    );
+    expect(result.stderr).not.toMatch(/Traceback|Exception ignored/);
+    expect(await exists(note)).toBe(false);
+  });
 });
 
 describe("the stream command refuses a stdout that is a terminal, and writes no note", () => {

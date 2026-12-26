@@ -97,6 +97,26 @@ export function runStreamOnTerminal(
   });
 }
 
+export function runStreamReaderClosedAtStart(
+  args: string[],
+  env: Record<string, string>,
+): Promise<Result> {
+  return new Promise((done) => {
+    const child = spawn("python3", [STREAM, ...args], { env });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    child.stdout.destroy();
+    child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
+    child.on("close", (code) => {
+      done({
+        code: code ?? 1,
+        stdout: Buffer.concat(out),
+        stderr: Buffer.concat(err).toString(),
+      });
+    });
+  });
+}
+
 export function runStreamReaderGone(
   args: string[],
   env: Record<string, string>,
