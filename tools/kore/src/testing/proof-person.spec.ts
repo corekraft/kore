@@ -1,10 +1,10 @@
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { runProofPerson } from "./proof-person.js";
+import { emptyState, fakeUsers, recording } from "./proof-person.fixtures.js";
 
 vi.mock("../config/index.js", () => ({
   loadRepository: async () => ({
@@ -20,65 +20,8 @@ vi.mock("./keycloak-test-user.js", () => ({ KeycloakTestUsers: class {} }));
 const kubeContext = "k3d-kore-local";
 const stateFileName = "proof-person.json";
 
-function recording({ failRollout = false, configMap = "" } = {}) {
-  const calls: { command: string; args: readonly string[]; input: string }[] =
-    [];
-  const runner: Runner = {
-    run: async (command, args, options) => {
-      calls.push({ command, args, input: String(options?.input ?? "") });
-      if (failRollout && args.includes("status")) {
-        throw new Error("rollout did not finish");
-      }
-      return {
-        stdout: args.includes("get") ? configMap : "",
-        stderr: "",
-        code: 0,
-      };
-    },
-  };
-  return { calls, runner };
-}
-
-function fakeUsers(state: string) {
-  const live = new Map<string, string>();
-  const passwords: string[] = [];
-  const removed: string[] = [];
-  const stateAtRemoval: string[] = [];
-  let peak = 0;
-  const add = (username: string, subject: string): void => {
-    live.set(subject, username);
-    peak = Math.max(peak, live.size);
-  };
-  const users = {
-    create: async (username: string, password: string) => {
-      passwords.push(password);
-      const subject = `subject-${passwords.length}`;
-      add(username, subject);
-      return subject;
-    },
-    findIdByUsername: async (username: string) =>
-      [...live].find(([, name]) => name === username)?.[0],
-    remove: async (subject: string) => {
-      stateAtRemoval.push(
-        await readFile(join(state, stateFileName), "utf8").catch(() => ""),
-      );
-      removed.push(subject);
-      live.delete(subject);
-    },
-  };
-  return {
-    users,
-    live,
-    passwords,
-    removed,
-    stateAtRemoval,
-    peak: () => peak,
-    seed: (username: string) => add(username, `subject-seed-${username}`),
-  };
-}
-
 async function startRun(saved?: object) {
-  const state = await mkdtemp(join(tmpdir(), "proof-person-"));
+  const state = await emptyState();
   if (saved !== undefined) {
     await writeFile(join(state, stateFileName), JSON.stringify(saved));
   }
@@ -88,7 +31,7 @@ async function startRun(saved?: object) {
 async function run(
   state: string,
   fake: ReturnType<typeof fakeUsers>,
-  runner = recording().runner,
+  runner: Runner = recording().runner,
 ) {
   return runProofPerson(
     await loadRepository("local"),
