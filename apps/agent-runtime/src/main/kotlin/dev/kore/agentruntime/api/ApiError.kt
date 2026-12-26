@@ -81,8 +81,8 @@ private const val WORK_SANDBOX_NEXT = "The agent sandbox takes no ticket work no
     "and held. Send the id of a marked agent sandbox that is held, then send the call again."
 private const val WORK_BUSY_NEXT = "Each agent sandbox takes one ticket, and this agent sandbox already has one. " +
     "Start the new ticket in a new agent sandbox."
-private const val WORK_REFUSED_CLAUDE_NEXT = "Nothing runs. Claude Code does not wait for a ticket. " +
-    "Wait at an empty input line in ~/work, then send the same call again."
+private const val WORK_REFUSED_CLAUDE_NEXT = "Nothing runs. Claude Code must wait at an empty input line in ~/work. " +
+    "Attach, bring it there, then send the same call again."
 private const val WORK_REFUSED_SOURCE_NEXT = "Nothing runs. The relay refuses the source of the ticket, " +
     "and the same source fails again. Correct the repository or send another ticket, then send the call again."
 private const val WORK_REFUSED_RELAY_NEXT = "Nothing runs. The relay could not start the work. " +

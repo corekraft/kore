@@ -142,6 +142,13 @@ class StoredTicketWorkTest {
     }
 
     @Test
+    fun `a start the relay refuses with 403 answers WorkRefused with the relay text, not the source text`() {
+        relay.startFailure = RelayRefused(403)
+        assertEquals(WorkRefusal.RELAY_NOT_STARTED, assertThrows<WorkRefused> { work().call("sb", 1) }.reason)
+        assertFalse(Files.exists(file("work.json")))
+    }
+
+    @Test
     fun `a start that gets no answer keeps its work file, and the next call starts the same ticket when the relay holds no run`() {
         relay.startFailure = RelayFailed()
         assertThrows<RelayFailed> { work().call("sb", 1) }
