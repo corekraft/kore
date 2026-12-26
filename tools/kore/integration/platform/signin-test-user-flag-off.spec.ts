@@ -42,11 +42,18 @@ function beforeTheChart(repository: Repository): Repository {
 }
 
 for (const environment of environments) {
-  test(`with the flag off, ${environment} enables the same components and holds the same flags as before the chart, plus the flag as false`, async () => {
+  test(`with the flag off, ${environment} does not enable the sign-in test user chart and declares its flag false`, async () => {
     const current = await loadRepository(environment);
-    const names = current.catalog.components.map(({ name }) => name);
-    expect(names).toContain(chartComponent);
+    expect(current.catalog.components.map(({ name }) => name)).toContain(
+      chartComponent,
+    );
 
+    expect(enabledComponents(current)).not.toContain(chartComponent);
+    expect(current.environment.features?.[chartFlag]).toBe(false);
+  });
+
+  test(`with the flag off, ${environment} enables the same components and holds the same flags as the state the loader gives without the chart, plus the flag as false`, async () => {
+    const current = await loadRepository(environment);
     const before = beforeTheChart(current);
 
     expect(enabledComponents(current)).toEqual(enabledComponents(before));
