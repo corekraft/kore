@@ -57,14 +57,30 @@ test.each([
   ["a ticket that is not a positive number", { ticket: 0 }, /positive whole/],
   ["a digest that is not 64 hex characters", { digest: "xyz" }, /64 hex/],
   [
-    "a named list that differs from the files",
+    "a named path that is not a path of the files",
     { named: ["docs/y.md"] },
+    /named list/,
+  ],
+  [
+    "a named path listed twice",
+    { named: ["docs/x.md", "docs/x.md"] },
     /named list/,
   ],
 ])("refuses %s", async (_label, overrides, message) => {
   await expect(
     readBody(resultOf([{ path: "docs/x.md", text: "x" }], overrides)),
   ).rejects.toThrow(message);
+});
+
+test("accepts a named list that names some of the files, or none, since the check names only the files it shows the reader", async () => {
+  const files: Entry[] = [
+    { path: "docs/x.md", text: "x" },
+    { path: "docs/y.md", text: "y" },
+  ];
+  const some = await readBody(resultOf(files, { named: ["docs/y.md"] }));
+  const none = await readBody(resultOf(files, { named: [] }));
+  expect(some.body.named).toEqual(["docs/y.md"]);
+  expect(none.body.named).toEqual([]);
 });
 
 test("refuses a result that lists no file", async () => {

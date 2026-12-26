@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { commitResult, unpackResult } from "../ticket-result/result.js";
+import {
+  commitResult,
+  readNamed,
+  unpackResult,
+} from "../ticket-result/result.js";
 import type { CommandContext } from "./context.js";
 import { ticketResultCommand } from "./commands-ticket-result.js";
 import { parseArgs } from "./flags.js";
@@ -36,6 +40,21 @@ test("unpack hands the result file, the repository, the worktree and the runner 
     "wt",
     runner,
   );
+});
+
+test("unpack prints the named paths beside the digest and the count, so that the reader looks at them", async () => {
+  vi.mocked(unpackResult).mockResolvedValue({ digest: "d", files: 2 });
+  vi.mocked(readNamed).mockResolvedValue(["docs/a.md"]);
+  await expect(
+    ticketResultCommand(contextFor("unpack", ["result.json", "repo", "wt"])),
+  ).resolves.toBe(0);
+  const printed = JSON.parse(
+    vi
+      .mocked(process.stdout.write)
+      .mock.calls.map(([text]) => String(text))
+      .join(""),
+  );
+  expect(printed).toEqual({ digest: "d", files: 2, named: ["docs/a.md"] });
 });
 
 test("unpack names the three arguments it needs when one is missing", async () => {

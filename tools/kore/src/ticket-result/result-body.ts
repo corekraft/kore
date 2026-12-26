@@ -72,6 +72,10 @@ export async function readResult(
   return { body, digest };
 }
 
+export async function readNamed(resultFile: string): Promise<string[]> {
+  return (await readResult(resultFile)).body.named;
+}
+
 const byPath = (a: Item, b: Item): number =>
   Buffer.compare(Buffer.from(a.path), Buffer.from(b.path));
 
@@ -114,11 +118,11 @@ function parseBody(value: unknown): Body {
   }
   if (
     !Array.isArray(named) ||
-    named.length !== paths.length ||
-    !paths.every((path) => named.includes(path))
+    new Set(named).size !== named.length ||
+    !named.every((path) => paths.includes(path))
   ) {
     throw new Error(
-      "The named list must hold each path of the files once and no other path. Set named to the paths of files.",
+      "The named list must hold each path at most once, and each entry must be a path of the files. Set named to the paths of the files that the check names to the reader.",
     );
   }
   const total = items.reduce(

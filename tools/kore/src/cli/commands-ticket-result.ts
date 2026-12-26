@@ -1,4 +1,8 @@
-import { commitResult, unpackResult } from "../ticket-result/result.js";
+import {
+  commitResult,
+  readNamed,
+  unpackResult,
+} from "../ticket-result/result.js";
 import type { CommandContext } from "./context.js";
 import { stringFlag } from "./flags.js";
 import { print } from "./output.js";
@@ -14,7 +18,9 @@ export async function ticketResultCommand(
         "kore ticket-result unpack needs a result file, a repository and a worktree. Usage: kore ticket-result unpack <result.json> <repository> <worktree>",
       );
     }
-    print(await unpackResult(first, second, third, runner), true);
+    const answer = await unpackResult(first, second, third, runner);
+    const named = await readNamed(first);
+    print({ ...answer, named }, true);
     return 0;
   }
   if (action === "commit") {
