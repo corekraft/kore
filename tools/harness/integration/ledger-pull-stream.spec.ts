@@ -1,109 +1,14 @@
 import { createHash, randomBytes } from "node:crypto";
-import { execFile, type ExecFileException } from "node:child_process";
-import {
-  chmod,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { chmod, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const STREAM = join(
-  ROOT,
-  "infra/hosts/vps/roles/agents/files/kore-ledger-stream.py",
-);
-const SOPS = join(ROOT, ".sops.yaml");
-
-const FAKE_AGE = [
-  "#!/bin/sh",
-  'printf \'%s\\n\' "$@" > "$AGE_ARGS"',
-  'if [ -n "$AGE_EARLY" ]; then exit 1; fi',
-  'if [ -n "$AGE_FAIL" ]; then cat > /dev/null; exit 1; fi',
-  "cat",
-].join("\n");
-
-type Result = { code: number; stdout: Buffer; stderr: string };
-
-function exitCode(error: ExecFileException | null): number {
-  if (error === null) {
-    return 0;
-  }
-  return typeof error.code === "number" ? error.code : 1;
-}
-
-function runStream(
-  args: string[],
-  env: Record<string, string>,
-): Promise<Result> {
-  return new Promise((done) => {
-    execFile(
-      "python3",
-      [STREAM, ...args],
-      { env, encoding: "buffer" },
-      (error, stdout, stderr) => {
-        done({
-          code: exitCode(error),
-          stdout,
-          stderr: stderr.toString(),
-        });
-      },
-    );
-  });
-}
-
-async function prodRecipients(): Promise<string[]> {
-  const text = await readFile(SOPS, "utf8");
-  const rule = text
-    .split("\n  - path_regex: ")
-    .find((block) => block.includes("environments/prod/secrets"));
-  const line = rule
-    ?.split("\n")
-    .find((candidate) => candidate.trimStart().startsWith("age: "));
-  if (line === undefined) {
-    throw new Error("the prod rule of .sops.yaml has no age line");
-  }
-  return line.trim().slice("age: ".length).split(",");
-}
-
-async function exists(path: string): Promise<boolean> {
-  return stat(path).then(
-    () => true,
-    () => false,
-  );
-}
-
-type Fixture = {
-  dir: string;
-  env: Record<string, string>;
-  ledger: string;
-  note: string;
-  ageArgs: string;
-};
-
-async function fixture(): Promise<Fixture> {
-  const dir = await mkdtemp(join(tmpdir(), "ledger-pull-stream-"));
-  const bin = join(dir, "bin");
-  await mkdir(bin);
-  await writeFile(join(bin, "age"), `${FAKE_AGE}\n`);
-  await chmod(join(bin, "age"), 0o755);
-  await mkdir(join(dir, "state"));
-  const ageArgs = join(dir, "age-args");
-  return {
-    dir,
-    ledger: join(dir, "ledger.jsonl"),
-    note: join(dir, "state", "last-pull"),
-    ageArgs,
-    env: { PATH: `${bin}:${process.env.PATH ?? ""}`, AGE_ARGS: ageArgs },
-  };
-}
+import {
+  exists,
+  fixture,
+  prodRecipients,
+  runStream,
+} from "./ledger-pull-support.js";
 
 describe("the stream command sends the whole lines of the ledger, gzipped through age", () => {
   let dir: string;
@@ -223,7 +128,7 @@ describe("the stream command records the pull time, and writes no note when a st
     expect(await exists(note)).toBe(false);
   });
 
-  it("writes no note and names the failure when age exits with an error", async () => {
+  it("writes no note and names age with its exit status when age exits with an error", async () => {
     await writeFile(ledger, "one\n");
 
     const result = await runStream([ledger, note], {
@@ -232,7 +137,23 @@ describe("the stream command records the pull time, and writes no note when a st
     });
 
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain("gzip or age failed");
+    expect(result.stderr).toContain("STOP: age exited with status 1");
+    expect(result.stderr).toContain("Read the error above");
+    expect(result.stderr).toContain("run the stream again");
+    expect(await exists(note)).toBe(false);
+  });
+
+  it("writes no note and names gzip with its exit status when gzip exits with an error", async () => {
+    await writeFile(ledger, "one\n");
+    const gzip = join(dir, "bin", "gzip");
+    await writeFile(gzip, "#!/bin/sh\ncat > /dev/null\nexit 1\n");
+    await chmod(gzip, 0o755);
+
+    const result = await runStream([ledger, note], env);
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("STOP: gzip exited with status 1");
+    expect(result.stderr).toContain("Read the error above");
     expect(await exists(note)).toBe(false);
   });
 
@@ -356,5 +277,36 @@ describe("the stream command stops with the cause and the fix, and writes no not
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("--age has no path");
     expect(result.stdout.length).toBe(0);
+  });
+});
+
+describe("the stream command refuses a ledger that changes while it streams", () => {
+  let dir: string;
+  let env: Record<string, string>;
+  let ledger: string;
+  let note: string;
+
+  beforeEach(async () => {
+    ({ dir, env, ledger, note } = await fixture());
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("writes no note when the ledger changes while the stream runs", async () => {
+    const lines = Array.from({ length: 2048 }, () =>
+      randomBytes(1024).toString("hex"),
+    );
+    await writeFile(ledger, `${lines.join("\n")}\n`);
+
+    const result = await runStream([ledger, note], {
+      ...env,
+      AGE_TRUNCATE: ledger,
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain("the ledger changed");
+    expect(await exists(note)).toBe(false);
   });
 });

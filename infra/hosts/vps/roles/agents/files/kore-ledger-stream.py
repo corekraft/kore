@@ -100,8 +100,12 @@ def main():
                 f"age exited with status {status} before it read the whole ledger, so the stream is incomplete and no pull time was recorded. "
                 "Read the error that age printed above, fix it, then rerun the stream"
             )
-        if gz.wait() != 0 or age.wait() != 0:
-            stop("gzip or age failed; the pull time was not recorded, so rerun the stream once the cause is fixed")
+        gz_status = gz.wait()
+        age_status = age.wait()
+        if gz_status != 0:
+            stop(f"gzip exited with status {gz_status}, so the stream is incomplete and no pull time was recorded. Read the error above, correct the cause and run the stream again")
+        if age_status != 0:
+            stop(f"age exited with status {age_status}, so the stream is incomplete and no pull time was recorded. Read the error above, correct the cause and run the stream again")
         if sent != count:
             stop(f"the ledger changed: {sent} lines sent, {count} counted; the pull time was not recorded, so rerun the stream")
     write_note(note_path)
