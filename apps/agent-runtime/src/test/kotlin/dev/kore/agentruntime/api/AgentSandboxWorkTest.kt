@@ -182,7 +182,6 @@ class AgentSandboxWorkTest {
         }
     }
 
-    @ParameterizedTest
     @Test
     fun `the size refusal names the limits of docs of main and the owner who raises them`() {
         withRealm(person = person, tickets = Stand { throw SourceTooLarge() }) {
@@ -193,6 +192,7 @@ class AgentSandboxWorkTest {
         }
     }
 
+    @ParameterizedTest
     @CsvSource(
         "WORK_SANDBOX,409",
         "WORK_BUSY,409",
