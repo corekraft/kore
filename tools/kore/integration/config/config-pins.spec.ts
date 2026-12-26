@@ -103,6 +103,7 @@ test("the reference app installs its Alpine zlib pin as root, then runs as uid 1
     join(await findRoot(), "apps/reference/Dockerfile"),
     "utf8",
   );
+  assert.deepEqual(dockerfile.match(/^USER .*$/gm), ["USER 0", "USER 1000:1000"]);
   assert.match(
     dockerfile,
     /^USER 0\nRUN apk add --no-cache zlib=1\.4-r0\nUSER 1000:1000$/m,
