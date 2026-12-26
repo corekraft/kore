@@ -68,6 +68,7 @@ export interface ImageScanInput {
 }
 
 const maxDatabaseAgeMs = 5 * 24 * 60 * 60 * 1000;
+const maxDatabaseLeadMs = 24 * 60 * 60 * 1000;
 const ignoreFile = "infra/catalog/image-scan-ignore.json";
 
 interface GrypeMatch {
@@ -109,6 +110,9 @@ export function databaseProblem(
   const ageMs = Date.parse(now) - Date.parse(built);
   if (Number.isNaN(ageMs)) {
     return "The vulnerability database has no readable build date.";
+  }
+  if (-ageMs > maxDatabaseLeadMs) {
+    return `The vulnerability database was built ${built}, more than a day after this scan.`;
   }
   if (ageMs > maxDatabaseAgeMs) {
     return `The vulnerability database was built ${built}, more than five days before this scan.`;

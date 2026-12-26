@@ -129,6 +129,10 @@ run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
 
+[tasks.test-integration-image-scan-loader]
+description = "Run the loader spec of the image scan: the scan source runs with no node_modules folder, each .js import mapped to its .ts file. No cluster, no Docker, no registry"
+run = "npm --prefix tools/kore run test:integration -- integration/images/image-scan-loader.spec.ts"
+
 [tasks.test-integration-app-images-proof]
 description = "Run the specs of the app images proof script: the digest folder that download_digests removes on every exit, and the build-only and run paths. gh, git, crane and docker are stubs on the PATH, so no GitHub, no registry and no cluster are touched"
 run = "npm --prefix tools/kore run test:integration -- integration/delivery/app-images-build-only-digests.spec.ts integration/delivery/app-images-build-only.spec.ts integration/delivery/app-images-proof.spec.ts"
