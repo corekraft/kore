@@ -22,9 +22,8 @@ async function jobBlock(name: string): Promise<string> {
   return lines.slice(start, next < 0 ? lines.length : next).join("\n");
 }
 
-test("a check job on every pull request logs the Node version of the distroless runtime image", async () => {
+test("the job logs the Node version of the distroless runtime image", async () => {
   const job = await nodeVersionJob();
-  assert.doesNotMatch(job, /\bif:/, "the job runs on every pull request");
   assert.match(job, /^ {4}runs-on: ubuntu-latest$/m);
   assert.match(job, /^ {4}permissions:\n {6}contents: read$/m);
   assert.match(job, /docker pull "\$image"/);
@@ -40,6 +39,30 @@ test("the job starts the distroless runtime image that the Backstage image pins,
   assert.match(
     job,
     /docker run --rm --network none --user 65532:65532 --entrypoint \/nodejs\/bin\/node "\$image" -v/,
+  );
+});
+
+test("the changes job turns the Node version job on for an image Dockerfile, the version catalog or the check workflow, and on every event but a pull request", async () => {
+  const changes = await jobBlock("changes");
+  assert.match(
+    changes,
+    /^ {6}base_image_node_version: \$\{\{ steps\.filter\.outputs\.base_image_node_version \}\}$/m,
+  );
+  const workflow = await read(".github/workflows/check.yml");
+  assert.ok(
+    workflow.includes(
+      String.raw`grep -qE '^(images/([^/]+/)*Dockerfile|infra/catalog/versions\.yaml|\.github/workflows/check\.yml)$' <<<"$changed"`,
+    ),
+  );
+  assert.ok(workflow.includes('echo "base_image_node_version=true"'));
+});
+
+test("the Node version job needs the changes job and runs only when its output is true", async () => {
+  const job = await nodeVersionJob();
+  assert.match(job, /^ {4}needs: changes$/m);
+  assert.match(
+    job,
+    /^ {4}if: needs\.changes\.outputs\.base_image_node_version == 'true'$/m,
   );
 });
 
