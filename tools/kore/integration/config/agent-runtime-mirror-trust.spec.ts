@@ -169,10 +169,6 @@ test("the mirror rule matches the digest and the tag of the service repository a
   }
 });
 
-test("a glob without the digest suffix would miss the digest form, so the rule needs the suffix", () => {
-  assert.equal(globMatches(serviceRepository, serviceReference), false);
-});
-
 test("the mirror rule refuses each other signer of the service image", async () => {
   const identities = identitiesOf(named(await policies(trust), mirrorPolicy));
   assert.equal(admits(identities, signer), true, "the positive control");

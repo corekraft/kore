@@ -1567,4 +1567,9 @@
       "home": "agent-runtime",
       "why": "Sets a time-limited exception to It just works for the two one-replica stores of Agent Substrate on kore-nonprod.",
     },
+  "0420":
+    {
+      "home": "agent-runtime",
+      "why": "Decides the signature rule that covers the service image in the platform mirror on kore-nonprod.",
+    },
 }
