@@ -1,7 +1,6 @@
 package dev.kore.agentruntime.work
 
 import dev.kore.agentruntime.result.GITHUB_ANSWER_BYTES
-import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.GitHubResponse
 import dev.kore.agentruntime.result.GitHubTransport
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -9,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.net.URI
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -25,21 +23,30 @@ private fun issue(
     type: String = "User",
 ) = """{"state":"$state","title":"Add a note","body":"Write the note.","user":{"login":"$login","type":"$type"}$extra}"""
 
+private fun apiAnswer(
+    path: String,
+    issue: String,
+    issueStatus: Int,
+): GitHubResponse =
+    when (path) {
+        "/repos/corekraft/kore/issues/7" -> GitHubResponse(issueStatus, issue.toByteArray())
+        "/repos/corekraft/kore/commits/main" -> GitHubResponse(200, """{"sha":"$SHA"}""".toByteArray())
+        else -> GitHubResponse(404, ByteArray(0))
+    }
+
+private fun sourceAnswer(
+    path: String,
+    archive: ByteArray,
+): GitHubResponse = if (path == "/corekraft/kore/zip/$SHA") GitHubResponse(200, archive) else GitHubResponse(404, ByteArray(0))
+
 private fun sources(
     issue: String = issue(),
     issueStatus: Int = 200,
     archive: ByteArray = zipOf(mapOf("$TOP/docs/a.md" to "a".toByteArray())),
 ): GitHubTicketSources =
     GitHubTicketSources(
-        GitHubTransport { _, path, _ ->
-            when (path) {
-                "/repos/corekraft/kore/issues/7" -> GitHubResponse(issueStatus, issue.toByteArray())
-                "/repos/corekraft/kore/commits/main" -> GitHubResponse(200, """{"sha":"$SHA"}""".toByteArray())
-                "/corekraft/kore/zip/$SHA" -> GitHubResponse(200, archive)
-                else -> GitHubResponse(404, ByteArray(0))
-            }
-        },
-        GitHubHosts(URI.create("https://api.github.com"), URI.create("https://codeload.github.com")),
+        GitHubTransport { _, path, _ -> apiAnswer(path, issue, issueStatus) },
+        GitHubTransport { _, path, _ -> sourceAnswer(path, archive) },
     )
 
 private fun zipOf(files: Map<String, ByteArray>): ByteArray {
@@ -67,6 +74,34 @@ class GitHubTicketSourcesTest {
         assertEquals("Add a note", source.title)
         assertEquals("Write the note.", source.body)
         assertEquals(SHA, source.base)
+    }
+
+    @Test
+    fun `reads the issue and the commit from the API host and the zip from the source host`() {
+        val archive = zipOf(mapOf("$TOP/docs/a.md" to ByteArray(1)))
+        val asked = mutableListOf<String>()
+
+        val source =
+            GitHubTicketSources(
+                GitHubTransport { _, path, _ ->
+                    asked += "api $path"
+                    apiAnswer(path, issue(), 200)
+                },
+                GitHubTransport { _, path, _ ->
+                    asked += "source $path"
+                    sourceAnswer(path, archive)
+                },
+            ).read(7)
+
+        assertEquals(
+            listOf(
+                "api /repos/corekraft/kore/issues/7",
+                "api /repos/corekraft/kore/commits/main",
+                "source /corekraft/kore/zip/$SHA",
+            ),
+            asked,
+        )
+        assertEquals(listOf("$TOP/docs/a.md"), namesIn(source.archive))
     }
 
     @Test

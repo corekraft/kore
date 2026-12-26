@@ -1,7 +1,6 @@
 package dev.kore.agentruntime.work
 
 import dev.kore.agentruntime.result.GITHUB_ANSWER_BYTES
-import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.GitHubTransport
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
@@ -26,8 +25,8 @@ private const val ARCHIVE_ENTRIES = 50_000
 private const val BUFFER = 8192
 
 class GitHubTicketSources(
-    private val transport: GitHubTransport,
-    private val hosts: GitHubHosts,
+    private val api: GitHubTransport,
+    private val source: GitHubTransport,
 ) : TicketSources {
     private val mapper = ObjectMapper()
 
@@ -38,7 +37,7 @@ class GitHubTicketSources(
         }
         val base = json("/repos/$REPO/commits/main").path("sha").asText()
         if (!COMMIT_ID.matches(base)) throw SourceUnreadable()
-        val zip = answer("/$REPO/zip/$base")
+        val zip = answer(source, "/$REPO/zip/$base")
         return TicketSource(
             title = text(issue, "title"),
             body = issue.get("body")?.takeIf { it.isTextual }?.asText() ?: "",
@@ -65,7 +64,7 @@ class GitHubTicketSources(
     private fun json(path: String): JsonNode {
         val node =
             try {
-                mapper.readTree(answer(path))
+                mapper.readTree(answer(api, path))
             } catch (_: JacksonException) {
                 throw SourceUnreadable()
             }
@@ -73,7 +72,10 @@ class GitHubTicketSources(
         return node
     }
 
-    private fun answer(path: String): ByteArray {
+    private fun answer(
+        transport: GitHubTransport,
+        path: String,
+    ): ByteArray {
         val response = transport.send("GET", path, null)
         if (response.failure != null || response.status != 200 || response.body.size > GITHUB_ANSWER_BYTES) {
             throw SourceUnreadable()
