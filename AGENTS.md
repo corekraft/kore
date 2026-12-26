@@ -32,6 +32,10 @@ Rules for working in this repository. Before a change, read the section index ea
 
   Any other plaintext secret on disk, and any other identity on the box, is a violation.
 
+## Tools
+
+- A tool under `tools/` is written in TypeScript: add no new shell, `.mjs` or Python file there ([A tool in this repository is written in TypeScript](docs/decisions/0424-a-tool-in-this-repository-is-written-in-typescript.md)).
+
 ## Agent skills
 
 - Issues live in GitHub Issues on `corekraft/kore`, through `gh` ([issue tracker](docs/agents/issue-tracker.md)).

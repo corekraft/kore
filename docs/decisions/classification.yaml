@@ -1582,4 +1582,9 @@
       "home": "images",
       "why": "Decides the one recorded correction of a commit's safety pattern that the publish evaluation applies.",
     },
+  "0424":
+    {
+      "home": "platform",
+      "why": "Sets the language rule for every tool under tools/, which binds the whole repository.",
+    },
 }
