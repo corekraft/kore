@@ -3,12 +3,12 @@ import {
   commitResult,
   readNamed,
   unpackResult,
-} from "../ticket-result/result.js";
+} from "../ticket-result/index.js";
 import type { CommandContext } from "./context.js";
 import { ticketResultCommand } from "./commands-ticket-result.js";
 import { parseArgs } from "./flags.js";
 
-vi.mock("../ticket-result/result.js");
+vi.mock("../ticket-result/index.js");
 
 const runner = { run: vi.fn() };
 

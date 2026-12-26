@@ -2,7 +2,7 @@ import {
   commitResult,
   readNamed,
   unpackResult,
-} from "../ticket-result/result.js";
+} from "../ticket-result/index.js";
 import type { CommandContext } from "./context.js";
 import { stringFlag } from "./flags.js";
 import { print } from "./output.js";

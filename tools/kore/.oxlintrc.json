@@ -113,6 +113,10 @@
             "message": "import from the ops barrel (ops/index.js), not one of its files"
           },
           {
+            "group": ["**/ticket-result/**", "!**/ticket-result/index.js"],
+            "message": "import from the ticket-result barrel (ticket-result/index.js), not one of its files"
+          },
+          {
             "group": ["**/platform/**", "!**/platform/index.js"],
             "message": "import from the platform barrel (platform/index.js), not one of its files"
           },
@@ -206,6 +210,10 @@
               {
                 "group": ["**/ops/**", "!**/ops/index.js"],
                 "message": "import from the ops barrel (ops/index.js), not one of its files"
+              },
+              {
+                "group": ["**/ticket-result/**", "!**/ticket-result/index.js"],
+                "message": "import from the ticket-result barrel (ticket-result/index.js), not one of its files"
               },
               {
                 "group": ["**/platform/**", "!**/platform/index.js"],
