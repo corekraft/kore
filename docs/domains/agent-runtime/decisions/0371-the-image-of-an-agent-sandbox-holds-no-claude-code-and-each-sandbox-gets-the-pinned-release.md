@@ -38,3 +38,11 @@ The image of the agent sandbox used the agent-writer image as its base, so it he
 - Auto mode and bypass mode are off, because in those modes Claude Code makes changes without a question to a person.
 - The read tool cannot read the settings folder of Claude Code in the home folder, because that folder can hold a sign-in.
 - Claude Code offers only the sign-in with a Claude account, because no API key enters an agent sandbox.
+
+## Amendment: the managed settings name the model by an alias
+
+The managed settings name the model alias `sonnet`, not an exact model ID. This is a recorded exception to [Pin everything](../../../principles/platform/pin-everything.md). Decided by: owner, 2026-12-26.
+
+The default model is the alias `sonnet`, not a fixed version. The model behind it can change without a change in this repository. We accept this. A person at the terminal sees the model at the start and can choose another with `/model`. No result enters main without a review. Pin a fixed model when a run must be repeatable.
+
+No record keeps the model ID that a run used. We examine this exception again at each new pin of Claude Code, and before the first run that must be repeatable.
