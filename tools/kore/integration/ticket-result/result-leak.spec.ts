@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, expect, test } from "vitest";
-import { cleanGitEnv } from "../delivery/app-images-proof-support.js";
+import { cleanGitEnv } from "./git-env-support.js";
 import { commitResult, unpackResult } from "../../src/ticket-result/index.js";
 
 const run = promisify(execFile);
