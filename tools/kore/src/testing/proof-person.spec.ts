@@ -4,9 +4,19 @@ import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { runProofPerson } from "./proof-person.js";
-import { emptyState, fakeUsers, recording } from "./proof-person.fixtures.js";
+import {
+  donePage,
+  emptyState,
+  fakeUsers,
+  lines,
+  recording,
+  replied,
+  signInFormAt,
+} from "./proof-person.fixtures.js";
 
 vi.mock("../config/index.js", () => ({
+  gatewayEntryPort: 443,
+  keycloakHostname: () => "keycloak.platform.kore.internal",
   loadRepository: async () => ({
     environment: { kubeContext: "k3d-kore-local" },
   }),
@@ -15,7 +25,10 @@ vi.mock("../runtime/index.js", () => ({
   liveEnvironment: () => "local",
   ProcessRunner: class {},
 }));
-vi.mock("./keycloak-test-user.js", () => ({ KeycloakTestUsers: class {} }));
+vi.mock("./keycloak-test-user.js", () => ({
+  defaultRealm: "platform",
+  KeycloakTestUsers: class {},
+}));
 
 const kubeContext = "k3d-kore-local";
 const stateFileName = "proof-person.json";
@@ -155,6 +168,48 @@ test("refuses to replace a ConfigMap that another owner set, and changes nothing
     /owned by "someone-else", not by proof-person.*Leave that ConfigMap unchanged/,
   );
   expect(calls.map(({ args }) => args.slice(4, 5))).toEqual([["get"]]);
+  expect(fake.live.size).toBe(0);
+});
+
+test("approves each code in turn, then removes the person", async () => {
+  const state = await emptyState();
+  const repository = await loadRepository("local");
+  const { calls, runner } = recording({
+    replies: [
+      replied({ body: signInFormAt("/login") }),
+      replied({ body: donePage }),
+      replied({ body: signInFormAt("/login") }),
+      replied({ body: donePage }),
+    ],
+  });
+  const fake = fakeUsers(state);
+
+  await runProofPerson(
+    repository,
+    runner,
+    fake.users,
+    state,
+    lines("ABCD-EFGH", "WXYZ-1234"),
+  );
+
+  const curls = calls.filter(({ command }) => command === "curl");
+  expect(curls).toHaveLength(4);
+  expect(curls[0]!.input).toContain("user_code=ABCD-EFGH");
+  expect(curls[2]!.input).toContain("user_code=WXYZ-1234");
+  expect(fake.live.size).toBe(0);
+});
+
+test("removes the person when a sign-in is refused", async () => {
+  const state = await emptyState();
+  const repository = await loadRepository("local");
+  const { runner } = recording({
+    replies: [replied({ body: "<p>Invalid code</p>" })],
+  });
+  const fake = fakeUsers(state);
+
+  await expect(
+    runProofPerson(repository, runner, fake.users, state, lines("ABCD-EFGH")),
+  ).rejects.toThrow("no sign-in form");
   expect(fake.live.size).toBe(0);
 });
 

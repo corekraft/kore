@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
-import { approveSignIn } from "./proof-person-sign-in.js";
+import { PassThrough } from "node:stream";
+import { approveSignIn, userCodesFrom } from "./proof-person-sign-in.js";
 import {
   consentButtonPage,
   consentPage,
@@ -191,6 +192,44 @@ test.each([
   },
 );
 
+test("opens the verification address when it is on the origin of the issuer", async () => {
+  const repository = await loadRepository("local");
+  const { calls, runner } = recording({
+    replies: [
+      replied({ body: signInFormAt("/login") }),
+      replied({ body: donePage }),
+    ],
+  });
+
+  await approveSignIn(
+    repository,
+    runner,
+    person,
+    "ABCD-EFGH",
+    `${issuer}/realms/other/device`,
+  );
+
+  expect(calls[0]!.input).toContain(
+    `url = "${issuer}/realms/other/device?user_code=ABCD-EFGH"`,
+  );
+});
+
+test("sends no request to a verification address on another origin", async () => {
+  const repository = await loadRepository("local");
+  const { calls, runner } = recording();
+
+  await expect(
+    approveSignIn(
+      repository,
+      runner,
+      person,
+      "ABCD-EFGH",
+      "https://other.example/realms/platform/device",
+    ),
+  ).rejects.toThrow(refusedOutsideIssuer);
+  expect(calls).toHaveLength(0);
+});
+
 test.each([
   [500, "<p>Internal error</p>"],
   [302, ""],
@@ -212,3 +251,16 @@ test.each([
     expect(curls).toHaveLength(2);
   },
 );
+
+test("reads the codes that were sent before the reader was started", async () => {
+  const input = new PassThrough();
+  input.end("ABCD-EFGH\nWXYZ-1234\n");
+  await new Promise((done) => setImmediate(done));
+
+  const codes: string[] = [];
+  for await (const code of userCodesFrom(input)) {
+    codes.push(code);
+  }
+
+  expect(codes).toEqual(["ABCD-EFGH", "WXYZ-1234"]);
+});

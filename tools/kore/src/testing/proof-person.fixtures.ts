@@ -39,6 +39,10 @@ export function recording({
   return { calls, runner };
 }
 
+export async function* lines(...codes: string[]): AsyncGenerator<string> {
+  yield* codes;
+}
+
 export const issuer = "https://keycloak.platform.kore.internal";
 
 export const loginPage = `<form id="kc-form-login" action="${issuer}/login?a=1&amp;b=2" method="post"><input name="username"><input name="password" type="password"></form>`;
