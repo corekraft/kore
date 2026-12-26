@@ -9,11 +9,11 @@ last-verified: 2026-12-26
 
 Accepted by the owner on 2026-12-26.
 
-Source: [Correct the safety pattern of the agent-runtime credential filter commit in the publish evaluation](https://github.com/corekraft/kore/issues/9275)
+Source: [kore: the pull request check does not judge a new application flag against its safety pattern](https://github.com/corekraft/kore/issues/9275)
 
 ## Context
 
-Commit [4f7efd2](https://github.com/corekraft/kore/commit/4f7efd2d61038ea135003b6fe5120ad3eabd7430) is on main. Its trailer names the safety pattern branch-by-abstraction, and it adds the flag `agent-runtime.credential-filter`. The publish evaluation refuses a new flag under any pattern but feature-flagged, as [App images are trusted by the platform workflow's identity and three attestations](0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md) puts the eval result in each image's attestations. So every publish of the range that holds the commit fails. The commit stays in the range until a publish succeeds.
+Commit [4f7efd2](https://github.com/corekraft/kore/commit/4f7efd2d61038ea135003b6fe5120ad3eabd7430) is on main. Its trailer names the safety pattern branch-by-abstraction, and it adds the flag `agent-runtime.credential-filter`. The publish evaluation refuses a new flag under any safety pattern but feature-flagged. A failed evaluation stops the publish before any signature, so every publish of the range that holds the commit fails. The commit stays in the range until a publish succeeds. [App images are trusted by the platform workflow's identity and three attestations](0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md) describes the eval result that a signed image carries.
 
 The rule is right. The commit's trailer is wrong for its change, and the commit cannot be rewritten on main.
 
@@ -47,4 +47,4 @@ A general correction would let an app commit choose its own pattern. The rule wo
 ## Consequences
 
 - The entry is inert once a publish that holds the commit succeeds, because the commit then leaves the range. A later change may remove the entry.
-- The owner approved this on 2026-12-26. Its signer identity is trusted by kore-nonprod and not by prod, which is recorded in the change to the image trust lists.
+- The owner approved this on 2026-12-26. kore-nonprod trusts the signer of the corrected evaluation; prod does not. The change to the image trust lists records it.
