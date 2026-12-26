@@ -3,6 +3,8 @@ import type { Runner } from "../runtime/index.js";
 import { cleanGitEnv } from "../testing/index.js";
 import { limitedRunner } from "./call-limit.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 const ANSWER = { code: 0, stdout: "[]", stderr: "" };
 
 function recorded() {
