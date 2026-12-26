@@ -12,6 +12,50 @@ const SCANNER_ARGS = [
   "--no-color",
 ];
 
+async function checkDirectoryNotExists(directory: string): Promise<void> {
+  try {
+    const stat = await lstat(directory);
+    if (stat.isDirectory()) {
+      throw new Error(
+        `The folder ${directory} exists and may hold secrets that no secret scan can have read. Run git worktree remove --force ${directory}, then rerun kore ticket-result unpack.`,
+      );
+    }
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "ENOENT") {
+      return;
+    }
+    throw error;
+  }
+}
+
+async function cleanupOnError(
+  error: unknown,
+  directory: string,
+  runner: Runner,
+  repository: string,
+): Promise<never> {
+  let worktreeRemoveFailed = false;
+  try {
+    await git(runner, repository, ["worktree", "remove", "--force", directory]);
+  } catch {
+    worktreeRemoveFailed = true;
+  }
+
+  if (worktreeRemoveFailed) {
+    const baseMessage = error instanceof Error ? error.message : String(error);
+    const finalError = new Error(
+      `${baseMessage} The worktree stays at ${directory}. Run git worktree remove --force ${directory}.`,
+    );
+    if (error instanceof Error && error.stack) {
+      finalError.stack = error.stack;
+    }
+    throw finalError;
+  }
+
+  throw error;
+}
+
 export async function unpackResult(
   resultFile: string,
   repository: string,
@@ -20,6 +64,7 @@ export async function unpackResult(
 ): Promise<{ digest: string; files: number }> {
   const { body, digest } = await readResult(resultFile);
   const directory = resolve(worktree);
+  await checkDirectoryNotExists(directory);
   await git(runner, repository, [
     "worktree",
     "add",
@@ -34,13 +79,7 @@ export async function unpackResult(
     await place(directory, body.files);
     await scanWritten(runner, directory, body.files);
   } catch (error) {
-    await git(runner, repository, [
-      "worktree",
-      "remove",
-      "--force",
-      directory,
-    ]).catch(() => undefined);
-    throw error;
+    await cleanupOnError(error, directory, runner, repository);
   }
   return { digest, files: body.files.length };
 }
@@ -99,10 +138,23 @@ async function scanWritten(
       ...SCANNER_ARGS,
       ...written,
     ]));
-  } catch {
-    throw new Error(
-      "The secret scan did not run, so the result was not unpacked. Run mise install to get the pinned trufflehog, then rerun kore ticket-result unpack.",
-    );
+  } catch (error) {
+    let errorMessage = "";
+    const typedError = error as { code?: string; name?: string };
+    if (error instanceof Error && "code" in typedError) {
+      if (typedError.code === "ENOENT") {
+        errorMessage =
+          "The secret scan did not run, so the result was not unpacked. Run mise install to get the pinned trufflehog, then rerun kore ticket-result unpack.";
+      } else {
+        errorMessage = `The secret scan did not run with exit code ${typedError.code}, so the result was not unpacked. Rerun kore ticket-result unpack.`;
+      }
+    } else if (error instanceof Error && typedError.name) {
+      errorMessage = `The secret scan did not run with error ${typedError.name}, so the result was not unpacked. Rerun kore ticket-result unpack.`;
+    } else {
+      errorMessage =
+        "The secret scan did not run, so the result was not unpacked. Rerun kore ticket-result unpack.";
+    }
+    throw new Error(errorMessage);
   }
   const findings = stdout.split("\n").filter((line) => line.trim() !== "");
   if (findings.length > 0) {

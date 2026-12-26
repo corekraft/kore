@@ -102,7 +102,7 @@ private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large
     "docs/ of main is over a limit of 1200 files, 2 MiB in one file or 12 MiB in total. " +
     "A smaller ticket does not fix it. The owner of agent-runtime raises the limit or docs/ gets smaller."
 private const val WORK_RELAY_NEXT = "The relay to the agent sandbox failed, and the work may have started. " +
-    "Get the agent sandbox to read its state before you send the call again. " +
+    "Send the same call again: it reads the state of the work and starts no second work. " +
     "If it fails again, ask the owner of agent-runtime; the service log names the cause."
 
 private const val WORK_OWNER_NEXT = "No owner login is set, so the service refuses the ticket of a person. " +

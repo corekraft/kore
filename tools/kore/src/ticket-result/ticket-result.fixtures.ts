@@ -58,6 +58,9 @@ export class FakeGit implements Runner {
   readonly calls: string[][] = [];
   scan = "";
   scanFails = false;
+  scanFailsWithCode: string | undefined;
+  scanFailsWithName: string | undefined;
+  worktreeRemoveFails = false;
   status = "";
   commitError = "";
   committed = false;
@@ -70,25 +73,57 @@ export class FakeGit implements Runner {
   async run(command: string, args: readonly string[]): Promise<RunResult> {
     this.calls.push([command, ...args]);
     if (command === "trufflehog") {
-      if (this.scanFails) {
-        throw new Error("spawn trufflehog ENOENT");
-      }
-      return reply(this.scan);
+      return this.handleTruffleHog();
     }
+    return this.handleGit(args);
+  }
+
+  private handleTruffleHog(): RunResult {
+    if (this.scanFails || this.scanFailsWithCode || this.scanFailsWithName) {
+      const error = new Error("trufflehog error");
+      if (this.scanFailsWithCode) {
+        (error as { code?: string }).code = this.scanFailsWithCode;
+      } else if (this.scanFails) {
+        (error as { code?: string }).code = "ENOENT";
+      }
+      if (this.scanFailsWithName) {
+        error.name = this.scanFailsWithName;
+      }
+      throw error;
+    }
+    return reply(this.scan);
+  }
+
+  private async handleGit(args: readonly string[]): Promise<RunResult> {
     const [, , subcommand = "", ...rest] = args;
-    if (subcommand === "worktree" && rest[0] === "add") {
-      await this.checkout(String(rest[2]));
+    if (subcommand === "worktree") {
+      return this.handleWorktree(rest);
     }
     if (subcommand === "commit") {
-      if (this.commitError !== "") {
-        throw new Error(this.commitError);
-      }
-      this.committed = true;
+      return this.handleCommit();
     }
     if (subcommand === "rev-parse") {
       return reply(this.committed ? COMMIT : BASE);
     }
     return reply(subcommand === "status" ? this.status : "");
+  }
+
+  private async handleWorktree(rest: readonly string[]): Promise<RunResult> {
+    if (rest[0] === "add") {
+      await this.checkout(String(rest[2]));
+    }
+    if (rest[0] === "remove" && this.worktreeRemoveFails) {
+      throw new Error("failed to remove worktree");
+    }
+    return reply("");
+  }
+
+  private async handleCommit(): Promise<RunResult> {
+    if (this.commitError !== "") {
+      throw new Error(this.commitError);
+    }
+    this.committed = true;
+    return reply("");
   }
 
   private async checkout(directory: string): Promise<void> {

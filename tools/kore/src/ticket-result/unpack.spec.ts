@@ -1,4 +1,11 @@
-import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -117,5 +124,55 @@ test("refuses when the secret scan cannot run, says how to install it, and remov
   await expect(
     unpackFiles([{ path: "docs/x.md", text: "x" }], git),
   ).rejects.toThrow(/mise install/);
+  expect(git.calls.at(-1)).toEqual(worktreeRemove());
+});
+
+test("refuses when the target folder exists with entries, and adds no worktree", async () => {
+  const git = new FakeGit();
+  await mkdir(worktree, { recursive: true });
+  await writeFile(join(worktree, "existing.txt"), "content");
+  await expect(
+    unpackFiles([{ path: "docs/x.md", text: "x" }], git),
+  ).rejects.toThrow(/no secret scan can have read/);
+  expect(git.calls).toEqual([]);
+});
+
+test("adds a second run after a stopped run when the worktree cleanup failed and was removed", async () => {
+  const git = new FakeGit([{ path: "docs/base.md", text: "base\n" }]);
+  git.worktreeRemoveFails = true;
+  git.scan = '{"DetectorName":"AWS"}\n';
+
+  const files = [{ path: "docs/x.md", text: "x" }];
+  const error = await unpackFiles(files, git).then(
+    () => null,
+    (e) => e,
+  );
+  expect(error).toBeInstanceOf(Error);
+  expect(error.message).toContain("The worktree stays");
+  expect(error.message).toMatch(/git worktree remove --force/);
+
+  git.worktreeRemoveFails = false;
+  git.scan = "";
+  await rm(worktree, { recursive: true, force: true });
+
+  const second = await unpackFiles(files, git);
+  expect(second.files).toBe(1);
+});
+
+test("names the exit code when the secret scan fails with a code that is not ENOENT", async () => {
+  const git = new FakeGit();
+  git.scanFailsWithCode = "EACCES";
+  await expect(
+    unpackFiles([{ path: "docs/x.md", text: "x" }], git),
+  ).rejects.toThrow(/exit code EACCES/);
+  expect(git.calls.at(-1)).toEqual(worktreeRemove());
+});
+
+test("names the error name when the secret scan fails with no exit code", async () => {
+  const git = new FakeGit();
+  git.scanFailsWithName = "TimeoutError";
+  await expect(
+    unpackFiles([{ path: "docs/x.md", text: "x" }], git),
+  ).rejects.toThrow(/error TimeoutError/);
   expect(git.calls.at(-1)).toEqual(worktreeRemove());
 });

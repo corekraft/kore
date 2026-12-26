@@ -379,7 +379,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "502": {
-            "description": "WORK_SOURCE: the source of the ticket could not be read, and retry is true. WORK_RELAY: the relay to the agent sandbox failed, and the state of the work is read before a new call.",
+            "description": "WORK_SOURCE: the source of the ticket could not be read, and retry is true. WORK_RELAY: the relay to the agent sandbox failed, and it reads the state of the work and starts no second work.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "503": {
