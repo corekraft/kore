@@ -822,6 +822,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0356-prove-agent-runtime-operator-client-on-kore-local.md`](ideas/0356-prove-agent-runtime-operator-client-on-kore-local.md) — Local proof that the flag agent-runtime-operator-client gives the realm platform one confidential client with the client credentials grant for agent-runtime
 - [`docs/ideas/0357-release-gate-clearance-of-agent-runtime-owner-client-from-lo.md`](ideas/0357-release-gate-clearance-of-agent-runtime-owner-client-from-lo.md) — Release-gate clearance of agent-runtime-owner-client from local proof lets the flag turn on in kore-nonprod
 - [`docs/ideas/0358-release-gate-clearance-of-agent-runtime-operator-client-from.md`](ideas/0358-release-gate-clearance-of-agent-runtime-operator-client-from.md) — Release-gate clearance of agent-runtime-operator-client from local proof lets the flag turn on in kore-nonprod
+- [`docs/ideas/0359-run-the-sandbox-isolation-check-on-kore-nonprod-before-the-n.md`](ideas/0359-run-the-sandbox-isolation-check-on-kore-nonprod-before-the-n.md) — Run the sandbox isolation check on kore-nonprod before the next image publish
 
 ## Operations and Guides
 
