@@ -47,13 +47,13 @@ export function checkSecretsApiImageLock(lock: ImageLock): string[] {
 }
 
 const referenceEntry: ImageEntry = {
-  image: "registry.kore.local:30500/secrets-api",
+  image: "registry.example.test/secrets-api",
   digest: madeUpDigest,
   signer: "local-kore-key",
 };
 
 const otherEntry: ImageEntry = {
-  image: "registry.kore.local:30500/reference",
+  image: "registry.example.test/reference",
   digest: madeUpDigest,
   signer: "local-kore-key",
 };
