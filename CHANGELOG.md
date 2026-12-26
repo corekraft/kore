@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.87.0](https://github.com/corekraft/kore/compare/v0.86.0...v0.87.0) (2026-12-26)
+
+
+### Features
+
+* **agent-runtime:** a command opens the terminal of an agent sandbox that is marked for sign-in ([#8995](https://github.com/corekraft/kore/issues/8995)) ([f7b39f7](https://github.com/corekraft/kore/commit/f7b39f70374a9a8b773ae438dbd2e663208edb7e)), closes [#8564](https://github.com/corekraft/kore/issues/8564)
+* **agent-runtime:** kore-nonprod names the mirrored agent-runtime images, with the Substrate setup closed ([#9128](https://github.com/corekraft/kore/issues/9128)) ([7f4a3e3](https://github.com/corekraft/kore/commit/7f4a3e349c7f8f09f246b783142ead04bf3119ce)), closes [#8479](https://github.com/corekraft/kore/issues/8479) [#8567](https://github.com/corekraft/kore/issues/8567)
+* **agent-runtime:** kore-nonprod publishes the agent-runtime image ([#9271](https://github.com/corekraft/kore/issues/9271)) ([1e9d3d7](https://github.com/corekraft/kore/commit/1e9d3d7b999b7e0fa613ca8e1c0269b6072201a7)), closes [#8474](https://github.com/corekraft/kore/issues/8474)
+* **agent-runtime:** kore-nonprod sets the person client and caller keys, no GitHub range ([#9163](https://github.com/corekraft/kore/issues/9163)) ([27da170](https://github.com/corekraft/kore/commit/27da1709b0cd3d2b874205e8becc7735013d27fa)), closes [#8474](https://github.com/corekraft/kore/issues/8474)
+* **agent-runtime:** kore-nonprod stops publishing the agent-runtime image ([#9274](https://github.com/corekraft/kore/issues/9274)) ([8ee7861](https://github.com/corekraft/kore/commit/8ee7861b43def726fb55da67737dcb8bd275f11e)), closes [#8474](https://github.com/corekraft/kore/issues/8474)
+* **agent-runtime:** the image of an agent sandbox sets the managed settings of Claude Code to off ([#9161](https://github.com/corekraft/kore/issues/9161)) ([4f7efd2](https://github.com/corekraft/kore/commit/4f7efd2d61038ea135003b6fe5120ad3eabd7430)), closes [#8474](https://github.com/corekraft/kore/issues/8474)
+* **agent-runtime:** the service of kore-nonprod serves HTTPS while its flag is on ([#9162](https://github.com/corekraft/kore/issues/9162)) ([d9e8083](https://github.com/corekraft/kore/commit/d9e8083577cf14d90b526fd9d4ecfeaed99e693e)), closes [#8563](https://github.com/corekraft/kore/issues/8563)
+* **identity:** turn the kore-terminal client on in kore-nonprod ([#9210](https://github.com/corekraft/kore/issues/9210)) ([abf0ef6](https://github.com/corekraft/kore/commit/abf0ef618977a30ba3abea9cc0f33e965cba2a7f)), closes [#9170](https://github.com/corekraft/kore/issues/9170) [#9170](https://github.com/corekraft/kore/issues/9170)
+* **identity:** turn the operator client on in kore-nonprod ([#9211](https://github.com/corekraft/kore/issues/9211)) ([f336d1b](https://github.com/corekraft/kore/commit/f336d1b589a46d6b778d0ffc308a0a01f0d6eabe)), closes [#9170](https://github.com/corekraft/kore/issues/9170) [#9170](https://github.com/corekraft/kore/issues/9170)
+* **images:** the image scan core runs the scans and judges them under one budget ([#9225](https://github.com/corekraft/kore/issues/9225)) ([1d3f11f](https://github.com/corekraft/kore/commit/1d3f11f37c85d547ae1e0a8bf5559a8da9d6e697)), closes [#9048](https://github.com/corekraft/kore/issues/9048)
+* **judge:** refuse a nonprod app flag turn-on that the app does not declare or prod has on ([#8845](https://github.com/corekraft/kore/issues/8845)) ([e3a5591](https://github.com/corekraft/kore/commit/e3a5591d08a9dddabfffb18ed9c6244ccc91440c)), closes [#6005](https://github.com/corekraft/kore/issues/6005)
+* **lanes:** land batch 1, ten approved Lanes, harness and CI changes ([#9237](https://github.com/corekraft/kore/issues/9237)) ([9f3b13f](https://github.com/corekraft/kore/commit/9f3b13feedd729167f5086a7a446e2923ffff3f2)), closes [#7487](https://github.com/corekraft/kore/issues/7487) [#8388](https://github.com/corekraft/kore/issues/8388) [#8449](https://github.com/corekraft/kore/issues/8449) [#8549](https://github.com/corekraft/kore/issues/8549) [#8582](https://github.com/corekraft/kore/issues/8582) [#8727](https://github.com/corekraft/kore/issues/8727) [#8944](https://github.com/corekraft/kore/issues/8944) [#9092](https://github.com/corekraft/kore/issues/9092) [#9194](https://github.com/corekraft/kore/issues/9194)
+* **platform:** the flag file of an environment reaches the agent-runtime service ([#9227](https://github.com/corekraft/kore/issues/9227)) ([b546c32](https://github.com/corekraft/kore/commit/b546c329b88b04f0581c29716f4c04c911483d4c)), closes [#9226](https://github.com/corekraft/kore/issues/9226) [#8474](https://github.com/corekraft/kore/issues/8474)
+
+
+### Bug fixes
+
+* **agent-runtime:** limit the router's answer, and keep command output out of errors ([#9262](https://github.com/corekraft/kore/issues/9262)) ([cb44c8d](https://github.com/corekraft/kore/commit/cb44c8d99fd6a46932f165f564ac4f4e5117bdd4)), closes [#8434](https://github.com/corekraft/kore/issues/8434) [#8410](https://github.com/corekraft/kore/issues/8410) [#8434](https://github.com/corekraft/kore/issues/8434)
+* **agent-runtime:** platform up follows the API address for Agent Substrate and stops without it ([#9141](https://github.com/corekraft/kore/issues/9141)) ([2f96f40](https://github.com/corekraft/kore/commit/2f96f40453cf96cc9ef4d4369a41bb097725bf7c)), closes [#8567](https://github.com/corekraft/kore/issues/8567)
+* **images:** a recorded correction sets the safety pattern of one commit ([#9279](https://github.com/corekraft/kore/issues/9279)) ([94f8283](https://github.com/corekraft/kore/commit/94f8283ddb8769ee027a1c56ae20532fae62dd07))
+
+
+### Refactoring
+
+* **secrets:** the credential-provider stack spec reads its helpers from a support file ([#9201](https://github.com/corekraft/kore/issues/9201)) ([976b06a](https://github.com/corekraft/kore/commit/976b06af9437755c73259009aa0ec77564a461b1)), closes [#8388](https://github.com/corekraft/kore/issues/8388)
+
+
+### Documentation
+
+* a tool in this repository is written in TypeScript ([#9278](https://github.com/corekraft/kore/issues/9278)) ([275ee6e](https://github.com/corekraft/kore/commit/275ee6ea0023ec042a52947fb805eeb644809756))
+* **adr:** decide that every change keeps the platform and each app available ([#8862](https://github.com/corekraft/kore/issues/8862)) ([c2ce3bd](https://github.com/corekraft/kore/commit/c2ce3bd92fd2f679e5ab291905d690f292f674b9)), closes [#5684](https://github.com/corekraft/kore/issues/5684)
+* **agent-runtime:** record 0403 says the flag is on in kore-nonprod ([#9252](https://github.com/corekraft/kore/issues/9252)) ([6011662](https://github.com/corekraft/kore/commit/60116629b11137168aa5e2ba40f30229e6061051)), closes [#9170](https://github.com/corekraft/kore/issues/9170)
+* **agent-runtime:** record the stop of the two Substrate stores on kore-nonprod ([#9231](https://github.com/corekraft/kore/issues/9231)) ([4eb7b2e](https://github.com/corekraft/kore/commit/4eb7b2e9c4965bb5b3f0484c7a9acfaee1456cd2)), closes [#9122](https://github.com/corekraft/kore/issues/9122)
+* **app-release:** an app test agent runs the spec.md paths of each published app on kore-nonprod ([#8865](https://github.com/corekraft/kore/issues/8865)) ([92fce69](https://github.com/corekraft/kore/commit/92fce6981d8e3d63ebe084ff8601d1734dc7314e)), closes [#5494](https://github.com/corekraft/kore/issues/5494)
+* **host-node:** record that the Kata agent sandbox node role is removed ([#9071](https://github.com/corekraft/kore/issues/9071)) ([440626f](https://github.com/corekraft/kore/commit/440626fd424d6641dbbeeda6db885eb040692460)), closes [#8840](https://github.com/corekraft/kore/issues/8840) [#8840](https://github.com/corekraft/kore/issues/8840)
+* **identity:** record the nonprod caller client ideas and the ticket that turns them on ([#9176](https://github.com/corekraft/kore/issues/9176)) ([53ec6e8](https://github.com/corekraft/kore/commit/53ec6e8f8d0504b1c0931f2f2becc6764532bbdf)), closes [#9170](https://github.com/corekraft/kore/issues/9170)
+* **images:** the report stays private ([#9070](https://github.com/corekraft/kore/issues/9070)) ([dea0149](https://github.com/corekraft/kore/commit/dea01496f3621064c28b4cffe51dc9a9db49981d)), closes [#9048](https://github.com/corekraft/kore/issues/9048)
+* **infra:** a dry run of the VM list prints the wanted and present limits ([#9068](https://github.com/corekraft/kore/issues/9068)) ([b93e1b7](https://github.com/corekraft/kore/commit/b93e1b7bd178e70a1489afff6056fafca0c8bf7a)), closes [#8816](https://github.com/corekraft/kore/issues/8816)
+* **secrets:** record the one-time production database copy as an exception ([#8876](https://github.com/corekraft/kore/issues/8876)) ([7f02116](https://github.com/corekraft/kore/commit/7f0211607dc1c8390e70806712fd831d4758f451)), closes [#8824](https://github.com/corekraft/kore/issues/8824)
+
 ## [0.86.0](https://github.com/corekraft/kore/compare/v0.85.0...v0.86.0) (2026-12-25)
 
 
