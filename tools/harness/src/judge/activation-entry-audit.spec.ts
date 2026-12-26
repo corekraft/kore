@@ -12,11 +12,23 @@ import {
 
 const NO_ENTRY = { files: [file(VPS)], records: undefined };
 
+describe("activation check reports a production turn-on with no entry under the activation-entry item", () => {
+  it("accepts the flip and names the missing entry as an audit", async () => {
+    const result = await activationCheck(input(NO_ENTRY));
+    expect(result.refusals).toEqual([]);
+    expect(result.flips).toHaveLength(1);
+    expect(result.entryAudits).toEqual([
+      expect.stringContaining(`needs an entry in ${RECORDS}`),
+    ]);
+  });
+});
+
 describe("activation check keeps refusing a production turn-on whose entry names another proof", () => {
-  it("refuses the flip", async () => {
+  it("refuses the flip, with no entry audit", async () => {
     const result = await activationCheck(input({ records: entryPair("0999") }));
     expect(result.flips).toEqual([]);
     expect(result.refusals.join(" ")).toContain("names proof 0999");
+    expect(result.entryAudits).toBeUndefined();
   });
 });
 

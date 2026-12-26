@@ -20,12 +20,14 @@ describe("activationCheck passes or refuses a production turn-on by its entry an
     expect(result.flips).toHaveLength(1);
   });
 
-  it("accepts a production turn-on with no entry in the activations file", async () => {
+  it("reports a production turn-on with no entry in the activations file, and does not refuse it", async () => {
     const result = await activationCheck(
       input({ files: [file(VPS)], records: undefined }),
     );
     expect(result.refusals).toEqual([]);
-    expect(result.flips).toHaveLength(1);
+    expect(result.entryAudits?.join(" ")).toContain(
+      `needs an entry in ${RECORDS}`,
+    );
   });
 
   it("refuses a hand-written entry whose proof is not the confirmed outcome the check reads", async () => {
@@ -52,7 +54,7 @@ describe("activationCheck refuses a production activation with a second entry or
     );
   });
 
-  it("passes a nonproduction turn-on with no entry", async () => {
+  it("passes a nonproduction turn-on with no entry, as before", async () => {
     const result = await activationCheck(
       input({
         files: [file(NONPROD)],
@@ -67,7 +69,7 @@ describe("activationCheck refuses a production activation with a second entry or
     expect(result.flips).toHaveLength(1);
   });
 
-  it("refuses a turn-on in local", async () => {
+  it("refuses a turn-on in local, as before", async () => {
     const result = await activationCheck(
       input({
         files: [file("infra/environments/local/environment.yaml")],

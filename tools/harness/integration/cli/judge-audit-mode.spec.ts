@@ -35,7 +35,8 @@ const repositoryItems = () => {
       g.rule !== "judge-live-run" &&
       g.rule !== "judge-service-flag-key" &&
       g.rule !== "judge-upstream-gate" &&
-      g.rule !== "judge-proof-run",
+      g.rule !== "judge-proof-run" &&
+      g.rule !== "judge-activation-entry",
   );
 };
 
