@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { CommandError } from "../runtime/index.js";
 import type { Runner, RunResult } from "../runtime/index.js";
 
 export const BASE = "a".repeat(40);
@@ -79,16 +80,19 @@ export class FakeGit implements Runner {
   }
 
   private handleTruffleHog(): RunResult {
-    if (this.scanFails || this.scanFailsWithCode || this.scanFailsWithName) {
-      const error = new Error("trufflehog error");
-      if (this.scanFailsWithCode) {
-        (error as { code?: string }).code = this.scanFailsWithCode;
-      } else if (this.scanFails) {
-        (error as { code?: string }).code = "ENOENT";
-      }
-      if (this.scanFailsWithName) {
-        error.name = this.scanFailsWithName;
-      }
+    if (this.scanFails) {
+      throw Object.assign(new Error("spawn trufflehog ENOENT"), {
+        code: "ENOENT",
+      });
+    }
+    if (this.scanFailsWithCode) {
+      const code = parseInt(this.scanFailsWithCode, 10) || 1;
+      const result: RunResult = { stdout: "", stderr: "failed", code };
+      throw new CommandError("trufflehog", [], result);
+    }
+    if (this.scanFailsWithName) {
+      const error = new Error("scan failed");
+      error.name = this.scanFailsWithName;
       throw error;
     }
     return reply(this.scan);

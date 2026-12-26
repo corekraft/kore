@@ -1,6 +1,6 @@
-import { lstat, mkdir, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { ProcessRunner, type Runner } from "../runtime/index.js";
+import { CommandError, ProcessRunner, type Runner } from "../runtime/index.js";
 import { git } from "./git.js";
 import { readResult, type Item, type Written } from "./result-body.js";
 
@@ -16,9 +16,13 @@ async function checkDirectoryNotExists(directory: string): Promise<void> {
   try {
     const stat = await lstat(directory);
     if (stat.isDirectory()) {
-      throw new Error(
-        `The folder ${directory} exists and may hold secrets that no secret scan can have read. Run git worktree remove --force ${directory}, then rerun kore ticket-result unpack.`,
-      );
+      const entries = await readdir(directory);
+      if (entries.length > 0) {
+        throw new Error(
+          `The folder ${directory} is not empty, so nothing was unpacked. Give a new folder. If ${directory} is left from a stopped unpack, look into it, then remove it with git worktree remove --force ${directory}.`,
+        );
+      }
+      return;
     }
   } catch (error) {
     const code = (error as { code?: string }).code;
@@ -140,16 +144,14 @@ async function scanWritten(
     ]));
   } catch (error) {
     let errorMessage = "";
-    const typedError = error as { code?: string; name?: string };
-    if (error instanceof Error && "code" in typedError) {
-      if (typedError.code === "ENOENT") {
-        errorMessage =
-          "The secret scan did not run, so the result was not unpacked. Run mise install to get the pinned trufflehog, then rerun kore ticket-result unpack.";
-      } else {
-        errorMessage = `The secret scan did not run with exit code ${typedError.code}, so the result was not unpacked. Rerun kore ticket-result unpack.`;
-      }
-    } else if (error instanceof Error && typedError.name) {
-      errorMessage = `The secret scan did not run with error ${typedError.name}, so the result was not unpacked. Rerun kore ticket-result unpack.`;
+    const code = (error as { code?: string }).code;
+    if (code === "ENOENT") {
+      errorMessage =
+        "The secret scan did not run, so the result was not unpacked. Run mise install to get the pinned trufflehog, then rerun kore ticket-result unpack.";
+    } else if (error instanceof CommandError) {
+      errorMessage = `The secret scan did not run with exit code ${error.result.code}, so the result was not unpacked. Rerun kore ticket-result unpack.`;
+    } else if (error instanceof Error) {
+      errorMessage = `The secret scan did not run with error ${error.name}, so the result was not unpacked. Rerun kore ticket-result unpack.`;
     } else {
       errorMessage =
         "The secret scan did not run, so the result was not unpacked. Rerun kore ticket-result unpack.";

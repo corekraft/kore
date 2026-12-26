@@ -133,8 +133,20 @@ test("refuses when the target folder exists with entries, and adds no worktree",
   await writeFile(join(worktree, "existing.txt"), "content");
   await expect(
     unpackFiles([{ path: "docs/x.md", text: "x" }], git),
-  ).rejects.toThrow(/no secret scan can have read/);
+  ).rejects.toThrow(
+    new RegExp(
+      `The folder ${worktree.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} is not empty, so nothing was unpacked\\. Give a new folder\\. If ${worktree.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} is left from a stopped unpack, look into it, then remove it with git worktree remove --force ${worktree.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.`,
+    ),
+  );
   expect(git.calls).toEqual([]);
+});
+
+test("continues when the target folder exists but is empty", async () => {
+  const git = new FakeGit([{ path: "docs/base.md", text: "base\n" }]);
+  await mkdir(worktree, { recursive: true });
+  const result = await unpackFiles([{ path: "docs/x.md", text: "x" }], git);
+  expect(result.files).toBe(1);
+  expect(await readFile(join(worktree, "docs/x.md"), "utf8")).toBe("x");
 });
 
 test("adds a second run after a stopped run when the worktree cleanup failed and was removed", async () => {
@@ -161,10 +173,10 @@ test("adds a second run after a stopped run when the worktree cleanup failed and
 
 test("names the exit code when the secret scan fails with a code that is not ENOENT", async () => {
   const git = new FakeGit();
-  git.scanFailsWithCode = "EACCES";
+  git.scanFailsWithCode = "13";
   await expect(
     unpackFiles([{ path: "docs/x.md", text: "x" }], git),
-  ).rejects.toThrow(/exit code EACCES/);
+  ).rejects.toThrow(/exit code 13/);
   expect(git.calls.at(-1)).toEqual(worktreeRemove());
 });
 
