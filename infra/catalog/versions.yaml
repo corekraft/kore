@@ -52,7 +52,7 @@
       "agentgateway": "v1.7.0",
       "metrics-server": "3.14.0",
       "argocd": "10.18.0",
-      "keycloak-operator": "26.8.2",
+      "keycloak-operator": "26.8.4",
       "provider-keycloak": "v3.2.3",
       "backstage": "1.55.2",
       "oauth2-proxy": "v7.15.6",

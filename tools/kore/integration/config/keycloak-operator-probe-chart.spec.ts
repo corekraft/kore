@@ -15,9 +15,9 @@ async function render(...extra: string[]): Promise<string> {
     "keycloak-operator",
     join(root, "infra/charts/keycloak-operator"),
     "--set",
-    `operator.image=quay.io/keycloak/keycloak-operator:26.8.2@${digest}`,
+    `operator.image=quay.io/keycloak/keycloak-operator:26.8.4@${digest}`,
     "--set",
-    `keycloak.image=quay.io/keycloak/keycloak:26.8.2@${digest}`,
+    `keycloak.image=quay.io/keycloak/keycloak:26.8.4@${digest}`,
     ...extra,
   ]);
   return stdout;
