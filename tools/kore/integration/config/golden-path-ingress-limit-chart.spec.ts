@@ -1,97 +1,23 @@
-import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { parse } from "yaml";
 import { expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import {
+  databaseOperator,
+  externalGateway,
+  flagOn,
+  internalGateway,
+  listenerSets,
+  meshProbe,
+  probeAddress,
+  renderArgs,
+  sharedExternalParent,
+  sharedGateway,
+  workload,
+} from "./golden-path-ingress-limit-support.js";
 
-const run = promisify(execFile);
-const frontendImage = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
-const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
-const sharedGatewayRefusal =
-  "ingress.sharedGateway is required while golden-path-ingress-limit is on and service-listener-sets is off: set its name and namespace to the shared platform Gateway, or turn golden-path-ingress-limit off; kore passes it while platform-shared-gateway is on";
-const internalGatewayRefusal =
-  "ingress.internalGateway is required while service-listener-sets is on: set its name and namespace to the internal platform Gateway";
-const databaseOperatorNamespaceRefusal =
-  "ingress.databaseOperator.namespace is required while golden-path-ingress-limit is on: set it to the namespace of the database operator, or turn golden-path-ingress-limit off; kore passes it while golden-path-ingress-limit is on";
-const databasePodLabelRefusal =
-  "ingress.databaseOperator.podLabel is required while golden-path-ingress-limit is on: set it to the label that names the cluster of each database pod, or turn golden-path-ingress-limit off; kore passes it while golden-path-ingress-limit is on";
-const probeAddress = "169.254.7.127/32";
 const gatewayNameLabel = "gateway.networking.k8s.io/gateway-name";
-
-async function renderArgs(...set: string[]): Promise<string> {
-  const root = await findRoot();
-  const { stdout } = await run("helm", [
-    "template",
-    "golden-path-workload",
-    join(root, "infra/charts/golden-path-workload"),
-    ...set,
-  ]);
-  return stdout;
-}
-
-const workload = [
-  "--set",
-  "service=auth",
-  "--set",
-  `frontend.image=${frontendImage}`,
-  "--set",
-  `bff.image=${bff}`,
-  "--set",
-  "ingress.host=auth.acme.kore.internal",
-  "--set",
-  "ingress.gatewayClassName=agentgateway",
-  "--set",
-  "ingress.issuer=kore-local-ca",
-];
-const sharedGateway = [
-  "--set",
-  "ingress.sharedGateway.name=kore-gateway",
-  "--set",
-  "ingress.sharedGateway.namespace=kore-system",
-  "--set",
-  "ingress.sharedGateway.domain=acme.kore.internal",
-];
-const sharedExternalParent = [
-  "--set",
-  "ingress.sharedGateway.externalParent.name=kore-gateway-external",
-  "--set",
-  "ingress.sharedGateway.externalParent.namespace=kore-system",
-];
-const internalGateway = [
-  "--set",
-  "ingress.internalGateway.name=kore-gateway",
-  "--set",
-  "ingress.internalGateway.namespace=kore-system",
-];
-const externalGateway = [
-  "--set",
-  "ingress.externalGateway.name=kore-gateway-external",
-  "--set",
-  "ingress.externalGateway.namespace=kore-system",
-];
-const listenerSets = [
-  "--set",
-  "features.service-listener-sets=true",
-  "--set-json",
-  'ingress.names={"internal":"auth.acme.kore.internal","public":[]}',
-  "--set",
-  "ingress.internalListenerSet.namespace=default",
-];
-const databaseOperator = (namespace: string, podLabel: string) => [
-  "--set",
-  `ingress.databaseOperator.namespace=${namespace}`,
-  "--set",
-  `ingress.databaseOperator.podLabel=${podLabel}`,
-];
-const meshProbe = (cidr: string) => ["--set", `ingress.meshProbeCIDR=${cidr}`];
-const flagOn = [
-  "--set",
-  "features.golden-path-ingress-limit=true",
-  ...databaseOperator("cnpg-system", "cnpg.io/cluster"),
-  ...meshProbe(probeAddress),
-];
 const flagOff = ["--set", "features.golden-path-ingress-limit=false"];
 
 const documents = (rendered: string): string[] =>
@@ -380,59 +306,6 @@ test("no NetworkPolicy that selects a frontend or BFF pod admits the kore-backup
     .filter((rule) => admitsNamespace(rule, "kore-backup"))
     .map((rule) => rule.metadata.name);
   expect(offending).toEqual([]);
-});
-
-test("with golden-path-ingress-limit on and service-listener-sets off, the render is refused when no shared gateway is set, naming the value to set", async () => {
-  await expect(renderArgs(...workload, ...flagOn)).rejects.toMatchObject({
-    stderr: expect.stringContaining(sharedGatewayRefusal),
-  });
-});
-
-test("with golden-path-ingress-limit on and service-listener-sets on, the render is refused when no internal gateway is set, naming the value to set", async () => {
-  await expect(
-    renderArgs(...workload, ...listenerSets, ...flagOn),
-  ).rejects.toMatchObject({
-    stderr: expect.stringContaining(internalGatewayRefusal),
-  });
-});
-
-test("with golden-path-ingress-limit on and no database operator values, the render is refused, naming the namespace value to set", async () => {
-  await expect(
-    renderArgs(
-      ...workload,
-      ...sharedGateway,
-      "--set",
-      "features.golden-path-ingress-limit=true",
-    ),
-  ).rejects.toMatchObject({
-    stderr: expect.stringContaining(databaseOperatorNamespaceRefusal),
-  });
-});
-
-test("with golden-path-ingress-limit on and an empty database operator namespace, the render is refused, naming the namespace value to set", async () => {
-  await expect(
-    renderArgs(
-      ...workload,
-      ...sharedGateway,
-      ...flagOn,
-      ...databaseOperator("", "cnpg.io/cluster"),
-    ),
-  ).rejects.toMatchObject({
-    stderr: expect.stringContaining(databaseOperatorNamespaceRefusal),
-  });
-});
-
-test("with golden-path-ingress-limit on and an empty database pod label, the render is refused, naming the pod label value to set", async () => {
-  await expect(
-    renderArgs(
-      ...workload,
-      ...sharedGateway,
-      ...flagOn,
-      ...databaseOperator("cnpg-system", ""),
-    ),
-  ).rejects.toMatchObject({
-    stderr: expect.stringContaining(databasePodLabelRefusal),
-  });
 });
 
 test("with golden-path-ingress-limit off the render is identical to one with the flag unset, and renders no NetworkPolicy", async () => {
