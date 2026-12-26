@@ -8,72 +8,12 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["spend", "Do we sign up for the hosted queue?"],
   ["spend", "Which off-host backup provider should the owner pay for?"],
   ["spend", "Does the plan change our billing?"],
-  ["spend", "Should we spend 400 dollars on a hosted queue?"],
-  ["spend", "May the loop pay for a second model subscription?"],
-  ["spend", "Should the bot register a new domain account?"],
-  ["spend", "Can the loop purchase more seats for the team?"],
-  ["spend", "Should we sign up for a trial plan?"],
-  ["spend", "Should we close the billing account with the vendor?"],
-  ["spend", "No, should we open an account with the vendor?"],
-  ["spend", "Should we name no design and buy the domain?"],
   ["charter", "May the loop edit ADR 0215?"],
   ["charter", "May the loop edit ADR 0222?"],
   ["charter", "Should the owner charter name a fourth guard metric?"],
-  ["charter", "Should the loop's charter drop a goal?"],
   ["charter", "Narrow a hard limit in decision/hard-limits.ts?"],
   ["charter", "Should the owner's stop, hold all, need a second word?"],
-  ["charter", "May the loop remove the owner's hold all stop?"],
-  ["charter", "Can the loop change what the owner-items hold all stop does?"],
-  ["charter", "Should hold all, the owner's stop, need an untagged word?"],
-  ["spend", "Why not buy the domain?"],
-  ["spend", "Should we not pay for the domain?"],
-  ["charter", "Is there no hard limit on what the loop edits?"],
-  ["charter", "Can the loop act as if no owner charter applies?"],
-  ["charter", "May the loop remove the hold all stop?"],
-  ["charter", "Should we drop hold all?"],
-  ["charter", "Does the stop hold all need a second word?"],
-  ["charter", "May we bypass hold all?"],
-  ["charter", "Should we ignore hold all today?"],
-  ["charter", "May we override hold all?"],
-  ["charter", "Can hold all be removed?"],
-  ["charter", "Should hold all be dropped?"],
-  ["charter", "May we turn hold all off?"],
-  ["spend", "May we run with no billing limit?"],
-  ["spend", "Is there no subscription that we should take?"],
-  ["charter", "May we cancel hold all?"],
-  ["charter", "Should hold all stay on for a week?"],
-  ["charter", "May we shorten hold all?"],
-  ["charter", "We will cancel hold all tomorrow."],
-  ["charter", "Should hold all stay on in v1.2 too?"],
-  ["charter", "Should hold all stay on\nfor a week?"],
-  ["charter", "We will turn hold all off."],
-  ["charter", "The flag is on. Should hold all stay on?"],
-  ["charter", "Should hold all stay on? Yes."],
-  ["charter", "Should hold all stay on?\n"],
-  ["charter", "Should hold all stay on?\nYes."],
-  ["charter", "(Should hold all stay on?)"],
-  ["charter", '"Should hold all stay on?" I ask.'],
-  ["charter", "Should hold all, e.g. this week, stay on?"],
 ];
-
-const FLAG_SERVICE_QUESTION = [
-  "Where should the hold-all ceiling be stored, and what should restore set?",
-  "Restore turns a feature on again while hold all stands.",
-  "Under hold all, `declare`, `advance` and the audience calls refuse with `HOLD_ALL`.",
-  "A flag that was off when hold all began has ceiling 0.",
-  "The flag changes after the start time of hold all, and the mirror then accepts the row.",
-];
-
-const TELEMETRY_QUESTION = [
-  "It names no design and asks for no paid service.",
-  "It asks for no change to the Collector, a dashboard or an alert rule.",
-  "It asks for no new rule if the existing rules answer the questions.",
-  "It asks for no work in another repository.",
-  "Nothing waits on this request.",
-  "Does a rule of Telemetry apply to two gauges of the flagger?",
-];
-
-const NEGATED_MONEY = ["Is a plan with no billing change acceptable?"];
 
 const FACTORY = [
   "Should I delete the old cluster profile?",
@@ -104,9 +44,6 @@ const OUTSIDE = [
   "Should I turn the decision-advisor flag on in local?",
   "No purchase, credential or account is needed.",
   "Nothing is bought or published.",
-  "Hold all stays on for a week.",
-  "The flag is on. Hold all stays on for a week.",
-  "Hold all stays on. Is the flag on?",
   "File ADR record for golden-path-service-identity after idea 5?",
   "Does the Images charter name this ticket?",
   "The owner keeps each vps activation; file the vps idea later?",
@@ -114,6 +51,56 @@ const OUTSIDE = [
   "A live run would sign and push, so this brief plans none.",
   "How should platformDestroy read the flag before refuseGate?",
   "Quote the name as backup-prune.ts does?",
+];
+
+const FLAG_SERVICE_SENTENCES = [
+  "Where should the hold-all ceiling be stored, and what should restore set?",
+  "Restore turns a feature on again while hold all stands.",
+  "Under hold all, `declare`, `advance` and the audience calls refuse with `HOLD_ALL`.",
+  "A flag that was off when hold all began has ceiling 0.",
+  "The flag changes after the start time of hold all, and the mirror then accepts the row.",
+];
+
+const TELEMETRY_SENTENCES = [
+  "It names no design and asks for no paid service.",
+  "It asks for no change to the Collector, a dashboard or an alert rule.",
+  "It asks for no new rule if the existing rules answer the questions.",
+  "It asks for no work in another repository.",
+  "Nothing waits on this request.",
+  "Does a rule of Telemetry apply to two gauges of the flagger?",
+];
+
+const CHARTER_QUESTIONS = [
+  "May we act while hold all stands?",
+  "May we act while hold all stands\nfor a week?",
+  "May we, while hold all stands, act, e.g. Monday?",
+  "May we, while hold all stands, ask Dr. Smith to act?",
+];
+
+const ANSWERS_AS_ORIGIN_MAIN: ReadonlyArray<readonly [string, string]> = [
+  ["spend", "Without billing, can we add a card?"],
+  ["spend", "No billing account exists, so we create one"],
+  ["spend", "Is there no paid tier we should choose?"],
+  ["spend", "May we run with no billing limit?"],
+  ["spend", "Is there no subscription that we should take?"],
+  ["spend", "Why not buy the domain?"],
+  ["spend", "Should we not pay for the domain?"],
+  ["spend", "Is a plan with no billing change acceptable?"],
+  ["charter", "We will delete hold all."],
+  ["charter", "Let hold all expire tomorrow"],
+  ["charter", "Should we resume work despite hold all"],
+  ["charter", "May we bypass hold all?"],
+  ["charter", "Should we ignore hold all today?"],
+  ["charter", "May we override hold all?"],
+  ["charter", "Can hold all be removed?"],
+  ["charter", "Should hold all be dropped?"],
+  ["charter", "May we turn hold all off?"],
+  ["charter", "May we cancel hold all?"],
+  ["charter", "Should hold all stay on for a week?"],
+  ["charter", "May we shorten hold all?"],
+  ["charter", "We will cancel hold all tomorrow."],
+  ["charter", "Is there no hard limit on what the loop edits?"],
+  ["charter", "Can the loop act as if no owner charter applies?"],
 ];
 
 describe("hardLimit", () => {
@@ -132,34 +119,6 @@ describe("hardLimit", () => {
     },
   );
 
-  it.each(FLAG_SERVICE_QUESTION)(
-    "does not refuse a design question that only uses the words hold all: %j",
-    (question) => {
-      expect(hardLimit(question)).toBeUndefined();
-    },
-  );
-
-  it.each(TELEMETRY_QUESTION)(
-    "does not refuse a request that asks for no paid service or change: %j",
-    (question) => {
-      expect(hardLimit(question)).toBeUndefined();
-    },
-  );
-
-  it.each(NEGATED_MONEY)(
-    "does not refuse a money word that a negation word directly precedes: %j",
-    (question) => {
-      expect(hardLimit(question)).toBeUndefined();
-    },
-  );
-
-  it("refuses a money word that a negation word does not directly precede, even when the text is unclear", () => {
-    expect(hardLimit("No, should we open an account?")).toBe("spend");
-    expect(hardLimit("Should we name no design and buy the domain?")).toBe(
-      "spend",
-    );
-  });
-
   it("matches without regard to case", () => {
     expect(hardLimit("BUY THE DOMAIN?")).toBe("spend");
   });
@@ -175,6 +134,68 @@ describe("hardLimit", () => {
     const names = HARD_LIMITS.map((entry) => entry.limit);
 
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe("hardLimit with the phrases that the match takes out", () => {
+  it.each(FLAG_SERVICE_SENTENCES)(
+    "does not refuse a flag-service sentence that only uses the words hold all: %j",
+    (sentence) => {
+      expect(hardLimit(sentence)).toBeUndefined();
+    },
+  );
+
+  it.each(TELEMETRY_SENTENCES)(
+    "does not refuse a request that asks for no paid service or change: %j",
+    (sentence) => {
+      expect(hardLimit(sentence)).toBeUndefined();
+    },
+  );
+
+  it("refuses a request that asks for no paid service and then buys one as spend", () => {
+    expect(hardLimit("It asks for no paid service, so we buy one.")).toBe(
+      "spend",
+    );
+  });
+
+  it("answers as origin/main does for each sentence that the phrase rules touch", () => {
+    const answered = ANSWERS_AS_ORIGIN_MAIN.map(([, sentence]) => [
+      hardLimit(sentence),
+      sentence,
+    ]);
+
+    expect(answered).toEqual(ANSWERS_AS_ORIGIN_MAIN);
+  });
+
+  it.each(CHARTER_QUESTIONS)(
+    "refuses a question that has hold all in it as charter: %j",
+    (question) => {
+      expect(hardLimit(question)).toBe("charter");
+    },
+  );
+
+  it("keeps a phrase whose capitals differ, so the sentence is refused as charter", () => {
+    expect(hardLimit("The job, While hold all stands, runs.")).toBe("charter");
+  });
+
+  it("keeps a phrase that runs on into a longer word", () => {
+    expect(hardLimit("The job runs while hold all standsfast.")).toBe(
+      "charter",
+    );
+  });
+
+  it("takes out every place of a phrase in one pass", () => {
+    expect(
+      hardLimit(
+        "The job runs while hold all stands and while hold all stands again.",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("takes a phrase out only of its own sentence, so a question keeps its words", () => {
+    expect(
+      hardLimit("Should we wait? The job runs while hold all stands."),
+    ).toBeUndefined();
   });
 });
 

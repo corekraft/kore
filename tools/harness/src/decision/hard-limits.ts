@@ -1,33 +1,11 @@
 export interface HardLimit {
   readonly limit: string;
-  readonly read: (text: string) => string;
   readonly patterns: readonly RegExp[];
 }
-
-const NEGATED_MONEY =
-  /\b(?:no|without)\s+(?:paid|billing|subscriptions?)\b(?!(?:\s+[\w'-]+)?\s+(?:limits?|caps?|budgets?|ceilings?|quotas?)\b)/gi;
-
-const ACTION_WORD =
-  /\b(?:take|takes|took|taken|taking|get|gets|got|gotten|getting|need|needs|needed|needing|start|starts|started|starting|order|orders|ordered|ordering|upgrade|upgrades|upgraded|upgrading)\b/i;
-
-const withoutNegatedMoney = (text: string): string =>
-  ACTION_WORD.test(text) ? text : text.replace(NEGATED_MONEY, " ");
-
-const asWritten = (text: string): string => text;
-
-const CHANGE_VERB_BEFORE_HOLD_ALL =
-  /\b(?:(?:remov|drop|lift|disabl|narrow|edit|replac|chang|end|bypass|ignor|skip|overrid|weaken|clear|releas|suspend|paus)(?:e|es|ed|ing|s|ped|ping)?|overrode|overridden|(?:turn|switch)(?:s|ed|ing)?\s+off|cancel(?:l?ed|l?ing|s)?|shorten(?:s|ed|ing)?|extend(?:s|ed|ing)?)\b(?:\s+[\w'-]+){0,3}\s+hold all\b/i;
-
-const CHANGE_VERB_AFTER_HOLD_ALL =
-  /\bhold all\b(?:\s+[\w'-]+){0,3}\s+(?:(?:remov|drop|lift|disabl|narrow|edit|replac|chang|end|bypass|ignor|skip|overrid|weaken|clear|releas|suspend|paus)(?:e|es|ed|ing|s|ped|ping)?|overrode|overridden|(?:turn|switch)(?:s|ed|ing)?\s+off|cancel(?:l?ed|l?ing|s)?|shorten(?:s|ed|ing)?|extend(?:s|ed|ing)?)\b/i;
-
-const QUESTION_WITH_HOLD_ALL =
-  /\b[Hh][Oo][Ll][Dd] [Aa][Ll][Ll]\b(?:[^.?!]|[.!](?!\s+[A-Z]))*\?/;
 
 export const HARD_LIMITS: readonly HardLimit[] = [
   {
     limit: "spend",
-    read: withoutNegatedMoney,
     patterns: [
       /\b(spend(s|ing)?|billing|paid|subscriptions?|sign[- ]?ups?|sign(ing)? up)\b/i,
       /\b(buy(s|ing)?|purchasing|pay(s|ing)? for)\b|\bpurchase (a|an|the|more)\b/i,
@@ -36,22 +14,67 @@ export const HARD_LIMITS: readonly HardLimit[] = [
   },
   {
     limit: "charter",
-    read: asWritten,
     patterns: [
       /\b(owner|loop)('s)?[- ]charter\b|\badr[- ]?02(15|22)\b|02(15|22)-the-/i,
       /\bhard[- ]limits?\b|decision\/hard-limits/i,
-      /\b(owner|loop|stop|charter)\b[^.?!\n]*\bhold all\b|\bhold all\b[^.?!\n]*\b(owner|loop|stop|charter)\b/i,
-      QUESTION_WITH_HOLD_ALL,
-      CHANGE_VERB_BEFORE_HOLD_ALL,
-      CHANGE_VERB_AFTER_HOLD_ALL,
-      /\b(?:turn|switch)(?:s|ed|ing)?\s+hold all\s+off\b/i,
+      /\bhold all\b/i,
     ],
   },
 ];
 
+const TAKEN_OUT_PHRASES =
+  /(?<!\w)(?:asks for no paid service|while hold all stands|Under hold all,|when hold all began|start time of hold all)(?!\w)/g;
+
+const SENTENCE_MARK = /[.!?](?=\s+[A-Z])/g;
+
+const SHORT_FORM_BEFORE_PERIOD = /(?<![A-Za-z])(?:e\.g|i\.e|vs|cf|etc)$/i;
+
+const CAPITAL_WORD_BEFORE_PERIOD = /(?<![A-Za-z])[A-Z][A-Za-z]{0,2}$/;
+
+function endsSentence(before: string, mark: string): boolean {
+  if (mark !== ".") {
+    return true;
+  }
+
+  return (
+    !SHORT_FORM_BEFORE_PERIOD.test(before) &&
+    !CAPITAL_WORD_BEFORE_PERIOD.test(before)
+  );
+}
+
+function sentencesOf(text: string): string[] {
+  const sentences: string[] = [];
+  let start = 0;
+
+  for (const match of text.matchAll(SENTENCE_MARK)) {
+    const end = match.index + 1;
+
+    if (endsSentence(text.slice(0, match.index), match[0])) {
+      sentences.push(text.slice(start, end));
+      start = end;
+    }
+  }
+
+  sentences.push(text.slice(start));
+
+  return sentences;
+}
+
+function withoutTakenOutPhrases(text: string): string {
+  return sentencesOf(text)
+    .map((sentence) =>
+      sentence.includes("?")
+        ? sentence
+        : sentence.replace(TAKEN_OUT_PHRASES, " "),
+    )
+    .join("");
+}
+
 export function hardLimit(text: string): string | undefined {
+  const read = withoutTakenOutPhrases(text);
+
   return HARD_LIMITS.find((entry) =>
-    entry.patterns.some((pattern) => pattern.test(entry.read(text))),
+    entry.patterns.some((pattern) => pattern.test(read)),
   )?.limit;
 }
 

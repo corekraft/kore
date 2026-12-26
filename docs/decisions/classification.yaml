@@ -1567,4 +1567,9 @@
       "home": "agent-runtime",
       "why": "Sets a time-limited exception to It just works for the two one-replica stores of Agent Substrate on kore-nonprod.",
     },
+  "0419":
+    {
+      "home": "factory",
+      "why": "The delivery loop's charter match takes five named phrases out of a sentence that is not a question, a narrowing of the owner charter that only the owner may change.",
+    },
 }
