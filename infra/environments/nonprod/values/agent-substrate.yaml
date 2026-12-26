@@ -1,2 +1,12 @@
-caller:
-  namespace: agent-runtime--nonprod
+{
+  "caller": { "namespace": "agent-runtime--nonprod" },
+  "setup": {
+    "mirror": "ghcr.io/corekraft/kore/mirror/agent-runtime-service",
+    "image": "ghcr.io/corekraft/kore/mirror/agent-runtime-service@sha256:c75bf0a10c6323cdad64bb69d8aeb4d6bff0e38dfbf92a7e10400adc1ef37db3"
+  },
+  "sandbox": {
+    "mirror": "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox",
+    "image": "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox@sha256:15e77756a14466f0469356fd7e41ce44b6cad3dbba27ce8d80ee6d03713220cd"
+  },
+  "store": { "substrateWrites": false }
+}

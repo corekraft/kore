@@ -8,14 +8,14 @@ export const openbaoAuditFile = "/openbao/audit/audit.log";
 
 export const suborgAuthRole = "kore-suborgs";
 
-export const readerServiceAccount = "suborg-reader";
+export const readerServiceAccount = "kore-secret-reader";
 
-export const kvMount = "secret";
+export const kvMount = "kore-suborgs";
 
 export const proofSuborgs = ["proof-one", "proof-two"] as const;
 export const newSuborg = "proof-three";
 
-export const suborgNamespace = (name: string): string => `kore-suborg-${name}`;
+export const suborgNamespace = (name: string): string => name;
 
 export const suborgStore = (name: string): string => `suborg-${name}`;
 
@@ -257,7 +257,7 @@ function openbaoGaps(
   }
   if (!facts.kvMountFound) {
     gaps.push(
-      `the ${kvMount}/ KV mount is missing from OpenBao: self-initialization enables only the audit device, and the pinned OpenTofu vault config owns the mount (ADR 0207), so its config lands with #1595`,
+      `the ${kvMount}/ KV mount is missing from OpenBao: self-initialization enables only the audit device, and the pinned OpenTofu vault config owns the mount (the decision Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it, at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/decisions/0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md), so its config lands with the ticket Switch platform-secrets to OpenBao on vps through a provider value behind a dark flag (https://github.com/corekraft/kore/issues/1595)`,
     );
   }
   return gaps;

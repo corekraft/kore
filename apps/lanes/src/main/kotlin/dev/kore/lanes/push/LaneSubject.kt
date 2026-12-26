@@ -7,22 +7,70 @@ data class LaneSubject(
     val observedAt: String,
     val stations: LaneStations,
     val requests: List<LaneRequest>,
+    val fieldsReadAt: String? = null,
+    val currentWork: LaneList<LaneItem>? = null,
+    val blockers: LaneList<LaneBlocker>? = null,
+    val asks: LaneList<LaneItem>? = null,
+    val pullRequests: LaneList<LaneItem>? = null,
 ) {
-    fun toJson(): String =
-        MAPPER.writeValueAsString(
-            linkedMapOf(
+    fun toJson(): String {
+        val body =
+            linkedMapOf<String, Any?>(
                 "schemaVersion" to 1,
                 "kind" to "lane",
                 "product" to product,
                 "observedAt" to observedAt,
                 "stations" to stations.toMap(),
                 "requests" to requests.map { it.toMap() },
-            ),
-        )
+            )
+        fieldsReadAt?.let { body["fieldsReadAt"] = it }
+        currentWork?.let { body["currentWork"] = it.toMap(LaneItem::toMap) }
+        blockers?.let { body["blockers"] = it.toMap(LaneBlocker::toMap) }
+        asks?.let { body["asks"] = it.toMap(LaneItem::toMap) }
+        pullRequests?.let { body["pullRequests"] = it.toMap(LaneItem::toMap) }
+        return MAPPER.writeValueAsString(body)
+    }
 
     private companion object {
         val MAPPER: JsonMapper = JsonMapper.builder().build()
     }
+}
+
+data class LaneList<T>(
+    val total: Int,
+    val items: List<T>,
+) {
+    fun toMap(itemMap: (T) -> Map<String, Any?>): Map<String, Any?> =
+        linkedMapOf(
+            "total" to total,
+            "items" to items.map(itemMap),
+        )
+}
+
+data class LaneItem(
+    val title: String,
+    val link: String,
+) {
+    fun toMap(): Map<String, Any?> =
+        linkedMapOf(
+            "title" to title,
+            "link" to link,
+        )
+}
+
+data class LaneBlocker(
+    val title: String,
+    val link: String,
+    val blockerLink: String,
+    val blockerProduct: String,
+) {
+    fun toMap(): Map<String, Any?> =
+        linkedMapOf(
+            "title" to title,
+            "link" to link,
+            "blockerLink" to blockerLink,
+            "blockerProduct" to blockerProduct,
+        )
 }
 
 data class LaneStations(
