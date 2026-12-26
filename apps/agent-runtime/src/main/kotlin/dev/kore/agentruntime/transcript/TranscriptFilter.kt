@@ -17,20 +17,20 @@ object TranscriptFilter {
         """(-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\z))""",
         """(AGE-SECRET-KEY-1[A-Z0-9]{20,})""",
         """(?i)(?:set-)?cookie:[ \t]*([^\r\n]+)""",
-        """://[^/\s:@]{0,64}:([^/\s@]+)@""",
+        """://[^/\s:@]*+:([^/\s@]+)@""",
     ).map { Regex(it) }
 
     private val doubleQuotedOpener =
-        Regex("""(?i)$SECRET_WORD\w*\\?[\x22\x27]?(?:\s{0,8}[:=]\s{0,8}|\s+)(\\?)\x22""")
+        Regex("""(?i)$SECRET_WORD\w*\\?[\x22\x27]?(?:\s*+[:=]\s*+|\s+)(\\?)\x22""")
 
     private val singleQuotedOpener =
-        Regex("""(?i)$SECRET_WORD\w*\\?[\x22\x27]?(?:\s{0,8}[:=]\s{0,8}|\s+)(\\?)\x27""")
+        Regex("""(?i)$SECRET_WORD\w*\\?[\x22\x27]?(?:\s*+[:=]\s*+|\s+)(\\?)\x27""")
 
     private val apostropheForms: List<String> = listOf("''", "'\\''")
 
     private val afterQuoted: List<Regex> = listOf(
-        """(?i)$SECRET_WORD\w*\\?[\x22\x27]?\s{0,8}[:=]\s{0,8}([^\s\x22\x27,]+)""",
-        """(?i)$SECRET_WORD\w*(?:\s{0,8}[:=]\s{0,8}|\s+)([A-Za-z0-9_\-+/=.]{24,})""",
+        """(?i)$SECRET_WORD\w*\\?[\x22\x27]?\s*+[:=]\s*+(?!\\[\x22\x27])([^\s\x22\x27,]+)""",
+        """(?i)$SECRET_WORD\w*(?:\s*+[:=]\s*+|\s+)([A-Za-z0-9_\-+/=.]{24,})""",
     ).map { Regex(it) }
 
     fun mask(content: ByteArray): ByteArray {
@@ -51,19 +51,17 @@ object TranscriptFilter {
     }
 
     private fun maskQuoted(text: String, opener: Regex, quote: Char, forms: List<String>): String {
-        val out = StringBuilder(text.length)
+        val masked = BooleanArray(text.length)
         var position = 0
         while (true) {
             val match = opener.find(text, position) ?: break
             val valueStart = match.range.last + 1
             val escaped = match.groupValues[1].isNotEmpty()
             val valueEnd = closingIndex(text, valueStart, quote, escaped, if (escaped) layered(forms, quote) else forms)
-            out.append(text, position, valueStart)
-            repeat(valueEnd - valueStart) { out.append('*') }
-            position = valueEnd
+            for (index in valueStart until valueEnd) masked[index] = true
+            position = valueStart
         }
-        out.append(text, position, text.length)
-        return out.toString()
+        return text.mapIndexed { index, character -> if (masked[index]) '*' else character }.joinToString("")
     }
 
     private fun layered(forms: List<String>, quote: Char): List<String> = forms.map { form ->
