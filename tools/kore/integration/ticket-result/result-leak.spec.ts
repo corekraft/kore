@@ -217,6 +217,22 @@ test("a second commit of the same result returns the commit that the first one m
   );
 });
 
+test("refuses a head with same names but other content, when the worktree holds the unpacked files", async () => {
+  const f = await prepared([{ path: "docs/note.md", content: "reviewed" }]);
+
+  const first = await commitResult(f.result, f.worktree, f.digest, "docs: note");
+
+  await writeFile(join(f.worktree, "docs/note.md"), "changed content");
+  await git(f.worktree, "add", "docs/note.md");
+  await git(f.worktree, "commit", "--amend", "-m", "reviewed");
+
+  await writeFile(join(f.worktree, "docs/note.md"), "reviewed");
+
+  await expect(
+    commitResult(f.result, f.worktree, f.digest, "docs: note"),
+  ).rejects.toThrow();
+});
+
 test("refuses a file in the worktree that the result does not name, and commits nothing", async () => {
   const f = await prepared([{ path: "docs/note.md", content: "reviewed" }]);
   await writeFile(join(f.worktree, "docs/extra.md"), "unread");

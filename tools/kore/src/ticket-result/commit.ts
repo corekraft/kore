@@ -120,7 +120,15 @@ async function isResultCommit(
     .split("\0")
     .filter((path) => path !== "")
     .sort();
-  return JSON.stringify(changed) === JSON.stringify([...paths].sort());
+  if (JSON.stringify(changed) !== JSON.stringify([...paths].sort())) {
+    return false;
+  }
+  try {
+    await git(runner, directory, ["diff", "--quiet", "HEAD", "--", ...paths]);
+  } catch {
+    return false;
+  }
+  return true;
 }
 
 async function refuseUnnamed(
