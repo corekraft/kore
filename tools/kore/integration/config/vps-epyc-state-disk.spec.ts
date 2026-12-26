@@ -23,7 +23,7 @@ esac
 exit 0`;
 
 const create =
-  "storage volume create default kore-nonprod-atestate --type=block size=30GiB";
+  "storage volume create default kore-nonprod-atestate --type=block size=10GiB";
 const attach =
   "config device add kore-nonprod atestate disk pool=default source=kore-nonprod-atestate";
 
@@ -50,7 +50,7 @@ async function vmHost() {
   return { ...node, run: (check = false) => node.play(vars, check) };
 }
 
-test("converging the VMs gives kore-nonprod alone a 30 GiB block volume as its second disk", async () => {
+test("converging the VMs gives kore-nonprod alone a 10 GiB block volume as its second disk", async () => {
   const node = await vmHost();
   const result = await node.run();
   expect(result.code, result.output).toBe(0);
@@ -135,7 +135,7 @@ test("the VM with the state volume is the one VM that gets a disk, and it mounts
   expect(withVolume).toEqual(["kore-nonprod"]);
   expect(
     vms.filter((vm) => vm.state_disk).map((vm) => [vm.name, vm.state_disk]),
-  ).toEqual([["kore-nonprod", "30GiB"]]);
+  ).toEqual([["kore-nonprod", "10GiB"]]);
   expect(hosts["kore-nonprod"]!["ate_state_device"]).toBe(
     "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_incus_atestate",
   );

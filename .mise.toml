@@ -503,7 +503,7 @@ description = "Run the integration spec of the host port table alone: the port t
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-host-ports.spec.ts"
 
 [tasks.test-integration-vps-epyc-state-disk]
-description = "Drive the state disk tasks of the role epyc-vms with ansible-playbook against a fake incus: only kore-nonprod gets the 30 GiB block volume. No cluster and no host"
+description = "Drive the state disk tasks of the role epyc-vms with ansible-playbook against a fake incus: only kore-nonprod gets the 10 GiB block volume. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-epyc-state-disk.spec.ts"
 
 [tasks.test-integration-vps-ate-state]
