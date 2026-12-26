@@ -113,11 +113,11 @@ class GitHubTicketSources(
             try {
                 transport.send("GET", path, null)
             } catch (unreachable: GitHubUnreachable) {
-                log.warn("GitHub could not be reached for a source of the ticket: cause {}", unreachable.message)
+                log.warn("GitHub could not be reached for a source of the ticket: cause {}: {}", unreachable.javaClass.simpleName, sanitize(unreachable.message ?: ""))
                 throw SourceUnreadable(unreachable.message)
             }
         response.failure?.let { failure ->
-            log.warn("A source of the ticket failed on the way to GitHub: cause {}", failure.message)
+            log.warn("A source of the ticket failed on the way to GitHub: cause {}: {}", failure.javaClass.simpleName, sanitize(failure.message ?: ""))
             throw SourceUnreadable(failure.message)
         }
         if (response.status == NOT_FOUND) {
@@ -190,7 +190,7 @@ class GitHubTicketSources(
                 }
             }
         } catch (error: IOException) {
-            log.warn("Processing the archive ZIP failed, so the source is unreadable: cause {}", sanitize(error.message ?: ""))
+            log.warn("Processing the archive ZIP failed, so the source is unreadable: cause {}: {}", error.javaClass.simpleName, sanitize(error.message ?: ""))
             throw SourceUnreadable()
         }
         return out.toByteArray()
