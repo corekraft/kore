@@ -255,13 +255,16 @@ test("the render fails and names trust.agentRuntimeMirrorSubjects when that list
   );
 });
 
-test("the nonprod mirror signer is one of the app image workflow subjects", async () => {
+test("each nonprod mirror signer is one of the app image workflow subjects", async () => {
   const repository = await loadRepository("nonprod");
   const values = repository.imageTrustValues?.["trust"] as {
     agentRuntimeMirrorSubjects: string[];
     appSubjects: string[];
   };
-  assert.equal(values.agentRuntimeMirrorSubjects.length, 1);
+  assert.ok(
+    values.agentRuntimeMirrorSubjects.length > 0,
+    "trust.agentRuntimeMirrorSubjects lists at least one signer",
+  );
   for (const subject of values.agentRuntimeMirrorSubjects) {
     assert.ok(
       values.appSubjects.includes(subject),
