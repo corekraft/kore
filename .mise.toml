@@ -813,6 +813,10 @@ run = "node tools/harness/src/judge/release-closing-words-main.ts"
 description = "Run the config spec of the release-please job alone: the closing-words step runs after the release-please step, even after a failed one, reads the job token and adds no permission, and its mise task runs the closing-words module. Reads release.yaml and .mise.toml, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/release-closing-words.spec.ts"
 
+[tasks.test-integration-prod-database-export-proof]
+description = "Run the proof of the prod database export under made-up databases on PostgreSQL 17 and 18, in throwaway containers: the schema, the row counts and the schema version of databases with non-ASCII rows match and pass, a table whose name has a space stops when its copy has fewer rows, a missing index stops with the number of different lines, a copy with no encoding stops on PostgreSQL 18, and a prod database that is not UTF8 stops before the export. It reads no cluster and needs Docker"
+run = "KORE_CHECK_PROD_DATABASE_EXPORT_PROOF=1 npm --prefix tools/kore run test:integration -- --no-file-parallelism integration/backup/prod-database-export-proof"
+
 [tasks.epyc-lint]
 description = "Lint the kore-epyc playbook epyc.yaml in infra/hosts/vps with ansible-lint --strict. Touches no host"
 dir = "infra/hosts/vps"
