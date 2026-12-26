@@ -99,7 +99,7 @@ function refuseReserved(
   { llmSizeRelease, charterOn }: Matching,
 ): void {
   const matched = charterOn
-    ? hardLimit(input.question)
+    ? hardLimit(input.question, true)
     : reservedCategory(input.question, { llmSizeRelease });
   if (matched !== undefined) {
     const named = charterOn

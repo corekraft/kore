@@ -25,7 +25,12 @@ vi.mock("./doubt-to-advisor.js", async (importOriginal) => ({
 }));
 vi.mock("./money-screen.js", () => ({ moneyScreenReason: vi.fn() }));
 
-const GATE = { on: true, text: "T", screened: "S", moneyOnly: true };
+const GATE = {
+  on: true,
+  parts: { question: "", other: ["T"] },
+  screened: "S",
+  moneyOnly: true,
+};
 const INPUT: RouteInput = {
   brief: {
     brief: {
@@ -74,7 +79,7 @@ describe("decisionRoute with decision-keep-money-only on", () => {
       });
       expect(releasedByMoneyOnly).toHaveBeenCalledWith({
         category: "other-reserved",
-        text: "T",
+        parts: { question: "", other: ["T"] },
         screened: "S",
         moneyOnly: true,
         zeroCostOn: false,
