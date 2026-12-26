@@ -155,7 +155,11 @@ async function awaitOutage(
       return broken.length > 0 ? broken : undefined;
     });
   } catch (error) {
-    await printApplication(application);
+    await printApplication(application).catch((printError: unknown) =>
+      application.log(
+        `could not read Application opa-authorizer: ${String(printError)}`,
+      ),
+    );
     throw error;
   }
 }

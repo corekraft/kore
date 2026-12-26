@@ -124,11 +124,20 @@ export async function withSelfHealPaused<T>(
     );
   }
   await kubectl(target.runner, patchArgs(target, null));
+  let result: T;
   try {
-    return await body();
-  } finally {
-    await restore(target, saved);
+    result = await body();
+  } catch (error) {
+    await restore(target, saved).catch((restoreError: unknown) => {
+      throw new AggregateError(
+        [error, restoreError],
+        `the body failed, and the automated sync policy of Application ${target.application} was not restored`,
+      );
+    });
+    throw error;
   }
+  await restore(target, saved);
+  return result;
 }
 
 export async function describeReplicas(

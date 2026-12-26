@@ -15,7 +15,10 @@ const restoration = JSON.stringify({
 class FakeCluster implements Runner {
   readonly patches: string[] = [];
 
-  constructor(private readonly automated: unknown = savedPolicy) {}
+  constructor(
+    private readonly automated: unknown = savedPolicy,
+    private readonly refuse?: string,
+  ) {}
 
   async run(_command: string, args: readonly string[]): Promise<RunResult> {
     if (args.includes("get")) {
@@ -25,7 +28,11 @@ class FakeCluster implements Runner {
       });
       return { stdout, stderr: "", code: 0 };
     }
-    this.patches.push(args[args.indexOf("--patch") + 1] ?? "");
+    const patch = args[args.indexOf("--patch") + 1] ?? "";
+    this.patches.push(patch);
+    if (patch === this.refuse) {
+      throw new Error("the API server refused the patch");
+    }
     return { stdout: "", stderr: "", code: 0 };
   }
 }
@@ -59,6 +66,20 @@ describe("withSelfHealPaused", () => {
     );
 
     assert.deepEqual(cluster.patches, [removal, restoration]);
+  });
+
+  test("keeps the body's error when the restore also fails", async () => {
+    const cluster = new FakeCluster(savedPolicy, restoration);
+
+    await assert.rejects(
+      withSelfHealPaused(targetFor(cluster), async () => {
+        throw new Error("timed out waiting for status to report the outage");
+      }),
+      (error: AggregateError) =>
+        error.errors[0] instanceof Error &&
+        error.errors[0].message ===
+          "timed out waiting for status to report the outage",
+    );
   });
 
   test("refuses to pause when no automated sync policy is saved, and sends no patch", async () => {
