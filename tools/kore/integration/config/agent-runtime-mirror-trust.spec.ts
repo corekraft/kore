@@ -272,3 +272,17 @@ test("each nonprod mirror signer is one of the app image workflow subjects", asy
     );
   }
 });
+
+test("refuses a placeholder signer of forty zeros in the nonprod trust lists, which the merge commit replaces", async () => {
+  const repository = await loadRepository("nonprod");
+  const values = repository.imageTrustValues?.["trust"] as {
+    agentRuntimeMirrorSubjects: string[];
+    appSubjects: string[];
+  };
+  for (const subject of [
+    ...values.agentRuntimeMirrorSubjects,
+    ...values.appSubjects,
+  ]) {
+    assert.doesNotMatch(subject, /@0{40}$/, `${subject} is a placeholder`);
+  }
+});
