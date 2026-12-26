@@ -54,6 +54,16 @@ describe("refusalFor", () => {
     expect(refusalFor(409, { code })).toContain(step);
   });
 
+  test("says that docs of main is over a limit, and that a smaller ticket does not fix it", () => {
+    const text = refusalFor(409, { code: "WORK_SOURCE_SIZE" });
+    expect(text).toContain("docs/ of main is over a limit");
+    expect(text).toContain("1200 files, 2 MiB in one file or 12 MiB in total");
+    expect(text).toContain("A smaller ticket does not fix it");
+    expect(text).toContain(
+      "The owner of agent-runtime raises the limit or docs/ gets smaller",
+    );
+  });
+
   test("says that a busy sandbox takes one ticket, and never tells the person to wait", () => {
     const text = refusalFor(409, { code: "WORK_BUSY" });
     expect(text).toContain("a new ticket needs a new sandbox");
