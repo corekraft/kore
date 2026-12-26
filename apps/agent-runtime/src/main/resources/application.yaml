@@ -42,3 +42,5 @@ agent-runtime:
     namespace: agent-sandboxes
     runtime-class-name: kata-clh-runtime-rs-writer-4gi
     image: ""
+  ticket-work:
+    owner-login: junners
