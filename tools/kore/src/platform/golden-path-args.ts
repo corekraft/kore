@@ -61,6 +61,9 @@ export function goldenPathArgs(
     ...(golden.goldenPathExternalFrontend
       ? ["--set", "goldenPathExternalFrontend=true"]
       : []),
+    ...(golden.goldenPathIngressLimit
+      ? ["--set", "goldenPathIngressLimit=true"]
+      : []),
     ...sessionClaimPruneGuardArgs(repository, golden),
     ...serviceEnvSecretsArgs(repository, golden),
   ];

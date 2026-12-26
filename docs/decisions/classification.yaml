@@ -1597,4 +1597,9 @@
       "home": "platform",
       "why": "Sets the language rule for every tool under tools/, which binds the whole repository.",
     },
+  "0427":
+    {
+      "home": "platform",
+      "why": "Sets which sources the golden path workload chart admits to a service's pods and database, behind a flag.",
+    },
 }

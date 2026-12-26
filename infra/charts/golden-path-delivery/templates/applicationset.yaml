@@ -144,6 +144,10 @@ spec:
             - name: features.golden-path-external-frontend
               value: "true"
             {{- end }}
+            {{- if .Values.goldenPathIngressLimit }}
+            - name: features.golden-path-ingress-limit
+              value: "true"
+            {{- end }}
             {{- if .Values.goldenPathSessionClaimPruneGuard }}
             - name: features.golden-path-session-claim-prune-guard
               value: "true"

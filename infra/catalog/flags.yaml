@@ -485,6 +485,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "golden-path-ingress-limit",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["service-listener-sets"]
+      },
+      {
         "name": "app-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]

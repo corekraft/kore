@@ -140,6 +140,10 @@
       "description": "Set by kore only while golden-path-external-frontend is on. The sync then passes features.golden-path-external-frontend to each workload, which reads its externalFrontend declaration and renders no frontend workload for a declaring service. Off, the sync passes no external-frontend value.",
       "type": "boolean"
     },
+    "goldenPathIngressLimit": {
+      "description": "Set by kore only while golden-path-ingress-limit is on, which requires service-listener-sets. The sync then passes features.golden-path-ingress-limit to each workload, which renders one NetworkPolicy for the release namespace that admits its own pods, the shared gateways named in ingress, and cnpg-system. Off, the sync passes no ingress-limit value.",
+      "type": "boolean"
+    },
     "goldenPathSessionClaimPruneGuard": {
       "description": "Set by kore only while golden-path-session-claim-prune-guard is on, with golden-path-bff-shared-session. The sync then passes features.golden-path-session-claim-prune-guard to each workload, which gives the shared-session database claim the Prune=false and Delete=false sync options, so a pruned record never reaches its database. Off, the sync passes no such value and every claim is unchanged.",
       "type": "boolean"

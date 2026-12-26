@@ -1,0 +1,37 @@
+{{- if index (.Values.features | default dict) "golden-path-ingress-limit" }}
+{{- $internal := (.Values.ingress | default dict).internalGateway | default dict }}
+{{- $internalName := required "ingress.internalGateway is required while golden-path-ingress-limit is on: set its name and namespace to the internal platform Gateway, or turn golden-path-ingress-limit off; kore passes it while service-listener-sets is on" $internal.name }}
+{{- $internalNamespace := required "ingress.internalGateway.namespace is required while golden-path-ingress-limit is on: set it to the namespace of the internal platform Gateway, or turn golden-path-ingress-limit off" $internal.namespace }}
+{{- $gateways := list (dict "name" $internalName "namespace" $internalNamespace) }}
+{{- with (.Values.ingress | default dict).externalGateway }}
+{{- $externalName := required "ingress.externalGateway.name is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway, or remove ingress.externalGateway" .name }}
+{{- $externalNamespace := required "ingress.externalGateway.namespace is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway, or remove ingress.externalGateway" .namespace }}
+{{- $gateways = append $gateways (dict "name" $externalName "namespace" $externalNamespace) }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Values.service }}-ingress-limit
+  labels:
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+{{- range $gateway := $gateways }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $gateway.namespace | quote }}
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: {{ $gateway.name | quote }}
+{{- end }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+{{- end }}
