@@ -1571,6 +1571,7 @@
     {
       "home": "agent-runtime",
       "why": "Decides the signature rule that covers the service image in the platform mirror on kore-nonprod.",
+    },
   "0416":
     {
       "home": "agent-runtime",
