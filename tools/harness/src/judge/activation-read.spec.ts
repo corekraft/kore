@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readOverlayPair } from "./activation-read.js";
+import { readOverlayPair, readRecordsPair } from "./activation-read.js";
 import type { Api } from "./manifest-source.js";
 
 const BASE = "a".repeat(40);
@@ -59,6 +59,34 @@ describe("readOverlayPair reads an overlay at the base and at the head", () => {
     });
     const pair = await readOverlayPair(api, REPO, BASE, HEAD, VPS);
     expect(pair.before).toBeUndefined();
+    expect(pair.after).toBeUndefined();
+  });
+});
+
+describe("readRecordsPair reads the activations file at the base and at the head", () => {
+  const RECORDS = "infra/activations.yaml";
+
+  it("reads both sides as parsed JSON objects, under the path of the file", async () => {
+    const api = apiAnswering({
+      [`repos/${REPO}/contents/${RECORDS}?ref=${BASE}`]: '{"activations":[]}',
+      [`repos/${REPO}/contents/${RECORDS}?ref=${HEAD}`]:
+        '{"activations":[{"flag":"a"}]}',
+    });
+    expect(await readRecordsPair(api, REPO, BASE, HEAD)).toEqual({
+      path: RECORDS,
+      before: { activations: [] },
+      after: { activations: [{ flag: "a" }] },
+    });
+  });
+
+  it("reports a file that is not JSON as unreadable at the head", async () => {
+    const api = apiAnswering({
+      [`repos/${REPO}/contents/${RECORDS}?ref=${BASE}`]: '{"activations":[]}',
+      [`repos/${REPO}/contents/${RECORDS}?ref=${HEAD}`]:
+        "activations: [unclosed",
+    });
+    const pair = await readRecordsPair(api, REPO, BASE, HEAD);
+    expect(pair.before).toEqual({ activations: [] });
     expect(pair.after).toBeUndefined();
   });
 });

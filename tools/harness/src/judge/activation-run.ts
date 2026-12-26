@@ -1,4 +1,8 @@
-import { clearanceAccepted, nonprodClearanceAccepted } from "../flag/index.js";
+import {
+  ACTIVATION_RECORDS,
+  clearanceAccepted,
+  nonprodClearanceAccepted,
+} from "../flag/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { headOutcomes } from "./activation-outcomes.js";
 import { activationCheck, type ActivationResult } from "./activation.js";
@@ -6,6 +10,7 @@ import {
   catalogRequires,
   commentBody,
   readOverlayPair,
+  readRecordsPair,
 } from "./activation-read.js";
 import type { ChangedFile } from "./diff.js";
 import { mergeBaseOf, type Api } from "./manifest-source.js";
@@ -45,10 +50,15 @@ export async function activationOf(
       throw cause;
     },
   );
+  const touchesRecords = files.some((f) => f.path === ACTIVATION_RECORDS);
+  const records = touchesRecords
+    ? await readRecordsPair(api, repo, base, headSha)
+    : undefined;
   return activationCheck({
     files,
     body: target.body,
     overlays,
+    records,
     requires,
     outcomes: headOutcomes(api, repo, headSha),
     clearance: async () =>

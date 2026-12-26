@@ -1,4 +1,9 @@
-import { FLAG_MANIFEST, requiresIn } from "../flag/index.js";
+import {
+  ACTIVATION_RECORDS,
+  FLAG_MANIFEST,
+  requiresIn,
+} from "../flag/index.js";
+import type { EntryPair } from "./activation-entry.js";
 import type { Api } from "./manifest-source.js";
 import type { OverlayPair } from "./activation-rule.js";
 
@@ -38,6 +43,22 @@ export async function readOverlayPair(
     api([...RAW, `repos/${repo}/contents/${path}?ref=${ref}`]);
   return {
     environment,
+    path,
+    before: await sideOf(at(base)),
+    after: await sideOf(at(head)),
+  };
+}
+
+export async function readRecordsPair(
+  api: Api,
+  repo: string,
+  base: string,
+  head: string,
+): Promise<EntryPair> {
+  const path = ACTIVATION_RECORDS;
+  const at = (ref: string) => () =>
+    api([...RAW, `repos/${repo}/contents/${path}?ref=${ref}`]);
+  return {
     path,
     before: await sideOf(at(base)),
     after: await sideOf(at(head)),

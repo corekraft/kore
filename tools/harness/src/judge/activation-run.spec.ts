@@ -7,12 +7,14 @@ import {
   catalogRequires,
   commentBody,
   readOverlayPair,
+  readRecordsPair,
 } from "./activation-read.js";
 import { activationOf, type ActivationTarget } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { mergeBaseOf, type Api } from "./manifest-source.js";
 
 vi.mock("../flag/index.js", () => ({
+  ACTIVATION_RECORDS: "infra/activations.yaml",
   clearanceAccepted: vi.fn(),
   nonprodClearanceAccepted: vi.fn(),
 }));
@@ -23,6 +25,7 @@ vi.mock("./activation-read.js", () => ({
   catalogRequires: vi.fn(),
   commentBody: vi.fn(),
   readOverlayPair: vi.fn(),
+  readRecordsPair: vi.fn(),
 }));
 vi.mock("./manifest-source.js", () => ({ mergeBaseOf: vi.fn() }));
 
@@ -131,6 +134,20 @@ describe("activationOf reads the overlays of changed environment files", () => {
       }),
     );
     expect(readOverlayPair).not.toHaveBeenCalled();
+  });
+
+  it("reads the activations file only when the change touches it, and hands the check its pair", async () => {
+    const RECORDS_PAIR = { path: "infra/activations.yaml" };
+    vi.mocked(readRecordsPair).mockResolvedValue(RECORDS_PAIR as never);
+    const touched = await checkedInput({
+      files: [file("infra/activations.yaml")],
+    });
+    expect(readRecordsPair).toHaveBeenCalledWith(API, REPO, MERGE, HEAD);
+    expect(touched.records).toBe(RECORDS_PAIR);
+    vi.clearAllMocks();
+    const untouched = await checkedInput({ files: [file("docs/index.md")] });
+    expect(readRecordsPair).not.toHaveBeenCalled();
+    expect(untouched.records).toBeUndefined();
   });
 
   it("hands the check the overlay pairs it read", async () => {
