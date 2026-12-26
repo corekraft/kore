@@ -105,9 +105,7 @@ cannot make the folder. The reason is that Claude Code takes the folder where it
 starts as its project.
 
 The relay refuses a run number below the highest run number that it started.
-agent-runtime gives each new run a higher run number, so a run that a newer run replaced
-does not start again. The run number is not the number of the ticket, so work on
-an older ticket can start after work on a newer one. The service always uses
+The service always uses
 run number 1 for the one ticket of a sandbox, on `PUT /work/1`.
 
 The relay takes a source with plain names only. A plain name has printable ASCII

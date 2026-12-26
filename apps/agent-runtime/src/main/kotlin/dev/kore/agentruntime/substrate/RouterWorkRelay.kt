@@ -68,7 +68,7 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
         try {
             channel.exchange(sandbox, line, headers, body, read)
         } catch (error: SubstrateFailed) {
-            log.warn("The relay could not be reached, so the call failed: cause {}", error.javaClass.simpleName)
+            log.warn("The relay could not be reached, so the call failed: cause {}", error.message)
             throw RelayFailed()
         }
 

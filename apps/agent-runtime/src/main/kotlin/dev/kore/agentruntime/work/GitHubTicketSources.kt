@@ -38,11 +38,25 @@ class GitHubTicketSources(
     override fun read(ticket: Int): TicketSource {
         val issue = json("/repos/$REPO/issues/$ticket", TicketNotUsable())
         if (owner.isBlank() && personOf(issue.get("user"))) throw OwnerLoginNotSet()
-        if (issue.path("state").asText() != "open" || issue.hasNonNull("pull_request") || !trusted(issue.get("user"))) {
-            throw TicketNotUsable()
+        when {
+            issue.path("state").asText() != "open" -> {
+                log.warn("The issue is not open, so the ticket is not usable")
+                throw TicketNotUsable()
+            }
+            issue.hasNonNull("pull_request") -> {
+                log.warn("The issue is a pull request, so the ticket is not usable")
+                throw TicketNotUsable()
+            }
+            !trusted(issue.get("user")) -> {
+                log.warn("The issue author is not trusted, so the ticket is not usable")
+                throw TicketNotUsable()
+            }
         }
         val base = json("/repos/$REPO/commits/main").path("sha").asText()
-        if (!COMMIT_ID.matches(base)) throw SourceUnreadable()
+        if (!COMMIT_ID.matches(base)) {
+            log.warn("The base commit does not match the commit ID pattern, so the source is unreadable: base {}", base)
+            throw SourceUnreadable()
+        }
         val zip = answer(source, "/$REPO/zip/$base")
         return TicketSource(
             title = text(issue, "title"),
@@ -67,7 +81,10 @@ class GitHubTicketSources(
     private fun text(
         node: JsonNode,
         field: String,
-    ): String = node.get(field)?.takeIf { it.isTextual }?.asText() ?: throw SourceUnreadable()
+    ): String = node.get(field)?.takeIf { it.isTextual }?.asText() ?: run {
+        log.warn("The field {} is missing or not text, so the source is unreadable", field)
+        throw SourceUnreadable()
+    }
 
     private fun json(
         path: String,
@@ -96,19 +113,23 @@ class GitHubTicketSources(
             try {
                 transport.send("GET", path, null)
             } catch (unreachable: GitHubUnreachable) {
-                log.warn("GitHub could not be reached for a source of the ticket: cause {}", unreachable.javaClass.simpleName)
+                log.warn("GitHub could not be reached for a source of the ticket: cause {}", unreachable.message)
                 throw SourceUnreadable(unreachable.message)
             }
         response.failure?.let { failure ->
-            log.warn("A source of the ticket failed on the way to GitHub: cause {}", failure.javaClass.simpleName)
+            log.warn("A source of the ticket failed on the way to GitHub: cause {}", failure.message)
             throw SourceUnreadable(failure.message)
         }
         if (response.status == NOT_FOUND) {
             log.warn("GitHub answered status 404 for a source of the ticket, so the source is not found")
             throw notFound
         }
-        if (response.status != OK || response.body.size > GITHUB_ANSWER_BYTES) {
+        if (response.status != OK) {
             log.warn("GitHub answered status {} for a source of the ticket, so the source is unreadable", response.status)
+            throw SourceUnreadable()
+        }
+        if (response.body.size > GITHUB_ANSWER_BYTES) {
+            log.warn("GitHub answered a body of {} bytes over the limit of {}, so the source is unreadable", response.body.size, GITHUB_ANSWER_BYTES)
             throw SourceUnreadable()
         }
         return response.body
@@ -128,7 +149,10 @@ class GitHubTicketSources(
                         val name = entry.name
                         refuse(name)
                         entries++
-                        if (entries > ARCHIVE_ENTRIES) throw SourceUnreadable()
+                        if (entries > ARCHIVE_ENTRIES) {
+                            log.warn("The archive has more than {} entries, so the source is too large", ARCHIVE_ENTRIES)
+                            throw SourceUnreadable()
+                        }
                         val docs = !entry.isDirectory && name.substringAfter('/', "").startsWith("docs/")
                         val keep = ByteArrayOutputStream()
                         val size =
@@ -137,27 +161,46 @@ class GitHubTicketSources(
                             } else {
                                 reader.copy(OutputStream.nullOutputStream(), ARCHIVE_BYTES - unpacked)
                             }
-                        if (docs && size > DOC_BYTES) throw SourceTooLarge()
+                        if (docs && size > DOC_BYTES) {
+                            log.warn("The file {} is {} bytes over the limit of {}, so the source is too large", name, size, DOC_BYTES)
+                            throw SourceTooLarge()
+                        }
                         unpacked += size
-                        if (unpacked > ARCHIVE_BYTES) throw SourceUnreadable()
+                        if (unpacked > ARCHIVE_BYTES) {
+                            log.warn("The archive unpacked to more than {} bytes, so the source is too large", ARCHIVE_BYTES)
+                            throw SourceUnreadable()
+                        }
                         if (!docs) continue
                         docsFiles++
                         docsBytes += size
-                        if (docsFiles > DOCS_FILES || docsBytes > DOCS_BYTES) throw SourceTooLarge()
+                        when {
+                            docsFiles > DOCS_FILES -> {
+                                log.warn("The docs have {} files over the limit of {}, so the source is too large", docsFiles, DOCS_FILES)
+                                throw SourceTooLarge()
+                            }
+                            docsBytes > DOCS_BYTES -> {
+                                log.warn("The docs have {} bytes over the limit of {}, so the source is too large", docsBytes, DOCS_BYTES)
+                                throw SourceTooLarge()
+                            }
+                        }
                         writer.putNextEntry(ZipEntry(name))
                         writer.write(keep.toByteArray())
                         writer.closeEntry()
                     }
                 }
             }
-        } catch (_: IOException) {
+        } catch (error: IOException) {
+            log.warn("Processing the archive ZIP failed, so the source is unreadable: cause {}", error.message)
             throw SourceUnreadable()
         }
         return out.toByteArray()
     }
 
     private fun refuse(name: String) {
-        if (name.startsWith("/") || name.contains("..") || name.any { it.isISOControl() }) throw SourceUnreadable()
+        if (name.startsWith("/") || name.contains("..") || name.any { it.isISOControl() }) {
+            log.warn("The archive entry name {} is forbidden, so the source is unreadable", name)
+            throw SourceUnreadable()
+        }
     }
 
     private fun ZipInputStream.copy(

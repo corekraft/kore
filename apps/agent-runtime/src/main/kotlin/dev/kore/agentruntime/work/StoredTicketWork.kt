@@ -16,6 +16,7 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.HexFormat
 import java.util.zip.ZipInputStream
+import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
@@ -27,6 +28,7 @@ class StoredTicketWork(
 ) : TicketWork {
     private val json = JsonMapper.builder().build()
     private val check = ResultCheck()
+    private val log = LoggerFactory.getLogger(StoredTicketWork::class.java)
 
     @Synchronized
     override fun call(
@@ -55,7 +57,10 @@ class StoredTicketWork(
         previous: Record?,
     ): WorkStatus {
         val source = sources.read(ticket)
-        if (!COMMIT.matches(source.base)) throw TicketNotUsable()
+        if (!COMMIT.matches(source.base)) {
+            log.warn("The source base commit does not match the commit ID pattern, so the ticket is not usable: base {}", source.base)
+            throw TicketNotUsable()
+        }
         val paths = pathsOf(source.archive)
         val ticketText = "${source.title}\n${source.body}"
         val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, confirmed = false)
@@ -281,7 +286,20 @@ class StoredTicketWork(
                 generateSequence { zip.nextEntry }.filter { !it.isDirectory }.map { it.name }.toList()
             }
         val tops = names.map { it.substringBefore('/', "") }.toSet()
-        if (tops.size != 1 || tops.single().isEmpty() || names.any { '\n' in it || '\r' in it }) throw SourceUnreadable()
+        when {
+            tops.size != 1 -> {
+                log.warn("The archive has {} top-level directories instead of 1, so the source is unreadable: tops {}", tops.size, tops)
+                throw SourceUnreadable()
+            }
+            tops.single().isEmpty() -> {
+                log.warn("The archive top-level directory name is empty, so the source is unreadable")
+                throw SourceUnreadable()
+            }
+            names.any { '\n' in it || '\r' in it } -> {
+                log.warn("The archive entry names contain forbidden characters, so the source is unreadable")
+                throw SourceUnreadable()
+            }
+        }
         return names.map { it.substringAfter('/') }
     }
 
