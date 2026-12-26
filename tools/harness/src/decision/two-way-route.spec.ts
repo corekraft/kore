@@ -102,7 +102,11 @@ describe("decisionRoute with the two-way check off", () => {
 
   it("reads the money screen with the zero-cost release only when the route input turns it on", () => {
     vi.mocked(checkRoute).mockReturnValue(ADVISOR);
-    const gate = { on: true, text: "T", screened: "S" };
+    const gate = {
+      on: true,
+      parts: { question: "", other: ["T"] },
+      screened: "S",
+    };
 
     decisionRoute({ ...INPUT, zeroCostOn: true }, true, gate);
     expect(moneyScreenReason).toHaveBeenLastCalledWith("S", true);

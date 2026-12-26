@@ -1,6 +1,6 @@
 import { parseBrief } from "./brief.js";
-import { matchedText } from "./matched-text.js";
-import { matchedBy } from "./matcher.js";
+import { matchedParts } from "./matched-text.js";
+import { matchedByParts } from "./matcher.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { checkRoute } from "./two-way-check.js";
 import type { VerdictDoor } from "./verdict-input.js";
@@ -18,8 +18,8 @@ export function checkVerdictRoute(input: VerdictRouteInput): VerdictDoor {
   const matched =
     "missing" in brief
       ? undefined
-      : matchedBy(
-          matchedText(input.briefBody, brief.brief, input.charterOn === true),
+      : matchedByParts(
+          matchedParts(input.briefBody, brief.brief, input.charterOn === true),
           input.charterOn,
         );
   const route = checkRoute({

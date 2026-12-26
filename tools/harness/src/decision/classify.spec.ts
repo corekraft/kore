@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ADVISOR_FILES, matchedBy } from "./matcher.js";
+import { ADVISOR_FILES, matchedByParts } from "./matcher.js";
 import { namesHardLimit } from "./hard-limits.js";
 import { reservedCategory } from "./reserved.js";
 import { classify, type ClassifyInput } from "./classify.js";
 
 vi.mock("./matcher.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./matcher.js")>()),
-  matchedBy: vi.fn(),
+  matchedByParts: vi.fn(),
 }));
 vi.mock("./hard-limits.js", () => ({ namesHardLimit: vi.fn() }));
 vi.mock("./reserved.js", async (importOriginal) => ({
@@ -21,7 +21,7 @@ const INPUT: ClassifyInput = {
 };
 
 beforeEach(() => {
-  vi.mocked(matchedBy).mockReturnValue(undefined);
+  vi.mocked(matchedByParts).mockReturnValue(undefined);
   vi.mocked(reservedCategory).mockReturnValue(undefined);
 });
 
@@ -31,17 +31,20 @@ describe("classify", () => {
   });
 
   it("routes a question to the owner when the matcher matches its text or its proposed action", () => {
-    vi.mocked(matchedBy).mockReturnValue("destruction");
+    vi.mocked(matchedByParts).mockReturnValue("destruction");
 
     expect(classify(INPUT)).toEqual({ route: "owner", signal: "matched" });
-    expect(matchedBy).toHaveBeenCalledWith(
-      "Should the column be named Median or P50?\nRename the column to Median.",
+    expect(matchedByParts).toHaveBeenCalledWith(
+      {
+        question: "Should the column be named Median or P50?",
+        other: ["Rename the column to Median."],
+      },
       false,
     );
   });
 
   it("routes a question that names the advisor's own files to the owner under advisor-files", () => {
-    vi.mocked(matchedBy).mockReturnValue(ADVISOR_FILES);
+    vi.mocked(matchedByParts).mockReturnValue(ADVISOR_FILES);
 
     expect(classify(INPUT)).toEqual({
       route: "owner",
@@ -54,7 +57,7 @@ describe("classify", () => {
       route: "owner",
       signal: "reserved-category",
     });
-    expect(matchedBy).not.toHaveBeenCalled();
+    expect(matchedByParts).not.toHaveBeenCalled();
   });
 
   it("routes a declared category that a reserved pattern matches to the owner", () => {
@@ -84,13 +87,37 @@ describe("classify", () => {
 
 describe("classify with the charter matcher on", () => {
   it("gives the advisor a category only the old reserved list holds", () => {
-    vi.mocked(matchedBy).mockReturnValue(undefined);
+    vi.mocked(matchedByParts).mockReturnValue(undefined);
 
     expect(
       classify({ ...INPUT, category: "flag-activation", charterOn: true }),
     ).toEqual({ route: "advisor", signal: "agreed" });
-    expect(matchedBy).toHaveBeenLastCalledWith(
-      `${INPUT.question}\n${INPUT.action}`,
+    expect(matchedByParts).toHaveBeenLastCalledWith(
+      { question: INPUT.question, other: [INPUT.action] },
+      true,
+    );
+  });
+
+  it("sends a question field that the matcher reads as hold all to the owner, with the question in that field", () => {
+    const holdAll = "May we act while hold all stands";
+    vi.mocked(namesHardLimit).mockReturnValue(false);
+    vi.mocked(matchedByParts).mockImplementation(({ question }) =>
+      question === holdAll ? "charter" : undefined,
+    );
+
+    expect(
+      classify({
+        ...INPUT,
+        question: holdAll,
+        action: "Record the decision in the issue as written",
+        charterOn: true,
+      }),
+    ).toEqual({ route: "owner", signal: "matched" });
+    expect(matchedByParts).toHaveBeenCalledWith(
+      {
+        question: holdAll,
+        other: ["Record the decision in the issue as written"],
+      },
       true,
     );
   });

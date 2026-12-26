@@ -65,6 +65,7 @@ vi.mock("./send-back.js");
 const EXPORTED: readonly string[] = [
   "ACTIVATION",
   "ACTIVATION_FLAG",
+  "APP_FLAG_RULE",
   "BranchReview",
   "CHALLENGE_VERDICTS",
   "CI_JOB",
@@ -103,6 +104,7 @@ const EXPORTED: readonly string[] = [
   "activationOn",
   "activeReleaseRun",
   "apiFor",
+  "appFlagRefusalModeOf",
   "applyChecklist",
   "approvalFor",
   "approvalText",
