@@ -1,6 +1,10 @@
 import { assertExpectedCluster } from "../cluster/index.js";
-import type { Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
+import { findRoot, loadRepository, type Repository } from "../config/index.js";
+import {
+  liveEnvironment,
+  ProcessRunner,
+  type Runner,
+} from "../runtime/index.js";
 
 export async function assertLocalProfile(
   repository: Repository,
@@ -12,4 +16,19 @@ export async function assertLocalProfile(
     );
   }
   await assertExpectedCluster(repository, runner);
+}
+
+export interface LocalSetup {
+  repository: Repository;
+  runner: Runner;
+}
+
+export async function localSetup(
+  repository?: Repository,
+  runner: Runner = new ProcessRunner(),
+): Promise<LocalSetup> {
+  const loaded =
+    repository ?? (await loadRepository(liveEnvironment(), await findRoot()));
+  await assertLocalProfile(loaded, runner);
+  return { repository: loaded, runner };
 }
