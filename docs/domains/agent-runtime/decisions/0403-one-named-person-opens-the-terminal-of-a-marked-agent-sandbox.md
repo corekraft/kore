@@ -59,6 +59,8 @@ These two tickets hold the decision:
   for 15 minutes.
 - A restart of the service closes each terminal. After a restart with no person
   set, no token counts as a person.
+- The sweep closes a terminal of the person when the session of the person has
+  ended, and also when the service cannot check that session.
 
 ### What the service logs
 
