@@ -6,8 +6,11 @@ import dev.kore.bff.cockpit.LANE_PATH
 import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.liveness.LIVENESS_FLAG
 import dev.kore.bff.liveness.LIVENESS_PATH
+import dev.kore.bff.session.SessionLimitFilter
+import dev.kore.bff.session.askForRecentSignIn
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import java.time.Clock
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.Ordered
@@ -20,8 +23,11 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
 import org.springframework.security.oauth2.client.registration.ClientRegistrations
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 
@@ -53,11 +59,15 @@ class SecurityConfiguration {
 
     @Bean fun authorizedClientRepository(): OAuth2AuthorizedClientRepository = NoAuthorizedClients
 
+    @Bean fun sessionClock(): Clock = Clock.systemUTC()
+
     @Bean
     fun filterChain(
         http: HttpSecurity,
         settings: SigninSettings,
+        registrations: ClientRegistrationRepository,
         flags: FlagStates,
+        clock: Clock,
     ): SecurityFilterChain =
         when (settings) {
             SigninSettings.Disabled -> {
@@ -78,7 +88,15 @@ class SecurityConfiguration {
                         authorize.anyRequest().authenticated()
                     }
                     .csrf { it.ignoringRequestMatchers("/api/tiles") }
-                    .oauth2Login {}
+                    .addFilterAfter(
+                        SessionLimitFilter(flags, clock::instant),
+                        SecurityContextHolderFilter::class.java,
+                    )
+                    .oauth2Login { login ->
+                        login.authorizationEndpoint {
+                            it.authorizationRequestResolver(signInRequests(registrations, flags))
+                        }
+                    }
                     .build()
             }
         }
@@ -91,6 +109,16 @@ class SecurityConfiguration {
             .authorizeHttpRequests { it.anyRequest().permitAll() }
             .csrf { it.disable() }
             .build()
+
+    private fun signInRequests(
+        registrations: ClientRegistrationRepository,
+        flags: FlagStates,
+    ): DefaultOAuth2AuthorizationRequestResolver =
+        DefaultOAuth2AuthorizationRequestResolver(
+                registrations,
+                OAuth2AuthorizationRequestRedirectFilter.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI,
+            )
+            .apply { setAuthorizationRequestCustomizer { askForRecentSignIn(flags, it) } }
 
     private fun livenessWhileOn(flags: FlagStates): RequestMatcher {
         val route = PathPatternRequestMatcher.pathPattern(LIVENESS_PATH)
