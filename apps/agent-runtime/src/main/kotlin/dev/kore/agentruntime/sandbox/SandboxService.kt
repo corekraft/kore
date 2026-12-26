@@ -384,7 +384,7 @@ class SandboxService(
         return result
     }
 
-    private fun countAsWork(id: String) {
+    fun countAsWork(id: String) {
         try {
             touch(id)
         } catch (failed: SandboxActionFailed) {
