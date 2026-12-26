@@ -36,6 +36,7 @@ internal class FakeAte : AteCommand {
     var garbled = false
     var refused = false
     val unanswered = mutableSetOf<String>()
+    val timedOut = mutableSetOf<String>()
     val policies = linkedMapOf<String, String>()
     var livePolicy: String? = null
     var policyAfterResume: String? = null
@@ -50,6 +51,9 @@ internal class FakeAte : AteCommand {
         assertEquals("actor", kind)
         if (garbled && verb == "get") return AteResult(0, "not json", "")
         if (verb == "get" && name in unanswered) return failed("failed to get actor: rpc error: code = Unavailable")
+        if (verb == "get" && name in timedOut) {
+            return AteResult(1, "planted-secret-stdout", "planted-secret-stderr\nError: no answer after 120 seconds", true)
+        }
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
         if (verb == "create") {
             if (actors.containsKey(name)) {
@@ -878,6 +882,70 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
+    fun `a marked installer that fails without a traceback names the download cause and no output`() {
+        installed = CommandResult("planted-secret-stdout", "planted-secret-stderr\n", 1)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("The download host may answer later" in message, message)
+        assertTrue("installer-failed" in message, message)
+        assertFalse("planted-secret" in message, message)
+        assertFalse("planted-secret" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a marked installer that refuses for good names the pinned release and no output`() {
+        installed = CommandResult("planted-secret-stdout", "planted-secret-stderr\n", 3)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("claude-release.json" in message, message)
+        assertTrue("installer-refused" in message, message)
+        assertFalse("planted-secret" in message, message)
+        assertFalse("planted-secret" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a marked installer that crashes after a traceback keeps the retry and names no download cause`() {
+        installed = CommandResult(
+            "planted-secret-stdout",
+            "Traceback (most recent call last):\nplanted-secret-stderr\n",
+            1,
+        )
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("Try again" in message, message)
+        assertFalse("download host" in message, message)
+        assertFalse("planted-secret" in message, message)
+        assertFalse("planted-secret" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a marked call that kubectl-ate gives no answer to names the timeout and its setting, and no output`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        ate.timedOut += "sandbox-7"
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.find("7") }
+
+        val message = failed.message.orEmpty()
+        assertTrue("kubectl-ate gave no answer in 120 seconds" in message, message)
+        assertTrue("agent-runtime.substrate.timeout-seconds" in message, message)
+        assertFalse("code = " in message, message)
+        assertFalse("planted-secret" in message, message)
+        assertFalse("planted-secret" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
     fun `a marked installer that cannot run names the image check and no retry`() {
         installed = CommandResult("", "made-up-installer-output\n", 2)
 
@@ -901,7 +969,7 @@ class SubstrateSandboxClusterTest {
         }
 
         val message = failed.message.orEmpty()
-        assertTrue("Ask the owner of agent-runtime" in message, message)
+        assertTrue("ask the owner of agent-runtime" in message, message)
         assertTrue("installer-refused" in message, message)
         assertFalse("Try again" in message, message)
         assertFalse(failed.retry, message)

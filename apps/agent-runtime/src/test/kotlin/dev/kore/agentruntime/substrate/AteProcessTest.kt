@@ -62,7 +62,10 @@ class AteProcessTest {
         val command = script("echo \$\$ > ${started.path}\nexec sleep 30")
         val settings = AgentRuntimeSettings.Substrate(command = command, timeoutSeconds = 1)
 
-        assertEquals(AteResult(1, "", "Error: no answer after 1 seconds"), AteProcess(settings).run(listOf("get")))
+        assertEquals(
+            AteResult(1, "", "Error: no answer after 1 seconds", timedOut = true),
+            AteProcess(settings).run(listOf("get")),
+        )
         ProcessHandle.of(started.readText().trim().toLong()).ifPresent { it.onExit().get(5, TimeUnit.SECONDS) }
     }
 
