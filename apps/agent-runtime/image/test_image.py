@@ -65,6 +65,7 @@ class ImageTest(unittest.TestCase):
                     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
                     "DISABLE_TELEMETRY": "1",
                 },
+                "model": "sonnet",
                 "permissions": {
                     "defaultMode": "default",
                     "disableAutoMode": "disable",
