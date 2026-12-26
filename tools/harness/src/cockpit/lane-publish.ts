@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
+import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
 import { titlesHeldOf } from "./held-titles.js";
 import {
   cockpitOf,
@@ -15,7 +16,7 @@ import {
   type PullNode,
   type SessionFact,
 } from "./lane-record.js";
-import { holdsTokenFragment } from "./redaction.js";
+import { holdsTokenFragment, REWORD_FIX } from "./redaction.js";
 
 export const SCHEMA_DIR = "apps/undercurrent/schema";
 const PULL_FIELDS =
@@ -87,6 +88,22 @@ async function detailedOf(
   return detailed;
 }
 
+async function repositoryOf(
+  runner: Runner,
+): Promise<PullAnswer["data"]["repository"] | string> {
+  const query = await runner.run(
+    "gh",
+    ["api", "graphql", "-f", `query=${QUERY}`],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (query.code === TIMED_OUT) {
+    return "gh did not answer in 60 seconds, so the pull requests of the lane are not read. Run `gh auth status`, then run the command again.";
+  }
+  return query.code === 0
+    ? (JSON.parse(query.stdout) as PullAnswer).data.repository
+    : `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
+}
+
 async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   const observedAt = input.clock.now();
   const state = join(input.lanesDir, `${LEAD}.state`);
@@ -104,17 +121,11 @@ async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   if (typeof cockpit === "string") {
     return cockpit;
   }
-  const query = await input.runner.run("gh", [
-    "api",
-    "graphql",
-    "-f",
-    `query=${QUERY}`,
-  ]);
-  if (query.code !== 0) {
-    return `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
+  const repository = await repositoryOf(input.runner);
+  if (typeof repository === "string") {
+    return repository;
   }
-  const { open, merged } = (JSON.parse(query.stdout) as PullAnswer).data
-    .repository;
+  const { open, merged } = repository;
   const terminals = await input.terminals.list({ withoutLabels: true });
   if ("error" in terminals) {
     return hcFailure("list the terminals", terminals);
@@ -212,9 +223,11 @@ async function redactedPartsOf(
     /^\$\.pulls\[(\d+)\]\.title$/,
     (index) => parts.pulls[index]!.url,
   );
-  const fields = [...new Set(others.map((each) => each.pointer))];
-  if (fields.length > 0) {
-    return `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\` or a terminal name:\n${fields.join("\n")}`;
+  const lines = [
+    ...new Set(others.map(({ pointer, rule }) => `${pointer}: ${rule} rule`)),
+  ];
+  if (lines.length > 0) {
+    return `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\` or a terminal name. ${REWORD_FIX}\n${lines.join("\n")}`;
   }
   const pulls = parts.pulls.map((pull, index) => ({
     ...pull,

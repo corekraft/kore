@@ -1,4 +1,5 @@
-import { matchedBy } from "./matcher.js";
+import { joinedText } from "./matched-text.js";
+import { matchedByParts, type MatchParts } from "./matcher.js";
 import { moneyScreenHolds } from "./money-screen.js";
 import { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 
@@ -15,7 +16,7 @@ const TWO_WAY_CATEGORIES: readonly string[] = ["product-scope", "architecture"];
 
 export interface KeepInput {
   readonly category: string;
-  readonly text: string;
+  readonly parts: MatchParts;
   readonly screened: string;
   readonly moneyOnly?: boolean;
   readonly zeroCostOn?: boolean;
@@ -55,12 +56,13 @@ function namesExternalOrSpend(text: string): boolean {
 }
 
 function keepsMoneyAndCharter({
-  text,
+  parts,
   screened,
   zeroCostOn,
 }: KeepInput): boolean {
+  const text = joinedText(parts);
   return (
-    matchedBy(text, true) !== undefined ||
+    matchedByParts(parts, true) !== undefined ||
     namesExternalOrSpend(text) ||
     CHARTER_FILES.test(text) ||
     moneyScreenHolds(screened, zeroCostOn === true)
@@ -71,10 +73,10 @@ function keepsReserved(input: KeepInput): boolean {
   if (input.category === "other-reserved") {
     return true;
   }
-  if (matchedBy(input.text, true) !== undefined) {
+  if (matchedByParts(input.parts, true) !== undefined) {
     return true;
   }
-  const reserved = reservedCategory(input.text);
+  const reserved = reservedCategory(joinedText(input.parts));
   if (reserved !== undefined && !TWO_WAY_CATEGORIES.includes(reserved)) {
     return true;
   }

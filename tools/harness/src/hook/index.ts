@@ -123,6 +123,7 @@ export {
   SIGNED_SEND_LINE,
 } from "./context.js";
 export { lastRetrospective, markerInstant } from "./retro-scan.js";
+export { windowFigures } from "./retro-audit-window.js";
 export {
   callsInWindow,
   replayRule,

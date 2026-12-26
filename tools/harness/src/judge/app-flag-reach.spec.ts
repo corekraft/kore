@@ -36,10 +36,11 @@ const reading = (
   files: ChangedFile[],
   stop?: () => Promise<string>,
   features: Record<string, unknown> = {},
+  texts = TEXTS,
 ) => {
   vi.mocked(mergeBaseOf).mockResolvedValue("merge");
   vi.mocked(fileAt).mockImplementation(
-    async (_api, _repo, path, sha) => TEXTS[`${path}@${sha}`],
+    async (_api, _repo, path, sha) => texts[`${path}@${sha}`],
   );
   vi.mocked(appFlagChanges).mockImplementation(([changed]) =>
     changed?.added.length
@@ -59,7 +60,9 @@ const reading = (
 
 const refusedFor = (reason: string) => ({
   off: [],
-  refused: [{ flag: FLAG, environment: "nonprod", reason }],
+  refused: [
+    expect.objectContaining({ flag: FLAG, environment: "nonprod", reason }),
+  ],
 });
 
 describe("readAppFlags counts nothing off that reaches past the app's flag file", () => {
@@ -102,10 +105,13 @@ describe("readAppFlags counts nothing off that reaches past the app's flag file"
       );
     },
   );
+});
 
+describe("readAppFlags gives the next step with a refusal", () => {
   it.each([
+    ["covers nonprod only", "local", {}],
     ["covers nonprod only", "vps", {}],
-    ["prod has it on", "nonprod", { [FLAG]: true }],
+    ["covers nonprod only", "prod", {}],
   ])(
     "says that %s, and names the activation entry as the next step, in %s",
     async (cause, environment, prod) => {
@@ -115,4 +121,72 @@ describe("readAppFlags counts nothing off that reaches past the app's flag file"
       expect(refused[0]?.reason).toContain("entry to infra/activations.yaml");
     },
   );
+
+  it("says that prod has the flag on, and to take the turn-on out", async () => {
+    const prod = { [FLAG]: true };
+    expect(await reading([turnOn("undercurrent")], undefined, prod)).toEqual(
+      refusedFor("prod has it on. Take the turn-on out of this pull request"),
+    );
+  });
+});
+
+const PROD_RELEASE =
+  "infra/environments/prod/services/undercurrent.release.json@merge";
+
+const notInProd = (
+  nonprodEntry: object = { name: FLAG, default: false },
+  prodFlags: string | null = `{"flags":[]}`,
+): Record<string, string> => ({
+  ...TEXTS,
+  "apps/undercurrent/flags.yaml@undercurrent-commit": JSON.stringify({
+    flags: [nonprodEntry],
+  }),
+  [PROD_RELEASE]: `{"spec":{"commit":"older-commit"}}`,
+  ...(prodFlags === null
+    ? {}
+    : { "apps/undercurrent/flags.yaml@older-commit": prodFlags }),
+});
+
+const readNotInProd = (texts: Record<string, string>, prod = {}) =>
+  reading([turnOn("undercurrent")], undefined, prod, texts);
+
+describe("readAppFlags counts a flag off in prod that prod's released app does not declare", () => {
+  it("counts it off when nonprod declares it with the default false", async () => {
+    expect(await readNotInProd(notInProd())).toEqual({
+      off: [{ flag: FLAG, environment: "nonprod" }],
+      refused: [],
+    });
+  });
+
+  it("refuses it when the prod overlay, which holds the prod flag files, has it on", async () => {
+    expect(await readNotInProd(notInProd(), { [FLAG]: true })).toEqual(
+      refusedFor(REFUSAL.prodOn),
+    );
+  });
+
+  it.each([
+    ["true", { name: FLAG, default: true }],
+    ["missing", { name: FLAG }],
+    ["not a boolean", { name: FLAG, default: "false" }],
+  ])("refuses it when its default in nonprod is %s", async (_, entry) => {
+    expect(await readNotInProd(notInProd(entry))).toEqual(
+      refusedFor(
+        "prod's release of undercurrent does not declare it, and undercurrent's flags.yaml at nonprod's release commit does not give it the default false. Declare it there with the default false, release the app to nonprod, then rerun this turn-on",
+      ),
+    );
+  });
+
+  it.each([
+    ["flags.yaml is missing", notInProd(undefined, null)],
+    ["flags.yaml is not JSON", notInProd(undefined, "{")],
+    [
+      "flags.yaml holds an entry with no name",
+      notInProd(undefined, `{"flags":[{"default":false}]}`),
+    ],
+    ["release file is unreadable", { ...notInProd(), [PROD_RELEASE]: "{" }],
+  ])("refuses it when prod's %s", async (_, texts) => {
+    expect(await readNotInProd(texts)).toEqual(
+      refusedFor(REFUSAL.prodUnreadable),
+    );
+  });
 });

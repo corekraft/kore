@@ -4,6 +4,8 @@ image:
   digest: ""
   pullPolicy: IfNotPresent
 requireImageDigest: false
+service:
+  image: ""
 substrate:
   installTimeoutSeconds: 270
 resources:
