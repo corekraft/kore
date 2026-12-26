@@ -11,6 +11,7 @@ export const ITEMS = [
   "expand-step",
   "pattern-match",
   "proof-run",
+  "activation-entry",
   "guardrail-activation",
   "evidence",
   "charter-review",
@@ -32,6 +33,7 @@ export type Findings = Readonly<
         | "scan"
         | "expand-step"
         | "proof-run"
+        | "activation-entry"
         | "guardrail-activation"
         | "evidence"
         | "charter-review"
@@ -44,6 +46,7 @@ export type Findings = Readonly<
     scan?: Check;
     "expand-step"?: Check;
     "proof-run"?: Check;
+    "activation-entry"?: Check;
     "guardrail-activation"?: Check;
     evidence?: Check;
     "charter-review"?: Check;
@@ -87,6 +90,7 @@ export function evaluateChecklist(
 
 const AUDIT_WHEN_UNLISTED: readonly Item[] = [
   "proof-run",
+  "activation-entry",
   "evidence",
   "charter-review",
   "live-run",
@@ -136,10 +140,14 @@ function evidenceCheck(findings: readonly AuditFinding[]): Check {
       };
 }
 
-function proofRunOf(report: Report): Check | undefined {
+function activationAuditOf(
+  report: Report,
+  key: "runAudits" | "entryAudits",
+): Check | undefined {
   const audits = (
-    report.hints?.["activation"] as { runAudits?: string[] } | undefined
-  )?.runAudits;
+    report.hints?.["activation"] as
+      Partial<Record<"runAudits" | "entryAudits", string[]>> | undefined
+  )?.[key];
   return audits === undefined
     ? undefined
     : { result: "fail", detail: audits.join("; ") };
@@ -154,7 +162,8 @@ export function applyChecklist(
   if (checks === undefined) {
     return report;
   }
-  const proofRun = proofRunOf(report);
+  const proofRun = activationAuditOf(report, "runAudits");
+  const entryRun = activationAuditOf(report, "entryAudits");
   const checklist = evaluateChecklist(
     {
       ci: checks.ci,
@@ -169,6 +178,7 @@ export function applyChecklist(
           ? { result: "pass" }
           : { result: "fail", detail: report.patternMismatch ?? "" },
       ...(proofRun === undefined ? {} : { "proof-run": proofRun }),
+      ...(entryRun === undefined ? {} : { "activation-entry": entryRun }),
       ...(report.guardrailChanges === undefined
         ? {}
         : {

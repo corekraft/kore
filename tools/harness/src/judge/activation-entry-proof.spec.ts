@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { parseIdea } from "../idea/index.js";
 import { activationCheck } from "./activation.js";
 import type { OverlayPair } from "./activation-rule.js";
-import { entryPair, input, vpsPair } from "./activation.fixtures.js";
+import { entryPair, file, input, VPS, vpsPair } from "./activation.fixtures.js";
 
 interface Outcome {
   number: string;
@@ -107,6 +107,57 @@ describe("an activation entry names the proof that the shared pick names", () =>
   });
 });
 
+describe("an activation entry names the proof that the shared pick names, with no entry and beside a clearance", () => {
+  it("accepts a flip with no entry, and reports the run audit and the missing entry", async () => {
+    const result = await activationCheck(
+      input({
+        files: [file(VPS)],
+        outcomes: outcomesOf(...NO_RERUN_CASE),
+        records: undefined,
+      }),
+    );
+    expect(result.refusals).toEqual([]);
+    expect(result.flips).toHaveLength(1);
+    expect(result.runAudits).toHaveLength(1);
+    expect(result.entryAudits?.join(" ")).toContain("whose proof is 0101");
+  });
+
+  it("names the rerun in the missing-entry audit when a rerun counts", async () => {
+    const result = await activationCheck(
+      input({
+        files: [file(VPS)],
+        outcomes: outcomesOf(...RERUN_CASE),
+        records: undefined,
+      }),
+    );
+    expect(result.entryAudits?.join(" ")).toContain("whose proof is 0103");
+  });
+
+  it("accepts an entry that names the nonprod proof beside a local clearance, as the flag activate pick does", async () => {
+    const result = await activationCheck(
+      input({
+        outcomes: outcomesOf(
+          {
+            number: "0101",
+            environment: "nonprod",
+            source: "live-run",
+          },
+          {
+            number: "0103",
+            environment: "local",
+            source: "release-gate-clearance",
+          },
+        ),
+        records: entryPair("0101"),
+        clearance: vi.fn(async () => true),
+        nonprodAccepted: vi.fn(async () => true),
+      }),
+    );
+    expect(result.refusals).toEqual([]);
+    expect(result.flips).toHaveLength(1);
+  });
+});
+
 const CONTEXT = "kore-vps";
 
 function withContext(pair: OverlayPair, kubeContext: string): OverlayPair {
@@ -174,31 +225,5 @@ describe("an activation entry names the proof that the shared pick names, when a
     expect(result.refusals.join(" ")).toContain(
       "the run gate cannot be read: GitHub returned 502 for 0101. Fix the unreadable outcome record or clearance that the error names, then rerun",
     );
-  });
-});
-
-describe("an activation entry names the proof that the shared pick names, beside a clearance", () => {
-  it("accepts an entry that names the nonprod proof beside a local clearance, as the flag activate pick does", async () => {
-    const result = await activationCheck(
-      input({
-        outcomes: outcomesOf(
-          {
-            number: "0101",
-            environment: "nonprod",
-            source: "live-run",
-          },
-          {
-            number: "0103",
-            environment: "local",
-            source: "release-gate-clearance",
-          },
-        ),
-        records: entryPair("0101"),
-        clearance: vi.fn(async () => true),
-        nonprodAccepted: vi.fn(async () => true),
-      }),
-    );
-    expect(result.refusals).toEqual([]);
-    expect(result.flips).toHaveLength(1);
   });
 });
