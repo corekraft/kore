@@ -106,6 +106,8 @@ async function withoutOverlay(): Promise<Manifest[]> {
     release,
     "--set-string",
     `image.digest=sha256:${"a".repeat(64)}`,
+    "--set-string",
+    "tls.issuer=kore-local-ca",
   );
 }
 
