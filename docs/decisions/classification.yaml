@@ -1522,6 +1522,16 @@
       "home": "identity",
       "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
     },
+  "0387":
+    {
+      "home": "platform",
+      "why": "Binds the rollout defaults of every workload, operator, API and Helm release to Argo CD syncs and the live fail check, across golden-path, catalog-engine, host-node, data-services and policy.",
+    },
+  "0388":
+    {
+      "home": "app-release",
+      "why": "Sets the app test agent that runs the spec.md paths of each published app, which the app-release domain owns.",
+    },
   "0389":
     {
       "home": "images",
@@ -1551,5 +1561,10 @@
     {
       "home": "agent-runtime",
       "why": "Decides where agent-runtime keeps its own records and the state of each ticket.",
+    },
+  "0415":
+    {
+      "home": "agent-runtime",
+      "why": "Sets a time-limited exception to It just works for the two one-replica stores of Agent Substrate on kore-nonprod.",
     },
 }

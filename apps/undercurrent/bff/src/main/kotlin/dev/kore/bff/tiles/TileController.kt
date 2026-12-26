@@ -1,8 +1,6 @@
 package dev.kore.bff.tiles
 
 import dev.kore.bff.events.EventDatabaseCondition
-import dev.kore.bff.events.EventRepository
-import dev.kore.bff.events.EventSettings
 import dev.kore.bff.signin.SigninSettings
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Conditional
@@ -17,7 +15,6 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.ObjectMapper
 
 data class WriteResponse(val seq: Long)
 
@@ -27,18 +24,17 @@ data class ErrorResponse(val error: String)
 @RequestMapping("/api/tiles")
 @Conditional(EventDatabaseCondition::class)
 class TileController(
-    private val repository: EventRepository,
-    private val settings: EventSettings,
+    private val tileStore: TileStore,
     private val snapshot: TileSnapshot,
-    private val mapper: ObjectMapper,
     private val signin: SigninSettings,
     private val prober: ProberCredentialCheck,
+    private val probeLimit: ProbeWriteLimit,
 ) {
     @PostMapping
     fun write(
         @RequestBody body: Map<String, Any?>,
         request: HttpServletRequest,
-    ): ResponseEntity<WriteResponse> {
+    ): ResponseEntity<*> {
         val authorization = request.getHeader(HttpHeaders.AUTHORIZATION)
         return if (isBearer(authorization)) {
             proberWrite(authorization, body)
@@ -50,35 +46,37 @@ class TileController(
     private fun proberWrite(
         authorization: String?,
         body: Map<String, Any?>,
-    ): ResponseEntity<WriteResponse> =
+    ): ResponseEntity<*> =
         if (prober.accepts(authorization)) {
             store(tileFrom(body))
         } else {
-            ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+            ResponseEntity.status(HttpStatus.UNAUTHORIZED).build<Any>()
         }
 
     private fun sessionWrite(
         body: Map<String, Any?>,
         request: HttpServletRequest,
-    ): ResponseEntity<WriteResponse> {
+    ): ResponseEntity<*> {
         val signedIn = request.userPrincipal != null
         val writeHeader = request.getHeader(WRITE_HEADER)
         val unmarked = headerRefusal(signin, signedIn, writeHeader)
-        if (unmarked != null) return ResponseEntity.status(unmarked).build()
+        if (unmarked != null) return ResponseEntity.status(unmarked).build<Any>()
         val tile = tileFrom(body)
         val refusal = writeRefusal(signin, signedIn, tile, writeHeader)
-        return if (refusal != null) ResponseEntity.status(refusal).build() else store(tile)
+        return when {
+            refusal != null -> ResponseEntity.status(refusal).build<Any>()
+            !signedIn && isProbe(tile) && !probeLimit.admit() -> probeLimited()
+            else -> store(tile)
+        }
     }
 
-    private fun store(tile: Tile): ResponseEntity<WriteResponse> {
-        val seq =
-            repository.append(
-                TILE_KIND,
-                mapper.writeValueAsString(tile),
-                settings.retention,
-            )
-        return ResponseEntity.status(HttpStatus.CREATED).body(WriteResponse(seq))
-    }
+    private fun probeLimited(): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
+            .body(ErrorResponse(PROBE_LIMITED))
+
+    private fun store(tile: Tile): ResponseEntity<WriteResponse> =
+        ResponseEntity.status(HttpStatus.CREATED).body(WriteResponse(tileStore.append(tile)))
 
     @GetMapping fun read(): TileBoard = snapshot.read()
 
