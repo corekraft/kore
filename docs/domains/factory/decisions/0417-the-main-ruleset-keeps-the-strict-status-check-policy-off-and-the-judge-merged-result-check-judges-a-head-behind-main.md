@@ -19,7 +19,7 @@ The declared main ruleset in `.github/rulesets/main.json` had the strict status 
 
 The declared main ruleset keeps `strict_required_status_checks_policy` off, as the live ruleset does. owner-main decided this on 2026-12-23. The owner approved it on 2026-12-25. A person made the edit.
 
-The policy stays off because the repository runs a limited number of GitHub jobs at one time. With the policy on, each merge to main means that every other open pull request must update its branch and run its checks again before it can merge, and those runs wait for the same jobs. Decide this again when the number of jobs no longer limits the merges.
+The policy stays off because the repository runs a limited number of GitHub jobs at one time. With the policy on, each merge to main means that every other open pull request must update its branch. It must then run its checks again before it can merge. Those runs wait for the same jobs. Decide this again when the number of jobs no longer limits the merges.
 
 ## What covers a head behind main
 
