@@ -39,6 +39,16 @@ test("with platform-shared-gateway off the Keycloak host stays under the bare pl
   ]);
 });
 
+test("the agent runtime is handed the whole issuer of the realm on the Keycloak host Keycloak serves, and no host to build it from", () => {
+  for (const environment of [sharedGatewayOn, sharedGatewayOff]) {
+    const args = platformHelmArgs(environment, "kore-agent-runtime");
+    expect(args).toEqual([
+      "--set-string",
+      `callerTokens.issuer=https://${keycloakHostname(environment)}/realms/platform`,
+    ]);
+  }
+});
+
 test("the portal is handed the same Keycloak host the Keycloak chart is, so its issuer names the host Keycloak serves", () => {
   const keycloakHost = (args: string[]) =>
     args.find((arg) => arg.startsWith("keycloakHostname="));

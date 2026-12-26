@@ -3,6 +3,9 @@ package dev.kore.bff.signin
 import dev.kore.bff.cockpit.FACTORY_PATH
 import dev.kore.bff.cockpit.INGEST_PATH
 import dev.kore.bff.cockpit.LANE_PATH
+import dev.kore.bff.flags.FlagStates
+import dev.kore.bff.liveness.LIVENESS_FLAG
+import dev.kore.bff.liveness.LIVENESS_PATH
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
@@ -19,6 +22,8 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
+import org.springframework.security.web.util.matcher.RequestMatcher
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
@@ -52,6 +57,7 @@ class SecurityConfiguration {
     fun filterChain(
         http: HttpSecurity,
         settings: SigninSettings,
+        flags: FlagStates,
     ): SecurityFilterChain =
         when (settings) {
             SigninSettings.Disabled -> {
@@ -68,6 +74,7 @@ class SecurityConfiguration {
                         RoutePolicy.publicPatterns.forEach {
                             authorize.requestMatchers(it).permitAll()
                         }
+                        authorize.requestMatchers(livenessWhileOn(flags)).permitAll()
                         authorize.anyRequest().authenticated()
                     }
                     .csrf { it.ignoringRequestMatchers("/api/tiles") }
@@ -84,6 +91,11 @@ class SecurityConfiguration {
             .authorizeHttpRequests { it.anyRequest().permitAll() }
             .csrf { it.disable() }
             .build()
+
+    private fun livenessWhileOn(flags: FlagStates): RequestMatcher {
+        val route = PathPatternRequestMatcher.pathPattern(LIVENESS_PATH)
+        return RequestMatcher { route.matches(it) && LIVENESS_FLAG in flags.onNames() }
+    }
 
     companion object {
         const val REGISTRATION_ID = "golden-path"

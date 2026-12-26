@@ -79,8 +79,11 @@ export async function checkedFactoryRecordOf(
       path,
     ],
   );
+  const causes = parts.main.causes.map(
+    (cause) => `The state of main is not known. ${cause}\n`,
+  );
   return schema.code === 0
-    ? { ok: true, record, notices }
+    ? { ok: true, record, notices: [...causes, ...notices] }
     : { ok: false, stderr: [schema.stderr] };
 }
 
