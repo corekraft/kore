@@ -628,7 +628,7 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
-run = ["npm --prefix tools/kore run test:integration", "mise run test-integration-harness"]
+run = ["mise run test-integration-kore", "mise run test-integration-harness"]
 
 [tasks.test-integration-kore]
 description = "Run the integration tier of tools/kore alone: the integration merge check's integration-kore job"
