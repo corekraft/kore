@@ -116,6 +116,23 @@ test("puts the declared policy back when a stopped run left no automated policy"
   assert.deepEqual(cluster.patches, [restoration]);
 });
 
+test("leaves a present policy alone and sends no patch", async () => {
+  const cluster = new FakeCluster(savedPolicy);
+
+  assert.equal(await restoreDeclaredPolicy(targetFor(cluster)), false);
+
+  assert.deepEqual(cluster.patches, []);
+});
+
+test("names the Application and says self-heal is still off when the restore fails", async () => {
+  const cluster = new FakeCluster(savedPolicy, restoration);
+
+  await assert.rejects(
+    withSelfHealPaused(targetFor(cluster), async () => undefined),
+    /Application opa-authorizer; self-heal is still off/,
+  );
+});
+
 test("the declared policy equals the authorizer's policy in the chart fixture", async () => {
   const text = await readFile(
     new URL("./fixtures/platform-config-delivery.local.yaml", import.meta.url),

@@ -96,6 +96,15 @@ export async function printApplication(
   }
 }
 
+async function restore(target: ApplicationTarget): Promise<void> {
+  const args = patchArgs(target, declaredPolicy);
+  await kubectl(target.runner, args).catch((error: unknown) => {
+    throw new Error(
+      `could not restore the automated sync policy of Application ${target.application}; self-heal is still off, and a new run of the outage test puts the declared policy back`,
+      { cause: error },
+    );
+  });
+}
 export async function restoreDeclaredPolicy(
   target: ApplicationTarget,
 ): Promise<boolean> {
@@ -118,13 +127,11 @@ export async function withSelfHealPaused<T>(
   }
   showApplication(target, document);
   await kubectl(target.runner, patchArgs(target, null));
-  const restore = () =>
-    kubectl(target.runner, patchArgs(target, declaredPolicy));
   let result: T;
   try {
     result = await body();
   } catch (error) {
-    await restore().catch((restoreError: unknown) => {
+    await restore(target).catch((restoreError: unknown) => {
       throw new AggregateError(
         [error, restoreError],
         `the body failed, and the automated sync policy of Application ${target.application} was not restored`,
@@ -132,7 +139,7 @@ export async function withSelfHealPaused<T>(
     });
     throw error;
   }
-  await restore();
+  await restore(target);
   return result;
 }
 
