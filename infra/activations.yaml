@@ -170,6 +170,12 @@
       "environment": "nonprod",
       "activatedAt": "2026-12-25T15:06:47.306Z",
       "proof": "0358"
+    },
+    {
+      "flag": "agent-runtime-service",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-26T06:14:24.476Z",
+      "proof": "0360"
     }
   ]
 }
