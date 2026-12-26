@@ -34,9 +34,10 @@ private fun apiAnswer(
     path: String,
     issue: String,
     issueStatus: Int,
+    ticket: Int = 7,
 ): GitHubResponse =
     when (path) {
-        "/repos/corekraft/kore/issues/7" -> GitHubResponse(issueStatus, issue.toByteArray())
+        "/repos/corekraft/kore/issues/$ticket" -> GitHubResponse(issueStatus, issue.toByteArray())
         "/repos/corekraft/kore/commits/main" -> GitHubResponse(200, """{"sha":"$SHA"}""".toByteArray())
         else -> GitHubResponse(404, ByteArray(0))
     }
@@ -53,9 +54,10 @@ private fun sources(
     issueStatus: Int = 200,
     archive: ByteArray = zipOf(mapOf("$TOP/docs/a.md" to "a".toByteArray())),
     owner: String = OWNER,
+    ticket: Int = 7,
 ): GitHubTicketSources =
     GitHubTicketSources(
-        GitHubTransport { _, path, _ -> apiAnswer(path, issue, issueStatus) },
+        GitHubTransport { _, path, _ -> apiAnswer(path, issue, issueStatus, ticket) },
         GitHubTransport { _, path, _ -> sourceAnswer(path, archive) },
         owner,
     )
@@ -244,6 +246,43 @@ class GitHubTicketSourcesTest {
             )
 
         assertEquals(listOf("$TOP/docs/a.md"), namesIn(sources(archive = archive).read(7).archive))
+    }
+
+    @Test
+    fun `gives the relay ticket the files directly below the image folder, and no file below a folder of it`() {
+        val archive =
+            zipOf(
+                mapOf(
+                    "$TOP/docs/a.md" to ByteArray(1),
+                    "$TOP/apps/agent-runtime/image/relay.py" to ByteArray(1),
+                    "$TOP/apps/agent-runtime/image/test_relay.py" to ByteArray(1),
+                    "$TOP/apps/agent-runtime/image/screens/x.txt" to ByteArray(1),
+                    "$TOP/apps/agent-runtime/src/Main.kt" to ByteArray(1),
+                ),
+            )
+
+        assertEquals(
+            listOf(
+                "$TOP/docs/a.md",
+                "$TOP/apps/agent-runtime/image/relay.py",
+                "$TOP/apps/agent-runtime/image/test_relay.py",
+            ),
+            namesIn(sources(archive = archive, ticket = 9304).read(9304).archive),
+        )
+    }
+
+    @Test
+    fun `gives ticket 7 no file of the image folder`() {
+        val archive = zipOf(mapOf("$TOP/docs/a.md" to ByteArray(1), "$TOP/apps/agent-runtime/image/relay.py" to ByteArray(1)))
+
+        assertEquals(listOf("$TOP/docs/a.md"), namesIn(sources(archive = archive).read(7).archive))
+    }
+
+    @Test
+    fun `refuses a file of the image folder over 2 MiB for the relay ticket`() {
+        val archive = zipOf(mapOf("$TOP/apps/agent-runtime/image/relay.py" to ByteArray(2 * MIB + 1)))
+
+        assertThrows(SourceTooLarge::class.java) { sources(archive = archive, ticket = 9304).read(9304) }
     }
 
     @Test

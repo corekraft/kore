@@ -126,7 +126,7 @@ class StoredTicketWork(
         changes: List<FileChange>,
     ): Record {
         if (changes.isEmpty()) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_EMPTY"), null)
-        refusalOf(changes, sourcePathsOf(dir))?.let { return finish(sandbox, dir, record.become(WorkState.REFUSED, it), null) }
+        refusalOf(record.ticket, changes, sourcePathsOf(dir))?.let { return finish(sandbox, dir, record.become(WorkState.REFUSED, it), null) }
         return when (val verdict = check.check(changes)) {
             is ResultVerdict.Refused ->
                 finish(sandbox, dir, record.become(WorkState.REFUSED, verdict.refusal.name), null)
@@ -139,21 +139,26 @@ class StoredTicketWork(
     }
 
     private fun refusalOf(
+        ticket: Int,
         changes: List<FileChange>,
         sourcePaths: Set<String>,
     ): String? {
         val written = changes.filterIsInstance<WrittenFile>()
         return when {
             changes.any(SecretForms::foundIn) -> SECRET
-            changes.any { !pathAllowed(it.path) } ||
-                changes.any { it is DeletedFile && it.path !in sourcePaths } -> "RESULT_PATH"
+            changes.any { !pathAllowed(ticket, it.path) } ||
+                changes.any { it is DeletedFile && (CodeWay.holds(ticket) || it.path !in sourcePaths) } -> "RESULT_PATH"
             written.any { !textAllowed(it.content) } -> "RESULT_TEXT"
             written.any { it.mode != "100644" } -> "RESULT_MODE"
             else -> null
         }
     }
 
-    private fun pathAllowed(path: String): Boolean {
+    private fun pathAllowed(
+        ticket: Int,
+        path: String,
+    ): Boolean {
+        if (CodeWay.holds(ticket)) return CodeWay.changes(ticket, path)
         val lower = path.lowercase()
         return path.startsWith("docs/") &&
             path.endsWith(".md") &&
@@ -255,10 +260,8 @@ class StoredTicketWork(
         return try {
             parse(json.readTree(Files.readAllBytes(file)))
         } catch (failure: Exception) {
-            throw IllegalStateException(
-                "Cannot read `$file`. Fix or remove that file; no new work starts until it reads.",
-                failure,
-            )
+            log.warn("The work record is corrupted: file {} class {}", file, failure.javaClass.simpleName)
+            throw WorkRecordUnreadable()
         }
     }
 
@@ -309,7 +312,8 @@ class StoredTicketWork(
         return try {
             Files.readAllLines(file).toSet()
         } catch (failure: Exception) {
-            throw IllegalStateException("Cannot read `$file`. Fix or remove that file; no result is checked until it reads.", failure)
+            log.warn("The source paths are corrupted: file {} class {}", file, failure.javaClass.simpleName)
+            throw WorkRecordUnreadable()
         }
     }
 

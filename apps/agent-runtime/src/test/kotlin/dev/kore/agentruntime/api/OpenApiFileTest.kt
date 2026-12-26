@@ -157,7 +157,7 @@ class OpenApiFileTest {
             answers.keys,
         )
         assertEquals(
-            listOf("200", "400", "401", "403", "404", "409", "410", "422", "502", "503"),
+            listOf("200", "400", "401", "403", "404", "409", "410", "422", "500", "502", "503"),
             answers["post $one/work"],
         )
         assertEquals(listOf("200", "401", "403", "502"), answers["get /api/v1/agent-sandboxes/owner-notices"])

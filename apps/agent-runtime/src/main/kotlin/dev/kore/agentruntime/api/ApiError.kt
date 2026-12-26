@@ -10,6 +10,7 @@ import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkRecordUnreadable
 import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRefused
 import dev.kore.agentruntime.sandbox.AdmissionRefused
@@ -317,7 +318,7 @@ class ApiErrors {
             "WORK_SOURCE",
             error,
             emptyMap(),
-            retry = true,
+            retry = error.retry,
             message = error.message?.takeIf(String::isNotBlank) ?: WORK_SOURCE_NEXT,
         )
 
@@ -328,6 +329,10 @@ class ApiErrors {
     @ExceptionHandler
     fun relayFailed(error: RelayFailed): ResponseEntity<ApiError> =
         refuse(HttpStatus.BAD_GATEWAY, "WORK_RELAY", error, emptyMap(), message = WORK_RELAY_NEXT)
+
+    @ExceptionHandler
+    fun workRecordUnreadable(error: WorkRecordUnreadable): ResponseEntity<ApiError> =
+        refuse(HttpStatus.INTERNAL_SERVER_ERROR, "WORK_RECORD", error, emptyMap(), retry = false, message = "The work record is corrupted. Ask the owner of agent-runtime to repair or remove it, then send the call again.")
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(

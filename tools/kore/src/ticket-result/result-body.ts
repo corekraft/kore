@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { codeWayFiles } from "./code-way.js";
 
 export interface Written {
   path: string;
@@ -109,7 +110,9 @@ function parseBody(value: unknown): Body {
       `The result lists ${files.length} files; the limit is ${MAX_FILES}. Split the change into smaller results.`,
     );
   }
-  const items = files.map(parseItem).sort(byPath);
+  const items = files
+    .map((entry, index) => parseItem(entry, index, ticket))
+    .sort(byPath);
   const paths = items.map((item) => item.path);
   if (new Set(paths).size !== paths.length) {
     throw new Error(
@@ -137,7 +140,7 @@ function parseBody(value: unknown): Body {
   return { ticket, base, digest, files: items, named: named as string[] };
 }
 
-function parseItem(value: unknown, index: number): Item {
+function parseItem(value: unknown, index: number, ticket: number): Item {
   const label = `Refused file ${index + 1}`;
   const entry = (value ?? {}) as Record<string, unknown>;
   if (typeof entry.path !== "string") {
@@ -145,13 +148,16 @@ function parseItem(value: unknown, index: number): Item {
       `${label}: its path is not a string. Give it a string path.`,
     );
   }
-  const problem = pathProblem(entry.path);
+  const problem = pathProblem(entry.path, ticket);
   if (problem !== undefined) {
-    throw new Error(
-      `${label}: its path ${problem}. Keep each path to a .md file below docs/, outside docs/agents/, that names neither AGENTS.md nor CLAUDE.md.`,
-    );
+    throw new Error(`${label}: its path ${problem}. ${pathRule(ticket)}`);
   }
   if (entry.deleted === true) {
+    if (codeWayFiles(ticket) !== undefined) {
+      throw new Error(
+        `${label}: the ticket ${ticket} may not delete a file. Keep the file and change it, or remove the entry, then rerun.`,
+      );
+    }
     return { path: entry.path, deleted: true };
   }
   if (entry.mode !== MODE) {
@@ -173,7 +179,15 @@ function parseItem(value: unknown, index: number): Item {
   return { path: entry.path, content };
 }
 
-function pathProblem(path: string): string | undefined {
+function pathRule(ticket: number): string {
+  const ways = codeWayFiles(ticket);
+  if (ways !== undefined) {
+    return `Keep each path to one of these files: ${ways.join(", ")}.`;
+  }
+  return "Keep each path to a .md file below docs/, outside docs/agents/, that names neither AGENTS.md nor CLAUDE.md.";
+}
+
+function pathProblem(path: string, ticket: number): string | undefined {
   const parts = path.split("/");
   if (
     Array.from(path).some(
@@ -187,6 +201,12 @@ function pathProblem(path: string): string | undefined {
   }
   if (parts.includes("") || parts.includes(".")) {
     return "has an empty or . part";
+  }
+  const ways = codeWayFiles(ticket);
+  if (ways !== undefined) {
+    return ways.includes(path)
+      ? undefined
+      : "is not one of the files that the ticket may change";
   }
   if (!path.startsWith("docs/") || !path.endsWith(".md")) {
     return "is not a .md file below docs/";

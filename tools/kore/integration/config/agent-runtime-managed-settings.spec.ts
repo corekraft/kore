@@ -43,6 +43,7 @@ test("Claude Code starts in a mode that asks before a change", async () => {
       allowedMcpServers: [],
       disableClaudeAiConnectors: true,
       forceLoginMethod: "claudeai",
+      model: "sonnet",
       enableArtifact: false,
       env: {
         ANTHROPIC_BASE_URL: "https://api.anthropic.com",
