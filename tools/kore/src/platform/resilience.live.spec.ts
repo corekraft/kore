@@ -18,7 +18,7 @@ import {
   describeReplicas,
   printApplication,
   withSelfHealPaused,
-} from "./resilience-outage.js";
+} from "./resilience-outage-support.js";
 import { platformStatus } from "./status.js";
 
 const restartable = ["cert-manager", "gatekeeper", "crossplane"];

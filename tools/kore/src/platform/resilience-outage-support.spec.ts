@@ -4,7 +4,7 @@ import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import {
   withSelfHealPaused,
   type ApplicationTarget,
-} from "./resilience-outage.js";
+} from "./resilience-outage-support.js";
 
 const savedPolicy = { prune: true, selfHeal: true };
 const removal = JSON.stringify({ spec: { syncPolicy: { automated: null } } });

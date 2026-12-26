@@ -23,6 +23,43 @@ interface Application {
   };
 }
 
+interface Deployment {
+  spec?: { replicas?: number };
+  status?: { availableReplicas?: number };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function specAndStatusAreRecords(value: Record<string, unknown>): boolean {
+  return ["spec", "status"].every(
+    (field) => value[field] === undefined || isRecord(value[field]),
+  );
+}
+
+function isApplication(value: unknown): value is Application {
+  return isRecord(value) && specAndStatusAreRecords(value);
+}
+
+function isDeployment(value: unknown): value is Deployment {
+  return isRecord(value) && specAndStatusAreRecords(value);
+}
+
+function parseDocument<T>(
+  stdout: string,
+  isType: (value: unknown) => value is T,
+  what: string,
+): T {
+  const value: unknown = JSON.parse(stdout);
+  if (!isType(value)) {
+    throw new Error(
+      `${what} is not the JSON object that this check reads; run kubectl get on it with --output=yaml to see its fields`,
+    );
+  }
+  return value;
+}
+
 async function kubectl(runner: Runner, args: string[]): Promise<string> {
   return (await runner.run("kubectl", args, { capture: true })).stdout;
 }
@@ -55,7 +92,11 @@ async function readApplication(
       "--output=json",
     ]),
   );
-  return JSON.parse(stdout) as Application;
+  return parseDocument(
+    stdout,
+    isApplication,
+    `Application ${target.application}`,
+  );
 }
 
 function starterOf(operation: Operation | undefined): string {
@@ -159,7 +200,7 @@ export async function describeReplicas(
   namespace: string,
   deployment: string,
 ): Promise<string> {
-  const document = JSON.parse(
+  const document = parseDocument(
     await kubectl(runner, [
       "--context",
       context,
@@ -169,9 +210,8 @@ export async function describeReplicas(
       `deployment/${deployment}`,
       "--output=json",
     ]),
-  ) as {
-    spec?: { replicas?: number };
-    status?: { availableReplicas?: number };
-  };
+    isDeployment,
+    `deployment/${deployment}`,
+  );
   return `spec.replicas ${document.spec?.replicas ?? "unset"} status.availableReplicas ${document.status?.availableReplicas ?? 0}`;
 }
