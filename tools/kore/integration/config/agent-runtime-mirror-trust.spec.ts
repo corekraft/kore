@@ -15,7 +15,7 @@ const serviceDigest =
   "sha256:<SERVICE_DIGEST_PUBLISH_3>";
 const serviceReference = `${serviceRepository}@${serviceDigest}`;
 const signer =
-  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787";
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07";
 const appSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@0123456789abcdef0123456789abcdef01234567";
 
