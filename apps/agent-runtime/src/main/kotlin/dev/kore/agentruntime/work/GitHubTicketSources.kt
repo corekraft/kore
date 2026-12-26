@@ -13,7 +13,6 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 private const val REPO = "corekraft/kore"
-private const val OWNER = "junners"
 private val APP_LOGINS = listOf("kore-writer[bot]", "kore-reviewer[bot]", "kore-judge[bot]", "kore-orchestrator[bot]")
 private val COMMIT_ID = Regex("[0-9a-f]{40}")
 private const val MIB = 1024L * 1024
@@ -27,6 +26,7 @@ private const val BUFFER = 8192
 class GitHubTicketSources(
     private val api: GitHubTransport,
     private val source: GitHubTransport,
+    private val owner: String,
 ) : TicketSources {
     private val mapper = ObjectMapper()
 
@@ -50,7 +50,7 @@ class GitHubTicketSources(
         val login = author?.path("login")?.asText().orEmpty()
         return login.isNotEmpty() &&
             when (author?.path("type")?.asText()) {
-                "User" -> login == OWNER
+                "User" -> login == owner
                 "Bot" -> login in APP_LOGINS
                 else -> false
             }

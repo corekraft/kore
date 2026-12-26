@@ -40,14 +40,18 @@ private fun sourceAnswer(
     archive: ByteArray,
 ): GitHubResponse = if (path == "/corekraft/kore/zip/$SHA") GitHubResponse(200, archive) else GitHubResponse(404, ByteArray(0))
 
+private const val OWNER = "junners"
+
 private fun sources(
     issue: String = issue(),
     issueStatus: Int = 200,
     archive: ByteArray = zipOf(mapOf("$TOP/docs/a.md" to "a".toByteArray())),
+    owner: String = OWNER,
 ): GitHubTicketSources =
     GitHubTicketSources(
         GitHubTransport { _, path, _ -> apiAnswer(path, issue, issueStatus) },
         GitHubTransport { _, path, _ -> sourceAnswer(path, archive) },
+        owner,
     )
 
 private fun zipOf(files: Map<String, ByteArray>): ByteArray {
@@ -92,6 +96,7 @@ class GitHubTicketSourcesTest {
                     asked += "source $path"
                     sourceAnswer(path, archive)
                 },
+                OWNER,
             ).read(7)
 
         assertEquals(
@@ -125,6 +130,14 @@ class GitHubTicketSourcesTest {
     }
 
     @Test
+    fun `trusts the ticket of the login that the configuration names, and refuses the old owner`() {
+        assertEquals("Add a note", sources(issue = issue(login = "other-owner"), owner = "other-owner").read(7).title)
+        assertThrows(TicketNotUsable::class.java) {
+            sources(issue = issue(login = OWNER), owner = "other-owner").read(7)
+        }
+    }
+
+    @Test
     fun `refuses a ticket of an account that is not trusted`() {
         assertThrows(TicketNotUsable::class.java) { sources(issue = issue(login = "someone")).read(7) }
     }
@@ -142,6 +155,7 @@ class GitHubTicketSourcesTest {
                 GitHubTransport { _, _, _ ->
                     GitHubResponse(0, ByteArray(0), IOException("The answer of GitHub did not end in time."))
                 },
+                OWNER,
             )
 
         assertThrows(SourceUnreadable::class.java) { stalled.read(7) }
