@@ -38,13 +38,13 @@ The phrases are:
 - `when hold all began`
 - `start time of hold all`
 
-The narrowing that the owner allowed is this list of phrases. A new phrase needs a recorded yes of the owner. The owner approved the change on the ticket ([comment of 2026-12-25](https://github.com/corekraft/kore/issues/6571#issuecomment-8077900214)).
+The narrowing that the owner allowed is this list of phrases. A new phrase needs a recorded yes of the owner. The owner approved the change on [Fix the ADR 0215 charter word match that refused a flag-service design question](https://github.com/corekraft/kore/issues/6571) ([comment of 2026-12-25](https://github.com/corekraft/kore/issues/6571#issuecomment-8077900214)).
 
-A question about hold all is always refused. The match names it as the spend limit when a spend pattern also matches, and as the charter limit otherwise.
+A paragraph that has hold all and a question mark is always refused. The match names it as the spend limit when a spend pattern also matches, and as the charter limit otherwise. A question that has no question mark in its paragraph is not protected in this way: it loses a listed phrase as a statement does.
 
 ## Consequences
 
-- A question that has hold all in it goes to the owner, as before.
+- A paragraph that has hold all and a question mark goes to the owner, as before.
 - A paragraph that has no question mark loses a listed phrase before the match. "It asks for no paid service, so we buy one." still refuses as spend, because the word buy remains.
 - A paragraph that has a question mark keeps every word and is matched as written.
 - Rule 1 of the charter in [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) still holds. Only the owner narrows a match pattern. The phrase list is the owner's narrowing, and this record is its only source.

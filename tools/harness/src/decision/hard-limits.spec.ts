@@ -89,7 +89,9 @@ const PARAGRAPH_WITHOUT_QUESTION: ReadonlyArray<readonly [string, string]> = [
   ["CRLF", "May we end it?\r\n\r\nThe job runs while hold all stands."],
 ];
 
-const ANSWERS_AS_ORIGIN_MAIN: ReadonlyArray<readonly [string, string]> = [
+const REFUSALS_WITHOUT_A_LISTED_PHRASE: ReadonlyArray<
+  readonly [string, string]
+> = [
   ["spend", "Without billing, can we add a card?"],
   ["spend", "No billing account exists, so we create one"],
   ["spend", "Is there no paid tier we should choose?"],
@@ -170,13 +172,13 @@ describe("hardLimit with the phrases that the match takes out", () => {
     );
   });
 
-  it("answers as origin/main does for each text that the phrase rules touch", () => {
-    const answered = ANSWERS_AS_ORIGIN_MAIN.map(([, sentence]) => [
+  it("keeps the spend and charter refusals for a text that has no listed phrase", () => {
+    const answered = REFUSALS_WITHOUT_A_LISTED_PHRASE.map(([, sentence]) => [
       hardLimit(sentence),
       sentence,
     ]);
 
-    expect(answered).toEqual(ANSWERS_AS_ORIGIN_MAIN);
+    expect(answered).toEqual(REFUSALS_WITHOUT_A_LISTED_PHRASE);
   });
 
   it.each(CHARTER_QUESTIONS)(
