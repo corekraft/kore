@@ -144,7 +144,7 @@ its start. So Agent Substrate does not run on a VM without its own filesystem.
 With `ate_state_volume` true, as for `kore-nonprod` only, the role also mounts
 an ext4 filesystem on that directory, before k3s at each start. The filesystem
 is on a second virtual disk, so no loop file is on the root disk. The disk is a
-30 GiB block volume of the thin pool, `kore-nonprod-atestate`. The `epyc-vms`
+10 GiB block volume of the thin pool, `kore-nonprod-atestate`. The `epyc-vms`
 role makes and attaches it, with the size `state_disk` of its VM list.
 
 - `ate_state_device` is the path of the disk in the VM. The inventory sets it.
