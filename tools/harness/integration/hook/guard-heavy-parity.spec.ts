@@ -51,6 +51,13 @@ const launched = (
   commands: ALL,
 });
 
+const joined = (label: string, heavy: (run: string) => string): Form => ({
+  label,
+  direct: (run) => run,
+  heavy,
+  commands: ALL,
+});
+
 const FORMS: Form[] = [
   inShell("the bare command", (run) => run, ALL),
   inShell("an assignment in front", (run) => `GIT_DIR=/x ${run}`, ALL),
@@ -174,6 +181,18 @@ const FORMS: Form[] = [
     "node at a full path",
     "/usr/bin/node skills/bin/harness.mjs",
     (run) => run,
+  ),
+  joined(
+    "a line join inside the word heavy-run",
+    (run) => `harness harness heavy\\\n-run -- ${run}`,
+  ),
+  joined(
+    "a line join before heavy-run",
+    (run) => `harness harness \\\nheavy-run -- ${run}`,
+  ),
+  joined(
+    "a line join between -- and the command",
+    (run) => `harness harness heavy-run -- \\\n${run}`,
   ),
 ];
 
