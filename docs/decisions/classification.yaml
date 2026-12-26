@@ -1577,4 +1577,9 @@
       "home": "agent-runtime",
       "why": "Decides the signature rule that covers the service image in the platform mirror on kore-nonprod.",
     },
+  "0424":
+    {
+      "home": "platform",
+      "why": "Sets the language rule for every tool under tools/, which binds the whole repository.",
+    },
 }
