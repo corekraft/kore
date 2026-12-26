@@ -11,6 +11,8 @@ Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 12 and
 
 Refines: [The image trust authority](0028-image-trust-authority.md) (who may sign), [Managed platform images from the mirror](0044-managed-platform-images-from-the-mirror.md) (the mirror mechanism)
 
+Refined by: [A second signature rule covers the service image in the platform mirror and starts in enforce](../../agent-runtime/decisions/0420-a-second-signature-rule-covers-the-service-image-in-the-platform-mirror-and-starts-in-enforce.md) (the service image in the platform mirror has its own list of trusted signers).
+
 ## Status
 
 Accepted on 2026-12-02 by the owner on [issue #2618](https://github.com/corekraft/kore/issues/2618), as written. The owner chose option A on 2026-11-30, conditional on [issue #2560](https://github.com/corekraft/kore/issues/2560), and #2560 accepted [The platform turns an app flag on from evidence it collected itself](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) on 2026-11-30, so the condition holds. Proposed 2026-11-20.
