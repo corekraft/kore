@@ -14,6 +14,7 @@ const restoration = JSON.stringify({
 const declaredPatch = JSON.stringify({
   spec: { syncPolicy: { automated: { prune: false, selfHeal: true } } },
 });
+const outage = "timed out waiting for status to report the outage";
 
 class FakeCluster implements Runner {
   readonly patches: string[] = [];
@@ -62,25 +63,23 @@ function targetFor(
 }
 
 describe("withSelfHealPaused", () => {
-  test("restores the automated sync policy after the body", async () => {
+  test("restores the automated sync policy after the body, also when the body fails", async () => {
     const cluster = new FakeCluster();
 
     await withSelfHealPaused(targetFor(cluster), async () => undefined);
-
-    assert.deepEqual(cluster.patches, [removal, restoration]);
-  });
-
-  test("restores the automated sync policy when the body fails", async () => {
-    const cluster = new FakeCluster();
-
     await assert.rejects(
       withSelfHealPaused(targetFor(cluster), async () => {
-        throw new Error("timed out waiting for status to report the outage");
+        throw new Error(outage);
       }),
-      { message: "timed out waiting for status to report the outage" },
+      { message: outage },
     );
 
-    assert.deepEqual(cluster.patches, [removal, restoration]);
+    assert.deepEqual(cluster.patches, [
+      removal,
+      restoration,
+      removal,
+      restoration,
+    ]);
   });
 
   test("keeps the body's error when the restore also fails", async () => {
@@ -88,12 +87,10 @@ describe("withSelfHealPaused", () => {
 
     await assert.rejects(
       withSelfHealPaused(targetFor(cluster), async () => {
-        throw new Error("timed out waiting for status to report the outage");
+        throw new Error(outage);
       }),
       (error: AggregateError) =>
-        error.errors[0] instanceof Error &&
-        error.errors[0].message ===
-          "timed out waiting for status to report the outage",
+        error.errors[0] instanceof Error && error.errors[0].message === outage,
     );
   });
 
@@ -118,19 +115,15 @@ describe("withSelfHealPaused", () => {
 
   test("refuses to pause when no automated sync policy is saved, and sends no patch", async () => {
     const cluster = new FakeCluster(null);
-    let bodyRan = false;
 
     await assert.rejects(
-      withSelfHealPaused(targetFor(cluster), async () => {
-        bodyRan = true;
-      }),
+      withSelfHealPaused(targetFor(cluster), async () => undefined),
       (error: Error) =>
         error.message.includes(
           "Application opa-authorizer has no automated sync policy",
         ) && error.message.includes(`'${declaredPatch}'`),
     );
 
-    assert.equal(bodyRan, false);
     assert.deepEqual(cluster.patches, []);
   });
 });

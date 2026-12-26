@@ -51,8 +51,6 @@ async function kubectl(runner: Runner, args: string[]): Promise<string> {
   return (await runner.run("kubectl", args, { capture: true })).stdout;
 }
 
-const declaredPolicy = { prune: false, selfHeal: true };
-
 function argocdArgs(context: string, verb: string[]): string[] {
   return ["--context", context, "--namespace", "argocd", ...verb];
 }
@@ -152,7 +150,7 @@ export async function withSelfHealPaused<T>(
   const saved = document.spec?.syncPolicy?.automated ?? null;
   if (saved === null) {
     throw new Error(
-      `Application ${target.application} has no automated sync policy, so a stopped earlier run may have left self-heal off; run \`${patchCommand(target, declaredPolicy)}\` to put the declared policy back, then rerun`,
+      `Application ${target.application} has no automated sync policy, so a stopped earlier run may have left self-heal off; run \`${patchCommand(target, { prune: false, selfHeal: true })}\` to put the declared policy back, then rerun`,
     );
   }
   await kubectl(target.runner, patchArgs(target, null));
