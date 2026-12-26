@@ -2,6 +2,7 @@ import {
   alertEmailHelmArgs,
   alertForwardingHelmArgs,
   applicationImageArgs,
+  backupAlertDataSourceHelmArgs,
   dashboardSidecarHelmArgs,
   featureEnabled,
   keycloakOperatorProbeHelmArgs,
@@ -38,6 +39,7 @@ export function trailingArgs(
     ...canaryProberHelmArgs(repository, component),
     ...sandboxEgressHelmArgs(repository, component.name),
     ...dashboardSidecarHelmArgs(repository.environment, component.name),
+    ...backupAlertDataSourceHelmArgs(repository.environment, component.name),
     ...prometheusPortalHelmArgs(repository.environment, component.name),
     ...keycloakOperatorProbeHelmArgs(repository.environment, component.name),
   ];

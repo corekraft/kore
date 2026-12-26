@@ -97,3 +97,28 @@ test("a request outside a cluster names the variable Kubernetes sets for the API
   );
   expect(request).not.toHaveBeenCalled();
 });
+
+test("a request that the API server does not answer within the limit is ended, and rejects with the limit as its cause", async () => {
+  vi.useFakeTimers();
+  try {
+    const req = new EventEmitter() as EventEmitter & {
+      end: () => void;
+      destroy: (error?: Error) => void;
+    };
+    req.end = vi.fn();
+    req.destroy = vi.fn();
+    vi.mocked(request).mockReturnValue(req as never);
+
+    const outcome = expect(
+      inClusterApiRequest(ENV, 5_000)("GET", PATH),
+    ).rejects.toThrow(
+      "the API server did not answer within 5 seconds, so the request was ended",
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    await outcome;
+    expect(req.destroy).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});

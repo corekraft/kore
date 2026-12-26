@@ -11,6 +11,7 @@ export {
   externalGatewayAcmeIssuersErrors,
 } from "./acme-issuers.js";
 export { acmeDns01Values } from "./acme-dns01.js";
+export { backupAlertDataSourceHelmArgs } from "./backup-alert-datasource.js";
 export { dashboardSidecarHelmArgs } from "./dashboard-sidecar.js";
 export { keycloakOperatorProbeHelmArgs } from "./keycloak-operator-probe.js";
 export { prometheusPortalHelmArgs } from "./prometheus-memory.js";
