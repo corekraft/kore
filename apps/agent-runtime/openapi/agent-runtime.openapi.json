@@ -354,6 +354,10 @@
             "description": "FIELD_INVALID: the body holds another field, or ticket is not a positive whole number.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
           "403": {
             "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }

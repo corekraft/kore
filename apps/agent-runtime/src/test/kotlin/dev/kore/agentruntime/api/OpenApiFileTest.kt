@@ -141,10 +141,15 @@ class OpenApiFileTest {
                 "post $one/suspend",
                 "post $one/resume",
                 "post $one/commands",
+                "post $one/work",
                 "get $one/terminal",
                 "get /api/v1/agent-sandboxes/owner-notices",
             ),
             answers.keys,
+        )
+        assertEquals(
+            listOf("200", "400", "401", "403", "404", "409", "410", "422", "502", "503"),
+            answers["post $one/work"],
         )
         assertEquals(listOf("200", "401", "403", "502"), answers["get /api/v1/agent-sandboxes/owner-notices"])
         assertEquals(listOf("200", "400", "401", "403", "502"), answers["get /api/v1/agent-sandboxes"])
@@ -222,7 +227,7 @@ class OpenApiFileTest {
     fun `each route lists the answer 401 CALLER_UNKNOWN`() {
         val routes = file.path("paths").values().flatMap { it.values() }
 
-        assertEquals(9, routes.size)
+        assertEquals(10, routes.size)
         routes.forEach {
             val description = it.path("responses").path("401").path("description").asString("")
             assertTrue("CALLER_UNKNOWN" in description, "${it.path("operationId").asString()} lists no 401")
