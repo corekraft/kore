@@ -19,20 +19,30 @@ import java.util.concurrent.TimeoutException
 
 class GrantsFailure(message: String, fix: String) : PortFailure(message, fix, message)
 
+internal fun grantsHttpClient(): HttpClient = HttpClient.newBuilder()
+    .followRedirects(HttpClient.Redirect.NEVER)
+    .connectTimeout(Duration.ofSeconds(2))
+    .proxy(HttpClient.Builder.NO_PROXY)
+    .build()
+
 class GrantsWorkerGrants(
     private val baseUrl: URI,
     private val bearerToken: () -> String? = { null },
-    private val http: HttpClient = HttpClient.newBuilder()
-        .followRedirects(HttpClient.Redirect.NEVER)
-        .connectTimeout(Duration.ofSeconds(2))
-        .build(),
+    private val http: HttpClient = grantsHttpClient(),
 ) : WorkerGrants {
     private val mapper = ObjectMapper()
 
-    override fun findBySandbox(sandboxId: String): WorkerIdentity? {
+    override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
+        val limit = Duration.ofMillis(minOf(TIMEOUT.toMillis(), deadline.remainingMillis()))
+        if (limit.isZero) {
+            throw GrantsFailure(
+                "the fetch reached its time limit before Grants was asked",
+                "Retry the fetch. The whole fetch has a time limit of 3.5 seconds.",
+            )
+        }
         val query = "sandboxId=" + URLEncoder.encode(sandboxId, StandardCharsets.UTF_8)
         val request = HttpRequest.newBuilder(baseUrl.resolve("/api/v1/worker-identities?$query"))
-            .timeout(TIMEOUT)
+            .timeout(limit)
             .header("Accept", "application/json")
         bearerToken()?.let { token ->
             try {
@@ -44,7 +54,7 @@ class GrantsWorkerGrants(
                 )
             }
         }
-        val response = send(request.GET().build())
+        val response = send(request.GET().build(), limit)
         return when (response.statusCode()) {
             200 -> readIdentity(response.body())
             404 -> null
@@ -59,14 +69,14 @@ class GrantsWorkerGrants(
         }
     }
 
-    private fun send(request: HttpRequest): HttpResponse<String> {
+    private fun send(request: HttpRequest, limit: Duration): HttpResponse<String> {
         val exchange = http.sendAsync(request, HttpResponse.BodyHandlers.ofString())
         try {
-            return exchange.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS)
+            return exchange.get(limit.toMillis(), TimeUnit.MILLISECONDS)
         } catch (stalled: TimeoutException) {
             exchange.cancel(true)
             throw GrantsFailure(
-                "Grants did not finish answering within ${TIMEOUT.toMillis()} ms",
+                "Grants did not finish answering within ${limit.toMillis()} ms",
                 "Check that Grants answers in time at the address in ${GrantsSettings.URL}, then retry the fetch.",
             )
         } catch (failed: ExecutionException) {
@@ -89,14 +99,21 @@ class GrantsWorkerGrants(
         } catch (malformed: JsonProcessingException) {
             throw unreadable("the answer is not JSON")
         }
-        val active = textField(node, "state") == "active"
+        val state = stateOf(textField(node, "state"))
         return WorkerIdentity(
             workerIdentityId = textField(node, "workerIdentityId"),
             suborg = textField(node, "suborg"),
-            secretNames = if (active) secretNamesOf(node) else emptySet(),
+            secretNames = if (state == IdentityState.ACTIVE) secretNamesOf(node) else emptySet(),
             endsAt = instantField(node, "expiresAt"),
-            revoked = !active,
+            state = state,
         )
+    }
+
+    private fun stateOf(word: String): IdentityState = when (word) {
+        "active" -> IdentityState.ACTIVE
+        "revoked" -> IdentityState.REVOKED
+        "expired" -> IdentityState.EXPIRED
+        else -> IdentityState.UNKNOWN
     }
 
     private fun textField(node: JsonNode, field: String): String {

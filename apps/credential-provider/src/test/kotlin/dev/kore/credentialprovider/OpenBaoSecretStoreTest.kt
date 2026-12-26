@@ -255,12 +255,12 @@ class OpenBaoSecretStoreTest {
         stand.readStatus = 500
         val lines = mutableListOf<String>()
         val grants = object : WorkerGrants {
-            override fun findBySandbox(sandboxId: String): WorkerIdentity = WorkerIdentity(
+            override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity = WorkerIdentity(
                 workerIdentityId = "worker-alpha",
                 suborg = "acme",
                 secretNames = setOf("payments"),
                 endsAt = Instant.parse("2099-01-01T00:00:00Z"),
-                revoked = false,
+                state = IdentityState.ACTIVE,
             )
         }
         val provider = CredentialProvider(grants, store(), "ate-demo-sandbox", Clock.systemUTC(), lines::add)
@@ -328,12 +328,12 @@ class OpenBaoSecretStoreTest {
     fun `reports an empty stored value as unavailable, and gives no value`() {
         stand.readBody = """{"data":{"data":{"value":""}}}"""
         val grants = object : WorkerGrants {
-            override fun findBySandbox(sandboxId: String): WorkerIdentity = WorkerIdentity(
+            override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity = WorkerIdentity(
                 workerIdentityId = "worker-alpha",
                 suborg = "acme",
                 secretNames = setOf("payments"),
                 endsAt = Instant.parse("2099-01-01T00:00:00Z"),
-                revoked = false,
+                state = IdentityState.ACTIVE,
             )
         }
         val lines = mutableListOf<String>()
@@ -400,6 +400,20 @@ class OpenBaoSecretStoreTest {
 
         assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(6))
         assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
+    }
+
+    @Test
+    fun `gives up at the caller's deadline when the login stalls, and sends no read`() {
+        stand.stalled = "login"
+        val store = store()
+        val deadline = Deadline.afterMillis(500)
+
+        val started = System.nanoTime()
+        val failure = assertThrows(StoreFailure::class.java) { store.read("acme", "payments", deadline) }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(2))
+        assertTrue(failure.message.orEmpty().contains("did not answer within the time limit"))
+        assertTrue(stand.requests.none { it.startsWith("GET") }, stand.requests.toString())
     }
 
 }
