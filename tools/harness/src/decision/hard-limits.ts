@@ -38,18 +38,12 @@ function withoutTakenOutPhrases(text: string): string {
     .join("");
 }
 
-export interface HardLimitOptions {
-  readonly isQuestion?: boolean;
-}
-
 export function hardLimit(
   text: string,
-  options: HardLimitOptions = {},
+  isQuestion: boolean,
 ): string | undefined {
   const read =
-    options.isQuestion === true && !text.includes("?")
-      ? text
-      : withoutTakenOutPhrases(text);
+    isQuestion && !text.includes("?") ? text : withoutTakenOutPhrases(text);
 
   return HARD_LIMITS.find((entry) =>
     entry.patterns.some((pattern) => pattern.test(read)),
@@ -59,6 +53,6 @@ export function hardLimit(
 export function namesHardLimit(category: string): boolean {
   return (
     HARD_LIMITS.some((entry) => entry.limit === category) ||
-    hardLimit(category) !== undefined
+    hardLimit(category, false) !== undefined
   );
 }

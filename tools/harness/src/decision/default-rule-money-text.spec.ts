@@ -3,7 +3,7 @@ import { briefFixture } from "./brief-support.js";
 import { decideDefault, type DefaultInput } from "./default-rule.js";
 import { repliesSince } from "./default-replies.js";
 import { screenedFor, screenHold, screenOn } from "./default-screen.js";
-import { matchedText } from "./matched-text.js";
+import { matchedParts } from "./matched-text.js";
 import {
   briefDigest,
   parseVerdict,
@@ -20,7 +20,7 @@ vi.mock("./default-screen.js", () => ({
   screenHold: vi.fn(),
   plainScreenOf: vi.fn(),
 }));
-vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
+vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn() }));
 vi.mock("./markers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markers.js")>()),
   parseVerdict: vi.fn(),
@@ -38,7 +38,7 @@ const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
 const DIGEST = "a".repeat(64);
-const MATCHED = "the question and the options";
+const MATCHED = { question: "", other: "the question and the options" };
 const SCREENED_TEXT =
   "the question, the recommendation, and a counter-argument";
 const HOLD = "the money screen holds the brief's text, so the owner keeps it";
@@ -136,7 +136,7 @@ beforeEach(() => {
   vi.mocked(repliesSince).mockReturnValue([]);
   vi.mocked(briefDigest).mockReturnValue(DIGEST);
   vi.mocked(parseVerdict).mockImplementation((body) => READS[body]);
-  vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(matchedParts).mockReturnValue(MATCHED);
   vi.mocked(screenOn).mockReturnValue(true);
   vi.mocked(screenedFor).mockReturnValue(SCREENED_TEXT);
   vi.mocked(screenHold).mockReturnValue(undefined);

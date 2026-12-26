@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseBrief, type BriefResult } from "./brief.js";
-import { matchedText } from "./matched-text.js";
-import { matchedBy } from "./matcher.js";
+import { matchedParts } from "./matched-text.js";
+import { matchedByParts } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { decisionRoute, type GatedRoute } from "./two-way-route.js";
 import { twoWayOf } from "./answer-route.js";
 
+const MATCHED_PARTS = { question: "", other: "the matched text" };
+
 vi.mock("./brief.js", () => ({
   parseBrief: vi.fn(),
 }));
-vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
+vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn() }));
 vi.mock("./matcher.js", () => ({
-  matchedBy: vi.fn(),
+  matchedByParts: vi.fn(),
 }));
 vi.mock("./markers.js", () => ({
   briefDigest: vi.fn(),
@@ -47,8 +49,8 @@ const ONE_WAY: GatedRoute = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(parseBrief).mockReturnValue(READABLE);
-  vi.mocked(matchedText).mockReturnValue("the matched text");
-  vi.mocked(matchedBy).mockReturnValue("product-scope");
+  vi.mocked(matchedParts).mockReturnValue(MATCHED_PARTS);
+  vi.mocked(matchedByParts).mockReturnValue("product-scope");
   vi.mocked(briefDigest).mockReturnValue("digest-now");
   vi.mocked(parseWriterMarker).mockReturnValue({
     role: "writer",
@@ -94,7 +96,7 @@ describe("twoWayOf reads a brief's two-way route through decisionRoute", () => {
 
     twoWayOf({ issue: ISSUE, body: BODY, comments }, true);
 
-    expect(matchedBy).toHaveBeenCalledWith("the matched text", false);
+    expect(matchedByParts).toHaveBeenCalledWith(MATCHED_PARTS, false);
     expect(decisionRoute).toHaveBeenCalledWith(
       {
         brief: READABLE,

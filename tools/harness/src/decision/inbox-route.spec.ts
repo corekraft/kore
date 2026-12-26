@@ -4,22 +4,22 @@ import type { BriefResult, DecisionBrief, MissingField } from "./brief.js";
 import { parseBrief } from "./brief.js";
 import { heldByOwner } from "./inbox-route-gates.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
-import { matchedText } from "./matched-text.js";
-import { matchedBy } from "./matcher.js";
+import { matchedParts } from "./matched-text.js";
+import { matchedByParts } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { decisionRoute } from "./two-way-route.js";
 
-vi.mock("./brief.js", () => ({
-  parseBrief: vi.fn(),
-}));
+const PARTS = { question: "", other: "the matched text" };
+
+vi.mock("./brief.js", () => ({ parseBrief: vi.fn() }));
 vi.mock("./markers.js", () => ({
   briefDigest: vi.fn(),
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
 }));
-vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
-vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
+vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn() }));
+vi.mock("./matcher.js", () => ({ matchedByParts: vi.fn() }));
 vi.mock("./reserved.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./reserved.js")>()),
   reservedCategory: vi.fn(),
@@ -96,7 +96,7 @@ function routed(route: "one-way" | "two-way" | "advisor") {
 
 beforeEach(() => {
   vi.mocked(parseBrief).mockReset();
-  vi.mocked(matchedBy).mockReset();
+  vi.mocked(matchedByParts).mockReset();
   vi.mocked(parseWriterMarker).mockReset();
   vi.mocked(parseVerdict).mockReset();
   vi.mocked(briefDigest).mockReset();
@@ -108,8 +108,8 @@ beforeEach(() => {
     model: "claude-haiku-5-5",
   });
   vi.mocked(parseVerdict).mockReturnValue(undefined);
-  vi.mocked(matchedText).mockReturnValue("the matched text");
-  vi.mocked(matchedBy).mockReturnValue(undefined);
+  vi.mocked(matchedParts).mockReturnValue(PARTS);
+  vi.mocked(matchedByParts).mockReturnValue(undefined);
   vi.mocked(parseBrief).mockReturnValue(brief());
   vi.mocked(decisionRoute).mockReturnValue(routed("one-way"));
 });
@@ -297,11 +297,11 @@ describe("inboxItemOf routes on what the default rule would count", () => {
   });
 
   it("matches the question and recommendation, and passes the reserved category names in force", () => {
-    vi.mocked(matchedBy).mockReturnValue("destruction");
+    vi.mocked(matchedByParts).mockReturnValue("destruction");
 
     inboxItemOf(decision(), false);
 
-    expect(matchedBy).toHaveBeenCalledWith("the matched text", false);
+    expect(matchedByParts).toHaveBeenCalledWith(PARTS, false);
     expect(decisionRoute).toHaveBeenCalledWith(
       expect.objectContaining({
         matched: "destruction",

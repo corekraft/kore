@@ -119,22 +119,22 @@ const REFUSALS_WITHOUT_A_LISTED_PHRASE: ReadonlyArray<
 
 describe("hardLimit", () => {
   it.each(NAMED)("names %s for %j", (limit, question) => {
-    expect(hardLimit(question)).toBe(limit);
+    expect(hardLimit(question, false)).toBe(limit);
   });
 
   it.each(OUTSIDE)("names no hard limit for %j", (question) => {
-    expect(hardLimit(question)).toBeUndefined();
+    expect(hardLimit(question, false)).toBeUndefined();
   });
 
   it.each(FACTORY)(
     "leaves %j to the factory, since only money stays with the owner",
     (question) => {
-      expect(hardLimit(question)).toBeUndefined();
+      expect(hardLimit(question, false)).toBeUndefined();
     },
   );
 
   it("matches without regard to case", () => {
-    expect(hardLimit("BUY THE DOMAIN?")).toBe("spend");
+    expect(hardLimit("BUY THE DOMAIN?", false)).toBe("spend");
   });
 
   it("keeps only the money and charter limits", () => {
@@ -155,26 +155,26 @@ describe("hardLimit with the phrases that the match takes out", () => {
   it.each(FLAG_SERVICE_SENTENCES)(
     "does not refuse a flag-service sentence that only uses the words hold all: %j",
     (sentence) => {
-      expect(hardLimit(sentence)).toBeUndefined();
+      expect(hardLimit(sentence, false)).toBeUndefined();
     },
   );
 
   it.each(TELEMETRY_SENTENCES)(
     "does not refuse a request that asks for no paid service or change: %j",
     (sentence) => {
-      expect(hardLimit(sentence)).toBeUndefined();
+      expect(hardLimit(sentence, false)).toBeUndefined();
     },
   );
 
   it("refuses a request that asks for no paid service and then buys one as spend", () => {
-    expect(hardLimit("It asks for no paid service, so we buy one.")).toBe(
-      "spend",
-    );
+    expect(
+      hardLimit("It asks for no paid service, so we buy one.", false),
+    ).toBe("spend");
   });
 
   it("keeps the spend and charter refusals for a text that has no listed phrase", () => {
     const answered = REFUSALS_WITHOUT_A_LISTED_PHRASE.map(([, sentence]) => [
-      hardLimit(sentence),
+      hardLimit(sentence, false),
       sentence,
     ]);
 
@@ -184,16 +184,18 @@ describe("hardLimit with the phrases that the match takes out", () => {
   it.each(CHARTER_QUESTIONS)(
     "refuses a question that has hold all in it as charter: %j",
     (question) => {
-      expect(hardLimit(question)).toBe("charter");
+      expect(hardLimit(question, false)).toBe("charter");
     },
   );
 
   it("keeps a phrase whose capitals differ, so the paragraph is refused as charter", () => {
-    expect(hardLimit("The job, While hold all stands, runs.")).toBe("charter");
+    expect(hardLimit("The job, While hold all stands, runs.", false)).toBe(
+      "charter",
+    );
   });
 
   it("keeps a phrase that runs on into a longer word", () => {
-    expect(hardLimit("The job runs while hold all standsfast.")).toBe(
+    expect(hardLimit("The job runs while hold all standsfast.", false)).toBe(
       "charter",
     );
   });
@@ -202,21 +204,32 @@ describe("hardLimit with the phrases that the match takes out", () => {
     expect(
       hardLimit(
         "The job runs while hold all stands and while hold all stands again.",
+        false,
       ),
+    ).toBeUndefined();
+  });
+
+  it("keeps every phrase in a question field that has no question mark", () => {
+    expect(hardLimit("May we act while hold all stands", true)).toBe("charter");
+  });
+
+  it("takes the phrases out of a question field that has a question mark, in a paragraph with no question mark", () => {
+    expect(
+      hardLimit("Which store?\n\nThe job runs while hold all stands.", true),
     ).toBeUndefined();
   });
 
   it.each(QUESTION_PARAGRAPHS)(
     "refuses a paragraph that has a question mark as charter: %j",
     (text) => {
-      expect(hardLimit(text)).toBe("charter");
+      expect(hardLimit(text, false)).toBe("charter");
     },
   );
 
   it.each(PARAGRAPH_WITHOUT_QUESTION)(
     "takes a phrase out of a paragraph with no question mark, after a question paragraph, with %s line ends",
     (_lineEnds, text) => {
-      expect(hardLimit(text)).toBeUndefined();
+      expect(hardLimit(text, false)).toBeUndefined();
     },
   );
 });

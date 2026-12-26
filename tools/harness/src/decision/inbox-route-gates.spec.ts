@@ -6,14 +6,14 @@ import {
 } from "./answer-labels.js";
 import type { DecisionBrief } from "./brief.js";
 import { gatesOf, heldByOwner } from "./inbox-route-gates.js";
-import { matchedText } from "./matched-text.js";
+import { matchedParts } from "./matched-text.js";
 import { screenedText } from "./money-screen.js";
 
-vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
+vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn() }));
 vi.mock("./money-screen.js", () => ({ screenedText: vi.fn() }));
 
 const BODY = "the brief body";
-const MATCHED = "the question and the options";
+const MATCHED = { question: "the question", other: "and the options" };
 const SCREENED = "the question, the recommendation and the reversibility";
 
 function brief(): { readonly brief: DecisionBrief } {
@@ -43,7 +43,7 @@ function decision(labels: readonly string[] = []) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(matchedParts).mockReturnValue(MATCHED);
   vi.mocked(screenedText).mockReturnValue(SCREENED);
 });
 
@@ -78,21 +78,21 @@ describe("gatesOf", () => {
 
   it("gives the no-default gate with its matched text and its screened text when only the no-default flag is on", () => {
     expect(gatesOf(decision(), brief(), NO_DEFAULT_ON)).toEqual([
-      { on: true, text: MATCHED, screened: SCREENED },
+      { on: true, parts: MATCHED, screened: SCREENED },
     ]);
   });
 
   it("gives the doubt gate with the same texts, after an undefined no-default gate, when the doubt flag is on", () => {
     expect(gatesOf(decision(), brief(), DOUBT_ON)).toEqual([
       undefined,
-      { on: true, text: MATCHED, screened: SCREENED },
+      { on: true, parts: MATCHED, screened: SCREENED },
     ]);
   });
 
   it("gives both gates when both flags are on", () => {
     expect(gatesOf(decision(), brief(), BOTH_ON)).toEqual([
-      { on: true, text: MATCHED, screened: SCREENED },
-      { on: true, text: MATCHED, screened: SCREENED },
+      { on: true, parts: MATCHED, screened: SCREENED },
+      { on: true, parts: MATCHED, screened: SCREENED },
     ]);
   });
 
@@ -100,8 +100,8 @@ describe("gatesOf", () => {
     "gives a decision labelled %s gates that are off, so the money screen still reads it but no advisor takes it",
     (label) => {
       expect(gatesOf(decision([label]), brief(), BOTH_ON)).toEqual([
-        { on: false, text: MATCHED, screened: SCREENED },
-        { on: false, text: MATCHED, screened: SCREENED },
+        { on: false, parts: MATCHED, screened: SCREENED },
+        { on: false, parts: MATCHED, screened: SCREENED },
       ]);
     },
   );
@@ -131,8 +131,8 @@ describe("gatesOf", () => {
 
   it("keeps the hard-limit text as on main, cut at a subheading, whichever advisor flag is on", () => {
     gatesOf(decision(), brief(), BOTH_ON);
-    expect(matchedText).toHaveBeenCalledWith(BODY, expect.anything(), true);
-    expect(matchedText).not.toHaveBeenCalledWith(
+    expect(matchedParts).toHaveBeenCalledWith(BODY, expect.anything(), true);
+    expect(matchedParts).not.toHaveBeenCalledWith(
       BODY,
       expect.anything(),
       true,
@@ -143,7 +143,7 @@ describe("gatesOf", () => {
 
 describe("gatesOf with decision-keep-money-only", () => {
   it("marks each gate as money-only when the flag is on", () => {
-    const gate = { on: true, text: MATCHED, screened: SCREENED };
+    const gate = { on: true, parts: MATCHED, screened: SCREENED };
     expect(
       gatesOf(decision(), brief(), {
         ...BOTH_ON,

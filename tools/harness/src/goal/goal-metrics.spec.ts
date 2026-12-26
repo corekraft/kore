@@ -187,12 +187,13 @@ describe("open hard-limit questions", () => {
       decision(1, "a", "soft"),
     ]);
     expect(found).toEqual([{ issue: 2, title: "b" }]);
-    expect(matchedBy).toHaveBeenCalledWith("q:hard\nr");
+    expect(matchedBy).toHaveBeenCalledWith("q:hard", true);
+    expect(matchedBy).toHaveBeenCalledWith("r", false);
   });
 
   it("matches an unreadable brief on its title and body, so it is not hidden", () => {
     hardLimitQuestions([decision(3, "hard title", "unparsed")]);
-    expect(matchedBy).toHaveBeenCalledWith("hard title\nunparsed");
+    expect(matchedBy).toHaveBeenCalledWith("hard title\nunparsed", false);
   });
 
   it("never lists the owner-items issue itself", () => {

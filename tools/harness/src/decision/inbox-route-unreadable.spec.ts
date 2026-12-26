@@ -7,10 +7,12 @@ import {
   type CommentRef,
   type OpenDecision,
 } from "./inbox-route.js";
-import { matchedText } from "./matched-text.js";
-import { matchedBy } from "./matcher.js";
+import { matchedParts } from "./matched-text.js";
+import { matchedByParts } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
+
+const MATCHED_PARTS = { question: "", other: "the matched text" };
 
 vi.mock("./brief.js", () => ({ parseBrief: vi.fn() }));
 vi.mock("./markers.js", () => ({
@@ -18,8 +20,8 @@ vi.mock("./markers.js", () => ({
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
 }));
-vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
-vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
+vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn() }));
+vi.mock("./matcher.js", () => ({ matchedByParts: vi.fn() }));
 vi.mock("./inbox-route-gates.js", () => ({
   gatesOf: vi.fn(() => []),
   heldByOwner: vi.fn(() => false),
@@ -57,8 +59,8 @@ beforeEach(() => {
   });
   vi.mocked(briefDigest).mockReturnValue("c".repeat(64));
   vi.mocked(parseVerdict).mockReturnValue(undefined);
-  vi.mocked(matchedText).mockReturnValue("the matched text");
-  vi.mocked(matchedBy).mockReturnValue(undefined);
+  vi.mocked(matchedParts).mockReturnValue(MATCHED_PARTS);
+  vi.mocked(matchedByParts).mockReturnValue(undefined);
   vi.mocked(decisionRoute).mockReturnValue({
     route: "one-way",
     audited: "one-way",
