@@ -9,6 +9,8 @@ last-verified: 2026-12-26
 
 Source: [Step 9: Workload Identity, Application Image Trust, and Policy](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
 
+Refines: [App images are trusted by the platform workflow's identity and three attestations](../../images/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md) (the service image is in the platform mirror, so it gets a second list of trusted signers that is read at the original repository).
+
 ## Context
 
 kore-nonprod pulls the agent-runtime service image from the platform mirror. The signature of that image is stored with the original repository, not with the mirror repository. The existing signature rule of the application images does not name the mirror repository, so it cannot find the signature of the mirrored image.
@@ -29,7 +31,7 @@ The rule can start in enforce because of what it covers, which is checked in the
 - It has one authority with one keyless identity, the signer of the app image workflow. It holds no key and no static trust.
 - Its source is the original repository, where the signature is stored. A mirror image is trusted only with that signature.
 
-The proof is that the published agent-runtime service image was admitted on kore-nonprod under this rule on 2026-12-26. The record of that admission is [the comment on the ticket that records it](https://github.com/corekraft/kore/issues/9208#issuecomment-8080396459).
+The proof is that the published agent-runtime service image was admitted on kore-nonprod under this rule on 2026-12-26. The record of that admission is [Prove agent-runtime-service on kore-local](https://github.com/corekraft/kore/issues/9208#issuecomment-8080396459).
 
 ## Consequences
 
