@@ -302,6 +302,7 @@ export interface Repository {
   suborgs?: readonly string[] | undefined;
   foreignNames?: readonly string[] | undefined;
   applicationImages?: readonly ApplicationImage[] | undefined;
+  sandboxEgressHosts?: readonly string[] | undefined;
   warnings?: string[] | undefined;
 }
 

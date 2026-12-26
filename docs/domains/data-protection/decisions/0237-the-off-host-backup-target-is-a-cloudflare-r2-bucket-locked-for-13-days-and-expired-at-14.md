@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The off-host backup target is three Cloudflare R2 buckets, kore-backups for the database backups, kore-stage-ledger for the stage-ledger copy and kore-flagger-backups for the Flagger backups, made by a person-applied OpenTofu stack with no backend; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
+summary: The off-host backup target is three Cloudflare R2 buckets, kore-backups for the database backups, kore-stage-ledger for the stage-ledger copy and kore-flagger-backups, which stays unused, made by a person-applied OpenTofu stack with no backend; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
 date: 2026-12-08
 last-verified: 2026-12-08
 ---
@@ -144,3 +144,19 @@ path and an own bucket always go together.
   applies the Secret of the entry from stdin.
 
 No environment declares an entry yet, and `database-backups` is off.
+
+## Refinement, 2026-12-24: validation refuses an own-target entry while database-backups is on
+
+While `database-backups` is on, `kore validate` refuses each `backup.databaseTargets` entry. The message names the entry and [A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927). An own target has no allowed source for its keys, so validation refuses the entry. A second write identity for one database, on the box, sits outside the secrets store. No recorded exception names it. With the flag off, validation accepts an entry, as before, and no overlay declares one. This section refines "The overlay gives a database its own bucket" above.
+
+## Refinement, 2026-12-24: the own-target write and restore refuse for good
+
+[A database with its own backup target has no allowed key source](https://github.com/corekraft/kore/issues/8927) makes two paths refuse. `kore backup write-credential --database <claim name>` refuses after the `database-backups` check, so nothing is read or applied. A restore of a backup under a service path refuses before it reads any identity, because only an own backup target writes a service path. Both refusals are final. No database gets its own backup target, bucket, path or key.
+
+This section refines "The write key" and "Restore" above. With the flag off, the output stays the same as before this refinement.
+
+## Refinement, 2026-12-24: the main write works only in vps, and Flagger's backups go into kore-backups
+
+This reverses the refinement "Flagger has its own backup bucket" of 2026-12-23 above. The Flagger database's backups go into the main backup bucket, `kore-backups`, under the shared key form `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`. `kore-flagger-backups` stays unused. The reason is that a bucket of its own would be an own target for one database, and that path refuses for good.
+
+The main target's write command works only in the `vps` environment in this change, and only for a target of kind `interim`. Every other environment refuses it, and a `vps` target of another kind is refused too, so nothing is read or applied. This change opens the command only for the SeaweedFS write identity. [Application secrets never enter git, not even encrypted](../../secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md) names that identity as its exception. A target of another kind takes another key, and this change does not open the command for it. A later change opens nonprod and prod.

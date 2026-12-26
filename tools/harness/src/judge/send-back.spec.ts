@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrView } from "./checks.js";
 
 vi.mock("../sender/index.js", () => ({
@@ -6,13 +6,27 @@ vi.mock("../sender/index.js", () => ({
     body.replace(/^sender: [^\n]*\n/u, ""),
   ),
 }));
+vi.mock("./trusted-comments.js");
 import {
   hasSentBack,
+  ignoredSendBackLine,
   sendBackBody,
   sendBackHead,
   sentBackAt,
   sendBackReason,
 } from "./send-back.js";
+import { trustedPrComments } from "./trusted-comments.js";
+
+beforeEach(() => {
+  vi.mocked(trustedPrComments).mockImplementation((comments) => comments);
+});
+
+const TRUST = { owner: "junners" };
+const fromUser = (body: string, author: string) => ({
+  ...comment(body),
+  author,
+  type: "User",
+});
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 
@@ -119,6 +133,60 @@ describe("sentBackAt", () => {
     const older = sendBackBody("the diff is empty", "1111111");
     expect(
       sentBackAt(view([comment(older)]), "the diff is empty"),
+    ).toBeUndefined();
+  });
+});
+
+describe("hasSentBack and sentBackAt take a send-back only from the comments the trusted filter keeps", () => {
+  const body = sendBackBody("the diff is empty", HEAD);
+
+  it("gives the trust to the filter, and does not count a send-back the filter leaves out", () => {
+    const outside = view([fromUser(body, "someone")]);
+    vi.mocked(trustedPrComments).mockReturnValue([]);
+    expect(hasSentBack(outside, "the diff is empty", TRUST)).toBe(false);
+    expect(sentBackAt(outside, "the diff is empty", TRUST)).toBeUndefined();
+    expect(trustedPrComments).toHaveBeenCalledWith(outside.comments, TRUST);
+  });
+
+  it("counts the send-back the filter keeps, at the time it was posted", () => {
+    const owned = fromUser(body, "junners");
+    vi.mocked(trustedPrComments).mockReturnValue([owned]);
+    expect(hasSentBack(view([owned]), "the diff is empty", TRUST)).toBe(true);
+    expect(sentBackAt(view([owned]), "the diff is empty", TRUST)).toBe(
+      "2026-11-14T10:00:00Z",
+    );
+  });
+});
+
+describe("ignoredSendBackLine names a send-back that the filter left out, by count and pull request only", () => {
+  const body = sendBackBody("the diff is empty", HEAD);
+
+  it("prints one line with the count and the pull request, and no text or author", () => {
+    const kept = fromUser("principles-review: none", "x");
+    const comments = [fromUser(body, "someone"), kept];
+    vi.mocked(trustedPrComments).mockReturnValue([kept]);
+    const line = ignoredSendBackLine(comments, TRUST, 42);
+    expect(line).toBe(
+      "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).",
+    );
+    expect(line).not.toContain("someone");
+    expect(line).not.toContain("diff is empty");
+  });
+
+  it("gives the filter the whole list, so one comment with no account cannot fail a list that is sound", () => {
+    const accountless = { ...comment(body), author: "" };
+    const kept = fromUser("hello", "junners");
+    const comments = [accountless, kept];
+    vi.mocked(trustedPrComments).mockReturnValue([kept]);
+    expect(ignoredSendBackLine(comments, TRUST, 42)).toBe(
+      "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).",
+    );
+    expect(trustedPrComments).toHaveBeenCalledWith(comments, TRUST);
+  });
+
+  it("prints nothing while the filter is off", () => {
+    expect(
+      ignoredSendBackLine([fromUser(body, "someone")], undefined, 42),
     ).toBeUndefined();
   });
 });

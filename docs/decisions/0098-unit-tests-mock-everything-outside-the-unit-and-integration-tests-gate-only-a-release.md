@@ -109,7 +109,7 @@ integration for every path below, not only for `.claude/hooks` and
 - **`integration-harness`** also runs for `tools/harness/**`,
   `tools/kore/.husky/**`, `tools/kore/package.json`,
   `tools/kore/scripts/nightly.sh` and `tools/kore/vitest.integration.config.ts`.
-- **`integration-kore`** also runs for `tools/kore/**`,
+- **`integration-kore`** also runs for `tools/kore/**`, `infra/**`,
   `tools/harness/src/session/panes-core.ts`,
   `tools/harness/src/session/panes-window-check.ts` and
   `tools/harness/osv-scanner.toml`, and for each pull request that deletes or
@@ -118,6 +118,13 @@ integration for every path below, not only for `.claude/hooks` and
   progress is not cancelled, but a newer push replaces a pending run, so an
   intermediate commit can go unchecked until a later run or the nightly. A
   manual `workflow_dispatch` run starts both jobs.
+
+Added 2026-12-23: `integration-kore` also runs for `infra/**`. Many specs of
+that job read files under `infra/`. A pull request that changed only
+`infra/environments/nonprod/services/undercurrent.release.json` skipped the job,
+and main then failed. Owner-main ordered the change. The job takes about 7
+minutes, so each pull request that changes a file under `infra/` pays that cost.
+See [integration-kore runs when a pull request changes a file under infra/](https://github.com/corekraft/kore/issues/8687).
 
 `tools/harness` is in the harness rule because the hooks run a bundle that each
 checkout builds from `tools/harness/src`. A change there changes what

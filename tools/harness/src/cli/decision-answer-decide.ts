@@ -94,7 +94,7 @@ export interface AnswerFlags {
   readonly charterOn?: boolean;
   readonly unreadableOn?: boolean;
   readonly chains?: Pick<Ledger, "listOfKind">;
-  readonly trust?: AuthorTrust;
+  readonly trust: AuthorTrust | undefined;
 }
 
 export async function answerFlagsOf(
@@ -116,7 +116,7 @@ export async function answerFlagsOf(
       ? { unreadableOn: true }
       : {}),
     readingOn: await decisionFreeTextReadbackOn(fs, root),
-    ...(trust.value === undefined ? {} : { trust: trust.value }),
+    trust: trust.value,
   };
   if (!(await decisionBriefDedupeOn(fs, root))) {
     return flags;
@@ -177,7 +177,7 @@ export async function decideOne(
       repo,
       flags.chains,
       flags.unreadableOn === true,
-      ...(flags.trust === undefined ? [] : [flags.trust]),
+      flags.trust,
     )(decision.number));
   if (carried && "error" in carried) {
     return carried;

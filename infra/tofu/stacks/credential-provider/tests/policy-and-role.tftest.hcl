@@ -66,6 +66,95 @@ run "refuses_a_star" {
   expect_failures = [var.suborgs]
 }
 
+run "refuses_a_plus" {
+  command = plan
+
+  variables {
+    suborgs = ["alpha+1"]
+  }
+
+  expect_failures = [var.suborgs]
+}
+
+run "fixed_names_of_the_role_and_the_policy" {
+  command = plan
+
+  assert {
+    condition     = vault_kubernetes_auth_backend_role.credential_provider.role_name == "kore-credential-provider" && vault_kubernetes_auth_backend_role.credential_provider.backend == "kubernetes"
+    error_message = "The role must be named kore-credential-provider in the kubernetes auth method."
+  }
+
+  assert {
+    condition     = vault_policy.credential_provider.name == "kore-credential-provider"
+    error_message = "The policy must be named kore-credential-provider."
+  }
+}
+
+run "a_run_cannot_change_the_role_name" {
+  command = plan
+
+  variables {
+    role_name = "other-role"
+  }
+
+  assert {
+    condition     = vault_kubernetes_auth_backend_role.credential_provider.role_name == "kore-credential-provider"
+    error_message = "A run must not change the role name. The role name is a fixed value in main.tf."
+  }
+}
+
+run "a_run_cannot_change_the_policy_name" {
+  command = plan
+
+  variables {
+    policy_name = "other-policy"
+  }
+
+  assert {
+    condition     = vault_policy.credential_provider.name == "kore-credential-provider"
+    error_message = "A run must not change the policy name. The policy name is a fixed value in main.tf."
+  }
+}
+
+run "a_run_cannot_change_the_kubernetes_auth_mount" {
+  command = plan
+
+  variables {
+    kubernetes_auth_mount = "other-auth"
+  }
+
+  assert {
+    condition     = vault_kubernetes_auth_backend_role.credential_provider.backend == "kubernetes"
+    error_message = "A run must not change the auth mount. The auth mount is a fixed value in main.tf."
+  }
+}
+
+run "a_run_cannot_change_the_service_account_name" {
+  command = plan
+
+  variables {
+    service_account_name = "other-account"
+  }
+
+  assert {
+    condition     = contains(vault_kubernetes_auth_backend_role.credential_provider.bound_service_account_names, "credential-provider") && length(vault_kubernetes_auth_backend_role.credential_provider.bound_service_account_names) == 1
+    error_message = "A run must not change the ServiceAccount name. The ServiceAccount name is a fixed value in main.tf."
+  }
+}
+
+run "a_run_cannot_change_the_service_account_namespace" {
+  command = plan
+
+  variables {
+    service_account_namespace = "other-namespace"
+  }
+
+  assert {
+    condition     = contains(vault_kubernetes_auth_backend_role.credential_provider.bound_service_account_namespaces, "kore-credential-provider") && length(vault_kubernetes_auth_backend_role.credential_provider.bound_service_account_namespaces) == 1
+    error_message = "A run must not change the ServiceAccount namespace. The namespace is a fixed value in main.tf."
+  }
+}
+
 run "binds_service_account_and_audience" {
   command = plan
 

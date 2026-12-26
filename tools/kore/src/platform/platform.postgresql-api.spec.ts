@@ -4,8 +4,11 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { loadRepository } from "../config/index.js";
 
+let local: ReturnType<typeof loadRepository> | undefined;
+const localRepository = () => (local ??= loadRepository("local"));
+
 async function read(relative: string): Promise<string> {
-  const repository = await loadRepository("local");
+  const repository = await localRepository();
   return await readFile(join(repository.root, relative), "utf8");
 }
 

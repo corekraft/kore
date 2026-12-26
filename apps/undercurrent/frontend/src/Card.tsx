@@ -1,5 +1,5 @@
 import type { ActivationStage, StageProof } from './api';
-import type { Feature, Idea, Plan, Service, ServiceKind, SnapshotSource, StripDay, Uptime } from './verdict';
+import type { Feature, Idea, IdeaStage, Plan, Service, ServiceKind, SnapshotSource, StripDay, Uptime } from './verdict';
 import { freshnessOf, type FieldKind, type Freshness } from './freshness';
 import { Age } from './Age';
 import { Stamp } from './Stamp';
@@ -62,7 +62,28 @@ function rowFreshness(kind: FieldKind, asOf: string | null | undefined, now: Dat
   return { freshness, fresh: String(!pageGrey && freshness === 'fresh') };
 }
 
-function UptimeRow({ environment, reading, now, pageGrey }: { readonly environment: string; readonly reading: Uptime; readonly now: Date; readonly pageGrey: boolean }) {
+function worstDayCaption(worst: { readonly date: string; readonly downMinutes: number }, uptimeStrip: boolean): string {
+  if (!uptimeStrip) return `worst ${worst.date.slice(5)}: ${String(worst.downMinutes)} min`;
+  return `worst day: ${String(worst.downMinutes)} down min on ${worst.date}`;
+}
+
+function lastRecordCaption(reading: Uptime): string {
+  return reading.lastRecord === null ? 'no record reported' : `last record ${reading.lastRecord}`;
+}
+
+function UptimeRow({
+  environment,
+  reading,
+  now,
+  pageGrey,
+  uptimeStrip,
+}: {
+  readonly environment: string;
+  readonly reading: Uptime;
+  readonly now: Date;
+  readonly pageGrey: boolean;
+  readonly uptimeStrip: boolean;
+}) {
   const { freshness, fresh } = rowFreshness('uptime', reading.asOf, now, pageGrey);
   return (
     <li data-fresh={fresh}>
@@ -76,9 +97,12 @@ function UptimeRow({ environment, reading, now, pageGrey }: { readonly environme
         ))}
       </span>
       {reading.worstDay === null ? null : (
-        <span className="chip meta">{`worst ${reading.worstDay.date.slice(5)}: ${String(reading.worstDay.downMinutes)} min`}</span>
+        <span className="chip meta">{worstDayCaption(reading.worstDay, uptimeStrip)}</span>
       )}
       {reading.deploys === null ? null : <span className="chip meta">{`${String(reading.deploys.count)} deploys`}</span>}
+      {uptimeStrip && reading.state === 'unknown' ? (
+        <span className="chip meta">{lastRecordCaption(reading)}</span>
+      ) : null}
       <Stamp asOf={reading.asOf} freshness={freshness} now={now} />
     </li>
   );
@@ -104,7 +128,32 @@ function FeatureRow({ feature, environments, now, pageGrey }: { readonly feature
   );
 }
 
-function IdeaRow({ idea, now, pageGrey }: { readonly idea: Idea; readonly now: Date; readonly pageGrey: boolean }) {
+const GLANCE_STAGES: ReadonlyArray<{ readonly stage: IdeaStage; readonly word: string }> = [
+  { stage: 'refine', word: 'Refine' },
+  { stage: 'approved', word: 'Approved' },
+  { stage: 'building', word: 'Building' },
+  { stage: 'merged', word: 'Merged' },
+  { stage: 'outcome', word: 'Outcome' },
+];
+
+function StageDots({ stage }: { readonly stage: IdeaStage }) {
+  const reached = GLANCE_STAGES.findIndex((glance) => glance.stage === stage);
+  return (
+    <span className="idea-dots" role="img" aria-label={`Stage ${stage}`}>
+      {GLANCE_STAGES.map((glance, index) => (
+        <span
+          key={glance.stage}
+          className="idea-dot"
+          data-glance-stage={glance.stage}
+          data-lit={String(index <= reached)}
+          title={glance.word}
+        />
+      ))}
+    </span>
+  );
+}
+
+function LegacyIdeaRow({ idea, now, pageGrey }: { readonly idea: Idea; readonly now: Date; readonly pageGrey: boolean }) {
   const { freshness, fresh } = rowFreshness('idea', idea.asOf, now, pageGrey);
   return (
     <li data-fresh={fresh}>
@@ -127,6 +176,46 @@ function IdeaRow({ idea, now, pageGrey }: { readonly idea: Idea; readonly now: D
       ) : null}
       <Stamp asOf={idea.asOf} freshness={freshness} now={now} />
     </li>
+  );
+}
+
+function GlanceIdeaRow({ idea, now, pageGrey }: { readonly idea: Idea; readonly now: Date; readonly pageGrey: boolean }) {
+  const { freshness, fresh } = rowFreshness('idea', idea.asOf, now, pageGrey);
+  return (
+    <li data-fresh={fresh}>
+      <span className="idea-title">{idea.title}</span>
+      <StageDots stage={idea.stage} />
+      <span className="chip" data-idea-state={idea.state}>
+        {idea.state}
+      </span>
+      {idea.blocked === null ? null : (
+        <span className="chip" data-flag="blocked" data-glance="blocked">{`Blocked: ${idea.blocked.cause}, ${String(idea.blocked.sinceHours)} h`}</span>
+      )}
+      {idea.moneyAsk ? (
+        <span className="chip" data-flag="money">
+          Needs your money OK
+        </span>
+      ) : null}
+      <Stamp asOf={idea.asOf} freshness={freshness} now={now} />
+    </li>
+  );
+}
+
+function IdeaRow({
+  idea,
+  now,
+  pageGrey,
+  glanceStages,
+}: {
+  readonly idea: Idea;
+  readonly now: Date;
+  readonly pageGrey: boolean;
+  readonly glanceStages: boolean;
+}) {
+  return glanceStages ? (
+    <GlanceIdeaRow idea={idea} now={now} pageGrey={pageGrey} />
+  ) : (
+    <LegacyIdeaRow idea={idea} now={now} pageGrey={pageGrey} />
   );
 }
 
@@ -179,6 +268,8 @@ export function Card({
   availabilityWord = null,
   availabilityMark,
   activation = [],
+  uptimeStrip = false,
+  glanceStages = false,
 }: {
   readonly service: Service;
   readonly plan?: Plan;
@@ -190,6 +281,8 @@ export function Card({
   readonly availabilityWord?: string | null;
   readonly availabilityMark?: string;
   readonly activation?: ActivationStage[];
+  readonly uptimeStrip?: boolean;
+  readonly glanceStages?: boolean;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
@@ -228,7 +321,14 @@ export function Card({
               <h3>Uptime</h3>
               <ul className="uptime">
                 {readings.map(({ environment, reading }) => (
-                  <UptimeRow key={environment} environment={environment} reading={reading} now={now} pageGrey={pageGrey} />
+                  <UptimeRow
+                    key={environment}
+                    environment={environment}
+                    reading={reading}
+                    now={now}
+                    pageGrey={pageGrey}
+                    uptimeStrip={uptimeStrip}
+                  />
                 ))}
               </ul>
             </section>
@@ -248,7 +348,7 @@ export function Card({
               <h3>Ideas</h3>
               <ol className="ideas">
                 {service.ideas.map((idea, index) => (
-                  <IdeaRow key={index} idea={idea} now={now} pageGrey={pageGrey} />
+                  <IdeaRow key={index} idea={idea} now={now} pageGrey={pageGrey} glanceStages={glanceStages} />
                 ))}
               </ol>
             </section>

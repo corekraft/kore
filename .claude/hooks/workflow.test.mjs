@@ -410,6 +410,8 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run scan",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
+    "npm exec -- playwright-core install chromium-headless-shell",
+    "npm run test:layout",
     "mise run test-flagger",
     "mise run test-session-mapper",
     "mise run test-grants",
@@ -427,6 +429,23 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-kore",
     ...installSteps,
   ]);
+});
+
+test("the undercurrent job installs the browser and then runs the layout test, with no way to skip it", () => {
+  const text = check();
+  const job = text.slice(
+    text.indexOf("\n  undercurrent:\n"),
+    text.indexOf("\n  flag-service:\n"),
+  );
+  const checks = job.indexOf("mise run test-undercurrent");
+  const install = job.indexOf(
+    "run: npm exec -- playwright-core install chromium-headless-shell",
+  );
+  const layout = job.indexOf("run: npm run test:layout");
+  assert.ok(checks > 0, "the job runs the Undercurrent checks");
+  assert.ok(install > checks, "the browser install follows the checks");
+  assert.ok(layout > install, "the layout test follows the browser install");
+  assert.doesNotMatch(job.slice(checks), /^\s+(if|continue-on-error):/m);
 });
 
 test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
@@ -1057,7 +1076,7 @@ test("the Knowledge base step keeps the exit code of a GitHub failure that is no
   }
 });
 
-test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json or a path under apps/", () => {
+test("the kore integration job runs in the PR integration run when a PR changes any package-lock.json, a path under apps/ or a path under infra/", () => {
   const match = integration().match(/kore_paths='([^']+)'/);
   assert.ok(match, "integration.yml has no kore_paths path filter");
   const filter = new RegExp(match[1]);
@@ -1069,12 +1088,12 @@ test("the kore integration job runs in the PR integration run when a PR changes 
     "tools/kore/package-lock.json",
     "apps/undercurrent/README.md",
     "apps/flagger/build.gradle.kts",
+    "infra/services/package.json",
   ]) {
     assert.match(path, filter, path);
   }
   for (const path of [
     "docs/README.md",
-    "infra/services/package.json",
     "tools/harness/README.md",
     "docs/not-a-package-lock.json",
     "docs/package-lock.json.md",
@@ -1125,6 +1144,124 @@ test("mise tasks cannot install tools beyond the ones each job installed", () =>
 test("checkout fetches full history, so kb-check's stale-document dates are real", () => {
   assert.match(check(), /^\s+fetch-depth: 0\s*$/m);
   assert.match(full(), /^\s+fetch-depth: 0\s*$/m);
+});
+
+const cutStep = "Cut the clone back to the depth integration.yml checks out";
+const stepNames = (job) =>
+  [...job.matchAll(/^      - name: (.+)$/gm)].map((match) => match[1]);
+const stepRun = (job, name) => {
+  const start = job.indexOf(`      - name: ${name}\n`);
+  assert.notEqual(start, -1, `the job has a step named ${name}`);
+  const step = job.slice(start).split(/^      - /m)[1];
+  return step.split("        run: |\n")[1].replace(/^ {10}/gm, "");
+};
+const commitFile = (dir, file, text, message) => {
+  writeFileSync(join(dir, file), text);
+  gitIn(dir, "add", "-A");
+  gitIn(dir, "commit", "-q", "-m", message);
+  return gitIn(dir, "rev-parse", "HEAD");
+};
+
+test("the unit-kore, unit-harness and flag-service jobs of full.yml cut their clone back right after the merge, and static-checks keeps its full history", () => {
+  for (const name of ["unit-kore", "unit-harness", "flag-service"]) {
+    const names = stepNames(fullJob(name));
+    const merge = names.indexOf("Merge origin/main into the branch");
+    assert.notEqual(merge, -1, `${name} has the merge step`);
+    assert.equal(
+      names[merge + 1],
+      cutStep,
+      `${name} has no cut step right after its merge. Add a step named "${cutStep}" after the merge step, so its tests see the clone integration.yml checks out`,
+    );
+  }
+  const staticChecks = stepNames(fullJob("static-checks"));
+  assert.ok(
+    !staticChecks.includes(cutStep),
+    "static-checks keeps its full history for kb-check, so it has no cut step",
+  );
+  assert.match(fullJob("static-checks"), /^ {10}fetch-depth: 0$/m);
+});
+
+const cutFixture = (run) => {
+  const dir = mkdtempSync(join(tmpdir(), "kore-workflow-cut-"));
+  try {
+    const remote = join(dir, "remote");
+    const work = join(dir, "work");
+    mkdirSync(remote);
+    gitIn(remote, "init", "-q", "-b", "main");
+    const base = commitFile(remote, "base.txt", "base\n", "base");
+    gitIn(remote, "checkout", "-q", "-b", "feature");
+    commitFile(remote, "feature.txt", "feature\n", "feature");
+    gitIn(remote, "checkout", "-q", "main");
+    commitFile(remote, "main.txt", "main\n", "main moves");
+    gitIn(dir, "clone", "-q", remote, work);
+    gitIn(work, "checkout", "-q", "-B", "feature", "origin/feature");
+    return run({ remote, work, base });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+const runStepScript = (work, script) =>
+  spawnSync("bash", ["-eo", "pipefail", "-c", script], {
+    cwd: work,
+    env: gitEnvironment,
+    encoding: "utf8",
+  });
+
+test("in each of the three cutting jobs, after the merge the clone shows one commit and misses the commits before it, as the integration clone does", () => {
+  for (const name of ["unit-kore", "unit-harness", "flag-service"]) {
+    cutFixture(({ remote, work, base }) => {
+      const job = fullJob(name);
+      for (const script of [
+        stepRun(job, "Merge origin/main into the branch"),
+        stepRun(job, cutStep),
+      ]) {
+        const result = runStepScript(work, script);
+        assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+      }
+
+      assert.equal(
+        gitIn(work, "rev-parse", "--is-shallow-repository"),
+        "true",
+        name,
+      );
+      assert.equal(gitIn(work, "rev-list", "--count", "HEAD"), "1", name);
+      assert.equal(
+        gitIn(work, "config", "--get", "remote.origin.url"),
+        remote,
+        name,
+      );
+      assert.ok(existsSync(join(work, "feature.txt")), name);
+      assert.ok(existsSync(join(work, "main.txt")), name);
+      for (const args of [
+        ["cat-file", "-e", base],
+        ["merge-base", "--is-ancestor", base, "HEAD"],
+      ]) {
+        const probe = spawnSync("git", args, {
+          cwd: work,
+          env: gitEnvironment,
+        });
+        assert.notEqual(
+          probe.status,
+          0,
+          `${name}: git ${args.join(" ")} finds no commit`,
+        );
+      }
+    });
+  }
+});
+
+test("a detached run stops the cut with the dispatch command, and leaves its clone alone", () => {
+  cutFixture(({ work }) => {
+    gitIn(work, "checkout", "-q", "--detach");
+    const result = runStepScript(
+      work,
+      stepRun(fullJob("unit-kore"), cutStep),
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout, /gh workflow run full\.yml --ref <branch>/);
+    assert.equal(gitIn(work, "rev-list", "--count", "HEAD"), "2");
+  });
 });
 
 const release = () => readFileSync(join(workflows, "release.yaml"), "utf8");
@@ -1196,7 +1333,7 @@ test("a created release re-runs this workflow at its tag, so the signing identit
   assert.match(job, /needs: release-please/);
   assert.match(
     job,
-    /if: needs\.release-please\.outputs\.release_created == 'true'/,
+    /if: \$\{\{ !cancelled\(\) && needs\.release-please\.outputs\.release_created == 'true' \}\}/,
   );
   assert.match(job, /gh workflow run release\.yaml --ref "refs\/tags\/\$TAG"/);
   assert.match(
@@ -2663,6 +2800,9 @@ test("each release job that all commits share a group for keeps the pending requ
 
 test("the dispatch job keeps its gate and its tag dispatch, so the guard adds nothing to it", () => {
   const job = jobText("dispatch");
-  assert.match(job, /^ {4}if: needs\.release-please\.outputs\.release_created == 'true'\n/m);
+  assert.match(
+    job,
+    /^ {4}if: \$\{\{ !cancelled\(\) && needs\.release-please\.outputs\.release_created == 'true' \}\}\n/m,
+  );
   assert.match(job, /^ {8}run: gh workflow run release\.yaml --ref "refs\/tags\/\$TAG"\n/m);
 });

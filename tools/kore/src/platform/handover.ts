@@ -2,6 +2,7 @@ import {
   configDeliveryRelease,
   enabledComponents,
   helmInstalledComponents,
+  namespacedEntry,
   releaseOwner,
   startsAfterDelivery,
   type Component,
@@ -172,9 +173,13 @@ async function awaitRelease(
     if (!(error instanceof ReadinessTimeout)) {
       throw error;
     }
-    const [resource = component.name] = component.readiness;
+    const [entry = component.name] = component.readiness;
+    const { namespace, resource } = namespacedEntry(entry) ?? {
+      namespace: component.namespace,
+      resource: entry,
+    };
     throw new Error(
-      `argocd-owned release ${component.name} is not ready after ${component.timeout}: ${error.message}; run kubectl --context ${repository.environment.kubeContext} -n ${component.namespace} describe ${resource}`,
+      `argocd-owned release ${component.name} is not ready after ${component.timeout}: ${error.message}; run kubectl --context ${repository.environment.kubeContext} -n ${namespace} describe ${resource}`,
     );
   }
 }

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
+import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
+import { titlesHeldOf } from "./held-titles.js";
 import {
   cockpitOf,
   freeTextsOf,
@@ -14,6 +16,7 @@ import {
   type PullNode,
   type SessionFact,
 } from "./lane-record.js";
+import { holdsTokenFragment, REWORD_FIX } from "./redaction.js";
 
 export const SCHEMA_DIR = "apps/undercurrent/schema";
 const PULL_FIELDS =
@@ -38,7 +41,11 @@ export interface LaneReadInput {
 }
 
 export type CheckedLaneRecord =
-  | { ok: true; record: ReturnType<typeof laneRecordOf> }
+  | {
+      ok: true;
+      record: ReturnType<typeof laneRecordOf>;
+      notices: string[];
+    }
   | { ok: false; stderr: string[] };
 
 interface PullAnswer {
@@ -81,6 +88,22 @@ async function detailedOf(
   return detailed;
 }
 
+async function repositoryOf(
+  runner: Runner,
+): Promise<PullAnswer["data"]["repository"] | string> {
+  const query = await runner.run(
+    "gh",
+    ["api", "graphql", "-f", `query=${QUERY}`],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (query.code === TIMED_OUT) {
+    return "gh did not answer in 60 seconds, so the pull requests of the lane are not read. Run `gh auth status`, then run the command again.";
+  }
+  return query.code === 0
+    ? (JSON.parse(query.stdout) as PullAnswer).data.repository
+    : `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
+}
+
 async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   const observedAt = input.clock.now();
   const state = join(input.lanesDir, `${LEAD}.state`);
@@ -98,17 +121,11 @@ async function partsOf(input: LaneReadInput): Promise<LaneParts | string> {
   if (typeof cockpit === "string") {
     return cockpit;
   }
-  const query = await input.runner.run("gh", [
-    "api",
-    "graphql",
-    "-f",
-    `query=${QUERY}`,
-  ]);
-  if (query.code !== 0) {
-    return `The GitHub pull query failed: ${query.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`;
+  const repository = await repositoryOf(input.runner);
+  if (typeof repository === "string") {
+    return repository;
   }
-  const { open, merged } = (JSON.parse(query.stdout) as PullAnswer).data
-    .repository;
+  const { open, merged } = repository;
   const terminals = await input.terminals.list({ withoutLabels: true });
   if ("error" in terminals) {
     return hcFailure("list the terminals", terminals);
@@ -183,14 +200,16 @@ export async function unsafeTextsOf(
   }
   return texts.flatMap(([pointer, text], index) => [
     ...(holdsPathOrAddress(text) ? [{ pointer, rule: "path or address" }] : []),
-    ...(named.has(index) ? [{ pointer, rule: "owner name or secret" }] : []),
+    ...(named.has(index) || holdsTokenFragment(text)
+      ? [{ pointer, rule: "owner name or secret" }]
+      : []),
   ]);
 }
 
-async function redactionRefusal(
+async function redactedPartsOf(
   input: LaneReadInput,
   parts: LaneParts,
-): Promise<string | undefined> {
+): Promise<{ parts: LaneParts; notices: string[] } | string> {
   const unsafe = await unsafeTextsOf(
     input,
     freeTextsOf(parts),
@@ -199,10 +218,22 @@ async function redactionRefusal(
   if (typeof unsafe === "string") {
     return unsafe;
   }
-  const fields = [...new Set(unsafe.map((each) => each.pointer))];
-  return fields.length === 0
-    ? undefined
-    : `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\`, a pull title or a terminal name:\n${fields.join("\n")}`;
+  const { texts, notices, others } = titlesHeldOf(
+    unsafe,
+    /^\$\.pulls\[(\d+)\]\.title$/,
+    (index) => parts.pulls[index]!.url,
+  );
+  const lines = [
+    ...new Set(others.map(({ pointer, rule }) => `${pointer}: ${rule} rule`)),
+  ];
+  if (lines.length > 0) {
+    return `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\` or a terminal name. ${REWORD_FIX}\n${lines.join("\n")}`;
+  }
+  const pulls = parts.pulls.map((pull, index) => ({
+    ...pull,
+    title: texts.get(index) ?? pull.title,
+  }));
+  return { parts: { ...parts, pulls }, notices };
 }
 
 export async function checkedLaneRecordOf(
@@ -212,11 +243,11 @@ export async function checkedLaneRecordOf(
   if (typeof parts === "string") {
     return refused(parts);
   }
-  const unclean = await redactionRefusal(input, parts);
-  if (unclean !== undefined) {
-    return refused(unclean);
+  const redacted = await redactedPartsOf(input, parts);
+  if (typeof redacted === "string") {
+    return refused(redacted);
   }
-  const record = laneRecordOf(parts);
+  const record = laneRecordOf(redacted.parts);
   const schema = await checkedFile(
     input,
     "lane-record.json",
@@ -228,6 +259,6 @@ export async function checkedLaneRecordOf(
     ],
   );
   return schema.code === 0
-    ? { ok: true, record }
+    ? { ok: true, record, notices: redacted.notices }
     : { ok: false, stderr: [schema.stderr] };
 }

@@ -197,7 +197,7 @@ class WorkerIdentityTest {
     }
 
     @Test
-    fun `grants refuses to start while the flag is on and names the issue that lifts the refusal`() {
+    fun `grants refuses to start while the flag is on and names the ticket that lifts the refusal`() {
         val runner = ApplicationContextRunner()
             .withUserConfiguration(WorkerIdentityConfig::class.java)
             .withBean(Clock::class.java, { clock })
@@ -210,9 +210,67 @@ class WorkerIdentityTest {
                 .joinToString("\n")
             assertTrue(messages.contains("grants.worker-identity.enabled"), messages)
             assertTrue(
+                messages.contains("https://github.com/corekraft/kore/issues/8504"),
+                messages,
+            )
+            assertTrue(
                 messages.contains("https://github.com/corekraft/kore/issues/8376"),
                 messages,
             )
         }
     }
+
+    @Test
+    fun `a repeat that loses the insert race to another replica returns the winner's identity`() {
+        val winner = WorkerIdentity("wid-winner", request(), issuedAt = START)
+        val service = WorkerIdentityService(
+            clock = clock,
+            approvals = approved,
+            newId = { "wid-loser" },
+            log = { logLines += it },
+            store = RacingStore(winner),
+        )
+
+        val outcome = service.issue(request())
+
+        assertEquals("wid-winner", outcome.identity.workerIdentityId)
+        assertFalse(outcome.created)
+    }
+
+    @Test
+    fun `a different body that loses the insert race to another replica is refused with the sandbox conflict`() {
+        val winner = WorkerIdentity("wid-winner", request(), issuedAt = START)
+        val service = WorkerIdentityService(
+            clock = clock,
+            approvals = approved,
+            newId = { "wid-loser" },
+            log = { logLines += it },
+            store = RacingStore(winner),
+        )
+
+        val refused = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request(egress = setOf("cdn-example")))
+        }
+
+        assertEquals(RefusalCode.SANDBOX_CONFLICT, refused.code)
+    }
+}
+
+private class RacingStore(winner: WorkerIdentity) : WorkerIdentityStore {
+    private val inner = InMemoryWorkerIdentityStore().apply { insertIfNoSandbox(winner) }
+    private var firstLookupMisses = true
+
+    override fun insertIfNoSandbox(identity: WorkerIdentity): Boolean = inner.insertIfNoSandbox(identity)
+
+    override fun findBySandbox(sandboxId: String): WorkerIdentity? {
+        if (firstLookupMisses) {
+            firstLookupMisses = false
+            return null
+        }
+        return inner.findBySandbox(sandboxId)
+    }
+
+    override fun findById(workerIdentityId: String): WorkerIdentity? = inner.findById(workerIdentityId)
+
+    override fun revoke(workerIdentityId: String, at: Instant) = inner.revoke(workerIdentityId, at)
 }

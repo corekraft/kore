@@ -1,4 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
+import { ACTIVATION_RECORDS } from "../flag/index.js";
+import {
+  entryRule,
+  type ActivationEntry,
+  type EntryPair,
+} from "./activation-entry.js";
 import type { ChangedFile } from "./diff.js";
 
 type Obj = Record<string, unknown>;
@@ -19,6 +25,7 @@ export interface Flip {
 export interface RuleResult {
   flips: Flip[];
   refusals: string[];
+  entries?: ActivationEntry[];
 }
 
 const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
@@ -38,12 +45,16 @@ function fileRefusals(files: readonly ChangedFile[]): string[] {
   return files
     .filter(
       (f) =>
-        !(OVERLAY.test(f.path) || IDEA.test(f.path) || SPEC.test(f.path)) ||
-        f.deleted,
+        !(
+          OVERLAY.test(f.path) ||
+          IDEA.test(f.path) ||
+          SPEC.test(f.path) ||
+          f.path === ACTIVATION_RECORDS
+        ) || f.deleted,
     )
     .map(
       (f) =>
-        `${f.path} is ${kindOf(f)}, and an activation may change only an environment overlay, an idea record or a spec`,
+        `${f.path} is ${kindOf(f)}, and an activation may change only an environment overlay, an idea record, a spec or its activation entry`,
     );
 }
 
@@ -148,9 +159,36 @@ function pairCheck(pair: OverlayPair): RuleResult {
   return { flips, refusals };
 }
 
+function recordsRefusals(
+  files: readonly ChangedFile[],
+  records: EntryPair | undefined,
+  flips: readonly Flip[],
+): { refusals: string[]; entries: ActivationEntry[] } {
+  if (!files.some((f) => f.path === ACTIVATION_RECORDS && !f.deleted)) {
+    return { refusals: [], entries: [] };
+  }
+  if (records === undefined) {
+    return {
+      refusals: [
+        `${ACTIVATION_RECORDS} cannot be read, so its entries cannot be compared`,
+      ],
+      entries: [],
+    };
+  }
+  const checked = entryRule(records, flips);
+  return { refusals: checked.refusals, entries: checked.entries };
+}
+
+function oneTurnOnRefusal(production: Flip[], flips: Flip[]): string {
+  const named = (list: Flip[]) =>
+    list.map((f) => `${f.flag} in ${f.environment}`).join(", ");
+  return `${named(production)} is a production overlay, and a production activation holds one turn-on; this PR turns on ${flips.length}: ${named(flips)}. Split the other turn-ons into their own pull request`;
+}
+
 export function activationRule(
   files: readonly ChangedFile[],
   overlays: readonly OverlayPair[],
+  records?: EntryPair,
 ): RuleResult {
   const refusals = fileRefusals(files);
   const flips: Flip[] = [];
@@ -162,5 +200,13 @@ export function activationRule(
   if (flips.length === 0) {
     refusals.push(NO_FLIP);
   }
-  return refusals.length === 0 ? { flips, refusals } : { flips: [], refusals };
+  const production = flips.filter((f) => f.production);
+  if (production.length > 0 && flips.length > 1) {
+    refusals.push(oneTurnOnRefusal(production, flips));
+  }
+  const entries = recordsRefusals(files, records, flips);
+  refusals.push(...entries.refusals);
+  return refusals.length === 0
+    ? { flips, refusals, entries: entries.entries }
+    : { flips: [], refusals };
 }

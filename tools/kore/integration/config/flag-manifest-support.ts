@@ -2,6 +2,7 @@ import { loadRepository, validateRepository } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
 export const vpsAppliedFlags = [
+  "agent-runtime-images",
   "agentgateway-mesh-enrollment",
   "autoscaling-defaults",
   "gateway-class-change-release",
@@ -34,6 +35,7 @@ export const vpsAppliedFlags = [
   "suborg-delivery-project",
   "suborg-secret-store",
   "suborg-image-policy",
+  "suborg-api-token-store",
   "service-namespace-move-guard",
   "record-organization-host",
   "platform-sync-window",
@@ -82,6 +84,7 @@ export const vpsAppliedFlags = [
   "policy-inventory",
   "pvc-ownership-admission",
   "release-recovery-argocd-refusal",
+  "backstage-startup-probe",
   "host-published-ports",
   "gateway-namespace-marks",
   "openbao",
@@ -112,6 +115,7 @@ export const vpsAppliedFlags = [
   "registry-tailnet-forward",
   "image-copy",
   "canary-prober",
+  "agent-runtime-owner-client",
   "judge-host",
   "host-update-shadow",
   "image-scan-report",
@@ -121,6 +125,8 @@ export const vpsAppliedFlags = [
   "config-delivery-composer",
   "undercurrent-images",
   "local-up-skip-without-identity",
+  "lanes-images",
+  "lanes-delivery",
 ];
 
 export async function withFeatures(

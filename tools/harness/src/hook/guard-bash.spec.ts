@@ -23,6 +23,9 @@ import {
   type Verdict,
 } from "./guard-verdict.js";
 
+vi.mock("./guard-heavy-form.js", () => ({
+  heavyRunFindings: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock("./guard-bash-segment.js", () => ({ checkBashSegment: vi.fn() }));
 vi.mock("./guard-bare-glob.js", () => ({ bareGlob: vi.fn() }));
 vi.mock("./guard-unquoted-glob.js", () => ({ unquotedGlob: vi.fn() }));

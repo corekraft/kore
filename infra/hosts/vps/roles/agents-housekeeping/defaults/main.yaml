@@ -1,3 +1,6 @@
 agents_housekeeping_user: agent
 agents_housekeeping_checkout: /home/agent/development/corekraft/kore
 agents_housekeeping_prune_interval: 6h
+agents_housekeeping_fstrim_calendar: "*-*-* 00,04,08,12,16,20:00:00 UTC"
+agents_housekeeping_fstrim_four_hours_flag: false
+agents_housekeeping_prune_flag: false

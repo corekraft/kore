@@ -298,6 +298,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "canary-prober": false,
         "agent-sandbox-runtime-classes": false,
         "agent-substrate": false,
+        "agent-runtime-service": false,
         "database-backups": false,
         "sealed-secrets": false,
       },

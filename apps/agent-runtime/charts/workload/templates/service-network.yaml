@@ -1,0 +1,115 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-runtime
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: agent-runtime}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kore-system}}
+          podSelector: {matchLabels: {gateway.networking.k8s.io/gateway-name: kore-gateway}}
+      ports: [{protocol: TCP, port: 8080}, {protocol: TCP, port: 15008}]
+    - from:
+        - ipBlock: {cidr: 169.254.7.127/32}
+      ports: [{protocol: TCP, port: 8080}]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: keycloak}}
+          podSelector: {matchLabels: {app: keycloak}}
+      ports: [{protocol: TCP, port: 8080}, {protocol: TCP, port: 15008}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: observability}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: opentelemetry-collector}}
+      ports: [{protocol: TCP, port: 4317}, {protocol: TCP, port: 4318}, {protocol: TCP, port: 15008}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ate-system}}
+          podSelector: {matchLabels: {app: ate-api-server}}
+      ports: [{protocol: TCP, port: 443}, {protocol: TCP, port: 15008}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ate-system}}
+          podSelector: {matchLabels: {app: atenet-router}}
+      ports: [{protocol: TCP, port: 8443}, {protocol: TCP, port: 15008}]
+  {{- if index (.Values.features | default dict) "agent-substrate" }}
+  {{- $slice := lookup "discovery.k8s.io/v1" "EndpointSlice" "default" "kubernetes" }}
+  {{- if not $slice }}
+    - to:
+        - ipBlock: {cidr: the-kubernetes-api-address-was-not-read-install-with-kore-platform-up}
+      ports: [{protocol: TCP, port: 443}]
+  {{- else }}
+  {{- $addresses := list }}
+  {{- range $slice.endpoints }}
+  {{- $addresses = concat $addresses .addresses }}
+  {{- end }}
+  {{- if or (not $addresses) (not $slice.ports) }}
+  {{- fail "The EndpointSlice kubernetes in the namespace default gives no address or no port of the Kubernetes API, and the service needs both. Check the cluster, then run kore platform up again." }}
+  {{- end }}
+    - to:
+      {{- range $addresses }}
+        - ipBlock: {cidr: {{ printf "%s/%s" . (ternary "128" "32" (contains ":" .)) | quote }}}
+      {{- end }}
+      ports:
+      {{- range $slice.ports }}
+        - {protocol: {{ .protocol }}, port: {{ .port }}}
+      {{- end }}
+  {{- end }}
+  {{- end }}
+  {{- range $index, $entry := .Values.egressAllow }}
+  {{- $open := or (not $entry.to) (not $entry.ports) }}
+  {{- range $peer := $entry.to }}
+  {{- if $peer.ipBlock }}
+  {{- $cidr := $peer.ipBlock.cidr }}
+  {{- if hasSuffix "/0" $cidr }}
+  {{- $open = true }}
+  {{- else }}
+  {{- $family := ternary "ipv6" "ipv4" (contains ":" $cidr) }}
+  {{- $six := eq $family "ipv6" }}
+  {{- $floor := ternary 48 16 $six }}
+  {{- $length := ternary 128 32 $six }}
+  {{- $limit := int (get (default dict $.Values.egressAllowMinPrefix) $family) }}
+  {{- if or (lt $limit $floor) (gt $limit $length) }}
+  {{- fail (printf "egressAllowMinPrefix.%s in apps/agent-runtime/charts/workload/values.yaml must be a whole number from %d to %d. Set egressAllowMinPrefix.%s to a number in that range." $family $floor $length $family) }}
+  {{- end }}
+  {{- if lt (atoi (last (splitList "/" $cidr))) $limit }}
+  {{- fail (printf "Entry %d of egressAllow in apps/agent-runtime/charts/workload/values.yaml allows the range %s, which is wider than /%d. Name a range with a prefix of %d or longer. The limit is egressAllowMinPrefix.%s in the same file." $index $cidr $limit $limit $family) }}
+  {{- end }}
+  {{- $ipv4Form := `^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(3[0-2]|[12]?[0-9])$` }}
+  {{- $ipv6Form := `^([23][0-9a-fA-F]{3}|[fF][cdCD][0-9a-fA-F]{2}):[0-9a-fA-F:]*/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$` }}
+  {{- $accepted := regexMatch (ternary $ipv6Form $ipv4Form $six) $cidr }}
+  {{- if $six }}
+  {{- $ipv6Address := `^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,6})?::([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4}){0,6})?)$` }}
+  {{- $address := first (splitList "/" $cidr) }}
+  {{- $tooMany := and (contains "::" $address) (gt (len (regexFindAll `[0-9a-fA-F]+` $address -1)) 7) }}
+  {{- $accepted = and $accepted (regexMatch $ipv6Address $address) (not $tooMany) }}
+  {{- end }}
+  {{- if not $accepted }}
+  {{- fail (printf "Entry %d of egressAllow in apps/agent-runtime/charts/workload/values.yaml names %s, which the chart does not accept. Write an IPv4 range such as 192.0.2.0/24, or an IPv6 range that starts in 2000::/3 or fc00::/7. The chart accepts no IPv4-mapped form." $index $cidr) }}
+  {{- end }}
+  {{- if hasPrefix "169.254." $cidr }}
+  {{- fail (printf "Entry %d of egressAllow in apps/agent-runtime/charts/workload/values.yaml allows the range %s, which overlaps 169.254.0.0/16. That range holds the cloud metadata address. Name a range outside it." $index $cidr) }}
+  {{- end }}
+  {{- if regexMatch `(?i)^(fd00:0*ec2|fd20:0*ce):` $cidr }}
+  {{- fail (printf "Entry %d of egressAllow in apps/agent-runtime/charts/workload/values.yaml allows the range %s, which overlaps fd00:ec2::/32 or fd20:ce::/32. Those ranges hold cloud metadata addresses. Name a range outside them." $index $cidr) }}
+  {{- end }}
+  {{- end }}
+  {{- else }}
+  {{- $pods := default dict $peer.podSelector }}
+  {{- $namespaces := default dict $peer.namespaceSelector }}
+  {{- if not (or $pods.matchLabels $namespaces.matchLabels) }}{{ $open = true }}{{ end }}
+  {{- end }}
+  {{- end }}
+  {{- range $port := $entry.ports }}
+  {{- if or (not $port.port) $port.endPort }}{{ $open = true }}{{ end }}
+  {{- end }}
+  {{- if $open }}
+  {{- fail (printf "Entry %d of egressAllow in apps/agent-runtime/charts/workload/values.yaml allows too much. Name a selector with matchLabels or a CIDR that is not /0 in each peer of to, and one port with no endPort in each item of ports." $index) }}
+  {{- end }}
+    - {{ toJson $entry }}
+  {{- end }}

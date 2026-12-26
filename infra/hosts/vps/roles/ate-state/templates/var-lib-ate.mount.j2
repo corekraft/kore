@@ -1,0 +1,12 @@
+[Unit]
+Description=State of the Agent Substrate actors on its own filesystem
+Before=k3s.service
+
+[Mount]
+What={{ ate_state_device }}
+Where={{ ate_state_dir }}
+Type=ext4
+Options=defaults,noatime
+
+[Install]
+WantedBy=multi-user.target

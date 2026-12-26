@@ -1,3 +1,4 @@
+import base64
 import gzip
 import lzma
 import pathlib
@@ -39,6 +40,14 @@ def pem_line(word):
 def pem_key():
     body = made_up("", string.ascii_letters + string.digits, 64)
     return (pem_line("BEGIN") + body + "\n" + pem_line("END")).encode()
+
+
+def database(rest):
+    return ("jdbc:" + "postgresql://" + rest).encode()
+
+
+def constant(text, next_tag=b"\x0c"):
+    return b"\x01" + len(text).to_bytes(2, "big") + text + next_tag + b"\x00\x01"
 
 
 class RealScannerCase(ImageCase):
@@ -111,6 +120,73 @@ class PassesTest(RealScannerCase):
         files = [("bin/tool", ELF), ("app/notes.zip", zip_of("a.txt", b"hello")), ("app/logo.png", PNG)]
 
         self.assertEqual([], self.findings(files, env=["PATH=/bin"]))
+
+
+class LocalDatabaseAddressTest(RealScannerCase):
+    def addresses(self, files):
+        return sorted({finding["place"] for finding in self.findings(files) if finding["rule"] == "JDBC"})
+
+    def test_passes_a_local_address_without_parameters(self):
+        files = [
+            ("app/name", database("localhost")),
+            ("app/number", database("127.0.0.1")),
+            ("app/port", database("localhost:5432")),
+            ("app/path", database("127.0.0.1:6543/app_db-1")),
+            ("app/App.class", CLASS + constant(database("localhost:5432/app"))),
+            ("app/Field.class", CLASS + constant(database("localhost:5432/app"), b"\x09")),
+            ("app/String.class", CLASS + constant(database("localhost:5432/app"), b"\x08")),
+            ("app/dump.aot", AOT + database("localhost:5432/app") + b"\x00\x00next"),
+            ("app/two.yaml", b"url: " + database("localhost/app") + b"\r\ntest: " + database("localhost/app_test") + b"\n"),
+        ]
+
+        self.assertEqual([], self.findings(files))
+
+    def test_finds_a_local_address_with_a_parameter_or_a_credential_and_a_remote_address(self):
+        word = made_up("", string.ascii_letters + string.digits, 24)
+        key = "pass" + "word"
+        files = [
+            ("app/at", database("app:" + word + "@localhost:5432/app")),
+            ("app/query", database("localhost:5432/app?" + key + "=" + word)),
+            ("app/semicolon", database("127.0.0.1/app;" + key + "=" + word)),
+            ("app/user", database("localhost/app?user=" + word)),
+            ("app/remote", database("db.internal.example:5432/app")),
+            ("app/like-local", database("localhost.example.org:5432/app")),
+        ]
+
+        self.assertEqual(sorted("layer 1: " + name for name, _ in files), self.addresses(files))
+
+    def test_finds_a_local_address_that_the_file_continues_after_the_match_of_the_scanner(self):
+        word = made_up("", string.ascii_letters + string.digits, 24)
+        key = "pass" + "word"
+        query = "?" + key + "=" + word
+        other = ",db.internal.example:5432/app" + query
+        files = [
+            ("app/hosts", database("localhost:5432" + other)),
+            ("app/comma", database("localhost:5432/app" + other)),
+            ("app/space", database("localhost/app " + query)),
+            ("app/quote", database('localhost/app"' + query)),
+            ("app/bracket", database("localhost/app{x}" + query)),
+            ("app/tab", database("localhost/app\t" + key + "=" + word)),
+            ("app/long", database("localhost/" + "a" * 600 + query)),
+            ("app/accent", database("localhost/app") + ("\u00e9" + query).encode()),
+            ("app/feed", database("localhost/app") + b"\x0c" + query.encode()),
+            ("app/wide", database("localhost/app\t" + key + "=" + word).decode().encode("utf-16-le")),
+            ("app/later", database("localhost/app") + b"\n" + database("localhost/app " + query)),
+            ("app/packed", base64.b64encode(database("localhost/app" + other)) + b"\n" + database("localhost/app")),
+        ]
+
+        self.assertEqual(sorted("layer 1: " + name for name, _ in files), self.addresses(files))
+
+    def test_finds_a_token_that_is_the_database_name_of_a_local_address(self):
+        files = [("app/env", database("localhost:5432/") + claude_token())]
+
+        self.assertEqual([("layer 1: app/env", "claude-token")], self.found(files))
+
+    def test_finds_the_second_address_of_a_file_that_also_holds_a_plain_local_one(self):
+        second = database("db.internal.example:5432/app")
+        files = [("app/App.class", CLASS + constant(database("localhost/app")) + constant(second))]
+
+        self.assertEqual(["layer 1: app/App.class"], self.addresses(files))
 
 
 class StopsTest(RealScannerCase):

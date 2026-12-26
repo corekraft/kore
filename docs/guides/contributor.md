@@ -69,6 +69,9 @@ merge` dispatches once per landing for the head, and `check.yml` runs only the f
    Unit runs are capped so a busy host stays usable. Both packages' vitest
    configs read `tools/kore/.husky/test-workers.mjs`, run the threads pool
    (`pool: "threads"`), and start two workers on any host by default.
+   The full `tools/kore` run of the commit hook is the exception. That run
+   starts four, as CI does, because on main it took 171 s with two workers and
+   85 s with four, against the 120 s budget.
    `KORE_TEST_WORKERS` (a positive whole number exported in the shell)
    overrides it on a local host, for example for a run that wants more
    workers than a live cluster on the same host leaves room for (#405). CI's
@@ -1336,7 +1339,10 @@ The `pr-declaration` workflow audits every PR body with `harness judge
 declaration` (the body on stdin): exactly one valid `Safety pattern:` line, and
 it is the last line. It skips a release pull request (head branch
 `release-please--…`, title `chore(main): release`), whose body release-please
-generates and the writer does not edit.
+generates. The release-please job then edits that body: its closing-words step
+replaces each closing word before a ticket with `refs` after each release-please
+run, so the merge closes no ticket that the body names. See [The closing-words step is a second writer of the release body, and
+the release content proof accepts the body it leaves](../domains/factory/decisions/0405-the-closing-words-step-is-a-second-writer-of-the-release-body-and-the-release-content-proof-accepts-the-body-it-leaves.md).
 With the `pr-declaration-blocks` flag off in the local overlay, a failed audit
 names its reason in the job log and the job stays green. With the flag on, a
 missing or invalid declaration fails the job. The job gets no secrets and no

@@ -1,5 +1,6 @@
 import {
   appDeliveryFlag,
+  backupRequestHookFlag,
   featureEnabled,
   goldenPathDatabasesFlag,
   platformPlan,
@@ -24,7 +25,8 @@ export function migrationHookValues(repository: Repository): {
   const features = repository.environment.features;
   return features?.[goldenPathDatabasesFlag] === true &&
     features?.[appDeliveryFlag] === true &&
-    features?.["database-backups"] === true
+    features?.["database-backups"] === true &&
+    features?.[backupRequestHookFlag] === true
     ? { migrationHook: true }
     : {};
 }

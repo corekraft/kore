@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "lane",
+  "product": "pilot-product",
+  "observedAt": "2026-12-23T07:00:00Z",
+  "stations": {
+    "received": 1,
+    "grilling": 0,
+    "specced": 2,
+    "delivering": 1,
+    "live": 0
+  },
+  "requests": [
+    {
+      "key": "lanes-requests-1",
+      "title": "First request",
+      "link": "https://github.com/corekraft/kore/issues/8464",
+      "station": "received",
+      "spendCents": null,
+      "currency": null,
+      "band": "unknown",
+      "sign": "?"
+    },
+    {
+      "key": "lanes-requests-2",
+      "title": "Second request",
+      "link": "https://github.com/corekraft/kore/issues/7529",
+      "station": "specced",
+      "spendCents": 1200,
+      "currency": "USD",
+      "band": "normal",
+      "sign": "ok"
+    }
+  ]
+}

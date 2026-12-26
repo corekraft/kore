@@ -36,10 +36,13 @@
     },
   "features":
     {
+      "agent-runtime-images": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "local-up-skip-without-identity": false,
       "undercurrent-images": false,
+      "lanes-images": false,
+      "lanes-delivery": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
@@ -76,6 +79,7 @@
       "suborg-delivery-project": false,
       "suborg-secret-store": false,
       "suborg-image-policy": false,
+      "suborg-api-token-store": false,
       "service-namespace-move-guard": false,
       "record-organization-host": false,
       "platform-sync-window": false,
@@ -142,8 +146,10 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
-      "agent-substrate": false
+      "agent-substrate": false,
+      "agent-runtime-owner-client": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

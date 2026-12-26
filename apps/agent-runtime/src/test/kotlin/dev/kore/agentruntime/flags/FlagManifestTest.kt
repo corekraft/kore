@@ -16,6 +16,22 @@ class FlagManifestTest {
     }
 
     @Test
+    fun `flags yaml declares the flag of the caller tokens, and it is off`() {
+        val manifest = FlagManifest.bundled()
+
+        assertTrue(CALLER_TOKENS in manifest.names)
+        assertFalse(manifest.isOn(CALLER_TOKENS, "lane-writer"))
+    }
+
+    @Test
+    fun `flags yaml declares the flag of the credential filter, and it is off`() {
+        val manifest = FlagManifest.bundled()
+
+        assertTrue("agent-runtime.credential-filter" in manifest.names)
+        assertFalse(manifest.isOn("agent-runtime.credential-filter", "factory"))
+    }
+
+    @Test
     fun `a flag reads its default for each subject, and a flag that is not declared reads off`() {
         val manifest = FlagManifest.parse("""{"flags":[{"name":"a","default":true},{"name":"b","default":false}]}""")
 
