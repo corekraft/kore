@@ -12,7 +12,7 @@ const mirror = "ghcr.io/corekraft/kore/mirror";
 const original = "ghcr.io/corekraft/agent-runtime/service";
 const serviceRepository = `${mirror}/agent-runtime-service`;
 const serviceDigest =
-  "sha256:c75bf0a10c6323cdad64bb69d8aeb4d6bff0e38dfbf92a7e10400adc1ef37db3";
+  "sha256:<SERVICE_DIGEST_PUBLISH_3>";
 const serviceReference = `${serviceRepository}@${serviceDigest}`;
 const signer =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787";

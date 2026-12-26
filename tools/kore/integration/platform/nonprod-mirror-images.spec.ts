@@ -22,7 +22,7 @@ const componentsTurnedOn = [
 const sandboxFixture = {
   sandbox: {
     image:
-      "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox@sha256:15e77756a14466f0469356fd7e41ce44b6cad3dbba27ce8d80ee6d03713220cd",
+      "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox@sha256:<SANDBOX_DIGEST_PUBLISH_3>",
     mirror: "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox",
   },
 };
