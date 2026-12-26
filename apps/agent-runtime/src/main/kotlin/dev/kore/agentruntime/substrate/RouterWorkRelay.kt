@@ -1,0 +1,101 @@
+package dev.kore.agentruntime.substrate
+
+import dev.kore.agentruntime.result.DeletedFile
+import dev.kore.agentruntime.result.FileChange
+import dev.kore.agentruntime.result.WrittenFile
+import dev.kore.agentruntime.work.RelayFailed
+import dev.kore.agentruntime.work.RelayState
+import dev.kore.agentruntime.work.WorkRelay
+import java.util.Base64
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+
+private const val ANSWER_LIMIT = 9 * 1024 * 1024
+private const val WORK_ROUTE = "/work/1"
+private const val OK = 200
+private const val NOT_FOUND = 404
+
+class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
+    private val json = JsonMapper.builder().build()
+
+    override fun start(sandbox: String, ticket: String, archive: ByteArray): RelayState {
+        val body = json.writeValueAsBytes(
+            mapOf("ticket" to ticket, "source" to Base64.getEncoder().encodeToString(archive)),
+        )
+        val headers = listOf("Content-Type: application/json", "Content-Length: ${body.size}", "Connection: close")
+        return route(sandbox, "PUT $WORK_ROUTE", headers, body) { answer ->
+            if (answer.status != OK) throw RelayFailed()
+            state(bodyOf(answer))
+        }
+    }
+
+    override fun read(sandbox: String): RelayState? =
+        route(sandbox, "GET $WORK_ROUTE", emptyList(), ByteArray(0)) { answer ->
+            when (answer.status) {
+                OK -> state(bodyOf(answer))
+                NOT_FOUND -> null
+                else -> throw RelayFailed()
+            }
+        }
+
+    private fun <T> route(sandbox: String, line: String, headers: List<String>, body: ByteArray, read: (Answer) -> T): T =
+        try {
+            channel.exchange(sandbox, line, headers, body, read)
+        } catch (_: SubstrateFailed) {
+            throw RelayFailed()
+        }
+
+    private fun bodyOf(answer: Answer): JsonNode {
+        if ("transfer-encoding" in answer.headers) throw RelayFailed()
+        val length = answer.headers["content-length"]?.toIntOrNull()?.takeIf { it >= 0 } ?: throw RelayFailed()
+        val bytes = answer.rest.readNBytes(minOf(length, ANSWER_LIMIT + 1))
+        if (bytes.size > ANSWER_LIMIT) throw RelayFailed()
+        return try {
+            json.readTree(bytes.decodeToString())
+        } catch (_: JacksonException) {
+            throw RelayFailed()
+        }
+    }
+
+    private fun state(node: JsonNode): RelayState =
+        when (node.path("state").asString("")) {
+            "working" -> RelayState.Working
+            "waiting" -> RelayState.Waiting
+            "notStarted" -> RelayState.NotStarted
+            "unreadable" -> RelayState.Unreadable
+            "tooLarge" -> RelayState.TooLarge
+            "ended" -> RelayState.Ended(changes(node))
+            else -> throw RelayFailed()
+        }
+
+    private fun changes(node: JsonNode): List<FileChange> {
+        val entries = node.path("changes")
+        if (!entries.isArray) throw RelayFailed()
+        return entries.map { change(it) }
+    }
+
+    private fun change(node: JsonNode): FileChange {
+        if (!node.isObject) throw RelayFailed()
+        val names = node.properties().map { it.key }.toSet()
+        val path = node.path("path")
+        if (!path.isString) throw RelayFailed()
+        val deleted = node.path("deleted")
+        val mode = node.path("mode")
+        val content = node.path("content")
+        return when {
+            names == setOf("path", "deleted") && deleted.isBoolean && deleted.asBoolean() ->
+                DeletedFile(path.asString(""))
+            names == setOf("path", "mode", "content") && mode.isString && content.isString ->
+                WrittenFile(path.asString(""), mode.asString(""), decode(content.asString("")))
+            else -> throw RelayFailed()
+        }
+    }
+
+    private fun decode(text: String): ByteArray =
+        try {
+            Base64.getDecoder().decode(text)
+        } catch (_: IllegalArgumentException) {
+            throw RelayFailed()
+        }
+}
