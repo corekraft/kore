@@ -9,6 +9,10 @@ import { signInTokenProgram } from "./signin-token-program.js";
 
 const userName = "kore-signin-check-a1";
 const throwawayPassword = "pw-generated-in-memory";
+const realSignIn =
+  await vi.importActual<typeof import("./signin-check.js")>(
+    "./signin-check.js",
+  );
 
 vi.mock("../config/index.js", () => ({
   gatewayEntryPort: 443,
@@ -138,12 +142,8 @@ describe("checkSessionTokens, the user, the browser and the refusals", () => {
   });
 
   it("the Keycloak test users run on the local profile only: refuses a managed provider before any runner call", async () => {
-    const real =
-      await vi.importActual<typeof import("./signin-check.js")>(
-        "./signin-check.js",
-      );
     vi.mocked(withSignInTestUser).mockImplementationOnce(
-      real.withSignInTestUser,
+      realSignIn.withSignInTestUser,
     );
     const managed = {
       environment: { provider: "managed" },
