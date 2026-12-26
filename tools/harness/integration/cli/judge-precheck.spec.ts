@@ -16,6 +16,16 @@ import {
   statusesPath,
 } from "./judge-support.js";
 
+const GIT_ON_MAIN = [
+  "rev-parse --path-format=absolute --git-common-dir",
+  "remote get-url origin",
+  "rev-parse --path-format=absolute --git-common-dir",
+  "rev-parse --path-format=absolute --git-common-dir",
+  "rev-parse --path-format=absolute --git-common-dir",
+  "rev-parse --path-format=absolute --git-common-dir",
+  "rev-parse --path-format=absolute --git-common-dir",
+];
+
 describe("judge precheck", () => {
   it("passes a declared pattern with passing checks and reports the hints", async () => {
     const h = scenario();
@@ -95,6 +105,21 @@ describe("judge precheck hints and options", () => {
     const h = scenario({ body: `Safety pattern: ${pattern}` });
     await precheck(h);
     expect(Object.keys(report(h)["hints"] as object).sort()).toEqual(keys);
+  });
+
+  it("with the app flag refusal flag off, a feature-flagged precheck gives main's hint keys and git commands", async () => {
+    const h = scenario({ body: "Safety pattern: feature-flagged" });
+    await precheck(h);
+    expect(
+      h.runner.calls
+        .filter((c) => c.command === "git")
+        .map((c) => c.args.join(" ")),
+    ).toEqual(GIT_ON_MAIN);
+    expect(Object.keys(report(h)["hints"] as object).sort()).toEqual([
+      "flagPresentAndOff",
+      "flags",
+      "upstreamMode",
+    ]);
   });
 
   it("does not accept a --ledger path, so the judge cannot choose where it writes", async () => {

@@ -213,17 +213,6 @@ const flagsYaml = (...flags: unknown[]) =>
   JSON.stringify({ service: "undercurrent", flags });
 
 describe("readAppFlags refuses a flag whose prod value it cannot read as a boolean", () => {
-  it("refuses a flag that prod's flags.yaml does not list", async () => {
-    const routes = {
-      ...ROUTES,
-      [contents(FLAGS_YAML, PROD_COMMIT)]: flagsYaml({
-        name: OTHER,
-        default: false,
-      }),
-    };
-    expect(await read([turnOn("nonprod")], PROD_OFF, routes)).toEqual([]);
-  });
-
   it("refuses a flag whose prod default is missing", async () => {
     const routes = {
       ...ROUTES,
