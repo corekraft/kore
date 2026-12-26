@@ -1,4 +1,7 @@
 egressAllow: []
+githubEgress:
+  read: "2026-12-26"
+  ranges: ["140.82.112.0/20"]
 service:
   image: ghcr.io/corekraft/kore/mirror/agent-runtime-service@sha256:5f476ebec9beba3eed44d433bb923351ef993e9e9a038a556ecbb0c23c3b4647
 startupProbe:
