@@ -26,6 +26,7 @@ private const val ARCHIVE_ENTRIES = 50_000
 private const val BUFFER = 8192
 private const val OK = 200
 private const val NOT_FOUND = 404
+private const val OVER_LIMIT_MESSAGE = "The answer of GitHub is over the limit of the service. The owner of agent-runtime raises the limit, then start the work again."
 
 class GitHubTicketSources(
     private val api: GitHubTransport,
@@ -62,7 +63,7 @@ class GitHubTicketSources(
             title = text(issue, "title"),
             body = issue.get("body")?.takeIf { it.isTextual }?.asText() ?: "",
             base = base,
-            archive = archive(zip),
+            archive = archive(zip, ticket),
         )
     }
 
@@ -117,8 +118,13 @@ class GitHubTicketSources(
                 throw SourceUnreadable(unreachable.message)
             }
         response.failure?.let { failure ->
+            val retry = response.retry
             log.warn("A source of the ticket failed on the way to GitHub: cause {}: {}", failure.javaClass.simpleName, sanitize(failure.message ?: ""))
-            throw SourceUnreadable(failure.message)
+            if (retry) {
+                throw SourceUnreadable(failure.message)
+            } else {
+                throw SourceUnreadable(OVER_LIMIT_MESSAGE, retry = false)
+            }
         }
         if (response.status == NOT_FOUND) {
             log.warn("GitHub answered status 404 for a source of the ticket, so the source is not found")
@@ -130,20 +136,23 @@ class GitHubTicketSources(
         }
         if (response.body.size > GITHUB_ANSWER_BYTES) {
             log.warn("GitHub answered a body of {} bytes over the limit of {}, so the source is unreadable", response.body.size, GITHUB_ANSWER_BYTES)
-            throw SourceUnreadable()
+            throw SourceUnreadable(OVER_LIMIT_MESSAGE, retry = false)
         }
         return response.body
     }
 
-    private fun archive(zip: ByteArray): ByteArray {
+    private fun archive(
+        zip: ByteArray,
+        ticket: Int,
+    ): ByteArray {
         val out = ByteArrayOutputStream()
         try {
             ZipOutputStream(out).use { writer ->
                 ZipInputStream(zip.inputStream()).use { reader ->
                     var entries = 0
                     var unpacked = 0L
-                    var docsFiles = 0
-                    var docsBytes = 0L
+                    var keptFiles = 0
+                    var keptBytes = 0L
                     while (true) {
                         val entry = reader.nextEntry ?: break
                         val name = entry.name
@@ -153,15 +162,17 @@ class GitHubTicketSources(
                             log.warn("The archive has more than {} entries, so the source is unreadable", ARCHIVE_ENTRIES)
                             throw SourceUnreadable()
                         }
-                        val docs = !entry.isDirectory && name.substringAfter('/', "").startsWith("docs/")
+                        val below = name.substringAfter('/', "")
+                        val kept =
+                            !entry.isDirectory && (below.startsWith("docs/") || CodeWay.sourceHolds(ticket, below))
                         val keep = ByteArrayOutputStream()
                         val size =
-                            if (docs) {
+                            if (kept) {
                                 reader.copy(keep, DOC_BYTES)
                             } else {
                                 reader.copy(OutputStream.nullOutputStream(), ARCHIVE_BYTES - unpacked)
                             }
-                        if (docs && size > DOC_BYTES) {
+                        if (kept && size > DOC_BYTES) {
                             log.warn("The file {} is {} bytes over the limit of {}, so the source is too large", sanitize(name), size, DOC_BYTES)
                             throw SourceTooLarge()
                         }
@@ -170,16 +181,16 @@ class GitHubTicketSources(
                             log.warn("The archive unpacked to more than {} bytes, so the source is unreadable", ARCHIVE_BYTES)
                             throw SourceUnreadable()
                         }
-                        if (!docs) continue
-                        docsFiles++
-                        docsBytes += size
+                        if (!kept) continue
+                        keptFiles++
+                        keptBytes += size
                         when {
-                            docsFiles > DOCS_FILES -> {
-                                log.warn("The docs have {} files over the limit of {}, so the source is too large", docsFiles, DOCS_FILES)
+                            keptFiles > DOCS_FILES -> {
+                                log.warn("The docs have {} files over the limit of {}, so the source is too large", keptFiles, DOCS_FILES)
                                 throw SourceTooLarge()
                             }
-                            docsBytes > DOCS_BYTES -> {
-                                log.warn("The docs have {} bytes over the limit of {}, so the source is too large", docsBytes, DOCS_BYTES)
+                            keptBytes > DOCS_BYTES -> {
+                                log.warn("The docs have {} bytes over the limit of {}, so the source is too large", keptBytes, DOCS_BYTES)
                                 throw SourceTooLarge()
                             }
                         }

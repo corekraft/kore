@@ -42,6 +42,10 @@ class WorkFolderError(Exception):
     pass
 
 
+class UnreadableState(Exception):
+    pass
+
+
 class Reader(io.RawIOBase):
     def __init__(self, stream, seconds):
         self.stream = stream
@@ -139,7 +143,7 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(400, "Send a name of 1 to 63 letters, digits, - and _ that starts with no -.")
         try:
             failure = self.ensure(name)
-        except WorkFolderError as refused:
+        except (WorkFolderError, UnreadableState) as refused:
             return self.refuse(503, str(refused))
         if failure is not None:
             return self.refuse(503, "hc did not start a shell: %s. Run hc server status in the actor." % failure)
@@ -176,7 +180,8 @@ class Relay(BaseHTTPRequestHandler):
     def ensure(self, name):
         quiet = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": HC_SECONDS}
         try:
-            if subprocess.run([self.hc, "get", name], **quiet).returncode == 0:
+            state = terminal_state(subprocess.run([self.hc, "get", name, "--json"], **quiet), name)
+            if state == "live":
                 return None
             where = []
             if name == claude_input.TERMINAL:
@@ -190,13 +195,17 @@ class Relay(BaseHTTPRequestHandler):
                 except PermissionError as failed:
                     raise WorkFolderError("cannot make ~/work: %s. Check its permissions, then call again." % failed)
                 where = ["--cwd", path]
+            if state == "finished":
+                removed = subprocess.run([self.hc, "rm", name], **quiet)
+                if removed.returncode:
+                    return "the finished terminal %s cannot be removed: %s. Run hc rm %s in the actor, then call again." % (name, tail(removed), name)
             start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, *where, "--", "bash"]
             ran = subprocess.run(start, **quiet)
         except subprocess.TimeoutExpired:
             return "no answer in %s seconds" % HC_SECONDS
         except OSError as failed:
             return str(failed)
-        return None if ran.returncode == 0 else ran.stderr.decode(errors="replace").strip()[-300:]
+        return None if ran.returncode == 0 else tail(ran)
 
     def attach(self, name, rows, cols):
         terminal, inner = os.openpty()
@@ -312,6 +321,38 @@ def keep_alive(connection, done):
 
 def length(text, limit):
     return int(text) if text.isascii() and text.isdigit() and int(text) <= limit else None
+
+
+def terminal_state(answer, name):
+    if answer.returncode:
+        found = decoded(answer.stderr)
+        error = found.get("error") if isinstance(found, dict) else None
+        if isinstance(error, dict) and error.get("kind") == "not_found":
+            return "missing"
+        raise UnreadableState(
+            "hc get %s --json failed. Run hc get %s --json in the actor, fix what it reports, then call again." % (name, name)
+        )
+    found = decoded(answer.stdout)
+    if not isinstance(found, dict):
+        raise UnreadableState(
+            "hc get %s --json did not print a JSON object. Run hc get %s --json in the actor and check its output, then call again." % (name, name)
+        )
+    if found.get("state") not in ("live", "finished"):
+        raise UnreadableState(
+            "hc get %s --json printed a state that the relay does not know. The relay knows live and finished. Run hc get %s --json in the actor, fix the terminal, then call again." % (name, name)
+        )
+    return found["state"]
+
+
+def decoded(text):
+    try:
+        return json.loads(text)
+    except (TypeError, ValueError, RecursionError):
+        return None
+
+
+def tail(answer):
+    return answer.stderr.decode(errors="replace").strip()[-300:]
 
 
 def advice(failed):

@@ -17,7 +17,7 @@ class TicketNotUsable : RuntimeException()
 
 class OwnerLoginNotSet : RuntimeException()
 
-class SourceUnreadable(message: String? = null) : RuntimeException(message)
+class SourceUnreadable(message: String? = null, val retry: Boolean = true) : RuntimeException(message)
 
 class SourceTooLarge : RuntimeException()
 
@@ -74,6 +74,8 @@ class SandboxRefusesWork : RuntimeException()
 class SecretInResult : RuntimeException()
 
 class WorkBusy : RuntimeException()
+
+class WorkRecordUnreadable : RuntimeException()
 
 class WorkRefused(val reason: WorkRefusal) : RuntimeException()
 

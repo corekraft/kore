@@ -139,6 +139,13 @@ class HttpGitHubTransportTest {
     }
 
     @Test
+    fun `when an answer exceeds the byte limit, the response has retry false`() {
+        val answer = reaching(origin).send("GET", "/large", null)
+
+        assertEquals(false, answer.retry)
+    }
+
+    @Test
     fun `ends an answer whose body stalls past the time limit with a failure that names the host`() {
         val started = System.nanoTime()
 

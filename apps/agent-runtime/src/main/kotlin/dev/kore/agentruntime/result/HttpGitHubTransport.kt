@@ -28,6 +28,7 @@ class GitHubResponse(
     val status: Int,
     val body: ByteArray,
     val failure: IOException? = null,
+    val retry: Boolean = true,
 )
 
 fun interface GitHubTransport {
@@ -72,7 +73,7 @@ class HttpGitHubTransport(
             val body = bodyWithin(answer)
             if (body.size > GITHUB_ANSWER_BYTES) {
                 val over = "The answer of GitHub is over $GITHUB_ANSWER_BYTES bytes, so the service stopped reading it."
-                GitHubResponse(NO_ANSWER, ByteArray(0), IOException(over))
+                GitHubResponse(NO_ANSWER, ByteArray(0), IOException(over), retry = false)
             } else {
                 GitHubResponse(answer.statusCode(), body)
             }
