@@ -211,7 +211,7 @@ class AgentRuntimeConfiguration {
     fun ticketWork(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
-        @Value("\${agent-runtime.ticket-work.owner-login:}") owner: String,
+        person: PersonValues,
     ): TicketWork? {
         val relay = (cluster as? SubstrateSandboxCluster)?.workRelay() ?: return null
         val hosts = GitHubHosts.PUBLIC
@@ -219,7 +219,7 @@ class AgentRuntimeConfiguration {
             GitHubTicketSources(
                 HttpGitHubTransport(hosts.api, hosts),
                 HttpGitHubTransport(hosts.source, hosts),
-                owner,
+                person.ownerLogin,
             )
         val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
         return StoredTicketWork(Path.of(settings.substrate.records), sources, relay) { sandbox, text ->

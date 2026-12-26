@@ -28,6 +28,8 @@ const nextSteps: Record<string, string> = {
   WORK_SOURCE_SIZE:
     "The source of the ticket is too large for the agent sandbox. Shorten the ticket, then run the command again.",
   WORK_RELAY: `The relay into the agent sandbox failed. ${retryStep}`,
+  WORK_OWNER:
+    "The service has no owner login, so it refuses the ticket of a person. Ask the owner of agent-runtime to set the file owner-login of the ConfigMap agent-runtime-person, then restart the service.",
   WORK_NOT_STARTED:
     "The work did not start. Run the command again to start it.",
   WORK_EMPTY:

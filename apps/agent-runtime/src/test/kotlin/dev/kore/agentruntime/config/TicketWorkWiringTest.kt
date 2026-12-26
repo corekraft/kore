@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import org.junit.jupiter.api.Assertions.assertNull
@@ -19,6 +20,8 @@ class TicketWorkWiringTest {
 
     @Test
     fun `a service whose cluster is not Substrate gives no ticket work, so the route answers WORK_OFF`() {
-        assertNull(AgentRuntimeConfiguration().ticketWork(FakeSandboxCluster(), settings, "junners"))
+        val person = PersonValues(ownerLogin = "made-up-login")
+
+        assertNull(AgentRuntimeConfiguration().ticketWork(FakeSandboxCluster(), settings, person))
     }
 }

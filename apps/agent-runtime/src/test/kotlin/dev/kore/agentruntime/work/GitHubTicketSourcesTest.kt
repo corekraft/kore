@@ -22,7 +22,7 @@ private const val MIB = 1024 * 1024
 private fun issue(
     state: String = "open",
     extra: String = "",
-    login: String = "junners",
+    login: String = "made-up-login",
     type: String = "User",
 ) = """{"state":"$state","title":"Add a note","body":"Write the note.","user":{"login":"$login","type":"$type"}$extra}"""
 
@@ -42,7 +42,7 @@ private fun sourceAnswer(
     archive: ByteArray,
 ): GitHubResponse = if (path == "/corekraft/kore/zip/$SHA") GitHubResponse(200, archive) else GitHubResponse(404, ByteArray(0))
 
-private const val OWNER = "junners"
+private const val OWNER = "made-up-login"
 
 private fun sources(
     issue: String = issue(),
@@ -137,6 +137,11 @@ class GitHubTicketSourcesTest {
         assertThrows(TicketNotUsable::class.java) {
             sources(issue = issue(login = OWNER), owner = "other-owner").read(7)
         }
+    }
+
+    @Test
+    fun `refuses a ticket of a person with WORK_OWNER while no owner login is set, and starts no work`() {
+        assertThrows(OwnerLoginNotSet::class.java) { sources(owner = "").read(7) }
     }
 
     @Test

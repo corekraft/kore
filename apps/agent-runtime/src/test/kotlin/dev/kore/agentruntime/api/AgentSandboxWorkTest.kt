@@ -8,6 +8,7 @@ import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.work.OwnerLoginNotSet
 import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.SandboxRefusesWork
 import dev.kore.agentruntime.work.SourceTooLarge
@@ -178,10 +179,19 @@ class AgentSandboxWorkTest {
     }
 
     @ParameterizedTest
-    @CsvSource("WORK_SANDBOX,409", "WORK_BUSY,409", "WORK_TICKET,422", "WORK_SOURCE,502", "WORK_SOURCE_SIZE,422", "WORK_RELAY,502")
+    @CsvSource(
+        "WORK_SANDBOX,409",
+        "WORK_BUSY,409",
+        "WORK_TICKET,422",
+        "WORK_SOURCE,502",
+        "WORK_SOURCE_SIZE,422",
+        "WORK_RELAY,502",
+        "WORK_OWNER,503",
+    )
     fun `each refusal of the work has its code and a message that says what to do next`(code: String, status: Int) {
         val failure: RuntimeException = when (code) {
             "WORK_BUSY" -> WorkBusy()
+            "WORK_OWNER" -> OwnerLoginNotSet()
             "WORK_TICKET" -> TicketNotUsable()
             "WORK_SOURCE" -> SourceUnreadable()
             "WORK_SOURCE_SIZE" -> SourceTooLarge()

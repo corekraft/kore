@@ -15,6 +15,8 @@ fun interface TicketSources {
 
 class TicketNotUsable : RuntimeException()
 
+class OwnerLoginNotSet : RuntimeException()
+
 class SourceUnreadable(message: String? = null) : RuntimeException(message)
 
 class SourceTooLarge : RuntimeException()

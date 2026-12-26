@@ -33,6 +33,10 @@ tickets.
 
 - The person who owns the marked sandbox gives the work, with their own sign-in.
 - No agent client can give the work.
+- The service reads the login of the owner from the file `owner-login` of the
+  ConfigMap `agent-runtime-person`, when it starts. The flag
+  `agent-runtime.ticket-work` needs this file. With the file empty, the service
+  refuses each ticket of a person with `WORK_OWNER` and starts no work.
 - The one call that gives the work is the call of
   [feat(agent-runtime): a marked agent sandbox gets its work by ticket number only](https://github.com/corekraft/kore/issues/8519).
 

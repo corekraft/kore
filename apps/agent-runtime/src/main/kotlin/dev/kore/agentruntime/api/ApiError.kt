@@ -2,6 +2,7 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.work.OwnerLoginNotSet
 import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.SandboxRefusesWork
 import dev.kore.agentruntime.work.SourceTooLarge
@@ -87,6 +88,10 @@ private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large
 private const val WORK_RELAY_NEXT = "The relay to the agent sandbox failed, and the work may have started. " +
     "Get the agent sandbox to read its state before you send the call again. " +
     "If it fails again, ask the owner of agent-runtime; the service log names the cause."
+
+private const val WORK_OWNER_NEXT = "No owner login is set, so the service refuses the ticket of a person. " +
+    "Put the GitHub login of the owner in the file owner-login of the ConfigMap agent-runtime-person, " +
+    "then restart the service."
 
 private const val OF_THE_PERSON = "dev.kore.agentruntime.api.ofThePerson"
 
@@ -253,6 +258,10 @@ class ApiErrors {
 
     @ExceptionHandler
     fun workOff(error: WorkOff): ResponseEntity<ApiError> = refuse(HttpStatus.NOT_FOUND, "WORK_OFF", error, emptyMap())
+
+    @ExceptionHandler
+    fun ownerLoginNotSet(error: OwnerLoginNotSet): ResponseEntity<ApiError> =
+        refuse(HttpStatus.SERVICE_UNAVAILABLE, "WORK_OWNER", error, emptyMap(), message = WORK_OWNER_NEXT)
 
     @ExceptionHandler
     fun sandboxRefusesWork(error: SandboxRefusesWork): ResponseEntity<ApiError> =

@@ -33,6 +33,7 @@ class GitHubTicketSources(
 
     override fun read(ticket: Int): TicketSource {
         val issue = json("/repos/$REPO/issues/$ticket")
+        if (owner.isBlank() && personOf(issue.get("user"))) throw OwnerLoginNotSet()
         if (issue.path("state").asText() != "open" || issue.hasNonNull("pull_request") || !trusted(issue.get("user"))) {
             throw TicketNotUsable()
         }
@@ -46,6 +47,8 @@ class GitHubTicketSources(
             archive = archive(zip),
         )
     }
+
+    private fun personOf(author: JsonNode?): Boolean = author?.path("type")?.asText() == "User"
 
     private fun trusted(author: JsonNode?): Boolean {
         val login = author?.path("login")?.asText().orEmpty()
