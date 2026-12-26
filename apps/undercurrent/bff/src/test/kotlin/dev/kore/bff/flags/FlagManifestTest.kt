@@ -51,6 +51,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-feature-cells",
                         "undercurrent.liveness-route",
                         "undercurrent.bff-health-route",
+                        "undercurrent.session-end",
                     )
             }
 

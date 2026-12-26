@@ -95,7 +95,7 @@ test('declares exactly the expected flags in manifest order, in the shape the pl
   assert.equal(manifest.service, 'undercurrent');
   assert.deepEqual(
     manifest.flags.map((flag) => flag.name),
-    ['undercurrent.cockpit-screen', 'undercurrent.cockpit-ingest', 'undercurrent.cockpit-availability', 'undercurrent.cockpit-heartbeat', 'undercurrent.cockpit-records', 'undercurrent.cockpit-snapshot', 'undercurrent.cockpit-activation-source', 'undercurrent.cockpit-lanes', 'undercurrent.cockpit-factory', 'undercurrent.cockpit-uptime-strip', 'undercurrent.cockpit-glance-stages', 'undercurrent.cockpit-product-card', 'undercurrent.cockpit-lane-publish', 'undercurrent.tile-probe-rate-limit', 'undercurrent.cockpit-mandate-values', 'undercurrent.cockpit-feature-cells', 'undercurrent.liveness-route', 'undercurrent.bff-health-route'],
+    ['undercurrent.cockpit-screen', 'undercurrent.cockpit-ingest', 'undercurrent.cockpit-availability', 'undercurrent.cockpit-heartbeat', 'undercurrent.cockpit-records', 'undercurrent.cockpit-snapshot', 'undercurrent.cockpit-activation-source', 'undercurrent.cockpit-lanes', 'undercurrent.cockpit-factory', 'undercurrent.cockpit-uptime-strip', 'undercurrent.cockpit-glance-stages', 'undercurrent.cockpit-product-card', 'undercurrent.cockpit-lane-publish', 'undercurrent.tile-probe-rate-limit', 'undercurrent.cockpit-mandate-values', 'undercurrent.cockpit-feature-cells', 'undercurrent.liveness-route', 'undercurrent.bff-health-route', 'undercurrent.session-end'],
   );
   for (const flag of manifest.flags) {
     assert.deepEqual(Object.keys(flag).sort(), ['default', 'expiry', 'name', 'owner', 'rollout', 'safetyPattern']);

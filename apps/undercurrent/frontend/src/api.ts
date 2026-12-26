@@ -7,6 +7,7 @@ export const FLAGS_PATH = '/api/flags';
 export const COCKPIT_SNAPSHOT_PATH = '/api/cockpit/snapshot';
 export const COCKPIT_FILE_PATH = '/cockpit-snapshot.json';
 export const WHOAMI_PATH = '/api/whoami';
+export const SIGN_OUT_PATH = '/api/logout';
 export const SIGN_IN_ADDRESS = '/oauth2/authorization/golden-path';
 export const SIGN_IN_TRIED_KEY = 'undercurrent.sign-in-tried';
 
@@ -15,6 +16,16 @@ const WRITE_HEADERS = { 'Content-Type': 'application/json', 'X-Undercurrent-Writ
 export class SignInRequired extends Error {}
 
 export type FetchFn = typeof fetch;
+
+let sessionRequestedAt = 0;
+
+function noteSessionRequest(): void {
+  sessionRequestedAt = Date.now();
+}
+
+export function msSinceSessionRequest(): number {
+  return Date.now() - sessionRequestedAt;
+}
 
 async function expectOk(response: Response): Promise<Response> {
   if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
@@ -29,6 +40,7 @@ function onNamesOf(answer: unknown): string[] {
 }
 
 export async function readOnFlags(fetchFn: FetchFn): Promise<string[]> {
+  noteSessionRequest();
   const response = await expectOk(
     await fetchFn(FLAGS_PATH, { headers: { accept: 'application/json' }, credentials: 'same-origin' }),
   );
@@ -36,6 +48,7 @@ export async function readOnFlags(fetchFn: FetchFn): Promise<string[]> {
 }
 
 export async function fetchSnapshot(fetchFn: FetchFn): Promise<Snapshot> {
+  noteSessionRequest();
   const response = await expectOk(await fetchFn(TILES_PATH));
   return (await response.json()) as Snapshot;
 }
@@ -188,6 +201,7 @@ export interface WriteAnswer {
 }
 
 export async function postTile(fetchFn: FetchFn, tile: Tile): Promise<WriteAnswer> {
+  noteSessionRequest();
   const answer = await fetchFn(TILES_PATH, {
     method: 'POST',
     headers: WRITE_HEADERS,
@@ -199,6 +213,7 @@ export async function postTile(fetchFn: FetchFn, tile: Tile): Promise<WriteAnswe
 }
 
 async function askedForSignIn(fetchFn: FetchFn): Promise<Response | null> {
+  noteSessionRequest();
   try {
     return await fetchFn(WHOAMI_PATH, {
       redirect: 'manual',
@@ -220,4 +235,55 @@ export async function needsSignIn(fetchFn: FetchFn, pathname: string): Promise<b
   if (sessionStorage.getItem(SIGN_IN_TRIED_KEY) !== null) return false;
   sessionStorage.setItem(SIGN_IN_TRIED_KEY, '1');
   return true;
+}
+
+export interface WriteToken {
+  header: string;
+  token: string;
+}
+
+export type SessionReading =
+  | { kind: 'ended' }
+  | { kind: 'open'; secondsLeft: number | null; csrf: WriteToken | null }
+  | { kind: 'unknown' };
+
+function writeTokenIn(value: unknown): WriteToken | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { header, token } = value as Partial<Record<keyof WriteToken, unknown>>;
+  return typeof header === 'string' && typeof token === 'string' ? { header, token } : null;
+}
+
+async function openSessionIn(answer: Response): Promise<SessionReading> {
+  try {
+    const body = (await answer.json()) as { secondsLeft?: unknown; csrf?: unknown };
+    const secondsLeft = typeof body.secondsLeft === 'number' ? body.secondsLeft : null;
+    return { kind: 'open', secondsLeft, csrf: writeTokenIn(body.csrf) };
+  } catch {
+    return { kind: 'unknown' };
+  }
+}
+
+export async function readSession(fetchFn: FetchFn): Promise<SessionReading> {
+  const answer = await askedForSignIn(fetchFn);
+  if (answer === null) return { kind: 'unknown' };
+  if (answer.type === 'opaqueredirect' || answer.status === 401) return { kind: 'ended' };
+  if (!answer.ok) return { kind: 'unknown' };
+  return openSessionIn(answer);
+}
+
+export type SignOutAnswer = { kind: 'signed-out' } | { kind: 'not-confirmed'; message: string } | { kind: 'refused' };
+
+const NOT_CONFIRMED_STATUS = 502;
+
+export async function postSignOut(fetchFn: FetchFn, csrf: WriteToken): Promise<SignOutAnswer> {
+  noteSessionRequest();
+  try {
+    const answer = await fetchFn(SIGN_OUT_PATH, { method: 'POST', headers: { [csrf.header]: csrf.token } });
+    if (answer.ok) return { kind: 'signed-out' };
+    if (answer.status !== NOT_CONFIRMED_STATUS) return { kind: 'refused' };
+    const { message } = (await answer.json()) as { message: string };
+    return { kind: 'not-confirmed', message };
+  } catch {
+    return { kind: 'refused' };
+  }
 }
