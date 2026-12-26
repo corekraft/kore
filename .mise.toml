@@ -405,6 +405,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-
 description = "Run the config spec of the settings of the agent-runtime service on kore-nonprod: the person client, the caller keys with the issuer of the Keycloak host, no GitHub range in the network policy, and the policy equal to the default one. Needs Helm"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-nonprod-settings.spec.ts"
 
+[tasks.test-integration-golden-path-digest-pr-flag]
+description = "Run the integration spec of the golden-path-digest-pr feature flag alone: its catalog entry, which applies to local and nonprod, and a nonprod overlay that declares it off and passes validation. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-digest-pr-flag.spec.ts"
+
 [tasks.test-integration-agent-runtime-images-flag]
 description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry and its value in every overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-images-flag.spec.ts"
