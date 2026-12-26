@@ -21,17 +21,17 @@ The tools under `tools/` use TypeScript, shell, JavaScript modules and Python. T
 - Each new tool under `tools/` uses TypeScript.
 - The rule does not cover a program inside an image (`apps/*/image`), because it is not a tool.
 - The three Python tools stay Python until their conversion.
-- The rule covers shell and `.mjs` files too. The owner said that they get a linter too. `tools/kore` and `tools/harness` hold 13 shell files and 22 `.mjs` files today.
+- The rule covers shell and `.mjs` files too. The owner said that they get a linter too. `tools/kore` and `tools/harness` hold 18 shell files and 22 `.mjs` files today. Five of the shell files are commit hooks in `tools/kore/.husky` with no file ending.
 - The rule refuses a new file of these kinds.
-- This record names no file as a lasting exception. Each file gets its decision in part 2.
+- This record names no file as a lasting exception. Each file gets its decision in the conversions.
 
 ## Order of work
 
 1. This record and the line in `AGENTS.md`.
-2. The conversions, after the first sign-in of the owner in the agent sandbox ([ticket 8474](https://github.com/corekraft/kore/issues/8474)). Nobody changes the language of these files before that; a fix in the present language stays allowed. First the three Python tools, with one pull request for each tool. Then the shell and `.mjs` files, in small groups.
+2. The conversions, after the first sign-in of the owner in the agent sandbox (see [feat(agent-runtime): a person signs in to Claude Code from the terminal of an agent sandbox, and a list shows each sandbox that waits for it](https://github.com/corekraft/kore/issues/8474)). Nobody changes the language of these files before that; a fix in the present language stays allowed. First the three Python tools, with one pull request for each tool. Then the shell and `.mjs` files, in small groups.
 3. Then a check that refuses a tool file in another language. It starts in audit.
 
-In part 2, each shell and `.mjs` file gets one of two results. Its conversion to TypeScript, or one written reason why TypeScript cannot do its work. Examples of such a reason are a start file that must run before a build, and a script for a host without Node. The list of reasons is short and names each file. The check refuses a file that is not on the list. The list of Python files is empty.
+In the conversions, each shell and `.mjs` file gets one of two results. Its conversion to TypeScript, or one written reason why TypeScript cannot do its work. Examples of such a reason are a start file that must run before a build, and a script for a host without Node. The list of reasons is short and names each file. The check refuses a file that is not on the list. The list of Python files is empty.
 
 A conversion holds these conditions.
 
