@@ -1,5 +1,12 @@
 import type { AppCommit, AppSource } from "./app-source.js";
 import { parseFlagsManifest, type FlagsManifest } from "./flags-manifest.js";
+import {
+  PATTERN_CORRECTIONS,
+  correctedPattern,
+  correctionFailures,
+  correctionWarning,
+  type PatternCorrection,
+} from "./pattern-correction.js";
 import { rangePattern, type RangeCommit } from "./range-pattern.js";
 import {
   identityTrailer,
@@ -12,6 +19,7 @@ export interface PatternCheck {
   reads: PatternReads;
   failures: string[];
   pattern: string | undefined;
+  warnings: string[];
 }
 
 export async function checkPattern(
@@ -19,25 +27,59 @@ export async function checkPattern(
   input: { identitySource?: boolean | undefined },
   manifest: FlagsManifest | undefined,
   base: FlagsManifest | undefined,
+  corrections: readonly PatternCorrection[] = PATTERN_CORRECTIONS,
 ): Promise<PatternCheck> {
-  const reads = await patternReads(source, manifest, base);
+  const refusals = correctionFailures(corrections);
+  const reads = await patternReads(source, manifest, base, corrections);
   const commits = await source.commits();
   if (commits.length > 1) {
+    const ranged = rangePattern(
+      commits.map(rangeCommit),
+      input.identitySource === true,
+      corrections,
+    );
     return {
       reads,
-      ...rangePattern(commits.map(rangeCommit), input.identitySource === true),
+      ...ranged,
+      failures: [...refusals, ...ranged.failures],
+      warnings: commits.flatMap((commit) => rangeWarnings(corrections, commit)),
     };
   }
   return {
     reads,
     pattern: reads.pattern,
-    failures: patternFailures({
-      pattern: reads.pattern,
-      changedPaths: reads.changedPaths,
-      newFlags: reads.newFlags,
-      ...identityInput(input, reads.message),
-    }),
+    failures: [
+      ...refusals,
+      ...patternFailures({
+        pattern: reads.pattern,
+        changedPaths: reads.changedPaths,
+        newFlags: reads.newFlags,
+        ...identityInput(input, reads.message),
+      }),
+    ],
+    warnings:
+      reads.correction === undefined
+        ? []
+        : [correctionWarning(reads.correction, subject(reads.message))],
   };
+}
+
+function rangeWarnings(
+  corrections: readonly PatternCorrection[],
+  commit: AppCommit,
+): string[] {
+  const correction = correctedPattern(
+    corrections,
+    commit.sha,
+    safetyTrailer(commit.message),
+  );
+  return correction === undefined
+    ? []
+    : [correctionWarning(correction, subject(commit.message))];
+}
+
+function subject(message: string): string {
+  return message.trim().split("\n")[0] ?? "";
 }
 
 function rangeCommit(commit: AppCommit): RangeCommit {
@@ -61,6 +103,7 @@ export function parsedManifest(
 export interface PatternReads {
   message: string;
   pattern: string | undefined;
+  correction: PatternCorrection | undefined;
   changedPaths: string[];
   newFlags: string[];
 }
@@ -69,11 +112,19 @@ async function patternReads(
   source: AppSource,
   manifest: FlagsManifest | undefined,
   base: FlagsManifest | undefined,
+  corrections: readonly PatternCorrection[],
 ): Promise<PatternReads> {
   const message = await source.headMessage();
+  const trailer = safetyTrailer(message);
+  const correction = correctedPattern(
+    corrections,
+    await source.headSha(),
+    trailer,
+  );
   return {
     message,
-    pattern: safetyTrailer(message),
+    pattern: correction?.right ?? trailer,
+    correction,
     changedPaths: await source.changedPaths(),
     newFlags: newFlagNames(manifest, base),
   };

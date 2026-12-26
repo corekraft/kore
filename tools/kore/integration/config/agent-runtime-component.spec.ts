@@ -13,6 +13,7 @@ import {
   component,
   digest,
   rendered,
+  withoutService,
   withService,
 } from "./agent-runtime-component-support.js";
 
@@ -57,16 +58,17 @@ async function environments(): Promise<string[]> {
 }
 
 test.each(await environments())(
-  "the flag is off in %s, which then installs no service and renders no signature policy for it",
+  "with agent-runtime-service off, %s installs no service and renders no signature policy for it",
   async (environment) => {
-    const repository = await loadRepository(environment);
-    const { [flag]: value, ...others } = repository.environment.features!;
+    const loaded = await loadRepository(environment);
+    const { [flag]: value, ...others } = loaded.environment.features!;
     const absent = {
-      ...repository,
-      environment: { ...repository.environment, features: others },
+      ...loaded,
+      environment: { ...loaded.environment, features: others },
     };
+    const repository = withoutService(loaded);
 
-    expect(value).toBe(false);
+    expect(value).toBe(environment === "nonprod");
     expect(enabledComponents(repository).map(({ name }) => name)).not.toContain(
       release,
     );

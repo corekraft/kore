@@ -89,12 +89,47 @@ class RouterChannelTest {
     }
 
     @Test
+    fun `the output of a command is in no error text of a bad answer`() {
+        val marker = "made-up-output-marker"
+        val bad = listOf(
+            answer("503 Service Unavailable", "no upstream $marker"),
+            answer("200 OK", """{"stdout": "$marker"}"""),
+            answer("200 OK", "not JSON $marker"),
+            answer("200 OK", """{"stdout": "$marker", """),
+        )
+
+        bad.forEach { response ->
+            val failed = assertThrows(SubstrateFailed::class.java) { channel(response).run("sandbox-7", "true") }
+
+            assertFalse(marker in failed.stackTraceToString(), failed.message)
+            assertTrue("sandbox-7" in failed.message.orEmpty() && failed.mayHaveRun, failed.message)
+        }
+    }
+
+    @Test
+    fun `an answer with more than 100 header lines ends the call`() {
+        val channel = channel(answer("200 OK", """{"exitCode": 0}""", "x: y\r\n".repeat(100)))
+
+        val failed = assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "true") }
+
+        val named = "atenet-router sent more than 100 header lines for the actor sandbox-7."
+        assertTrue(named in failed.message.orEmpty() && failed.mayHaveRun, failed.message)
+    }
+
+    @Test
+    fun `an answer with 100 header lines is read`() {
+        val channel = channel(answer("200 OK", """{"exitCode": 0}""", "x: y\r\n".repeat(99)))
+
+        assertEquals(0, channel.run("sandbox-7", "true").exitCode)
+    }
+
+    @Test
     fun `the log text of an answer that is not 200 holds the status and none of the answer`() {
         val channel = channel(answer("500 Internal Server Error", "made-up-value"))
 
         val failed = assertThrows(SubstrateFailed::class.java) { channel.run("sandbox-7", "true") }
 
-        assertTrue("made-up-value" in failed.message.orEmpty(), failed.message)
+        assertFalse("made-up-value" in failed.message.orEmpty(), failed.message)
         assertTrue("atenet-router answered 500" in failed.withoutOutput, failed.withoutOutput)
         assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
     }

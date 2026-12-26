@@ -30,6 +30,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -188,7 +189,7 @@ class SubstrateSignInTest {
     }
 
     @Test
-    fun `a delete that fails is an error line with its cause, and the next sweep deletes it`(
+    fun `a delete that fails is an error line with its name and code and no cause, and the next sweep deletes it`(
         output: CapturedOutput,
     ) {
         val service = service()
@@ -199,8 +200,9 @@ class SubstrateSignInTest {
         service.sweep()
 
         val line = output.out.lines().single { "ERROR" in it && "the marked agent sandbox 7 is not deleted" in it }
-        assertTrue("Substrate did not delete the actor: " in line, line)
-        assertTrue("code = Unavailable" in line, line)
+        assertTrue("Substrate did not delete the actor. " in line, line)
+        assertTrue("substrate-call-failed" in line && "gRPC code is Unavailable" in line, line)
+        assertFalse("code = Unavailable" in line, line)
         assertTrue("Run kubectl-ate get actor sandbox-7 -a trial-space" in line, line)
 
         ate.broken -= "delete"

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSystem } from "../runtime/index.js";
 import { PlanBlockError } from "./plan-block.js";
-import { dryRunOf } from "./publish.js";
+import { dryRunOf, publishOf } from "./publish.js";
 import { buildSnapshot, SnapshotRefusal } from "./snapshot-builder.js";
 
 vi.mock("./snapshot-builder.js", async (importOriginal) => ({
@@ -102,6 +102,7 @@ describe("dryRunOf prints the snapshot the builder returns", () => {
       input: {
         observedAt: NOW,
         plans: [{ service: "demo", planFile: "demo.md", text: PLAN_TEXT }],
+        onLeftOut: expect.any(Function),
       },
     });
   });
@@ -116,7 +117,7 @@ describe("dryRunOf turns each refusal of the builder into the lines the user rea
     expect(await dryRunOf(demoFileSystem(), "/repo", NOW)).toEqual({
       ok: false,
       stderr: [
-        "refused: $.plans[0].steps[0].title holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n",
+        "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. No snapshot is printed; reword that text in the plan, then run the command again.\n",
       ],
     });
   });
@@ -151,6 +152,60 @@ describe("dryRunOf turns each refusal of the builder into the lines the user rea
       stderr: [
         'infra/plans/demo.md has no Purpose section. Add a "## Purpose" heading with a first sentence under it.\n',
       ],
+    });
+  });
+});
+
+describe("the output holds each notice of a left-out step link", () => {
+  const SNAPSHOT = {
+    schemaVersion: 1 as const,
+    observedAt: NOW,
+    generatedAt: NOW,
+    services: [],
+    plans: [],
+    changes: [],
+  };
+
+  beforeEach(() => {
+    vi.mocked(buildSnapshot).mockImplementation((input) => {
+      input.onLeftOut?.("left out\n");
+      return {
+        ...SNAPSHOT,
+        plans: [
+          {
+            service: "demo",
+            purpose: "Show the demo cockpit.",
+            source: { file: "demo.md", version: "1" },
+            steps: [{} as never],
+          },
+        ],
+      };
+    });
+  });
+
+  it("on a dry run", async () => {
+    const outcome = await dryRunOf(demoFileSystem(), "/repo", NOW);
+
+    expect(outcome).toMatchObject({ ok: true, stderr: ["left out\n"] });
+  });
+
+  it("on a post", async () => {
+    const env = {
+      COCKPIT_INGEST_URL: "https://ingest.example.test/cockpit",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.example.test/oidc?run=7",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "invented",
+    };
+    const outcome = await publishOf(
+      demoFileSystem(),
+      "/repo",
+      NOW,
+      env,
+      async () => new Response(JSON.stringify({ value: "invented" })),
+    );
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      stderr: ["left out\n", expect.stringContaining("The post body is")],
     });
   });
 });

@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.Refusal
+import dev.kore.agentruntime.grpcCodeOf
 import dev.kore.agentruntime.sandbox.ActorFault
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
@@ -25,7 +27,7 @@ import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
-data class AteResult(val exit: Int, val stdout: String, val stderr: String)
+data class AteResult(val exit: Int, val stdout: String, val stderr: String, val timedOut: Boolean = false)
 
 fun interface AteCommand {
     fun run(arguments: List<String>): AteResult
@@ -60,6 +62,7 @@ class SubstrateFailed(
 private const val DETAIL_LIMIT = 300
 private const val INSTALL = "/usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
 private const val INSTALL_DETAIL_LIMIT = 600
+private const val ACTOR_PREFIX = "sandbox-"
 private const val INSTALLER_REFUSES_FOR_NOW = 1
 private const val NO_INSTALLER_FILE = 2
 private const val INSTALLER_REFUSES_FOR_GOOD = 3
@@ -196,6 +199,7 @@ class SubstrateSandboxCluster(
         val said = printed.lastOrNull { it.isNotBlank() && !it.startsWith("[relay:") }?.take(INSTALL_DETAIL_LIMIT)
         val reason = when {
             done.exitCode < 0 || done.exitCode in SIGNAL_EXITS -> signalReason(done.exitCode)
+            hidesOutputOf(id) -> hiddenInstallerReason(done.exitCode, "Traceback (" in done.stderr)
             done.exitCode in IMAGE_EXITS -> "${said ?: "The installer gave no reason."} ${imageReason()}"
             done.exitCode == INSTALLER_REFUSES_FOR_GOOD ->
                 said ?: "The installer gave no reason. Ask the owner of agent-runtime."
@@ -218,6 +222,24 @@ class SubstrateSandboxCluster(
             exitCode == INSTALLER_REFUSES_FOR_NOW && !traceback -> "$withheld ${downloadReason()}"
             exitCode == INSTALLER_REFUSES_FOR_GOOD -> "$withheld ${pinReason()}"
             else -> "$withheld ${retryReason()}"
+        }
+    }
+
+    private fun hiddenInstallerReason(exit: Int, traceback: Boolean): String {
+        val hidden = "Its output is not shown for a marked agent sandbox."
+        return when {
+            exit in IMAGE_EXITS ->
+                "The name is ${Refusal.INSTALLER_CANNOT_RUN.word}. The installer could not run (exit code $exit). " +
+                    "${imageReason()} $hidden"
+            exit == INSTALLER_REFUSES_FOR_GOOD ->
+                "The name is ${Refusal.INSTALLER_REFUSED.word}. The installer refused (exit code $exit). " +
+                    "$hidden ${pinReason()}"
+            exit == INSTALLER_REFUSES_FOR_NOW && !traceback ->
+                "The name is ${Refusal.INSTALLER_FAILED.word}. The installer ended with exit code $exit. " +
+                    "$hidden ${downloadReason()}"
+            else ->
+                "The name is ${Refusal.INSTALLER_FAILED.word}. The installer ended with exit code $exit. " +
+                    "$hidden ${retryReason()}"
         }
     }
 
@@ -431,10 +453,37 @@ class SubstrateSandboxCluster(
         }
 
     private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
-        val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
+        if (hidesOutputOfActor(name)) {
+            if (answer.timedOut) {
+                return SubstrateFailed(
+                    "Substrate did not $action. The name is ${Refusal.SUBSTRATE_CALL_FAILED.word}. kubectl-ate gave no " +
+                        "answer in ${settings.timeoutSeconds} seconds. Its output is not shown for a marked agent sandbox. " +
+                        "Try again. If it happens again, check that the Substrate API answers, or set " +
+                        "agent-runtime.substrate.timeout-seconds to a longer time. $next",
+                    retry,
+                )
+            }
+            return SubstrateFailed(
+                "Substrate did not $action. The name is ${Refusal.SUBSTRATE_CALL_FAILED.word}, and the gRPC code is " +
+                    "${grpcCodeOf(answer.stderr)}. Its output is not shown for a marked agent sandbox. $next",
+                retry,
+            )
+        }
+        val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         return SubstrateFailed("Substrate did not $action: $detail. $next", retry)
     }
+
+    private fun hidesOutputOfActor(name: String): Boolean =
+        name.startsWith(ACTOR_PREFIX) && hidesOutputOf(name.removePrefix(ACTOR_PREFIX))
+
+    private fun hidesOutputOf(id: String): Boolean =
+        try {
+            records.get(id)?.spec?.signIn != false
+        } catch (unreadable: SubstrateFailed) {
+            log.warn("The name is {}: {}", Refusal.RECORD_UNREADABLE.word, unreadable.withoutOutput)
+            true
+        }
 
     private fun lookAt(name: String): String {
         val target = if (name.startsWith("sandbox-")) " $name" else ""

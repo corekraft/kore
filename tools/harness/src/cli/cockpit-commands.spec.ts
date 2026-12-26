@@ -163,7 +163,7 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
     expect({ code, out: found.out(), err: found.err() }).toEqual({
       code: 1,
       out: "",
-      err: "refused: $.plans[0].steps[0].title holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n",
+      err: "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. No snapshot is printed; reword that text in the plan, then run the command again.\n",
     });
   });
 
@@ -183,7 +183,7 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
       expect({ code, out: found.out(), err: found.err() }).toEqual({
         code: 1,
         out: "",
-        err: "refused: $.plans[0].steps[0].title holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n",
+        err: "refused: $.plans[0].steps[0].title holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. No snapshot is printed; reword that text in the plan, then run the command again.\n",
       });
     },
   );
