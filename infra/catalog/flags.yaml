@@ -211,6 +211,11 @@
         "requires": ["suborg-tenancy"]
       },
       {
+        "name": "suborg-api-token-store",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "service-namespace-move-guard",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -874,6 +879,11 @@
       },
       { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
       { "name": "judge-activation", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "judge-app-flag-refusals",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "judge-release-proof",
         "kind": "harness",

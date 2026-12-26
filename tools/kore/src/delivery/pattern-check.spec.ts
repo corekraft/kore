@@ -9,6 +9,7 @@ import {
 import type { AppCommit, AppSource } from "./app-source.js";
 import { parseFlagsManifest } from "./flags-manifest.js";
 import { checkPattern } from "./pattern-check.js";
+import { PATTERN_CORRECTIONS } from "./pattern-correction.js";
 import { rangePattern } from "./range-pattern.js";
 import {
   identityTrailer,
@@ -74,6 +75,7 @@ test("a range of more than one commit hands each commit with its own message, pa
       },
     ],
     false,
+    PATTERN_CORRECTIONS,
   );
   expect(patternFailures).not.toHaveBeenCalled();
 });

@@ -74,7 +74,7 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 
 [tasks.test-agent-runtime]
 description = "Run the tests of the Agent runtime app under pinned Gradle and Java. The app has no database, so the task needs no Docker"
-run = ["mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image", "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/agent-runtime-notices", "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"]
+run = ["mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image", "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/agent-terminal", "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/agent-runtime-notices", "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"]
 
 [tasks.test-agent-runtime-work]
 description = "Run the tests of the work of a ticket in the agent sandbox image: the relay takes one ticket at a time, refuses a run number that is not higher than the ones before it, and types nothing for the same run number again. Python only, so it needs no Gradle and no Docker"
@@ -109,6 +109,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/grants
 description = "Run the Grants image layout spec, the Grants charts spec and the Grants resources chart spec: the Dockerfile unpacks the jar so the class path of the migration Job matches, and the charts render. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/grants-image-layout.spec.ts integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
 
+[tasks.test-integration-agent-runtime-managed-settings]
+description = "Run the config spec of the agent sandbox image: the Dockerfile creates the folder of the Claude managed settings for root alone and copies the settings file into it, and the settings file turns off the claude.ai connectors, Artifacts, and the nonessential traffic and telemetry of Claude Code. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-managed-settings.spec.ts"
+
 [tasks.test-integration-agent-substrate]
 description = "Run the config specs of Agent Substrate: the pool Job, a memory limit and a pinned approved image for each part, the copied upstream files, and no environment turns it on. Needs Helm"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-substrate"
@@ -128,10 +132,6 @@ run = "KORE_CHECK_SUBSTRATE_DATABASE=1 npm --prefix tools/kore run test:integrat
 [tasks.test-integration-agent-substrate-store]
 description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
-
-[tasks.github-ranges-compare]
-description = "Compare the GitHub ranges that the agent-runtime service of kore-nonprod can reach with api.github.com/meta. Run it before each platform up. It is no required check. Needs access to api.github.com"
-run = "KORE_CHECK_GITHUB_RANGES=1 npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-nonprod-egress.spec.ts"
 
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
@@ -409,9 +409,33 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/flag-m
 description = "Run the integration spec of the lanes-images and lanes-delivery feature flags alone: their catalog entries, and their false value in every overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-flags.spec.ts"
 
+[tasks.test-integration-agent-runtime-tls]
+description = "Run the config specs of the HTTPS of the agent-runtime service: its certificate from kore-local-ca, its probes and its startup probe on HTTPS, its refusal with the flag on and no issuer, the nonprod issuer alone, its install after kore-local-tls, its nonprod start and its Kubernetes API render. Needs Helm"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-tls.spec.ts integration/config/agent-runtime-nonprod-start.spec.ts integration/config/agent-runtime-kubernetes-api.spec.ts"
+
+[tasks.test-integration-agent-runtime-certificate]
+description = "Run the config spec of the certificate component of the agent-runtime service, rendered by helm alone: nothing rendered with the flag off, one Certificate for the service in its namespace with the flag on, a refusal with an empty issuer that names the values to set, and the issuer installed before the certificate on an empty cluster. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-certificate.spec.ts"
+
+[tasks.test-integration-agent-runtime-nonprod-settings]
+description = "Run the config spec of the settings of the agent-runtime service on kore-nonprod: the person client, the caller keys with the issuer of the Keycloak host, no GitHub range in the network policy, and the policy equal to the default one. Needs Helm"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-nonprod-settings.spec.ts"
+
 [tasks.test-integration-agent-runtime-images-flag]
 description = "Run the integration spec of the agent-runtime-images feature flag alone: its catalog entry and its value in every overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-images-flag.spec.ts"
+
+[tasks.test-integration-agent-runtime-flag-file]
+description = "Run the config specs of the flag file of the agent-runtime service, rendered by helm alone: the file of an environment reaches the pod's ConfigMap, an environment with no file renders as before, and a file of the wrong shape stops the render. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-flags.spec.ts integration/config/agent-runtime-pod-access.spec.ts"
+
+[tasks.test-integration-agent-runtime-chart]
+description = "Run the config spec of the agent-runtime chart, rendered by helm alone: the pod mounts the ConfigMap of the person as optional and read only at the directory that the service reads, and grants no right on pods or Secrets. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-chart.spec.ts"
+
+[tasks.test-integration-agent-runtime-work-folder]
+description = "Run the config spec of the work folder of terminal main in the agent sandbox image: the relay, started from a folder that holds only the files the image copies and with a fake hc, starts terminal main in ~/work and no other terminal in a folder, and refuses terminal main with its cause when ~/work cannot be made. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-work-folder.spec.ts"
 
 [tasks.test-integration-flag-manifest-vps]
 description = "Run the flag manifest and vps overlay specs alone: every flag the vps overlay lists is declared in the manifest as applying to vps, and every flag that applies to vps is listed. No cluster and no Docker"
@@ -605,6 +629,10 @@ run = "npm --prefix tools/kore run test:integration"
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
+
+[tasks.test-integration-tofu-stack]
+description = "Run the spec of the OpenTofu stacks: each stack pins OpenTofu and its providers, declares no backend, and carries no credential material beyond the one operator token line that the credential-provider stack allows."
+run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/tofu-stack.spec.ts"
 
 [tasks.test-integration-path-filter]
 description = "Run the spec of the integration merge check's path filter, and the tier spec that reads its gates: each job's paths in integration.yml, and the workflow's triggers and jobs. Yq only, no cluster and no build"
@@ -805,7 +833,23 @@ run = "node tools/harness/src/judge/release-closing-words-main.ts"
 description = "Run the config spec of the release-please job alone: the closing-words step runs after the release-please step, even after a failed one, reads the job token and adds no permission, and its mise task runs the closing-words module. Reads release.yaml and .mise.toml, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/release-closing-words.spec.ts"
 
+[tasks.test-integration-prod-database-export-proof]
+description = "Run the proof of the prod database export under made-up databases on PostgreSQL 17 and 18, in throwaway containers: the schema, the row counts and the schema version of databases with non-ASCII rows match and pass, a table whose name has a space stops when its copy has fewer rows, a missing index stops with the number of different lines, a copy with no encoding stops on PostgreSQL 18, and a prod database that is not UTF8 stops before the export. It reads no cluster and needs Docker"
+run = "KORE_CHECK_PROD_DATABASE_EXPORT_PROOF=1 npm --prefix tools/kore run test:integration -- --no-file-parallelism integration/backup/prod-database-export-proof"
+
 [tasks.epyc-lint]
 description = "Lint the kore-epyc playbook epyc.yaml in infra/hosts/vps with ansible-lint --strict. Touches no host"
 dir = "infra/hosts/vps"
 run = "ansible-lint --strict epyc.yaml"
+
+[tasks.test-integration-agent-runtime-mirror-trust]
+description = "Run the config spec of the enforce rule for the service image in the platform mirror, rendered by helm alone: it matches the mirror repository by digest and tag, reads the signature at the original repository through source.oci, names only the signers in trust.agentRuntimeMirrorSubjects, refuses other signers beside the warn rule, and fails when that list is empty. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-mirror-trust.spec.ts"
+
+[tasks.test-integration-nonprod-mirror-images]
+description = "Run the platform spec that renders the components the agent-runtime service and Substrate flags turn on in nonprod, and checks that each image is one enforce accepts, and that the service pulls from the platform mirror. Renders local charts with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/nonprod-mirror-images.spec.ts"
+
+[tasks.test-integration-platform-readiness-image-policy]
+description = "Run the platform spec of the image policy component: it waits on each ClusterImagePolicy by its fully qualified kind, and the enforce rule of the service image in the platform mirror waits with the flag agent-runtime-service. Renders with no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/platform.readiness-image-policy.spec.ts"

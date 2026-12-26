@@ -26,11 +26,11 @@ async function onlyOf(
   return matches[0] as Resource;
 }
 
-test("the flag is off in local and nonprod, and no other overlay declares it", async () => {
-  for (const name of ["local", "nonprod"]) {
-    const { environment } = await loadRepository(name);
-    assert.equal(environment.features?.[flag], false, `${name} keeps it off`);
-  }
+test("the flag is off in local and on in nonprod, and no other overlay declares it", async () => {
+  const local = await loadRepository("local");
+  assert.equal(local.environment.features?.[flag], false, "local keeps it off");
+  const nonprod = await loadRepository("nonprod");
+  assert.equal(nonprod.environment.features?.[flag], true, "nonprod turns it on");
   for (const name of ["vps", "managed-example", "prod"]) {
     const { environment } = await loadRepository(name);
     assert.equal(
@@ -41,9 +41,16 @@ test("the flag is off in local and nonprod, and no other overlay declares it", a
   }
 });
 
-test("the default render of local and nonprod names no agent-runtime-operator object, so with the flag off nothing reaches a cluster", async () => {
+test("the default render of nonprod names the five agent-runtime-operator objects, and the default render of local names none", async () => {
   assert.deepEqual(await resources("local"), []);
-  assert.deepEqual(await resources("nonprod"), []);
+  assert.deepEqual(
+    (await resources("nonprod")).map((resource) => resource.kind).sort(),
+    ownedKinds,
+  );
+});
+
+test("with the flag set off in nonprod, the render names no agent-runtime-operator object, so nothing reaches a cluster", async () => {
+  assert.deepEqual(await resources("nonprod", { flagOn: false }), []);
 });
 
 test("with the flag on in local, the Client is named agent-runtime-operator and its client id is the SPIFFE id of agents--local", async () => {

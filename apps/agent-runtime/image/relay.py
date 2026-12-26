@@ -38,7 +38,7 @@ OUTPUT_LIMIT = 512 * 1024
 CONNECTIONS = 16
 
 
-class WorkFolderFailed(Exception):
+class WorkFolderError(Exception):
     pass
 
 
@@ -139,8 +139,8 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(400, "Send a name of 1 to 63 letters, digits, - and _ that starts with no -.")
         try:
             failure = self.ensure(name)
-        except WorkFolderFailed as failed:
-            return self.refuse(503, str(failed))
+        except WorkFolderError as refused:
+            return self.refuse(503, str(refused))
         if failure is not None:
             return self.refuse(503, "hc did not start a shell: %s. Run hc server status in the actor." % failure)
         self.send_response(101)
@@ -178,16 +178,19 @@ class Relay(BaseHTTPRequestHandler):
         try:
             if subprocess.run([self.hc, "get", name], **quiet).returncode == 0:
                 return None
-            folder = []
+            where = []
             if name == claude_input.TERMINAL:
-                folder = ["--cwd", claude_input.work_folder()]
+                path = claude_input.work_folder()
                 try:
-                    os.makedirs(folder[1], exist_ok=True)
-                except OSError as failed:
-                    raise WorkFolderFailed(
-                        "The relay cannot make the work folder ~/work: %s. Remove or rename what is there, then open terminal main again." % failed.strerror
-                    ) from None
-            start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, *folder, "--", "bash"]
+                    os.makedirs(path, exist_ok=True)
+                except (FileExistsError, NotADirectoryError) as failed:
+                    raise WorkFolderError(
+                        "~/work is not a folder: %s. Remove the file in its place, then call again." % failed
+                    )
+                except PermissionError as failed:
+                    raise WorkFolderError("cannot make ~/work: %s. Check its permissions, then call again." % failed)
+                where = ["--cwd", path]
+            start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, *where, "--", "bash"]
             ran = subprocess.run(start, **quiet)
         except subprocess.TimeoutExpired:
             return "no answer in %s seconds" % HC_SECONDS

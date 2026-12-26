@@ -1522,6 +1522,16 @@
       "home": "identity",
       "why": "Sets the kore-terminal client that gives a person a token for agent-runtime, which the identity domain owns.",
     },
+  "0387":
+    {
+      "home": "platform",
+      "why": "Binds the rollout defaults of every workload, operator, API and Helm release to Argo CD syncs and the live fail check, across golden-path, catalog-engine, host-node, data-services and policy.",
+    },
+  "0388":
+    {
+      "home": "app-release",
+      "why": "Sets the app test agent that runs the spec.md paths of each published app, which the app-release domain owns.",
+    },
   "0389":
     {
       "home": "images",
@@ -1531,6 +1541,11 @@
     {
       "home": "identity",
       "why": "Sets the confidential client agent-runtime-operator of local and nonprod, and its recorded secret exception, which the identity domain owns.",
+    },
+  "0401":
+    {
+      "home": "platform",
+      "why": "It refines the cockpit decision of Undercurrent, and its checks run in the harness and in the ingest of the app.",
     },
   "0403":
     {
@@ -1551,5 +1566,35 @@
     {
       "home": "agent-runtime",
       "why": "Decides where agent-runtime keeps its own records and the state of each ticket.",
+    },
+  "0415":
+    {
+      "home": "agent-runtime",
+      "why": "Sets a time-limited exception to It just works for the two one-replica stores of Agent Substrate on kore-nonprod.",
+    },
+  "0416":
+    {
+      "home": "agent-runtime",
+      "why": "Decides the interim retained volume for the command transcript of an agent sandbox with no mark, on kore-nonprod only.",
+    },
+  "0419":
+    {
+      "home": "factory",
+      "why": "The delivery loop's charter match takes five named phrases out of a paragraph that has no question mark, a narrowing of the owner charter that only the owner may change.",
+    },
+  "0420":
+    {
+      "home": "agent-runtime",
+      "why": "Decides the signature rule that covers the service image in the platform mirror on kore-nonprod.",
+    },
+  "0422":
+    {
+      "home": "images",
+      "why": "Decides the one recorded correction of a commit's safety pattern that the publish evaluation applies.",
+    },
+  "0424":
+    {
+      "home": "platform",
+      "why": "Sets the language rule for every tool under tools/, which binds the whole repository.",
     },
 }

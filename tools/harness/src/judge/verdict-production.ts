@@ -1,5 +1,54 @@
 import type { FlagChange, Hints } from "./hints.js";
 import type { UndeclaredAppFlag } from "./feature-flags.js";
+import { APP_FLAG_RULE } from "./feature-gates.js";
+
+export interface AppFlagAudit {
+  item: string;
+  file: string;
+  detail: string;
+}
+
+interface Refusal {
+  flag: string;
+  environment: string;
+  reason: string;
+  form: string;
+  file: string;
+}
+
+const refusalsOf = (h: Hints): Refusal[] =>
+  (h["appFlagRefusals"] as Refusal[] | undefined) ?? [];
+
+const refusalText = (r: Refusal): string =>
+  `${r.flag} in ${r.environment} is refused: ${r.reason}`;
+
+const isEnforced = (h: Hints): boolean => h["appFlagMode"] === "enforce";
+
+export function appFlagAudits(h: Hints): AppFlagAudit[] {
+  return isEnforced(h)
+    ? []
+    : refusalsOf(h).map((r) => ({
+        item: `${APP_FLAG_RULE}/${r.form.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`,
+        file: r.file,
+        detail: refusalText(r),
+      }));
+}
+
+export function withAppFlagRefusals(
+  main: string | undefined,
+  h: Hints,
+): string | undefined {
+  if (!isEnforced(h) || refusalsOf(h).length === 0) {
+    return main;
+  }
+  const refused = refusalsOf(h).map(refusalText).join("; ");
+  return main === undefined
+    ? `feature-flagged, but ${refused}`
+    : `${main}; also ${refused}`;
+}
+
+export const enforcedAppFlagRefusal = (h: Hints): boolean =>
+  isEnforced(h) && refusalsOf(h).length > 0;
 
 const OPEN_QUESTION =
   "No accepted way exists yet, so ask owner-main. The open question is https://github.com/corekraft/kore/issues/8895";

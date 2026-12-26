@@ -35,6 +35,7 @@ export const vpsAppliedFlags = [
   "suborg-delivery-project",
   "suborg-secret-store",
   "suborg-image-policy",
+  "suborg-api-token-store",
   "service-namespace-move-guard",
   "record-organization-host",
   "platform-sync-window",
