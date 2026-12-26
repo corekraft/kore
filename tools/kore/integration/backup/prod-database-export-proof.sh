@@ -169,6 +169,8 @@ prove() {
   if [ "$restored" = 0 ]; then
     echo "restore: passed"
   else
+    docker stop "$COPY" >/dev/null
+    copy_gone
     kept=$(printf '%s\n' "$restore_err" | grep -oE 'psql:[^:]*:[0-9]+: ERROR: +[0-9A-Z]{5}' || true)
     if [ -z "$kept" ]; then
       echo "STOP: restore failed before psql read any SQL error, so the decryption or the connection to the copy failed. Next: check the age error above, the identity file, and that docker exec reaches the copy container, then run again."; exit 1
