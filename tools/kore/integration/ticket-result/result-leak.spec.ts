@@ -220,7 +220,7 @@ test("a second commit of the same result returns the commit that the first one m
 test("refuses a head with same names but other content, when the worktree holds the unpacked files", async () => {
   const f = await prepared([{ path: "docs/note.md", content: "reviewed" }]);
 
-  const first = await commitResult(f.result, f.worktree, f.digest, "docs: note");
+  await commitResult(f.result, f.worktree, f.digest, "docs: note");
 
   await writeFile(join(f.worktree, "docs/note.md"), "changed content");
   await git(f.worktree, "add", "docs/note.md");
