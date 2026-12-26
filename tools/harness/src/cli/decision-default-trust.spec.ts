@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  matchedBy,
-  matchedText,
+  matchedByParts,
+  matchedParts,
   parseBrief,
   parseVerdict,
   parseWriterMarker,
@@ -12,6 +12,8 @@ import { readGraphIssues, type IssueInput } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
 import { authoredIssueView } from "./decision-carry.js";
 import { readDueDecisions } from "./decision-default-reads.js";
+
+const MATCHED_PARTS = { question: "", other: ["the matched text"] };
 
 vi.mock("../decision/index.js", () => ({
   ONE_WAY_WAIT_LABEL: "decision:one-way-wait",
@@ -25,8 +27,8 @@ vi.mock("../decision/index.js", () => ({
     { category: "destruction" },
     { category: "credentials" },
   ],
-  matchedBy: vi.fn(),
-  matchedText: vi.fn(),
+  matchedByParts: vi.fn(),
+  matchedParts: vi.fn(),
   parseBrief: vi.fn(),
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
@@ -79,8 +81,8 @@ beforeEach(() => {
   );
   vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
   vi.mocked(unreadableVerdicts).mockReturnValue([]);
-  vi.mocked(matchedText).mockReturnValue("the matched text");
-  vi.mocked(matchedBy).mockReturnValue("secret-path");
+  vi.mocked(matchedParts).mockReturnValue(MATCHED_PARTS);
+  vi.mocked(matchedByParts).mockReturnValue("secret-path");
   vi.mocked(ghJson).mockResolvedValue({ createdAt: "2026-11-25T08:00:00Z" });
 });
 

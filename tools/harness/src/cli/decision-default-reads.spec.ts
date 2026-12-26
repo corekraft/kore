@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  matchedBy,
-  matchedText,
+  matchedByParts,
+  matchedParts,
   parseBrief,
   parseVerdict,
   parseWriterMarker,
@@ -17,6 +17,8 @@ import {
 import { contextWith } from "./command-support.js";
 import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 
+const MATCHED_PARTS = { question: "", other: ["the matched text"] };
+
 vi.mock("../decision/index.js", () => ({
   ONE_WAY_WAIT_LABEL: "decision:one-way-wait",
   decisionNoDefaultAdvisorOn: vi.fn(),
@@ -29,8 +31,8 @@ vi.mock("../decision/index.js", () => ({
     { category: "destruction" },
     { category: "credentials" },
   ],
-  matchedBy: vi.fn(),
-  matchedText: vi.fn(),
+  matchedByParts: vi.fn(),
+  matchedParts: vi.fn(),
   parseBrief: vi.fn(),
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
@@ -103,8 +105,8 @@ beforeEach(() => {
   );
   vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
   vi.mocked(unreadableVerdicts).mockReturnValue([]);
-  vi.mocked(matchedText).mockReturnValue("the matched text");
-  vi.mocked(matchedBy).mockReturnValue("secret-path");
+  vi.mocked(matchedParts).mockReturnValue(MATCHED_PARTS);
+  vi.mocked(matchedByParts).mockReturnValue("secret-path");
   vi.mocked(ghJson).mockImplementation(
     async (_runner, _label, args) => VIEWS[args[2] ?? ""] as never,
   );
@@ -208,7 +210,7 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
         skipped: [],
       },
     });
-    expect(matchedBy).toHaveBeenCalledWith("the matched text", false);
+    expect(matchedByParts).toHaveBeenCalledWith(MATCHED_PARTS, false);
   });
 
   it("refuses with the graph's message when the open issues cannot be read", async () => {

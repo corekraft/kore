@@ -15,7 +15,7 @@ import {
   type PullNode,
   type SessionFact,
 } from "./lane-record.js";
-import { holdsTokenFragment } from "./redaction.js";
+import { holdsTokenFragment, REWORD_FIX } from "./redaction.js";
 
 export const SCHEMA_DIR = "apps/undercurrent/schema";
 const PULL_FIELDS =
@@ -212,9 +212,11 @@ async function redactedPartsOf(
     /^\$\.pulls\[(\d+)\]\.title$/,
     (index) => parts.pulls[index]!.url,
   );
-  const fields = [...new Set(others.map((each) => each.pointer))];
-  if (fields.length > 0) {
-    return `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\` or a terminal name:\n${fields.join("\n")}`;
+  const lines = [
+    ...new Set(others.map(({ pointer, rule }) => `${pointer}: ${rule} rule`)),
+  ];
+  if (lines.length > 0) {
+    return `The lane record is not clean. Nothing is posted. Fix the source of each field, a line under \`## Cockpit\` or a terminal name. ${REWORD_FIX}\n${lines.join("\n")}`;
   }
   const pulls = parts.pulls.map((pull, index) => ({
     ...pull,

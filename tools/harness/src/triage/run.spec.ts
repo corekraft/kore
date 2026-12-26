@@ -76,7 +76,7 @@ describe("one triage run", () => {
 
     await runTriage(ports(), "sender: x");
 
-    expect(matchedBy).toHaveBeenCalledWith("T\nB", false);
+    expect(matchedBy).toHaveBeenCalledWith("T\nB", false, false);
     expect(planTriage).toHaveBeenCalledWith(
       ISSUE,
       "destruction",
@@ -214,7 +214,7 @@ describe("one triage run: edges and failures", () => {
 
 describe("one triage run routed by the charter matcher", () => {
   beforeEach(() => {
-    vi.mocked(matchedBy).mockImplementation((_text, charterOn) =>
+    vi.mocked(matchedBy).mockImplementation((_text, _isQuestion, charterOn) =>
       charterOn === true ? "credentials" : "architecture",
     );
   });
@@ -222,7 +222,7 @@ describe("one triage run routed by the charter matcher", () => {
   it("routes by the hard limits and secret paths when the charter matcher is on", async () => {
     await runTriage(ports(), "sender: x", { charterOn: true });
 
-    expect(matchedBy).toHaveBeenCalledWith("T\nB", true);
+    expect(matchedBy).toHaveBeenCalledWith("T\nB", false, true);
     expect(planTriage).toHaveBeenCalledWith(
       ISSUE,
       "credentials",
@@ -236,7 +236,7 @@ describe("one triage run routed by the charter matcher", () => {
   it("routes by the reserved list when the charter matcher is off", async () => {
     await runTriage(ports(), "sender: x", { charterOn: false });
 
-    expect(matchedBy).toHaveBeenCalledWith("T\nB", false);
+    expect(matchedBy).toHaveBeenCalledWith("T\nB", false, false);
     expect(planTriage).toHaveBeenCalledWith(
       ISSUE,
       "architecture",
@@ -250,11 +250,11 @@ describe("one triage run routed by the charter matcher", () => {
   it("routes by the reserved list when no options are given, as main does", async () => {
     await runTriage(ports(), "sender: x");
 
-    expect(matchedBy).toHaveBeenCalledWith("T\nB", false);
+    expect(matchedBy).toHaveBeenCalledWith("T\nB", false, false);
   });
 
   it("does not send an issue to the owner for a reserved match the charter matcher does not name", async () => {
-    vi.mocked(matchedBy).mockImplementation((_text, charterOn) =>
+    vi.mocked(matchedBy).mockImplementation((_text, _isQuestion, charterOn) =>
       charterOn === true ? undefined : "architecture",
     );
 

@@ -18,6 +18,7 @@ vi.mock("../decision/index.js", () => ({
   parseBrief: vi.fn(),
 }));
 
+const QUESTION = "May we act while hold all stands";
 const WINDOW = {
   from: "2026-12-01T00:00:00.000Z",
   to: "2026-12-08T00:00:00.000Z",
@@ -187,12 +188,27 @@ describe("open hard-limit questions", () => {
       decision(1, "a", "soft"),
     ]);
     expect(found).toEqual([{ issue: 2, title: "b" }]);
-    expect(matchedBy).toHaveBeenCalledWith("q:hard\nr");
+    expect(matchedBy).toHaveBeenCalledWith("q:hard", true);
+    expect(matchedBy).toHaveBeenCalledWith("r", false);
+  });
+
+  it("lists an open question whose question field the matcher reserves for hold all, with the question in that field", () => {
+    vi.mocked(parseBrief).mockReturnValue({
+      brief: { question: QUESTION, recommendation: "r" },
+    } as ReturnType<typeof parseBrief>);
+    vi.mocked(matchedBy).mockImplementation((text, isQuestion) =>
+      text === QUESTION && isQuestion ? "charter" : undefined,
+    );
+
+    const found = hardLimitQuestions([decision(4, "hold", "brief")]);
+
+    expect(matchedBy).toHaveBeenCalledWith(QUESTION, true);
+    expect(found).toEqual([{ issue: 4, title: "hold" }]);
   });
 
   it("matches an unreadable brief on its title and body, so it is not hidden", () => {
     hardLimitQuestions([decision(3, "hard title", "unparsed")]);
-    expect(matchedBy).toHaveBeenCalledWith("hard title\nunparsed");
+    expect(matchedBy).toHaveBeenCalledWith("hard title\nunparsed", false);
   });
 
   it("never lists the owner-items issue itself", () => {

@@ -1542,6 +1542,11 @@
       "home": "identity",
       "why": "Sets the confidential client agent-runtime-operator of local and nonprod, and its recorded secret exception, which the identity domain owns.",
     },
+  "0401":
+    {
+      "home": "platform",
+      "why": "It refines the cockpit decision of Undercurrent, and its checks run in the harness and in the ingest of the app.",
+    },
   "0403":
     {
       "home": "agent-runtime",
@@ -1571,6 +1576,11 @@
     {
       "home": "agent-runtime",
       "why": "Decides the interim retained volume for the command transcript of an agent sandbox with no mark, on kore-nonprod only.",
+    },
+  "0419":
+    {
+      "home": "factory",
+      "why": "The delivery loop's charter match takes five named phrases out of a paragraph that has no question mark, a narrowing of the owner charter that only the owner may change.",
     },
   "0420":
     {
