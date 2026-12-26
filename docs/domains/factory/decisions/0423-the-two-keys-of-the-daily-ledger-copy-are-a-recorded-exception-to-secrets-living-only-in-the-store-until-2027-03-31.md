@@ -31,7 +31,7 @@ The second machine holds these two keys, and no other key for this copy.
 | Can do | start one forced command that streams the encrypted ledger | decrypt each copy that the stream makes for its public key |
 | Cannot do | open a shell, write on the host | fetch, write, read a copy from before its recipient |
 | Made | on the second machine | on the second machine |
-| Place | a private key file on the second machine, protected by a passphrase | the login keychain of the second machine |
+| Place | a private key file on the second machine, protected by a passphrase that is in the login keychain | the login keychain of the second machine |
 | Readers | the user of the machine, an administrator of it, and the processes with their rights | the user of the machine, an administrator of it, and the processes with their rights |
 | Rotation | a new pair, the new public key in the role, then a converge | a new pair and a new recipient; old copies leave in 14 days |
 | End | remove the public key, then converge | remove the recipient, then delete the item |
@@ -44,7 +44,7 @@ The second machine holds these two keys, and no other key for this copy.
 
 A scheduled job on the second machine decrypts the newest copy each week, without a person. It compares the line count and the digest with the values that the daily job stored, and it measures the time. It sends one line on a pass and on a fail. The host warns when the newest pass is older than 8 days. The drill and this warning are not built yet.
 
-[Restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md) asks for more in two places. This drill does not meet them.
+[Restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md) asks for more in two places. This drill does not meet them, and these two gaps are open. This record takes no exception from that principle. [The ticket of the two gaps](https://github.com/corekraft/kore/issues/9277) holds them.
 
 - The drill restores into a pipe, not into a scratch copy. No plain text reaches the disk.
 - The result is a line on the host. It is not drill evidence of the Data protection and recovery domain.
