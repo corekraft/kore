@@ -65,6 +65,14 @@ export const replied = ({
     body,
   ].join("\n");
 
+export const redirected = ({
+  status,
+  location,
+}: {
+  status: number;
+  location: string;
+}): string => [`HTTP/2 ${status}`, `location: ${location}`, "", ""].join("\n");
+
 export function fakeUsers(state: string) {
   const live = new Set<string>();
   const byUsername = new Map<string, string>();

@@ -9,6 +9,7 @@ import {
   issuer,
   loginPage,
   recording,
+  redirected,
   replied,
   signInFormAt,
 } from "./proof-person.fixtures.js";
@@ -230,6 +231,54 @@ test("sends no request to a verification address on another origin", async () =>
   expect(calls).toHaveLength(0);
 });
 
+test("follows a redirect that stays on the origin of the issuer", async () => {
+  const { curls, failure } = await signInWith([
+    redirected({ status: 302, location: "/realms/platform/login-actions/" }),
+    replied({ body: signInFormAt("authenticate") }),
+    replied({ body: donePage }),
+  ]);
+
+  expect(failure).toBeUndefined();
+  expect(curls[2]!.input).toContain(
+    `url = "${issuer}/realms/platform/login-actions/authenticate"`,
+  );
+});
+
+test("sends no request to a redirect to another origin", async () => {
+  const { curls, failure } = await signInWith([
+    redirected({ status: 302, location: "https://other.example/login" }),
+  ]);
+
+  expect(failure?.message).toMatch(refusedOutsideIssuer);
+  expect(curls).toHaveLength(1);
+});
+
+test("sends the password to no other origin when a 307 redirects the sign-in", async () => {
+  const { curls, failure } = await signInWith([
+    replied({ body: signInFormAt("/login") }),
+    redirected({ status: 307, location: "https://other.example/login" }),
+  ]);
+
+  expect(failure?.message).toMatch(refusedOutsideIssuer);
+  expect(curls).toHaveLength(2);
+  expect(curls.some(({ input }) => input.includes("other.example"))).toBe(
+    false,
+  );
+});
+
+test("repeats the password on a 307 that stays on the origin of the issuer", async () => {
+  const { curls } = await signInWith([
+    replied({ body: signInFormAt("/login") }),
+    redirected({ status: 307, location: "/realms/platform/login-2" }),
+    replied({ body: donePage }),
+  ]);
+
+  expect(curls[2]!.input).toContain(
+    `url = "${issuer}/realms/platform/login-2"`,
+  );
+  expect(curls[2]!.input).toContain("password=secret-value");
+});
+
 test.each([
   [500, "<p>Internal error</p>"],
   [302, ""],
@@ -264,3 +313,20 @@ test("reads the codes that were sent before the reader was started", async () =>
 
   expect(codes).toEqual(["ABCD-EFGH", "WXYZ-1234"]);
 });
+
+test.each([302, 303])(
+  "follows a %i redirect without repeating the password",
+  async (status) => {
+    const { curls } = await signInWith([
+      replied({ body: signInFormAt("/login") }),
+      redirected({ status, location: "/realms/platform/login-2" }),
+      replied({ body: donePage }),
+    ]);
+
+    expect(curls[2]!.input).toContain(
+      `url = "${issuer}/realms/platform/login-2"`,
+    );
+    expect(curls[2]!.input).not.toContain("password");
+    expect(curls[2]!.input).not.toContain("data-urlencode");
+  },
+);
