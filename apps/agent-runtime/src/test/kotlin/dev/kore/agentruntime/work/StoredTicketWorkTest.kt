@@ -182,19 +182,41 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `a not started ticket is not settled, so the same ticket starts again, and another ticket gets WorkBusy`() {
+    fun `a not started ticket is not settled, so the same ticket starts again only when its read finds no work, and another ticket gets WorkBusy`() {
         relay.startState = RelayState.NotStarted
         assertEquals(WorkStatus(1, WorkState.FAILED, "WORK_NOT_STARTED", null), work().call("sb", 1))
         assertThrows<WorkBusy> { work().call("sb", 5) }
+        relay.readState = null
         relay.startState = RelayState.Working
         assertEquals(WorkStatus(1, WorkState.WORKING, null, null), work().call("sb", 1))
         assertEquals(2, relay.starts.size)
     }
 
     @Test
+    fun `a not started ticket is read before any new start, and a read that gives work settles the first base`() {
+        val moved = "b".repeat(40)
+        val bases = ArrayDeque(listOf(base, moved))
+        val source =
+            TicketSources {
+                sourceReads += 1
+                TicketSource("Add the note", "Body text", bases.removeFirst(), archive)
+            }
+        relay.startState = RelayState.NotStarted
+        assertEquals(WorkStatus(1, WorkState.FAILED, "WORK_NOT_STARTED", null), work(source).call("sb", 1))
+        relay.readState = RelayState.Working
+        assertEquals(WorkStatus(1, WorkState.WORKING, null, null), work(source).call("sb", 1))
+        relay.readState = RelayState.Ended(listOf(doc()))
+        assertEquals(WorkState.CHECKED, work(source).call("sb", 1).state)
+        assertEquals(1, relay.starts.size)
+        assertEquals(1, sourceReads)
+        assertEquals(base, json.readTree(Files.readAllBytes(file("result.json"))).get("base").asText())
+    }
+
+    @Test
     fun `a refused start of a not started ticket keeps its confirmed record`() {
         relay.startState = RelayState.NotStarted
         work().call("sb", 1)
+        relay.readState = RelayState.NotStarted
         relay.startFailure = RelayRefused(409)
         assertThrows<WorkRefused> { work().call("sb", 1) }
         val kept = json.readTree(Files.readAllBytes(file("work.json")))
