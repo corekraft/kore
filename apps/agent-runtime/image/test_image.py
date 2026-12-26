@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shlex
@@ -6,6 +7,10 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+MANAGED_SETTINGS = "/etc/claude-code/managed-settings.json"
+MANAGED_SETTINGS_PATHS = re.compile(
+    r"/etc/claude-code/managed-settings\.json|/etc/claude-code(?![/\w.-])|(?<![/\w.-])managed-settings\.json"
+)
 CLAUDE_OR_ACCEPTED_PROMPT = re.compile(
     r"claude-code|claude\.ai|\.claude\b|\.claude\.json|settings\.json|hasCompletedOnboarding|bypassPermissions"
     r"|skipDangerous|agent-writer",
@@ -26,15 +31,54 @@ class ImageTest(unittest.TestCase):
         self.assertRegex(bases[1], r"^debian:[a-z-]+@sha256:[0-9a-f]{64}$")
 
     def test_holds_no_claude_code_and_no_file_that_accepts_a_prompt(self):
-        found = [line for line in self.text.splitlines() if CLAUDE_OR_ACCEPTED_PROMPT.search(line)]
+        found = [
+            line
+            for line in self.text.splitlines()
+            if CLAUDE_OR_ACCEPTED_PROMPT.search(MANAGED_SETTINGS_PATHS.sub("", line))
+        ]
 
         self.assertEqual([], found)
+
+    def test_places_the_managed_settings_of_claude_code_where_only_root_changes_them(self):
+        directory = "install -d -o root -g root -m 0755 %s;" % os.path.dirname(MANAGED_SETTINGS)
+        copy = "COPY --chown=0:0 --chmod=0644 managed-settings.json %s\n" % MANAGED_SETTINGS
+
+        self.assertIn(directory, self.text)
+        self.assertIn(copy, self.text)
+        self.assertLess(self.text.index(directory), self.text.index(copy))
+
+    def test_claude_code_starts_in_a_mode_that_asks_before_a_change(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            settings = json.load(file)
+
+        self.assertEqual(
+            {
+                "allowManagedHooksOnly": True,
+                "allowManagedPermissionRulesOnly": True,
+                "disableClaudeAiConnectors": True,
+                "forceLoginMethod": "claudeai",
+                "enableArtifact": False,
+                "env": {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "1"},
+                "permissions": {
+                    "defaultMode": "default",
+                    "disableAutoMode": "disable",
+                    "disableBypassPermissionsMode": "disable",
+                    "deny": ["Read(~/.claude/**)"],
+                },
+            },
+            settings,
+        )
 
     def test_turns_the_updates_of_claude_code_off(self):
         settings = dict(re.findall(r"\b([A-Z_]+)=(\S+)", self.text))
 
         self.assertEqual("1", settings.get("DISABLE_AUTOUPDATER"))
         self.assertEqual("1", settings.get("DISABLE_UPDATES"))
+
+    def test_copies_the_claude_input_module_that_the_relay_imports(self):
+        copied = re.findall(r"^COPY (.+) /usr/local/lib/kore/", self.text, re.MULTILINE)
+
+        self.assertIn("claude_input.py", copied[0].split())
 
     def steps(self):
         return [line for line in self.text.replace("\\\n", " ").splitlines() if line.startswith("RUN ")]

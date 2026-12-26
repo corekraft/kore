@@ -6,11 +6,7 @@ import {
   loadRepository,
   type Repository,
 } from "../../src/config/index.js";
-import {
-  digest,
-  rendered,
-  withService,
-} from "./agent-runtime-component-support.js";
+import { rendered, withService } from "./agent-runtime-component-support.js";
 
 let repository: Repository;
 
@@ -21,6 +17,7 @@ beforeAll(async () => {
 const served: Record<string, string[]> = {
   v1: ["ConfigMap", "PersistentVolumeClaim", "Service", "ServiceAccount"],
   "apps/v1": ["Deployment"],
+  "cert-manager.io/v1": ["Certificate"],
   "discovery.k8s.io/v1": ["EndpointSlice"],
   "networking.k8s.io/v1": ["NetworkPolicy"],
   "rbac.authorization.k8s.io/v1": ["ClusterRole", "ClusterRoleBinding"],
@@ -76,8 +73,6 @@ async function egress(substrate: boolean, ...flags: string[]) {
   const found = await rendered(
     { ...repository, environment: { ...environment, features } },
     "kore-agent-runtime",
-    "--set-string",
-    `image.digest=${digest}`,
     ...flags,
   );
   const policy = found.find(({ kind }) => kind === "NetworkPolicy")!;

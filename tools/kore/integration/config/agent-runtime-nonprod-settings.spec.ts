@@ -26,12 +26,7 @@ interface Egress {
 }
 
 async function nonprod(): Promise<Manifest[]> {
-  return rendered(
-    withService(await loadRepository("nonprod")),
-    release,
-    "--set-string",
-    `image.digest=sha256:${"a".repeat(64)}`,
-  );
+  return rendered(withService(await loadRepository("nonprod")), release);
 }
 
 function pod(manifests: Manifest[]): Pod {
@@ -106,6 +101,8 @@ async function withoutOverlay(): Promise<Manifest[]> {
     release,
     "--set-string",
     `image.digest=sha256:${"a".repeat(64)}`,
+    "--set-string",
+    "tls.issuer=kore-local-ca",
   );
 }
 
@@ -123,8 +120,6 @@ test("with the service flag off, the person client is not set, and the caller is
   const manifests = await rendered(
     await loadRepository("nonprod"),
     release,
-    "--set-string",
-    `image.digest=sha256:${"a".repeat(64)}`,
   );
 
   expect(value(manifests, "AGENTRUNTIME_PERSON_CLIENTID")).toBe(undefined);

@@ -11,6 +11,7 @@ Commands are written as `kore ...` (see the [operator guide](../guides/operator.
 | Release signing identity (managed)   | `trust.subjects` in the environment's `image-policy` values                                                                                                    | per release tag                                        |
 | Release signing identity (templates) | `templates.trust.subjects` in the environment's `image-policy` values (its own authority, [Namespaces delivered from git are enrolled in image admission by their creator](../domains/images/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md))                                                            | per release tag                                        |
 | App images workflow identity         | `trust.appSubjects` in the environment's `image-policy` values; trusted only while `app-image-trust` is on, and only by the app image policies                 | per app workflow commit                                |
+| Service image signer (platform mirror) | `trust.agentRuntimeMirrorSubjects` in the nonprod `image-policy` values; read only by `kore-app-agent-runtime-mirror`, and only while `agent-runtime-service` is on | per app workflow commit |
 | Registry CA and serving certificate  | cert-manager objects in `kore-registry` (`oci-registry-ca`, `oci-registry-tls`); public CA copied to `cosign-system/kore-registry-ca` and the node's `certs.d` | ten years (`tls.duration` in the `oci-registry` chart) |
 | Gateway certificate (local)          | cert-manager `Certificate/kore-local`, issued by the local ClusterIssuer from the mkcert CA                                                                    | cert-manager defaults                                  |
 | mkcert CA (host)                     | installed by `kore trust install --environment local` into the host trust store                                                                                | mkcert default; removed with `mkcert -uninstall`       |
@@ -28,17 +29,28 @@ external registry, whose credentials belong to its provider.
 
 ## App images workflow identity
 
-The images caller (`.github/workflows/images.yml`) pins `app-images.yml` by its
-full commit, and the certificate subject of a signature names that commit. So
-the nonprod and prod `image-policy` values must list the commit in
-`trust.appSubjects` before the caller's pin moves to it. Move the pin in two
-steps:
+Two callers pin `app-images.yml` by its full commit: `.github/workflows/images.yml`
+and `.github/workflows/agent-runtime-images.yml`. The certificate subject of a
+signature names that commit. So the nonprod and prod `image-policy` values must
+list the commit in `trust.appSubjects` before a caller's pin moves to it.
+
+The service image in the platform mirror has a second list,
+`trust.agentRuntimeMirrorSubjects`. Its rule `kore-app-agent-runtime-mirror`
+reads the signature at the original repository. The rule renders only while the
+flag `agent-runtime-service` is on, so only the nonprod `image-policy` values
+set the list today. Prod gets the list in the change that turns the flag on.
+The two lists move in the same change: a new commit goes into both lists before
+a caller's pin moves to it.
+
+Move the pin in two steps:
 
 1. Add the new commit to `trust.appSubjects` in the nonprod and prod
-   `image-policy` values. Keep every older commit in the list.
-2. Move the pin in `.github/workflows/images.yml` to the same commit.
+   `image-policy` values, and to `trust.agentRuntimeMirrorSubjects` in the
+   nonprod values. Keep every older commit in each list.
+2. Move the pin in `.github/workflows/images.yml` and in
+   `.github/workflows/agent-runtime-images.yml` to the same commit.
 
-The list does not shrink in this step. A signature made by an older commit
+The lists do not shrink in this step. A signature made by an older commit
 still names its subject, so it still verifies only while that subject stays
 listed.
 
