@@ -63,7 +63,7 @@ class GitHubTicketSources(
             title = text(issue, "title"),
             body = issue.get("body")?.takeIf { it.isTextual }?.asText() ?: "",
             base = base,
-            archive = archive(zip),
+            archive = archive(zip, ticket),
         )
     }
 
@@ -141,15 +141,18 @@ class GitHubTicketSources(
         return response.body
     }
 
-    private fun archive(zip: ByteArray): ByteArray {
+    private fun archive(
+        zip: ByteArray,
+        ticket: Int,
+    ): ByteArray {
         val out = ByteArrayOutputStream()
         try {
             ZipOutputStream(out).use { writer ->
                 ZipInputStream(zip.inputStream()).use { reader ->
                     var entries = 0
                     var unpacked = 0L
-                    var docsFiles = 0
-                    var docsBytes = 0L
+                    var keptFiles = 0
+                    var keptBytes = 0L
                     while (true) {
                         val entry = reader.nextEntry ?: break
                         val name = entry.name
@@ -159,15 +162,17 @@ class GitHubTicketSources(
                             log.warn("The archive has more than {} entries, so the source is unreadable", ARCHIVE_ENTRIES)
                             throw SourceUnreadable()
                         }
-                        val docs = !entry.isDirectory && name.substringAfter('/', "").startsWith("docs/")
+                        val below = name.substringAfter('/', "")
+                        val kept =
+                            !entry.isDirectory && (below.startsWith("docs/") || CodeWay.sourceHolds(ticket, below))
                         val keep = ByteArrayOutputStream()
                         val size =
-                            if (docs) {
+                            if (kept) {
                                 reader.copy(keep, DOC_BYTES)
                             } else {
                                 reader.copy(OutputStream.nullOutputStream(), ARCHIVE_BYTES - unpacked)
                             }
-                        if (docs && size > DOC_BYTES) {
+                        if (kept && size > DOC_BYTES) {
                             log.warn("The file {} is {} bytes over the limit of {}, so the source is too large", sanitize(name), size, DOC_BYTES)
                             throw SourceTooLarge()
                         }
@@ -176,16 +181,16 @@ class GitHubTicketSources(
                             log.warn("The archive unpacked to more than {} bytes, so the source is unreadable", ARCHIVE_BYTES)
                             throw SourceUnreadable()
                         }
-                        if (!docs) continue
-                        docsFiles++
-                        docsBytes += size
+                        if (!kept) continue
+                        keptFiles++
+                        keptBytes += size
                         when {
-                            docsFiles > DOCS_FILES -> {
-                                log.warn("The docs have {} files over the limit of {}, so the source is too large", docsFiles, DOCS_FILES)
+                            keptFiles > DOCS_FILES -> {
+                                log.warn("The docs have {} files over the limit of {}, so the source is too large", keptFiles, DOCS_FILES)
                                 throw SourceTooLarge()
                             }
-                            docsBytes > DOCS_BYTES -> {
-                                log.warn("The docs have {} bytes over the limit of {}, so the source is too large", docsBytes, DOCS_BYTES)
+                            keptBytes > DOCS_BYTES -> {
+                                log.warn("The docs have {} bytes over the limit of {}, so the source is too large", keptBytes, DOCS_BYTES)
                                 throw SourceTooLarge()
                             }
                         }

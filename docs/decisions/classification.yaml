@@ -1607,4 +1607,9 @@
       "home": "agent-runtime",
       "why": "Gives the first ticket of a marked agent sandbox a smaller form, refining the agent-runtime record on the holding repository for that ticket only.",
     },
+  "0428":
+    {
+      "home": "agent-runtime",
+      "why": "Lets one ticket of a marked agent sandbox bring out two image files of the relay, refining the agent-runtime record on the first ticket for that one ticket only.",
+    },
 }

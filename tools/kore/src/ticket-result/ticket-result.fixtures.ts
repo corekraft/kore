@@ -18,7 +18,7 @@ export interface Entry {
 const sha = (text: string): string =>
   createHash("sha256").update(text).digest("hex");
 
-export function digestOf(files: Entry[]): string {
+export function digestOf(files: Entry[], ticket = 1234): string {
   const sorted = [...files].sort((a, b) =>
     Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)),
   );
@@ -27,13 +27,14 @@ export function digestOf(files: Entry[]): string {
       ? `${file.path}\0deleted\n`
       : `${file.path}\0${file.mode ?? "100644"}\0${sha(file.text ?? "")}\n`,
   );
-  return sha(`1234\n${BASE}\n${lines.join("")}`);
+  return sha(`${ticket}\n${BASE}\n${lines.join("")}`);
 }
 
 export function resultOf(
   files: Entry[],
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> {
+  const ticket = (overrides.ticket as number | undefined) ?? 1234;
   const encoded = files.map((file) =>
     file.deleted
       ? { path: file.path, deleted: true }
@@ -44,9 +45,9 @@ export function resultOf(
         },
   );
   return {
-    ticket: 1234,
+    ticket,
     base: BASE,
-    digest: digestOf(files),
+    digest: digestOf(files, ticket),
     files: encoded,
     named: files.map((file) => file.path),
     ...overrides,
