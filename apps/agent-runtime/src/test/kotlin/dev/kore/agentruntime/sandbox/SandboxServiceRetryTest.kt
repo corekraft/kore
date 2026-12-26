@@ -120,6 +120,21 @@ class SandboxServiceRetryTest {
     }
 
     @Test
+    fun `with the compare on, a repeat that changes the lane gives the stored view to a caller who cannot see it`() {
+        val first = service.start(request(requestKey = "key-a"))
+
+        val repeat = service.startReporting(
+            request(requestKey = "key-a").copy(lane = "agent-runtime-a7"),
+            compareFields = true,
+            canSee = { false },
+        )
+
+        assertTrue(repeat.replayed)
+        assertEquals(first, repeat.view)
+        assertEquals(1, cluster.creates)
+    }
+
+    @Test
     fun `with the compare off, a repeat that changes the lane gives the stored view and creates nothing`() {
         val first = service.start(request(requestKey = "key-a"))
 

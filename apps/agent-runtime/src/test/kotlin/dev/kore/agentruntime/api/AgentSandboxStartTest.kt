@@ -297,6 +297,21 @@ class AgentSandboxStartTest {
         }
 
     @Test
+    fun `with ticket work on, a caller who cannot see the sandbox gets the hidden answer, not a conflict`() =
+        withApi(flags = ticketWorkFlags) {
+            service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-2", false, "key-b"))
+
+            start(startBody(lane = "a7"), requestKey = "key-b").refuses(
+                404,
+                "SANDBOX_NOT_FOUND",
+                "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. " +
+                    "Send a new Idempotency-Key.",
+            )
+
+            assertEquals(1, service.list("factory").size)
+        }
+
+    @Test
     fun `with ticket work off, a repeat that changes the lane gives the stored agent sandbox`() = withApi {
         start(requestKey = "key-a").andExpect(status().isCreated)
 

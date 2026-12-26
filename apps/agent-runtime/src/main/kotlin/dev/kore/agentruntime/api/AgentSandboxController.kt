@@ -361,6 +361,7 @@ class AgentSandboxController(
                 body.signIn,
             ),
             compareFields = ticketWorkOn(body.suborg),
+            canSee = { Visibility.canSee(caller, it) },
         ) {
             if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
             if (!service.servesStarts) {
