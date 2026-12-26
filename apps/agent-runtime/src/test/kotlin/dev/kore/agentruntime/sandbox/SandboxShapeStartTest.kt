@@ -7,7 +7,9 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SandboxShapeStartTest {
@@ -63,13 +65,42 @@ class SandboxShapeStartTest {
         )
     }
 
+    private fun storedStartWithPreset(name: String) {
+        cluster.create(
+            SandboxSpec(
+                id = "sbx-1",
+                suborg = "factory",
+                lane = "a6",
+                product = "agent-runtime",
+                idea = "sandboxes",
+                size = SandboxSize(name, 4, 4),
+                requestKey = "key-a",
+            ),
+            "session-1",
+            Instant.parse("2026-12-22T08:00:00Z"),
+        )
+    }
+
     @Test
-    fun `a late repeat of a completed start gives the stored sandbox, although the request is refused now`() {
-        val first = service.start(request.copy(requestKey = "key-a"))
+    fun `a late repeat of the same request gives the stored sandbox, though the preset list no longer holds its preset`() {
+        storedStartWithPreset("retired")
 
-        val late = request.copy(requestKey = "key-a", preset = "retired", services = listOf("retired"))
+        val late = request.copy(requestKey = "key-a", preset = "retired")
 
-        assertEquals(first, service.start(late))
+        assertEquals(service.get("sbx-1"), service.start(late))
+    }
+
+    @Test
+    fun `a repeat with another preset answers RequestKeyChanged that names size, and no preset`() {
+        storedStartWithPreset("retired")
+
+        val refused = assertThrows(RequestKeyChanged::class.java) {
+            service.start(request.copy(requestKey = "key-a", preset = "writer-4gi"))
+        }
+
+        assertEquals("size", refused.field)
+        assertTrue("size" in refused.message.orEmpty(), refused.message)
+        assertFalse(listOf("retired", "writer-4gi").any { it in refused.message.orEmpty() }, refused.message)
     }
 
     @Test
