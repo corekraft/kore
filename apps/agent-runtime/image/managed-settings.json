@@ -2,6 +2,7 @@
   "allowManagedHooksOnly": true,
   "allowManagedMcpServersOnly": true,
   "allowManagedPermissionRulesOnly": true,
+  "allowedMcpServers": [],
   "disableClaudeAiConnectors": true,
   "forceLoginMethod": "claudeai",
   "enableArtifact": false,

@@ -56,6 +56,7 @@ class ImageTest(unittest.TestCase):
                 "allowManagedHooksOnly": True,
                 "allowManagedMcpServersOnly": True,
                 "allowManagedPermissionRulesOnly": True,
+                "allowedMcpServers": [],
                 "disableClaudeAiConnectors": True,
                 "forceLoginMethod": "claudeai",
                 "enableArtifact": False,
@@ -82,6 +83,12 @@ class ImageTest(unittest.TestCase):
         self.assertEqual("https://api.anthropic.com", settings["env"]["ANTHROPIC_BASE_URL"])
         self.assertIs(True, settings["allowManagedMcpServersOnly"])
         self.assertEqual([], settings["strictKnownMarketplaces"])
+
+    def test_allows_no_mcp_server_of_any_settings_file_since_the_list_of_allowed_servers_is_empty(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            settings = json.load(file)
+
+        self.assertEqual([], settings["allowedMcpServers"])
 
     def test_turns_the_updates_of_claude_code_off(self):
         settings = dict(re.findall(r"\b([A-Z_]+)=(\S+)", self.text))

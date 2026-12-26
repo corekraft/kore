@@ -40,6 +40,7 @@ test("Claude Code starts in a mode that asks before a change", async () => {
       allowManagedHooksOnly: true,
       allowManagedMcpServersOnly: true,
       allowManagedPermissionRulesOnly: true,
+      allowedMcpServers: [],
       disableClaudeAiConnectors: true,
       forceLoginMethod: "claudeai",
       enableArtifact: false,
