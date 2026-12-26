@@ -108,8 +108,12 @@ function selects(selector: Selector, labels: Labels): boolean {
   );
   const expressionsMatch = (selector.matchExpressions ?? []).every(
     ({ key, operator }) => {
-      if (operator === "Exists") return key in labels;
-      if (operator === "DoesNotExist") return !(key in labels);
+      if (operator === "Exists") {
+        return key in labels;
+      }
+      if (operator === "DoesNotExist") {
+        return !(key in labels);
+      }
       throw new Error(
         `This spec reads the Exists and DoesNotExist operators only, not ${operator}. Extend selects in this spec to read it.`,
       );
