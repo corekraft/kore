@@ -33,7 +33,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-nonprod gives a free slot to the product with the largest gap"],
+        "criteria": ["a live run on kore-nonprod gives a free slot to the product with the largest gap", "Not on in any environment before [feat(lanes): keep weights, audit entries and events in the database of Lanes](https://github.com/corekraft/kore/issues/8624): retry keys and versions live only until a restart."],
         "soakHours": 24
       }
     },

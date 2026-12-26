@@ -111,6 +111,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeafNotEligibleError'
+  /pull-requests/linked-issues:
+    get:
+      operationId: listLinkedIssues
+      summary: List the open pull requests with the issues they link; product keeps only those that link an issue of the product.
+      security:
+        - oauth2:
+            - read
+      parameters:
+        - name: product
+          in: query
+          required: false
+          description: Keeps only the pull requests that link an issue with the label product-<slug>, and only those issues.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The pull requests that match the query. The field pullRequests holds the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkedIssueList'
+        '401':
+          description: The caller sent no valid token. The server returns the code unauthorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: The token lacks the read scope. The code is forbidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: The flag lanes-claims is off, so the route is not served.
+        '503':
+          description: GitHub did not give the pull requests. The body carries the refusal code and message of the GitHub port.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /claims/{key}:
     get:
       operationId: getClaim
@@ -390,6 +431,9 @@ components:
             - leaf-already-claimed
             - claim-already-ended
             - leaf-not-eligible
+            - not-enabled
+            - credential-absent
+            - github-unavailable
         message:
           type: string
           description: What went wrong.
@@ -415,3 +459,47 @@ components:
           properties:
             reason:
               $ref: '#/components/schemas/EligibilityReason'
+    LinkedIssueList:
+      type: object
+      required:
+        - pullRequests
+      properties:
+        pullRequests:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkedPullRequest'
+    LinkedPullRequest:
+      type: object
+      required:
+        - number
+        - title
+        - link
+        - issues
+      properties:
+        number:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          maxLength: 80
+        link:
+          type: string
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkedIssue'
+    LinkedIssue:
+      type: object
+      required:
+        - number
+        - title
+        - link
+      properties:
+        number:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+          maxLength: 80
+        link:
+          type: string
