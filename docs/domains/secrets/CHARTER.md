@@ -21,6 +21,7 @@ owns:
     "tools/kore/src/security/security-support.ts",
     "tools/kore/src/cli/commands-secrets*",
     "tools/kore/src/platform/readiness-openbao*",
+    "tools/kore/src/platform/suborg-openbao*",
     "tools/kore/src/platform/preflight-sops*",
     "tools/kore/src/platform/external-dns-token*",
     "tools/kore/src/config/dynamic-ddl-credential-args*",
@@ -271,7 +272,8 @@ headers cite this domain's ADRs.
 - `tools/kore/src/cli/commands-secrets*`: the `secrets` command's spec. The
   command itself sits in `commands-local.ts`, Local environment's module.
 - The OpenTofu stack `infra/tofu/stacks/openbao-vault/`, the pinned vault
-  config that owns OpenBao's `secret/` mount, its Kubernetes auth method and
+  config that owns OpenBao's `secret/` mount, the `kore-suborgs/` KV mount
+  ([Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it](decisions/0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md)), its Kubernetes auth method and
   the `kore-suborgs` role and policy ([The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md)), and its diagnostics spec.
 - The External Secrets and OpenBao values in every overlay and mirror, and
   the vps secrets README.
