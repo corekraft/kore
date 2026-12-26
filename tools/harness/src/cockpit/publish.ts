@@ -20,7 +20,7 @@ export type PlanInput = PlanBlockInput;
 
 export type Outcome =
   | { ok: true; stdout: string; stderr?: string[] }
-  | { ok: false; stderr: string[] };
+  | { ok: false; stderr: string[]; maybeDispatched?: true };
 
 const PRINTED_NOTICE =
   "No snapshot is printed; remove it from the plan and run the command again.";

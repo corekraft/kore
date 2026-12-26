@@ -5,12 +5,14 @@ import {
   dryRunUptimeOf,
   factoryPublishOf,
   lanePublishOf,
+  limitedRunner,
   mandatesRunOf,
   postUptimeOf,
   publishInputOf,
   tilesCheckOf,
   type Outcome,
   type UptimeCheck,
+  watchOf,
 } from "../cockpit/index.js";
 import type { CliDeps, Command } from "../runtime/index.js";
 import { SessionRegistry, terminalsFor } from "../session/index.js";
@@ -19,6 +21,7 @@ import {
   lanePublishHelp,
   publishHelp,
   uptimeHelp,
+  watchHelp,
 } from "./cockpit-help.js";
 
 const POST_OFF =
@@ -195,6 +198,62 @@ const factoryPublish: Command = {
   },
 };
 
+const watch: Command = {
+  summary:
+    "post the cockpit top line and the lane row each 4 minutes, until a hold file is in the lanes folder",
+  options: { "lanes-dir": "string" },
+  help: watchHelp,
+  async run({ options, deps }) {
+    const named = options["lanes-dir"];
+    const home = deps.env.HOME;
+    if (typeof named !== "string" && !home) {
+      deps.stderr(
+        "HOME is not set. Pass --lanes-dir with the folder that holds the lane files.\n",
+      );
+      return 1;
+    }
+    const lanesDir = typeof named === "string" ? named : join(home!, "lanes");
+    const root = await deps.root();
+    const runner = limitedRunner(deps.runner);
+    const terminals = terminalsFor({ runner, env: deps.env });
+    const lane = {
+      fs: deps.fs,
+      runner,
+      clock: deps.clock,
+      terminals,
+      sessionOf: async (name: string) =>
+        (await SessionRegistry.open({ ...deps, runner })).read(name),
+      root,
+      env: deps.env,
+      lanesDir,
+    };
+    return watchOf({
+      pid: process.pid,
+      lanesDir,
+      fs: deps.fs,
+      runner,
+      clock: deps.clock,
+      publish: {
+        factory: () =>
+          factoryPublishOf({
+            fs: deps.fs,
+            runner,
+            clock: deps.clock,
+            terminals,
+            fetch: globalThis.fetch,
+            localHost: hostname(),
+            root,
+            env: deps.env,
+            dryRun: false,
+          }),
+        lane: (staleMs) => lanePublishOf({ ...lane, dryRun: false, staleMs }),
+      },
+      stdout: (text) => deps.stdout(text),
+      stderr: (text) => deps.stderr(text),
+    });
+  },
+};
+
 function report(deps: CliDeps, outcome: Outcome): number {
   if (!outcome.ok) {
     for (const line of outcome.stderr) {
@@ -214,4 +273,5 @@ export const cockpitCommands: Record<string, Command> = {
   uptime,
   "lane-publish": lanePublish,
   "factory-publish": factoryPublish,
+  watch,
 };

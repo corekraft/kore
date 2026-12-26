@@ -27,6 +27,19 @@ describe("checkHcVersion", () => {
     expect(runner.run.mock.calls).toEqual([["hc", ["--version"]]]);
   });
 
+  it("says that hc did not answer and how to look, and asks again at the next call", async () => {
+    const runner = scripted(failed(124, "timed out"), ok("hc 0.1.23\n"));
+
+    expect(await checkHcVersion(runner)).toEqual({
+      error: {
+        kind: "timeout",
+        message: "hc --version did not answer in time",
+        hint: 'run "hc --version" to see why it does not return, then run the command again',
+      },
+    });
+    expect(await checkHcVersion(runner)).toBeUndefined();
+  });
+
   it("fails closed on a mismatched version, naming the pin and the install command", async () => {
     expect(await checkHcVersion(scripted(ok("hc 0.1.21\n")))).toEqual({
       error: {

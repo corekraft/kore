@@ -71,7 +71,7 @@ async function stoppedAt(at: number) {
 const held = (path: string, since: number) => ({
   ok: false,
   stderr: [
-    `Nothing is dispatched: the lock file ${path} exists, so a lane post runs or a stopped one left the file. A run after ${iso(since + 30 * MINUTE)} takes the lock over by itself. Before that time, it is safe to delete ${path} when no other lane-publish run is active on this host. A stopped run may have posted and not written its time, so after a delete also wait 10 minutes after that run. Then run the command again.\n`,
+    `Nothing is dispatched: the lock file ${path} exists, so a lane post runs or a stopped one left the file. A run after ${iso(since + 30 * MINUTE)} takes the lock over by itself. Before that time, it is safe to delete ${path} when no other lane-publish run and no cockpit watch is active on this host. A stopped run may have posted and not written its time, so after a delete also wait 4 minutes after that run. Then run the command again.\n`,
   ],
 });
 
@@ -141,14 +141,15 @@ describe("a lane post that was stopped while it held the lock", () => {
 });
 
 describe("a dispatch that gh does not answer", () => {
-  it("records the time of the try, so that no second post follows within 10 minutes", async () => {
+  it("records the time of the try, so that no second post follows within 4 minutes", async () => {
     const lane = host();
 
     expect(await lane.runAt(START, async () => done(124))).toEqual({
       ok: false,
       stderr: [
-        `gh did not answer in 60 seconds, so cockpit-lane-post.yml may or may not be dispatched. The time of this try is recorded. Read the runs with \`gh run list --workflow cockpit-lane-post.yml\`. To post again, run the command after ${iso(START + 10 * MINUTE)}.\n`,
+        `gh did not answer in 60 seconds, so cockpit-lane-post.yml may or may not be dispatched. The time of this try is recorded. Read the runs with \`gh run list --workflow cockpit-lane-post.yml\`. To post again, run the command after ${iso(START + 4 * MINUTE)}.\n`,
       ],
+      maybeDispatched: true,
     });
     expect(lane.files.get(STAMP)).toBe(iso(START));
   });

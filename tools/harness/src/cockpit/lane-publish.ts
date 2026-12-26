@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
 import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
@@ -170,9 +170,23 @@ export async function checkedFile(
 ) {
   const path = join(input.root, ".kore/cockpit", `${randomUUID()}-${name}`);
   await input.fs.writeFile(path, JSON.stringify(value));
-  const result = await input.runner.run("node", args(path));
-  await input.fs.remove(path);
-  return result;
+  const command = args(path);
+  const result = await input.runner.run("node", command, {
+    timeoutMs: CALL_LIMIT_MS,
+  });
+  if (result.code === 0 || /^\$/m.test(result.stderr)) {
+    await input.fs.remove(path);
+    return result;
+  }
+  const script = basename(command[0]!);
+  const cause =
+    result.code === TIMED_OUT
+      ? `node ${SCHEMA_DIR}/${script} did not answer in 60 seconds`
+      : `${script} exited ${result.code} and named no field`;
+  return {
+    ...result,
+    stderr: `${cause}, so nothing is posted. The file it checked is kept. Run \`node ${command.join(" ")}\` to see why, delete ${path}, then run the command again.\n`,
+  };
 }
 
 export async function unsafeTextsOf(
@@ -190,13 +204,16 @@ export async function unsafeTextsOf(
       path,
     ],
   );
+  if (check.code === TIMED_OUT) {
+    return check.stderr.trim();
+  }
   const named = new Set(
     [...check.stderr.matchAll(/^\$\.owner\[(\d+)\]\.text$/gm)].map((match) =>
       Number(match[1]),
     ),
   );
   if (check.code !== 0 && named.size === 0) {
-    return `check-factory-redaction.mjs exited ${check.code} and named no field, so nothing is posted. Run \`node ${SCHEMA_DIR}/check-factory-redaction.mjs --host-rules <record-file>\` in this checkout to see why.`;
+    return check.stderr.trim();
   }
   return texts.flatMap(([pointer, text], index) => [
     ...(holdsPathOrAddress(text) ? [{ pointer, rule: "path or address" }] : []),

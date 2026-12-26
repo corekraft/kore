@@ -87,7 +87,7 @@ export const lanePublishHelp: CommandHelp = {
     "Builds the cockpit record of the lane undercurrent and posts it with the workflow cockpit-lane-post.yml. The text comes from the `## Cockpit` section of handoff/undercurrent-lead.md, with the lines `Goal:`, `Now:`, `Blocker:`, `Blocker since <UTC time>:`, `Ask <lane>:`, `Writer <terminal name>` and `Pull #<n> waits on <lane>`. No other line of a lane file leaves the host. The pulls come from one GitHub query. The writers are the writer sessions under the undercurrent-lead terminal and each live terminal that a `Writer` line names. Before it prints or posts, it runs the redaction checks and the lane record schema check. A pull title that a redaction check refuses does not stop the command: the record holds `#<number>: title not shown` in its place, and stderr names the pull request.",
   when: "To show the goal, the blockers, the open asks, the pulls and the writers of the lane undercurrent on the Undercurrent screen.",
   whenNot:
-    "To post another lane: the lane name is fixed. A second post within 10 minutes is refused.",
+    "To post another lane: the lane name is fixed. A second post within 4 minutes is refused.",
   flags: {
     "dry-run": "Prints the record and dispatches nothing.",
     "lanes-dir":
@@ -104,15 +104,51 @@ export const lanePublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a lane file or its Cockpit section is missing or unreadable, a field other than a pull title holds a path, an address, an owner name or a token, the record fails the schema, the GitHub query, hc or the dispatch fails, the flag is not true on main and in this checkout, another lane post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
+        "a lane file or its Cockpit section is missing or unreadable, a field other than a pull title holds a path, an address, an owner name or a token, the record fails the schema or is above 6144 bytes, the GitHub query, hc or the dispatch fails, the flag is not true on main and in this checkout, another lane post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "A post without --dry-run needs the flag `undercurrent.cockpit-lane-publish` set to true on main and in this checkout. Then it dispatches one run of cockpit-lane-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 10 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes read GitHub and write, then remove, scratch files under .kore/cockpit.",
+      "A post without --dry-run needs the flag `undercurrent.cockpit-lane-publish` set to true on main and in this checkout. Then it dispatches one run of cockpit-lane-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 4 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes read GitHub and write, then remove, scratch files under .kore/cockpit, except the file of a check that did not answer in 60 seconds or named no field, which stays for you to check and delete.",
   },
   seeAlso: ["cockpit publish"],
+};
+
+export const watchHelp: CommandHelp = {
+  purpose:
+    "Posts the cockpit top line and the lane row in turn, each one 4 minutes apart: the factory record with the workflow cockpit-factory-post.yml, then the record of the lane undercurrent with cockpit-lane-post.yml. It prints its process id at the start and runs until the file cockpit-post.hold or merge.hold is in the lanes folder. Before each post it lists the runs of both workflows, and it skips the post while a run is not completed. Before each post it also reads the answer of each run that it has not read, of every lane and of the factory, and at its start the newest run of each, so a watch that starts again reads what the last one left. After a dispatch it waits up to 10 minutes for the newer runs of that post to finish, and it reads the ingest answer in the log of each one: for the lane row, the runs named cockpit-lane-post undercurrent; for the factory, all of them. Each command that it runs has a limit of 60 seconds. A lane row whose last activity is 30 minutes old or older is not posted. A refusal or a failed command before a dispatch prints its reason, and the watch goes on. While the answer of a dispatched run is not read, the watch posts nothing: it reads that answer again at its next turns, 4 minutes apart, and the third failed read ends the watch with the cause and the command that reads the answer. A dispatch that did not answer counts as dispatched. An ingest answer other than 202, a run that answered 202 and then ended without success, or a run that GitHub skipped ends the watch, and the run URL is printed. After such a stop, fix the cause and post once by hand with harness cockpit factory-publish or harness cockpit lane-publish, or have the other lane post again: each start stops again while the newest run of a lane or of the factory did not answer 202.",
+  when: "To keep the top line and the lane row of the Undercurrent screen no older than 5 minutes, on the agent host, until the watch is stopped.",
+  whenNot:
+    "To post one record by hand: use cockpit factory-publish or cockpit lane-publish. This command posts again and again until a hold file is in the lanes folder.",
+  flags: {
+    "lanes-dir":
+      "The folder that holds the lane files and the hold files. The default is HOME/lanes.",
+  },
+  examples: [
+    {
+      command: "harness cockpit watch",
+      shows:
+        "the process id, then one post of each kind every 4 minutes, until cockpit-post.hold is in HOME/lanes",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning: "a hold file is in the lanes folder, and the watch stopped",
+    },
+    {
+      code: 1,
+      meaning:
+        "HOME is not set and no --lanes-dir is given, or a finished post run answered other than 202, answered 202 and ended without success, or was skipped, or the answer of a dispatched run was not read in 3 reads; the reason and the run URL or the command that reads it are printed to stderr",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "Dispatches one run of cockpit-factory-post.yml and one run of cockpit-lane-post.yml on main, each at most once in 4 minutes, while the flags undercurrent.cockpit-factory and undercurrent.cockpit-lane-publish are true on main and in this checkout. Keeps the lock files and the times of the last posts in ~/.kore/locks, as the two publish commands do.",
+  },
+  seeAlso: ["cockpit lane-publish", "cockpit factory-publish"],
 };
 
 export const factoryPublishHelp: CommandHelp = {
@@ -120,7 +156,7 @@ export const factoryPublishHelp: CommandHelp = {
     "Builds the cockpit record of the factory and posts it with the workflow cockpit-factory-post.yml: the state of main, the two environments, the latest release, the open issues and pull requests of corekraft/kore with the label `ready-for-human`, and the totals. The wait on the owner comes from no other source. Of the host names of hc, only kore-agent-runner leaves the host. Before it prints or posts, it runs the redaction check and the factory record schema check. A title of a waiting item that the redaction check refuses does not stop the command: the record holds `#<number>: title not shown` in its place, and stderr names the item. The workflow reads the two public names again from its GitHub runner and writes its own reading into `envs`, so the posted `envs` can differ from the dry run. The state of main is red when the merge gate's reading of main (readMainRed) holds a run, or when a required check of the head commit of main failed, timed out, was cancelled, did not start or needs an action. Else it is unknown when the gate cannot be read, when the rules of main cannot be read or name no required check, when the push runs of the head commit cannot be read, or when a required check is missing, still runs, is stale, is only skipped, is only neutral or cannot be read. Else it is also unknown while the push workflow with the name of a required check runs, and when that run ended without success, because such a run may not have posted its checks, and another workflow can post a passed check of the same name. Else it is green, so it is never green without both readings clear. An unknown state prints its causes on stderr, each with a next step.",
   when: "To show main, the environments, the release, the wait on the owner and the totals on the Undercurrent screen.",
   whenNot:
-    "To post on a schedule: nothing calls this command by itself. A second post within 10 minutes is refused.",
+    "To post on a schedule: use cockpit watch. A second post within 4 minutes is refused.",
   flags: {
     "dry-run": "Prints the record and dispatches nothing.",
   },
@@ -139,13 +175,13 @@ export const factoryPublishHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the GitHub query, a gh run list call, the read of the flag file on main, hc or the dispatch fails, a free text other than a title holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 10 minutes ago; the reason is printed to stderr",
+        "the GitHub query, a gh run list call, the read of the flag file on main, hc or the dispatch fails, a free text other than a title holds a path, an address, an owner name or a token, the record fails the schema, the flag is not true on main and in this checkout, another factory post holds the lock, or the last post was under 4 minutes ago; the reason is printed to stderr",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "A post without --dry-run needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout. Then it dispatches one run of cockpit-factory-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 10 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes make one GitHub query and two gh run list calls, read main with readMainRed as the merge gate does, read the rules of main, the push runs of the head commit and its check runs through gh api, ask the two public names of Undercurrent, list the hc terminals, and write, then remove, scratch files under .kore/cockpit.",
+      "A post without --dry-run needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout. Then it dispatches one run of cockpit-factory-post.yml on main, and keeps a lock file and the time of the last post in ~/.kore/locks (KORE_HOST_ROOT moves it). The lock and the 4 minute gap hold for one host only: a second host is not stopped, and neither is another user or a run with another HOME or KORE_HOST_ROOT. Both modes make one GitHub query and two gh run list calls, read main with readMainRed as the merge gate does, read the rules of main, the push runs of the head commit and its check runs through gh api, ask the two public names of Undercurrent, list the hc terminals, and write, then remove, scratch files under .kore/cockpit, except the file of a check that did not answer in 60 seconds or named no field, which stays for you to check and delete.",
   },
-  seeAlso: ["cockpit lane-publish"],
+  seeAlso: ["cockpit lane-publish", "cockpit watch"],
 };
