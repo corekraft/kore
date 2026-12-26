@@ -81,7 +81,8 @@ describe("judge checklist audit mode", () => {
         g.rule !== "judge-service-flag-key" &&
         g.rule !== "judge-upstream-gate" &&
         g.rule !== "judge-proof-run" &&
-        g.rule !== "judge-activation-entry",
+        g.rule !== "judge-activation-entry" &&
+        g.rule !== "judge-production-turn-on",
     );
     expect(items.map((g) => g.rule)).toEqual([
       "judge-ci",
