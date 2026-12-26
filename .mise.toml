@@ -346,7 +346,7 @@ description = "Run the integration spec of the backup-request-hook feature flag 
 run = "npm --prefix tools/kore run test:integration -- integration/config/backup-request-hook-flag.spec.ts"
 
 [tasks.test-integration-golden-path-backup-request-hook-contract]
-description = "Run the contract spec of the backup request hook of the golden-path workload chart: with backup-request-hook on, a Role and a RoleBinding that let the hook create and get a BackupRequest, and one hook Job that runs the image kore-backup with an active deadline above 5400 seconds, and no Job that runs the backup command directly (skipped until the Golden-path app kit change merges); with the flag off, the render is byte-identical to the golden fixture the repository holds for main. Renders with helm, no cluster and no Docker"
+description = "Run the contract spec of the backup request hook of the golden-path workload chart: with backup-request-hook on, a Role and a RoleBinding that let the hook create, get, watch and delete a BackupRequest, and one hook Job that runs the image kore-backup with an active deadline above 5400 seconds, and no Job that runs the backup command directly; with the flag off, the render is byte-identical to the golden fixture the repository holds for main. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/contracts/platform-releases/golden-path-backup-request-hook.spec.ts"
 
 [tasks.test-contract-backup-watcher-heartbeat]
