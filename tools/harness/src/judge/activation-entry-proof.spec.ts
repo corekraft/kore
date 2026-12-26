@@ -119,7 +119,28 @@ describe("an activation entry names the proof that the shared pick names, with n
     expect(result.refusals).toEqual([]);
     expect(result.flips).toHaveLength(1);
     expect(result.runAudits).toHaveLength(1);
-    expect(result.entryAudits?.join(" ")).toContain("whose proof is 0101");
+    expect(result.entryAudits?.join(" ")).toContain(
+      "is a production overlay, and no proof counts on the head, so",
+    );
+    expect(result.entryAudits?.join(" ")).toContain(
+      "Refused: docs/ideas/0101-proof.md: shared run run-7 failed, because other-flag is refuted in docs/ideas/0102-proof.md; run each flag again under a new run name.",
+    );
+    expect(result.entryAudits?.join(" ")).toContain(
+      "Record a proof that counts before adding the entry",
+    );
+    expect(result.entryAudits?.join(" ")).not.toContain("whose proof is 0101");
+  });
+
+  it("accepts the entry the audit asks for once a rerun counts, and reports no missing entry", async () => {
+    const result = await activationCheck(
+      input({
+        outcomes: outcomesOf(...RERUN_CASE),
+        records: entryPair("0103"),
+      }),
+    );
+    expect(result.refusals).toEqual([]);
+    expect(result.flips).toHaveLength(1);
+    expect(result.entryAudits).toBeUndefined();
   });
 
   it("names the rerun in the missing-entry audit when a rerun counts", async () => {
@@ -168,12 +189,12 @@ function withContext(pair: OverlayPair, kubeContext: string): OverlayPair {
   };
 }
 
-describe("an activation entry names the proof that flag activate picks, when the overlay has a kube context", () => {
-  const contextFirst = [
-    { number: "0101", environment: CONTEXT, source: "live-run" },
-    { number: "0102", environment: "vps", source: "live-run" },
-  ] satisfies Outcome[];
+const contextFirst = [
+  { number: "0101", environment: CONTEXT, source: "live-run" },
+  { number: "0102", environment: "vps", source: "live-run" },
+] satisfies Outcome[];
 
+describe("an activation entry names the proof that flag activate picks, when the overlay has a kube context", () => {
   it("accepts an entry that names the earlier proof under the kube context name, as the flag activate pick does", async () => {
     const result = await activationCheck(
       input({
@@ -198,6 +219,60 @@ describe("an activation entry names the proof that flag activate picks, when the
     expect(result.refusals.join(" ")).toContain(
       "names proof 0102, but the confirmed outcome on the head is 0101",
     );
+  });
+});
+
+describe("an activation entry names the proof that flag activate picks, when every overlay at the head claims the kube context", () => {
+  it("refuses the kube context name when a second overlay that is not changed claims the same context", async () => {
+    const result = await activationCheck(
+      input({
+        overlays: [withContext(vpsPair(true), CONTEXT)],
+        environments: async () => [
+          { environment: "vps", kubeContext: CONTEXT },
+          { environment: "nonprod", kubeContext: CONTEXT },
+        ],
+        outcomes: outcomesOf(...contextFirst),
+        records: entryPair("0101"),
+      }),
+    );
+    expect(result.flips).toEqual([]);
+    expect(result.refusals.join(" ")).toContain(
+      "names proof 0101, but the confirmed outcome on the head is 0102",
+    );
+  });
+
+  it("refuses the kube context name when an overlay that is not changed is named by it", async () => {
+    const result = await activationCheck(
+      input({
+        overlays: [withContext(vpsPair(true), CONTEXT)],
+        environments: async () => [
+          { environment: "vps", kubeContext: CONTEXT },
+          { environment: CONTEXT, kubeContext: "other-context" },
+        ],
+        outcomes: outcomesOf(...contextFirst),
+        records: entryPair("0101"),
+      }),
+    );
+    expect(result.flips).toEqual([]);
+    expect(result.refusals.join(" ")).toContain(
+      "names proof 0101, but the confirmed outcome on the head is 0102",
+    );
+  });
+
+  it("refuses the whole check, naming the overlays and the repair, when the overlays at the head cannot be read", async () => {
+    const message =
+      "The environment overlays cannot be listed at infra/environments on the head: gh api failed. Check gh auth status, then rerun.";
+    const result = await activationCheck(
+      input({
+        overlays: [withContext(vpsPair(true), CONTEXT)],
+        environments: async () => {
+          throw new Error(message);
+        },
+        outcomes: outcomesOf(...contextFirst),
+        records: entryPair("0101"),
+      }),
+    );
+    expect(result).toEqual({ flips: [], refusals: [message] });
   });
 });
 
