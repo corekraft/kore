@@ -107,16 +107,17 @@ starts as its project.
 The relay refuses a run number below the highest run number that it started.
 agent-runtime gives each new run a higher run number, so a run that a newer run replaced
 does not start again. The run number is not the number of the ticket, so work on
-an older ticket can start after work on a newer one.
+an older ticket can start after work on a newer one. The service always uses
+run number 1 for the one ticket of a sandbox, on `PUT /work/1`.
 
 The relay takes a source with plain names only. A plain name has printable ASCII
 characters, and no part that is empty, `.`, `..` or `.git`. The relay takes only
 files and folders. It refuses a link or another kind of member. The reason is that
 no file may land outside the source folder or in a `.git` folder.
 
-The relay takes at most 200 files, 1 MiB in one file and 5 MiB in total. It
-answers 400 and names the limit that the source breaks. The limits of a result
-are the same. So one set of limits holds for what goes in and what comes out.
+The relay takes at most 1200 files of a source, 2 MiB in one file and 12 MiB in
+total. It answers 400 and names the limit that the source breaks. The changes of
+a result have their own limits: 200 files, 1 MiB in one file and 5 MiB in total.
 
 ## Consequences
 
