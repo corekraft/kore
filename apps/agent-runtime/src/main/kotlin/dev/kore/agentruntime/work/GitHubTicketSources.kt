@@ -54,7 +54,7 @@ class GitHubTicketSources(
         }
         val base = json("/repos/$REPO/commits/main").path("sha").asText()
         if (!COMMIT_ID.matches(base)) {
-            log.warn("The base commit does not match the commit ID pattern, so the source is unreadable: base {}", base)
+            log.warn("The base commit does not match the commit ID pattern, so the source is unreadable: base {}", sanitize(base))
             throw SourceUnreadable()
         }
         val zip = answer(source, "/$REPO/zip/$base")
@@ -150,7 +150,7 @@ class GitHubTicketSources(
                         refuse(name)
                         entries++
                         if (entries > ARCHIVE_ENTRIES) {
-                            log.warn("The archive has more than {} entries, so the source is too large", ARCHIVE_ENTRIES)
+                            log.warn("The archive has more than {} entries, so the source is unreadable", ARCHIVE_ENTRIES)
                             throw SourceUnreadable()
                         }
                         val docs = !entry.isDirectory && name.substringAfter('/', "").startsWith("docs/")
@@ -162,12 +162,12 @@ class GitHubTicketSources(
                                 reader.copy(OutputStream.nullOutputStream(), ARCHIVE_BYTES - unpacked)
                             }
                         if (docs && size > DOC_BYTES) {
-                            log.warn("The file {} is {} bytes over the limit of {}, so the source is too large", name, size, DOC_BYTES)
+                            log.warn("The file {} is {} bytes over the limit of {}, so the source is too large", sanitize(name), size, DOC_BYTES)
                             throw SourceTooLarge()
                         }
                         unpacked += size
                         if (unpacked > ARCHIVE_BYTES) {
-                            log.warn("The archive unpacked to more than {} bytes, so the source is too large", ARCHIVE_BYTES)
+                            log.warn("The archive unpacked to more than {} bytes, so the source is unreadable", ARCHIVE_BYTES)
                             throw SourceUnreadable()
                         }
                         if (!docs) continue
@@ -190,7 +190,7 @@ class GitHubTicketSources(
                 }
             }
         } catch (error: IOException) {
-            log.warn("Processing the archive ZIP failed, so the source is unreadable: cause {}", error.message)
+            log.warn("Processing the archive ZIP failed, so the source is unreadable: cause {}", sanitize(error.message ?: ""))
             throw SourceUnreadable()
         }
         return out.toByteArray()
@@ -198,9 +198,14 @@ class GitHubTicketSources(
 
     private fun refuse(name: String) {
         if (name.startsWith("/") || name.contains("..") || name.any { it.isISOControl() }) {
-            log.warn("The archive entry name {} is forbidden, so the source is unreadable", name)
+            log.warn("The archive entry name {} is forbidden, so the source is unreadable", sanitize(name))
             throw SourceUnreadable()
         }
+    }
+
+    private fun sanitize(value: String): String {
+        val limited = if (value.length > 200) value.substring(0, 200) else value
+        return limited.map { if (it.isISOControl()) '?' else it }.joinToString("")
     }
 
     private fun ZipInputStream.copy(

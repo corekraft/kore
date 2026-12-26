@@ -58,7 +58,7 @@ class StoredTicketWork(
     ): WorkStatus {
         val source = sources.read(ticket)
         if (!COMMIT.matches(source.base)) {
-            log.warn("The source base commit does not match the commit ID pattern, so the ticket is not usable: base {}", source.base)
+            log.warn("The source base commit does not match the commit ID pattern, so the ticket is not usable: base {}", sanitize(source.base))
             throw TicketNotUsable()
         }
         val paths = pathsOf(source.archive)
@@ -288,7 +288,7 @@ class StoredTicketWork(
         val tops = names.map { it.substringBefore('/', "") }.toSet()
         when {
             tops.size != 1 -> {
-                log.warn("The archive has {} top-level directories instead of 1, so the source is unreadable: tops {}", tops.size, tops)
+                log.warn("The archive has {} top-level directories instead of 1, so the source is unreadable: tops {}", tops.size, tops.map { sanitize(it) })
                 throw SourceUnreadable()
             }
             tops.single().isEmpty() -> {
@@ -296,7 +296,8 @@ class StoredTicketWork(
                 throw SourceUnreadable()
             }
             names.any { '\n' in it || '\r' in it } -> {
-                log.warn("The archive entry names contain forbidden characters, so the source is unreadable")
+                val problemNames = names.filter { '\n' in it || '\r' in it }.map { sanitize(it) }
+                log.warn("The archive entry names contain forbidden characters, so the source is unreadable: names {}", problemNames)
                 throw SourceUnreadable()
             }
         }
@@ -313,6 +314,11 @@ class StoredTicketWork(
     }
 
     private fun sha(bytes: ByteArray): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    private fun sanitize(value: String): String {
+        val limited = if (value.length > 200) value.substring(0, 200) else value
+        return limited.map { if (it.isISOControl()) '?' else it }.joinToString("")
+    }
 
     private data class Record(
         val ticket: Int,

@@ -104,9 +104,9 @@ exactly `~/work`. The relay refuses a folder above or below `~/work`. The relay 
 cannot make the folder. The reason is that Claude Code takes the folder where it
 starts as its project.
 
-The relay refuses a run number below the highest run number that it started.
-The service always uses
-run number 1 for the one ticket of a sandbox, on `PUT /work/1`.
+The relay refuses a run number below the highest run number that it started. The
+service always uses run number 1 for the one ticket of a sandbox, on
+`PUT /work/1`.
 
 The relay takes a source with plain names only. A plain name has printable ASCII
 characters, and no part that is empty, `.`, `..` or `.git`. The relay takes only
