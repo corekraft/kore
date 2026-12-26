@@ -34,6 +34,8 @@ const scanNotRunCode = 1;
 const ignoreFile = "infra/catalog/image-scan-ignore.json";
 const unexpectedLine =
   "The image scan stopped unexpectedly. Its message is not printed, because it can hold scanner output. Run it again with --report <file> on a private machine, then read that report file.";
+const reportNotWrittenLine =
+  "The image scan stopped unexpectedly, and the report file was not written. Run it again with --report <file> in a writable folder, then read that report file.";
 
 export function runImageScan(argv: string[], deps: ScanDeps): ImageScanRun {
   const { targets, outDir, reportFile } = parseArguments(argv);
@@ -215,30 +217,32 @@ export function main(
     }
     return scanFailed ? scanNotRunCode : 0;
   } catch (error) {
-    if (!(error instanceof ArgumentError)) {
-      keepErrorInReport(argv, deps, error);
-    }
-    printError(error instanceof ArgumentError ? error.message : unexpectedLine);
+    printError(
+      error instanceof ArgumentError
+        ? error.message
+        : unexpectedErrorLine(argv, deps, error),
+    );
     return 2;
   }
 }
 
-function keepErrorInReport(
+function unexpectedErrorLine(
   argv: string[],
   deps: ScanDeps,
   error: unknown,
-): void {
+): string {
   const reportFile = reportFileOf(argv);
   if (reportFile === undefined) {
-    return;
+    return unexpectedLine;
   }
   try {
     deps.write(
       reportFile,
       `unexpected error: ${messageOf(error).replace(/\s+/g, " ")}\n`,
     );
+    return unexpectedLine;
   } catch {
-    return;
+    return reportNotWrittenLine;
   }
 }
 

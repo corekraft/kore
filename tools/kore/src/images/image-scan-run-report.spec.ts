@@ -5,6 +5,9 @@ import { fakeDeps, runArgs } from "./image-scan.fixtures.js";
 const reportArgs = [...runArgs, "--report", "private/report.txt"];
 const fixedLine =
   "The image scan stopped unexpectedly. Its message is not printed, because it can hold scanner output. Run it again with --report <file> on a private machine, then read that report file.";
+const reportNotWrittenLine =
+  "The image scan stopped unexpectedly, and the report file was not written. Run it again with --report <file> in a writable folder, then read that report file.";
+const errorMarker = ["write", "error", "marker"].join("-");
 
 function failingDeps() {
   const deps = fakeDeps({});
@@ -51,7 +54,7 @@ test("without --report, an unexpected error writes no file", () => {
   expect(deps.written).toEqual({});
 });
 
-test("when the report file cannot be written, an unexpected error still prints only the fixed line and exits 2", () => {
+test("when the report file cannot be written, an unexpected error prints only the report-not-written line, naming no path, and exits 2", () => {
   const deps = failingDeps();
   deps.write = () => {
     throw new Error("EACCES: permission denied, /secret/path");
@@ -64,5 +67,24 @@ test("when the report file cannot be written, an unexpected error still prints o
     (line) => errors.push(line),
   );
   expect(exitCode).toBe(2);
-  expect(errors).toEqual([fixedLine]);
+  expect(errors).toEqual([reportNotWrittenLine]);
+  expect(errors[0]).not.toContain("/secret/path");
+  expect(errors[0]).not.toContain("private/report.txt");
+});
+
+test("when the report write throws an error that is not from the file system, its message stays out of the printed lines", () => {
+  const deps = failingDeps();
+  deps.write = () => {
+    throw new Error(`failed on ${errorMarker}`);
+  };
+  const errors: string[] = [];
+  const exitCode = main(
+    reportArgs,
+    deps,
+    () => {},
+    (line) => errors.push(line),
+  );
+  expect(exitCode).toBe(2);
+  expect(errors).toEqual([reportNotWrittenLine]);
+  expect(errors.join("\n")).not.toContain(errorMarker);
 });
