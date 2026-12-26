@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.sandbox
 
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.settings.SandboxSize
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -48,6 +49,11 @@ class SandboxServiceRetryTest {
             creates++
             return inner.create(spec, holder, startedAt)
         }
+    }
+
+    private class TemplateSizedCluster(private val inner: SandboxCluster) : SandboxCluster by inner {
+        override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+            inner.create(spec.copy(size = SandboxSize(spec.size.name, 8, 16)), holder, startedAt)
     }
 
     private val cluster = RecordingCluster(FakeSandboxCluster())
@@ -125,6 +131,17 @@ class SandboxServiceRetryTest {
         assertTrue(repeat.replayed)
         assertEquals(first, repeat.view)
         assertEquals(1, cluster.creates)
+    }
+
+    @Test
+    fun `an equal repeat of a standard start replays the stored view when the cluster stores the numbers of its template`() {
+        val templated = SandboxService(TemplateSizedCluster(FakeSandboxCluster()), settings, clock, CountingIds())
+        val first = templated.start(request(requestKey = "key-a"))
+
+        val repeat = templated.startReporting(request(requestKey = "key-a"), canSee = { true })
+
+        assertTrue(repeat.replayed)
+        assertEquals(first, repeat.view)
     }
 
     @Test

@@ -178,10 +178,13 @@ class SandboxService(
         stored.spec.product != request.product -> "product"
         stored.spec.idea != request.idea -> "idea"
         stored.holder != request.holder -> "holder"
-        stored.spec.size != sizeOf(request) -> "size"
+        sizeDiffers(stored.spec.size, sizeOf(request)) -> "size"
         stored.spec.services != request.services.distinct() -> "services"
         else -> null
     }
+
+    private fun sizeDiffers(stored: SandboxSize, asked: SandboxSize): Boolean =
+        stored.name != asked.name || (asked.name == SHAPE_SIZE_NAME && stored != asked)
 
     private fun refuseEnded(suborg: String, key: String) {
         val ids = keyedIds(suborg, key)
