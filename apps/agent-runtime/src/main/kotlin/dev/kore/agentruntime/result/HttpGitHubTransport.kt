@@ -83,8 +83,15 @@ class HttpGitHubTransport(
         } catch (failure: SSLHandshakeException) {
             throw handshakeFailed(failure)
         } catch (failure: IOException) {
-            GitHubResponse(NO_ANSWER, ByteArray(0), failure)
+            GitHubResponse(NO_ANSWER, ByteArray(0), IOException(afterConnect(failure), failure))
         }
+    }
+
+    private fun afterConnect(failure: IOException): String {
+        val cause = failure.message ?: failure.javaClass.simpleName
+        return "The connection to ${target()} ended before GitHub answered, with the cause $cause. " +
+            "The call may or may not have been done. Ask the owner of agent-runtime to check the network " +
+            "between the pod and GitHub, before you send the call again."
     }
 
     private fun bodyWithin(answer: HttpResponse<InputStream>): ByteArray {
@@ -114,9 +121,8 @@ class HttpGitHubTransport(
             )
         }
         return GitHubUnreachable(
-            "The service cannot connect to ${target()}. A possible cause is the network policy: egressAllow in " +
-                "apps/agent-runtime/charts/workload/values.yaml must allow this port for the GitHub IPv4 ranges " +
-                "$RANGES and no other range. Report that address to the owner of agent-runtime, " +
+            "The service cannot connect to ${target()}. A possible cause is the network policy, which must allow " +
+                "this port for that address and no other. Report that address to the owner of agent-runtime, " +
                 "then send the call again.",
             failure,
         )
@@ -145,7 +151,6 @@ class HttpGitHubTransport(
     private companion object {
         const val NO_ANSWER = 0
         const val TLS_PORT = 443
-        const val RANGES = "140.82.112.0/20, 192.30.252.0/22, 185.199.108.0/22 and 143.55.64.0/20"
         val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(10)
         val TIMEOUT: Duration = Duration.ofSeconds(60)
         val BODY_LIMIT: Duration = Duration.ofSeconds(120)

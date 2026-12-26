@@ -69,7 +69,9 @@ tickets.
   reaches `main` only after a reader has read its diff.
 - The service still reads the ticket and the folder `docs/` of `main` from
   GitHub. So the service still needs a route to GitHub. This record does not
-  decide how that route is given.
+  decide how that route is given. While the flag `agent-runtime.ticket-work` is
+  on, the service pod reaches one address range of GitHub on TCP 443, with no
+  token.
 
 ## What this form leaves out
 

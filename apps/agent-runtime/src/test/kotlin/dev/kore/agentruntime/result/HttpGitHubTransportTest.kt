@@ -3,6 +3,7 @@ package dev.kore.agentruntime.result
 import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -25,7 +26,6 @@ private const val STORE_PASSWORD = "changeit"
 private const val STALL_MILLIS = 3_000L
 private val STALL_LIMIT: Duration = Duration.ofSeconds(1)
 private val ANSWER_LIMIT: Duration = Duration.ofSeconds(60)
-private const val RANGES = "140.82.112.0/20, 192.30.252.0/22, 185.199.108.0/22 and 143.55.64.0/20"
 
 class HttpGitHubTransportTest {
     @TempDir
@@ -185,7 +185,7 @@ class HttpGitHubTransportTest {
     }
 
     @Test
-    fun `a failed connect names the host, its address and the four ranges`() {
+    fun `a failed connect names the host, the port and the address, and no range of GitHub`() {
         val port = server.address.port
         server.stop(0)
         val github = reaching(URI.create("http://localhost:$port"))
@@ -194,10 +194,9 @@ class HttpGitHubTransportTest {
 
         val message = failed.message.orEmpty()
         assertTrue("localhost port $port at 127.0.0.1" in message, message)
-        assertTrue(RANGES in message, message)
-        assertTrue("egressAllow in apps/agent-runtime/charts/workload/values.yaml" in message, message)
         assertTrue("A possible cause is the network policy" in message, message)
         assertTrue("Report that address" in message, message)
+        assertFalse("/" in message, message)
         assertNotNull(failed.cause)
     }
 
@@ -243,8 +242,19 @@ class HttpGitHubTransportTest {
             val answer = github.send("POST", "/x", "{}".toByteArray())
 
             assertEquals(0, answer.status)
-            assertNotNull(answer.failure)
+            val message = answer.failure?.message.orEmpty()
+            assertTrue("127.0.0.1 port ${listening.localPort}" in message, message)
+            assertTrue("may or may not have been done" in message, message)
         }
+    }
+
+    @Test
+    fun `refuses a call to a third host, and sends it nothing`() {
+        val third = HttpGitHubTransport(originOf(elsewhere), GitHubHosts(origin, origin)) { "made-up" }
+
+        assertThrows(IllegalArgumentException::class.java) { third.send("GET", "/x", null) }
+
+        assertEquals(emptyList<String>(), askedElsewhere)
     }
 
     private fun selfSigned(): SSLContext {

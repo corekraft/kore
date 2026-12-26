@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
 
 class FlagManifestTest {
     @Test
@@ -37,6 +38,25 @@ class FlagManifestTest {
 
         assertTrue(TICKET_WORK in manifest.names)
         assertFalse(manifest.isOn(TICKET_WORK, "factory"))
+    }
+
+    @Test
+    fun `flags yaml declares the ticket work once, with its three rollout criteria`() {
+        val text = checkNotNull(FlagManifest::class.java.getResource("/flags.yaml")) { "flags.yaml is not on the classpath." }
+            .readText()
+        val declared = JsonMapper.builder().build().readTree(text).path("flags").values().filter {
+            it.path("name").asString() == TICKET_WORK
+        }
+
+        assertEquals(1, declared.size, "flags.yaml declares $TICKET_WORK ${declared.size} times. Keep one declaration.")
+        assertEquals(
+            listOf(
+                "a live run on kore-nonprod sends one ticket to a held marked agent sandbox through the API, and the answer reads working",
+                "a live run on kore-nonprod sends one work call from the service to api.github.com and reads its answer",
+                "a live run on kore-local makes a real call of the service to a host outside the list, and the call fails",
+            ),
+            declared.single().path("rollout").path("criteria").values().map { it.asString() },
+        )
     }
 
     @Test

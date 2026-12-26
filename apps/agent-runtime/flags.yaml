@@ -59,20 +59,6 @@
       }
     },
     {
-      "name": "agent-runtime.ticket-work",
-      "default": false,
-      "owner": "agent-runtime-lead",
-      "safetyPattern": "feature-flagged",
-      "expiry": "2027-06-30",
-      "rollout": {
-        "kind": "flag",
-        "criteria": [
-          "a live run on kore-nonprod sends one work call from the service to api.github.com and reads its answer"
-        ],
-        "soakHours": 24
-      }
-    },
-    {
       "name": "agent-runtime.start-waits",
       "default": false,
       "owner": "agent-runtime-lead",
@@ -92,7 +78,11 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-nonprod sends one ticket to a held marked agent sandbox through the API, and the answer reads working"],
+        "criteria": [
+          "a live run on kore-nonprod sends one ticket to a held marked agent sandbox through the API, and the answer reads working",
+          "a live run on kore-nonprod sends one work call from the service to api.github.com and reads its answer",
+          "a live run on kore-local makes a real call of the service to a host outside the list, and the call fails"
+        ],
         "soakHours": 24
       }
     }
