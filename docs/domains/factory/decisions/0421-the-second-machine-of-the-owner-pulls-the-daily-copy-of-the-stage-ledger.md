@@ -16,12 +16,13 @@ The stage ledger holds the live events of the vps environment. A copy must leave
 ## Decision
 
 - **A pull.** The second machine of the owner pulls the copy. Each pull is one ssh connection to one forced command. The command streams the live ledger file, gzipped and encrypted with age to the prod recipients that `.sops.yaml` names.
-- **No new secret on the host.** The host holds only the public key of the second machine. The age identity stays on the second machine.
+- **No new secret on the host.** The host holds only the public key of the second machine. This record takes no exception to [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md).
 - **Nothing is on.** The flag `agent-runner-ledger-pull` is off. No pull key exists yet. The flag, the role tasks and the timer that the host runs come in the next change. This change adds no role task and no timer, so it has no effect on a host.
 - **Two plain lines and one encrypted line.** The stream prints on its error output `lines <count>`, `sha256 <digest>` of the plain ledger, and `encrypted <bytes> bytes sha256 <digest>` of the bytes that it writes to stdout.
-- **Fourteen copies.** The second machine keeps 14 daily copies, and it keeps the two plain lines beside each copy. Each day it checks only the size and the SHA-256 of the encrypted stream against the encrypted line.
+- **Fourteen copies.** The second machine keeps 14 daily copies, and it keeps the two plain lines beside each copy. Each day it checks only the size and the SHA-256 of the encrypted stream against the encrypted line. The daily job holds no age identity, so the daily check does not decrypt. The plan of the ticket said that each run decrypts. This record changes that.
+- **The flag stays off until two points close.** The first point: a restore drill runs on a schedule, without a person, and each result is on record. The second point: the identity that the restore needs. Each point gets a way that needs no exception, or a record that the owner accepts.
 - **The key.** The key line has `restrict` and one forced command. A person adds the public key to the role variables in a pull request, so git holds it. The agents role refuses a pull key that is one of the agent account's own keys. It writes the key line only while the flag is on and the public key is not empty.
-- **The pull time.** The host records the time of each sent stream. That note does not prove that the other machine could decrypt the copy. The restore proof is the decrypt and the comparison on the second machine. A person runs it by hand at installation and then monthly. The daily size and SHA-256 check proves only that the encrypted bytes arrived unchanged.
+- **The pull time.** The host records the time of each sent stream. That note does not prove that the other machine could decrypt the copy. A restore proof decrypts the copy and compares it with the two plain lines. It is not yet a scheduled drill. The daily size and SHA-256 check proves only that the encrypted bytes arrived unchanged.
 - **What the copy holds.** The copy holds the live ledger file only. This copy does not hold archived events. A change of this needs a change of the stream command.
 - **The warning.** When the last pull is more than 48 hours old, an hourly command sends a warning to the lead session.
 - **The backup target does not carry this copy.** [The box is rebuilt from git, GHCR and backups under a recovery hold](../../../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md) decides that the ledger goes to the backup target each day. This record changes that for the second machine. Its copy goes by a pull, because the backup target can bill. The flag `ledger-offsite-copy` and its code stay as they are. This record does not remove them.
@@ -29,5 +30,5 @@ The stage ledger holds the live events of the vps environment. A copy must leave
 ## Consequences
 
 - The pull adds no cost and no bucket.
-- A copy that the second machine cannot decrypt is not caught by the daily size and SHA-256 check. Only the restore proof, run by hand at installation and then monthly, shows that it decrypts.
+- A copy that the second machine cannot decrypt is not caught by the daily size and SHA-256 check. Only a restore proof shows that it decrypts, and that proof is not yet a scheduled drill.
 - A change to what the copy holds changes the stream command, and this record with it.
