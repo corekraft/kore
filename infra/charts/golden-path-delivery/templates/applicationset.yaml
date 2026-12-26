@@ -153,6 +153,10 @@ spec:
             - name: ingress.databaseOperator.podLabel
               value: {{ .podLabel | quote }}
             {{- end }}
+            {{- with (.Values.ingress | default dict).meshProbeCIDR }}
+            - name: ingress.meshProbeCIDR
+              value: {{ . | quote }}
+            {{- end }}
             {{- end }}
             {{- if .Values.goldenPathSessionClaimPruneGuard }}
             - name: features.golden-path-session-claim-prune-guard

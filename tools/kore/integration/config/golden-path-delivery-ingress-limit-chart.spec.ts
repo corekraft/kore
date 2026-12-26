@@ -19,6 +19,7 @@ const lockEntries = JSON.stringify({
 });
 const parameter = `            - name: features.golden-path-ingress-limit\n              value: "true"\n`;
 const databaseOperatorParameters = `            - name: ingress.databaseOperator.namespace\n              value: "cnpg-system"\n            - name: ingress.databaseOperator.podLabel\n              value: "cnpg.io/cluster"\n`;
+const meshProbeParameter = `            - name: ingress.meshProbeCIDR\n              value: "169.254.7.127/32"\n`;
 
 async function delivery(...extra: string[]): Promise<string> {
   const root = await findRoot();
@@ -75,4 +76,25 @@ test("with golden-path-ingress-limit off the ApplicationSet passes no database o
       "ingress.databaseOperator.podLabel=cnpg.io/cluster",
     ),
   ).not.toContain("ingress.databaseOperator");
+});
+
+test("with golden-path-ingress-limit on the ApplicationSet passes the mesh probe address that kore sends to each workload, after the database operator", async () => {
+  expect(
+    await delivery(
+      "--set",
+      "goldenPathIngressLimit=true",
+      "--set-string",
+      "ingress.databaseOperator.namespace=cnpg-system",
+      "--set-string",
+      "ingress.databaseOperator.podLabel=cnpg.io/cluster",
+      "--set-string",
+      "ingress.meshProbeCIDR=169.254.7.127/32",
+    ),
+  ).toContain(parameter + databaseOperatorParameters + meshProbeParameter);
+});
+
+test("with golden-path-ingress-limit off the ApplicationSet passes no mesh probe parameter, so the flag-off render is unchanged", async () => {
+  expect(
+    await delivery("--set-string", "ingress.meshProbeCIDR=169.254.7.127/32"),
+  ).not.toContain("ingress.meshProbeCIDR");
 });

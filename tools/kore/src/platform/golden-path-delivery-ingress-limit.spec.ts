@@ -107,6 +107,28 @@ test("with golden-path-ingress-limit on the ingress values carry the database op
   });
 });
 
+test("with golden-path-ingress-limit on the ingress values carry the mesh probe address, so the delivery passes it to each workload", async () => {
+  const composed = await composeGoldenPathDelivery(
+    withFlag(true),
+    fakeRunner(() => ""),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery?.ingress).toMatchObject({
+    meshProbeCIDR: "169.254.7.127/32",
+  });
+});
+
+test("with golden-path-ingress-limit off the ingress values carry no mesh probe address, so the flag-off render is unchanged", async () => {
+  const composed = await composeGoldenPathDelivery(
+    withFlag(false),
+    fakeRunner(() => ""),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery?.ingress).not.toHaveProperty(
+    "meshProbeCIDR",
+  );
+});
+
 test("with golden-path-ingress-limit on the database operator namespace is the namespace of the cloudnative-pg catalog entry, not a fixed name", async () => {
   const composed = await composeGoldenPathDelivery(
     withFlag(true, [

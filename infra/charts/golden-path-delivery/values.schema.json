@@ -271,6 +271,10 @@
             "podLabel": { "type": "string" }
           }
         },
+        "meshProbeCIDR": {
+          "description": "The source address of the health probes of the mesh, as a CIDR, which kore passes only while golden-path-ingress-limit is on. The sync passes it to each workload, which admits it for every pod.",
+          "type": "string"
+        },
         "internalGateway": {
           "description": "The internal platform Gateway, with its name and namespace, that each Service's route is parented on. Kore passes it only while service-listener-sets is on.",
           "type": "object",

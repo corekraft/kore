@@ -8,6 +8,7 @@ import {
   internalDomain,
   internalGateway,
   keycloakHostname,
+  meshProbeCIDR,
   organizationServiceApisFlag,
   platformArgocdDeliveryFlag,
   platformPlan,
@@ -201,6 +202,13 @@ function databaseOperatorValues(repository: Repository): {
   };
 }
 
+function meshProbeValues(repository: Repository): { meshProbeCIDR?: string } {
+  if (repository.environment.features?.["golden-path-ingress-limit"] !== true) {
+    return {};
+  }
+  return { meshProbeCIDR };
+}
+
 function ingressValues(repository: Repository) {
   return {
     platformDomain: platformPlan(repository.environment).domain,
@@ -208,6 +216,7 @@ function ingressValues(repository: Repository) {
     ...recordOrganizationHostValues(repository.environment),
     ...listenerIngressValues(repository),
     ...databaseOperatorValues(repository),
+    ...meshProbeValues(repository),
   };
 }
 

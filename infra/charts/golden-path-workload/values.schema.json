@@ -344,6 +344,10 @@
             "podLabel": { "type": "string" }
           }
         },
+        "meshProbeCIDR": {
+          "description": "The source address of the health probes of the mesh, as a CIDR. Set by the ApplicationSet only while golden-path-ingress-limit is on. The first NetworkPolicy admits it for every pod. Without a value, the policy admits no probe address.",
+          "type": "string"
+        },
         "gateway": {
           "description": "The service record's gateway, read only while service-listener-sets is on: internal parents the route on the internal Gateway and its suborg's internal ListenerSet; external also parents it on each public name's ListenerSet.",
           "type": "string",

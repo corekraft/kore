@@ -85,10 +85,12 @@ const databaseOperator = (namespace: string, podLabel: string) => [
   "--set",
   `ingress.databaseOperator.podLabel=${podLabel}`,
 ];
+const meshProbe = (cidr: string) => ["--set", `ingress.meshProbeCIDR=${cidr}`];
 const flagOn = [
   "--set",
   "features.golden-path-ingress-limit=true",
   ...databaseOperator("cnpg-system", "cnpg.io/cluster"),
+  ...meshProbe(probeAddress),
 ];
 const flagOff = ["--set", "features.golden-path-ingress-limit=false"];
 
@@ -167,7 +169,13 @@ const gatewayPeer = (gateway: string) => ({
   },
 });
 
-const policy = (gatewayPeers: object[], operatorNamespace: string) => ({
+const probeRule = (cidr: string) => ({ from: [{ ipBlock: { cidr } }] });
+
+const policy = (
+  gatewayPeers: object[],
+  operatorNamespace: string,
+  probeRules: object[] = [probeRule(probeAddress)],
+) => ({
   apiVersion: "networking.k8s.io/v1",
   kind: "NetworkPolicy",
   metadata: {
@@ -193,7 +201,7 @@ const policy = (gatewayPeers: object[], operatorNamespace: string) => ({
           },
         ],
       },
-      { from: [{ ipBlock: { cidr: probeAddress } }] },
+      ...probeRules,
     ],
   },
 });
@@ -308,6 +316,45 @@ test("the release namespace policy admits the mesh probe address 169.254.7.127/3
       ]),
     },
   });
+});
+
+test("the release namespace policy admits the mesh probe address that ingress.meshProbeCIDR names, and no other probe address", async () => {
+  const rendered = await renderArgs(
+    ...workload,
+    ...sharedGateway,
+    ...flagOn,
+    ...meshProbe("10.0.0.5/32"),
+  );
+  expect(policies(rendered)[0]).toEqual(
+    policy([gatewayPeer("kore-gateway")], "cnpg-system", [
+      probeRule("10.0.0.5/32"),
+    ]),
+  );
+});
+
+test("with golden-path-ingress-limit on and no mesh probe address, the release namespace policy admits no probe address, so it admits less", async () => {
+  const rendered = await renderArgs(
+    ...workload,
+    ...sharedGateway,
+    "--set",
+    "features.golden-path-ingress-limit=true",
+    ...databaseOperator("cnpg-system", "cnpg.io/cluster"),
+  );
+  expect(policies(rendered)[0]).toEqual(
+    policy([gatewayPeer("kore-gateway")], "cnpg-system", []),
+  );
+});
+
+test("with golden-path-ingress-limit on and an empty mesh probe address, the release namespace policy admits no probe address", async () => {
+  const rendered = await renderArgs(
+    ...workload,
+    ...sharedGateway,
+    ...flagOn,
+    ...meshProbe(""),
+  );
+  expect(policies(rendered)[0]).toEqual(
+    policy([gatewayPeer("kore-gateway")], "cnpg-system", []),
+  );
 });
 
 test("the database policy selects only the cnpg.io/cluster pods and admits the kore-backup namespace on TCP 5432 alone", async () => {
