@@ -49,9 +49,10 @@ test("unpack prints the named paths beside the digest and the count, so that the
     ticketResultCommand(contextFor("unpack", ["result.json", "repo", "wt"])),
   ).resolves.toBe(0);
   const printed = JSON.parse(
-    vi
-      .mocked(process.stdout.write)
-      .mock.calls.map(([text]) => String(text))
+    (
+      process.stdout.write as unknown as { mock: { calls: [string][] } }
+    ).mock.calls
+      .map(([text]) => text as string)
       .join(""),
   );
   expect(printed).toEqual({ digest: "d", files: 2, named: ["docs/a.md"] });

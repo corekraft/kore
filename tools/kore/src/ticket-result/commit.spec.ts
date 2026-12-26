@@ -117,7 +117,7 @@ test.each([
   async (_label, change, message) => {
     const git = new FakeGit([KEEP]);
     const digest = await unpacked(git);
-    await change(git);
+    change(git);
     await expect(commitFiles(digest, git)).rejects.toThrow(message);
     expect(gitCalls(git, "commit")).toEqual([]);
   },

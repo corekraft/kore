@@ -175,7 +175,11 @@ function parseItem(value: unknown, index: number): Item {
 
 function pathProblem(path: string): string | undefined {
   const parts = path.split("/");
-  if ([...path].some((char) => char.charCodeAt(0) < 0x20 || char === "\x7f")) {
+  if (
+    Array.from(path).some(
+      (char) => char.charCodeAt(0) < 0x20 || char === "\x7f",
+    )
+  ) {
     return "has a control character";
   }
   if (parts.includes("..")) {
