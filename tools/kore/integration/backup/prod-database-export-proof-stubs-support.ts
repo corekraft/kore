@@ -53,6 +53,10 @@ if [ "$1" = pull ] && [ -n "\${DOCKER_FAIL_PULL:-}" ]; then
   exit 1
 fi
 if [ "$1" = stop ]; then date +%s > "$DOCKER_LOG.stopped"; fi
+if [ "$1" = ps ] && [ -n "\${DOCKER_STUCK_COPY:-}" ] && [ -f "$DOCKER_LOG.stopped" ]; then
+  grep -o -m1 'kore-restore-proof-[0-9]*' "$DOCKER_LOG"
+  exit 0
+fi
 if [ "$1" = ps ] && [ -n "\${DOCKER_SLOW_REMOVE:-}" ] && [ -f "$DOCKER_LOG.stopped" ] && [ $(( $(date +%s) - $(cat "$DOCKER_LOG.stopped") )) -lt "\${DOCKER_SLOW_REMOVE}" ]; then
   grep -o -m1 'kore-restore-proof-[0-9]*' "$DOCKER_LOG"
   exit 0
