@@ -86,6 +86,35 @@ describe("activation check takes a flip on a proof that shares its run with anot
       expect.stringContaining("shared run run-7 failed"),
     ]);
   });
+
+  it("says how to fix an unreadable record that the run gate reads, in the run audit", async () => {
+    const otherFlag: Outcome = {
+      number: "0103",
+      flag: "other-flag",
+      source: "live-run",
+      run: "run-9",
+    };
+    const readable = outcomesOf(liveRun, otherFlag);
+    const result = await activationCheck(
+      input({
+        overlays: [flipIn(true)],
+        outcomes: {
+          list: readable.list,
+          source: vi.fn(async (record: { path: string }) => {
+            if (record.path === "docs/ideas/0103-proof.md") {
+              throw new Error("GitHub returned 502 for 0103");
+            }
+            return readable.source(record);
+          }),
+        },
+      }),
+    );
+    expect(result.runAudits).toEqual([
+      expect.stringContaining(
+        "the run gate cannot be read: GitHub returned 502 for 0103. Fix the unreadable outcome record or clearance that the error names, then rerun",
+      ),
+    ]);
+  });
 });
 
 describe("activation check reports nothing under the proof-run item when the run did not fail", () => {

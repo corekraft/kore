@@ -1,6 +1,7 @@
 import {
   ACTIVATION_RECORDS,
   assertMayTurnOn,
+  outcomeEnvironments,
   pickActivationProof,
   type ActivationProof,
   type Overlay,
@@ -114,6 +115,10 @@ function targetOf(input: ActivationInput, flip: Flip): ProofTarget {
   };
 }
 
+function unreadableRunGate(flip: Flip, error: string): string {
+  return `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${error.replace(/\.$/, "")}. Fix the unreadable outcome record or clearance that the error names, then rerun`;
+}
+
 async function runAuditOf(
   input: ActivationInput,
   flip: Flip,
@@ -121,9 +126,7 @@ async function runAuditOf(
   const audit = await attempt(() =>
     proofRunAudit(input.outcomes, targetOf(input, flip)),
   );
-  return audit.ok
-    ? audit.value
-    : `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${audit.error}`;
+  return audit.ok ? audit.value : unreadableRunGate(flip, audit.error);
 }
 
 async function proofRefusal(
@@ -144,6 +147,23 @@ async function proofRefusal(
   return `No confirmed verification outcome of ${flip.flag} in ${flip.environment} is recorded on the head${why}`;
 }
 
+function overlayNameOf(
+  pair: OverlayPair,
+): Pick<Overlay, "environment" | "kubeContext"> {
+  const context = pair.after?.["kubeContext"];
+  return typeof context === "string"
+    ? { environment: pair.environment, kubeContext: context }
+    : { environment: pair.environment };
+}
+
+function outcomeNamesOf(input: ActivationInput, flip: Flip): string[] {
+  const named = input.overlays.map(overlayNameOf);
+  const own = named.find((o) => o.environment === flip.environment) ?? {
+    environment: flip.environment,
+  };
+  return outcomeEnvironments(own, named);
+}
+
 async function sharedPickOf(
   input: ActivationInput,
   flip: Flip,
@@ -152,7 +172,7 @@ async function sharedPickOf(
     pickActivationProof(
       input.outcomes,
       flip.flag,
-      flip.environment,
+      outcomeNamesOf(input, flip),
       flip.environment,
       {
         release: undefined,
@@ -211,9 +231,7 @@ async function flipRefusals(
   }
   const shared = await sharedPickOf(input, flip);
   if (!shared.ok) {
-    return [
-      `${flip.flag} in ${flip.environment}: the run gate cannot be read: ${shared.error}`,
-    ];
+    return [unreadableRunGate(flip, shared.error)];
   }
   return entryRefusals(flip, entry, shared.value);
 }
