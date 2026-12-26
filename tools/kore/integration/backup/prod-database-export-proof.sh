@@ -169,7 +169,7 @@ prove() {
   if [ "$restored" = 0 ]; then
     echo "restore: passed"
   else
-    docker stop "$COPY" >/dev/null
+    docker stop "$COPY" >/dev/null || true
     copy_gone
     kept=$(printf '%s\n' "$restore_err" | grep -oE 'psql:[^:]*:[0-9]+: ERROR: +[0-9A-Z]{5}' || true)
     if [ -z "$kept" ]; then
