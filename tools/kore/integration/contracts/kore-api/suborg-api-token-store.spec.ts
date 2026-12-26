@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { describe, test } from "vitest";
 import {
   assertKeptInOwnStore,
@@ -17,11 +16,6 @@ import {
 } from "./suborg-api-token-store-support.js";
 
 const providerStoreModule = "../../../src/security/suborg-api-token-store.js";
-const providerStoreSource = "../../../src/security/suborg-api-token-store.ts";
-const providerStorePresent = existsSync(
-  new URL(providerStoreSource, import.meta.url),
-);
-const providerStoreTest = providerStorePresent ? test : test.skip;
 
 function exportsSuborgTokenStore(
   candidate: unknown,
@@ -97,17 +91,14 @@ describe("suborg API token store: Secrets wrote this test for the absent request
     );
   });
 
-  providerStoreTest(
-    "the provider's suborg token store keeps all three rules, loaded from its named module, which is skipped while that module is absent, until [Keep an API token for each suborg in the suborg OpenBao store](https://github.com/corekraft/kore/issues/5229) lands behind its flag",
-    async () => {
-      const loaded: unknown = await import(providerStoreModule);
-      assert.ok(
-        exportsSuborgTokenStore(loaded),
-        "the provider module exports suborgTokenStore, an object with keep, use and rotate",
-      );
-      assertKeptInOwnStore(loaded.suborgTokenStore);
-      assertRefusesOtherSuborg(loaded.suborgTokenStore);
-      assertRotationRollsOnlyConsumers(loaded.suborgTokenStore);
-    },
-  );
+  test("the provider's suborg token store, loaded from its named module, keeps all three rules", async () => {
+    const loaded: unknown = await import(providerStoreModule);
+    assert.ok(
+      exportsSuborgTokenStore(loaded),
+      "the provider module exports suborgTokenStore, an object with keep, use and rotate",
+    );
+    assertKeptInOwnStore(loaded.suborgTokenStore);
+    assertRefusesOtherSuborg(loaded.suborgTokenStore);
+    assertRotationRollsOnlyConsumers(loaded.suborgTokenStore);
+  });
 });

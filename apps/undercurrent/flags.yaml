@@ -110,6 +110,42 @@
       }
     },
     {
+      "name": "undercurrent.cockpit-uptime-strip",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the uptime state chip and the worst day caption of the strip"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-glance-stages",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the five stage dots on each idea"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-product-card",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows one card for each product"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "undercurrent.cockpit-lane-publish",
       "default": false,
       "owner": "undercurrent-lead",
@@ -118,6 +154,54 @@
       "rollout": {
         "kind": "flag",
         "criteria": ["a live run of harness cockpit lane-publish posts one record that the BFF stores on kore-nonprod"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.tile-probe-rate-limit",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod, with the flag turned on there, answers 429 to the 61st signed-out probe tile write in a minute and 201 to a board cell write"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-mandate-values",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod refuses a snapshot whose mandate count is a word, with its FIELD_INVALID message in the 422 body, and accepts a valid snapshot"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-feature-cells",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows a feature of the snapshot with a cell that an activation record gives"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.liveness-route",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod sends a signed-out GET /api/liveness to sign-in with the flag off, and answers the word up with the flag on"],
         "soakHours": 24
       }
     },

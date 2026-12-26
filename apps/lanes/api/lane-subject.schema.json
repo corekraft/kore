@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Lane subject",
-  "description": "The body that Lanes pushes to POST /api/registration/subjects of Undercurrent. A push replaces the earlier body of the product. Unknown fields are refused. Text fields refuse the token prefixes ghp_ and github_pat_, the PEM begin marker, the paths /home/, /Users/ and ~/, and the @ sign. The body is at most 16384 bytes. spendCents and currency are null together.",
+  "description": "The body that Lanes pushes to POST /api/registration/subjects of Undercurrent. A push replaces the earlier body of the product. Unknown fields are refused. Text fields refuse the token prefixes ghp_ and github_pat_, the PEM begin marker, the paths /home/, /Users/ and ~/, and the @ sign. The body is at most 16384 bytes. spendCents and currency are null together. An absent list means that its source was not read. A list with a total of 0 means that its source was read and holds none. When one of currentWork, blockers, asks or pullRequests is present, fieldsReadAt is required.",
   "x-maxFileBytes": 16384,
   "type": "object",
   "additionalProperties": false,
@@ -16,7 +16,18 @@
       "type": "array",
       "maxItems": 50,
       "items": { "$ref": "#/$defs/request" }
-    }
+    },
+    "fieldsReadAt": { "$ref": "#/$defs/utcDateTime" },
+    "currentWork": { "$ref": "#/$defs/currentWorkList" },
+    "blockers": { "$ref": "#/$defs/blockerList" },
+    "asks": { "$ref": "#/$defs/askList" },
+    "pullRequests": { "$ref": "#/$defs/pullRequestList" }
+  },
+  "dependentRequired": {
+    "currentWork": ["fieldsReadAt"],
+    "blockers": ["fieldsReadAt"],
+    "asks": ["fieldsReadAt"],
+    "pullRequests": ["fieldsReadAt"]
   },
   "$defs": {
     "safeText": {
@@ -41,6 +52,11 @@
       "maxLength": 80,
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
     },
+    "link": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/[A-Za-z0-9._-]+/(issues|pull)/[0-9]+$"
+    },
     "request": {
       "type": "object",
       "additionalProperties": false,
@@ -48,11 +64,7 @@
       "properties": {
         "key": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 60 },
         "title": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 120 },
-        "link": {
-          "type": "string",
-          "maxLength": 80,
-          "pattern": "^https://github\\.com/corekraft/[A-Za-z0-9._-]+/(issues|pull)/[0-9]+$"
-        },
+        "link": { "$ref": "#/$defs/link" },
         "station": {
           "type": "string",
           "enum": ["received", "grilling", "specced", "delivering", "live"]
@@ -61,6 +73,62 @@
         "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$" },
         "band": { "type": "string", "enum": ["normal", "late", "old", "unknown"] },
         "sign": { "type": "string", "enum": ["ok", "late", "old", "?"] }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "link"],
+      "properties": {
+        "title": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 80 },
+        "link": { "$ref": "#/$defs/link" }
+      }
+    },
+    "blockerItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "link", "blockerLink", "blockerProduct"],
+      "properties": {
+        "title": { "$ref": "#/$defs/safeText", "minLength": 1, "maxLength": 80 },
+        "link": { "$ref": "#/$defs/link" },
+        "blockerLink": { "$ref": "#/$defs/link" },
+        "blockerProduct": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" }
+      }
+    },
+    "currentWorkList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "items"],
+      "properties": {
+        "total": { "$ref": "#/$defs/count" },
+        "items": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/item" } }
+      }
+    },
+    "blockerList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "items"],
+      "properties": {
+        "total": { "$ref": "#/$defs/count" },
+        "items": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/blockerItem" } }
+      }
+    },
+    "askList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "items"],
+      "properties": {
+        "total": { "$ref": "#/$defs/count" },
+        "items": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/item" } }
+      }
+    },
+    "pullRequestList": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "items"],
+      "properties": {
+        "total": { "$ref": "#/$defs/count" },
+        "items": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/item" } }
       }
     }
   }

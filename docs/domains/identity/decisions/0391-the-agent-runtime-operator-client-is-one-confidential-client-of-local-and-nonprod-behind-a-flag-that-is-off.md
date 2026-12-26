@@ -1,11 +1,11 @@
 ---
 status: accepted
-summary: One confidential client, agent-runtime-operator, is declared for local and nonprod behind a flag that is off; it takes the client credentials grant with a 300-second token, the audience agent-runtime and the suborg factory, its secret is a recorded exception in the Secret agent-runtime-operator-oidc, and its disabled switch ends it.
+summary: One confidential client, agent-runtime-operator, is declared for local and nonprod behind a flag that is off in local. In kore-nonprod the ticket Turn the two agent runtime Keycloak clients on in kore-nonprod turns it on, by the answer of owner-main there, and prod stays off; it takes the client credentials grant with a 300-second token, the audience agent-runtime and the suborg factory, its secret is a recorded exception in the Secret agent-runtime-operator-oidc, and its disabled switch ends it.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0391: The agent-runtime operator client is one confidential client of local and nonprod, behind a flag that is off
+# ADR 0391: The agent-runtime operator client is one confidential client of local and nonprod, behind a flag that is off in local
 
 Source: [feat(identity): nonprod declares one service client of agent-runtime for the sign-in proof](https://github.com/corekraft/kore/issues/8776)
 
@@ -29,7 +29,7 @@ The client uses the claims of the agent clients of [An agent client with the aud
 - The client id is the SPIFFE id of the client in the agent namespace of the environment: `spiffe://cluster.local/ns/agents--local/sa/agent-runtime-operator` in local, and `spiffe://cluster.local/ns/agents--nonprod/sa/agent-runtime-operator` in nonprod.
 - The client takes the audience `agent-runtime` in its access token, the suborg `factory` in the claim `kore_suborg`, and the default scope `basic` only. It takes no optional scope and no role.
 - The access token lives 300 seconds.
-- The flag `agent-runtime-operator-client` applies to local and nonprod, and it is off in both. No other overlay declares it, and prod never gets the client.
+- The flag `agent-runtime-operator-client` applies to local and nonprod. The flag is off in local. In kore-nonprod [ticket 9170](https://github.com/corekraft/kore/issues/9170) turns it on, by [the answer of owner-main there](https://github.com/corekraft/kore/issues/9170#issuecomment-8068801271). No other overlay declares it, and prod never gets the client.
 - The switch `agentRuntimeOperatorClient.disabled` renders the client with `enabled: false`, with the flag on or off. The flag off alone does not end a client, because the chart keeps the objects. `disabled: true` ends it.
 - Keycloak writes the client secret to the Secret `agent-runtime-operator-oidc` in namespace `keycloak`, through `writeConnectionSecretToRef`. The key is `clientSecret`.
 
@@ -37,9 +37,10 @@ The client uses the claims of the agent clients of [An agent client with the aud
 
 The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded exception to the rule that secrets live only in the secrets store. It holds the client secret of `agent-runtime-operator`.
 
-- Only the Mac session reads the secret, through one shell pipe. The pipe writes no file and prints nothing.
+- On kore-nonprod, only the Mac session reads the secret, through one shell pipe. The pipe writes no file and prints nothing.
 - The cluster keeps the secret the same way as the other client secrets of the realm on nonprod.
 - A local run with the flag on writes the same Secret on that local cluster. The exception covers this Secret too. The Mac session deletes that local cluster after the proof run, and in every case by 2027-01-31.
+- Owner-main added these words to the exception for a local proof cluster: "[On a local proof cluster, identity-lead reads the secret of that cluster one time, through one shell pipe to the local issuer. The pipe writes no file and prints only claims. The secret is new for that cluster and works nowhere else.](https://github.com/corekraft/kore/issues/9170#issuecomment-8068801271)"
 - The secret does not rotate on its own. How a renewal rotates it is not decided yet. A renewal needs a new decision record that names the rotation.
 - The exception ends at step 6 below, at the latest on 2027-01-31. The Secret is covered by the exception until then. A renewal needs a new decision record, accepted by 2027-01-31.
 - `disabled: true` ends the client, not the Secret. The Secret is deleted by the Mac session, on the own line of owner-main, after the steps below.
@@ -47,7 +48,7 @@ The Secret `agent-runtime-operator-oidc` in namespace `keycloak` is a recorded e
   - Who: identity-lead owns the removal and files its ticket. Only the Mac session runs the steps on kore-nonprod, each after the approval of owner-main.
   - Step 1: apply `agentRuntimeOperatorClient.disabled` set to true on nonprod. Keycloak then shows the client with `enabled` false.
   - Step 2: confirm that Keycloak refuses a token request with the old secret.
-  - Step 3: merge and apply one change that takes the declaration out of nonprod. That change removes both the flag `agent-runtime-operator-client` and the switch `agentRuntimeOperatorClient.disabled`, so no render shows the client as enabled. The spec test `the default render of local and nonprod names no agent-runtime-operator object, so with the flag off nothing reaches a cluster` asserts that no Client object stays in the render.
+  - Step 3: merge and apply one change that takes the declaration out of nonprod. That change removes both the flag `agent-runtime-operator-client` and the switch `agentRuntimeOperatorClient.disabled`, so no render shows the client as enabled. Step 3 must keep a spec test that asserts that no Client object stays in the render. Step 3 changes that test to assert that the default render of nonprod names no agent-runtime-operator object.
   - Step 4: the Mac session deletes the five objects of the chart that remain, on the own line of owner-main: ClientOptionalScopes `agent-runtime-operator-optional-scopes`, ClientDefaultScopes `agent-runtime-operator-default-scopes`, HardcodedClaimProtocolMapper `agent-runtime-operator-suborg`, AudienceProtocolMapper `agent-runtime-operator-audience`, then Client `agent-runtime-operator`. The Client keeps its orphan rule, so Keycloak keeps the disabled client. Confirm first that `spec.managementPolicies` of each live object is `["Observe", "Create", "Update", "LateInitialize"]`, with no `Delete` and no `*`. Do not use `--cascade=orphan`.
   - Step 5: the Mac session then deletes the Secret `keycloak/agent-runtime-operator-oidc`. Never print the Secret value.
   - Step 6: after 15 minutes, confirm that the Secret did not come back and that Keycloak still refuses a token request. The exception ends at this step.
