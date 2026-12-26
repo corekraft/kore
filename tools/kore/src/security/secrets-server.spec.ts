@@ -74,7 +74,7 @@ test("logs in once as the role of the request's suborg, and writes with the clie
     jwt: serviceToken,
   });
   const writes = transport.mock.calls.filter(([input]) =>
-    new URL(input).pathname.startsWith("/v1/secret/data/"),
+    new URL(input).pathname.startsWith("/v1/kore-suborgs/data/"),
   );
   expect(writes).toHaveLength(1);
   expect(new Headers(writes[0]![1].headers).get("X-Vault-Token")).toBe(
