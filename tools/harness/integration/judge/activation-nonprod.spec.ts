@@ -55,19 +55,24 @@ const outcomesWith = (text: string) => {
   return { list: vi.fn(async () => [record]), source: vi.fn(async () => text) };
 };
 
-const input = (overrides: Partial<ActivationInput> = {}): ActivationInput => ({
-  files: [file("prod"), recordsFile()],
-  body: BODY,
-  overlays: [pair("prod", true)],
-  records: recordsPair("prod"),
-  requires: vi.fn(async () => []),
-  outcomes: outcomesWith(greenNonprodRun("kore-nonprod")),
-  clearance: vi.fn(async () => false),
-  nonprodAccepted: vi.fn(async () => true),
-  stop: vi.fn(async () => undefined),
-  comment: vi.fn(async () => "a decision"),
-  ...overrides,
-});
+const input = (overrides: Partial<ActivationInput> = {}): ActivationInput => {
+  const overlays = overrides.overlays ?? [pair("prod", true)];
+  return {
+    files: [file("prod"), recordsFile()],
+    body: BODY,
+    overlays,
+    environments: async () =>
+      overlays.map(({ environment }) => ({ environment })),
+    records: recordsPair("prod"),
+    requires: vi.fn(async () => []),
+    outcomes: outcomesWith(greenNonprodRun("kore-nonprod")),
+    clearance: vi.fn(async () => false),
+    nonprodAccepted: vi.fn(async () => true),
+    stop: vi.fn(async () => undefined),
+    comment: vi.fn(async () => "a decision"),
+    ...overrides,
+  };
+};
 
 describe("activationCheck refuses a flip in prod from a green run on nonprod while nonprod-clears-prod is off", () => {
   it("refuses with only the refusal it gives without the nonprod clearance", async () => {

@@ -9,6 +9,7 @@ import { activationCheck, type ActivationResult } from "./activation.js";
 import {
   catalogRequires,
   commentBody,
+  headOverlayNames,
   readOverlayPair,
   readRecordsPair,
 } from "./activation-read.js";
@@ -58,6 +59,7 @@ export async function activationOf(
     files,
     body: target.body,
     overlays,
+    environments: () => headOverlayNames(api, repo, headSha),
     records,
     requires,
     outcomes: headOutcomes(api, repo, headSha),
