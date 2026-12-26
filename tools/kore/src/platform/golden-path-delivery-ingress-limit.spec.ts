@@ -31,10 +31,19 @@ const lock = {
   },
 };
 
-function withFlag(on: boolean) {
+const catalogWithOperator = [
+  fakeComponent({ name: "external-secrets", namespace: "external-secrets" }),
+  fakeComponent({ name: "cloudnative-pg", namespace: "cnpg-system" }),
+];
+
+function withFlag(
+  on: boolean,
+  components: ReturnType<typeof fakeComponent>[] = catalogWithOperator,
+) {
   const base = fakeRepository();
   return {
     ...base,
+    catalog: { components },
     environment: {
       ...base.environment,
       features: { "golden-path-ingress-limit": on },
@@ -81,5 +90,61 @@ test("with golden-path-ingress-limit off the values carry no flag value, so the 
   );
   expect(composed.goldenPathDelivery).not.toHaveProperty(
     "goldenPathIngressLimit",
+  );
+});
+
+test("with golden-path-ingress-limit on the ingress values carry the database operator namespace and the database pod label, so the delivery passes them to each workload", async () => {
+  const composed = await composeGoldenPathDelivery(
+    withFlag(true),
+    fakeRunner(() => ""),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery?.ingress).toMatchObject({
+    databaseOperator: {
+      namespace: "cnpg-system",
+      podLabel: "cnpg.io/cluster",
+    },
+  });
+});
+
+test("with golden-path-ingress-limit on the database operator namespace is the namespace of the cloudnative-pg catalog entry, not a fixed name", async () => {
+  const composed = await composeGoldenPathDelivery(
+    withFlag(true, [
+      fakeComponent({
+        name: "cloudnative-pg",
+        namespace: "db-operator-system",
+      }),
+    ]),
+    fakeRunner(() => ""),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery?.ingress.databaseOperator).toEqual({
+    namespace: "db-operator-system",
+    podLabel: "cnpg.io/cluster",
+  });
+});
+
+test("with golden-path-ingress-limit on and no cloudnative-pg catalog entry, the composition is refused, naming the catalog entry to add", async () => {
+  await expect(
+    composeGoldenPathDelivery(
+      withFlag(true, [
+        fakeComponent({ name: "external-secrets", namespace: "es" }),
+      ]),
+      fakeRunner(() => ""),
+      "template.lock.json",
+    ),
+  ).rejects.toThrow(
+    "the component catalog has no cloudnative-pg entry, so golden-path-ingress-limit cannot name the database operator namespace; add cloudnative-pg to infra/catalog/components.yaml, or turn golden-path-ingress-limit off",
+  );
+});
+
+test("with golden-path-ingress-limit off the ingress values carry no database operator, so the flag-off render is unchanged", async () => {
+  const composed = await composeGoldenPathDelivery(
+    withFlag(false),
+    fakeRunner(() => ""),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery?.ingress).not.toHaveProperty(
+    "databaseOperator",
   );
 });

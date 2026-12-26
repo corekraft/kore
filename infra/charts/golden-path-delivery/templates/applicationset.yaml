@@ -147,6 +147,12 @@ spec:
             {{- if .Values.goldenPathIngressLimit }}
             - name: features.golden-path-ingress-limit
               value: "true"
+            {{- with (.Values.ingress | default dict).databaseOperator }}
+            - name: ingress.databaseOperator.namespace
+              value: {{ .namespace | quote }}
+            - name: ingress.databaseOperator.podLabel
+              value: {{ .podLabel | quote }}
+            {{- end }}
             {{- end }}
             {{- if .Values.goldenPathSessionClaimPruneGuard }}
             - name: features.golden-path-session-claim-prune-guard

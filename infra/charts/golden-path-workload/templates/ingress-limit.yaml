@@ -1,4 +1,7 @@
 {{- if index (.Values.features | default dict) "golden-path-ingress-limit" }}
+{{- $databaseOperator := (.Values.ingress | default dict).databaseOperator | default dict }}
+{{- $databaseOperatorNamespace := required "ingress.databaseOperator.namespace is required while golden-path-ingress-limit is on: set it to the namespace of the database operator, or turn golden-path-ingress-limit off; kore passes it while golden-path-ingress-limit is on" $databaseOperator.namespace }}
+{{- $databaseOperatorPodLabel := required "ingress.databaseOperator.podLabel is required while golden-path-ingress-limit is on: set it to the label that names the cluster of each database pod, or turn golden-path-ingress-limit off; kore passes it while golden-path-ingress-limit is on" $databaseOperator.podLabel }}
 {{- $gateways := list }}
 {{- if index (.Values.features | default dict) "service-listener-sets" }}
 {{- $internal := (.Values.ingress | default dict).internalGateway | default dict }}
@@ -49,7 +52,7 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: cnpg-system
+              kubernetes.io/metadata.name: {{ $databaseOperatorNamespace }}
     - from:
         - ipBlock:
             cidr: 169.254.7.127/32
@@ -63,7 +66,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - key: cnpg.io/cluster
+      - key: {{ $databaseOperatorPodLabel }}
         operator: Exists
   policyTypes: [Ingress]
   ingress:

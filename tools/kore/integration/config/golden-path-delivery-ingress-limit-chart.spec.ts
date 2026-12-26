@@ -18,6 +18,7 @@ const lockEntries = JSON.stringify({
   },
 });
 const parameter = `            - name: features.golden-path-ingress-limit\n              value: "true"\n`;
+const databaseOperatorParameters = `            - name: ingress.databaseOperator.namespace\n              value: "cnpg-system"\n            - name: ingress.databaseOperator.podLabel\n              value: "cnpg.io/cluster"\n`;
 
 async function delivery(...extra: string[]): Promise<string> {
   const root = await findRoot();
@@ -50,4 +51,28 @@ test("with golden-path-ingress-limit on the ApplicationSet passes the feature to
   expect(await delivery("--set", "goldenPathIngressLimit=true")).toContain(
     parameter,
   );
+});
+
+test("with golden-path-ingress-limit on the ApplicationSet passes the database operator namespace and pod label that kore sends to each workload, right after the feature", async () => {
+  expect(
+    await delivery(
+      "--set",
+      "goldenPathIngressLimit=true",
+      "--set-string",
+      "ingress.databaseOperator.namespace=cnpg-system",
+      "--set-string",
+      "ingress.databaseOperator.podLabel=cnpg.io/cluster",
+    ),
+  ).toContain(parameter + databaseOperatorParameters);
+});
+
+test("with golden-path-ingress-limit off the ApplicationSet passes no database operator parameter, so the flag-off render is unchanged", async () => {
+  expect(
+    await delivery(
+      "--set-string",
+      "ingress.databaseOperator.namespace=cnpg-system",
+      "--set-string",
+      "ingress.databaseOperator.podLabel=cnpg.io/cluster",
+    ),
+  ).not.toContain("ingress.databaseOperator");
 });

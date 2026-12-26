@@ -66,7 +66,20 @@ export function goldenPathArgs(
       : []),
     ...sessionClaimPruneGuardArgs(repository, golden),
     ...serviceEnvSecretsArgs(repository, golden),
+    ...databaseOperatorArgs(golden),
   ];
+}
+
+function databaseOperatorArgs(golden: GoldenPathDeliveryValues): string[] {
+  const operator = golden.ingress.databaseOperator;
+  return operator === undefined
+    ? []
+    : [
+        "--set-string",
+        `ingress.databaseOperator.namespace=${operator.namespace}`,
+        "--set-string",
+        `ingress.databaseOperator.podLabel=${operator.podLabel}`,
+      ];
 }
 
 type ServiceEnvSecretsValues = GoldenPathDeliveryValues & {

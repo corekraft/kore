@@ -13,6 +13,10 @@ const sharedGatewayRefusal =
   "ingress.sharedGateway is required while golden-path-ingress-limit is on and service-listener-sets is off: set its name and namespace to the shared platform Gateway, or turn golden-path-ingress-limit off; kore passes it while platform-shared-gateway is on";
 const internalGatewayRefusal =
   "ingress.internalGateway is required while service-listener-sets is on: set its name and namespace to the internal platform Gateway";
+const databaseOperatorNamespaceRefusal =
+  "ingress.databaseOperator.namespace is required while golden-path-ingress-limit is on: set it to the namespace of the database operator, or turn golden-path-ingress-limit off; kore passes it while golden-path-ingress-limit is on";
+const databasePodLabelRefusal =
+  "ingress.databaseOperator.podLabel is required while golden-path-ingress-limit is on: set it to the label that names the cluster of each database pod, or turn golden-path-ingress-limit off; kore passes it while golden-path-ingress-limit is on";
 const probeAddress = "169.254.7.127/32";
 const gatewayNameLabel = "gateway.networking.k8s.io/gateway-name";
 
@@ -75,7 +79,17 @@ const listenerSets = [
   "--set",
   "ingress.internalListenerSet.namespace=default",
 ];
-const flagOn = ["--set", "features.golden-path-ingress-limit=true"];
+const databaseOperator = (namespace: string, podLabel: string) => [
+  "--set",
+  `ingress.databaseOperator.namespace=${namespace}`,
+  "--set",
+  `ingress.databaseOperator.podLabel=${podLabel}`,
+];
+const flagOn = [
+  "--set",
+  "features.golden-path-ingress-limit=true",
+  ...databaseOperator("cnpg-system", "cnpg.io/cluster"),
+];
 const flagOff = ["--set", "features.golden-path-ingress-limit=false"];
 
 const documents = (rendered: string): string[] =>
@@ -153,7 +167,7 @@ const gatewayPeer = (gateway: string) => ({
   },
 });
 
-const policy = (gatewayPeers: object[]) => ({
+const policy = (gatewayPeers: object[], operatorNamespace: string) => ({
   apiVersion: "networking.k8s.io/v1",
   kind: "NetworkPolicy",
   metadata: {
@@ -172,7 +186,9 @@ const policy = (gatewayPeers: object[]) => ({
         from: [
           {
             namespaceSelector: {
-              matchLabels: { "kubernetes.io/metadata.name": "cnpg-system" },
+              matchLabels: {
+                "kubernetes.io/metadata.name": operatorNamespace,
+              },
             },
           },
         ],
@@ -182,7 +198,7 @@ const policy = (gatewayPeers: object[]) => ({
   },
 });
 
-const databasePolicy = {
+const databasePolicy = (podLabel: string) => ({
   apiVersion: "networking.k8s.io/v1",
   kind: "NetworkPolicy",
   metadata: {
@@ -191,7 +207,7 @@ const databasePolicy = {
   },
   spec: {
     podSelector: {
-      matchExpressions: [{ key: "cnpg.io/cluster", operator: "Exists" }],
+      matchExpressions: [{ key: podLabel, operator: "Exists" }],
     },
     policyTypes: ["Ingress"],
     ingress: [
@@ -207,7 +223,7 @@ const databasePolicy = {
       },
     ],
   },
-};
+});
 
 test("with golden-path-ingress-limit on and service-listener-sets off, the release namespace policy admits the shared gateway and its external parent, each as its exact object", async () => {
   const rendered = await renderArgs(
@@ -217,16 +233,19 @@ test("with golden-path-ingress-limit on and service-listener-sets off, the relea
     ...flagOn,
   );
   expect(policies(rendered)).toEqual([
-    policy([gatewayPeer("kore-gateway"), gatewayPeer("kore-gateway-external")]),
-    databasePolicy,
+    policy(
+      [gatewayPeer("kore-gateway"), gatewayPeer("kore-gateway-external")],
+      "cnpg-system",
+    ),
+    databasePolicy("cnpg.io/cluster"),
   ]);
 });
 
 test("with golden-path-ingress-limit on and service-listener-sets off and no external parent, the release namespace policy admits only the shared gateway", async () => {
   const rendered = await renderArgs(...workload, ...sharedGateway, ...flagOn);
   expect(policies(rendered)).toEqual([
-    policy([gatewayPeer("kore-gateway")]),
-    databasePolicy,
+    policy([gatewayPeer("kore-gateway")], "cnpg-system"),
+    databasePolicy("cnpg.io/cluster"),
   ]);
 });
 
@@ -240,8 +259,24 @@ test("with golden-path-ingress-limit on and service-listener-sets on, the releas
     ...flagOn,
   );
   expect(policies(rendered)).toEqual([
-    policy([gatewayPeer("kore-gateway"), gatewayPeer("kore-gateway-external")]),
-    databasePolicy,
+    policy(
+      [gatewayPeer("kore-gateway"), gatewayPeer("kore-gateway-external")],
+      "cnpg-system",
+    ),
+    databasePolicy("cnpg.io/cluster"),
+  ]);
+});
+
+test("with golden-path-ingress-limit on, the release namespace policy admits the database operator namespace that the values name, and the database policy selects the pod label that they name", async () => {
+  const rendered = await renderArgs(
+    ...workload,
+    ...sharedGateway,
+    ...flagOn,
+    ...databaseOperator("db-operator-system", "acme.io/database-cluster"),
+  );
+  expect(policies(rendered)).toEqual([
+    policy([gatewayPeer("kore-gateway")], "db-operator-system"),
+    databasePolicy("acme.io/database-cluster"),
   ]);
 });
 
@@ -277,7 +312,7 @@ test("the release namespace policy admits the mesh probe address 169.254.7.127/3
 
 test("the database policy selects only the cnpg.io/cluster pods and admits the kore-backup namespace on TCP 5432 alone", async () => {
   const rendered = await renderArgs(...workload, ...sharedGateway, ...flagOn);
-  expect(policies(rendered)[1]).toEqual(databasePolicy);
+  expect(policies(rendered)[1]).toEqual(databasePolicy("cnpg.io/cluster"));
 });
 
 test("no NetworkPolicy that selects a frontend or BFF pod admits the kore-backup namespace", async () => {
@@ -311,6 +346,45 @@ test("with golden-path-ingress-limit on and service-listener-sets on, the render
     renderArgs(...workload, ...listenerSets, ...flagOn),
   ).rejects.toMatchObject({
     stderr: expect.stringContaining(internalGatewayRefusal),
+  });
+});
+
+test("with golden-path-ingress-limit on and no database operator values, the render is refused, naming the namespace value to set", async () => {
+  await expect(
+    renderArgs(
+      ...workload,
+      ...sharedGateway,
+      "--set",
+      "features.golden-path-ingress-limit=true",
+    ),
+  ).rejects.toMatchObject({
+    stderr: expect.stringContaining(databaseOperatorNamespaceRefusal),
+  });
+});
+
+test("with golden-path-ingress-limit on and an empty database operator namespace, the render is refused, naming the namespace value to set", async () => {
+  await expect(
+    renderArgs(
+      ...workload,
+      ...sharedGateway,
+      ...flagOn,
+      ...databaseOperator("", "cnpg.io/cluster"),
+    ),
+  ).rejects.toMatchObject({
+    stderr: expect.stringContaining(databaseOperatorNamespaceRefusal),
+  });
+});
+
+test("with golden-path-ingress-limit on and an empty database pod label, the render is refused, naming the pod label value to set", async () => {
+  await expect(
+    renderArgs(
+      ...workload,
+      ...sharedGateway,
+      ...flagOn,
+      ...databaseOperator("cnpg-system", ""),
+    ),
+  ).rejects.toMatchObject({
+    stderr: expect.stringContaining(databasePodLabelRefusal),
   });
 });
 

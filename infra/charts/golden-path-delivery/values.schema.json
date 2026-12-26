@@ -141,7 +141,7 @@
       "type": "boolean"
     },
     "goldenPathIngressLimit": {
-      "description": "Set by kore only while golden-path-ingress-limit is on. The sync then passes features.golden-path-ingress-limit to each workload, which renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress (ingress.sharedGateway and its externalParent while service-listener-sets is off, ingress.internalGateway and ingress.externalGateway while it is on), cnpg-system and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the database pods. Off, the sync passes no ingress-limit value.",
+      "description": "Set by kore only while golden-path-ingress-limit is on. The sync then passes features.golden-path-ingress-limit to each workload, which renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress (ingress.sharedGateway and its externalParent while service-listener-sets is off, ingress.internalGateway and ingress.externalGateway while it is on), the database operator namespace in ingress.databaseOperator and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the pods that carry the label in ingress.databaseOperator.podLabel. Off, the sync passes no ingress-limit value.",
       "type": "boolean"
     },
     "goldenPathSessionClaimPruneGuard": {
@@ -260,6 +260,16 @@
           "type": "string",
           "maxLength": 180,
           "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+        },
+        "databaseOperator": {
+          "description": "The database operator's namespace and the label that names the cluster of each database pod, which kore passes only while golden-path-ingress-limit is on. The sync passes both to each workload, which admits the namespace and selects the label in its NetworkPolicies.",
+          "type": "object",
+          "required": ["namespace", "podLabel"],
+          "additionalProperties": false,
+          "properties": {
+            "namespace": { "type": "string" },
+            "podLabel": { "type": "string" }
+          }
         },
         "internalGateway": {
           "description": "The internal platform Gateway, with its name and namespace, that each Service's route is parented on. Kore passes it only while service-listener-sets is on.",

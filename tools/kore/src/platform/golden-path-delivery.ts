@@ -2,6 +2,7 @@ import {
   appDeliveryFlag,
   autoscalingFlag,
   committedEnvironment,
+  databasePodLabel,
   gatewayClassName,
   helmInstalledComponents,
   internalDomain,
@@ -178,12 +179,35 @@ function listenerIngressValues(repository: Repository) {
   };
 }
 
+function databaseOperatorValues(repository: Repository): {
+  databaseOperator?: { namespace: string; podLabel: string };
+} {
+  if (repository.environment.features?.["golden-path-ingress-limit"] !== true) {
+    return {};
+  }
+  const operator = repository.catalog.components.find(
+    (component) => component.name === "cloudnative-pg",
+  );
+  if (operator === undefined) {
+    throw new Error(
+      "the component catalog has no cloudnative-pg entry, so golden-path-ingress-limit cannot name the database operator namespace; add cloudnative-pg to infra/catalog/components.yaml, or turn golden-path-ingress-limit off",
+    );
+  }
+  return {
+    databaseOperator: {
+      namespace: operator.namespace,
+      podLabel: databasePodLabel,
+    },
+  };
+}
+
 function ingressValues(repository: Repository) {
   return {
     platformDomain: platformPlan(repository.environment).domain,
     gatewayClassName: gatewayClassName(repository.environment),
     ...recordOrganizationHostValues(repository.environment),
     ...listenerIngressValues(repository),
+    ...databaseOperatorValues(repository),
   };
 }
 

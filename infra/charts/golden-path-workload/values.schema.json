@@ -254,7 +254,7 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged. golden-path-ingress-limit renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress (ingress.sharedGateway and its externalParent while service-listener-sets is off, ingress.internalGateway and ingress.externalGateway while it is on), cnpg-system and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the database pods; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged. golden-path-ingress-limit renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress (ingress.sharedGateway and its externalParent while service-listener-sets is off, ingress.internalGateway and ingress.externalGateway while it is on), the database operator namespace in ingress.databaseOperator and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the pods that carry the label in ingress.databaseOperator.podLabel; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },
@@ -332,6 +332,16 @@
                 "namespace": { "type": "string", "minLength": 1 }
               }
             }
+          }
+        },
+        "databaseOperator": {
+          "description": "Set by the ApplicationSet only while golden-path-ingress-limit is on: the namespace of the database operator, which the first NetworkPolicy admits, and the label that names the cluster of each database pod, which the second NetworkPolicy selects. The render is refused without either.",
+          "type": "object",
+          "required": ["namespace", "podLabel"],
+          "additionalProperties": false,
+          "properties": {
+            "namespace": { "type": "string" },
+            "podLabel": { "type": "string" }
           }
         },
         "gateway": {
