@@ -18,6 +18,27 @@ const audits = (ledger: string | undefined) =>
     .filter((l) => l.includes('"kind":"guard.audit"'))
     .map((l) => JSON.parse(l) as Record<string, unknown>);
 
+const repositoryItems = () => {
+  const text = readFileSync(
+    new URL("../../../../.claude/guardrails.yaml", import.meta.url),
+    "utf8",
+  );
+  return (
+    JSON.parse(text) as { guardrails: { rule: string; mode: string }[] }
+  ).guardrails.filter(
+    (g) =>
+      g.rule.startsWith("judge-") &&
+      g.rule !== "judge-guardrail-activation" &&
+      g.rule !== "judge-evidence" &&
+      g.rule !== "judge-loop-challenge" &&
+      g.rule !== "judge-charter-review" &&
+      g.rule !== "judge-live-run" &&
+      g.rule !== "judge-service-flag-key" &&
+      g.rule !== "judge-upstream-gate" &&
+      g.rule !== "judge-proof-run",
+  );
+};
+
 describe("judge checklist audit mode", () => {
   it("reports a failing audit item without sending the change back, and writes one ledger event", async () => {
     const h = scenario({
@@ -64,24 +85,7 @@ describe("judge checklist audit mode", () => {
   });
 
   it("keeps every checklist item of the repository's own inventory in enforce", () => {
-    const text = readFileSync(
-      new URL("../../../../.claude/guardrails.yaml", import.meta.url),
-      "utf8",
-    );
-    const items = (
-      JSON.parse(text) as { guardrails: { rule: string; mode: string }[] }
-    ).guardrails.filter(
-      (g) =>
-        g.rule.startsWith("judge-") &&
-        g.rule !== "judge-guardrail-activation" &&
-        g.rule !== "judge-evidence" &&
-        g.rule !== "judge-loop-challenge" &&
-        g.rule !== "judge-charter-review" &&
-        g.rule !== "judge-live-run" &&
-        g.rule !== "judge-service-flag-key" &&
-        g.rule !== "judge-upstream-gate" &&
-        g.rule !== "judge-proof-run",
-    );
+    const items = repositoryItems();
     expect(items.map((g) => g.rule)).toEqual([
       "judge-ci",
       "judge-scan",
