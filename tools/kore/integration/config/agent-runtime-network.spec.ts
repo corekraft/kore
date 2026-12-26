@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { parseAllDocuments } from "yaml";
+import { parse, parseAllDocuments } from "yaml";
 import { findRoot } from "../../src/config/index.js";
 import { substrateRouterPodPort } from "./agent-substrate-upstream-render-support.js";
 
@@ -327,4 +328,43 @@ test("a value in egressAllow in values.yaml adds one egress rule for each entry"
   ];
   const { spec } = await policy(...allow(...entries));
   expect(spec.egress).toEqual([...serviceRules, ...entries]);
+});
+
+async function nonprodValues(...extra: string[]): Promise<string[]> {
+  const root = await findRoot();
+  return [
+    "--values",
+    join(root, "infra/environments/nonprod/values/agent-runtime.yaml"),
+    "--values",
+    join(root, "infra/environments/nonprod/flags/agent-runtime.json"),
+    ...extra,
+  ];
+}
+
+test("with the ticket-work flag off, the service sends traffic to the default rules only, though the nonprod values hold a GitHub range", async () => {
+  const { spec } = await policy(...(await nonprodValues()));
+  expect(spec.egress).toEqual(serviceRules);
+});
+
+test("with the ticket-work flag on, the service sends traffic on port 443 to the one GitHub range that holds both hosts", async () => {
+  const { spec } = await policy(
+    ...(await nonprodValues("--set-json", 'flags={"agent-runtime.ticket-work":true}')),
+  );
+  expect(spec.egress).toEqual([
+    ...serviceRules,
+    { to: [{ ipBlock: { cidr: "140.82.112.0/20" } }], ports: https },
+  ]);
+});
+
+test("the nonprod values hold the date of the read of the GitHub api list and that one range", async () => {
+  const values = parse(
+    await readFile(
+      join(await findRoot(), "infra/environments/nonprod/values/agent-runtime.yaml"),
+      "utf8",
+    ),
+  );
+  expect(values.githubEgress).toEqual({
+    read: "2026-12-26",
+    ranges: ["140.82.112.0/20"],
+  });
 });

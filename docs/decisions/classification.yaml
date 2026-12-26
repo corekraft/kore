@@ -1602,4 +1602,9 @@
       "home": "platform",
       "why": "Sets the language rule for every tool under tools/, which binds the whole repository.",
     },
+  "0425":
+    {
+      "home": "agent-runtime",
+      "why": "Gives the first ticket of a marked agent sandbox a smaller form, refining the agent-runtime record on the holding repository for that ticket only.",
+    },
 }
