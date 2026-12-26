@@ -50,6 +50,10 @@ const NAMED: ReadonlyArray<readonly [string, string]> = [
   ["charter", "The flag is on. Should hold all stay on?"],
   ["charter", "Should hold all stay on? Yes."],
   ["charter", "Should hold all stay on?\n"],
+  ["charter", "Should hold all stay on?\nYes."],
+  ["charter", "(Should hold all stay on?)"],
+  ["charter", '"Should hold all stay on?" I ask.'],
+  ["charter", "Should hold all, e.g. this week, stay on?"],
 ];
 
 const FLAG_SERVICE_QUESTION = [
@@ -102,6 +106,7 @@ const OUTSIDE = [
   "Nothing is bought or published.",
   "Hold all stays on for a week.",
   "The flag is on. Hold all stays on for a week.",
+  "Hold all stays on. Is the flag on?",
   "File ADR record for golden-path-service-identity after idea 5?",
   "Does the Images charter name this ticket?",
   "The owner keeps each vps activation; file the vps idea later?",
