@@ -238,6 +238,28 @@ test("commits the reviewed files when the digest matches", async () => {
   ).toBe("docs/note.md");
 });
 
+test("a second commit of the same result returns the commit that the first one made, and makes none", async () => {
+  const f = await prepared([{ path: "docs/note.md", content: "reviewed" }]);
+  const first = await commitResult(
+    f.result,
+    f.worktree,
+    f.digest,
+    "docs: note",
+  );
+
+  const second = await commitResult(
+    f.result,
+    f.worktree,
+    f.digest,
+    "docs: note",
+  );
+
+  expect(second).toBe(first);
+  expect(await git(f.worktree, "rev-list", "--count", `${f.base}..HEAD`)).toBe(
+    "1",
+  );
+});
+
 test("refuses a file in the worktree that the result does not name, and commits nothing", async () => {
   const f = await prepared([{ path: "docs/note.md", content: "reviewed" }]);
   await writeFile(join(f.worktree, "docs/extra.md"), "unread");

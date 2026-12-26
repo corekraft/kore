@@ -39,6 +39,9 @@ export async function commitResult(
   await refuseUnnamed(runner, directory, paths);
   const head = (await git(runner, directory, ["rev-parse", "HEAD"])).trim();
   if (head !== body.base) {
+    if (await isResultCommit(runner, directory, body.base, paths)) {
+      return head;
+    }
     throw new Error(
       "The worktree HEAD is not the base of the result, so nothing was committed. Unpack the result into a new worktree, then commit there.",
     );
@@ -94,6 +97,30 @@ async function worktreeLines(
     lines.push(writtenLine(item.path, bytes));
   }
   return lines;
+}
+
+async function isResultCommit(
+  runner: Runner,
+  directory: string,
+  base: string,
+  paths: string[],
+): Promise<boolean> {
+  let parent: string;
+  try {
+    parent = (await git(runner, directory, ["rev-parse", "HEAD^"])).trim();
+  } catch {
+    return false;
+  }
+  if (parent !== base) {
+    return false;
+  }
+  const changed = (
+    await git(runner, directory, ["diff", "--name-only", "-z", "HEAD^", "HEAD"])
+  )
+    .split("\0")
+    .filter((path) => path !== "")
+    .sort();
+  return JSON.stringify(changed) === JSON.stringify([...paths].sort());
 }
 
 async function refuseUnnamed(
