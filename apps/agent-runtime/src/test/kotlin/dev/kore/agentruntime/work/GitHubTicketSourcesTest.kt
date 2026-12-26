@@ -249,7 +249,7 @@ class GitHubTicketSourcesTest {
     }
 
     @Test
-    fun `gives ticket 9304 the files directly below the image folder, and no file below a folder of it`() {
+    fun `gives the relay ticket the files directly below the image folder, and no file below a folder of it`() {
         val archive =
             zipOf(
                 mapOf(
@@ -279,7 +279,7 @@ class GitHubTicketSourcesTest {
     }
 
     @Test
-    fun `refuses a file of the image folder over 2 MiB for ticket 9304`() {
+    fun `refuses a file of the image folder over 2 MiB for the relay ticket`() {
         val archive = zipOf(mapOf("$TOP/apps/agent-runtime/image/relay.py" to ByteArray(2 * MIB + 1)))
 
         assertThrows(SourceTooLarge::class.java) { sources(archive = archive, ticket = 9304).read(9304) }

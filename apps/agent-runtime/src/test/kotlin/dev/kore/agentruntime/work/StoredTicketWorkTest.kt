@@ -433,7 +433,7 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `checks an ended result of ticket 9304 that changes its two image files`() {
+    fun `checks an ended result of the relay ticket that changes its two image files`() {
         relay.startState =
             RelayState.Ended(listOf(WrittenFile(relayPath, "100644", "x".toByteArray()), WrittenFile(testRelayPath, "100644", "y".toByteArray())))
 
@@ -441,7 +441,7 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `refuses any other file for ticket 9304 with RESULT_PATH, the docs too`() {
+    fun `refuses any other file for the relay ticket with RESULT_PATH, the docs too`() {
         val paths = listOf("apps/agent-runtime/image/work.py", "apps/agent-runtime/image/new.py", "apps/agent-runtime/image/screens/x.txt", "docs/note.md")
         paths.forEachIndexed { index, path ->
             relay.startState = RelayState.Ended(listOf(WrittenFile(path, "100644", "x".toByteArray())))
@@ -450,7 +450,7 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `refuses a deletion of a file of ticket 9304 with RESULT_PATH, even one the source held`() {
+    fun `refuses a deletion of a file of the relay ticket with RESULT_PATH, even one the source held`() {
         relay.startState = RelayState.Ended(listOf(DeletedFile(relayPath)))
 
         assertEquals(WorkStatus(9304, WorkState.REFUSED, "RESULT_PATH", null), codeWork().call("gone", 9304))

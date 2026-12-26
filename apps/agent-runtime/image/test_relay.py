@@ -461,18 +461,31 @@ class StartTest(unittest.TestCase):
         )
         self.assertEqual([["hc", "get", "main", "--json"], ["hc", "rm", "main"]], calls)
 
-    def test_refuses_an_answer_it_cannot_read_and_removes_nothing(self):
-        unreadable = (
-            hc_answer(0),
-            subprocess.CompletedProcess([], 0, stdout=b"not json", stderr=b""),
-            hc_get("main", "paused"),
-            subprocess.CompletedProcess([], 1, stdout=b"", stderr=b'{"error":{"kind":"io","message":"x"}}'),
+    def refusal(self, answer):
+        with mock.patch.object(relay.subprocess, "run", side_effect=[answer]) as run:
+            with self.assertRaises(relay.UnreadableState) as refused:
+                relay.Relay.__new__(relay.Relay).ensure("main")
+        self.assertEqual([["hc", "get", "main", "--json"]], [call.args[0] for call in run.call_args_list])
+        return str(refused.exception)
+
+    def test_says_that_hc_get_failed_and_the_next_step_when_hc_exits_with_an_error(self):
+        answer = subprocess.CompletedProcess([], 1, stdout=b"", stderr=b'{"error":{"kind":"io","message":"x"}}')
+        self.assertEqual(
+            "hc get main --json failed. Run hc get main --json in the actor, fix what it reports, then call again.",
+            self.refusal(answer),
         )
-        for answer in unreadable:
-            with self.subTest(answer=answer):
-                failure, calls = self.ensure("main", answer)
-                self.assertEqual("hc get main --json answered no state that the relay can read", failure)
-                self.assertEqual([["hc", "get", "main", "--json"]], calls)
+
+    def test_says_that_the_answer_is_not_json_and_the_next_step_when_hc_get_prints_no_object(self):
+        self.assertEqual(
+            "hc get main --json did not print a JSON object. Run hc get main --json in the actor and check its output, then call again.",
+            self.refusal(subprocess.CompletedProcess([], 0, stdout=b"not json", stderr=b"")),
+        )
+
+    def test_says_that_the_state_is_unknown_and_the_next_step_when_hc_get_prints_a_state_it_does_not_know(self):
+        self.assertEqual(
+            "hc get main --json printed a state that the relay does not know. The relay knows live and finished. Run hc get main --json in the actor, fix the terminal, then call again.",
+            self.refusal(hc_get("main", "paused")),
+        )
 
     def test_checks_the_work_folder_before_it_removes_a_finished_terminal_main(self):
         blocked = os.path.join(self.home, "not-a-folder")

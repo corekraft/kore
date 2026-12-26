@@ -42,6 +42,10 @@ class WorkFolderError(Exception):
     pass
 
 
+class UnreadableState(Exception):
+    pass
+
+
 class Reader(io.RawIOBase):
     def __init__(self, stream, seconds):
         self.stream = stream
@@ -139,7 +143,7 @@ class Relay(BaseHTTPRequestHandler):
             return self.refuse(400, "Send a name of 1 to 63 letters, digits, - and _ that starts with no -.")
         try:
             failure = self.ensure(name)
-        except WorkFolderError as refused:
+        except (WorkFolderError, UnreadableState) as refused:
             return self.refuse(503, str(refused))
         if failure is not None:
             return self.refuse(503, "hc did not start a shell: %s. Run hc server status in the actor." % failure)
@@ -176,11 +180,9 @@ class Relay(BaseHTTPRequestHandler):
     def ensure(self, name):
         quiet = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": HC_SECONDS}
         try:
-            state = terminal_state(subprocess.run([self.hc, "get", name, "--json"], **quiet))
+            state = terminal_state(subprocess.run([self.hc, "get", name, "--json"], **quiet), name)
             if state == "live":
                 return None
-            if state is None:
-                return "hc get %s --json answered no state that the relay can read" % name
             where = []
             if name == claude_input.TERMINAL:
                 path = claude_input.work_folder()
@@ -321,19 +323,32 @@ def length(text, limit):
     return int(text) if text.isascii() and text.isdigit() and int(text) <= limit else None
 
 
-def terminal_state(answer):
+def terminal_state(answer, name):
+    if answer.returncode:
+        found = decoded(answer.stderr)
+        error = found.get("error") if isinstance(found, dict) else None
+        if isinstance(error, dict) and error.get("kind") == "not_found":
+            return "missing"
+        raise UnreadableState(
+            "hc get %s --json failed. Run hc get %s --json in the actor, fix what it reports, then call again." % (name, name)
+        )
+    found = decoded(answer.stdout)
+    if not isinstance(found, dict):
+        raise UnreadableState(
+            "hc get %s --json did not print a JSON object. Run hc get %s --json in the actor and check its output, then call again." % (name, name)
+        )
+    if found.get("state") not in ("live", "finished"):
+        raise UnreadableState(
+            "hc get %s --json printed a state that the relay does not know. The relay knows live and finished. Run hc get %s --json in the actor, fix the terminal, then call again." % (name, name)
+        )
+    return found["state"]
+
+
+def decoded(text):
     try:
-        found = json.loads(answer.stdout if answer.returncode == 0 else answer.stderr)
+        return json.loads(text)
     except (TypeError, ValueError, RecursionError):
         return None
-    if not isinstance(found, dict):
-        return None
-    if answer.returncode == 0 and found.get("state") in ("live", "finished"):
-        return found["state"]
-    error = found.get("error")
-    if answer.returncode and isinstance(error, dict) and error.get("kind") == "not_found":
-        return "missing"
-    return None
 
 
 def tail(answer):

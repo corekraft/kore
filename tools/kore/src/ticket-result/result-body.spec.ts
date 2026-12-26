@@ -144,7 +144,7 @@ test("refuses more than 5 MiB in total", async () => {
 const RELAY = "apps/agent-runtime/image/relay.py";
 const TEST_RELAY = "apps/agent-runtime/image/test_relay.py";
 
-test("reads a result of ticket 9304 that changes exactly its two image files", async () => {
+test("reads a result of the relay ticket that changes exactly its two image files", async () => {
   const files: Entry[] = [
     { path: TEST_RELAY, text: "y" },
     { path: RELAY, text: "x" },
@@ -161,13 +161,13 @@ test.each([
     "apps/agent-runtime/image/screens/x.txt",
   ],
   ["a docs file", "docs/x.md"],
-])("refuses %s for ticket 9304", async (_label, path) => {
+])("refuses %s for the relay ticket", async (_label, path) => {
   await expect(
     readBody(resultOf([{ path, text: "x" }], { ticket: 9304 })),
   ).rejects.toThrow(/is not one of the files that the ticket may change/);
 });
 
-test("refuses a deletion of a file of ticket 9304, even one that the source held", async () => {
+test("refuses a deletion of a file of the relay ticket, even one that the source held", async () => {
   await expect(
     readBody(resultOf([{ path: RELAY, deleted: true }], { ticket: 9304 })),
   ).rejects.toThrow(/may not delete a file/);
