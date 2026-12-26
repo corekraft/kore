@@ -17,7 +17,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 const IMAGE = fileURLToPath(new URL("../../../../apps/agent-runtime/image/", import.meta.url));
 const FAKE_HC = `#!/bin/sh
 echo "$*" >> "$HC_LOG"
-[ "$1" != get ] || exit 1
+[ "$1" != get ] || { echo '{"error":{"kind":"not_found"}}' >&2; exit 1; }
 exit 0
 `;
 
