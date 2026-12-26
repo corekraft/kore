@@ -216,11 +216,13 @@ class TicketLeakTest {
 
     @Test
     fun `writes result json only when checked, naming to the reader each file the check names`() {
-        val status = work(ended(written("package.json", "{}"), written("docs/note.md", "text"))).call("reader", 1234)
+        val status =
+            work(ended(written("docs/random.md", "Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78St90"), written("docs/note.md", "text")))
+                .call("reader", 1234)
         val result = textOf(volume.resolve("work/reader/result.json"))
 
         assertEquals(WorkState.CHECKED, status.state)
-        assertTrue(Regex(""""named"\s*:\s*\[\s*"package\.json"\s*]""").containsMatchIn(result))
+        assertTrue(Regex(""""named"\s*:\s*\[\s*"docs/random\.md"\s*]""").containsMatchIn(result))
         assertEquals(status.digest, Regex(""""digest"\s*:\s*"([0-9a-f]{64})"""").find(result)?.groupValues?.get(1))
     }
 }
