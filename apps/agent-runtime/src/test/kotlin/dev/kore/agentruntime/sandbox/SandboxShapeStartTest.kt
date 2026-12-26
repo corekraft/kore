@@ -65,6 +65,15 @@ class SandboxShapeStartTest {
         )
     }
 
+    @Test
+    fun `a late repeat of a completed start gives the stored sandbox, although the request is refused now`() {
+        val first = service.start(request.copy(requestKey = "key-a"))
+
+        val late = request.copy(requestKey = "key-a", preset = "retired", services = listOf("retired"))
+
+        assertEquals(first, service.start(late))
+    }
+
     private fun storedStartWithPreset(name: String) {
         cluster.create(
             SandboxSpec(
@@ -82,20 +91,20 @@ class SandboxShapeStartTest {
     }
 
     @Test
-    fun `a late repeat of the same request gives the stored sandbox, though the preset list no longer holds its preset`() {
+    fun `with the compare on, a late repeat gives the stored sandbox though the preset list no longer holds its preset`() {
         storedStartWithPreset("retired")
 
         val late = request.copy(requestKey = "key-a", preset = "retired")
 
-        assertEquals(service.get("sbx-1"), service.start(late))
+        assertEquals(service.get("sbx-1"), service.startReporting(late, compareFields = true).view)
     }
 
     @Test
-    fun `a repeat with another preset answers RequestKeyChanged that names size, and no preset`() {
+    fun `with the compare on, a repeat with another preset answers RequestKeyChanged that names size, and no preset`() {
         storedStartWithPreset("retired")
 
         val refused = assertThrows(RequestKeyChanged::class.java) {
-            service.start(request.copy(requestKey = "key-a", preset = "writer-4gi"))
+            service.startReporting(request.copy(requestKey = "key-a", preset = "writer-4gi"), compareFields = true)
         }
 
         assertEquals("size", refused.field)

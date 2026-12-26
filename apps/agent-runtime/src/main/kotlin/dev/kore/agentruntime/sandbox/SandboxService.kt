@@ -99,13 +99,13 @@ class SandboxService(
 
     fun startReporting(
         request: SandboxRequest,
-        canSee: (SandboxView) -> Boolean = { true },
+        compareFields: Boolean = false,
         requireStartsOn: () -> Unit = {},
-    ): StartResult = locked(suborgLocks, request.suborg) { startLocked(request, canSee, requireStartsOn) }
+    ): StartResult = locked(suborgLocks, request.suborg) { startLocked(request, compareFields, requireStartsOn) }
 
     private fun startLocked(
         request: SandboxRequest,
-        canSee: (SandboxView) -> Boolean,
+        compareFields: Boolean,
         requireStartsOn: () -> Unit,
     ): StartResult {
         request.requestKey?.let { refuseEnding(request.suborg, it) }
@@ -117,10 +117,8 @@ class SandboxService(
             if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             if (repeated.spec.signIn && repeated.state == SandboxState.GONE) throw StartEnded()
-            val stored = view(repeated)
-            if (!canSee(stored)) return StartResult(stored, true)
-            differingField(repeated, request)?.let { throw RequestKeyChanged(it) }
-            return StartResult(stored, true)
+            if (compareFields) differingField(repeated, request)?.let { throw RequestKeyChanged(it) }
+            return StartResult(view(repeated), true)
         }
         requireStartsOn()
         val asked = request.requestKey?.let { "${request.suborg}/$it" }

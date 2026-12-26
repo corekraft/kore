@@ -96,12 +96,23 @@ class SandboxServiceRetryTest {
     }
 
     @Test
-    fun `a repeat that changes the lane is a conflict for a caller who can see the sandbox, and creates nothing`() {
+    fun `the repeat of a start returns the stored view, not the holder of the repeated request`() {
+        val first = service.start(request(holder = "session-1", requestKey = "key-a"))
+
+        val repeat = service.start(request(holder = "session-2", requestKey = "key-a"))
+
+        assertEquals("session-1", repeat.holder)
+        assertEquals(first, repeat)
+        assertEquals(1, cluster.creates)
+    }
+
+    @Test
+    fun `with the compare on, a repeat that changes the lane is a conflict naming the lane, and creates nothing`() {
         service.start(request(requestKey = "key-a"))
         val created = cluster.creates
 
         val refused = assertThrows(RequestKeyChanged::class.java) {
-            service.startReporting(request(requestKey = "key-a").copy(lane = "agent-runtime-a7"), canSee = { true })
+            service.startReporting(request(requestKey = "key-a").copy(lane = "agent-runtime-a7"), compareFields = true)
         }
 
         assertEquals("lane", refused.field)
@@ -109,24 +120,10 @@ class SandboxServiceRetryTest {
     }
 
     @Test
-    fun `a repeat that changes the holder gives the stored view to a caller who cannot see it, so the API hides it`() {
-        val first = service.start(request(holder = "session-1", requestKey = "key-a"))
-
-        val repeat = service.startReporting(
-            request(holder = "session-2", requestKey = "key-a"),
-            canSee = { false },
-        )
-
-        assertTrue(repeat.replayed)
-        assertEquals(first, repeat.view)
-        assertEquals(1, cluster.creates)
-    }
-
-    @Test
-    fun `an equal repeat gives the stored view to a caller who can see the sandbox`() {
+    fun `with the compare off, a repeat that changes the lane gives the stored view and creates nothing`() {
         val first = service.start(request(requestKey = "key-a"))
 
-        val repeat = service.startReporting(request(requestKey = "key-a"), canSee = { true })
+        val repeat = service.startReporting(request(requestKey = "key-a").copy(lane = "agent-runtime-a7"))
 
         assertTrue(repeat.replayed)
         assertEquals(first, repeat.view)
@@ -134,11 +131,11 @@ class SandboxServiceRetryTest {
     }
 
     @Test
-    fun `an equal repeat of a standard start replays the stored view when the cluster stores the numbers of its template`() {
+    fun `with the compare on, an equal repeat replays the stored view when the cluster stores the template numbers`() {
         val templated = SandboxService(TemplateSizedCluster(FakeSandboxCluster()), settings, clock, CountingIds())
         val first = templated.start(request(requestKey = "key-a"))
 
-        val repeat = templated.startReporting(request(requestKey = "key-a"), canSee = { true })
+        val repeat = templated.startReporting(request(requestKey = "key-a"), compareFields = true)
 
         assertTrue(repeat.replayed)
         assertEquals(first, repeat.view)

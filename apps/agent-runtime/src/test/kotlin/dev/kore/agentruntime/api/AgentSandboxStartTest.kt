@@ -7,6 +7,7 @@ import dev.kore.agentruntime.cluster.RecordingKubernetesApi
 import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.work.TicketWork
@@ -45,7 +46,6 @@ import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -115,6 +115,8 @@ fun withApi(
 }
 
 val off = FlagSource { _, _ -> false }
+
+val ticketWorkFlags = FlagSource { flag, _ -> flag == SANDBOX_API || flag == CREDENTIAL_FILTER || flag == TICKET_WORK }
 
 fun startBody(suborg: String = "factory", holder: String = "session-1", lane: String = "a6") =
     """{"suborg":"$suborg","lane":"$lane","product":"agent-runtime","idea":"sandboxes","holder":"$holder","live":false}"""
@@ -273,48 +275,36 @@ class AgentSandboxStartTest {
         start(requestKey = "key-b").refuses(
             404,
             "SANDBOX_NOT_FOUND",
-            "No agent sandbox with id sbx-2. List the agent sandboxes of the suborg with list to see the ids.",
+            "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
         )
 
         assertEquals(2, service.list("factory").size)
     }
 
     @Test
-    fun `a repeat that changes the lane answers 409 that names the lane, and shows no stored value`() = withApi {
-        start(requestKey = "key-a").andExpect(status().isCreated)
+    fun `with ticket work on, a repeat that changes the lane answers 409 that names the lane`() =
+        withApi(flags = ticketWorkFlags) {
+            start(requestKey = "key-a").andExpect(status().isCreated)
 
-        start(startBody(lane = "a7"), requestKey = "key-a").refuses(
-            409,
-            "REQUEST_KEY_CONFLICT",
-            "blocked: an earlier start with this Idempotency-Key has another lane; " +
-                "send the first request again unchanged, or send a new Idempotency-Key",
-        )
+            start(startBody(lane = "a7"), requestKey = "key-a").refuses(
+                409,
+                "REQUEST_KEY_CONFLICT",
+                "blocked: an earlier start with this Idempotency-Key has another lane; " +
+                    "send the first request again unchanged, or send a new Idempotency-Key",
+            )
 
-        assertEquals(1, service.list("factory").size)
-    }
+            assertEquals(1, service.list("factory").size)
+        }
 
     @Test
-    fun `a hidden repeat answers the same 404 bytes as a missing agent sandbox with the same id`() {
-        var hidden = ""
-        var hiddenStatus = 0
-        withApi {
-            service.start(SandboxRequest("factory", "a6", "agent-runtime", "sandboxes", "session-2", false, "key-b"))
-            val answer = start(requestKey = "key-b").andReturn().response
-            hidden = answer.contentAsString
-            hiddenStatus = answer.status
-        }
+    fun `with ticket work off, a repeat that changes the lane gives the stored agent sandbox`() = withApi {
+        start(requestKey = "key-a").andExpect(status().isCreated)
 
-        var missing = ""
-        var missingStatus = 0
-        withApi {
-            val answer = mvc.perform(get("/api/v1/agent-sandboxes/{id}", "sbx-1")).andReturn().response
-            missing = answer.contentAsString
-            missingStatus = answer.status
-        }
+        start(startBody(lane = "a7"), requestKey = "key-a")
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.id").value("sbx-1"))
 
-        assertEquals(404, hiddenStatus)
-        assertEquals(missingStatus, hiddenStatus)
-        assertEquals(missing, hidden)
+        assertEquals(1, service.list("factory").size)
     }
 
     @Test

@@ -79,8 +79,8 @@ data class WorkAnswer(val ticket: Int, val state: String, val code: String?, val
 data class RunCallRequest(val requestId: String? = null, val runVersion: Long? = null)
 
 class PersonNotAllowed : RuntimeException(
-    "The token is of a person. A person only reads a marked agent sandbox by its id, opens its terminal " +
-        "and sends it a ticket at POST .../{id}/work. Send each other call with the token of an agent client.",
+    "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
+        "Send each other call with the token of an agent client.",
 )
 
 class PersonRefused(reason: String) : RuntimeException(reason)
@@ -360,7 +360,7 @@ class AgentSandboxController(
                 body.shape,
                 body.signIn,
             ),
-            canSee = { Visibility.canSee(caller, it) },
+            compareFields = ticketWorkOn(body.suborg),
         ) {
             if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
             if (!service.servesStarts) {
@@ -375,7 +375,7 @@ class AgentSandboxController(
                 if (!flags.isOn(CREDENTIAL_FILTER, body.suborg)) throw SandboxActionUnavailable(FLAG_OFF)
             }
         }
-        if (result.replayed && !Visibility.canSee(caller, result.view)) throw SandboxNotFound(result.view.id)
+        if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
         return result.view
     }
 
