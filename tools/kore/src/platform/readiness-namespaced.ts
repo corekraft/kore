@@ -16,6 +16,11 @@ export interface NamespacedContext {
   checkWithBase: (base: string[], resource: string) => Check;
 }
 
+const workerPoolEntry = "agent-sandbox-workers:deployment/agent-runtime";
+
+const poolAtZero = (at: string) =>
+  `The brake, a stop of all sandboxes by hand, may hold the WorkerPool agent-runtime at 0 replicas: run \`kubectl ${at} get workerpools.ate.dev agent-runtime\`, and ask who stopped the sandboxes before you set its spec.replicas back to 1, the value in infra/charts/platform-substrate/templates/agent-runtime-sandboxes.yaml.`;
+
 export function namespacedCheck(
   { repository, runner, capture = false, checkWithBase }: NamespacedContext,
   entry: string,
@@ -34,10 +39,15 @@ export function namespacedCheck(
   );
   const at = `--context ${kubeContext} --namespace ${namespace}`;
   const described = `Run \`kubectl ${at} describe ${resource}\` to see the cause.`;
-  const hint = (message: string): string =>
-    NOT_YET_THERE.test(message)
-      ? `No controller made ${resource} in namespace ${namespace}. Run \`kubectl ${at} get events\` and read the log of the controller that makes it.`
+  const hint = (message: string): string => {
+    if (NOT_YET_THERE.test(message)) {
+      return `No controller made ${resource} in namespace ${namespace}. Run \`kubectl ${at} get events\` and read the log of the controller that makes it.`;
+    }
+    return entry === workerPoolEntry &&
+      message.includes("has no available replicas")
+      ? `${described} ${poolAtZero(at)}`
       : described;
+  };
   return {
     condition: `${check.condition} in namespace ${namespace}`,
     run: (timeout) =>

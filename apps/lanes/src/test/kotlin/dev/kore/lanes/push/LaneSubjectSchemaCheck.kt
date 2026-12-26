@@ -9,7 +9,7 @@ object LaneSubjectSchemaCheck {
     private const val SCHEMA_PATH = "api/lane-subject.schema.json"
     private val mapper: JsonMapper = JsonMapper.builder().build()
     private val schema: Map<String, Any?> = parse(Files.readString(Path.of(SCHEMA_PATH)))
-    private val checked = setOf("\$ref", "type", "enum", "pattern", "minLength", "maxLength", "minimum", "required", "properties", "additionalProperties", "items", "maxItems")
+    private val checked = setOf("\$ref", "type", "enum", "pattern", "minLength", "maxLength", "minimum", "required", "dependentRequired", "properties", "additionalProperties", "items", "maxItems")
     private val ignored = setOf("\$schema", "title", "description", "\$defs", "x-maxFileBytes")
 
     fun problems(body: String): List<String> {
@@ -50,6 +50,13 @@ object LaneSubjectSchemaCheck {
     private fun objectProblems(value: Map<String, Any?>, rule: Map<String, Any?>, path: String): List<String> {
         val found = mutableListOf<String>()
         (rule["required"] as List<*>?)?.forEach { if (it !in value) found += "$path lacks the field $it." }
+        @Suppress("UNCHECKED_CAST")
+        val dependent = rule["dependentRequired"] as Map<String, List<String>>?
+        dependent?.forEach { (trigger, needed) ->
+            if (trigger in value) {
+                needed.forEach { if (it !in value) found += "$path lacks the field $it, which the schema requires when the field $trigger is present." }
+            }
+        }
         @Suppress("UNCHECKED_CAST")
         val properties = rule["properties"] as Map<String, Map<String, Any?>>?
         value.forEach { (key, child) ->

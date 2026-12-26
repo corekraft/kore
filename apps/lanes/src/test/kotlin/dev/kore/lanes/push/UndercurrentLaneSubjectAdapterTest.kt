@@ -152,6 +152,29 @@ class UndercurrentLaneSubjectAdapterTest {
     }
 
     @Test
+    fun `sends nothing when the flag is on and the base address is unset, and names the base setting and its fix`() {
+        var tokenReads = 0
+        val adapter =
+            UndercurrentLaneSubjectAdapter(
+                baseUrl = "",
+                tokenFile = tokenFile(),
+                flags = flagOn,
+                log = { logLines += it },
+                readTokenFile = {
+                    tokenReads++
+                    credential
+                },
+            )
+
+        val result = adapter.push(sampleSubject())
+
+        assertThat(tokenReads).isZero()
+        assertThat((result as PushResult.Failed).message)
+            .contains("lanes.undercurrent.base")
+            .contains("Set lanes.undercurrent.base to the base address of Undercurrent")
+    }
+
+    @Test
     fun `refuses a push that names the token setting when the token file is unset`() {
         val result = adapter(UndercurrentStub().baseUrl, tokenFile = "").push(sampleSubject())
 
