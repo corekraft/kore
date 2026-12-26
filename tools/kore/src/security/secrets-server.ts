@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   handleSecretsRequest,
   type SecretDeleteStore,
@@ -142,4 +143,50 @@ export async function answerRequest(
     },
   );
   return jsonAnswer(response.status, response.body);
+}
+
+async function readBody(
+  req: IncomingMessage,
+  maxBytes: number,
+): Promise<string> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    chunks.push(buffer);
+    total += buffer.length;
+    if (total > maxBytes) {
+      break;
+    }
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+export function secretsListener(
+  options: ServerOptions,
+): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  return async (req, res) => {
+    const body = await readBody(req, options.maxBodyBytes);
+    const answer = await answerRequest(
+      {
+        method: req.method ?? "",
+        url: req.url ?? "",
+        authorization: req.headers.authorization,
+        ifMatch: req.headers["if-match"],
+        body,
+      },
+      options,
+    ).catch((error: unknown) => {
+      options.log(
+        `the request failed inside the server with ${error instanceof Error ? error.name : "a value that is not an error"}`,
+      );
+      return jsonAnswer(500, {
+        error:
+          "The secrets API failed inside the server. Check its log for the failure, then send the request again.",
+      });
+    });
+    res.statusCode = answer.status;
+    res.setHeader("Content-Type", "application/json");
+    res.end(answer.body);
+  };
 }
