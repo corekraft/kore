@@ -454,6 +454,21 @@ class FactoryRouteTest :
                 route.post(record) shouldBe IngestResult.Invalid(listOf("/<unknown-field>"))
             }
 
+            it("refuses an over-long release by its length before the text rules run, with the flag on and off") {
+                val reported = mutableListOf<String>()
+                val recorder = FactoryRecorder()
+                val long = "read /invented " + "x".repeat(70)
+                val body = JsonMapper.builder().build().readTree(factoryText { put("release", long) })
+
+                FactoryRoute(recorder, RateGate(), CockpitTextCheck({ setOf(TEXT_CHECK_FLAG) }))
+                    .post(body) shouldBe IngestResult.Invalid(listOf("/release"))
+                FactoryRoute(recorder, RateGate(), CockpitTextCheck({ emptySet() }) { reported += it })
+                    .post(body) shouldBe IngestResult.Invalid(listOf("/release"))
+
+                reported.size shouldBe 0
+                recorder.posts.size shouldBe 0
+            }
+
             val body =
                 JsonMapper.builder()
                     .build()

@@ -50,6 +50,8 @@ function readingsOf(text: string): string[] {
     decoded = decoded.replaceAll("%25", "%");
   }
   decoded = decoded.replace(/%2f|%5c/giu, "/").replaceAll("\\", "/");
+  decoded = decoded.replaceAll("%40", "@").replace(/%2e/giu, ".");
+  decoded = decoded.replace(/[\p{Z}\uFEFF]/gu, " ");
   return decoded === text ? [text] : [text, decoded];
 }
 

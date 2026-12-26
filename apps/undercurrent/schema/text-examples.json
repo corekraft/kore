@@ -2,6 +2,8 @@
   "description": "One set of made-up examples for the rules in text-rules.json. Each text is the joined parts. The harness and the ingest are both tested on this set.",
   "refused": [
     { "rule": "at-sign", "parts": ["ask someone", "@", "example.com"] },
+    { "rule": "at-sign", "parts": ["ask someone", "%40", "example.com"] },
+    { "rule": "local-name", "parts": ["call db", "%2E", "internal now"] },
     { "rule": "ipv4", "parts": ["the host is 10.20.", "30.40"] },
     { "rule": "ipv4", "parts": ["it listens on 192.168.", "7.9."] },
     { "rule": "ipv6", "parts": ["route to fd12:3456:789a", "::1"] },
@@ -28,6 +30,8 @@
     { "rule": "token-shape", "parts": ["xo", "xb-12345678"] },
     { "rule": "token-shape", "parts": ["s", "k-abcdefgh1234"] },
     { "rule": "token-shape", "parts": ["Bear", "er abc123"] },
+    { "rule": "token-shape", "parts": ["Bear", "er\u00A0abc123"] },
+    { "rule": "token-shape", "parts": ["PASS", "WORD\u00A0=hunter"] },
     { "rule": "token-shape", "parts": ["PASS", "WORD=hunter"] },
     { "rule": "long-run", "parts": ["value abcdefghij1234567890", "abcdefghij12"] },
     { "rule": "long-token", "record": "lane", "parts": ["value abcdefgh-ijklmnop-qrstuvwx", "-yzabcdef"] },

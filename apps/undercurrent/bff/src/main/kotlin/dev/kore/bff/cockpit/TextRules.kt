@@ -6,6 +6,7 @@ import tools.jackson.databind.json.JsonMapper
 private const val LIST_RESOURCE = "/text-rules.json"
 
 private val encodedSlash = Regex("%2f|%5c", RegexOption.IGNORE_CASE)
+private val spaceSeparators = Regex("""[\p{Z}\uFEFF]""")
 private val ticketLink = Regex("""https://github\.com/([^/\s]+/[^/\s]+)/(?:issues|pull)/[0-9]+""")
 private val commitShape = Regex("[0-9a-f]{40}")
 
@@ -67,6 +68,8 @@ internal object TextRules {
             decoded = decoded.replace("%25", "%")
         }
         decoded = encodedSlash.replace(decoded, "/").replace('\\', '/')
+        decoded = decoded.replace("%40", "@").replace("%2e", ".", ignoreCase = true)
+        decoded = spaceSeparators.replace(decoded, " ")
         return if (decoded == text) listOf(text) else listOf(text, decoded)
     }
 
