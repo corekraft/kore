@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { keycloakHostname, loadRepository } from "../../src/config/index.js";
 import {
   rendered,
+  withoutService,
   withService,
   type Manifest,
 } from "./agent-runtime-component-support.js";
@@ -118,7 +119,7 @@ test("on kore-nonprod the service opens no address outside the cluster: its netw
 
 test("with the service flag off, the person client is not set, and the caller issuer and key set come as a pair", async () => {
   const manifests = await rendered(
-    await loadRepository("nonprod"),
+    withoutService(await loadRepository("nonprod")),
     release,
   );
 

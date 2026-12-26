@@ -1,0 +1,88 @@
+export interface WorkState {
+  ticket: number;
+  state: string;
+  code: string | null;
+  digest: string | null;
+  next?: string;
+}
+
+const signInStep =
+  "Run the command again and confirm the sign-in in the browser.";
+const unknownStep =
+  "Read the message of the service, then run the command again. If it fails again, ask the owner of agent-runtime; the service log names the cause.";
+const resultStep =
+  "The service refused the result of the ticket. Read the code, then ask the owner of agent-runtime.";
+const retryStep =
+  "Run the command again. If it fails again, ask the owner of agent-runtime; the service log names the cause.";
+
+const nextSteps: Record<string, string> = {
+  WORK_OFF:
+    "The work of tickets is off in agent-runtime. Ask the owner of agent-runtime to turn its flag on.",
+  WORK_SANDBOX:
+    "The agent sandbox cannot take a ticket. Check its id and that it is running, then run the command again.",
+  WORK_TICKET:
+    "The service does not take this ticket number. Check the number, then run the command again.",
+  WORK_BUSY:
+    "The agent sandbox works on another ticket. Wait until it is free, then run the command again.",
+  WORK_SOURCE: `The service could not read the source of the ticket. ${retryStep}`,
+  WORK_SOURCE_SIZE:
+    "The source of the ticket is too large for the agent sandbox. Shorten the ticket, then run the command again.",
+  WORK_RELAY: `The relay into the agent sandbox failed. ${retryStep}`,
+  WORK_NOT_STARTED:
+    "The work did not start. Run the command again to start it.",
+  WORK_EMPTY:
+    "The work ended with no code. Run the command again to start the ticket again.",
+  WORK_LOST:
+    "The work was lost when the agent sandbox stopped. Run the command again to start the ticket again.",
+  RESULT_SECRET:
+    "End the agent sandbox, then end the session in the account settings.",
+};
+
+export function nextStepFor(code: string): string {
+  return (
+    nextSteps[code] ?? (code.startsWith("RESULT_") ? resultStep : unknownStep)
+  );
+}
+
+function fieldOf(body: unknown, name: string): unknown {
+  return (body as Record<string, unknown> | null)?.[name];
+}
+
+function textOf(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+export function readWorkState(body: unknown, ticket: number): WorkState {
+  const state = textOf(fieldOf(body, "state"));
+  if (state === null) {
+    throw new Error(
+      `The reply of the ticket work names no state. Send a reply with the string state, such as {"ticket": ${ticket}, "state": "working"}, or check the version of agent-runtime.`,
+    );
+  }
+  const replied = fieldOf(body, "ticket");
+  if (replied !== ticket) {
+    throw new Error(
+      `The reply is for ticket ${String(replied)}, not ${ticket}. Run the command again; if the reply names another ticket each time, ask the owner of agent-runtime.`,
+    );
+  }
+  const code = textOf(fieldOf(body, "code"));
+  const digest = textOf(fieldOf(body, "digest"));
+  return code === null
+    ? { ticket, state, code, digest }
+    : { ticket, state, code, digest, next: nextStepFor(code) };
+}
+
+function stepOf(status: number, code: string | null): string {
+  if (status === 401) {
+    return signInStep;
+  }
+  return code === null ? unknownStep : nextStepFor(code);
+}
+
+export function refusalFor(status: number, body: unknown): string {
+  const code = textOf(fieldOf(body, "code"));
+  const message = textOf(fieldOf(body, "message"));
+  const named = code === null ? "" : ` ${code}`;
+  const said = message === null ? "" : ` The service said: ${message}`;
+  return `The service answered ${status}${named}. ${stepOf(status, code)}${said}`;
+}
