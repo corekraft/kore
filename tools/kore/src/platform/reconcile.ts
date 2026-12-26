@@ -34,6 +34,7 @@ import {
   errorMessage,
   externalDnsSecretVersion,
   helmReleaseStatus,
+  kubernetesApiAddressVersion,
   rolloutLabelArgs,
   substrateSetupVersion,
 } from "./probe.js";
@@ -52,6 +53,7 @@ async function helmRuntime(
   return {
     secretVersion: await externalDnsSecretVersion(...read),
     setupVersion: await substrateSetupVersion(...read),
+    apiAddressVersion: await kubernetesApiAddressVersion(...read),
   };
 }
 

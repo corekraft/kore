@@ -6,7 +6,7 @@ locals {
   kore_nonprod_cluster_name = "kore-nonprod"
   kubernetes_auth_mount     = "kubernetes"
   kubernetes_host           = "https://kubernetes.default.svc"
-  reader_service_account    = "suborg-reader"
+  reader_service_account    = "kore-secret-reader"
 }
 
 ephemeral "vault_generic_secret" "target" {
@@ -22,6 +22,17 @@ ephemeral "vault_generic_secret" "target" {
 
 resource "vault_mount" "secret" {
   path       = "secret"
+  type       = "kv"
+  options    = { version = "2" }
+  depends_on = [ephemeral.vault_generic_secret.target]
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "vault_mount" "suborgs" {
+  path       = "kore-suborgs"
   type       = "kv"
   options    = { version = "2" }
   depends_on = [ephemeral.vault_generic_secret.target]

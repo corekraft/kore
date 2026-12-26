@@ -30,3 +30,11 @@ The image of the agent sandbox used the agent-writer image as its base, so it he
 - The service runs the installer during the start of a sandbox, before the start returns. See
   [The service gives each actor an egress policy from one host list before the actor runs](0373-the-service-gives-each-actor-an-egress-policy-from-one-host-list-before-the-actor-runs.md).
 - A start of a sandbox depends on the download host of Anthropic.
+- A managed settings file in the image sets the connectors of claude.ai, Artifacts, and the telemetry and other nonessential traffic of Claude Code to off. Only root can change the file. The run that proves the effect with the pinned release is still open.
+- It is not proved that `DISABLE_TELEMETRY`, which that file sets, leaves a later OpenTelemetry export on. Prove it before a sandbox depends on that export.
+- Only managed permission rules count, so a settings file that a task writes adds none.
+- Only managed hooks run, so a settings file that a task writes adds none.
+- Claude Code starts in a mode that asks before a change, because a person decides each change. A person can switch it, except to auto mode or bypass mode.
+- Auto mode and bypass mode are off, because in those modes Claude Code makes changes without a question to a person.
+- The read tool cannot read the settings folder of Claude Code in the home folder, because that folder can hold a sign-in.
+- Claude Code offers only the sign-in with a Claude account, because no API key enters an agent sandbox.

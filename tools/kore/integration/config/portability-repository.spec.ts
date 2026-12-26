@@ -150,7 +150,7 @@ test("portability scans a .yaml file below a chart's upstream folder whole when 
   );
 });
 
-test("portability refuses a vendor name in a value whose keys 1 and \"1\" would merge, below a chart's upstream folder while the flag is on", async () => {
+test('portability refuses a vendor name in a value whose keys 1 and "1" would merge, below a chart\'s upstream folder while the flag is on', async () => {
   await assert.rejects(
     validatePlatformChartFiles({
       "infra/charts/platform-substrate/upstream/manifests/keys.yaml":
@@ -197,5 +197,59 @@ test("portability refuses a vendor name in a comment of a template of a Kore cha
         "# runs on GKE\nkind: ConfigMap\n",
     }),
     /platform-substrate: provider-specific reference GKE in .*platform-substrate\/templates\/crd\.yaml; move provider names into the environment overlay/,
+  );
+});
+
+const upstreamMap =
+  "infra/charts/platform-substrate/upstream/manifests/map.yaml";
+
+function textUnder(key: string, line: string): string {
+  return `kind: ConfigMap\ndata:\n  ${key}: |\n    ${line}\n    kind: Bootstrap\n`;
+}
+
+test.each(["envoy.yaml", "envoy.yml"])(
+  "portability passes a comment in a text under the key %s of a .yaml file below a chart's upstream folder while the flag is on",
+  async (key) => {
+    await assert.doesNotReject(
+      validatePlatformChartFiles({
+        [upstreamMap]: textUnder(key, "# GKE metadata address"),
+      }),
+    );
+  },
+);
+
+test.each([
+  ["a value of a text under the key envoy.yaml", "envoy.yaml", "name: gke"],
+  ["a value of a text under the key script.sh", "script.sh", "echo gke"],
+  ["a comment of a text under the key script.sh", "script.sh", "# gke"],
+  [
+    "a comment of a text under envoy.yaml that does not parse",
+    "envoy.yaml",
+    "# gke\n    key: [unclosed",
+  ],
+  [
+    "a comment of a text two levels deep",
+    "outer.yaml",
+    "inner.yaml: |\n      # gke",
+  ],
+])(
+  "portability refuses a vendor name in %s, below a chart's upstream folder while the flag is on",
+  async (_where, key, line) => {
+    await assert.rejects(
+      validatePlatformChartFiles({ [upstreamMap]: textUnder(key, line) }),
+      /platform-substrate: provider-specific reference gke in .*platform-substrate\/upstream\/manifests\/map\.yaml/,
+    );
+  },
+);
+
+test("portability refuses a comment in a text under the key envoy.yaml of a template of a Kore chart while the flag is on", async () => {
+  await assert.rejects(
+    validatePlatformChartFiles({
+      "infra/charts/platform-substrate/templates/map.yaml": textUnder(
+        "envoy.yaml",
+        "# gke",
+      ),
+    }),
+    /platform-substrate: provider-specific reference gke in .*platform-substrate\/templates\/map\.yaml/,
   );
 });

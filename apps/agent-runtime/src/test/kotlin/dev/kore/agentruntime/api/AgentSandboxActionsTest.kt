@@ -10,6 +10,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.TerminalsFull
@@ -45,6 +46,12 @@ internal class ActingCluster(
     val done = mutableListOf<String>()
     val suspended = mutableSetOf<String>()
     var broken = false
+    var failWrites = false
+
+    override fun remember(record: SandboxRecord) {
+        if (failWrites) throw SandboxActionFailed("The record of the agent sandbox cannot be written.")
+        pods.remember(record)
+    }
     var sends = true
     var mute = false
     var full = false
@@ -133,6 +140,9 @@ internal fun Api.act(id: String, action: String, body: String? = null): ResultAc
     val request = post("/api/v1/agent-sandboxes/$id/$action")
     return mvc.perform(if (body == null) request else request.contentType(MediaType.APPLICATION_JSON).content(body))
 }
+
+internal fun Api.runStateCall(id: String, action: String, requestId: String, runVersion: Long): ResultActions =
+    act(id, action, """{"requestId": "$requestId", "runVersion": $runVersion}""")
 
 internal val UPGRADE_HEADERS = mapOf(
     "Upgrade" to "websocket",
@@ -296,13 +306,13 @@ class AgentSandboxActionsTest {
     fun `with suspend off, no agent sandbox is suspended, and resume still works`() = withApi(cluster = cluster) {
         val id = held()
 
-        act(id, "suspend").refuses(
+        runStateCall(id, "suspend", "req-1", 0).refuses(
             422,
             "ACTION_NOT_AVAILABLE",
             "blocked: suspend is off on this service, because a suspend writes the memory of an agent sandbox " +
                 "to a snapshot; leave it running, or stop it",
         )
-        act(id, "resume").andExpect(status().isOk)
+        runStateCall(id, "resume", "req-2", 0).andExpect(status().isOk)
 
         assertEquals(listOf("resume $id"), cluster.done)
     }
@@ -311,8 +321,14 @@ class AgentSandboxActionsTest {
     fun `the holder suspends and resumes its agent sandbox`() = withSuspendOn {
         val id = held()
 
-        act(id, "suspend").andExpect(status().isOk).andExpect(jsonPath("$.runState").value("SUSPENDED"))
-        act(id, "resume").andExpect(status().isOk).andExpect(jsonPath("$.runState").value("RUNNING"))
+        runStateCall(id, "suspend", "req-1", 0)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.runState").value("SUSPENDED"))
+            .andExpect(jsonPath("$.runVersion").value(1))
+        runStateCall(id, "resume", "req-2", 1)
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.runState").value("RUNNING"))
+            .andExpect(jsonPath("$.runVersion").value(2))
 
         assertEquals(listOf("suspend $id", "resume $id"), cluster.done)
     }
@@ -335,8 +351,8 @@ class AgentSandboxActionsTest {
         withApi(suspendEnabled = true, cluster = cluster, caller = Caller("lead-1", "factory", setOf("sbx-1"))) {
             val id = held()
 
-            act(id, "suspend").andExpect(status().isOk)
-            act(id, "resume").andExpect(status().isOk)
+            runStateCall(id, "suspend", "req-1", 0).andExpect(status().isOk)
+            runStateCall(id, "resume", "req-2", 1).andExpect(status().isOk)
 
             assertEquals(listOf("suspend $id", "resume $id"), cluster.done)
         }
@@ -346,7 +362,7 @@ class AgentSandboxActionsTest {
         withApi(cluster = cluster, caller = Caller("session-2", "factory", emptySet())) {
             val id = held()
 
-            listOf("suspend", "resume").forEach { act(id, it).andExpect(status().isNotFound) }
+            listOf("suspend", "resume").forEach { runStateCall(id, it, "req-1", 0).andExpect(status().isNotFound) }
             act(id, "commands", """{"command": "id"}""").andExpect(status().isNotFound)
 
             assertEquals(emptyList<String>(), cluster.done)
@@ -372,7 +388,7 @@ class AgentSandboxActionsTest {
         withApi(cluster = cluster, caller = Caller("other", "elsewhere", emptySet())) {
             val id = held()
 
-            listOf("suspend", "resume").forEach { act(id, it).andExpect(status().isNotFound) }
+            listOf("suspend", "resume").forEach { runStateCall(id, it, "req-1", 0).andExpect(status().isNotFound) }
             act(id, "commands", """{"command": "id"}""").andExpect(status().isNotFound)
 
             assertEquals(emptyList<String>(), cluster.done)
@@ -383,7 +399,7 @@ class AgentSandboxActionsTest {
         val id = held()
         service.stop(id)
 
-        listOf(act(id, "suspend"), act(id, "commands", """{"command": "id"}""")).forEach {
+        listOf(runStateCall(id, "suspend", "req-1", 0), act(id, "commands", """{"command": "id"}""")).forEach {
             it.andExpect(status().isConflict).andExpect(jsonPath("$.code").value("SANDBOX_NOT_HELD"))
         }
 
@@ -403,7 +419,7 @@ class AgentSandboxActionsTest {
             val id = held()
             assertThrows(ArchiveNotConfirmed::class.java) { service.stop(id) }
 
-            act(id, "resume").refuses(
+            runStateCall(id, "resume", "req-1", 0).refuses(
                 409,
                 "SANDBOX_NOT_HELD",
                 "blocked: the agent sandbox $id is not stopped yet, because its archive is not confirmed; " +
@@ -415,7 +431,7 @@ class AgentSandboxActionsTest {
     fun `a cluster that cannot do these calls says so`() = withApi {
         val id = held()
 
-        act(id, "suspend").andExpect(status().isUnprocessableContent)
+        runStateCall(id, "suspend", "req-1", 0).andExpect(status().isUnprocessableContent)
             .andExpect(jsonPath("$.code").value("ACTION_NOT_AVAILABLE"))
         act(id, "commands", """{"command": "id"}""").andExpect(status().isUnprocessableContent)
             .andExpect(jsonPath("$.message").value(
@@ -457,7 +473,7 @@ class AgentSandboxActionsTest {
         val id = held()
         cluster.broken = true
 
-        act(id, "suspend").andExpect(status().isBadGateway)
+        runStateCall(id, "suspend", "req-1", 0).andExpect(status().isBadGateway)
             .andExpect(jsonPath("$.code").value("ACTION_FAILED"))
             .andExpect(jsonPath("$.retry").value(true))
             .andExpect(jsonPath("$.message", not(containsString("kubectl"))))
@@ -486,14 +502,19 @@ class AgentSandboxActionsTest {
     }
 
     @Test
-    fun `a suspend or a resume that is sent two times answers the same both times`() = withSuspendOn {
-        val id = held()
+    fun `a suspend or a resume that is sent two times with one requestId runs one time and answers the same both times`() =
+        withSuspendOn {
+            val id = held()
 
-        listOf("suspend" to "SUSPENDED", "resume" to "RUNNING").forEach { (action, state) ->
             repeat(2) {
-                act(id, action).andExpect(status().isOk).andExpect(jsonPath("$.runState").value(state))
-                assertEquals(state == "SUSPENDED", id in cluster.suspended)
+                runStateCall(id, "suspend", "req-1", 0).andExpect(status().isOk)
+                    .andExpect(jsonPath("$.runState").value("SUSPENDED")).andExpect(jsonPath("$.runVersion").value(1))
             }
+            repeat(2) {
+                runStateCall(id, "resume", "req-2", 1).andExpect(status().isOk)
+                    .andExpect(jsonPath("$.runState").value("RUNNING")).andExpect(jsonPath("$.runVersion").value(2))
+            }
+
+            assertEquals(listOf("suspend $id", "resume $id"), cluster.done)
         }
-    }
 }

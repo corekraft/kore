@@ -13,6 +13,7 @@ const OTHER = "undercurrent.cockpit-ledger";
 const NONPROD_COMMIT = "nonprod-commit";
 const PROD_COMMIT = "prod-commit";
 const FLAGS_YAML = "apps/undercurrent/flags.yaml";
+const NONPROD_FILE = "infra/environments/nonprod/flags/undercurrent.json";
 
 const releaseOf = (commit: string) => JSON.stringify({ spec: { commit } });
 
@@ -80,7 +81,13 @@ describe("readAppFlags says why a turned-on flag that the app declares is not co
       [{ environment: "prod", features: { [FLAG]: true } }],
     );
     expect(result.refused).toEqual([
-      { flag: FLAG, environment: "nonprod", reason: REFUSAL.prodOn },
+      {
+        flag: FLAG,
+        environment: "nonprod",
+        reason: REFUSAL.prodOn,
+        form: "prodOn",
+        file: NONPROD_FILE,
+      },
     ]);
   });
 
@@ -98,6 +105,8 @@ describe("readAppFlags says why a turned-on flag that the app declares is not co
         flag: FLAG,
         environment: "nonprod",
         reason: REFUSAL.declaredUnreadable,
+        form: "declaredUnreadable",
+        file: NONPROD_FILE,
       },
     ]);
   });
@@ -112,7 +121,13 @@ describe("readAppFlags says why a turned-on flag that the app declares is not co
     ];
     const result = await reading([turnOn("nonprod")], PROD_OFF, routes);
     expect(result.refused).toEqual([
-      { flag: FLAG, environment: "nonprod", reason: REFUSAL.prodUnreadable },
+      {
+        flag: FLAG,
+        environment: "nonprod",
+        reason: REFUSAL.prodUnreadable,
+        form: "prodUnreadable",
+        file: NONPROD_FILE,
+      },
     ]);
   });
 
@@ -126,6 +141,8 @@ describe("readAppFlags says why a turned-on flag that the app declares is not co
         flag: FLAG,
         environment: "nonprod",
         reason: REFUSAL.prodOverlayUnreadable,
+        form: "prodOverlayUnreadable",
+        file: NONPROD_FILE,
       },
     ]);
   });

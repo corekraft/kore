@@ -1,8 +1,11 @@
 import base64
+import contextlib
+import io
 import json
 import os
 import socket
 import stat
+import subprocess
 import tempfile
 import threading
 import time
@@ -292,6 +295,74 @@ class RelayTest(unittest.TestCase):
         with self.assertRaises(ValueError) as refused:
             connect(self.base + "/terminal?name=hung")
         self.assertIn("no answer in 0.5 seconds", str(refused.exception))
+
+    def test_an_uncaught_error_after_a_command_prints_none_of_its_output(self):
+        printed = io.StringIO()
+        failure = OSError("the answer could not be written")
+        with mock.patch.object(relay.json, "dumps", side_effect=failure), contextlib.redirect_stderr(printed):
+            with self.assertRaises(OSError):
+                self.post(b'{"command": "echo made-up-value"}')
+            deadline = time.monotonic() + 5
+            while "could not be written" not in printed.getvalue() and time.monotonic() < deadline:
+                time.sleep(0.05)
+        self.assertIn("the answer could not be written", printed.getvalue())
+        self.assertNotIn("made-up-value", printed.getvalue())
+
+    def test_refuses_terminal_main_with_the_cause_and_starts_no_shell_when_the_work_folder_is_blocked(self):
+        blocked = os.path.join(self.state.name, "not-a-folder")
+        open(blocked, "w").close()
+        with mock.patch.dict(os.environ, {"HOME": blocked}), self.assertRaises(ValueError) as refused:
+            connect(self.base + "/terminal?name=main")
+        self.assertIn("Not a directory", str(refused.exception))
+        self.assertIn("Remove the file in its place", str(refused.exception))
+        self.assertNotIn("hc did not start a shell", str(refused.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.state.name, "runs")))
+
+
+class StartTest(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.home = home.name
+        patch = mock.patch.dict(os.environ, {"HOME": self.home})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def start(self, name):
+        answers = [subprocess.CompletedProcess([], 1), subprocess.CompletedProcess([], 0)]
+        with mock.patch.object(relay.subprocess, "run", side_effect=answers) as run:
+            failure = relay.Relay.__new__(relay.Relay).ensure(name)
+        return failure, [call.args[0] for call in run.call_args_list]
+
+    def test_starts_terminal_main_in_the_work_folder_and_each_other_one_where_it_is(self):
+        folder = os.path.join(os.path.realpath(self.home), "work")
+        failure, main = self.start("main")
+        _, other = self.start("proof")
+        self.assertIsNone(failure)
+        self.assertEqual(
+            ["hc", "run", "--bg", "--no-parent", "--no-notify", "--name", "main", "--cwd", folder, "--", "bash"],
+            main[1],
+        )
+        self.assertEqual(["hc", "run", "--bg", "--no-parent", "--no-notify", "--name", "proof", "--", "bash"], other[1])
+        self.assertTrue(os.path.isdir(folder))
+
+    def test_opens_no_terminal_main_when_it_cannot_make_the_work_folder_and_says_how_to_fix_it(self):
+        blocked = os.path.join(self.home, "not-a-folder")
+        open(blocked, "w").close()
+        with mock.patch.dict(os.environ, {"HOME": blocked}), mock.patch.object(relay.subprocess, "run") as run:
+            with self.assertRaises(relay.WorkFolderError) as refused:
+                relay.Relay.__new__(relay.Relay).ensure("main")
+        self.assertIn("Not a directory", str(refused.exception))
+        self.assertIn("Remove the file in its place", str(refused.exception))
+        self.assertEqual(1, run.call_count)
+
+    def test_says_to_check_the_permissions_when_the_work_folder_is_denied(self):
+        denied = mock.patch.object(relay.os, "makedirs", side_effect=PermissionError("denied"))
+        with denied, mock.patch.object(relay.subprocess, "run") as run:
+            with self.assertRaises(relay.WorkFolderError) as refused:
+                relay.Relay.__new__(relay.Relay).ensure("main")
+        self.assertIn("Check its permissions", str(refused.exception))
+        self.assertEqual(1, run.call_count)
 
 
 class ImageTest(unittest.TestCase):

@@ -99,6 +99,7 @@ const entryPoints = [
   "loadServiceRecords",
   "loadServiceRegistrations",
   "loadUnprotectedDatabases",
+  "loadYaml",
   "localCaConfigMap",
   "localImageReuseFlag",
   "localSigner",

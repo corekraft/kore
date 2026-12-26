@@ -23,7 +23,7 @@ test("reads nothing and gives no version for another component", async () => {
   expect(run).not.toHaveBeenCalled();
 });
 
-test("reads the two keys that the service looks up, and accepts that the ConfigMap is absent", async () => {
+test("reads the actor template that the setup renders, and accepts that the ConfigMap is absent", async () => {
   const { run, version } = versionFor("");
 
   expect(await version).toBeUndefined();
@@ -36,11 +36,11 @@ test("reads the two keys that the service looks up, and accepts that the ConfigM
     "configmap/substrate-setup",
     "--ignore-not-found",
     "--output",
-    "jsonpath={.data.atespace} {.data.actor-template-name}",
+    "jsonpath={.data.actor-template\\.json}",
   ]);
 });
 
-test("gives no version while the ConfigMap holds neither key", async () => {
+test("gives no version while the ConfigMap holds no actor template", async () => {
   expect(await versionFor(" ").version).toBeUndefined();
 });
 

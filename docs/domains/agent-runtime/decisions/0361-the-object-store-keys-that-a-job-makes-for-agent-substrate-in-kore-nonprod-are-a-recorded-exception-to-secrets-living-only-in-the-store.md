@@ -155,9 +155,9 @@ Each `kubectl` step uses `--context kore-nonprod`.
    the new key at its next run.
 6. Confirm that each part is ready and that one actor runs.
 
-A rotation is not yet free of downtime. The change that turns the flag on
-solves this or records it as an exception to
-[It just works](../../../principles/platform/it-just-works.md).
+A rotation is not free of downtime. The exception to It just works is in
+[The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-exception-to-it-just-works).
+It covers these keys.
 
 A rotation does not change a copy. An old copy of the datastore still holds the
 old keys.
@@ -191,6 +191,9 @@ Job. These limits apply also:
 
 In the run of 2026-12-23, a run script makes the key pairs in three Secrets:
 `ate-system/s3-server`, `ate-system/s3-writer` and `proof-digest/s3-reader`.
+
+Until 2027-01-06, the exception also covers one throwaway local cluster at a time
+for the rehearsal of the rotation steps, with the same limits.
 
 ## Consequences
 

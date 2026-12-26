@@ -11,11 +11,23 @@ const check = await vi.importActual<{
 const [fullName, handle] = check.OWNER_NAMES;
 
 const NAMES = [
-  ["the owner handle", handle],
-  ["the owner full name", fullName.replaceAll(" ", "-")],
-  ["an email address", ["someone", "example.test"].join("@")],
-  ["a /home path", "/home/invented"],
-  ["a token shape", ["gh", "p_", "a".repeat(20)].join("")],
+  ["the owner handle", handle, "owner name or secret"],
+  [
+    "the owner full name",
+    fullName.replaceAll(" ", "-"),
+    "owner name or secret",
+  ],
+  [
+    "an email address",
+    ["someone", "example.test"].join("@"),
+    "path or address",
+  ],
+  ["a /home path", "/home/invented", "path or address"],
+  [
+    "a token shape",
+    ["gh", "p_", "a".repeat(20)].join(""),
+    "owner name or secret",
+  ],
 ] as const;
 
 const PULL = "https://github.com/corekraft/kore/pull/11";
@@ -102,17 +114,18 @@ function posting(name: string, line = "Now: A step", more = {}, title = "") {
   return { publish: () => lanePublishOf(input), dispatched };
 }
 
+const UNCLEAN =
+  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name. Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:\n";
+
 describe("the name of a writer session under the lead", () => {
   it.each(NAMES)(
     "stops the post for a name that holds %s",
-    async (_kind, name) => {
+    async (_kind, name, rule) => {
       const lane = posting(name);
 
       expect(await lane.publish()).toEqual({
         ok: false,
-        stderr: [
-          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n$.writers[0].name\n",
-        ],
+        stderr: [`${UNCLEAN}$.writers[0].name: ${rule} rule\n`],
       });
       expect(lane.dispatched).toEqual([]);
     },
@@ -145,14 +158,12 @@ describe("the name of a terminal that a Writer line names and another lead start
 
   it.each(NAMES)(
     "stops the post for a name that holds %s",
-    async (_kind, name) => {
+    async (_kind, name, rule) => {
       const lane = named(name);
 
       expect(await lane.publish()).toEqual({
         ok: false,
-        stderr: [
-          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n$.writers[0].name\n",
-        ],
+        stderr: [`${UNCLEAN}$.writers[0].name: ${rule} rule\n`],
       });
       expect(lane.dispatched).toEqual([]);
     },
@@ -192,6 +203,19 @@ describe("the name of the lane in a post", () => {
   );
 });
 
+describe("a Cockpit line that the rules take", () => {
+  it.each([
+    "work 24/7 and/or wait",
+    "read https://github.com/corekraft/kore/pull/11",
+    "read (https://github.com/corekraft/kore/issues/7), then wait",
+  ])("is posted as %j", async (text) => {
+    const lane = posting("writer-one", `Blocker: ${text}`);
+
+    expect((await lane.publish()).ok).toBe(true);
+    expect(lane.dispatched[0]).toContain(text);
+  });
+});
+
 describe("a Cockpit line that holds a widened form", () => {
   const [first, last] = fullName.split(" ") as [string, string];
 
@@ -205,9 +229,7 @@ describe("a Cockpit line that holds a widened form", () => {
 
       expect(await lane.publish()).toEqual({
         ok: false,
-        stderr: [
-          "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n$.blockers[0].text\n",
-        ],
+        stderr: [`${UNCLEAN}$.blockers[0].text: owner name or secret rule\n`],
       });
       expect(lane.dispatched).toEqual([]);
     },
@@ -237,14 +259,12 @@ describe("a pull title that a rule refuses", () => {
   );
 
   it("does not let a refused line of the lane itself be posted", async () => {
-    const line = "Blocker: read /invented";
+    const line = "Blocker: read [/invented]";
     const lane = posting("writer-one", line, {}, "fix: the /invented route");
 
     expect(await lane.publish()).toEqual({
       ok: false,
-      stderr: [
-        "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n$.blockers[0].text\n",
-      ],
+      stderr: [`${UNCLEAN}$.blockers[0].text: path or address rule\n`],
     });
     expect(lane.dispatched).toEqual([]);
   });

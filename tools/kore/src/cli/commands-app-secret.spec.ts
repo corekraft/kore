@@ -1,10 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
-import { writeAppSecret } from "../security/index.js";
 import { appSecretCommand } from "./commands-app-secret.js";
 
 vi.mock("node:fs/promises");
-vi.mock("../security/index.js");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -38,5 +36,4 @@ test("refuses before it reads a value or writes a file, so the command writes no
   await expect(appSecretCommand()).rejects.toThrow("refuses to write");
   expect(readFile).not.toHaveBeenCalled();
   expect(writeFile).not.toHaveBeenCalled();
-  expect(writeAppSecret).not.toHaveBeenCalled();
 });
