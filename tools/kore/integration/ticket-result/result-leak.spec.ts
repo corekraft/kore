@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, expect, test } from "vitest";
+import { cleanGitEnv } from "../delivery/app-images-proof-support.js";
 import { commitResult, unpackResult } from "../../src/ticket-result/index.js";
 
 const run = promisify(execFile);
@@ -31,7 +32,7 @@ afterEach(async () => {
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const git = async (cwd: string, ...args: string[]) =>
-  (await run("git", ["-C", cwd, ...args])).stdout.trim();
+  (await run("git", ["-C", cwd, ...args], { env: cleanGitEnv() })).stdout.trim();
 
 async function fixture() {
   const dir = await mkdtemp(join(tmpdir(), "ticket-result-"));
