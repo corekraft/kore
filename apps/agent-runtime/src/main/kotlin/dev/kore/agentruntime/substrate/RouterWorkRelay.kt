@@ -72,7 +72,7 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
     private fun changes(node: JsonNode): List<FileChange> {
         val entries = node.path("changes")
         if (!entries.isArray) throw RelayFailed()
-        return entries.map { change(it) }
+        return entries.values().map { change(it) }
     }
 
     private fun change(node: JsonNode): FileChange {
@@ -84,7 +84,7 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
         val mode = node.path("mode")
         val content = node.path("content")
         return when {
-            names == setOf("path", "deleted") && deleted.isBoolean && deleted.asBoolean() ->
+            names == setOf("path", "deleted") && deleted.isBoolean && deleted.booleanValue() ->
                 DeletedFile(path.asString(""))
             names == setOf("path", "mode", "content") && mode.isString && content.isString ->
                 WrittenFile(path.asString(""), mode.asString(""), decode(content.asString("")))
