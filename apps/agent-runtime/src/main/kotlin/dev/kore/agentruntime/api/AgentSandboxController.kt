@@ -360,7 +360,7 @@ class AgentSandboxController(
                 body.shape,
                 body.signIn,
             ),
-            compareFields = ticketWorkOn(body.suborg),
+            compareFields = { ticketWorkOn(body.suborg) },
             canSee = { Visibility.canSee(caller, it) },
         ) {
             if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()

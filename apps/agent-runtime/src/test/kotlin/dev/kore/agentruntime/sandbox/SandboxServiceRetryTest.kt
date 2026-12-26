@@ -112,7 +112,7 @@ class SandboxServiceRetryTest {
         val created = cluster.creates
 
         val refused = assertThrows(RequestKeyChanged::class.java) {
-            service.startReporting(request(requestKey = "key-a").copy(lane = "agent-runtime-a7"), compareFields = true)
+            service.startReporting(request(requestKey = "key-a").copy(lane = "agent-runtime-a7"), compareFields = { true })
         }
 
         assertEquals("lane", refused.field)
@@ -125,7 +125,7 @@ class SandboxServiceRetryTest {
 
         val repeat = service.startReporting(
             request(requestKey = "key-a").copy(lane = "agent-runtime-a7"),
-            compareFields = true,
+            compareFields = { true },
             canSee = { false },
         )
 
@@ -150,7 +150,7 @@ class SandboxServiceRetryTest {
         val templated = SandboxService(TemplateSizedCluster(FakeSandboxCluster()), settings, clock, CountingIds())
         val first = templated.start(request(requestKey = "key-a"))
 
-        val repeat = templated.startReporting(request(requestKey = "key-a"), compareFields = true)
+        val repeat = templated.startReporting(request(requestKey = "key-a"), compareFields = { true })
 
         assertTrue(repeat.replayed)
         assertEquals(first, repeat.view)

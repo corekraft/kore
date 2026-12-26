@@ -96,7 +96,7 @@ class SandboxShapeStartTest {
 
         val late = request.copy(requestKey = "key-a", preset = "retired")
 
-        assertEquals(service.get("sbx-1"), service.startReporting(late, compareFields = true).view)
+        assertEquals(service.get("sbx-1"), service.startReporting(late, compareFields = { true }).view)
     }
 
     @Test
@@ -104,7 +104,7 @@ class SandboxShapeStartTest {
         storedStartWithPreset("retired")
 
         val refused = assertThrows(RequestKeyChanged::class.java) {
-            service.startReporting(request.copy(requestKey = "key-a", preset = "writer-4gi"), compareFields = true)
+            service.startReporting(request.copy(requestKey = "key-a", preset = "writer-4gi"), compareFields = { true })
         }
 
         assertEquals("size", refused.field)

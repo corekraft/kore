@@ -99,7 +99,7 @@ class SandboxService(
 
     fun startReporting(
         request: SandboxRequest,
-        compareFields: Boolean = false,
+        compareFields: () -> Boolean = { false },
         canSee: (SandboxView) -> Boolean = { true },
         requireStartsOn: () -> Unit = {},
     ): StartResult =
@@ -107,7 +107,7 @@ class SandboxService(
 
     private fun startLocked(
         request: SandboxRequest,
-        compareFields: Boolean,
+        compareFields: () -> Boolean,
         canSee: (SandboxView) -> Boolean,
         requireStartsOn: () -> Unit,
     ): StartResult {
@@ -121,7 +121,7 @@ class SandboxService(
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             if (repeated.spec.signIn && repeated.state == SandboxState.GONE) throw StartEnded()
             val stored = view(repeated)
-            if (compareFields && canSee(stored)) differingField(repeated, request)?.let { throw RequestKeyChanged(it) }
+            if (canSee(stored) && compareFields()) differingField(repeated, request)?.let { throw RequestKeyChanged(it) }
             return StartResult(stored, true)
         }
         requireStartsOn()
