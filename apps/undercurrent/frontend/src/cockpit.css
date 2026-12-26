@@ -717,6 +717,14 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .idea-title { flex-basis: 100%; overflow-wrap: anywhere; }
 .cockpit-screen .proof { font: 0.8rem var(--mono); color: var(--muted); }
 .cockpit-screen .idea-title { font-size: 0.95rem; }
+.cockpit-screen .idea-dots { display: inline-flex; gap: 0.3rem; align-items: center; }
+.cockpit-screen .idea-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+.cockpit-screen .idea-dot[data-lit='true'] { background: var(--info); border-color: var(--info); }
 .cockpit-screen .cells { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 
 .cockpit-screen .chip {
@@ -744,6 +752,7 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .chip[data-idea-state='unclear'],
 .cockpit-screen .chip[data-idea-state='merged-unproven'],
 .cockpit-screen .chip[data-flag='blocked'] { --c: var(--warn); }
+.cockpit-screen .chip[data-glance='blocked'] { --c: var(--bad); }
 
 .cockpit-screen .chip[data-state='up']::before { content: '▲'; }
 .cockpit-screen .chip[data-state='down']::before { content: '▼'; }
