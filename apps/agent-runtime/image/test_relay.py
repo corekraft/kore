@@ -256,6 +256,46 @@ class RelayTest(unittest.TestCase):
                 stream.sendall(start)
                 self.assert_dropped_while_it_sends(stream, b"x")
 
+    def refused_client(self):
+        parts = urllib.parse.urlsplit(self.base)
+        stream = socket.create_connection((parts.hostname, parts.port), timeout=5)
+        self.addCleanup(stream.close)
+        with stream.makefile("rb") as answer:
+            self.assertIn(b"1 connections", answer.read())
+        return stream
+
+    def assert_send_fails(self, stream):
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                stream.sendall(b"x")
+            except OSError:
+                return
+            time.sleep(0.05)
+        self.fail("the relay still reads from a refused client")
+
+    def test_a_refused_client_can_still_send_its_request(self):
+        self.limit(CONNECTIONS=1)
+        self.serve()
+        self.open_terminal()
+        stream = self.refused_client()
+        for part in (b"POST /commands HTTP/1.1\r\nContent-Length: 8\r\n\r\n", b"1234", b"5678"):
+            time.sleep(0.1)
+            stream.sendall(part)
+
+    def test_drops_a_refused_client_that_does_not_stop_sending(self):
+        self.limit(CONNECTIONS=1, REFUSAL_SECONDS=0.5)
+        self.serve()
+        self.open_terminal()
+        self.assert_send_fails(self.refused_client())
+
+    def test_waits_for_no_more_refused_clients_than_it_serves_connections(self):
+        self.limit(CONNECTIONS=1, REFUSAL_SECONDS=60)
+        self.serve()
+        self.open_terminal()
+        self.refused_client()
+        self.assert_send_fails(self.refused_client())
+
     def test_refuses_a_connection_above_the_limit_and_takes_the_next_one_after(self):
         self.limit(CONNECTIONS=1)
         self.serve()

@@ -26,6 +26,7 @@ COMMAND_SECONDS = 600
 COMMAND_DEADLINE = COMMAND_SECONDS + 30
 HC_SECONDS = 30
 STOP_SECONDS = 5
+REFUSAL_SECONDS = 5
 BODY_LIMIT = 65536
 OUTPUT_LIMIT = 512 * 1024
 CONNECTIONS = 16
@@ -274,16 +275,34 @@ class Server(ThreadingHTTPServer):
         super().__init__(address, handler)
         self.connections = CONNECTIONS
         self.slots = threading.BoundedSemaphore(CONNECTIONS)
+        self.refusals = threading.BoundedSemaphore(CONNECTIONS)
 
     def process_request(self, request, client_address):
         if self.slots.acquire(blocking=False):
             return super().process_request(request, client_address)
+        if self.refusals.acquire(blocking=False):
+            return threading.Thread(target=self.refuse_and_wait, args=(request,), daemon=True).start()
+        self.refuse_busy(request)
+        self.shutdown_request(request)
+
+    def refuse_busy(self, request):
         error = "The relay serves %d connections at one time. Close one, then try again." % self.connections
         body = json.dumps({"error": error}).encode()
         head = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body)
         with contextlib.suppress(OSError):
             request.sendall(head.encode() + body)
-        self.shutdown_request(request)
+
+    def refuse_and_wait(self, request):
+        try:
+            self.refuse_busy(request)
+            with contextlib.suppress(OSError):
+                request.shutdown(socket.SHUT_WR)
+                rest = Reader(request, REFUSAL_SECONDS)
+                while rest.readinto(bytearray(65536)):
+                    pass
+            self.shutdown_request(request)
+        finally:
+            self.refusals.release()
 
     def process_request_thread(self, request, client_address):
         try:
