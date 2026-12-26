@@ -24,6 +24,7 @@ import {
   evalCommand,
   imagesCommand,
   n1Command,
+  ticketResultCommand,
 } from "./commands-delivery.js";
 import {
   doctorCommand,
@@ -99,6 +100,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
   ["app-secret", { mutations: [], noAction: true, run: appSecretCommand }],
   ["service", { mutations: [], run: serviceCommand }],
+  ["ticket-result", { mutations: [], run: ticketResultCommand }],
 ]);
 
 export function isMutating(
