@@ -97,12 +97,14 @@ private fun Api.send(token: String?, request: MockHttpServletRequestBuilder): Re
 
 private fun list() = get(SANDBOXES).param("suborg", "factory")
 
+private const val RUN_CALL = """{"requestId": "req-1", "runVersion": 0}"""
+
 private fun route(action: String, one: String) = when (action) {
     "read" -> get(one)
     "list" -> list()
     "stop" -> delete(one)
-    "suspend" -> post("$one/suspend")
-    "resume" -> post("$one/resume")
+    "suspend" -> post("$one/suspend").contentType(MediaType.APPLICATION_JSON).content(RUN_CALL)
+    "resume" -> post("$one/resume").contentType(MediaType.APPLICATION_JSON).content(RUN_CALL)
     "open a terminal in" -> get("$one/terminal").upgrading()
     else -> post("$one/commands").contentType(MediaType.APPLICATION_JSON).content("""{"command": "id"}""")
 }

@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 
@@ -27,6 +28,10 @@ class NotStarted(Exception):
 
 class HcFailed(Exception):
     pass
+
+
+def work_folder():
+    return os.path.realpath(os.path.expanduser("~/work"))
 
 
 def say(sentence, run=subprocess.run):
