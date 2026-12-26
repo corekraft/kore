@@ -89,6 +89,7 @@ export function backupDeps(objects: Map<string, string>, plaintext: string) {
       put: async (key: string, body: Buffer<ArrayBuffer>) => {
         objects.set(key, body.toString("utf8"));
       },
+      list: async () => [],
     },
   };
 }

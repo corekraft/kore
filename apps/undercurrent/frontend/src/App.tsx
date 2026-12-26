@@ -3,13 +3,25 @@ import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
 import { readActivation, readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
-import { COCKPIT_FACTORY_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
+import {
+  COCKPIT_FACTORY_FLAG,
+  COCKPIT_GLANCE_STAGES_FLAG,
+  COCKPIT_LANES_FLAG,
+  COCKPIT_PRODUCT_CARD_FLAG,
+  COCKPIT_SCREEN_FLAG,
+  COCKPIT_UPTIME_STRIP_FLAG,
+  FLAGS_KEY,
+  SESSION_END_FLAG,
+} from './flags';
 import { LaneRows } from './LaneRows';
 import { Ribbon } from './Ribbon';
+import { SessionEnded } from './SessionEnded';
 import { TopLine } from './TopLine';
 import { createQueryClient } from './query-client';
 import { HEARTBEAT_FLAG } from './heartbeat';
 import { useHeartbeat } from './use-heartbeat';
+import { SignOut } from './SignOut';
+import { useSession } from './use-session';
 
 const COCKPIT_KEY = ['cockpit-snapshot'] as const;
 const AVAILABILITY_KEY = ['cockpit-availability'] as const;
@@ -22,15 +34,24 @@ const PENDING_AVAILABILITY = { kind: 'pending' } as const;
 
 const currentFetch = (): typeof fetch => globalThis.fetch;
 
-function useCockpit() {
-  const client = useQueryClient();
+function useOnFlags(): readonly string[] {
   const { data: onFlags = [] } = useQuery({
     queryKey: FLAGS_KEY,
     queryFn: () => readOnFlags(globalThis.fetch),
   });
+  return onFlags;
+}
+
+function useCockpit() {
+  const client = useQueryClient();
+  const onFlags = useOnFlags();
   const cockpitOn = onFlags.includes(COCKPIT_SCREEN_FLAG);
   const availabilityOn = onFlags.includes(AVAILABILITY_FLAG);
-  const heartbeat = useHeartbeat(cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG), currentFetch);
+  const heartbeat = useHeartbeat(
+    cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG),
+    currentFetch,
+    onFlags.includes(SESSION_END_FLAG),
+  );
   const { data: reading, isError: readingFailed } = useQuery({
     queryKey: COCKPIT_KEY,
     queryFn: async () => {
@@ -60,6 +81,9 @@ function useCockpit() {
     reading,
     lanes: cockpitOn && onFlags.includes(COCKPIT_LANES_FLAG) ? loadState : null,
     topLine: cockpitOn && onFlags.includes(COCKPIT_FACTORY_FLAG) ? loadState : null,
+    uptimeStrip: cockpitOn && onFlags.includes(COCKPIT_UPTIME_STRIP_FLAG),
+    glanceStages: cockpitOn && onFlags.includes(COCKPIT_GLANCE_STAGES_FLAG),
+    productCards: cockpitOn && onFlags.includes(COCKPIT_PRODUCT_CARD_FLAG),
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
     activation: cockpitOn && activationOn ? (activation ?? []) : null,
@@ -81,8 +105,19 @@ function FailedBlocks({ topLine, lanes }: { readonly topLine: boolean; readonly 
   );
 }
 
-function Page() {
-  const { cockpitOn, reading, availability, heartbeat, activation, lanes, topLine } = useCockpit();
+function Screen() {
+  const {
+    cockpitOn,
+    reading,
+    availability,
+    heartbeat,
+    activation,
+    lanes,
+    topLine,
+    uptimeStrip,
+    glanceStages,
+    productCards,
+  } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
     return (
       <CardList
@@ -94,6 +129,9 @@ function Page() {
         activation={activation}
         lanes={lanes}
         topLine={topLine}
+        uptimeStrip={uptimeStrip}
+        glanceStages={glanceStages}
+        productCards={productCards}
       />
     );
   }
@@ -103,6 +141,18 @@ function Page() {
       {cockpitOn ? <Refusal reading={reading} /> : null}
       <FailedBlocks topLine={topLine?.failed === true} lanes={lanes?.failed === true} />
       <BoardView />
+    </>
+  );
+}
+
+function Page() {
+  const onFlags = useOnFlags();
+  const session = useSession(onFlags.includes(SESSION_END_FLAG), onFlags.includes(COCKPIT_SCREEN_FLAG), currentFetch);
+  if (session.over !== null) return <SessionEnded message={session.over} />;
+  return (
+    <>
+      {session.signedIn ? <SignOut failed={session.signOutFailed} onSignOut={session.signOut} /> : null}
+      <Screen />
     </>
   );
 }

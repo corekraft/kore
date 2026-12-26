@@ -229,18 +229,17 @@ describe("buildSnapshot and a ticket link of another github.com owner", () => {
   });
 
   it("writes no owner or repository name of a left-out link into the notice or the snapshot", () => {
-    const name = "invented-secret";
+    const token = ["gh", "o_", "0".repeat(16)].join("");
     const plan = text.replace(
       `${OTHER}1002`,
-      `https://github.com/invented/${name}/issues/1002`,
+      `https://github.com/invented/${token}/issues/1002`,
     );
-
     const { steps, said } = built(plan);
+    const written = [said.join(""), JSON.stringify(steps)].join("");
 
-    for (const written of [said.join(""), JSON.stringify(steps)]) {
-      expect(written).not.toContain(name);
-      expect(written).not.toContain("invented");
-    }
+    expect(written).not.toContain(token);
+    expect(written).not.toContain("invented");
+    expect(steps[1]!.link).toBeNull();
   });
 
   it("leaves a link with a token of a known form in place, and the refusal holds its field and not the token", () => {

@@ -30,7 +30,7 @@ function serve(
   fixed = json(404, { message: "not found" }),
 ) {
   const calls: Call[] = [];
-  const start = vi.fn(async () => jobName);
+  const start = vi.fn(async () => ({ job: jobName, uid: "uid-new" }));
   const api: ApiRequest = async (method, path, body) => {
     calls.push({ method, path, body });
     if (method === "GET" && path === requests) {

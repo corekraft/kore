@@ -21,6 +21,7 @@ private const val ONE = "/api/v1/agent-sandboxes/{id}"
 
 private val OPEN_TO_AN_AGENT_CLIENT = setOf(
     "get /api/v1/agent-sandboxes",
+    "get /api/v1/agent-sandboxes/owner-notices",
     "post /api/v1/agent-sandboxes",
     "get $ONE",
     "delete $ONE",
@@ -28,7 +29,10 @@ private val OPEN_TO_AN_AGENT_CLIENT = setOf(
     "post $ONE/resume",
 )
 
-private val REFUSED_TO_AN_AGENT_CLIENT = mapOf("post $ONE/commands" to """{"command": "id"}""")
+private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
+    "post $ONE/commands" to """{"command": "id"}""",
+    "get $ONE/terminal" to "",
+)
 
 private fun refusal(id: String) =
     "blocked: the agent sandbox $id is marked for sign-in, so no agent client runs a command or opens a " +
@@ -109,6 +113,8 @@ class AgentSandboxMarkedTest {
             REFUSED_TO_AN_AGENT_CLIENT.forEach { (route, body) ->
                 val (verb, path) = route.split(" ")
                 val call = request(HttpMethod.valueOf(verb.uppercase()), path.replace("{id}", id))
+
+                call.upgrading()
 
                 mvc.perform(call.contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isForbidden)

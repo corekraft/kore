@@ -34,9 +34,9 @@ The judge approves, then runs `judge merge`, which stays the only merge.
 - The approval comes from the judge's identity after a passing precheck, so the
   ruleset's approval means the precheck passed at that head.
 - The review command has no commit flag, so a push between the head check and
-  the review is a narrow window. The ruleset's up-to-date and stale-review
-  rules, and the merge's `--match-head-commit`, still refuse a head nobody
-  verified.
+  the review is a narrow window. The ruleset's stale-review rule and the
+  merge's `--match-head-commit` still refuse a head nobody verified. The
+  ruleset's up-to-date rule is off; see [The main ruleset keeps the strict status check policy off, and the judge's merged-result check judges a head behind main](0417-the-main-ruleset-keeps-the-strict-status-check-policy-off-and-the-judge-merged-result-check-judges-a-head-behind-main.md).
 - A writer and the judge must be different logins; the same login refuses.
 
 ## Refinement, 2026-11-28

@@ -1,5 +1,7 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.Refusal
+import dev.kore.agentruntime.grpcCodeOf
 import dev.kore.agentruntime.sandbox.ActorFault
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
@@ -15,6 +17,7 @@ import dev.kore.agentruntime.sandbox.SandboxRecord
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SignInChanged
+import dev.kore.agentruntime.sandbox.withoutOutput
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
 import java.nio.file.Files
@@ -24,7 +27,7 @@ import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
-data class AteResult(val exit: Int, val stdout: String, val stderr: String)
+data class AteResult(val exit: Int, val stdout: String, val stderr: String, val timedOut: Boolean = false)
 
 fun interface AteCommand {
     fun run(arguments: List<String>): AteResult
@@ -35,7 +38,16 @@ fun interface ActorChannel {
 
     fun install(actor: String, command: String): CommandResult = run(actor, command)
 
-    fun terminal(actor: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+    fun awaitListening(actor: String) {}
+
+    fun terminal(
+        actor: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean = false,
+    ): SandboxTerminal =
         throw SandboxActionUnavailable(NO_TERMINALS)
 }
 
@@ -50,6 +62,7 @@ class SubstrateFailed(
 private const val DETAIL_LIMIT = 300
 private const val INSTALL = "/usr/bin/python3 -I /usr/local/lib/kore/install_claude.py"
 private const val INSTALL_DETAIL_LIMIT = 600
+private const val ACTOR_PREFIX = "sandbox-"
 private const val INSTALLER_REFUSES_FOR_NOW = 1
 private const val NO_INSTALLER_FILE = 2
 private const val INSTALLER_REFUSES_FOR_GOOD = 3
@@ -77,13 +90,17 @@ class SubstrateSandboxCluster(
 ) : SandboxCluster, SandboxActions {
     private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
 
-    override fun suspend(id: String) {
+    override fun refuseSuspendIfMarked(id: String) {
         if (records.get(id)?.spec?.signIn == true) {
             throw SandboxActionUnavailable(
                 "blocked: the agent sandbox $id is marked for sign-in, and a suspend writes its memory to a " +
                     "snapshot; leave it running, or stop it",
             )
         }
+    }
+
+    override fun suspend(id: String) {
+        refuseSuspendIfMarked(id)
         change("suspend", "suspend the actor", id)
     }
 
@@ -96,6 +113,19 @@ class SubstrateSandboxCluster(
         val name = actorOf(id)
         requirePolicy(name)
         return channel.run(name, command)
+    }
+
+    override fun terminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        person: Boolean,
+    ): SandboxTerminal {
+        val actor = actorOf(id)
+        requirePolicy(actor)
+        return channel.terminal(actor, name, key, rows, cols, person)
     }
 
     private fun change(verb: String, action: String, id: String) {
@@ -121,6 +151,9 @@ class SubstrateSandboxCluster(
                 startedAt = before?.startedAt ?: startedAt,
                 lastActiveAt = before?.lastActiveAt ?: startedAt,
                 unfinished = before?.unfinished ?: true,
+                runState = before?.runState ?: record.runState,
+                runVersion = before?.runVersion ?: record.runVersion,
+                runRequestId = before?.runRequestId,
             )
         }
         val started = record.copy(startedAt = stored.startedAt, lastActiveAt = stored.lastActiveAt)
@@ -151,31 +184,86 @@ class SubstrateSandboxCluster(
     private fun install(id: String, kept: Boolean) {
         requirePolicy(actorOf(id), kept)
         val done = try {
+            channel.awaitListening(actorOf(id))
             channel.install(actorOf(id), INSTALL)
         } catch (lost: SubstrateFailed) {
             val again = if (lost.retry) " Send the start again." else ""
-            throw SubstrateFailed("$NOT_INSTALLED ${lost.message}$again", lost.retry).apply { addSuppressed(lost) }
+            throw SubstrateFailed(
+                "$NOT_INSTALLED ${lost.message}$again",
+                lost.retry,
+                withoutOutput = "$NOT_INSTALLED ${lost.withoutOutput}$again",
+            ).apply { addSuppressed(lost) }
         }
         if (done.exitCode == 0) return
         val printed = done.stderr.ifBlank { done.stdout }.lines()
         val said = printed.lastOrNull { it.isNotBlank() && !it.startsWith("[relay:") }?.take(INSTALL_DETAIL_LIMIT)
         val reason = when {
-            done.exitCode < 0 || done.exitCode in SIGNAL_EXITS ->
-                "A signal ended the installer (exit code ${done.exitCode}). Try again. If a signal ends it again, " +
-                    "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
-            done.exitCode in IMAGE_EXITS ->
-                "${said ?: "The installer gave no reason."} Check that the image of the actor template " +
-                    "${settings.template} holds /usr/local/lib/kore/install_claude.py and python3."
+            done.exitCode < 0 || done.exitCode in SIGNAL_EXITS -> signalReason(done.exitCode)
+            hidesOutputOf(id) -> hiddenInstallerReason(done.exitCode, "Traceback (" in done.stderr)
+            done.exitCode in IMAGE_EXITS -> "${said ?: "The installer gave no reason."} ${imageReason()}"
             done.exitCode == INSTALLER_REFUSES_FOR_GOOD ->
                 said ?: "The installer gave no reason. Ask the owner of agent-runtime."
             said != null && done.exitCode == INSTALLER_REFUSES_FOR_NOW && "Traceback (" !in done.stderr -> said
             else ->
-                "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. Try again. If " +
-                    "the same exit code comes back, check the installer in the image of the actor template " +
-                    "${settings.template}, or ask the owner of agent-runtime."
+                "The installer ended with exit code ${done.exitCode}. It said: ${said ?: "nothing"}. ${retryReason()}"
         }
-        throw SubstrateFailed("$NOT_INSTALLED $reason", retry = done.exitCode !in LASTING_INSTALL_EXITS)
+        throw SubstrateFailed(
+            "$NOT_INSTALLED $reason",
+            retry = done.exitCode !in LASTING_INSTALL_EXITS,
+            withoutOutput = "$NOT_INSTALLED ${withheldReason(done.exitCode, "Traceback (" in done.stderr)}",
+        )
     }
+
+    private fun withheldReason(exitCode: Int, traceback: Boolean): String {
+        val withheld = "The installer ended with exit code $exitCode, and its printed text is left out of this message."
+        return when {
+            exitCode < 0 || exitCode in SIGNAL_EXITS -> signalReason(exitCode)
+            exitCode in IMAGE_EXITS -> "$withheld ${imageReason()}"
+            exitCode == INSTALLER_REFUSES_FOR_NOW && !traceback -> "$withheld ${downloadReason()}"
+            exitCode == INSTALLER_REFUSES_FOR_GOOD -> "$withheld ${pinReason()}"
+            else -> "$withheld ${retryReason()}"
+        }
+    }
+
+    private fun hiddenInstallerReason(exit: Int, traceback: Boolean): String {
+        val hidden = "Its output is not shown for a marked agent sandbox."
+        return when {
+            exit in IMAGE_EXITS ->
+                "The name is ${Refusal.INSTALLER_CANNOT_RUN.word}. The installer could not run (exit code $exit). " +
+                    "${imageReason()} $hidden"
+            exit == INSTALLER_REFUSES_FOR_GOOD ->
+                "The name is ${Refusal.INSTALLER_REFUSED.word}. The installer refused (exit code $exit). " +
+                    "$hidden ${pinReason()}"
+            exit == INSTALLER_REFUSES_FOR_NOW && !traceback ->
+                "The name is ${Refusal.INSTALLER_FAILED.word}. The installer ended with exit code $exit. " +
+                    "$hidden ${downloadReason()}"
+            else ->
+                "The name is ${Refusal.INSTALLER_FAILED.word}. The installer ended with exit code $exit. " +
+                    "$hidden ${retryReason()}"
+        }
+    }
+
+    private fun downloadReason(): String =
+        "The download host may answer later, the egress list of agent-runtime may not permit its host, " +
+            "or the disk of the agent sandbox may be full. Check each, then start a new agent sandbox."
+
+    private fun pinReason(): String =
+        "The installer refuses the download for good: a redirect, a download with no Content-Length, a sha256 " +
+            "that is not the pinned one, or a download host that has no release for the version and platform in " +
+            "claude-release.json; check them against the releases of Claude Code. Do not start this agent " +
+            "sandbox; ask the owner of agent-runtime."
+
+    private fun signalReason(exitCode: Int): String =
+        "A signal ended the installer (exit code $exitCode). Try again. If a signal ends it again, " +
+            "check that an agent sandbox of the actor template ${settings.template} has enough free memory."
+
+    private fun imageReason(): String =
+        "Check that the image of the actor template ${settings.template} holds " +
+            "/usr/local/lib/kore/install_claude.py and python3."
+
+    private fun retryReason(): String =
+        "Try again. If the same exit code comes back, check the installer in the image of the actor template " +
+            "${settings.template}, or ask the owner of agent-runtime."
 
     private fun confine(name: String, kept: Boolean = true) {
         val manifest = Files.createTempFile("egress-", ".json")
@@ -229,9 +317,12 @@ class SubstrateSandboxCluster(
             records.remove(id)
             return
         }
-        val left = "${failure.message} Substrate did not confirm that the actor $name is deleted; it can still " +
+        val unconfirmed = "Substrate did not confirm that the actor $name is deleted; it can still " +
             "be there. Stop the agent sandbox $id; SandboxNotFound then means that no actor remains."
-        throw SubstrateFailed(left, retry = false, leftBehind = id).apply { addSuppressed(failure) }
+        val left = "${failure.message} $unconfirmed"
+        val withheld = "${withoutOutput(failure) ?: failure.javaClass.simpleName} $unconfirmed"
+        throw SubstrateFailed(left, retry = false, leftBehind = id, withoutOutput = withheld)
+            .apply { addSuppressed(failure) }
     }
 
     override fun find(id: String): SandboxRecord? {
@@ -285,7 +376,16 @@ class SubstrateSandboxCluster(
         records.update(id) { it.copy(state = state, holder = holder) } ?: throw SandboxNotFound(id)
 
     override fun remember(record: SandboxRecord) {
-        records.update(record.spec.id) { it.copy(lastActiveAt = record.lastActiveAt, endedBy = record.endedBy, earlyArchive = record.earlyArchive) }
+        records.update(record.spec.id) {
+            it.copy(
+                lastActiveAt = record.lastActiveAt,
+                endedBy = record.endedBy,
+                earlyArchive = record.earlyArchive,
+                runState = record.runState,
+                runVersion = record.runVersion,
+                runRequestId = record.runRequestId,
+            )
+        }
     }
 
     override fun delete(id: String) {
@@ -353,10 +453,37 @@ class SubstrateSandboxCluster(
         }
 
     private fun failed(action: String, name: String, answer: AteResult, next: String = lookAt(name)): SubstrateFailed {
-        val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         val retry = LASTING.none { "code = $it" in answer.stderr }
+        if (hidesOutputOfActor(name)) {
+            if (answer.timedOut) {
+                return SubstrateFailed(
+                    "Substrate did not $action. The name is ${Refusal.SUBSTRATE_CALL_FAILED.word}. kubectl-ate gave no " +
+                        "answer in ${settings.timeoutSeconds} seconds. Its output is not shown for a marked agent sandbox. " +
+                        "Try again. If it happens again, check that the Substrate API answers, or set " +
+                        "agent-runtime.substrate.timeout-seconds to a longer time. $next",
+                    retry,
+                )
+            }
+            return SubstrateFailed(
+                "Substrate did not $action. The name is ${Refusal.SUBSTRATE_CALL_FAILED.word}, and the gRPC code is " +
+                    "${grpcCodeOf(answer.stderr)}. Its output is not shown for a marked agent sandbox. $next",
+                retry,
+            )
+        }
+        val detail = answer.stderr.lines().lastOrNull { it.isNotBlank() }.orEmpty().take(DETAIL_LIMIT)
         return SubstrateFailed("Substrate did not $action: $detail. $next", retry)
     }
+
+    private fun hidesOutputOfActor(name: String): Boolean =
+        name.startsWith(ACTOR_PREFIX) && hidesOutputOf(name.removePrefix(ACTOR_PREFIX))
+
+    private fun hidesOutputOf(id: String): Boolean =
+        try {
+            records.get(id)?.spec?.signIn != false
+        } catch (unreadable: SubstrateFailed) {
+            log.warn("The name is {}: {}", Refusal.RECORD_UNREADABLE.word, unreadable.withoutOutput)
+            true
+        }
 
     private fun lookAt(name: String): String {
         val target = if (name.startsWith("sandbox-")) " $name" else ""

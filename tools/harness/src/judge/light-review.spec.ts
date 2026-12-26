@@ -4,14 +4,19 @@ import { currentOn, type Checks } from "./checks.js";
 import { carriedHeads, earlierHeadsOf } from "./checks-review.js";
 import { HEAD, OTHER_HEAD, review, view } from "./checks-support.js";
 import { lightHeadsOf, lightReview, withLightReview } from "./light-review.js";
+import { trustedPrComments } from "./trusted-comments.js";
 
 vi.mock("../sender/index.js");
 vi.mock("./checks.js");
 vi.mock("./checks-review.js");
+vi.mock("./trusted-comments.js");
+
+const TRUST = { owner: "junners" };
 
 beforeEach(() => {
   vi.mocked(withoutSender).mockImplementation((body) => body);
   vi.mocked(currentOn).mockReturnValue(true);
+  vi.mocked(trustedPrComments).mockImplementation((comments) => comments);
 });
 
 const FIX =
@@ -62,6 +67,24 @@ describe("lightReview passes a light pull request unless a failed verdict is on 
       ),
     ];
     expect(lightReview(view({ comments }), HEADS)).toEqual({ result: "pass" });
+  });
+
+  it("passes a light pull request whose verdicts the trusted filter leaves out, having given the filter the trust", () => {
+    const comments = [review("principles-review: 2 violations", "someone")];
+    vi.mocked(trustedPrComments).mockReturnValue([]);
+    expect(lightReview(view({ comments }), HEADS, TRUST)).toEqual({
+      result: "pass",
+    });
+    expect(trustedPrComments).toHaveBeenCalledWith(comments, TRUST);
+  });
+
+  it("fails a light pull request on the failed verdict the trusted filter keeps", () => {
+    const kept = review("principles-review: 2 violations", "junners");
+    vi.mocked(trustedPrComments).mockReturnValue([kept]);
+    expect(lightReview(view({ comments: [kept] }), HEADS, TRUST)).toEqual({
+      result: "fail",
+      detail: `2 violations. ${FIX}`,
+    });
   });
 
   it("reads each verdict without its sender line before it judges the head", () => {

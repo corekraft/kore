@@ -1,18 +1,17 @@
 import { brokenRulesOf, isAllowedLink, isCommitValue } from "./text-rules.js";
 
-const TOKEN_RULES = ["token-fragment", "token-shape"];
-
 export const REWORD_FIX =
   "Remove a token, an owner name, an email address, a network address or a file path, and reword a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. Then run the command again:";
 
 export function isLeftOutLink(url: string): boolean {
-  return url.startsWith("https://github.com/") && !isAllowedLink(url);
+  return (
+    !isAllowedLink(url) &&
+    (url.startsWith("https://github.com/") || !URL.canParse(url))
+  );
 }
 
-export function holdsToken(text: string): boolean {
-  return brokenRulesOf(text, "snapshot").some((rule) =>
-    TOKEN_RULES.includes(rule),
-  );
+export function holdsTokenFragment(text: string): boolean {
+  return brokenRulesOf(text, "snapshot").includes("token-fragment");
 }
 
 export function findSecrets(snapshot: unknown): string[] {

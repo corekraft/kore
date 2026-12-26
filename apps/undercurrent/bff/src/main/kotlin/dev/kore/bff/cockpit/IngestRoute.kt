@@ -50,8 +50,15 @@ class IngestRoute(
     fun post(
         json: JsonNode,
         runAddresses: Boolean = false,
+        mandateValues: Boolean = false,
     ): IngestResult {
-        val errors = SchemaCheck.check(json, runAddresses, textCheck.isOn())
+        val errors =
+            SchemaCheck.check(
+                json,
+                runAddresses,
+                placesOnly = textCheck.isOn(),
+                mandateValues = mandateValues,
+            )
         if (errors.isNotEmpty()) return IngestResult.Invalid(errors)
         return textCheck.redactionOf("snapshot", json) ?: handOn(json)
     }

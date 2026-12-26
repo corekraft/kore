@@ -4,7 +4,7 @@ import {
   type PlanBlockInput,
   type PlanBlockStep,
 } from "./plan-block.js";
-import { findSecrets, holdsToken, isLeftOutLink } from "./redaction.js";
+import { findSecrets, holdsTokenFragment, isLeftOutLink } from "./redaction.js";
 import { checkSnapshot } from "./snapshot-check.js";
 import type { MandateRow } from "./mandates.js";
 import { UNDERCURRENT_SERVICE, type UptimeField } from "./uptime-publish.js";
@@ -98,7 +98,7 @@ function withOwnLinks(
     const kept = { ...step };
     for (const field of LINK_FIELDS) {
       const url = step[field];
-      if (url !== null && isLeftOutLink(url) && !holdsToken(url)) {
+      if (url !== null && isLeftOutLink(url) && !holdsTokenFragment(url)) {
         kept[field] = null;
         onLeftOut?.(
           `The snapshot leaves out a link outside https://github.com/corekraft/kore/, the ${field} of the step "${step.title}" in ${plan.source.file}. The row shows its text without it. Link a ticket of corekraft/kore to show a link.\n`,

@@ -27,10 +27,16 @@ export interface BackupRequestObject {
   status?: { phase?: string };
 }
 
+export interface StartedRun {
+  job: string;
+  uid?: string | undefined;
+  created?: boolean;
+}
+
 export type StartRun = (
   request: ApiRequest,
   item: BackupRequestObject,
-) => Promise<string>;
+) => Promise<StartedRun>;
 
 export interface ServeOptions {
   request: ApiRequest;
@@ -47,6 +53,8 @@ export interface JobSummary {
 }
 
 export class Refusal extends Error {}
+
+export class Unrecorded extends Error {}
 
 export function isActive(job: JobSummary): boolean {
   const finished = (job.status?.conditions ?? []).some(
@@ -191,6 +199,7 @@ async function recordStatus(
   item: BackupRequestObject,
   phase: RequestPhase,
   message: string,
+  jobUID?: string,
 ): Promise<string | undefined> {
   const { namespace, name, resourceVersion } = item.metadata;
   if (resourceVersion === undefined) {
@@ -205,7 +214,7 @@ async function recordStatus(
           apiVersion: `${backupRequestGroup}/v1alpha1`,
           kind: "BackupRequest",
           metadata: { name, namespace, resourceVersion },
-          status: { phase, message },
+          status: { phase, message, jobUID },
         },
       ),
       "recording the result on the request status",
@@ -229,7 +238,11 @@ async function decide(
   item: BackupRequestObject,
   active: JobSummary[],
   fixed: JobSummary | undefined,
-): Promise<{ phase: RequestPhase; message: string }> {
+): Promise<{
+  phase: RequestPhase | undefined;
+  message: string;
+  jobUID?: string | undefined;
+}> {
   try {
     refuseNamedFields(item);
     refuseRunning(item, active);
@@ -237,18 +250,29 @@ async function decide(
     if (item.metadata.resourceVersion === undefined) {
       throw new Error(versionText(item));
     }
-    const own =
-      active.some((run) => isOwnRun(item, run)) ||
-      (fixed !== undefined && isOwnRun(item, fixed));
-    if (own) {
+    const own = active.concat(fixed ?? []).find((run) => isOwnRun(item, run));
+    if (own !== undefined) {
       return {
         phase: "Started",
         message: `the backup job ${jobNameOf(item)} is this request's run, so no second run starts`,
+        jobUID: own.metadata.uid,
       };
     }
-    const job = await options.start(options.request, item);
-    return { phase: "Started", message: `started the backup job ${job}` };
+    const started = await options.start(options.request, item);
+    if (started.created && started.uid === undefined) {
+      throw new Unrecorded(
+        `the backup job ${started.job} was created without a metadata.uid, so no status is written and the next pass reads the request again: check that the Jobs API returns metadata.uid on create`,
+      );
+    }
+    return {
+      phase: "Started",
+      message: `started the backup job ${started.job}`,
+      jobUID: started.uid,
+    };
   } catch (error) {
+    if (error instanceof Unrecorded) {
+      return { phase: undefined, message: errorText(error) };
+    }
     return {
       phase: error instanceof Refusal ? "Refused" : "Failed",
       message: errorText(error),
@@ -277,12 +301,22 @@ export async function serveBackupRequests(
     const name = `${item.metadata.namespace}/${item.metadata.name}`;
     const active = await activeRuns(options.request);
     const fixed = await readFixedJob(options.request, item);
-    const { phase, message } = await decide(options, item, active, fixed);
+    const { phase, message, jobUID } = await decide(
+      options,
+      item,
+      active,
+      fixed,
+    );
+    if (phase === undefined) {
+      served.push({ request: name, phase: "Unrecorded", message });
+      continue;
+    }
     const unrecorded = await recordStatus(
       options.request,
       item,
       phase,
       message,
+      jobUID,
     );
     served.push(
       unrecorded === undefined

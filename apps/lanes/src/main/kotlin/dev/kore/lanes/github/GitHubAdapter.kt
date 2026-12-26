@@ -45,6 +45,12 @@ class GitHubAdapter(
 
     override fun closePullRequest(number: Int): GitHubResult<Unit> = notEnabled("closePullRequest")
 
+    override fun openPullRequests(): GitHubResult<List<PullRequestView>> =
+        GitHubResult.Refused(
+            code = "not-enabled",
+            message = "The GitHub adapter does not read pull requests yet, so openPullRequests answers not-enabled. Use the fake GitHub port in tests until a later ticket reads pull requests.",
+        )
+
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =
         GitHubResult.Refused(
             code = "too-many-blockers",

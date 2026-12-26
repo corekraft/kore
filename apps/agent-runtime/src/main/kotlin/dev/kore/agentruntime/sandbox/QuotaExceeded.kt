@@ -8,6 +8,6 @@ class QuotaExceeded(val suborg: String, val quota: Int, unreadable: List<String>
                 ""
             } else {
                 ". It counts each record that cannot be read: ${unreadable.joinToString()}. " +
-                    "Restore its record file. Only if it does not parse, delete it and its actor with kubectl-ate."
+                    "Restore its record file. If you cannot, stop and ask agent-runtime."
             },
     )

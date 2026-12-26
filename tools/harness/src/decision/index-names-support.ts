@@ -68,6 +68,8 @@ export const PUBLIC_NAMES = [
   "makeDecision",
   "markerAuthorsOn",
   "matchedBy",
+  "matchedByParts",
+  "matchedParts",
   "matchedText",
   "openOwnerQuestions",
   "ownerApproved",

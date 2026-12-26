@@ -12,6 +12,7 @@ data class AdmitRequest(
     val cpuMillis: Int,
     val memoryMiB: Int,
     val services: List<String>,
+    val attempt: Int,
 )
 
 class AdmissionRefused(val error: ErrorBody) : RuntimeException(error.message)
@@ -27,6 +28,7 @@ fun parseAdmitRequest(body: String?): AdmitRequest {
         cpuMillis = node.positive("cpuMillis"),
         memoryMiB = node.positive("memoryMiB"),
         services = node.names("services"),
+        attempt = node.positive("attempt"),
     )
 }
 
@@ -39,7 +41,7 @@ private fun objectOf(body: String?): JsonNode {
     if (node == null || !node.isObject) {
         refuse(
             "The body is not a JSON object.",
-            "Send a JSON object with the fields suborg, product, lane, cpuMillis, memoryMiB and services.",
+            "Send a JSON object with the fields suborg, product, lane, cpuMillis, memoryMiB, services and attempt.",
         )
     }
     return node

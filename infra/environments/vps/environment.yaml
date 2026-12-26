@@ -94,6 +94,7 @@
       "suborg-delivery-project": false,
       "suborg-secret-store": false,
       "suborg-image-policy": false,
+      "suborg-api-token-store": false,
       "service-namespace-move-guard": false,
       "record-organization-host": false,
       "platform-sync-window": false,
@@ -133,6 +134,7 @@
       "gateway-namespace-marks": true,
       "platform-hostname-ownership": false,
       "platform-portal": true,
+      "backstage-startup-probe": false,
       "undercurrent-delivery": false,
       "portal-staged-install": true,
       "golden-path-signin": false,
@@ -175,12 +177,16 @@
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,
       "canary-prober": false,
+      "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": false,
+      "agent-runtime-owner-client": false,
       "judge-host": false,
       "host-update-shadow": true,
       "local-up-skip-without-identity": false,
-      "undercurrent-images": false
+      "undercurrent-images": false,
+      "lanes-images": false,
+      "lanes-delivery": false
     },
   "backup":
     {

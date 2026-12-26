@@ -73,6 +73,7 @@ describe("decideOne with the ledger's supersession chains", () => {
       twoWayOn: true,
       readingOn: false,
       chains: LEDGER,
+      trust: undefined,
     });
 
   beforeEach(() => {

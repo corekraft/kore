@@ -33,6 +33,7 @@ export interface Transcript {
   id: string;
   events: TranscriptEvent[];
   skipped: number;
+  unavailable?: true;
 }
 
 export function parseLine(

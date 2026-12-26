@@ -87,8 +87,8 @@ sealed interface NoticeKind {
         override fun message(sandboxId: String) =
             "The service could not read the record of the agent sandbox $sandboxId, so it did not end it. " +
                 "End its session in the account settings. Then restore $sandboxId.json in the directory of " +
-                "agent-runtime.substrate.records; the service log names the cause. Only if the file does not " +
-                "parse, delete it and its actor with kubectl-ate."
+                "agent-runtime.substrate.records; the service log names the cause. If you cannot restore the " +
+                "file, stop and ask agent-runtime."
     }
 }
 

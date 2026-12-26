@@ -5,6 +5,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.Callable
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -99,7 +100,8 @@ class SandboxServiceRetryTest {
 
     @Test
     fun `a repeat of a start whose agent sandbox is gone gives the gone view and creates nothing`() {
-        val stopping = SandboxService(cluster, settings, clock, ids, FakeArchivePort())
+        val stopping =
+            SandboxService(cluster, settings, clock, ids, FakeArchivePort(), refills = Executor(Runnable::run))
         val first = stopping.start(request(requestKey = "key-a"))
         stopping.stop(first.id)
         val created = cluster.creates

@@ -59,8 +59,13 @@
       "pattern": "[A-Za-z0-9+/_=-]{32,}",
       "records": ["lane", "factory"]
     },
-    { "name": "path-start", "group": "path or address", "pattern": "(?<![\\p{L}\\p{Nd}])/[\\w.-]" },
-    { "name": "web-address", "group": "path or address", "pattern": "://" },
+    { "name": "path-start", "group": "path or address", "pattern": "(?<![\\p{L}\\p{Nd}])/[^\\s/]" },
+    {
+      "name": "web-address",
+      "group": "path or address",
+      "pattern": "://|https:[\\\\/]*github\\.com[\\\\/](?!corekraft[\\\\/])",
+      "ignoreCase": true
+    },
     {
       "name": "owner-name",
       "group": "owner name or secret",
