@@ -237,3 +237,31 @@ describe("the warning command falls back to owner-main, and records a warning on
     expect(await sent()).toHaveLength(1);
   });
 });
+
+describe("the warning command refuses a wrong count of arguments, names the usage, and sends nothing", () => {
+  let f: Fixture;
+
+  beforeEach(async () => {
+    f = await fixture();
+  });
+
+  afterEach(async () => {
+    await rm(f.dir, { recursive: true, force: true });
+  });
+
+  it("names the usage and sends nothing when the sender argument is missing", async () => {
+    const result = await runWarn(
+      [f.note, f.warned, "lanes-lead", "owner-main"],
+      f.env,
+    );
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(
+      "STOP: usage: kore-ledger-pull-warn.py <note> <warned> <lead> <owner> <sender>",
+    );
+    expect(result.stderr).toContain(
+      "Name the note, the state file, both recipients and the sender",
+    );
+    expect(await exists(f.log)).toBe(false);
+  });
+});

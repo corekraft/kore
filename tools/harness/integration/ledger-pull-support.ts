@@ -1,4 +1,8 @@
-import { type ExecFileException, execFile } from "node:child_process";
+import {
+  type ExecFileException,
+  execFile,
+  spawn,
+} from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -10,6 +14,7 @@ export const STREAM = join(
   "infra/hosts/vps/roles/agents/files/kore-ledger-stream.py",
 );
 const SOPS = join(ROOT, ".sops.yaml");
+const MAX_OUTPUT = 64 * 1024 * 1024;
 
 const FAKE_AGE = [
   "#!/bin/sh",
@@ -37,7 +42,7 @@ export function runStream(
     execFile(
       "python3",
       [STREAM, ...args],
-      { env, encoding: "buffer" },
+      { env, encoding: "buffer", maxBuffer: MAX_OUTPUT },
       (error, stdout, stderr) => {
         done({
           code: exitCode(error),
@@ -46,6 +51,70 @@ export function runStream(
         });
       },
     );
+  });
+}
+
+export function runStreamClosedStdout(
+  args: string[],
+  env: Record<string, string>,
+): Promise<Result> {
+  return new Promise((done) => {
+    execFile(
+      "/bin/sh",
+      ["-c", 'exec python3 "$0" "$@" >&-', STREAM, ...args],
+      { env, encoding: "buffer", maxBuffer: MAX_OUTPUT },
+      (error, stdout, stderr) => {
+        done({
+          code: exitCode(error),
+          stdout,
+          stderr: stderr.toString(),
+        });
+      },
+    );
+  });
+}
+
+export function runStreamOnTerminal(
+  args: string[],
+  env: Record<string, string>,
+): Promise<Result> {
+  const command = ["python3", STREAM, ...args]
+    .map((part) => `'${part}'`)
+    .join(" ");
+  return new Promise((done) => {
+    execFile(
+      "script",
+      ["-e", "-q", "-c", command, "/dev/null"],
+      { env, encoding: "buffer", maxBuffer: MAX_OUTPUT },
+      (error, stdout, stderr) => {
+        done({
+          code: exitCode(error),
+          stdout,
+          stderr: stderr.toString(),
+        });
+      },
+    );
+  });
+}
+
+export function runStreamReaderGone(
+  args: string[],
+  env: Record<string, string>,
+): Promise<Result> {
+  return new Promise((done) => {
+    const child = spawn("python3", [STREAM, ...args], { env });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
+    child.stdout.once("data", () => child.stdout.destroy());
+    child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
+    child.on("close", (code) => {
+      done({
+        code: code ?? 1,
+        stdout: Buffer.concat(out),
+        stderr: Buffer.concat(err).toString(),
+      });
+    });
   });
 }
 
