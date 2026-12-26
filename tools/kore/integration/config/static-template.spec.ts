@@ -40,8 +40,10 @@ test("the static frontend template installs curl, libcurl, zlib and brotli-libs 
 test("the static frontend template is root for its one Alpine package line only, then returns to the base image's user 101", async () => {
   const dockerfile = await read("templates/static-frontend/Dockerfile");
   assert.deepEqual(dockerfile.match(/^USER .*$/gm), ["USER 0", "USER 101"]);
-  assert.match(dockerfile, /^USER 0\nRUN apk add --no-cache /m);
-  assert.match(dockerfile, /^RUN apk add --no-cache [^\n]*\nUSER 101$/m);
+  assert.match(
+    dockerfile,
+    /^USER 0\nRUN apk add --no-cache curl=8\.23\.0-r0 libcurl=8\.23\.0-r0 zlib=1\.4-r0 brotli-libs=1\.2\.1-r0\nUSER 101$/m,
+  );
 });
 
 test("the release job signs the static frontend template image by digest and verifies the exact identity", async () => {
