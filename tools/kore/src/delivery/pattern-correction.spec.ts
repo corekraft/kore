@@ -98,19 +98,38 @@ test("the warning names the commit, the wrong pattern, the right pattern and the
 
 const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 
+function git(args: string[]): string {
+  const result = spawnSync("git", ["-C", repository, ...args], {
+    encoding: "utf8",
+  });
+  if (result.status !== 0) {
+    throw new Error(
+      `the correction spec could not run git ${args.join(" ")}: ${result.stderr.trim()}`,
+    );
+  }
+  return result.stdout.trim();
+}
+
 function namesCommit(sha: string): boolean {
   const result = spawnSync(
     "git",
-    ["-C", repository, "cat-file", "-e", `${sha}^{commit}`],
-    { stdio: "ignore" },
+    ["-C", repository, "cat-file", "-t", `${sha}^{commit}`],
+    { encoding: "utf8" },
   );
-  return result.status === 0;
+  return result.status === 0 && result.stdout.trim() === "commit";
 }
+
+const SHALLOW =
+  "the repository is a shallow clone, so the corrections cannot be checked against history; fetch the full history with fetch-depth: 0 before this spec runs";
+
+test("the history is full, so each correction can name its commit", () => {
+  expect(git(["rev-parse", "--is-shallow-repository"]), SHALLOW).toBe("false");
+});
 
 test.each(PATTERN_CORRECTIONS)(
   "the correction of $sha names a commit of this repository",
   ({ sha }) => {
-    expect(namesCommit(sha)).toBe(true);
+    expect(namesCommit(sha), `${sha} names no commit; ${SHALLOW}`).toBe(true);
   },
 );
 

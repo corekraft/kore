@@ -48,3 +48,4 @@ A general correction would let an app commit choose its own pattern. The rule wo
 
 - The entry is inert once a publish that holds the commit succeeds, because the commit then leaves the range. A later change may remove the entry.
 - The owner approved this on 2026-12-26. kore-nonprod trusts the signer of the corrected evaluation; prod does not. The change to the image trust lists records it.
+- The next change moves the pin of the agent-runtime image workflow to this version and adds its signer identity for kore-nonprod only. Prod does not trust it.
