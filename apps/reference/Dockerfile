@@ -1,4 +1,4 @@
-FROM node:26.13.0-alpine3.24@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216
+FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f
 LABEL org.opencontainers.image.source="https://github.com/corekraft/kore"
 WORKDIR /app
 COPY package.json ./
