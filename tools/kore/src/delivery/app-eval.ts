@@ -86,6 +86,7 @@ export async function evaluateApp(
   ];
   const warnings = [
     ...candidate.warnings,
+    ...checked.warnings,
     ...(flags.manifest === undefined
       ? []
       : expiryWarnings(flags.manifest.flags, input.today)),

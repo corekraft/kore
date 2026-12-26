@@ -163,3 +163,40 @@ test("refuses a commit with a listed sha and no Identity-test trailer, even when
     `commit 1481b27 (feat: add the factory schema): no-behaviour-change changed ${LISTED_SOURCE}, which is not a test or a doc, and this commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`,
   ]);
 });
+
+test("a correction gives its right pattern to its commit, and the right pattern runs through every rule", () => {
+  const corrected = commit(
+    "d".repeat(40),
+    "feat: add the note column",
+    "branch-by-abstraction",
+    {
+      changedPaths: [MIGRATION, "src/note.ts"],
+    },
+  );
+  const correction = {
+    sha: "d".repeat(40),
+    wrong: "branch-by-abstraction",
+    right: "expand-contract",
+    ticket: "https://github.com/corekraft/kore/issues/9275",
+  };
+  expect(rangePattern([corrected], false, [correction])).toEqual({
+    failures: [],
+    pattern: "expand-contract",
+  });
+  const flagged = commit(
+    "e".repeat(40),
+    "feat: add the flag",
+    "branch-by-abstraction",
+    {
+      changedPaths: [MIGRATION],
+      newFlags: ["leads.new-checkout"],
+    },
+  );
+  expect(
+    rangePattern([flagged], false, [
+      { ...correction, sha: "e".repeat(40), right: "feature-flagged" },
+    ]).failures,
+  ).toEqual([
+    `commit eeeeeee (feat: add the flag): a migration under migrations/ needs the safety pattern expand-contract, not feature-flagged`,
+  ]);
+});
