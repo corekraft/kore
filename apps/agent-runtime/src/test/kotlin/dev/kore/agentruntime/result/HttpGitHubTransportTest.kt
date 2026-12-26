@@ -145,8 +145,9 @@ class HttpGitHubTransportTest {
         val answer = HttpGitHubTransport(origin, GitHubHosts(origin, origin), STALL_LIMIT).send("GET", "/stall", null)
 
         val seconds = (System.nanoTime() - started) / 1_000_000_000.0
+        val message = answer.failure?.message.orEmpty()
         assertNotNull(answer.failure)
-        assertTrue("${origin.host} port ${origin.port}" in answer.failure.message.orEmpty(), answer.failure.message)
+        assertTrue("${origin.host} port ${origin.port}" in message, message)
         assertTrue(seconds < STALL_MILLIS / 1_000.0, "the send returned after $seconds seconds")
     }
 
