@@ -26,11 +26,45 @@ private fun line(label: String, secret: String): Pair<String, String> =
 
 private fun case(name: String, vararg pairs: Pair<String, String>): Arguments = Arguments.of(name, pairs.toList())
 
+private val fieldNames = listOf("password", "DB_PASSWORD", "\"password\"")
+
+private val separators = listOf("=", ": ", " ".repeat(10) + "=")
+
+private val quoteStyles = listOf<Pair<String, (String) -> String>>(
+    "double" to { value -> "\"$value\"" },
+    "single" to { value -> "'$value'" },
+    "unquoted" to { value -> value },
+)
+
+private val befores = listOf(
+    "nothing" to "",
+    "masked field" to "token=\"Qv3pQv3pQv3pQv3p\", ",
+    "look-alike" to "password \"\" ",
+)
+
+private fun escapeLayer(text: String): String = text.replace("\"", "\\\"").replace("'", "\\'")
+
 class TranscriptFilterTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("cases")
     fun `masks each case to its exact output`(name: String, pairs: List<Pair<String, String>>) {
         pairs.forEach { (input, expected) -> assertEquals(expected, TranscriptFilter.mask(input)) }
+    }
+
+    @Test
+    fun `masks the secret of every field form, quote style, escaping and length, and keeps the field after it`() {
+        val failures = mutableListOf<String>()
+        for (name in fieldNames) for (separator in separators) for ((style, wrap) in quoteStyles)
+            for (escaped in listOf(false, true)) for ((before, prefix) in befores) for (length in listOf(24, 300)) {
+                val secret = "Zk9w".repeat(length / 4)
+                val fragment = (name + separator + wrap(secret)).let { if (escaped) escapeLayer(it) else it }
+                val output = TranscriptFilter.mask(prefix + fragment + "; user=bob")
+                if (secret in output || !output.endsWith("user=bob")) {
+                    val place = "$name, separator of ${separator.length}, $style, escaped=$escaped, $before, $length"
+                    failures += "$place: $output"
+                }
+            }
+        assertEquals(emptyList<String>(), failures)
     }
 
     companion object {
@@ -232,6 +266,24 @@ class TranscriptFilterTest {
                 case(
                     "masks an unquoted value of 100000 characters, and keeps the fields after it",
                     "password=" + filler(100000) + ",user=bob" to "password=" + stars(100000) + ",user=bob",
+                ),
+                case(
+                    "masks a double-quoted value after a look-alike opener, when a masked span hid a later opener",
+                    "read -p password \"PASSWORD=\"hunter2\"" to
+                        "read -p password \"" + stars(9) + "\"" + stars(7) + "\"",
+                ),
+                case(
+                    "masks a single-quoted value after a look-alike opener, when a masked span hid a later opener",
+                    "read -p password 'PASSWORD='hunter2'" to "read -p password '" + stars(9) + "'" + stars(7) + "'",
+                ),
+                case(
+                    "masks a value after a secret word with ten spaces before its separator",
+                    "PASSWORD          =\"hunter2\"; user=bob" to "PASSWORD          =\"" + stars(7) + "\"; user=bob",
+                ),
+                case(
+                    "masks the password of a URL whose user name is longer than 64 characters",
+                    "https://" + "u".repeat(70) + ":hunter2@h.invalid/x" to
+                        "https://" + "u".repeat(70) + ":" + stars(7) + "@h.invalid/x",
                 ),
                 case(
                     "keeps the text around a masked form and its length",
