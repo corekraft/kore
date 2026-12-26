@@ -2,33 +2,18 @@ import fcntl
 import os
 import signal
 import struct
-import sys
 import tempfile
 import termios
 import time
 import unittest
 
 import access
+import audit
 import terminal
 from fakes import Authority, Fake, frame
 
 TOKEN = "-".join(("made", "up", "access"))
 SANDBOX = "/api/v1/agent-sandboxes/sbx-1"
-
-watched = None
-
-
-def watch(event, arguments):
-    if watched is None:
-        return
-    if event == "subprocess.Popen" or event.startswith("os.exec") or event == "os.system":
-        watched.append(event)
-    if event == "open" and isinstance(arguments[1], str) and set(arguments[1]) & set("wax+"):
-        watched.append("write " + str(arguments[0]))
-
-
-sys.addaudithook(watch)
-
 
 class Clock:
     now = 0.0
@@ -342,18 +327,13 @@ class TerminalTest(unittest.TestCase):
         self.assertEqual([(terminal.ws.TEXT, b"resize 40 90")], sent)
 
     def test_writes_no_file_and_starts_no_program_so_no_terminal_record_exists(self):
-        global watched
-
         def relay(connection, reader):
             connection.send(terminal.ws.BINARY, b"a secret on the screen")
             ends(connection, reader)
 
         self.service.terminals = [relay]
-        watched = []
-        try:
-            self.open()
-        finally:
-            seen, watched = watched, None
+
+        seen = audit.during(self.open)
 
         self.assertEqual([], seen)
         self.assertNotIn(TOKEN, " ".join(self.said))

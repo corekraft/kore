@@ -1,31 +1,17 @@
 import contextlib
 import io
 import os
-import sys
 import tempfile
 import unittest
 import urllib.parse
 from unittest import mock
 
 import access
+import audit
 from fakes import CODE, DEVICE, DISCOVERY, EXCHANGE, Authority, Fake, play_device_flow
 
 TOKEN = "-".join(("made", "up", "access"))
 SANDBOX = "/api/v1/agent-sandboxes/sbx-1"
-
-watched = None
-
-
-def watch(event, arguments):
-    if watched is None:
-        return
-    if event == "subprocess.Popen" or event.startswith("os.exec") or event == "os.system":
-        watched.append(event)
-    if event == "open" and isinstance(arguments[1], str) and set(arguments[1]) & set("wax+"):
-        watched.append("write " + str(arguments[0]))
-
-
-sys.addaudithook(watch)
 
 
 class AccessTest(unittest.TestCase):
@@ -234,14 +220,13 @@ class AccessTest(unittest.TestCase):
         )
 
     def test_writes_no_file_and_starts_no_program_so_it_changes_no_trust_store_and_no_hosts_file(self):
-        global watched
         output = io.StringIO()
-        watched = []
-        try:
+
+        def mark():
             with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
                 access.marked(self.reach_service(), "sbx-1", self.sign_in())
-        finally:
-            seen, watched = watched, None
+
+        seen = audit.during(mark)
 
         self.assertEqual([], seen)
         self.assertNotIn(TOKEN, output.getvalue())
