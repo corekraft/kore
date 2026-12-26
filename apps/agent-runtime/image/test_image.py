@@ -54,20 +54,41 @@ class ImageTest(unittest.TestCase):
         self.assertEqual(
             {
                 "allowManagedHooksOnly": True,
+                "allowManagedMcpServersOnly": True,
                 "allowManagedPermissionRulesOnly": True,
+                "allowedMcpServers": [],
                 "disableClaudeAiConnectors": True,
                 "forceLoginMethod": "claudeai",
                 "enableArtifact": False,
-                "env": {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "1"},
+                "env": {
+                    "ANTHROPIC_BASE_URL": "https://api.anthropic.com",
+                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                    "DISABLE_TELEMETRY": "1",
+                },
                 "permissions": {
                     "defaultMode": "default",
                     "disableAutoMode": "disable",
                     "disableBypassPermissionsMode": "disable",
                     "deny": ["Read(~/.claude/**)"],
                 },
+                "strictKnownMarketplaces": [],
             },
             settings,
         )
+
+    def test_sends_claude_code_to_the_model_host_and_closes_the_mcp_servers_and_plugins_of_the_user_and_project(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            settings = json.load(file)
+
+        self.assertEqual("https://api.anthropic.com", settings["env"]["ANTHROPIC_BASE_URL"])
+        self.assertIs(True, settings["allowManagedMcpServersOnly"])
+        self.assertEqual([], settings["strictKnownMarketplaces"])
+
+    def test_allows_no_mcp_server_of_any_settings_file_since_the_list_of_allowed_servers_is_empty(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            settings = json.load(file)
+
+        self.assertEqual([], settings["allowedMcpServers"])
 
     def test_turns_the_updates_of_claude_code_off(self):
         settings = dict(re.findall(r"\b([A-Z_]+)=(\S+)", self.text))
@@ -171,6 +192,12 @@ class ImageTest(unittest.TestCase):
 
         for name in ("install_claude.py", "claude-release.json", "relay.py", "ws.py"):
             self.assertIn(name, copied)
+
+    def test_holds_each_module_of_the_relay(self):
+        copied = " ".join(re.findall(r"^COPY\s+(.+)$", self.text, re.MULTILINE)).split()
+        modules = [name for name in os.listdir(HERE) if name.endswith(".py") and not name.startswith("test_")]
+
+        self.assertEqual([], sorted(set(modules) - set(copied)))
 
 
 if __name__ == "__main__":
