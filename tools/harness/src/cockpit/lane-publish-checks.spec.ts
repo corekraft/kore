@@ -41,11 +41,14 @@ describe("the checks before a lane record leaves the host", () => {
   it("refuses when the owner-name and token check fails and names no field", async () => {
     const outcome = await reading({ redaction: "node: not found" }).run();
 
-    expect(outcome).toEqual(
-      refusal(
-        "check-factory-redaction.mjs exited 1 and named no field, so nothing is posted. Run `node apps/undercurrent/schema/check-factory-redaction.mjs --host-rules <record-file>` in this checkout to see why.",
-      ),
-    );
+    expect(outcome).toEqual({
+      ok: false,
+      stderr: [
+        expect.stringMatching(
+          /^check-factory-redaction\.mjs exited 1 and named no field, so nothing is posted\. /,
+        ),
+      ],
+    });
   });
 
   it("gives each run its own check files, so that two runs in one checkout share none", async () => {
@@ -93,6 +96,53 @@ describe("the texts of a lane at the owner-name and token check", () => {
         refusal(`${UNCLEAN}${field}: owner name or secret rule`),
       );
       expect([...lane.files.keys()]).toEqual([STATE, STALE, HANDOFF]);
+    },
+  );
+});
+
+describe("a check that does not answer, or answers without a field", () => {
+  it("has 60 seconds for the pull query and for each check", async () => {
+    const reader = reading();
+
+    await reader.run();
+
+    expect(reader.limits).toEqual([60_000, 60_000, 60_000]);
+  });
+
+  const REDACTION = "check-factory-redaction.mjs";
+  const silentIn = (script: string) =>
+    `node apps/undercurrent/schema/${script} did not answer in 60 seconds`;
+
+  it.each([
+    [REDACTION, { silent: REDACTION }, silentIn(REDACTION)],
+    ["check-cli.mjs", { silent: "check-cli.mjs" }, silentIn("check-cli.mjs")],
+    [
+      REDACTION,
+      { redaction: "node: not found" },
+      `${REDACTION} exited 1 and named no field`,
+    ],
+    [
+      "check-cli.mjs",
+      { schema: "node: not found" },
+      "check-cli.mjs exited 1 and named no field",
+    ],
+  ] as const)(
+    "keeps the file it checked and names the whole command: %s",
+    async (script, fake, cause) => {
+      const reader = reading(fake);
+
+      const outcome = await reader.run();
+
+      const [kept] = [...reader.files.keys()].filter((path) =>
+        path.startsWith("/repo/.kore/cockpit/"),
+      );
+      const said = outcome.ok ? "" : outcome.stderr.join("");
+      expect(said).toContain(
+        `${cause}, so nothing is posted. The file it checked is kept. Run \`node /repo/apps/undercurrent/schema/${script} `,
+      );
+      expect(said).toContain(
+        `${kept}\` to see why, delete ${kept}, then run the command again.`,
+      );
     },
   );
 });

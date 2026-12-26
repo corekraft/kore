@@ -20,6 +20,7 @@ import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.sandbox.withoutOutput
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import dev.kore.agentruntime.work.WorkRelay
 import java.nio.file.Files
 import java.time.Instant
 import org.slf4j.LoggerFactory
@@ -136,6 +137,8 @@ class SubstrateSandboxCluster(
 
     private val json = JsonMapper.builder().build()
     private val egress = EgressPolicy.listed()
+
+    fun workRelay(): WorkRelay? = (channel as? RouterChannel)?.let(::RouterWorkRelay)
 
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         requireSupported(spec)

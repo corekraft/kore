@@ -221,6 +221,24 @@ describe("the lane record", () => {
   });
 });
 
+describe("the lane that the record is posted for", () => {
+  it("is undercurrent, whatever lanes its handoff file and pulls name", () => {
+    const record = lane.laneRecordOf({
+      observedAt: AT.toISOString(),
+      lastActivityAt: AT.toISOString(),
+      cockpit: {
+        ...PARSED,
+        goal: "the goal of lane-b",
+        writers: new Set(["lane-b"]),
+      },
+      pulls: PULLS,
+      writers: [],
+    });
+
+    expect(record.name).toBe("undercurrent");
+  });
+});
+
 const FIFTEEN = "word ".repeat(15);
 
 describe("the text that is sent in place of a long one", () => {
