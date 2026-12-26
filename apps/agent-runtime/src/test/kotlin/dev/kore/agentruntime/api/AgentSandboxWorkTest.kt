@@ -11,6 +11,7 @@ import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.work.OwnerLoginNotSet
 import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.SandboxRefusesWork
+import dev.kore.agentruntime.work.SecretInResult
 import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
@@ -191,6 +192,7 @@ class AgentSandboxWorkTest {
         "WORK_SOURCE_SIZE,422",
         "WORK_RELAY,502",
         "WORK_OWNER,503",
+        "WORK_SECRET,409",
     )
     fun `each refusal of the work has its code and a message that says what to do next`(code: String, status: Int) {
         val failure: RuntimeException = when (code) {
@@ -201,6 +203,7 @@ class AgentSandboxWorkTest {
             "WORK_SOURCE" -> SourceUnreadable()
             "WORK_SOURCE_SIZE" -> SourceTooLarge()
             "WORK_RELAY" -> RelayFailed()
+            "WORK_SECRET" -> SecretInResult()
             else -> SandboxRefusesWork()
         }
         withRealm(person = person, tickets = Stand { throw failure }) {

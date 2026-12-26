@@ -30,6 +30,8 @@ const nextSteps: Record<string, string> = {
   WORK_RELAY: `The relay into the agent sandbox failed. ${retryStep}`,
   WORK_OWNER:
     "The service has no owner login, so it refuses the ticket of a person. Ask the owner of agent-runtime to set the file owner-login of the ConfigMap agent-runtime-person, then restart the service.",
+  WORK_SECRET:
+    "The service found a secret in the result of an earlier ticket. End the agent sandbox, then end the session in the account settings.",
   WORK_REFUSED:
     "The relay refused the start and nothing runs. Read the message of the service, correct that cause, then run the same command again.",
   WORK_NOT_STARTED:

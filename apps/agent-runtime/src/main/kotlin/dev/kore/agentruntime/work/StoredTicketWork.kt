@@ -35,7 +35,7 @@ class StoredTicketWork(
     ): WorkStatus {
         val dir = dirOf(sandbox)
         val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null)
-        if (record.code == SECRET && record.ticket != ticket) throw SandboxRefusesWork()
+        if (record.code == SECRET && record.ticket != ticket) throw SecretInResult()
         if (record.ticket != ticket) throw WorkBusy()
         if (record.settled) return record.status()
         if (record.code == NOT_STARTED) {

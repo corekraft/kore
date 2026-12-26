@@ -50,6 +50,7 @@ describe("refusalFor", () => {
     ["WORK_SOURCE_SIZE", "too large"],
     ["WORK_RELAY", "relay into the agent sandbox failed"],
     ["WORK_OWNER", "owner-login"],
+    ["WORK_SECRET", "end the session in the account settings"],
   ])("names the next step for the refusal %s", (code, step) => {
     expect(refusalFor(409, { code })).toContain(step);
   });

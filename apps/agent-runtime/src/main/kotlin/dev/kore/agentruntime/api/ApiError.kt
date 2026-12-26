@@ -5,6 +5,7 @@ import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.work.OwnerLoginNotSet
 import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.SandboxRefusesWork
+import dev.kore.agentruntime.work.SecretInResult
 import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
@@ -83,6 +84,8 @@ private const val NOT_A_WORK = "The body is not a ticket request. Send a JSON ob
     "a whole number from 1 up, such as {\"ticket\": 1234}."
 private const val WORK_SANDBOX_NEXT = "The agent sandbox takes no ticket work now. It must be marked for sign-in " +
     "and held. Send the id of a marked agent sandbox that is held, then send the call again."
+private const val WORK_SECRET_NEXT = "The service found a secret in the result of an earlier ticket. " +
+    "End the agent sandbox, then end the session in the account settings."
 private const val WORK_BUSY_NEXT = "Each agent sandbox takes one ticket, and this agent sandbox already has one. " +
     "Start the new ticket in a new agent sandbox."
 private const val WORK_REFUSED_CLAUDE_NEXT = "Nothing runs. Claude Code must wait at an empty input line in ~/work. " +
@@ -282,6 +285,10 @@ class ApiErrors {
     @ExceptionHandler
     fun sandboxRefusesWork(error: SandboxRefusesWork): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "WORK_SANDBOX", error, emptyMap(), message = WORK_SANDBOX_NEXT)
+
+    @ExceptionHandler
+    fun secretInResult(error: SecretInResult): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_SECRET", error, emptyMap(), message = WORK_SECRET_NEXT)
 
     @ExceptionHandler
     fun workBusy(error: WorkBusy): ResponseEntity<ApiError> =

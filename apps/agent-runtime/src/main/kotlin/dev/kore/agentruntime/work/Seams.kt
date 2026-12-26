@@ -71,6 +71,8 @@ interface TicketWork {
 
 class SandboxRefusesWork : RuntimeException()
 
+class SecretInResult : RuntimeException()
+
 class WorkBusy : RuntimeException()
 
 class WorkRefused(val reason: WorkRefusal) : RuntimeException()

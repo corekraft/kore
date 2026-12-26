@@ -322,12 +322,12 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `refuses a secret before the path rule, warns the owner once and refuses later tickets of the sandbox`() {
+    fun `refuses a secret before the path rule, warns the owner once and refuses a later ticket of the sandbox with its own refusal`() {
         val token = "gh" + "p_" + "A1b2".repeat(9)
         relay.startState = RelayState.Ended(listOf(WrittenFile("README.md", "100644", "token $token".toByteArray())))
         assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_SECRET", null), work().call("sb", 1))
         assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_SECRET", null), work().call("sb", 1))
-        assertThrows<SandboxRefusesWork> { work().call("sb", 2) }
+        assertThrows<SecretInResult> { work().call("sb", 2) }
         assertEquals(listOf("sb" to owner), warnings)
     }
 
