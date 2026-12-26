@@ -9,9 +9,14 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, expect, test } from "vitest";
+import {
+  ProcessRunner,
+  type Runner,
+  type RunResult,
+} from "../runtime/index.js";
 import { commitResult, unpackResult } from "./result.js";
 
 const run = promisify(execFile);
@@ -22,6 +27,30 @@ const mib = 1024 * 1024;
 const dirs: string[] = [];
 
 type Entry = { path: string; content?: string; mode?: string; deleted?: true };
+
+class ScanningRunner implements Runner {
+  readonly scannedPaths: string[] = [];
+  private readonly processes = new ProcessRunner();
+
+  async run(
+    command: string,
+    args: readonly string[],
+    options?: Parameters<Runner["run"]>[2],
+  ): Promise<RunResult> {
+    if (command !== "trufflehog") {
+      return this.processes.run(command, args, options);
+    }
+    const files = args.filter((arg) => isAbsolute(arg));
+    this.scannedPaths.push(...files);
+    const findings: string[] = [];
+    for (const file of files) {
+      if ((await readFile(file, "utf8")).includes(token)) {
+        findings.push(JSON.stringify({ DetectorName: "Github", file }));
+      }
+    }
+    return { stdout: findings.join("\n"), stderr: "", code: 0 };
+  }
+}
 
 afterEach(async () => {
   await Promise.all(
@@ -97,7 +126,12 @@ async function resultFile(
 async function prepared(files: Entry[]) {
   const f = await fixture();
   const result = await resultFile(f, files);
-  const { digest } = await unpackResult(result, f.repository, f.worktree);
+  const { digest } = await unpackResult(
+    result,
+    f.repository,
+    f.worktree,
+    new ScanningRunner(),
+  );
   return { ...f, result, digest };
 }
 
@@ -117,7 +151,7 @@ test("refuses a path the reader must not receive", async () => {
     const f = await fixture();
     const result = await resultFile(f, [{ path, content: "text" }]);
     await expect(
-      unpackResult(result, f.repository, f.worktree),
+      unpackResult(result, f.repository, f.worktree, new ScanningRunner()),
       path,
     ).rejects.toThrow();
   }
@@ -139,7 +173,7 @@ test("refuses a file mode other than 100644 and a result over the size limits", 
     const f = await fixture();
     const result = await resultFile(f, files);
     await expect(
-      unpackResult(result, f.repository, f.worktree),
+      unpackResult(result, f.repository, f.worktree, new ScanningRunner()),
     ).rejects.toThrow();
   }
 });
@@ -153,19 +187,25 @@ test("refuses a deletion of a file the base does not hold, and a digest that is 
     "0".repeat(64),
   );
 
-  await expect(unpackResult(gone, f.repository, f.worktree)).rejects.toThrow();
-  await expect(unpackResult(wrong, f.repository, f.worktree)).rejects.toThrow();
+  await expect(
+    unpackResult(gone, f.repository, f.worktree, new ScanningRunner()),
+  ).rejects.toThrow();
+  await expect(
+    unpackResult(wrong, f.repository, f.worktree, new ScanningRunner()),
+  ).rejects.toThrow();
 });
 
 test("refuses a secret the scanner finds, and keeps it out of the worktree", async () => {
   const f = await fixture();
+  const scanner = new ScanningRunner();
   const result = await resultFile(f, [
     { path: "docs/note.md", content: `key ${token}\n` },
   ]);
 
   await expect(
-    unpackResult(result, f.repository, f.worktree),
-  ).rejects.toThrow();
+    unpackResult(result, f.repository, f.worktree, scanner),
+  ).rejects.toThrow("The secret scan found 1 secret(s)");
+  expect(scanner.scannedPaths).toEqual([join(f.worktree, "docs/note.md")]);
   expect(
     await readFile(join(f.worktree, "docs/note.md"), "utf8").catch(() => ""),
   ).not.toContain(token);
@@ -174,13 +214,16 @@ test("refuses a secret the scanner finds, and keeps it out of the worktree", asy
 test("returns only the digest and the file count, with no path and no content", async () => {
   const f = await fixture();
   const files = [{ path: "docs/note.md", content: "SANDBOX-TEXT" }];
+  const scanner = new ScanningRunner();
   const answer = await unpackResult(
     await resultFile(f, files),
     f.repository,
     f.worktree,
+    scanner,
   );
 
   expect(answer).toEqual({ digest: digestOf(f.base, files), files: 1 });
+  expect(scanner.scannedPaths).toEqual([join(f.worktree, "docs/note.md")]);
   expect(JSON.stringify(answer)).not.toMatch(/SANDBOX-TEXT|docs\/note\.md/);
 });
 

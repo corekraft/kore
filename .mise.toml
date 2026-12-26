@@ -632,7 +632,7 @@ run = ["npm --prefix tools/kore run test:integration", "mise run test-integratio
 
 [tasks.test-integration-kore]
 description = "Run the integration tier of tools/kore alone: the integration merge check's integration-kore job"
-run = "npm --prefix tools/kore run test:integration"
+run = "mise install trufflehog && mise exec -- npm --prefix tools/kore run test:integration"
 
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
