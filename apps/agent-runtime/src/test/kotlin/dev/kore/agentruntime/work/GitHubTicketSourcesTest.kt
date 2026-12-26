@@ -3,8 +3,10 @@ package dev.kore.agentruntime.work
 import dev.kore.agentruntime.result.GITHUB_ANSWER_BYTES
 import dev.kore.agentruntime.result.GitHubResponse
 import dev.kore.agentruntime.result.GitHubTransport
+import dev.kore.agentruntime.result.GitHubUnreachable
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -145,6 +147,23 @@ class GitHubTicketSourcesTest {
     @Test
     fun `refuses a rate limit of GitHub`() {
         assertThrows(SourceUnreadable::class.java) { sources(issueStatus = 403).read(7) }
+    }
+
+    @Test
+    fun `ends a host the network does not let through as SourceUnreadable, and the message names the host and the address`() {
+        val unreachable =
+            GitHubTicketSources(
+                GitHubTransport { _, path, _ -> apiAnswer(path, issue(), 200) },
+                GitHubTransport { _, _, _ ->
+                    throw GitHubUnreachable("The service cannot connect to codeload.github.com port 443 at 140.82.121.9.")
+                },
+                OWNER,
+            )
+
+        val failed = assertThrows(SourceUnreadable::class.java) { unreachable.read(7) }
+
+        assertTrue("codeload.github.com" in failed.message.orEmpty(), failed.message)
+        assertTrue("140.82.121.9" in failed.message.orEmpty(), failed.message)
     }
 
     @Test

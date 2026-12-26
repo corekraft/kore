@@ -268,7 +268,14 @@ class ApiErrors {
 
     @ExceptionHandler
     fun sourceUnreadable(error: SourceUnreadable): ResponseEntity<ApiError> =
-        refuse(HttpStatus.BAD_GATEWAY, "WORK_SOURCE", error, emptyMap(), retry = true, message = WORK_SOURCE_NEXT)
+        refuse(
+            HttpStatus.BAD_GATEWAY,
+            "WORK_SOURCE",
+            error,
+            emptyMap(),
+            retry = true,
+            message = error.message?.takeIf(String::isNotBlank) ?: WORK_SOURCE_NEXT,
+        )
 
     @ExceptionHandler
     fun sourceTooLarge(error: SourceTooLarge): ResponseEntity<ApiError> =

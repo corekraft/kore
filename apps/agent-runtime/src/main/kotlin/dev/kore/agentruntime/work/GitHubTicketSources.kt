@@ -2,6 +2,7 @@ package dev.kore.agentruntime.work
 
 import dev.kore.agentruntime.result.GITHUB_ANSWER_BYTES
 import dev.kore.agentruntime.result.GitHubTransport
+import dev.kore.agentruntime.result.GitHubUnreachable
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -76,10 +77,14 @@ class GitHubTicketSources(
         transport: GitHubTransport,
         path: String,
     ): ByteArray {
-        val response = transport.send("GET", path, null)
-        if (response.failure != null || response.status != 200 || response.body.size > GITHUB_ANSWER_BYTES) {
-            throw SourceUnreadable()
-        }
+        val response =
+            try {
+                transport.send("GET", path, null)
+            } catch (unreachable: GitHubUnreachable) {
+                throw SourceUnreadable(unreachable.message)
+            }
+        response.failure?.let { throw SourceUnreadable(it.message) }
+        if (response.status != 200 || response.body.size > GITHUB_ANSWER_BYTES) throw SourceUnreadable()
         return response.body
     }
 

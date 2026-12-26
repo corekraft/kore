@@ -196,6 +196,16 @@ class AgentSandboxWorkTest {
     }
 
     @Test
+    fun `a source that the network does not let through answers WORK_SOURCE with the host and the address`() {
+        val unreached = SourceUnreadable("The service cannot connect to codeload.github.com port 443 at 140.82.121.9.")
+        withRealm(person = person, tickets = Stand { throw unreached }) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(502, "WORK_SOURCE")
+                .andExpect(jsonPath("$.message").value(unreached.message))
+        }
+    }
+
+    @Test
     fun `a ticket sent by a client of the person that is not the person is refused`() {
         withRealm(person = person, tickets = Stand(::working)) {
             val other = token { claim("azp", PERSON_CLIENT); claim("kore_suborg", null); subject("made-up-second-person") }
