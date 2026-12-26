@@ -114,7 +114,7 @@ class StoredTicketWork(
             path.endsWith(".md") &&
             !lower.startsWith("docs/agents/") &&
             lower.substringAfterLast('/') !in setOf("agents.md", "claude.md") &&
-            path.none(Char::isISOControl)
+            path.codePoints().allMatch { plainCodePoint(it) }
     }
 
     private fun textAllowed(content: ByteArray): Boolean {
@@ -124,8 +124,11 @@ class StoredTicketWork(
             } catch (failure: CharacterCodingException) {
                 return false
             }
-        return text.all { (it == '\n' || it == '\t' || !it.isISOControl()) && Character.getType(it) != Character.FORMAT.toInt() }
+        return text.codePoints().allMatch { it == '\n'.code || it == '\t'.code || plainCodePoint(it) }
     }
+
+    private fun plainCodePoint(code: Int): Boolean =
+        !Character.isISOControl(code) && Character.getType(code) != Character.FORMAT.toInt()
 
     private fun finish(
         sandbox: String,

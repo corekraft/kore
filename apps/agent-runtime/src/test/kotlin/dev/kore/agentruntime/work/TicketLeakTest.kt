@@ -167,6 +167,25 @@ class TicketLeakTest {
     @Test
     fun `refuses a byte order mark with RESULT_TEXT`() = refusesText("\uFEFFa".toByteArray())
 
+    @Test
+    fun `refuses a format character above U+FFFF, such as a tag or a musical symbol, with RESULT_TEXT`() {
+        listOf(0xE0041, 0x1D173).forEachIndexed { index, code ->
+            val text = "a${String(Character.toChars(code))}b"
+            val status = work(ended(WrittenFile("docs/note.md", "100644", text.toByteArray()))).call("format$index", 1234)
+
+            assertEquals(WorkState.REFUSED, status.state, text)
+            assertEquals("RESULT_TEXT", status.code, text)
+        }
+    }
+
+    @Test
+    fun `refuses a path with a bidi control character with RESULT_PATH`() {
+        val status = work(ended(written("docs/\u202Enote.md", "text"))).call("bidi-path", 1234)
+
+        assertEquals(WorkState.REFUSED, status.state)
+        assertEquals("RESULT_PATH", status.code)
+    }
+
     private fun refusesText(content: ByteArray) {
         val status = work(ended(WrittenFile("docs/note.md", "100644", content))).call("text", 1234)
 
