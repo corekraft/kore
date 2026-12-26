@@ -63,6 +63,48 @@ test.runIf(enabled)(
   minute,
 );
 
+test.runIf(enabled)(
+  "prints the restore message when a failed restore's stop fails and the copy is already gone",
+  async () => {
+    const runDir = await newRunDir(fixture);
+    const copy = await scriptCopy(fixture, runDir);
+    const outcome = await runProof(fixture, copy, runDir, {
+      FORCE_RESTORE_ERROR: "1",
+      DOCKER_COPY_DIED: "1",
+    });
+
+    expect(outcome.code).toBe(1);
+    expect(outcome.stdout).toMatch(
+      /STOP: restore failed\. Only the SQLSTATE and the line of the error are kept, in .*\.restore\.err\./,
+    );
+    expect(outcome.stdout).not.toContain("STOP: the copy container");
+  },
+  minute,
+);
+
+test.runIf(enabled)(
+  "ends with the copy's name when a failed restore's stop fails and the copy stays",
+  async () => {
+    const runDir = await newRunDir(fixture);
+    const copy = await scriptCopy(fixture, runDir);
+    const outcome = await runProof(fixture, copy, runDir, {
+      FORCE_RESTORE_ERROR: "1",
+      DOCKER_FAIL_STOP: "1",
+      DOCKER_STUCK_COPY: "1",
+    });
+
+    expect(outcome.code).toBe(1);
+    const name = (await readFile(join(runDir, "docker.log"), "utf8")).match(
+      /kore-restore-proof-\d+/,
+    )?.[0];
+    expect(name).toBeDefined();
+    expect(outcome.stdout).toContain(
+      `STOP: the copy container ${name} is still present after the run. Next: remove it with docker rm -f ${name}, then run again.`,
+    );
+  },
+  minute,
+);
+
 beforeAll(async () => {
   if (enabled) {
     fixture = await createFixture();
