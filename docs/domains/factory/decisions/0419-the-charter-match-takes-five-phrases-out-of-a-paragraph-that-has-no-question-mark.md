@@ -40,7 +40,7 @@ The phrases are:
 
 The narrowing that the owner allowed is this list of phrases. A new phrase needs a recorded yes of the owner. The owner approved the change on [Fix the ADR 0215 charter word match that refused a flag-service design question](https://github.com/corekraft/kore/issues/6571) ([comment of 2026-12-25](https://github.com/corekraft/kore/issues/6571#issuecomment-8077900214)).
 
-A paragraph that has hold all and a question mark is always refused. The match names it as the spend limit when a spend pattern also matches, and as the charter limit otherwise. A question that has no question mark in its paragraph is not protected in this way: it loses a listed phrase as a statement does.
+A paragraph that has hold all and a question mark is always refused. The match names it as the spend limit when a spend pattern also matches, and as the charter limit otherwise. The text of `decision make --question` is a question: when it has no question mark at all, the match takes no phrase out of it.
 
 ## Consequences
 

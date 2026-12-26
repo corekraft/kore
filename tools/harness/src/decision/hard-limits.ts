@@ -38,8 +38,18 @@ function withoutTakenOutPhrases(text: string): string {
     .join("");
 }
 
-export function hardLimit(text: string): string | undefined {
-  const read = withoutTakenOutPhrases(text);
+export interface HardLimitOptions {
+  readonly isQuestion?: boolean;
+}
+
+export function hardLimit(
+  text: string,
+  options: HardLimitOptions = {},
+): string | undefined {
+  const read =
+    options.isQuestion === true && !text.includes("?")
+      ? text
+      : withoutTakenOutPhrases(text);
 
   return HARD_LIMITS.find((entry) =>
     entry.patterns.some((pattern) => pattern.test(read)),
