@@ -41,23 +41,23 @@ describe("platformUpLive", () => {
     expect(platformUp).toHaveBeenCalledWith(composed, runner);
   });
 
-  test("refuses to start with no chart lock, and names the variable that carries it", async () => {
+  test("refuses to start with no chart lock, and names the variable and the command that fetches it", async () => {
     const { KORE_PLATFORM_CHART_LOCK: _chart, ...withoutChart } = bothLocks;
 
     await expect(
       platformUpLive(repository, runner, withoutChart),
-    ).rejects.toThrow(/KORE_PLATFORM_CHART_LOCK/);
+    ).rejects.toThrow(/KORE_PLATFORM_CHART_LOCK[\s\S]*kore local fetch-lock/);
     expect(composePlatformDelivery).not.toHaveBeenCalled();
     expect(platformUp).not.toHaveBeenCalled();
   });
 
-  test("refuses to start with no template lock, and names the variable that carries it", async () => {
+  test("refuses to start with no template lock, and names the variable and the command that fetches it", async () => {
     const { KORE_PLATFORM_TEMPLATE_LOCK: _template, ...withoutTemplate } =
       bothLocks;
 
     await expect(
       platformUpLive(repository, runner, withoutTemplate),
-    ).rejects.toThrow(/KORE_PLATFORM_TEMPLATE_LOCK/);
+    ).rejects.toThrow(/KORE_PLATFORM_TEMPLATE_LOCK[\s\S]*gh release download/);
     expect(composePlatformDelivery).not.toHaveBeenCalled();
     expect(platformUp).not.toHaveBeenCalled();
   });

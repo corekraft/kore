@@ -95,6 +95,7 @@ describe("timeoutDiagnostics", () => {
       expect(query.toLowerCase()).not.toContain("secret");
       expect(query.toLowerCase()).not.toContain("endpoint");
       expect(query.toLowerCase()).not.toContain("host");
+      expect(query.toLowerCase()).not.toContain("connection");
     }
   });
 

@@ -6,18 +6,34 @@ import {
 } from "./platform-delivery.js";
 import { platformUp } from "./up.js";
 
-export const chartLockVariable = "KORE_PLATFORM_CHART_LOCK";
-export const templateLockVariable = "KORE_PLATFORM_TEMPLATE_LOCK";
+interface LiveLock {
+  variable: string;
+  file: string;
+  fetch: string;
+  flag: string;
+}
 
-function requiredLock(
-  env: NodeJS.ProcessEnv,
-  variable: string,
-  file: string,
-): string {
-  const value = env[variable];
+const chartLock: LiveLock = {
+  variable: "KORE_PLATFORM_CHART_LOCK",
+  file: "platform-charts.lock.json",
+  fetch:
+    "kore local fetch-lock --output <platform-charts.lock.json> --newest-on-main",
+  flag: "--platform-chart-lock",
+};
+
+const templateLock: LiveLock = {
+  variable: "KORE_PLATFORM_TEMPLATE_LOCK",
+  file: "template-images.lock.json",
+  fetch:
+    "gh release download --pattern template-images.lock.json --dir <directory>",
+  flag: "--platform-template-lock",
+};
+
+function requiredLock(env: NodeJS.ProcessEnv, lock: LiveLock): string {
+  const value = env[lock.variable];
   if (value === undefined || value === "") {
     throw new Error(
-      `${variable} must name the ${file} that the nightly fetched; set ${variable} to its path, as kore local up takes it with --platform-chart-lock or --platform-template-lock`,
+      `${lock.variable} must name the ${lock.file}. Fetch it with \`${lock.fetch}\`, then set ${lock.variable} to its path. Live proofs install from it, as kore local up does with ${lock.flag}.`,
     );
   }
   return value;
@@ -27,16 +43,8 @@ export function liveDeliveryLocks(
   env: NodeJS.ProcessEnv = process.env,
 ): DeliveryLocks {
   return {
-    chartLock: requiredLock(
-      env,
-      chartLockVariable,
-      "platform-charts.lock.json",
-    ),
-    templateLock: requiredLock(
-      env,
-      templateLockVariable,
-      "template-images.lock.json",
-    ),
+    chartLock: requiredLock(env, chartLock),
+    templateLock: requiredLock(env, templateLock),
   };
 }
 
