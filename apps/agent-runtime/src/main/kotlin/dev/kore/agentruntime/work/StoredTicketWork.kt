@@ -4,13 +4,18 @@ import dev.kore.agentruntime.result.DeletedFile
 import dev.kore.agentruntime.result.FileChange
 import dev.kore.agentruntime.result.ResultCheck
 import dev.kore.agentruntime.result.ResultVerdict
+import dev.kore.agentruntime.result.SecretForms
 import dev.kore.agentruntime.result.WrittenFile
+import java.io.ByteArrayInputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.HexFormat
+import java.util.zip.ZipInputStream
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 
@@ -43,9 +48,11 @@ class StoredTicketWork(
     ): WorkStatus {
         val source = sources.read(ticket)
         if (!COMMIT.matches(source.base)) throw TicketNotUsable()
+        val paths = pathsOf(source.archive)
         val ticketText = "${source.title}\n${source.body}"
         val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null)
         Files.createDirectories(dir)
+        writeAtomic(dir.resolve(PATHS), paths.joinToString("\n").toByteArray())
         save(dir, record, null)
         val state = relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive)
         return settle(sandbox, dir, record, state).status()
@@ -74,6 +81,7 @@ class StoredTicketWork(
         changes: List<FileChange>,
     ): Record {
         if (changes.isEmpty()) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_EMPTY"), null)
+        refusalOf(changes, sourcePathsOf(dir))?.let { return finish(sandbox, dir, record.become(WorkState.REFUSED, it), null) }
         return when (val verdict = check.check(changes)) {
             is ResultVerdict.Refused ->
                 finish(sandbox, dir, record.become(WorkState.REFUSED, verdict.refusal.name), null)
@@ -83,6 +91,40 @@ class StoredTicketWork(
                 finish(sandbox, dir, record.become(WorkState.CHECKED, null, digest), result)
             }
         }
+    }
+
+    private fun refusalOf(
+        changes: List<FileChange>,
+        sourcePaths: Set<String>,
+    ): String? {
+        val written = changes.filterIsInstance<WrittenFile>()
+        return when {
+            changes.any(SecretForms::foundIn) -> SECRET
+            changes.any { !pathAllowed(it.path) } ||
+                changes.any { it is DeletedFile && it.path !in sourcePaths } -> "RESULT_PATH"
+            written.any { !textAllowed(it.content) } -> "RESULT_TEXT"
+            written.any { it.mode != "100644" } -> "RESULT_MODE"
+            else -> null
+        }
+    }
+
+    private fun pathAllowed(path: String): Boolean {
+        val lower = path.lowercase()
+        return path.startsWith("docs/") &&
+            path.endsWith(".md") &&
+            !lower.startsWith("docs/agents/") &&
+            lower.substringAfterLast('/') !in setOf("agents.md", "claude.md") &&
+            path.none(Char::isISOControl)
+    }
+
+    private fun textAllowed(content: ByteArray): Boolean {
+        val text =
+            try {
+                Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString()
+            } catch (failure: CharacterCodingException) {
+                return false
+            }
+        return text.all { (it == '\n' || it == '\t' || !it.isISOControl()) && Character.getType(it) != Character.FORMAT.toInt() }
     }
 
     private fun finish(
@@ -186,6 +228,25 @@ class StoredTicketWork(
         return volume.resolve("work").resolve(sandbox)
     }
 
+    private fun pathsOf(archive: ByteArray): List<String> {
+        val names =
+            ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+                generateSequence { zip.nextEntry }.filter { !it.isDirectory }.map { it.name }.toList()
+            }
+        val tops = names.map { it.substringBefore('/', "") }.toSet()
+        if (tops.size != 1 || tops.single().isEmpty() || names.any { '\n' in it || '\r' in it }) throw SourceUnreadable()
+        return names.map { it.substringAfter('/') }
+    }
+
+    private fun sourcePathsOf(dir: Path): Set<String> {
+        val file = dir.resolve(PATHS)
+        return try {
+            Files.readAllLines(file).toSet()
+        } catch (failure: Exception) {
+            throw IllegalStateException("Cannot read `$file`. Fix or remove that file; no result is checked until it reads.", failure)
+        }
+    }
+
     private fun sha(bytes: ByteArray): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
     private data class Record(
@@ -221,6 +282,7 @@ class StoredTicketWork(
     private companion object {
         const val SECRET = "RESULT_SECRET"
         const val WORK = "work.json"
+        const val PATHS = "source-paths"
         const val RESULT = "result.json"
         const val OWNER = "end the sandbox, then end the session in the account settings"
         val COMMIT = Regex("[0-9a-f]{40}")

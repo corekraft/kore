@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.work
 
+import dev.kore.agentruntime.result.DeletedFile
 import dev.kore.agentruntime.result.WrittenFile
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -23,6 +24,7 @@ class StoredTicketWorkTest {
 
     private val base = "a".repeat(40)
     private val archive = zip("docs/note.md", "docs/old.md")
+    private val owner = "end the sandbox, then end the session in the account settings"
     private val warnings = mutableListOf<Pair<String, String>>()
     private val relay = FakeRelay()
     private val json = JsonMapper.builder().build()
@@ -156,6 +158,121 @@ class StoredTicketWorkTest {
         val record = json.readTree(Files.readAllBytes(file("work.json")))
         assertEquals("checked", record.get("state").asText())
         assertEquals(sha("Add the note\nBody text"), record.get("ticketSha256").asText())
+    }
+
+    @Test
+    fun `refuses a path outside docs, an agents folder, an agents file or a control character with RESULT_PATH`() {
+        val paths =
+            listOf(
+                "README.md", "docs/x.txt", "docs/agents/x.md", "docs/Agents/x.md",
+                "docs/AGENTS.md", "docs/claude.md", "docs/a\u0001.md", "docs/x.MD",
+            )
+        paths.forEachIndexed { index, path ->
+            relay.startState = RelayState.Ended(listOf(doc(path)))
+            assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null), work().call("path$index", 1), path)
+        }
+    }
+
+    @Test
+    fun `refuses a secret before the path rule, warns the owner once and refuses later tickets of the sandbox`() {
+        val token = "gh" + "p_" + "A1b2".repeat(9)
+        relay.startState = RelayState.Ended(listOf(WrittenFile("README.md", "100644", "token $token".toByteArray())))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_SECRET", null), work().call("sb", 1))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_SECRET", null), work().call("sb", 1))
+        assertThrows<SandboxRefusesWork> { work().call("sb", 2) }
+        assertEquals(listOf("sb" to owner), warnings)
+    }
+
+    @Test
+    fun `keeps no result on the volume after a refusal or a failure`() {
+        relay.startState = RelayState.Ended(listOf(doc("README.md")))
+        work().call("refused", 1)
+        relay.startState = RelayState.Ended(emptyList())
+        work().call("failed", 1)
+        assertFalse(Files.exists(file("result.json", "refused")))
+        assertFalse(Files.exists(file("result.json", "failed")))
+    }
+
+    @Test
+    fun `answers a final state from the volume after a restart without the relay`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        val first = work().call("sb", 1234)
+        relay.readState = null
+        assertEquals(first, work().call("sb", 1234))
+        assertEquals(1, relay.starts.size)
+        assertEquals(0, relay.reads)
+    }
+
+    @Test
+    fun `reads work in flight after a restart and checks its ended result`() {
+        relay.startState = RelayState.Waiting
+        work().call("sb", 1234)
+        relay.readState = RelayState.Ended(listOf(doc()))
+        assertEquals(WorkState.CHECKED, work().call("sb", 1234).state)
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `starts no work when its work file cannot be read`() {
+        Files.createDirectories(volume.resolve("work/sb"))
+        Files.writeString(file("work.json"), "{not json")
+        assertThrows<IllegalStateException> { work().call("sb", 1) }
+        assertEquals(0, relay.starts.size)
+    }
+
+    @Test
+    fun `keeps only its own files below the sandbox and no ticket or sandbox text in work json`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("agent-sandbox-7", 1234)
+        val folder = volume.resolve("work/agent-sandbox-7")
+        val names = Files.list(folder).use { stream -> stream.map { it.fileName.toString() }.sorted().toList() }
+        assertEquals(listOf("result.json", "source-paths", "work.json"), names)
+        val text = Files.readString(folder.resolve("work.json"))
+        assertFalse(text.contains("Add the note") || text.contains("Body text") || text.contains("agent-sandbox-7"))
+    }
+
+    @Test
+    fun `refuses a written file that is not valid UTF-8 with RESULT_TEXT`() {
+        relay.startState = RelayState.Ended(listOf(WrittenFile("docs/x.md", "100644", byteArrayOf(0xC3.toByte(), 0x28))))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_TEXT", null), work().call("utf8", 1))
+    }
+
+    @Test
+    fun `refuses a control character other than line feed and tab with RESULT_TEXT`() {
+        relay.startState = RelayState.Ended(listOf(doc(text = "a\u0007b")))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_TEXT", null), work().call("control", 1))
+    }
+
+    @Test
+    fun `refuses a zero width, bidi or byte order mark format character with RESULT_TEXT`() {
+        listOf("\u200B", "\u202E", "\uFEFF").forEachIndexed { index, mark ->
+            relay.startState = RelayState.Ended(listOf(doc(text = "a${mark}b")))
+            assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_TEXT", null), work().call("format$index", 1), mark)
+        }
+    }
+
+    @Test
+    fun `refuses a written file with a mode other than 100644 with RESULT_MODE`() {
+        listOf("100755", "120000").forEachIndexed { index, mode ->
+            relay.startState = RelayState.Ended(listOf(WrittenFile("docs/x.md", mode, "hi".toByteArray())))
+            assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_MODE", null), work().call("mode$index", 1), mode)
+        }
+    }
+
+    @Test
+    fun `refuses a deleted path that the source did not hold and accepts one it held`() {
+        relay.startState = RelayState.Ended(listOf(DeletedFile("docs/missing.md")))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null), work().call("gone", 1))
+        relay.startState = RelayState.Ended(listOf(DeletedFile("docs/old.md")))
+        assertEquals(WorkState.CHECKED, work().call("held", 1).state)
+    }
+
+    @Test
+    fun `leaves no work behind when the source archive is not a zip with one top folder`() {
+        assertThrows<SourceUnreadable> {
+            work(TicketSources { TicketSource("Title", "Body", base, byteArrayOf(1, 2, 3)) }).call("sb", 1)
+        }
+        assertFalse(Files.exists(volume.resolve("work")))
     }
 
     @Test
