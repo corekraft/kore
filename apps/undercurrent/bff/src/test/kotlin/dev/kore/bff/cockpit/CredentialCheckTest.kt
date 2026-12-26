@@ -44,6 +44,8 @@ private const val INGEST_ON = """{"undercurrent.cockpit-ingest":true}"""
 private const val INGEST_OFF = """{"undercurrent.cockpit-ingest":false}"""
 private const val INGEST_AND_FACTORY_ON =
     """{"undercurrent.cockpit-ingest":true,"undercurrent.cockpit-factory":true}"""
+private const val INGEST_AND_MANDATE_VALUES_ON =
+    """{"undercurrent.cockpit-ingest":true,"undercurrent.cockpit-mandate-values":true}"""
 
 private data class Claims(
     val issuer: String = PUBLISHER_ISSUER,
@@ -85,6 +87,14 @@ private val ALL_WELL: String = File("../schema/fixtures/all-well.json").readText
 
 private fun snapshotText(edit: ObjectNode.() -> Unit = {}): String =
     (JsonMapper.builder().build().readTree(ALL_WELL) as ObjectNode).apply(edit).toString()
+
+private fun snapshotWithMandateOpenPulls(openPulls: String): String = snapshotText {
+    val mandates =
+        """[{"name":"Undercurrent","label":"tier:now-1","tickets":{"closed":12,"total":20},""" +
+            """"openPulls":$openPulls,"oldestOpenPullHours":30,""" +
+            """"lastMergedAt":"2026-12-16T08:10:00Z"}]"""
+    set("mandates", JsonMapper.builder().build().readTree(mandates))
+}
 
 private val WITH_FACTORY: String = File("../schema/fixtures/snapshot-with-factory.json").readText()
 
@@ -218,6 +228,43 @@ class CredentialCheckTest :
 
                 result.response.status shouldBe 422
                 recorder.posts.isEmpty() shouldBe true
+            }
+
+            it("answers 422 to a mandate of the wrong shape with its FIELD_INVALID messages only") {
+                val token = signed(publisherKey, Claims().toJwt())
+                val recorder = PostRecorder()
+
+                val result =
+                    mockMvcFor(INGEST_AND_MANDATE_VALUES_ON, IngestRoute(recorder))
+                        .postSnapshot("Bearer $token", snapshotWithMandateOpenPulls("\"twelve\""))
+
+                result.response.status shouldBe 422
+                result.response.contentAsString shouldBe
+                    "FIELD_INVALID: snapshot.mandates[0].openPulls must be a whole number " +
+                        "of 0 or more, or the word `unknown`."
+                recorder.posts.isEmpty() shouldBe true
+            }
+
+            it("keeps the posted value out of the 422 body") {
+                val token = signed(publisherKey, Claims().toJwt())
+
+                val result =
+                    mockMvcFor(INGEST_AND_MANDATE_VALUES_ON, IngestRoute(PostRecorder()))
+                        .postSnapshot("Bearer $token", snapshotWithMandateOpenPulls("\"twelve\""))
+
+                result.response.contentAsString shouldNotContain "twelve"
+            }
+
+            it("accepts the same mandate with the mandate values flag off, and hands it on") {
+                val token = signed(publisherKey, Claims().toJwt())
+                val recorder = PostRecorder()
+
+                val result =
+                    mockMvcFor(INGEST_ON, IngestRoute(recorder))
+                        .postSnapshot("Bearer $token", snapshotWithMandateOpenPulls("\"twelve\""))
+
+                result.response.status shouldBe 202
+                recorder.posts.size shouldBe 1
             }
 
             it("refuses a redacted post with 422 and does not hand it to the appender") {
