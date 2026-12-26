@@ -5,29 +5,43 @@ import json
 import os
 import subprocess
 import sys
-import tarfile
 import tempfile
 import threading
 import unittest
 from unittest import mock
 import urllib.error
 import urllib.request
+import warnings
+import zipfile
 
 import claude_input
 import relay
 import work
 
 TICKET = "Fix the typo.\n$(touch /tmp/never)\n"
+FILE, FOLDER, LINK, FIFO, CHAR, SOCKET = 0o100644, 0o040755, 0o120777, 0o010644, 0o020644, 0o140644
+
+
+def entry(name, mode):
+    member = zipfile.ZipInfo(name)
+    member.external_attr = mode << 16
+    return member
 
 
 def archive(files, top="corekraft-kore-0123456"):
     stored = io.BytesIO()
-    with tarfile.open(fileobj=stored, mode="w:gz") as tar:
+    with zipfile.ZipFile(stored, "w", zipfile.ZIP_DEFLATED) as zipped:
         for name, content in files.items():
-            member = tarfile.TarInfo(top + "/" + name)
-            member.size = len(content)
-            member.mode = 0o755 if name.endswith(".sh") else 0o644
-            tar.addfile(member, io.BytesIO(content.encode()))
+            zipped.writestr(entry(top + "/" + name, 0o100755 if name.endswith(".sh") else FILE), content.encode())
+    return stored.getvalue()
+
+
+def members(*given):
+    stored = io.BytesIO()
+    with zipfile.ZipFile(stored, "w", zipfile.ZIP_DEFLATED) as zipped, warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for name, mode in given:
+            zipped.writestr(entry(name, mode), b"")
     return stored.getvalue()
 
 
@@ -353,19 +367,20 @@ class WorkTest(WorkCase):
         self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, SOURCE))
 
     def test_refuses_an_archive_that_it_cannot_unpack_and_types_nothing(self):
-        outside = io.BytesIO()
-        with tarfile.open(fileobj=outside, mode="w:gz") as tar:
-            tar.addfile(tarfile.TarInfo("top/../../outside"))
-        folders = io.BytesIO()
-        with tarfile.open(fileobj=folders, mode="w:gz") as tar:
-            folder = tarfile.TarInfo("top/empty")
-            folder.type, folder.mode = tarfile.DIRTYPE, 0o755
-            tar.addfile(folder)
-        for broken in (b"not a tar", SOURCE[:40], outside.getvalue(), archive({}), folders.getvalue()):
+        outside = members(("top/../../outside", FILE))
+        folders = members(("top/empty/", FOLDER))
+        for broken in (b"not a zip", SOURCE[:40], outside, archive({}), folders):
             with self.subTest(broken=broken[:20]), self.assertRaises(work.BadSource):
                 self.work.start(8519, TICKET, broken)
         self.assertEqual([], self.claude.said)
         self.assertFalse(os.path.exists(os.path.join(self.home.name, "outside")))
+
+    def test_takes_plain_files_and_folder_entries(self):
+        source = members(("top/docs/", FOLDER), ("top/docs/a.md", FILE), ("top/empty/", FOLDER))
+
+        self.assertEqual({"state": "working"}, self.work.start(8519, TICKET, source))
+        self.assertEqual("", self.read("source", "docs", "a.md"))
+        self.assertTrue(os.path.isdir(self.path("source", "empty")))
 
 
 class ReadWorkTest(WorkCase):
@@ -456,7 +471,7 @@ class ReadWorkTest(WorkCase):
         self.write("README.md", b"new\n")
         self.end()
         with self.assertRaises(work.BadSource):
-            self.work.start(8520, "next", b"not a tar")
+            self.work.start(8520, "next", b"not a zip")
         self.assertEqual({"README.md": self.written(b"new\n")}, self.changes())
 
     def assert_refused(self, error, source, *parts):
@@ -468,50 +483,80 @@ class ReadWorkTest(WorkCase):
         self.assertEqual(1, len(self.claude.said))
 
     def test_names_a_member_that_it_refuses_and_says_to_change_the_repository(self):
-        def members(*given):
-            stored = io.BytesIO()
-            with tarfile.open(fileobj=stored, mode="w:gz") as tar:
-                for name, kind, link in given:
-                    member = tarfile.TarInfo("top/" + name)
-                    member.type, member.linkname = kind, link
-                    member.pax_headers = {"path": member.name} if "\0" in name else {}
-                    tar.addfile(member)
-            return stored.getvalue()
-
-        file, folder, link, hard = tarfile.REGTYPE, tarfile.DIRTYPE, tarfile.SYMTYPE, tarfile.LNKTYPE
-        no_plain_file = "is no plain file and no folder"
         cases = (
-            ("'l' " + no_plain_file, members(("l", link, "/etc/passwd"))),
-            ("'l' " + no_plain_file, members(("kept", file, ""), ("l", link, "kept"))),
-            ("'h' " + no_plain_file, members(("kept", file, ""), ("h", hard, "top/kept"))),
-            ("'p' " + no_plain_file, members(("p", tarfile.FIFOTYPE, ""))),
-            ("is not a plain name", members(("a\0b", file, ""))),
-            ("is not a plain name", members(("caf\u00e9", file, ""))),
-            ("is not a plain name", members(("made\nup", file, ""))),
-            ("is not a plain name", members(("a//b", file, ""))),
-            ("is not a plain name", members(("a/./b", file, ""))),
-            ("is not a plain name", members(("a/../b", file, ""))),
-            ("is not a plain name", members((".git/made-up", file, ""))),
-            ("is not a plain name", members(("sub/.GIT/made-up", file, ""))),
-            ("is not a plain name", members((".git", folder, ""))),
-            ("File name too long", members(("n" * 300, file, ""))),
-            ("'a': Not a directory", members(("a", file, ""), ("a/b", file, ""))),
-            ("'a': Is a directory", members(("a", folder, ""), ("a", file, ""))),
+            ("is not a plain name", members(("top/a\x01b", FILE))),
+            ("is not a plain name", members(("top/caf\u00e9", FILE))),
+            ("is not a plain name", members(("top/made\nup", FILE))),
+            ("is not a plain name", members(("top/a//b", FILE))),
+            ("is not a plain name", members(("top/a/./b", FILE))),
+            ("is not a plain name", members(("top/.git/made-up", FILE))),
+            ("is not a plain name", members(("top/sub/.GIT/made-up", FILE))),
+            ("is not a plain name", members(("top/.git/", FOLDER))),
+            ("File name too long", members(("top/" + "n" * 300, FILE))),
+            ("'a': File exists", members(("top/a", FILE), ("top/a/b", FILE))),
         )
         for cause, source in cases:
             with self.subTest(cause=cause):
                 self.assert_refused(work.BadSource, source, cause, "change it in the repository", "same source fails again")
 
-    def test_takes_no_source_over_the_limits_of_a_result(self):
+    def test_refuses_a_link_entry_and_each_other_special_entry(self):
+        cases = (
+            ("link", members(("top/link", LINK))),
+            ("link after a file", members(("top/kept", FILE), ("top/link", LINK))),
+            ("fifo", members(("top/fifo", FIFO))),
+            ("character device", members(("top/device", CHAR))),
+            ("socket", members(("top/socket", SOCKET))),
+        )
+        for kind, source in cases:
+            with self.subTest(kind=kind):
+                self.assert_refused(work.BadSource, source, "is no plain file and no folder", "change it in the repository")
+
+    def test_refuses_a_dot_dot_part_and_an_absolute_path(self):
+        for name in ("top/../outside", "../top/outside", "/top/outside"):
+            with self.subTest(name=name):
+                self.assert_refused(work.BadSource, members((name, FILE)), "is not a plain name", "change it in the repository")
+
+    def test_refuses_a_name_that_comes_two_times_also_when_only_the_letter_case_differs(self):
+        cases = (
+            ("same name", members(("top/a", FILE), ("top/a", FILE))),
+            ("letter case", members(("top/docs/a.md", FILE), ("top/Docs/A.md", FILE))),
+            ("folder and file", members(("top/a/", FOLDER), ("top/a", FILE))),
+        )
+        for kind, source in cases:
+            with self.subTest(kind=kind):
+                self.assert_refused(work.BadSource, source, "comes two times", "change it in the repository")
+
+    def test_refuses_a_header_that_names_another_size_than_the_content(self):
+        source = archive({"made-up": "x" * 1000})
+        listed = zipfile.ZipFile.infolist
+
+        def small_headers(zipped):
+            entries = listed(zipped)
+            for header in entries:
+                header.file_size = 1
+            return entries
+
+        with mock.patch.object(zipfile.ZipFile, "infolist", small_headers):
+            self.assert_refused(work.BadSource, source, "The source is not a whole zip", "Send the archive again")
+
+    def test_refuses_a_source_over_the_limits_of_a_source(self):
         mebibyte = 1024 * 1024
         sources = (
-            ({"file%d" % index: "" for index in range(201)}, "more than 200 files"),
-            ({"made-up": "x" * (mebibyte + 1)}, "'made-up' is over the limit of 1 MiB"),
-            ({"file%d" % index: "x" * mebibyte for index in range(6)}, "over the limit of 5 MiB in total"),
+            ({"file%d" % index: "" for index in range(1201)}, "it holds more than 1200 files"),
+            ({"made-up": "x" * (2 * mebibyte + 1)}, "is over the limit of 2 MiB"),
+            ({"file%d" % index: "x" * (2 * mebibyte) for index in range(7)}, "its files are over the limit of 12 MiB in total"),
         )
         for files, cause in sources:
             with self.subTest(cause=cause):
                 self.assert_refused(work.BadSource, archive(files), cause, "same source fails again")
+
+    def test_takes_a_source_at_the_limits_of_a_source(self):
+        mebibyte = 1024 * 1024
+        files = {"file%d" % index: "x" * (2 * mebibyte) for index in range(6)}
+        files.update({"empty%d" % index: "" for index in range(1194)})
+        self.end()
+
+        self.assertEqual({"state": "working"}, self.work.start(8520, "next", archive(files)))
 
     def test_takes_a_source_at_the_limits_of_a_result(self):
         mebibyte = 1024 * 1024
@@ -535,7 +580,7 @@ class ReadWorkTest(WorkCase):
         self.assertEqual(1, len(self.claude.said))
 
     def test_asks_for_the_archive_again_only_when_it_is_broken(self):
-        for broken in (b"not a tar", SOURCE[:40]):
+        for broken in (b"not a zip", SOURCE[:40]):
             with self.subTest(broken=broken[:20]):
                 self.assert_refused(work.BadSource, broken, "Send the archive again")
         self.assert_refused(work.BadSource, archive({}), "same source fails again")
@@ -647,6 +692,23 @@ class ReadWorkTest(WorkCase):
         self.write("README.md", b"later\n")
         self.restart()
         self.assertEqual(first, self.work.read(8519))
+
+
+class DocsSourceTest(WorkCase):
+    def setUp(self):
+        super().setUp()
+        self.work.start(8519, TICKET, archive({"docs/guide.md": "guide\n", "docs/api.md": "api\n"}))
+
+    def test_lists_no_file_outside_the_source_as_deleted(self):
+        os.remove(self.path("source", "docs", "guide.md"))
+        os.remove(self.path("ticket.md"))
+        self.end()
+
+        result = self.work.read(8519)
+        deleted = [change["path"] for change in result["changes"] if change.get("deleted")]
+
+        self.assertEqual("ended", result["state"])
+        self.assertEqual(["docs/guide.md"], deleted)
 
 
 class UnreadableRecordTest(WorkCase):
@@ -858,16 +920,6 @@ class AfterAnEffectTest(WorkCase):
         for self.claude.works in (True, False):
             said = self.work.read(8519)
         self.assertEqual({"state": "waiting", "wait": 2}, said)
-
-    def test_refuses_a_source_with_a_time_that_no_file_can_have(self):
-        stored = io.BytesIO()
-        with tarfile.open(fileobj=stored, mode="w:gz") as tar:
-            member = tarfile.TarInfo("top/a")
-            member.pax_headers = {"mtime": "1e30"}
-            tar.addfile(member)
-        self.end()
-        with self.assertRaisesRegex(work.BadSource, "out of range.*same source fails again"):
-            self.work.start(8520, "next", stored.getvalue())
 
     def test_removes_an_old_source_with_a_path_over_the_limit_of_a_path(self):
         handle = os.open(self.path("source"), os.O_RDONLY)

@@ -1,6 +1,5 @@
 import base64
 import errno
-import gzip
 import io
 import json
 import os
@@ -8,8 +7,8 @@ import shutil
 import stat
 import subprocess
 import sys
-import tarfile
 import threading
+import zipfile
 import zlib
 
 import claude_input
@@ -22,6 +21,10 @@ GIT_SECONDS = 120
 CHANGE_LIMIT = 200
 FILE_LIMIT = 1024 * 1024
 TOTAL_LIMIT = 5 * 1024 * 1024
+SOURCE_FILES = 1200
+SOURCE_FILE_LIMIT = 2 * 1024 * 1024
+SOURCE_TOTAL_LIMIT = 12 * 1024 * 1024
+CHUNK = 64 * 1024
 ANSWER_LIMIT = 8 * 1024 * 1024
 SUBMODULE = "160000"
 CUT_OFF = "The relay stopped before it saw Claude Code start. Read terminal main before another call."
@@ -62,6 +65,16 @@ class Replaced(Exception):
 
 class Damaged(Exception):
     pass
+
+
+class MemberRefused(Exception):
+    pass
+
+
+class Counts:
+    def __init__(self):
+        self.files = 0
+        self.total = 0
 
 
 class Work:
@@ -261,25 +274,25 @@ def read_record(path):
 
 
 def unpack(archive, target):
-    sizes = []
-
-    def below_the_top_folder(member, destination):
-        name = member.name.partition("/")[2]
-        if not name:
-            return None
-        require_a_plain_member(member, name)
-        if member.isfile():
-            sizes.append(member.size)
-            require_within_the_limits(name, sizes)
-        return tarfile.data_filter(member.replace(name=name, deep=False), destination)
-
+    names, counts = set(), Counts()
     try:
-        with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
-            tar.extractall(target, filter=below_the_top_folder)
-    except (tarfile.FilterError, KeyError, ValueError, OverflowError) as refused:
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            for member in zipped.infolist():
+                name = below_the_top_folder(member)
+                if not name:
+                    continue
+                if name.lower() in names:
+                    raise MemberRefused("%r comes two times, or only its letter case differs from a name before it. Give each name once, in one letter case." % member.filename)
+                names.add(name.lower())
+                path = os.path.join(target, name)
+                if member.is_dir():
+                    os.makedirs(path, exist_ok=True)
+                else:
+                    copy_file(zipped, member, path, counts)
+    except MemberRefused as refused:
         raise BadSource(REFUSED % refused) from None
-    except (tarfile.TarError, gzip.BadGzipFile, zlib.error, EOFError) as broken:
-        raise BadSource("The source is not a whole gzip tar: %s. Send the archive again." % broken) from None
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as broken:
+        raise BadSource("The source is not a whole zip: %s. Send the archive again." % broken) from None
     except OSError as failed:
         if failed.errno not in MEMBER_ERRORS:
             raise
@@ -287,11 +300,33 @@ def unpack(archive, target):
         raise BadSource(REFUSED % ("%r: %s" % (member, failed.strerror))) from None
 
 
-def require_a_plain_member(member, name):
-    if not (member.isfile() or member.isdir()):
-        raise tarfile.FilterError("%r is no plain file and no folder" % name)
-    if any(part in ("", ".", "..") or part.lower() == ".git" or not all(" " <= letter <= "~" for letter in part) for part in name.split("/")):
-        raise tarfile.FilterError("%r is not a plain name: use printable ASCII, and no part that is empty, ., .. or .git" % name)
+def below_the_top_folder(member):
+    name = member.filename.removesuffix("/")
+    kind = stat.S_IFMT(member.external_attr >> 16)
+    if kind not in (0, stat.S_IFDIR if member.is_dir() else stat.S_IFREG):
+        raise MemberRefused("%r is no plain file and no folder" % member.filename)
+    parts = name.split("/")
+    if any(part in ("", ".", "..") or part.lower() == ".git" or not all(" " <= letter <= "~" for letter in part) for part in parts):
+        raise MemberRefused("%r is not a plain name: use printable ASCII and a path below the top folder, with no part that is empty, ., .. or .git" % member.filename)
+    return "/".join(parts[1:])
+
+
+def copy_file(zipped, member, path, counts):
+    counts.files += 1
+    if counts.files > SOURCE_FILES:
+        raise MemberRefused("it holds more than %d files" % SOURCE_FILES)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    size = 0
+    with zipped.open(member) as source, open(path, "wb") as sink:
+        for chunk in iter(lambda: source.read(CHUNK), b""):
+            size += len(chunk)
+            counts.total += len(chunk)
+            if size > SOURCE_FILE_LIMIT:
+                raise MemberRefused("%r is over the limit of %d MiB" % (member.filename, SOURCE_FILE_LIMIT >> 20))
+            if counts.total > SOURCE_TOTAL_LIMIT:
+                raise MemberRefused("its files are over the limit of %d MiB in total" % (SOURCE_TOTAL_LIMIT >> 20))
+            sink.write(chunk)
+    os.chmod(path, 0o755 if (member.external_attr >> 16) & 0o111 else 0o644)
 
 
 def taken_before(number, highest):
@@ -299,15 +334,6 @@ def taken_before(number, highest):
         "The relay takes run number %d no more: run number %d came before it. Give this work to a new agent sandbox, "
         "which takes any run number. Send the next ticket to this sandbox with a run number above %d." % (number, highest, highest)
     )
-
-
-def require_within_the_limits(name, sizes):
-    if len(sizes) > CHANGE_LIMIT:
-        raise tarfile.FilterError("it holds more than %d files" % CHANGE_LIMIT)
-    if sizes[-1] > FILE_LIMIT:
-        raise tarfile.FilterError("%r is over the limit of %d MiB" % (name, FILE_LIMIT >> 20))
-    if sum(sizes) > TOTAL_LIMIT:
-        raise tarfile.FilterError("its files are over the limit of %d MiB in total" % (TOTAL_LIMIT >> 20))
 
 
 def after_the_effect(step, *arguments):

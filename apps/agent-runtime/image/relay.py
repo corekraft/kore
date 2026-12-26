@@ -108,7 +108,7 @@ class Relay(BaseHTTPRequestHandler):
         route = WORK_PATH.fullmatch(self.path)
         given = given_work(self.rfile.read(size))
         if route is None or given is None:
-            return self.refuse(400, 'Send {"ticket": "<text>", "source": "<base64 of a tar.gz with one top folder>"} to PUT /work/<number>.')
+            return self.refuse(400, 'Send {"ticket": "<text>", "source": "<base64 of a zip with one top folder>"} to PUT /work/<number>.')
         try:
             said = self.work.start(int(route[1]), *given)
         except (work.Busy, claude_input.NotWaiting) as refused:
