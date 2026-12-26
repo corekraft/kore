@@ -12,6 +12,8 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import javax.net.ssl.SSLHandshakeException
 
+const val GITHUB_ANSWER_BYTES = 40 * 1024 * 1024
+
 class GitHubUnreachable(
     message: String,
     cause: Throwable? = null,
@@ -60,8 +62,14 @@ class HttpGitHubTransport(
                 .method(method, content)
         bearer()?.let { request.header("Authorization", "Bearer $it") }
         return try {
-            val answer = client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray())
-            GitHubResponse(answer.statusCode(), answer.body())
+            val answer = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream())
+            val body = answer.body().use { it.readNBytes(GITHUB_ANSWER_BYTES + 1) }
+            if (body.size > GITHUB_ANSWER_BYTES) {
+                val over = "The answer of GitHub is over $GITHUB_ANSWER_BYTES bytes, so the service stopped reading it."
+                GitHubResponse(NO_ANSWER, ByteArray(0), IOException(over))
+            } else {
+                GitHubResponse(answer.statusCode(), body)
+            }
         } catch (failure: ConnectException) {
             throw unreachable(failure)
         } catch (failure: HttpConnectTimeoutException) {

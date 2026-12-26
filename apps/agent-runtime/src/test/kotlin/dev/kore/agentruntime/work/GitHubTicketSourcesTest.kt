@@ -1,0 +1,163 @@
+package dev.kore.agentruntime.work
+
+import dev.kore.agentruntime.result.GITHUB_ANSWER_BYTES
+import dev.kore.agentruntime.result.GitHubHosts
+import dev.kore.agentruntime.result.GitHubResponse
+import dev.kore.agentruntime.result.GitHubTransport
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.net.URI
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+private const val SHA = "0123456789abcdef0123456789abcdef01234567"
+private const val TOP = "kore-main"
+private const val MIB = 1024 * 1024
+
+private fun issue(
+    state: String = "open",
+    extra: String = "",
+    login: String = "junners",
+    type: String = "User",
+) = """{"state":"$state","title":"Add a note","body":"Write the note.","user":{"login":"$login","type":"$type"}$extra}"""
+
+private fun sources(
+    issue: String = issue(),
+    issueStatus: Int = 200,
+    archive: ByteArray = zipOf(mapOf("$TOP/docs/a.md" to "a".toByteArray())),
+): GitHubTicketSources =
+    GitHubTicketSources(
+        GitHubTransport { _, path, _ ->
+            when (path) {
+                "/repos/corekraft/kore/issues/7" -> GitHubResponse(issueStatus, issue.toByteArray())
+                "/repos/corekraft/kore/commits/main" -> GitHubResponse(200, """{"sha":"$SHA"}""".toByteArray())
+                "/corekraft/kore/zip/$SHA" -> GitHubResponse(200, archive)
+                else -> GitHubResponse(404, ByteArray(0))
+            }
+        },
+        GitHubHosts(URI.create("https://api.github.com"), URI.create("https://codeload.github.com")),
+    )
+
+private fun zipOf(files: Map<String, ByteArray>): ByteArray {
+    val out = ByteArrayOutputStream()
+    ZipOutputStream(out).use { zip ->
+        files.forEach { (name, bytes) ->
+            zip.putNextEntry(ZipEntry(name))
+            zip.write(bytes)
+            zip.closeEntry()
+        }
+    }
+    return out.toByteArray()
+}
+
+private fun namesIn(archive: ByteArray): List<String> =
+    ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+        generateSequence { zip.nextEntry }.map { it.name }.toList()
+    }
+
+class GitHubTicketSourcesTest {
+    @Test
+    fun `gives the title, the body and the base of an open ticket of the owner`() {
+        val source = sources().read(7)
+
+        assertEquals("Add a note", source.title)
+        assertEquals("Write the note.", source.body)
+        assertEquals(SHA, source.base)
+    }
+
+    @Test
+    fun `starts the work for a ticket of a kore app bot`() {
+        val source = sources(issue = issue(login = "kore-writer[bot]", type = "Bot")).read(7)
+
+        assertEquals("Add a note", source.title)
+    }
+
+    @Test
+    fun `refuses a closed ticket`() {
+        assertThrows(TicketNotUsable::class.java) { sources(issue = issue(state = "closed")).read(7) }
+    }
+
+    @Test
+    fun `refuses a pull request`() {
+        assertThrows(TicketNotUsable::class.java) {
+            sources(issue = issue(extra = ",\"pull_request\":{}")).read(7)
+        }
+    }
+
+    @Test
+    fun `refuses a ticket of an account that is not trusted`() {
+        assertThrows(TicketNotUsable::class.java) { sources(issue = issue(login = "someone")).read(7) }
+    }
+
+    @Test
+    fun `refuses a rate limit of GitHub`() {
+        assertThrows(SourceUnreadable::class.java) { sources(issueStatus = 403).read(7) }
+    }
+
+    @Test
+    fun `refuses a download over the size limit`() {
+        assertThrows(SourceUnreadable::class.java) {
+            sources(archive = ByteArray(GITHUB_ANSWER_BYTES + 1)).read(7)
+        }
+    }
+
+    @Test
+    fun `refuses an entry name with two dots`() {
+        val archive = zipOf(mapOf("$TOP/docs/../a.md" to ByteArray(1)))
+
+        assertThrows(SourceUnreadable::class.java) { sources(archive = archive).read(7) }
+    }
+
+    @Test
+    fun `refuses an absolute entry name`() {
+        val archive = zipOf(mapOf("/$TOP/docs/a.md" to ByteArray(1)))
+
+        assertThrows(SourceUnreadable::class.java) { sources(archive = archive).read(7) }
+    }
+
+    @Test
+    fun `refuses an entry name with a control character`() {
+        val archive = zipOf(mapOf("$TOP/docs/a\u0001.md" to ByteArray(1)))
+
+        assertThrows(SourceUnreadable::class.java) { sources(archive = archive).read(7) }
+    }
+
+    @Test
+    fun `keeps the docs files under the top folder and drops the other files`() {
+        val archive =
+            zipOf(
+                mapOf(
+                    "$TOP/README.md" to ByteArray(1),
+                    "$TOP/docs/a.md" to ByteArray(1),
+                    "$TOP/src/Main.kt" to ByteArray(1),
+                ),
+            )
+
+        assertEquals(listOf("$TOP/docs/a.md"), namesIn(sources(archive = archive).read(7).archive))
+    }
+
+    @Test
+    fun `refuses more than 1200 files below docs`() {
+        val archive = zipOf((1..1201).associate { "$TOP/docs/f$it.md" to ByteArray(1) })
+
+        assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
+    }
+
+    @Test
+    fun `refuses a docs file over 2 MiB`() {
+        val archive = zipOf(mapOf("$TOP/docs/big.md" to ByteArray(2 * MIB + 1)))
+
+        assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
+    }
+
+    @Test
+    fun `refuses more than 12 MiB of docs`() {
+        val archive = zipOf((1..7).associate { "$TOP/docs/f$it.md" to ByteArray(2 * MIB) })
+
+        assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
+    }
+}
