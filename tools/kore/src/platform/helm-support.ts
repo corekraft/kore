@@ -5,6 +5,7 @@ import {
   applicationImageArgs,
   alertForwardingHelmArgs,
   componentValues,
+  backupAlertDataSourceHelmArgs,
   componentVersion,
   dashboardSidecarHelmArgs,
   expandVersions,
@@ -27,6 +28,7 @@ export function configAnswers(): void {
   vi.mocked(alertForwardingHelmArgs).mockReturnValue([]);
   vi.mocked(componentValues).mockReturnValue([]);
   vi.mocked(componentVersion).mockReturnValue("1.2.3");
+  vi.mocked(backupAlertDataSourceHelmArgs).mockReturnValue([]);
   vi.mocked(dashboardSidecarHelmArgs).mockReturnValue([]);
   vi.mocked(expandVersions).mockImplementation((_repo, value) => value);
   vi.mocked(featureHelmArgs).mockReturnValue([]);

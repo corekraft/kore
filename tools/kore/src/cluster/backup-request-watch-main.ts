@@ -1,6 +1,17 @@
 import { createServer, type Server } from "node:http";
+import { inClusterApiRequest } from "./backup-freshness-api.js";
+import {
+  backupMetricsText,
+  expectedDatabasesOf,
+  readFreshnessRecords,
+} from "./backup-freshness-metrics.js";
 import { createBeat, type Beat } from "./backup-request-watch-beat.js";
 import { watchRequestsWithin } from "./backup-request-watch.js";
+
+export interface ProbeAnswer {
+  status: number;
+  body: string;
+}
 
 export interface StopSource {
   once: (event: "SIGINT" | "SIGTERM", listener: () => void) => unknown;
@@ -9,6 +20,7 @@ export interface StopSource {
 const defaultProbePort = 8081;
 const readyLimitMilliseconds = 120_000;
 const liveLimitMilliseconds = 300_000;
+const metricsReadLimitMilliseconds = 5_000;
 
 export function probeStatus(beat: Beat, path: string | undefined): number {
   if (path === "/readyz") {
@@ -34,9 +46,40 @@ export function probePort(env: NodeJS.ProcessEnv): number {
   return port;
 }
 
-function listenForProbes(beat: Beat, port: number): Promise<Server> {
+export async function answerProbe(
+  beat: Beat,
+  path: string | undefined,
+  readMetrics: () => Promise<string>,
+  report: (message: string) => void = () => {},
+): Promise<ProbeAnswer> {
+  if (path !== "/metrics") {
+    return { status: probeStatus(beat, path), body: "" };
+  }
+  try {
+    return { status: 200, body: await readMetrics() };
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    const message = `the watcher cannot serve /metrics: ${cause}. Fix the cause above, because Prometheus has no backup numbers until /metrics answers 200`;
+    report(message);
+    return { status: 500, body: message };
+  }
+}
+
+function listenForProbes(
+  beat: Beat,
+  port: number,
+  readMetrics: () => Promise<string>,
+): Promise<Server> {
   const server = createServer((request, response) => {
-    response.writeHead(probeStatus(beat, request.url)).end();
+    void answerProbe(beat, request.url, readMetrics, (message) =>
+      console.error(message),
+    ).then((answer) => {
+      response
+        .writeHead(answer.status, {
+          "content-type": "text/plain; version=0.0.4",
+        })
+        .end(answer.body);
+    });
   });
   return new Promise((listening, failed) => {
     server.once("error", (error) => {
@@ -69,13 +112,58 @@ export async function watchRequestsUntilStopped(
       "KUBERNETES_SERVICE_HOST is not set, so the request watcher cannot reach the API server: run the request watcher in a pod of the cluster, because Kubernetes sets that variable in every pod",
     );
   }
+  const expected = expectedDatabasesOf(env);
+  const watched = requestsWatchedOf(env);
   const beat = createBeat(() => Date.now());
-  const probes = await listenForProbes(beat, probePort(env));
+  const probes = await listenForProbes(beat, probePort(env), async () =>
+    backupMetricsText(
+      expected,
+      await readFreshnessRecords(
+        inClusterApiRequest(env, metricsReadLimitMilliseconds),
+      ),
+    ),
+  );
   try {
-    await watchRequestsWithin(env, stop.signal, () => beat.beat());
+    if (watched) {
+      await watchRequestsWithin(env, stop.signal, () => beat.beat());
+    } else {
+      await keepBeating(stop.signal, () => beat.beat());
+    }
   } finally {
     await closeProbes(probes);
   }
+}
+
+export function requestsWatchedOf(env: NodeJS.ProcessEnv): boolean {
+  const raw = env["KORE_WATCH_REQUESTS"];
+  if (raw === undefined || raw === "on") {
+    return true;
+  }
+  if (raw === "off") {
+    return false;
+  }
+  throw new Error(
+    `KORE_WATCH_REQUESTS is "${raw}", which is neither on nor off: set it to on while backup-request-hook is on, or to off while it is off`,
+  );
+}
+
+const idleBeatMilliseconds = 30_000;
+
+export function keepBeating(
+  signal: AbortSignal,
+  beat: () => void,
+): Promise<void> {
+  return new Promise((finished) => {
+    if (signal.aborted) {
+      finished();
+      return;
+    }
+    const timer = setInterval(beat, idleBeatMilliseconds);
+    signal.addEventListener("abort", () => {
+      clearInterval(timer);
+      finished();
+    });
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
