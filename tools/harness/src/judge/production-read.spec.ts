@@ -111,8 +111,8 @@ describe("productionRead reads nothing for a pattern that is neither feature-fla
     expect(read).toEqual({
       overlays: [],
       constants: [],
-      unreadable: [],
       gates: { before: new Map(), after: new Map() },
+      failures: [],
     });
     expect(api).not.toHaveBeenCalled();
   });
