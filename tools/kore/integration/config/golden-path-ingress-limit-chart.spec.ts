@@ -10,6 +10,7 @@ const frontendImage = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
 const refusal =
   "ingress.internalGateway is required while golden-path-ingress-limit is on: set its name and namespace to the internal platform Gateway, or turn golden-path-ingress-limit off; kore passes it while service-listener-sets is on";
+const probeAddress = "169.254.7.127/32";
 
 async function renderArgs(...set: string[]): Promise<string> {
   const root = await findRoot();
@@ -54,11 +55,8 @@ const flagOff = ["--set", "features.golden-path-ingress-limit=false"];
 const documents = (rendered: string): string[] =>
   rendered.split("\n---\n").filter((doc) => /^kind: NetworkPolicy$/m.test(doc));
 
-const onlyPolicy = (rendered: string): unknown => {
-  const found = documents(rendered);
-  expect(found).toHaveLength(1);
-  return parse(found.join("\n---\n"));
-};
+const policies = (rendered: string): unknown[] =>
+  documents(rendered).map((doc) => parse(doc));
 
 const gatewayPeer = (gateway: string) => ({
   namespaceSelector: {
@@ -91,25 +89,74 @@ const policy = (gatewayPeers: object[]) => ({
           },
         ],
       },
+      { from: [{ ipBlock: { cidr: probeAddress } }] },
     ],
   },
 });
 
-test("with golden-path-ingress-limit on the workload renders one NetworkPolicy that admits the release namespace, both shared gateways and cnpg-system", async () => {
+const databasePolicy = {
+  apiVersion: "networking.k8s.io/v1",
+  kind: "NetworkPolicy",
+  metadata: {
+    name: "auth-database-ingress-limit",
+    labels: { "app.kubernetes.io/part-of": "auth" },
+  },
+  spec: {
+    podSelector: {
+      matchExpressions: [{ key: "cnpg.io/cluster", operator: "Exists" }],
+    },
+    policyTypes: ["Ingress"],
+    ingress: [
+      {
+        from: [
+          {
+            namespaceSelector: {
+              matchLabels: { "kubernetes.io/metadata.name": "kore-backup" },
+            },
+          },
+        ],
+        ports: [{ protocol: "TCP", port: 5432 }],
+      },
+    ],
+  },
+};
+
+test("with golden-path-ingress-limit on the workload renders the release namespace policy and the database policy, each as its exact object", async () => {
   const rendered = await renderArgs(
     ...workload,
     ...internalGateway,
     ...externalGateway,
     ...flagOn,
   );
-  expect(onlyPolicy(rendered)).toEqual(
+  expect(policies(rendered)).toEqual([
     policy([gatewayPeer("kore-gateway"), gatewayPeer("kore-gateway-external")]),
-  );
+    databasePolicy,
+  ]);
 });
 
-test("with golden-path-ingress-limit on and no external gateway declared, the policy admits only the internal gateway", async () => {
+test("with golden-path-ingress-limit on and no external gateway declared, the release namespace policy admits only the internal gateway", async () => {
   const rendered = await renderArgs(...workload, ...internalGateway, ...flagOn);
-  expect(onlyPolicy(rendered)).toEqual(policy([gatewayPeer("kore-gateway")]));
+  expect(policies(rendered)).toEqual([
+    policy([gatewayPeer("kore-gateway")]),
+    databasePolicy,
+  ]);
+});
+
+test("the release namespace policy admits the mesh probe address 169.254.7.127/32 for every pod", async () => {
+  const rendered = await renderArgs(...workload, ...internalGateway, ...flagOn);
+  expect(policies(rendered)[0]).toMatchObject({
+    spec: {
+      podSelector: {},
+      ingress: expect.arrayContaining([
+        { from: [{ ipBlock: { cidr: probeAddress } }] },
+      ]),
+    },
+  });
+});
+
+test("the database policy selects only the cnpg.io/cluster pods and admits the kore-backup namespace on TCP 5432 alone", async () => {
+  const rendered = await renderArgs(...workload, ...internalGateway, ...flagOn);
+  expect(policies(rendered)[1]).toEqual(databasePolicy);
 });
 
 test("with golden-path-ingress-limit on and no internal gateway the render is refused with the value to set", async () => {

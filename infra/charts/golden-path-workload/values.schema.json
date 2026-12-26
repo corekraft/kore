@@ -249,7 +249,7 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged. golden-path-ingress-limit renders one NetworkPolicy for the release namespace, admitting its own pods, the gateways named in ingress.internalGateway and ingress.externalGateway, and cnpg-system; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged. golden-path-ingress-limit renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress.internalGateway and ingress.externalGateway, cnpg-system and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the database pods; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },

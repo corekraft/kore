@@ -34,4 +34,28 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: cnpg-system
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Values.service }}-database-ingress-limit
+  labels:
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: cnpg.io/cluster
+        operator: Exists
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-backup
+      ports:
+        - protocol: TCP
+          port: 5432
 {{- end }}
