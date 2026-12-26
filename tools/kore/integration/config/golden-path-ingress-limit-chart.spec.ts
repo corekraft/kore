@@ -245,7 +245,7 @@ test("with golden-path-ingress-limit on and service-listener-sets on, the releas
   ]);
 });
 
-test("the flag golden-path-ingress-limit turns on without service-listener-sets, because the flag declares no requires", async () => {
+test("the flag golden-path-ingress-limit requires platform-shared-gateway and does not require service-listener-sets", async () => {
   const root = await findRoot();
   const catalog = parse(
     await readFile(join(root, "infra/catalog/flags.yaml"), "utf8"),
@@ -253,7 +253,8 @@ test("the flag golden-path-ingress-limit turns on without service-listener-sets,
   const entry = catalog.flags.find(
     (flag) => flag.name === "golden-path-ingress-limit",
   );
-  expect(entry?.requires).toBeUndefined();
+  expect(entry?.requires).toEqual(["platform-shared-gateway"]);
+  expect(entry?.requires).not.toContain("service-listener-sets");
 });
 
 test("the release namespace policy leaves out the pods of an app's own Gateway", async () => {
