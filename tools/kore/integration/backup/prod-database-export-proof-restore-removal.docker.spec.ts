@@ -36,6 +36,8 @@ test.runIf(enabled)(
     expect(
       calls.slice(stopped + 1).some((call) => call.startsWith("ps -a")),
     ).toBe(true);
+    expect(outcome.stdout).toContain("STOP: restore failed. Only the SQLSTATE");
+    expect(outcome.stdout).not.toContain("STOP: the copy container");
   },
   minute,
 );
