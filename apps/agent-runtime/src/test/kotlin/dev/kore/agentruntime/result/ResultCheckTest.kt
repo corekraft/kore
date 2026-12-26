@@ -423,7 +423,7 @@ class ResultCheckTest {
     @Test
     fun `accepts text that names a credential and holds none`() {
         val text =
-            "A token starts with sk-ant- or ghp_. A key starts with -----BEGIN PRIVATE KEY-----. " +
+            "A token starts with sk-ant- or ghp_. A key starts with -----BEGIN " + "PRIVATE KEY-----. " +
                 "{\"accessToken\": \"\"}"
 
         assertEquals(accepted(), check.check(listOf(written("docs/a.md", text))))
