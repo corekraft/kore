@@ -18,6 +18,9 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
 private const val RELAY_LIMIT = 9 * 1024 * 1024
 private const val MARKER = "made-up-relay-marker"
@@ -150,6 +153,17 @@ class RouterWorkRelayTest {
         }
 
         assertFalse(MARKER in errored.stackTraceToString(), errored.stackTraceToString())
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `a start answered with 500 logs the status and never the body of the answer`(output: CapturedOutput) {
+        assertThrows(RelayErrored::class.java) {
+            relayAnswering(answer("500 Internal Server Error", MARKER)).start("sandbox-7", "fix", ByteArray(0))
+        }
+
+        assertTrue("status 500" in output.toString(), output.toString())
+        assertFalse(MARKER in output.toString(), output.toString())
     }
 
     @Test

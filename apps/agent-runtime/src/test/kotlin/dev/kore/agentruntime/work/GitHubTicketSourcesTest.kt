@@ -5,9 +5,13 @@ import dev.kore.agentruntime.result.GitHubResponse
 import dev.kore.agentruntime.result.GitHubTransport
 import dev.kore.agentruntime.result.GitHubUnreachable
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -74,6 +78,21 @@ private fun namesIn(archive: ByteArray): List<String> =
     }
 
 class GitHubTicketSourcesTest {
+    @Test
+    fun `refuses a ticket that GitHub does not find as not usable, so the answer names WORK_TICKET`() {
+        assertThrows(TicketNotUsable::class.java) { sources(issueStatus = 404).read(7) }
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `logs the status of a failed source answer and never the ticket text`(output: CapturedOutput) {
+        assertThrows(SourceUnreadable::class.java) { sources(issueStatus = 500).read(7) }
+
+        assertTrue("status 500" in output.toString(), output.toString())
+        assertFalse("Write the note." in output.toString(), output.toString())
+        assertFalse("Add a note" in output.toString(), output.toString())
+    }
+
     @Test
     fun `gives the title, the body and the base of an open ticket of the owner`() {
         val source = sources().read(7)

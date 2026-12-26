@@ -9,6 +9,7 @@ import dev.kore.agentruntime.work.RelayRefused
 import dev.kore.agentruntime.work.RelayState
 import dev.kore.agentruntime.work.WorkRelay
 import java.util.Base64
+import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
@@ -22,6 +23,7 @@ private val CLIENT_ERRORS = 400..499
 
 class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
     private val json = JsonMapper.builder().build()
+    private val log = LoggerFactory.getLogger(RouterWorkRelay::class.java)
 
     override fun start(sandbox: String, ticket: String, archive: ByteArray): RelayState {
         val body = json.writeValueAsBytes(
@@ -34,9 +36,18 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
                     val node = bodyOf(answer)
                     if (endedWithoutChanges(node)) RelayState.Working else state(node)
                 }
-                in CLIENT_ERRORS -> throw RelayRefused(answer.status)
-                SERVER_ERROR -> throw RelayErrored()
-                else -> throw RelayFailed()
+                in CLIENT_ERRORS -> {
+                    log.warn("The relay answered status {} to the start, so the start is refused", answer.status)
+                    throw RelayRefused(answer.status)
+                }
+                SERVER_ERROR -> {
+                    log.warn("The relay answered status {} to the start, so the start failed", answer.status)
+                    throw RelayErrored()
+                }
+                else -> {
+                    log.warn("The relay answered status {} to the start, which the service does not take", answer.status)
+                    throw RelayFailed()
+                }
             }
         }
     }
@@ -46,14 +57,18 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
             when (answer.status) {
                 OK -> state(bodyOf(answer))
                 NOT_FOUND -> null
-                else -> throw RelayFailed()
+                else -> {
+                    log.warn("The relay answered status {} to the read, which the service does not take", answer.status)
+                    throw RelayFailed()
+                }
             }
         }
 
     private fun <T> route(sandbox: String, line: String, headers: List<String>, body: ByteArray, read: (Answer) -> T): T =
         try {
             channel.exchange(sandbox, line, headers, body, read)
-        } catch (_: SubstrateFailed) {
+        } catch (error: SubstrateFailed) {
+            log.warn("The relay could not be reached, so the call failed: cause {}", error.javaClass.simpleName)
             throw RelayFailed()
         }
 

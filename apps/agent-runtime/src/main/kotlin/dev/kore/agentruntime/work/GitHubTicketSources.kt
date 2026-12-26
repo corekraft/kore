@@ -3,6 +3,7 @@ package dev.kore.agentruntime.work
 import dev.kore.agentruntime.result.GITHUB_ANSWER_BYTES
 import dev.kore.agentruntime.result.GitHubTransport
 import dev.kore.agentruntime.result.GitHubUnreachable
+import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -23,6 +24,8 @@ private const val DOCS_BYTES = 12 * MIB
 private const val ARCHIVE_BYTES = 512 * MIB
 private const val ARCHIVE_ENTRIES = 50_000
 private const val BUFFER = 8192
+private const val OK = 200
+private const val NOT_FOUND = 404
 
 class GitHubTicketSources(
     private val api: GitHubTransport,
@@ -30,9 +33,10 @@ class GitHubTicketSources(
     private val owner: String,
 ) : TicketSources {
     private val mapper = ObjectMapper()
+    private val log = LoggerFactory.getLogger(GitHubTicketSources::class.java)
 
     override fun read(ticket: Int): TicketSource {
-        val issue = json("/repos/$REPO/issues/$ticket")
+        val issue = json("/repos/$REPO/issues/$ticket", TicketNotUsable())
         if (owner.isBlank() && personOf(issue.get("user"))) throw OwnerLoginNotSet()
         if (issue.path("state").asText() != "open" || issue.hasNonNull("pull_request") || !trusted(issue.get("user"))) {
             throw TicketNotUsable()
@@ -65,29 +69,48 @@ class GitHubTicketSources(
         field: String,
     ): String = node.get(field)?.takeIf { it.isTextual }?.asText() ?: throw SourceUnreadable()
 
-    private fun json(path: String): JsonNode {
+    private fun json(
+        path: String,
+        notFound: RuntimeException = SourceUnreadable(),
+    ): JsonNode {
         val node =
             try {
-                mapper.readTree(answer(api, path))
-            } catch (_: JacksonException) {
+                mapper.readTree(answer(api, path, notFound))
+            } catch (error: JacksonException) {
+                log.warn("GitHub answered a body that is not JSON, so the source is unreadable: cause {}", error.javaClass.simpleName)
                 throw SourceUnreadable()
             }
-        if (!node.isObject) throw SourceUnreadable()
+        if (!node.isObject) {
+            log.warn("GitHub answered a JSON value that is not an object, so the source is unreadable")
+            throw SourceUnreadable()
+        }
         return node
     }
 
     private fun answer(
         transport: GitHubTransport,
         path: String,
+        notFound: RuntimeException = SourceUnreadable(),
     ): ByteArray {
         val response =
             try {
                 transport.send("GET", path, null)
             } catch (unreachable: GitHubUnreachable) {
+                log.warn("GitHub could not be reached for a source of the ticket: cause {}", unreachable.javaClass.simpleName)
                 throw SourceUnreadable(unreachable.message)
             }
-        response.failure?.let { throw SourceUnreadable(it.message) }
-        if (response.status != 200 || response.body.size > GITHUB_ANSWER_BYTES) throw SourceUnreadable()
+        response.failure?.let { failure ->
+            log.warn("A source of the ticket failed on the way to GitHub: cause {}", failure.javaClass.simpleName)
+            throw SourceUnreadable(failure.message)
+        }
+        if (response.status == NOT_FOUND) {
+            log.warn("GitHub answered status 404 for a source of the ticket, so the source is not found")
+            throw notFound
+        }
+        if (response.status != OK || response.body.size > GITHUB_ANSWER_BYTES) {
+            log.warn("GitHub answered status {} for a source of the ticket, so the source is unreadable", response.status)
+            throw SourceUnreadable()
+        }
         return response.body
     }
 
