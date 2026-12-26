@@ -1,4 +1,4 @@
-import type { Runner } from "../runtime/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 import { APPLICATIONS } from "./readiness-argocd.js";
 
 export interface ApplicationTarget {
@@ -115,7 +115,20 @@ export async function withSelfHealPaused<T>(
   target: ApplicationTarget,
   body: () => Promise<T>,
 ): Promise<T> {
-  const document = await readApplication(target);
+  let document: Application;
+  try {
+    document = await readApplication(target);
+  } catch (error) {
+    if (!(
+      error instanceof CommandError && /NotFound/.test(error.result.stderr)
+    )) {
+      throw error;
+    }
+    target.log(
+      `Application ${target.application} does not exist in namespace argocd; running with no pause`,
+    );
+    return await body();
+  }
   showApplication(target, document);
   const saved = document.spec?.syncPolicy?.automated ?? null;
   if (saved === null) {
