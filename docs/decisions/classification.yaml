@@ -1557,11 +1557,6 @@
       "home": "agent-runtime",
       "why": "Lets the chart of the agent runtime state flags of that one service from a file, and sets the limits of it.",
     },
-  "0405":
-    {
-      "home": "secrets",
-      "why": "Sets how the secrets API verifies a caller's token and logs in to OpenBao for each suborg, which only the secrets domain decides.",
-    },
   "0408":
     {
       "home": "catalog-engine",
@@ -1601,5 +1596,10 @@
     {
       "home": "platform",
       "why": "Sets the language rule for every tool under tools/, which binds the whole repository.",
+    },
+  "0429":
+    {
+      "home": "secrets",
+      "why": "Sets how the secrets API verifies a caller's token and logs in to OpenBao for each suborg, which only the secrets domain decides.",
     },
 }

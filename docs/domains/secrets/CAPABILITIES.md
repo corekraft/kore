@@ -445,7 +445,7 @@ both ADRs are accepted now, so the status command writes its rung.
 - **`secrets-api`**: the secrets API server, which verifies a Keycloak token,
   logs in to OpenBao per suborg with its own identity, and serves the write,
   list and DELETE routes. It rests on the proposed ADR
-  [The secrets API verifies a Keycloak token, logs in to OpenBao per suborg with its own identity, and deletes every version](decisions/0405-the-secrets-api-verifies-a-keycloak-token-logs-in-to-openbao-per-suborg-with-its-own-identity-and-deletes-every-version.md).
+  [The secrets API verifies a Keycloak token, logs in to OpenBao per suborg with its own identity, and deletes every version](decisions/0429-the-secrets-api-verifies-a-keycloak-token-logs-in-to-openbao-per-suborg-with-its-own-identity-and-deletes-every-version.md).
   It enters the list above once that ADR is accepted. Flag: `secrets-api`, off in
   every overlay. Products: secrets, with requests to the owners of the image and
   the overlay wiring. Items: [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369) and [request(secrets): the secret of an agent client reaches the namespace keycloak from the Secrets API](https://github.com/corekraft/kore/issues/8512).
