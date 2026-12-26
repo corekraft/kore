@@ -1,0 +1,68 @@
+package dev.kore.agentruntime.work
+
+import dev.kore.agentruntime.result.FileChange
+
+class TicketSource(
+    val title: String,
+    val body: String,
+    val base: String,
+    val archive: ByteArray,
+)
+
+fun interface TicketSources {
+    fun read(ticket: Int): TicketSource
+}
+
+class TicketNotUsable : RuntimeException()
+
+class SourceUnreadable : RuntimeException()
+
+class SourceTooLarge : RuntimeException()
+
+sealed interface RelayState {
+    data object Working : RelayState
+
+    data object Waiting : RelayState
+
+    data object NotStarted : RelayState
+
+    data object Unreadable : RelayState
+
+    data object TooLarge : RelayState
+
+    class Ended(
+        val changes: List<FileChange>,
+    ) : RelayState
+}
+
+interface WorkRelay {
+    fun start(
+        sandbox: String,
+        ticket: String,
+        archive: ByteArray,
+    ): RelayState
+
+    fun read(sandbox: String): RelayState?
+}
+
+class RelayFailed : RuntimeException()
+
+enum class WorkState { WORKING, WAITING, CHECKED, REFUSED, FAILED }
+
+data class WorkStatus(
+    val ticket: Int,
+    val state: WorkState,
+    val code: String?,
+    val digest: String?,
+)
+
+interface TicketWork {
+    fun call(
+        sandbox: String,
+        ticket: Int,
+    ): WorkStatus
+}
+
+class SandboxRefusesWork : RuntimeException()
+
+class WorkBusy : RuntimeException()
