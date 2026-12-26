@@ -883,7 +883,7 @@
           }
       },
       {
-        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_99c171b463a9@sha256:<SERVICE_DIGEST_PUBLISH_3>",
+        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_99c171b463a9@sha256:5f476ebec9beba3eed44d433bb923351ef993e9e9a038a556ecbb0c23c3b4647",
         "name": "agent-runtime-service",
         "component": "kore-agent-runtime",
         "evidence":
@@ -900,7 +900,7 @@
           }
       },
       {
-        "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_99c171b463a9@sha256:<SANDBOX_DIGEST_PUBLISH_3>",
+        "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_99c171b463a9@sha256:49c25ddfa9bbc3a6c679a197b87a7b02f42fb3ecd36874226b0e8d30bdd28f3d",
         "name": "agent-runtime-agent-sandbox",
         "component": "kore-agent-substrate",
         "evidence":
