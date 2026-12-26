@@ -45,7 +45,7 @@ describe("refusalFor", () => {
     ["WORK_OFF", "turn its flag on"],
     ["WORK_SANDBOX", "Check its id"],
     ["WORK_TICKET", "Check the number"],
-    ["WORK_BUSY", "works on another ticket"],
+    ["WORK_BUSY", "already has another ticket"],
     ["WORK_SOURCE", "could not read the source"],
     ["WORK_SOURCE_SIZE", "too large"],
     ["WORK_RELAY", "relay into the agent sandbox failed"],

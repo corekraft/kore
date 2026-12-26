@@ -23,7 +23,7 @@ const nextSteps: Record<string, string> = {
   WORK_TICKET:
     "The service does not take this ticket number. Check the number, then run the command again.",
   WORK_BUSY:
-    "The agent sandbox works on another ticket. One ticket for each sandbox, and a new ticket needs a new sandbox.",
+    "The agent sandbox already has another ticket. One ticket for each sandbox, and a new ticket needs a new sandbox.",
   WORK_SOURCE: `The service could not read the source of the ticket. ${retryStep}`,
   WORK_SOURCE_SIZE:
     "The source of the ticket is too large for the agent sandbox. Shorten the ticket, then run the command again.",
