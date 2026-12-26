@@ -10,7 +10,7 @@ import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
 import type { Api } from "./manifest-source.js";
-import { productionRead } from "./production-read.js";
+import { productionRead, productionTurnOnOf } from "./production-read.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -48,18 +48,23 @@ export async function hintsOf(
     return { activation };
   }
   const read = await productionRead(pattern, api, repo, view, files);
-  const hints = hintsFor(
+  const turnOn = productionTurnOnOf(
     pattern,
     files,
     read.overlays,
-    read.constants,
-    read.gates,
+    read.failures,
   );
+  const hints =
+    pattern === "feature-flagged" || pattern === NONE
+      ? hintsFor(pattern, files, read.overlays, read.constants, read.gates)
+      : hintsFor(pattern, files, [], [], read.gates);
+  const checked: Hints =
+    turnOn === undefined ? hints : { ...hints, productionTurnOn: turnOn };
   if (pattern !== NONE) {
-    return hints;
+    return checked;
   }
   return {
-    ...hints,
+    ...checked,
     unreadableFlagSources: read.unreadable ?? [],
     provenAtBase: provesAtBase(view.body, view.headSha),
     title: view.title,
