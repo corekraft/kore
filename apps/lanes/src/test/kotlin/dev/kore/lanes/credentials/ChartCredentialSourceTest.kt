@@ -73,4 +73,36 @@ class ChartCredentialSourceTest {
             .hasMessageContaining("/run/lanes/github")
             .hasMessageNotContaining(credential)
     }
+
+    @Test
+    fun `counts a configured file path as configured, even when the file holds no value`() {
+        assertThat(
+                chartCredentialConfigured(filePath = "/run/lanes/github", environment = { null }, reference = "lanes-github")
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun `counts a variable with a value as configured`() {
+        assertThat(
+                chartCredentialConfigured(filePath = "", environment = { credential }, reference = "lanes-github")
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun `counts a variable of spaces as not configured, as the credential is absent`() {
+        assertThat(
+                chartCredentialConfigured(filePath = "", environment = { "   " }, reference = "lanes-github")
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun `counts no file path and no variable as not configured`() {
+        assertThat(
+                chartCredentialConfigured(filePath = "", environment = { null }, reference = "lanes-github")
+            )
+            .isFalse()
+    }
 }

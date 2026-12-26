@@ -16,13 +16,19 @@ vi.mock("./factory-sources.js", () => ({
 const AT = "2026-03-04T10:00:00.000Z";
 const REPO = "https://github.com/corekraft/kore";
 
+const OLD_FULL = "2026-03-01T09:00:00Z";
+const NEW_PUSH = "2026-03-04T09:30:00Z";
+const LATER = "2026-03-05T09:30:00Z";
+
 const run = (
   databaseId: number,
   conclusion: string | null = "success",
+  updatedAt: string = AT,
 ): MainRun => ({
   databaseId,
   status: conclusion === null ? "in_progress" : "completed",
   conclusion,
+  updatedAt,
 });
 
 const WAITING = {
@@ -89,6 +95,8 @@ const EXPECTED = {
     pushRun: "22",
     fullRunUrl: `${REPO}/actions/runs/21`,
     pushRunUrl: `${REPO}/actions/runs/22`,
+    fullRunCompletedAt: AT,
+    pushRunCompletedAt: AT,
     headSha: "1c0bde3f",
     checkedAt: AT,
   },
@@ -175,6 +183,36 @@ describe("main in the factory record", () => {
   });
 });
 
+describe("the completion time of each run in main", () => {
+  it("dates an old full run beside a new push run, each by its own completion time", () => {
+    const main = {
+      ...PARTS.main,
+      headSha: "a".repeat(40),
+      fullRuns: [run(41, "success", OLD_FULL)],
+      pushRuns: [run(52, "success", NEW_PUSH)],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      fullRunCompletedAt: OLD_FULL,
+      pushRunCompletedAt: NEW_PUSH,
+    });
+  });
+
+  it("dates the linked run, not a newer cancelled or skipped one", () => {
+    const main = {
+      ...PARTS.main,
+      headSha: "a".repeat(40),
+      fullRuns: [run(41, "success", OLD_FULL), run(51, "cancelled", LATER)],
+      pushRuns: [run(52, "success", NEW_PUSH), run(62, "skipped", LATER)],
+    };
+
+    expect(built({ main }).record.main).toMatchObject({
+      fullRunCompletedAt: OLD_FULL,
+      pushRunCompletedAt: NEW_PUSH,
+    });
+  });
+});
+
 describe("the factory record", () => {
   it("holds main, the environments, the release, the wait and the totals, and the schema accepts it", async () => {
     const { checkSnapshot } = await vi.importActual<{
@@ -217,6 +255,8 @@ describe("the factory record", () => {
       pushRun: null,
       fullRunUrl: null,
       pushRunUrl: null,
+      fullRunCompletedAt: null,
+      pushRunCompletedAt: null,
       headSha: null,
     });
   });

@@ -9,8 +9,8 @@ import { parseBrief } from "./brief.js";
 import { DOUBT_ADVISOR_REASON } from "./doubt-to-advisor.js";
 import { gatesOf, heldByOwner } from "./inbox-route-gates.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
-import { matchedText } from "./matched-text.js";
-import { matchedBy } from "./matcher.js";
+import { matchedParts } from "./matched-text.js";
+import { matchedByParts } from "./matcher.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("./brief.js", () => ({
@@ -21,8 +21,8 @@ vi.mock("./markers.js", () => ({
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
 }));
-vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
-vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
+vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn() }));
+vi.mock("./matcher.js", () => ({ matchedByParts: vi.fn() }));
 vi.mock("./inbox-route-gates.js", () => ({
   gatesOf: vi.fn(),
   heldByOwner: vi.fn(),
@@ -33,9 +33,9 @@ vi.mock("./two-way-route.js", () => ({
 
 const ISSUE = 3268;
 const BODY = "the brief body";
-const MATCHED = "the question and the options";
+const MATCHED = { question: "", other: ["the question and the options"] };
 const SCREENED = "the question, the recommendation and the reversibility";
-const DOUBT_GATE = { on: true, text: MATCHED, screened: SCREENED };
+const DOUBT_GATE = { on: true, parts: MATCHED, screened: SCREENED };
 
 function brief(): BriefResult {
   return {
@@ -80,8 +80,8 @@ const CHALLENGER = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(parseBrief).mockReturnValue(brief());
-  vi.mocked(matchedText).mockReturnValue(MATCHED);
-  vi.mocked(matchedBy).mockReturnValue(undefined);
+  vi.mocked(matchedParts).mockReturnValue(MATCHED);
+  vi.mocked(matchedByParts).mockReturnValue(undefined);
   vi.mocked(gatesOf).mockReturnValue([undefined, DOUBT_GATE]);
   vi.mocked(heldByOwner).mockReturnValue(false);
   vi.mocked(decisionRoute).mockReturnValue(CHALLENGER);

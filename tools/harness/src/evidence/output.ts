@@ -71,7 +71,7 @@ function cutLine(line: string, width: number): string {
   return `${kept} [cut ${chars.length - width} characters]`;
 }
 
-function plainText(output: string, lineWidth: number | undefined): string {
+export function plainText(output: string, lineWidth?: number): string {
   const text = withoutEscapeColors(output)
     .replaceAll(CARET_COLOR_CODE, "")
     .replace(/\n$/, "");

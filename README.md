@@ -27,8 +27,9 @@ trust, generates/reuses a local API token and syncs local secrets, builds each
 locked application, publishes it to the in-cluster registry, signs and verifies
 the registry digest, then deploys that exact digest. The token is stored at
 `.kore/state/environments/<environment>/reference-api-token` with owner-only permissions and survives
-`local down --prune`; it is never committed. Optional SOPS-encrypted local
-secret documents can still be placed in `infra/environments/local/secrets/`.
+`local down --prune`; it is never committed. No new encrypted secret enters
+git ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)).
+The listed local document `infra/environments/local/secrets/sops-canary.enc.yaml` stays.
 
 The registry location is one per-environment variable, `registry.address` in
 `environment.yaml` (local: `10.96.0.50:5000`, inside `cluster.serviceCidr`;
@@ -417,6 +418,6 @@ is the source of truth.
 
 `kore delivery-pass` decides one delivery pass for one app from its facts file, passed with `--input <facts.json>`, and prints the decision as JSON. It is read-only: it runs no command, pushes, merges and writes no file. The facts file is one JSON object with `app`, `queueItems`, `queueState`, `pullRequest`, the optional `flagState` and `revert`, and `facts`, the answers each check reads, such as `registryHolds` and `signature`. Each part reports `skipped` while its flag is off, and the command reads no network or cluster.
 
-`kore app-secret` writes one application secret's value into an environment's secrets folder, encrypted with sops. The value comes on stdin only. It prints the written path and the SHA-256 digest of that ciphertext file. It builds, deploys and reads nothing. See [Enter an application secret](docs/domains/secrets/runbooks/enter-an-application-secret.md).
+`kore app-secret` refuses to write anything. An application secret never enters git, not even encrypted, and the secrets API has no route yet, so no other way to enter one exists. It names the runbook and touches nothing. See [Enter an application secret](docs/domains/secrets/runbooks/enter-an-application-secret.md).
 
 `kore app-images` is read-only; pass it the application directory. It validates an application's `VERSION` (its semver) and `images.json` (the images its platform workflow builds, evaluates and signs) and prints the plan as JSON. It exits 1 and names every problem it finds, so the workflow builds only what is declared ([App images are trusted by the platform workflow's identity and three attestations](docs/domains/images/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md)).

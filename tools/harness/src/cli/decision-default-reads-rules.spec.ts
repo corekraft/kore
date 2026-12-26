@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  matchedBy,
-  matchedText,
+  matchedByParts,
+  matchedParts,
   parseBrief,
   parseVerdict,
   parseWriterMarker,
@@ -12,6 +12,8 @@ import { readGraphIssues, type IssueInput } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
 import { carriedOfPort } from "./decision-carry.js";
 import { readDueDecisions } from "./decision-default-reads.js";
+
+const MATCHED_PARTS = { question: "", other: ["the matched text"] };
 
 vi.mock("../decision/index.js", () => ({
   ONE_WAY_WAIT_LABEL: "decision:one-way-wait",
@@ -25,8 +27,8 @@ vi.mock("../decision/index.js", () => ({
     { category: "destruction" },
     { category: "credentials" },
   ],
-  matchedBy: vi.fn(),
-  matchedText: vi.fn(),
+  matchedByParts: vi.fn(),
+  matchedParts: vi.fn(),
   parseBrief: vi.fn(),
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
@@ -98,8 +100,8 @@ beforeEach(() => {
   );
   vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
   vi.mocked(unreadableVerdicts).mockReturnValue([]);
-  vi.mocked(matchedText).mockReturnValue("the matched text");
-  vi.mocked(matchedBy).mockReturnValue("secret-path");
+  vi.mocked(matchedParts).mockReturnValue(MATCHED_PARTS);
+  vi.mocked(matchedByParts).mockReturnValue("secret-path");
   vi.mocked(ghJson).mockImplementation(
     async (_runner, _label, args) => VIEWS[args[2] ?? ""] as never,
   );
@@ -108,14 +110,15 @@ beforeEach(() => {
 describe("readDueDecisions with the charter matcher on", () => {
   it("matches with the flag on and hands the rule charterOn: true", async () => {
     vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
-    vi.mocked(matchedText).mockReturnValue("the matched text");
+    vi.mocked(matchedParts).mockReturnValue(MATCHED_PARTS);
 
     const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
       charterOn: true,
     });
 
-    expect(matchedText).toHaveBeenCalledWith("B7", BRIEF, true);
-    expect(matchedBy).toHaveBeenCalledWith("the matched text", true);
+    expect(matchedParts).toHaveBeenCalledWith("B7", BRIEF, true);
+    expect(matchedByParts).toHaveBeenCalledWith(MATCHED_PARTS, true);
     expect(read).toMatchObject({
       value: { due: [{ rule: { charterOn: true } }] },
     });
@@ -145,7 +148,9 @@ describe("readDueDecisions keeps a challenger verdict comment that cannot be rea
       ],
     } as never);
 
-    const read = await readDueDecisions(context(), REPO, OWNER, NOW);
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
+    });
 
     expect(read).toMatchObject({
       value: { due: [{ rule: { verdicts: [unreadable] } }] },
@@ -158,9 +163,12 @@ describe("readDueDecisions with the unreadable verdict flag on", () => {
     vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
 
     const on = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
       unreadableOn: true,
     });
-    const off = await readDueDecisions(context(), REPO, OWNER, NOW);
+    const off = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
+    });
 
     expect(on).toMatchObject({
       value: { due: [{ rule: { unreadableOn: true } }] },
@@ -175,7 +183,7 @@ describe("readDueDecisions with the ledger's supersession chains", () => {
   const LEDGER = { listOfKind: vi.fn() };
   const carriedOf = vi.fn();
   const read = (chains?: typeof LEDGER) =>
-    readDueDecisions(context(), REPO, OWNER, NOW, { chains });
+    readDueDecisions(context(), REPO, OWNER, NOW, { chains, trust: undefined });
 
   beforeEach(() => {
     carriedOf.mockReset();

@@ -2,9 +2,45 @@ package dev.kore.lanes.weights
 
 data class ProductWeight(val product: String, val weight: Long, val share: Double, val realShare: Double)
 
-class WeightBoard(private val store: WeightStore, private val claims: OpenClaimCounter) {
+sealed class SetWeightOutcome {
+    object Written : SetWeightOutcome()
+
+    object Unchanged : SetWeightOutcome()
+
+    object Repeated : SetWeightOutcome()
+
+    object KeyReused : SetWeightOutcome()
+
+    data class StaleVersion(val current: Long) : SetWeightOutcome()
+}
+
+class WeightBoard(
+    private val store: WeightStore,
+    private val claims: OpenClaimCounter,
+) {
+    @Synchronized
     fun setWeight(product: String, weight: Long, reason: String) {
         store.append(WeightEntry(product, weight, reason))
+    }
+
+    @Synchronized
+    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long): SetWeightOutcome {
+        val entries = store.entries()
+        val stored = entries.firstOrNull { it.key == key }
+        if (stored != null) {
+            val sameCall = stored.product == product && stored.weight == weight && stored.reason == reason &&
+                stored.version == version
+            return if (sameCall) SetWeightOutcome.Repeated else SetWeightOutcome.KeyReused
+        }
+        val current = entries.count { it.product == product && it.changed }.toLong()
+        if (version != current) return SetWeightOutcome.StaleVersion(current)
+        val last = entries.lastOrNull { it.product == product && it.changed }
+        if (last != null && last.weight == weight && last.reason == reason) {
+            store.append(WeightEntry(product, weight, reason, key, version, changed = false))
+            return SetWeightOutcome.Unchanged
+        }
+        store.append(WeightEntry(product, weight, reason, key, version))
+        return SetWeightOutcome.Written
     }
 
     fun listWeights(): List<ProductWeight> {

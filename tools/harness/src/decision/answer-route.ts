@@ -1,6 +1,6 @@
 import { parseBrief } from "./brief.js";
-import { matchedText } from "./matched-text.js";
-import { matchedBy } from "./matcher.js";
+import { matchedParts } from "./matched-text.js";
+import { matchedByParts } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { decisionRoute } from "./two-way-route.js";
@@ -30,8 +30,8 @@ export function twoWayOf(
   const routed = decisionRoute(
     {
       brief: parsed,
-      matched: matchedBy(
-        matchedText(decision.body, parsed.brief, charterOn),
+      matched: matchedByParts(
+        matchedParts(decision.body, parsed.brief, charterOn),
         charterOn,
       ),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),

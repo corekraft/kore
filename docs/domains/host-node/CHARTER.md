@@ -73,7 +73,7 @@ Decided by accepted ADRs, each with its capability id:
   VM. It writes the controller's kubeconfig with the context `kore-vps`
   ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md);
   [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
-- **The agents VM** (`agents-vm`). The `incus` role runs `kore-agents`, an
+- **The agents VM** (`agents-vm`). The removed `incus` role ran `kore-agents`, an
   Incus VM on the private bridge `incusbr0`, capped at 40 GiB. The playbook's
   second play converged it with the tools agent panes run, before the playbook was removed ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), "later
   Incus").
@@ -117,7 +117,7 @@ items.
   `reboot.yaml` was removed with the kore-vps target on 2026-12-22, and
   `unattended-upgrades` never reboots. The decision that set a reboot inside the
   window is [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md).
-  Which play applies the reboot is open in [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
+  The [reboot path decision](https://github.com/corekraft/kore/issues/8272#issuecomment-7943714547) chose a kore-epyc playbook behind `kernel-reboot-in-window`, off, and it is not built yet.
   #1539 is an integration ticket of Host maintenance with no hand that #2303 splits.
 - **Eviction before OOM.** The kubelet's reserves, eviction floor, image
   garbage collection and graceful shutdown are written into the k3s config
@@ -299,7 +299,7 @@ playbook and the files whose headers cite this domain's ADRs.
 
 - `infra/hosts/**`: the vps roles, the inventory, the VM play of `epyc.yaml` that
   holds the window for kore-prod and kore-nonprod, the port table, and every role: `base`, `tailscale`, `sshd`, `network`,
-  `neovim`, `incus`, `k3s`, `openbao` and `agents`. The `openbao` role places
+  `neovim`, `k3s`, `openbao` and `agents`. The `openbao` role places
   Secrets' seal key, and the Secrets charter leaves it here.
 - `infra/tofu/stacks/tailnet/`: the stack's current files, `main.tf` (the
   access policy and the machine tags), `versions.tf`, `README.md` and the
@@ -365,7 +365,7 @@ Filed while drafting this charter:
   took away on 2026-12-22. The kernel reboot ticket #1539 proposed Sunday 04:00 in
   the owner's time. It is held now in the VM play of `epyc.yaml`
   for kore-prod and kore-nonprod, marked `confirmed: true`, as the owner answered. The open question of
-  [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175) still covers the kernel reboot and the other roles.
+  [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175) still covers the other roles. The [reboot path decision](https://github.com/corekraft/kore/issues/8272#issuecomment-7943714547) chose a kore-epyc playbook behind `kernel-reboot-in-window`, off, and it is not built yet.
 - **Who owns the suborg quota render?** `config/app-sizing*` renders each
   suborg's ResourceQuota and LimitRange from the same sums the budget judges
   ([One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md) and [A suborg is the namespace, quota and trust boundary of its services](../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md)). This charter leaves it to Suborg tenancy, which
