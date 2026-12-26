@@ -244,13 +244,13 @@ describe("the app flag refusal mode decides a refused nonprod turn-on, as in the
   };
 
   beforeEach(() => {
-    vi.mocked(hintsOf).mockResolvedValue(REFUSED_HINTS);
-    vi.mocked(withMode).mockImplementation(
-      (hints, _mode, pattern, appFlagRefusals) =>
-        pattern === "feature-flagged"
-          ? { ...hints, appFlagMode: appFlagRefusals ?? "audit" }
-          : hints,
+    vi.mocked(hintsOf).mockImplementation(
+      async (_pattern, _api, _repo, view) => ({
+        ...REFUSED_HINTS,
+        appFlagMode: view.appFlagMode ?? "audit",
+      }),
     );
+    vi.mocked(withMode).mockImplementation((hints) => hints);
     vi.mocked(assess).mockImplementation((_pattern, hints) =>
       hints["appFlagMode"] === "enforce"
         ? {

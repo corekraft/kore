@@ -134,7 +134,7 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
     );
     expect(assess).toHaveBeenCalledExactlyOnceWith(
       "feature-flagged",
-      { ...HINTS, upstreamMode: "audit", appFlagMode: "audit" },
+      { ...HINTS, upstreamMode: "audit" },
       FILES,
       false,
       undefined,

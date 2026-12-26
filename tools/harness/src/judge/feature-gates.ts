@@ -19,6 +19,15 @@ export function appFlagRefusalModeOf(
     : "audit";
 }
 
+export function appFlagModeGate(
+  overlays: readonly BaseOverlay[],
+  mode: AppFlagRefusalMode | undefined,
+): { appFlagMode?: AppFlagRefusalMode } {
+  return overlayLayersOn(overlays, APP_FLAG_REFUSALS_FLAG)
+    ? { appFlagMode: mode ?? "audit" }
+    : {};
+}
+
 const NONPROD_APP_FLAGS = /^infra\/environments\/nonprod\/flags\/[^/]+\.json$/;
 
 interface View {

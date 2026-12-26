@@ -102,10 +102,15 @@ export async function patternCheckOf(
     headSha,
   );
   const hints = withMode(
-    await hintsOf(pattern, api, repo, { baseSha, body: "", headSha }, files),
+    await hintsOf(
+      pattern,
+      api,
+      repo,
+      { baseSha, body: "", headSha, appFlagMode: appFlagRefusals },
+      files,
+    ),
     upstreamGate,
     pattern,
-    appFlagRefusals,
   );
   const verdict = assess(pattern, hints, files);
   return verdict.patternMismatch === undefined

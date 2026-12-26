@@ -7,10 +7,10 @@ import {
 } from "./declaration.js";
 import { activationOf, type ActivationSource } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
-import { hintsFor, type Hints } from "./hints.js";
+import { hintsFor, type BaseOverlay, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
 import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
-import { featureGatesOf } from "./feature-gates.js";
+import { appFlagModeGate, featureGatesOf } from "./feature-gates.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -27,6 +27,16 @@ const NO_GATES = {
   before: new Map<string, string>(),
   after: new Map<string, string>(),
 };
+function withAppFlagMode(
+  hints: Hints,
+  pattern: Pattern,
+  overlays: readonly BaseOverlay[],
+  mode: Mode | undefined,
+): Hints {
+  return pattern === "feature-flagged"
+    ? { ...hints, ...appFlagModeGate(overlays, mode) }
+    : hints;
+}
 export async function hintsOf(
   pattern: Pattern,
   api: Api,
@@ -36,6 +46,7 @@ export async function hintsOf(
     body: string;
     headSha: string;
     activation?: ActivationSource;
+    appFlagMode?: Mode | undefined;
   },
   files: readonly ChangedFile[],
 ): Promise<Hints> {
@@ -62,7 +73,12 @@ export async function hintsOf(
           ...(await featureGatesOf(overlays, api, repo, view, files)),
         }
       : NO_GATES;
-  const hints = hintsFor(pattern, files, overlays, constants, gates);
+  const hints = withAppFlagMode(
+    hintsFor(pattern, files, overlays, constants, gates),
+    pattern,
+    overlays,
+    view.appFlagMode,
+  );
   if (pattern !== NONE) {
     return hints;
   }
@@ -96,14 +112,9 @@ export function withMode(
   hints: Hints,
   mode: Mode | undefined,
   pattern: Pattern,
-  appFlagRefusals?: Mode,
 ): Hints {
   return pattern === "feature-flagged"
-    ? {
-        ...hints,
-        upstreamMode: mode ?? "audit",
-        appFlagMode: appFlagRefusals ?? "audit",
-      }
+    ? { ...hints, upstreamMode: mode ?? "audit" }
     : hints;
 }
 
@@ -123,12 +134,11 @@ export async function declaredHints(
       declaration.pattern,
       read.api,
       read.repo,
-      read.view,
+      { ...read.view, appFlagMode: read.appFlagRefusals },
       read.files,
     ),
     read.mode,
     declaration.pattern,
-    read.appFlagRefusals,
   );
 }
 export function verdictReport<
