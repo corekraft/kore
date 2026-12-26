@@ -119,3 +119,16 @@ describe("advisorTakesNoDefault", () => {
     expect(advisorTakesNoDefault(routing())).toBe(false);
   });
 });
+
+describe("advisorTakesNoDefault with a question field that the charter matcher reads as hold all", () => {
+  it("is false, with the question in the question field of the match", () => {
+    const holdAll = "May we act while hold all stands";
+    const parts = { question: holdAll, other: "Option A" };
+    vi.mocked(matchedByParts).mockImplementation(({ question }) =>
+      question === holdAll ? "charter" : undefined,
+    );
+
+    expect(advisorTakesNoDefault(routing({ parts }))).toBe(false);
+    expect(matchedByParts).toHaveBeenCalledWith(parts, true);
+  });
+});

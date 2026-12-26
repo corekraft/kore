@@ -98,6 +98,30 @@ describe("classify with the charter matcher on", () => {
     );
   });
 
+  it("sends a question field that the matcher reads as hold all to the owner, with the question in that field", () => {
+    const holdAll = "May we act while hold all stands";
+    vi.mocked(namesHardLimit).mockReturnValue(false);
+    vi.mocked(matchedByParts).mockImplementation(({ question }) =>
+      question === holdAll ? "charter" : undefined,
+    );
+
+    expect(
+      classify({
+        ...INPUT,
+        question: holdAll,
+        action: "Record the decision in the issue as written",
+        charterOn: true,
+      }),
+    ).toEqual({ route: "owner", signal: "matched" });
+    expect(matchedByParts).toHaveBeenCalledWith(
+      {
+        question: holdAll,
+        other: "Record the decision in the issue as written",
+      },
+      true,
+    );
+  });
+
   it("keeps a hard-limit category with the owner", () => {
     vi.mocked(namesHardLimit).mockReturnValue(true);
 

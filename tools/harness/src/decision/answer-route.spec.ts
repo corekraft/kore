@@ -127,6 +127,33 @@ describe("twoWayOf reads a brief's two-way route through decisionRoute", () => {
   });
 });
 
+describe("twoWayOf with a question field that the charter matcher reads as hold all", () => {
+  it("is not two-way, with the question in the question field of the match", () => {
+    const holdAll = "May we act while hold all stands";
+    vi.mocked(parseBrief).mockReturnValue({
+      brief: { question: holdAll, recommendation: "A" },
+    } as unknown as BriefResult);
+    vi.mocked(matchedParts).mockImplementation((_body, brief) => ({
+      question: brief.question,
+      other: "",
+    }));
+    vi.mocked(matchedByParts).mockImplementation(({ question }) =>
+      question === holdAll ? "charter" : undefined,
+    );
+    vi.mocked(decisionRoute).mockImplementation((input) =>
+      input.matched === "charter" ? ONE_WAY : TWO_WAY,
+    );
+
+    expect(
+      twoWayOf({ issue: ISSUE, body: BODY, comments: [] }, true, true),
+    ).toBe(false);
+    expect(matchedByParts).toHaveBeenCalledWith(
+      { question: holdAll, other: "" },
+      true,
+    );
+  });
+});
+
 describe("twoWayOf with a round carried from a superseded brief", () => {
   it("routes on the carried verdicts and names the brief they were given on", () => {
     const carried = { from: 9, verdicts: ["carried verdict"] };

@@ -95,6 +95,31 @@ describe("matchedBy with the charter matcher on", () => {
   });
 });
 
+describe("the question field that holds hold all", () => {
+  const HOLD_ALL = "May we act while hold all stands";
+
+  beforeEach(() => {
+    vi.mocked(hardLimit).mockImplementation((text, isQuestion) =>
+      text === HOLD_ALL && isQuestion ? "charter" : undefined,
+    );
+  });
+
+  it("names charter as the match of the question field, with the charter matcher on", () => {
+    expect(matchedBy(HOLD_ALL, true, true)).toBe("charter");
+    expect(matchedByParts({ question: HOLD_ALL, other: "" }, true)).toBe(
+      "charter",
+    );
+  });
+
+  it("leaves the same question field to the reserved list, with the charter matcher off", () => {
+    vi.mocked(reservedCategory).mockReturnValue(undefined);
+    vi.mocked(hardLimit).mockClear();
+
+    expect(matchedBy(HOLD_ALL, true)).toBeUndefined();
+    expect(hardLimit).not.toHaveBeenCalled();
+  });
+});
+
 describe("matchedByParts", () => {
   it("matches the question as a question field and the other fields as text, with the charter matcher on", () => {
     vi.mocked(hardLimit).mockReturnValue(undefined);

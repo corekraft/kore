@@ -121,4 +121,27 @@ describe("checkVerdictRoute with the charter matcher on", () => {
     expect(checkVerdictRoute({ ...INPUT, charterOn: true })).toBe("two-way");
     expect(checkVerdictRoute(INPUT)).toBe("one-way");
   });
+
+  it("gives a one-way door to a brief whose question field the matcher reads as hold all", () => {
+    const holdAll = "May we act while hold all stands";
+    vi.mocked(parseBrief).mockReturnValue({
+      brief: briefFixture({ question: holdAll, recommendation: "A" }),
+    });
+    vi.mocked(matchedParts).mockImplementation((_body, brief) => ({
+      question: brief.question,
+      other: "",
+    }));
+    vi.mocked(matchedByParts).mockImplementation(({ question }) =>
+      question === holdAll ? "charter" : undefined,
+    );
+    vi.mocked(checkRoute).mockImplementation(({ matched }) =>
+      decided(matched === "charter" ? "one-way" : "two-way"),
+    );
+
+    expect(checkVerdictRoute({ ...INPUT, charterOn: true })).toBe("one-way");
+    expect(matchedByParts).toHaveBeenCalledWith(
+      { question: holdAll, other: "" },
+      true,
+    );
+  });
 });

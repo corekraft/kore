@@ -1,74 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  matchedByParts,
+  matchedParts,
+  parseBrief,
+  parseVerdict,
+  parseWriterMarker,
+  unreadableVerdicts,
+} from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import { readGraphIssues, type IssueInput } from "../plan/index.js";
 import { contextWith } from "./command-support.js";
 import { readDueDecisions } from "./decision-default-reads.js";
 
-vi.mock("../ledger/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ledger/index.js")>()),
-  ghJson: vi.fn(),
+vi.mock("../decision/index.js", () => ({
+  BRIEF_LABEL: "shape:decision",
+  ONE_WAY_WAIT_LABEL: "decision:one-way-wait",
+  PAUSED_DECISION_LABEL: "decision:paused",
+  RESERVED_CATEGORIES: [
+    { category: "destruction" },
+    { category: "credentials" },
+  ],
+  matchedByParts: vi.fn(),
+  matchedParts: vi.fn(),
+  parseBrief: vi.fn(),
+  parseVerdict: vi.fn(),
+  parseWriterMarker: vi.fn(),
+  unreadableVerdicts: vi.fn(),
 }));
-vi.mock("../plan/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../plan/index.js")>()),
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
+vi.mock("../ledger/index.js", () => ({ ghJson: vi.fn() }));
+vi.mock("../plan/index.js", () => ({
+  GraphReadError: class extends Error {},
   readGraphIssues: vi.fn(),
 }));
+vi.mock("../queue/index.js", () => ({ PAUSED_LABEL: "paused" }));
 vi.mock("./decision-carry.js", () => ({
   authoredIssueView: vi.fn(),
   carriedOfPort: vi.fn(),
 }));
+vi.mock("./owner-stop-gate.js", () => ({ ownerStopOf: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const OWNER = "corekraft-owner";
 const NOW = "2026-12-26T12:00:00.000Z";
 const QUESTION = "May we act while hold all stands";
-
-function briefBody(question: string): string {
-  return [
-    "### Question",
-    "",
-    question,
-    "",
-    "### Declared category",
-    "",
-    "Product scope",
-    "",
-    "### Options",
-    "",
-    "A. Take the first.",
-    "B. Take the second.",
-    "",
-    "### Evidence links",
-    "",
-    "- #2246",
-    "",
-    "### Recommendation",
-    "",
-    "Option A, because the restore drill needs it.",
-    "",
-    "### Two-way-door tests",
-    "",
-    "- [x] Behind an off flag, or changes no behaviour",
-    "- [x] git revert undoes it completely",
-    "- [x] No external effect: nothing bought, published, emailed or issued as a credential",
-    "- [x] Destroys nothing and supersedes no accepted ADR",
-    "",
-    "### What was tried to make it reversible",
-    "",
-    "- flag: a flag, behind which the store is read but not written.",
-    "- split: none, the store is one unit.",
-    "- staged: none, the change is one step.",
-    "- alternative: none, the store stays as it is.",
-    "- first step: write the store read-only first.",
-    "",
-    "### Unblocks",
-    "",
-    "#101 and #102",
-    "",
-    "### Recommended default and its date, or none",
-    "",
-    "Option B, 2026-12-10",
-  ].join("\n");
-}
 
 const VIEW = {
   createdAt: "2026-12-20T08:00:00Z",
@@ -78,6 +53,16 @@ const VIEW = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(ghJson).mockResolvedValue(VIEW as never);
+  vi.mocked(parseBrief).mockReturnValue({
+    brief: { question: QUESTION, recommendation: "approve" },
+  } as never);
+  vi.mocked(matchedParts).mockImplementation((_body, brief) => ({
+    question: brief.question,
+    other: brief.recommendation,
+  }));
+  vi.mocked(parseVerdict).mockReturnValue(undefined);
+  vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
+  vi.mocked(unreadableVerdicts).mockReturnValue([]);
 });
 
 describe("readDueDecisions hands the default the matched name of a question that names hold all", () => {
@@ -87,9 +72,12 @@ describe("readDueDecisions hands the default the matched name of a question that
         number: 7,
         state: "open",
         labels: ["shape:decision"],
-        body: briefBody(QUESTION),
+        body: "B7",
       } as never as IssueInput,
     ]);
+    vi.mocked(matchedByParts).mockImplementation(({ question }) =>
+      question === QUESTION ? "charter" : undefined,
+    );
 
     const read = await readDueDecisions(
       contextWith({ runner: { run: vi.fn() } }, {}, false),
@@ -99,6 +87,10 @@ describe("readDueDecisions hands the default the matched name of a question that
       { trust: undefined, charterOn: true },
     );
 
+    expect(matchedByParts).toHaveBeenCalledWith(
+      expect.objectContaining({ question: QUESTION }),
+      true,
+    );
     expect(read).toEqual({
       value: expect.objectContaining({
         due: [
