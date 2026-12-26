@@ -10,6 +10,20 @@ import {
   timedOut,
 } from "./image-scan.fixtures.js";
 
+test("does not read an SBOM that this run did not write", () => {
+  const deps = fakeDeps({
+    sbomWritten: false,
+    written: { "out/reference.spdx.json": sbom },
+  });
+  const result = scanTarget(deps, {
+    name: "reference",
+    reference,
+    outDir: "out",
+  });
+  expect(result.status).toBe("incomplete");
+  expect(result.cause).toBe("scan incomplete");
+});
+
 test("runs Syft on the built image and Grype on its SBOM, then reads the findings", () => {
   const deps = fakeDeps({});
   const scan = scanTarget(deps, {
@@ -66,6 +80,7 @@ test("names the cause tool missing when Syft is not installed", () => {
 test("names the cause scan incomplete when the SBOM lists no package", () => {
   const scan = scanTarget(
     fakeDeps({
+      sbomWritten: false,
       files: { "out/reference.spdx.json": JSON.stringify({ packages: [] }) },
     }),
     { name: "reference", reference, outDir: "out" },
