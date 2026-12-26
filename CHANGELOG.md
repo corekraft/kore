@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.88.0](https://github.com/corekraft/kore/compare/v0.87.0...v0.88.0) (2026-12-26)
+
+
+### Features
+
+* **agent-runtime:** kore-nonprod turns agent-runtime.sandbox-api on ([#9291](https://github.com/corekraft/kore/issues/9291)) ([9afd998](https://github.com/corekraft/kore/commit/9afd998a227271c5be288ed4723e82f36eaa9036)), closes [#8474](https://github.com/corekraft/kore/issues/8474)
+* **agent-runtime:** kore-nonprod turns on the Substrate and caller-token flags ([#9290](https://github.com/corekraft/kore/issues/9290)) ([36cd71b](https://github.com/corekraft/kore/commit/36cd71bcfe2d96d3e25c124491611f1df3911ece)), closes [#8474](https://github.com/corekraft/kore/issues/8474)
+* **agent-runtime:** turn on the agent-runtime service on kore-nonprod ([#9260](https://github.com/corekraft/kore/issues/9260)) ([86588d3](https://github.com/corekraft/kore/commit/86588d3ddd0223c58cbc69c46a41ea4618bf9b95)), closes [#8474](https://github.com/corekraft/kore/issues/8474)
+
+
+### Bug fixes
+
+* **harness:** a gh call of the cockpit publishers ends after 60 seconds ([#8959](https://github.com/corekraft/kore/issues/8959)) ([e65d467](https://github.com/corekraft/kore/commit/e65d46713e8ba963eda470e7615f25589aa86183)), closes [#8718](https://github.com/corekraft/kore/issues/8718)
+
+
+### Documentation
+
+* **factory:** record why the strict status check policy stays off ([#9281](https://github.com/corekraft/kore/issues/9281)) ([63b7511](https://github.com/corekraft/kore/commit/63b75111ff060e87f044f382505aa9026c4dc8e4)), closes [#9272](https://github.com/corekraft/kore/issues/9272)
+
 ## [0.87.0](https://github.com/corekraft/kore/compare/v0.86.0...v0.87.0) (2026-12-26)
 
 
