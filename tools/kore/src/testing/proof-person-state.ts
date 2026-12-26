@@ -53,7 +53,7 @@ export function refuseOtherContext(
   }
   if (earlier.kubeContext !== kubeContext) {
     throw new Error(
-      `The saved state ${stateFile(state)} was made in kube context "${earlier.kubeContext}", not "${kubeContext}". Nothing was changed. Run the make step again on that environment, kube context "${earlier.kubeContext}", to remove its person.`,
+      `The saved state ${stateFile(state)} was made in kube context "${earlier.kubeContext}", not "${kubeContext}". Nothing was changed. Switch to kube context "${earlier.kubeContext}", remove the person it names by hand there, then delete that file.`,
     );
   }
 }

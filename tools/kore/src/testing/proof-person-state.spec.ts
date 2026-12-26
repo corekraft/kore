@@ -64,7 +64,7 @@ test("refuses a saved state from another kube context, and names that context", 
       subject: "subject-earlier",
     }),
   ).toThrow(
-    /made in kube context "k3d-kore-remote", not "k3d-kore-local".*Run the make step again on that environment, kube context "k3d-kore-remote"/,
+    /made in kube context "k3d-kore-remote", not "k3d-kore-local".*Switch to kube context "k3d-kore-remote", remove the person it names by hand there/,
   );
 });
 
