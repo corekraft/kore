@@ -35,6 +35,7 @@ interface Fake {
   pushRuns?: object[];
   rules?: unknown;
   failing?: string;
+  silent?: string;
   garbled?: string;
   hidden?: number;
 }
@@ -71,6 +72,9 @@ function reading(fake: Fake = {}) {
       paths.push(path);
       const broken = (part?: string) =>
         part !== undefined && path.includes(part);
+      if (broken(fake.silent)) {
+        return { code: 124, stdout: "", stderr: "timed out after 60000 ms" };
+      }
       return {
         code: broken(fake.failing) ? 1 : 0,
         stdout: broken(fake.garbled)
@@ -283,4 +287,19 @@ describe("the cause that a push run or a check run of a required name gives", ()
 
     expect(await reader.causes()).toEqual([NOT_PASSED]);
   });
+});
+
+describe("a gh call of the reading of main that does not answer", () => {
+  it.each(["/rules/", "/actions/runs?", "/check-runs?"])(
+    "leaves main unknown, never green, and names its cause: %s",
+    async (silent) => {
+      const reader = reading({ silent });
+
+      expect(await reader.run()).toBe("unknown");
+      const path = reader.paths.find((each) => each.includes(silent))!;
+      expect(await reader.causes()).toContain(
+        `gh could not read ${path}: timed out after 60000 ms. Run \`gh auth status\`, then run the command again.`,
+      );
+    },
+  );
 });

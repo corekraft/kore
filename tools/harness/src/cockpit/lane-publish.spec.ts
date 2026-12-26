@@ -54,6 +54,7 @@ interface Fake {
   graphqlCode?: number;
   terminalError?: { message: string; hint?: string };
   getError?: "not-found" | "unavailable";
+  silent?: "api";
 }
 
 function reading(fake: Fake = {}) {
@@ -71,6 +72,7 @@ function reading(fake: Fake = {}) {
     stderr: stderr ?? "",
   });
   const checked: string[] = [];
+  const limits: (number | undefined)[] = [];
   const input: LaneReadInput = {
     fs: {
       readFile: async (path) => files.get(path)!,
@@ -81,7 +83,11 @@ function reading(fake: Fake = {}) {
         Date.parse(path === STATE ? "2026-03-04T09:59:00Z" : "2026-03-01Z"),
     },
     runner: {
-      run: async (_command, args) => {
+      run: async (_command, args, options) => {
+        limits.push(options?.timeoutMs);
+        if (fake.silent === args[0]) {
+          return { code: 124, stdout: "", stderr: "timed out" };
+        }
         if (args[0] === "api") {
           const title = fake.title ?? PULL.title;
           const open = { nodes: [{ ...PULL, title }] };
@@ -124,7 +130,7 @@ function reading(fake: Fake = {}) {
     root: "/repo",
     lanesDir: "/lanes",
   };
-  return { run: () => checkedLaneRecordOf(input), files, checked };
+  return { run: () => checkedLaneRecordOf(input), files, checked, limits };
 }
 
 const refusal = (line: string) => ({ ok: false, stderr: [`${line}\n`] });
@@ -329,5 +335,24 @@ describe("the rules that refuse a free text", () => {
       { pointer: "$.first", rule: "path or address" },
       { pointer: "$.second", rule: "owner name or secret" },
     ]);
+  });
+});
+
+describe("a command of the lane record that does not answer", () => {
+  it("has 60 seconds for the pull query", async () => {
+    const reader = reading();
+
+    await reader.run();
+
+    expect(reader.limits[0]).toBe(60_000);
+  });
+
+  it.each([
+    [
+      "api" as const,
+      "gh did not answer in 60 seconds, so the pull requests of the lane are not read. Run `gh auth status`, then run the command again.",
+    ],
+  ])("is named with its fix: %s", async (silent, line) => {
+    expect(await reading({ silent }).run()).toEqual(refusal(line));
   });
 });

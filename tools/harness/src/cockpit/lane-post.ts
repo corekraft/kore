@@ -5,6 +5,7 @@ import {
   type Clock,
   type FileSystem,
 } from "../runtime/index.js";
+import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
 import { withNotices } from "./held-titles.js";
 import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
 import type { Outcome } from "./publish.js";
@@ -12,9 +13,7 @@ import type { Outcome } from "./publish.js";
 const REPO = "corekraft/kore";
 const POST_GAP_MS = 600_000;
 const CALL_GAP_MS = 2000;
-const DISPATCH_LIMIT_MS = 60_000;
 const STALE_LOCK_MS = 1_800_000;
-const TIMED_OUT = 124;
 const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
 
 export interface PostTarget {
@@ -88,12 +87,21 @@ async function offRefusal(
       `Nothing is dispatched: ${path} does not set ${flag} to true, or the file is missing or is not JSON. Do not post while the flag is off or the file cannot be read. A flag goes on only after its proof is recorded: merge one change that sets it to true in that file and adds its entry, with that proof, to infra/activations.yaml.`,
     );
   }
-  const main = await input.runner.run("gh", [
-    "api",
-    `repos/${REPO}/contents/${FLAG_FILE}?ref=main`,
-    "-H",
-    "Accept: application/vnd.github.raw+json",
-  ]);
+  const main = await input.runner.run(
+    "gh",
+    [
+      "api",
+      `repos/${REPO}/contents/${FLAG_FILE}?ref=main`,
+      "-H",
+      "Accept: application/vnd.github.raw+json",
+    ],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (main.code === TIMED_OUT) {
+    return refused(
+      `Nothing is dispatched: gh did not answer in 60 seconds, so ${FLAG_FILE} on main is not read. Run \`gh auth status\`, then run the command again.`,
+    );
+  }
   if (main.code !== 0) {
     return refused(
       `Nothing is dispatched: gh could not read ${FLAG_FILE} on main: ${main.stderr.trim()}. Run \`gh auth status\`, then run the command again.`,
@@ -142,7 +150,7 @@ async function posted(
       "-f",
       `record=${JSON.stringify(record)}`,
     ],
-    { timeoutMs: DISPATCH_LIMIT_MS },
+    { timeoutMs: CALL_LIMIT_MS },
   );
   if (run.code === TIMED_OUT) {
     await input.fs.writeFile(stamp, now.toISOString());
