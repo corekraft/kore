@@ -76,6 +76,14 @@ class RouterWorkRelayTest {
     }
 
     @Test
+    fun `a repeated start of work that ended returns working, so that the next read takes the result`() {
+        val relay = relayAnswering(answer("200 OK", """{"state": "ended"}"""))
+
+        assertEquals(RelayState.Working, relay.start("sandbox-7", "fix", ByteArray(0)))
+        assertTrue(router.sent.toString().startsWith("PUT /work/1 HTTP/1.1\r\n"), router.sent.toString())
+    }
+
+    @Test
     fun `a read answered with a state that is not ended returns that state`() {
         val states = listOf(
             "waiting" to RelayState.Waiting,

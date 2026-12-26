@@ -26,7 +26,8 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
         val headers = listOf("Content-Type: application/json", "Content-Length: ${body.size}", "Connection: close")
         return route(sandbox, "PUT $WORK_ROUTE", headers, body) { answer ->
             if (answer.status != OK) throw RelayFailed()
-            state(bodyOf(answer))
+            val node = bodyOf(answer)
+            if (endedWithoutChanges(node)) RelayState.Working else state(node)
         }
     }
 
@@ -57,6 +58,9 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
             throw RelayFailed()
         }
     }
+
+    private fun endedWithoutChanges(node: JsonNode): Boolean =
+        node.path("state").asString("") == "ended" && node.path("changes").isMissingNode
 
     private fun state(node: JsonNode): RelayState =
         when (node.path("state").asString("")) {
