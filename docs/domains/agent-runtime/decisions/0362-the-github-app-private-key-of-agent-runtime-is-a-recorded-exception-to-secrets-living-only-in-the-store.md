@@ -68,7 +68,8 @@ Permit one private key of one GitHub App as a Kubernetes Secret.
 ### Entry of the key
 
 Before the entry, the namespace `agent-runtime--nonprod` exists in kore-nonprod.
-The install of the service makes it. So the entry comes after that install.
+The platform component that installs the service makes it. So the entry comes
+after that install.
 The install also sets the value `caller.namespace` of
 [the Substrate chart](../../../../infra/charts/platform-substrate/values.yaml) to
 this name. The default of the chart is `agent-runtime`.

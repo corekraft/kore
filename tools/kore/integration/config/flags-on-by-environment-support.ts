@@ -4,6 +4,11 @@ export const flagsOnByEnvironment: Readonly<
   nonprod: [
     "acme-dns01",
     "acme-issuers",
+    "agent-runtime-images",
+    "agent-runtime-operator-client",
+    "agent-runtime-owner-client",
+    "agent-runtime-service",
+    "agent-substrate",
     "app-delivery",
     "app-delivery-bump-checklist",
     "app-delivery-queue",

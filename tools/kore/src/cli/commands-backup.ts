@@ -29,11 +29,16 @@ async function readRunTimeValues(): Promise<Record<string, string>> {
   return runTimeValues(await loadRunTimeFile(runTimeFilePath(homedir())));
 }
 
-function databaseFlag({ flags }: CommandContext["parsed"]): string | undefined {
+function databaseFlag(
+  { flags }: CommandContext["parsed"],
+  databaseBackups: boolean,
+): string | undefined {
   const database = flags.get("database");
   if (typeof database === "boolean" || database === "") {
     throw new Error(
-      "--database needs a database name: pass --database <claim name>, or drop --database to write the credential of the shared target",
+      databaseBackups
+        ? `--database needs a name. The command refuses each --database and applied nothing. Do not pipe a key that somebody made for one database. This command applies only the write key of the shared target, and only for a vps target of kind interim.`
+        : `--database needs a database name: pass --database <claim name>, or drop --database to write the credential of the shared target`,
     );
   }
   return database;
@@ -73,7 +78,10 @@ export async function backupCommand(
       print(await ledgerCopy(repository, runner), json);
     },
     "write-credential": async (_context, runner) => {
-      const database = databaseFlag(context.parsed);
+      const database = databaseFlag(
+        context.parsed,
+        featureEnabled(repository.environment, "database-backups"),
+      );
       print(
         await writeBackupWriteCredential(
           repository,

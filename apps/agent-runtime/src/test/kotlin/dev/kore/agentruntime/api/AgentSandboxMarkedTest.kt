@@ -21,6 +21,7 @@ private const val ONE = "/api/v1/agent-sandboxes/{id}"
 
 private val OPEN_TO_AN_AGENT_CLIENT = setOf(
     "get /api/v1/agent-sandboxes",
+    "get /api/v1/agent-sandboxes/owner-notices",
     "post /api/v1/agent-sandboxes",
     "get $ONE",
     "delete $ONE",

@@ -1,0 +1,59 @@
+---
+status: accepted
+scope: platform
+summary: The harness checks each text of a cockpit record more strictly than the ingest does; a refused title gets a fixed text with its number and the post goes on; a step link of another github.com owner is left out of its step.
+date: 2026-12-24
+last-verified: 2026-12-24
+---
+
+# ADR 0401: The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post
+
+Source: [`infra/plans/24-undercurrent-cockpit.md`](../../infra/plans/24-undercurrent-cockpit.md)
+
+Refines: [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md)
+
+## Context
+
+The cockpit records hold texts that many sessions write. The harness builds
+these records and checks them on the host. The ingest of the BFF checks them
+again, for each sender.
+
+A check that refuses one text can stop a whole post. The screen then keeps old
+data for every lane and every plan.
+
+## Decision
+
+- **The record holds a fixed text for a refused title, and the post goes on.** A
+  fixed text holds the number of the pull request or the ticket. The command
+  names the title and the rule. A refused text of a lane or of the factory
+  itself still stops the post.
+- **The harness leaves a step link of another github.com owner out.** The step
+  keeps its text. The command names the step and the field, and never prints the
+  link. One link stops the snapshot: a link that holds a token of a form that
+  the check knows (`holdsTokenFragment` in `redaction.ts`). The command then
+  names only its field. The harness leaves each other link of another
+  github.com owner out.
+- **The harness check is stricter than the ingest check.** The harness refuses a
+  word that starts with `/`. It also refuses a web address with `://` that is
+  outside `https://github.com/corekraft/`. A step link of another `github.com`
+  owner follows the bullet above.
+- **The harness refusal starts at the merge, with no observe stage.** A check
+  that only reports would let the text leave the host.
+
+## Reason
+
+- A title belongs to a pull request or a ticket, and its writer is often not the
+  session that posts. One title must not empty the screen.
+- The screen shows links of corekraft only. One link in one step must not hide
+  every plan.
+- The harness refuses a text before it leaves the host, and names the source.
+  The writer can then reword it at once. A change of the ingest applies to each
+  sender at once, so it goes in stages: first a report, then a refusal.
+
+## Consequences
+
+- A title on the screen can be a fixed text until its writer changes the title.
+- A step on the screen can have no link.
+- The harness can refuse a text that the ingest takes.
+  [One set of rules for the texts and links of the cockpit records](https://github.com/corekraft/kore/issues/8947)
+  ends this difference.

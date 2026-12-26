@@ -86,12 +86,21 @@ export {
   type ReleasePull,
 } from "./release-gate.js";
 export { RELEASE_BRANCH } from "./release-origin.js";
+export {
+  closingReferencesIn,
+  withoutClosingWords,
+} from "./release-closing-words.js";
 export { releaseProofOn } from "./release-proof-flag.js";
 export {
   UPSTREAM_RULE,
   upstreamGateModeOf,
   type UpstreamMode,
 } from "./upstream-gate.js";
+export {
+  APP_FLAG_RULE,
+  appFlagRefusalModeOf,
+  type AppFlagRefusalMode,
+} from "./feature-gates.js";
 export {
   authorCheck,
   type AuthorCategory,

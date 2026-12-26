@@ -59,6 +59,7 @@ tasks.named("checkKubectlAteLicences") { mustRunAfter("fetchKubectlAte") }
 
 tasks.test {
     useJUnitPlatform()
+    inputs.dir("charts/workload")
 }
 
 val graalvmBase =

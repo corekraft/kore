@@ -1,4 +1,8 @@
 import {
+  correctedPattern,
+  type PatternCorrection,
+} from "./pattern-correction.js";
+import {
   identityTrailer,
   patternFailures,
   safetyTrailer,
@@ -23,11 +27,14 @@ export interface RangePattern {
 export function rangePattern(
   commits: RangeCommit[],
   identitySource: boolean,
+  corrections: readonly PatternCorrection[] = [],
 ): RangePattern {
   const failures: string[] = [];
   const patterns: string[] = [];
   for (const commit of commits) {
-    const pattern = safetyTrailer(commit.message);
+    const trailer = safetyTrailer(commit.message);
+    const pattern =
+      correctedPattern(corrections, commit.sha, trailer)?.right ?? trailer;
     const found = patternFailures({
       pattern,
       changedPaths: commit.changedPaths,

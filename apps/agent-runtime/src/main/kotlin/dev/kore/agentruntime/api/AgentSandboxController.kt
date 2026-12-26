@@ -2,6 +2,7 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
@@ -9,13 +10,19 @@ import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.Notice
+import dev.kore.agentruntime.sandbox.RunCall
+import dev.kore.agentruntime.sandbox.RunState
+import dev.kore.agentruntime.sandbox.RunStatus
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
+import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxView
 import dev.kore.agentruntime.shape.WorkloadShape
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import java.time.Instant
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -49,9 +56,22 @@ data class SandboxList(
     val archiveNote: String? = null,
 )
 
+data class MarkedSandbox(val id: String, val signIn: Boolean, val state: SandboxState)
+
+data class EndedMark(val id: String, val signedOut: Boolean, val endedAt: Instant)
+
+data class OwnerNotices(
+    val suborg: String,
+    val sandboxes: List<MarkedSandbox>,
+    val notices: List<Notice>,
+    val ended: List<EndedMark>,
+)
+
 data class CommandRequest(val command: String)
 
-data class SandboxRunState(val id: String, val runState: String)
+data class SandboxRunState(val id: String, val runState: RunState, val runVersion: Long)
+
+data class RunCallRequest(val requestId: String? = null, val runVersion: Long? = null)
 
 class PersonNotAllowed : RuntimeException(
     "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
@@ -67,7 +87,16 @@ class NotTheHolder(id: String) :
     )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
+private const val MISSING_REQUEST_ID = "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID."
 private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
+private const val FLAG_OFF =
+    "blocked: a marked agent sandbox would keep its records unfiltered, because an archive or results adapter is set " +
+        "and the flag agent-runtime.credential-filter is off for this suborg. " +
+        "Ask the owner of agent-runtime to turn the flag on, then send the start again."
+private const val NO_FILTER =
+    "blocked: a marked agent sandbox would keep its records unmasked, because an archive or results adapter is set " +
+        "and this service has no credential filter. No flag opens this start. " +
+        "Ask the owner of agent-runtime to change the service, then send the start again."
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
@@ -114,6 +143,17 @@ class AgentSandboxController(
         return SandboxList(suborg, sandboxes, notices, ended, service.archiveNote)
     }
 
+    @GetMapping("/owner-notices")
+    fun ownerNotices(request: HttpServletRequest): OwnerNotices {
+        val suborg = callers.resolve(request).suborg
+        return OwnerNotices(
+            suborg,
+            service.list(suborg).filter { it.signIn }.map { MarkedSandbox(it.id, it.signIn, it.state) },
+            service.notices(suborg),
+            service.ended(suborg).map { EndedMark(it.id, it.signedOut, it.endedAt) },
+        )
+    }
+
     @GetMapping("/{id}")
     fun get(@PathVariable id: String, request: HttpServletRequest): SandboxView =
         if (isThePerson(request)) marked(id) else seen(id, request)
@@ -125,18 +165,39 @@ class AgentSandboxController(
     }
 
     @PostMapping("/{id}/suspend")
-    fun suspend(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+    fun suspend(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunCallRequest?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         seen(id, request)
-        service.suspend(id)
-        return SandboxRunState(id, "SUSPENDED")
+        val call = body?.toRunCall() ?: run {
+            service.checkSuspend(id)
+            throw FieldInvalid("body", NOT_A_RUN_CALL)
+        }
+        return runStateOf(service.suspend(id, call))
     }
 
     @PostMapping("/{id}/resume")
-    fun resume(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+    fun resume(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunCallRequest?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         seen(id, request)
-        service.resume(id)
-        return SandboxRunState(id, "RUNNING")
+        val call = body?.toRunCall() ?: run {
+            service.checkResume(id)
+            throw FieldInvalid("body", NOT_A_RUN_CALL)
+        }
+        return runStateOf(service.resume(id, call))
     }
+
+    private fun runStateOf(status: RunStatus) = SandboxRunState(status.id, status.runState, status.runVersion)
+
+    private fun RunCallRequest.toRunCall(): RunCall = RunCall(
+        requestId?.takeIf { it.isNotBlank() } ?: throw FieldInvalid("requestId", MISSING_REQUEST_ID),
+        runVersion ?: throw FieldInvalid("runVersion", "The field runVersion is missing. Send the runVersion that get gives."),
+    )
 
     @PostMapping("/{id}/commands")
     fun run(
@@ -253,6 +314,10 @@ class AgentSandboxController(
                     "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
                         "Ask the owner of agent-runtime to turn it on and restart the service.",
                 )
+            }
+            if (body.signIn && service.archiveOrResultsSet) {
+                if (!service.filterWired) throw SandboxActionUnavailable(NO_FILTER)
+                if (!flags.isOn(CREDENTIAL_FILTER, body.suborg)) throw SandboxActionUnavailable(FLAG_OFF)
             }
         }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()

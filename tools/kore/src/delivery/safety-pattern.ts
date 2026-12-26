@@ -1,10 +1,6 @@
-import { SAFETY_PATTERNS } from "./flags-manifest.js";
+import { ACCEPTED_PATTERNS } from "./safety-patterns.js";
 import { MIGRATIONS_PATH } from "./migration-paths.js";
 
-const ACCEPTED_PATTERNS: readonly string[] = [
-  ...SAFETY_PATTERNS,
-  "branch-by-abstraction",
-];
 const STRENGTH: readonly string[] = [
   "no-behaviour-change",
   "feature-flagged",

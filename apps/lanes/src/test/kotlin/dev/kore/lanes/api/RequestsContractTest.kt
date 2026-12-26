@@ -29,6 +29,11 @@ class RequestsContractTest {
     }
 
     @Test
+    fun `answers 200 with the existing request to a repeat of a source link, and 201 to a new one`() {
+        assertThat(responsesOf("post /requests")).contains("200", "201")
+    }
+
+    @Test
     fun `answers 404 for an unknown request, and 409 for a move that is not allowed`() {
         assertThat(responsesOf("get /requests/{key}")).contains("404")
         assertThat(responsesOf("get /requests/{key}/timeline")).contains("404")
@@ -137,6 +142,12 @@ class RequestsContractTest {
         assertThat(dig("components", "schemas", "CloseRequest", "properties", "reason", "\$ref").toString())
             .isEqualTo("#/components/schemas/EndReason")
         assertThat(operationFor("post /requests/{key}/grilling").body["requestBody"]).isNull()
+    }
+
+    @Test
+    fun `limits the title of a request to 1 to 200 characters`() {
+        val title = dig("components", "schemas", "CreateRequest", "properties", "title").toString()
+        assertThat(title).contains("minLength=1", "maxLength=200")
     }
 
     @Test

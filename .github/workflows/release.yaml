@@ -56,10 +56,29 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+      - name: Check out the repository for the closing-words step
+        if: always()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install mise for the closing-words step
+        if: always()
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node
+          cache: false
+      - name: Remove the closing words from the open release pull request
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+          RELEASE_PR: ${{ steps.release.outputs.prs_created == 'true' && steps.release.outputs.pr || '' }}
+        run: mise run release-closing-words
 
   dispatch:
     needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    if: ${{ !cancelled() && needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

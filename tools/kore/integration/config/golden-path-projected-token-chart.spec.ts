@@ -181,8 +181,16 @@ test.each([
   "https://kubernetes.default.svc",
   "https://kubernetes.default.svc.cluster.local",
   "k3s",
+  "Undercurrent-Registration",
+  "undercurrent_registration",
+  "undercurrent-registration-2",
+  "undercurrent registration",
+  "undercurrent--registration",
+  "-undercurrent-registration",
+  "undercurrent-registration-",
+  "registration",
 ])(
-  "the Kubernetes API audience %s is refused, since it is not the audience of a service",
+  "the audience %s is refused, since an audience is lower-case words joined by hyphens",
   async (audience) => {
     await expect(
       render(
@@ -191,7 +199,21 @@ test.each([
         ...tokenWith({ ...undercurrent, audience }),
       ),
     ).rejects.toThrow(
-      `projectedToken.audience "${audience}" is the Kubernetes API's audience`,
+      `projectedToken.audience "${audience}" is not an audience name: write lower-case words joined by hyphens, such as undercurrent-registration`,
+    );
+  },
+);
+
+test.each(["undercurrent-registration", "ops-report-sink", "a-b"])(
+  "the audience %s is rendered, since it is lower-case words joined by hyphens",
+  async (audience) => {
+    const docs = await render(
+      ...both,
+      ...identityOn,
+      ...tokenWith({ ...undercurrent, audience }),
+    );
+    expect(bffDeployment(docs)).toContain(
+      `                  audience: "${audience}"\n`,
     );
   },
 );

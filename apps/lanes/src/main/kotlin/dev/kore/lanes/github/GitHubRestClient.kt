@@ -3,6 +3,7 @@ package dev.kore.lanes.github
 import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
+import java.net.http.HttpHeaders
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import tools.jackson.core.JacksonException
@@ -20,7 +21,7 @@ internal class GitHubRestClient(
         return when (response.statusCode()) {
             404 -> null
             in 200..299 -> parse(path, response.body())
-            else -> throw GitHubRequestFailed(fullPath(path), response.statusCode())
+            else -> throw GitHubRequestFailed(fullPath(path), response.statusCode(), response.headers())
         }
     }
 
@@ -56,7 +57,7 @@ internal class GitHubRestClient(
     }
 }
 
-internal class GitHubRequestFailed(val path: String, val status: Int?) :
+internal class GitHubRequestFailed(val path: String, val status: Int?, val headers: HttpHeaders? = null) :
     RuntimeException(
         if (status == null) {
             "GitHub did not answer GET $path. Check that the base address is reachable, then read again."

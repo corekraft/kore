@@ -3,7 +3,7 @@ import { openBaoSecretStore, type Transport } from "./secrets-openbao-store.js";
 
 const address = "https://openbao.test:8200";
 const path = "acme/billing/api-key";
-const metadataUrl = `${address}/v1/secret/metadata/${path}`;
+const metadataUrl = `${address}/v1/kore-suborgs/metadata/${path}`;
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

@@ -23,7 +23,7 @@ export function openBaoSecretStore(
   options: OpenBaoStoreOptions,
 ): SecretDeleteStore {
   const base = options.address.replace(/\/+$/, "");
-  const mount = options.mount ?? "secret";
+  const mount = options.mount ?? "kore-suborgs";
   const transport: Transport =
     options.transport ?? ((input, init) => fetch(input, init));
 

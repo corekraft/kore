@@ -275,6 +275,52 @@
         "rpoMinutes": null,
         "rtoMinutes": 60,
         "reason": "No backup covers the claim. The golden tags are in this database, so after its loss the golden snapshots in the store are orphans, and the store and the database are rebuilt together. A new database makes its roles and schema at its start. The rebuild steps put back the worker pools, and the atespace agent-runtime with its access policy and actor template, and its golden build runs again. They cover no other atespace. A loss ends each signed-in agent sandbox, so its owner signs in again. rtoMinutes 60 is an estimate, not measured; a live spec will measure it."
+      },
+      {
+        "name": "agent-runtime-records",
+        "components": ["kore-agent-runtime"],
+        "data": "The records of the agent sandboxes in the claim agent-runtime-records",
+        "environment": "local",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "none: kore platform up does not install the service here"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 30,
+        "reason": "The flag agent-runtime-service does not apply to this environment, so no claim exists here."
+      },
+      {
+        "name": "vps-agent-runtime-records",
+        "components": ["kore-agent-runtime"],
+        "data": "The records of the agent sandboxes in the claim agent-runtime-records",
+        "environment": "vps",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "none: kore platform up does not install the service here"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 30,
+        "reason": "The flag agent-runtime-service does not apply to this environment, so no claim exists here."
+      },
+      {
+        "name": "managed-agent-runtime-records",
+        "components": ["kore-agent-runtime"],
+        "data": "The records of the agent sandboxes in the claim agent-runtime-records on kore-nonprod",
+        "environment": "managed",
+        "status": "planned",
+        "protection": "rebuild",
+        "schedule":
+          {
+            "kind": "on-demand",
+            "trigger": "after a loss: do the steps of the section No backup covers the records in the record agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time (docs/domains/agent-runtime/decisions/0363-agent-runtime-runs-on-kore-nonprod-as-a-platform-component-with-one-replica-for-a-limited-time.md)"
+          },
+        "rpoMinutes": null,
+        "rtoMinutes": 30,
+        "reason": "No backup covers the claim. Without a record the service cannot get or stop an actor, so a person ends it and its owner signs in again. A removal of the component keeps the claim, a new install with the same release name and namespace takes it over, and only a person deletes it. rtoMinutes 30 is an estimate, not measured."
       }
     ]
 }

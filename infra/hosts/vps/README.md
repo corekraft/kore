@@ -158,10 +158,10 @@ disk. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod`.
 The run on `kore-epyc` does more than attach the disk. It converges the whole
 host, and it sets the CPU and memory limits of each VM to the values of the VM
 list of `epyc-vms`. A run with `--check` skips each `incus` command that changes
-something. So it shows neither the new disk nor a new limit. Before the run, on
-`kore-epyc`, read `incus config get <vm> limits.cpu` and
-`incus config get <vm> limits.memory` for each VM, and compare them with the
-list.
+something. For each VM that exists, it prints the wanted and the present CPU and
+memory limit, and whether a normal run changes them. A limit that is not set
+shows as `not set`. It prints no line about the new disk. Before the run, read
+those lines: a `Difference` line names a limit that the run changes.
 
 To undo it, first stop `atelet` and each worker pod, because the unmount fails
 while they use the files. Before `atelet` ran for the first time, nothing must
@@ -280,9 +280,10 @@ inventory entry were removed with the kore-vps target, which expired
 off. Which play applies the other roles is open in
 [Decide the seven host roles that no playbook applies after the kore-vps removal](https://github.com/corekraft/kore/issues/8175).
 
-The `agent-panes` role still installs the wrapper, `kore-agent-panes`, which runs
-`harness panes` as the agent inside the kore-agents VM through incus. While the flag is off, the wrapper
-refuses every verb. No play renders it again now. The wrapper passes `stop` and `restart`
+The `agent-panes` role installs the wrapper, `kore-agent-panes`, which runs
+`harness panes` as the agent inside the VM named by `agent_panes_host` through incus. The play of
+kore-epyc applies the role after `epyc-vms`, because incus runs only on kore-epyc, with `agent_panes_host: kore-agent-runner`.
+While the flag is off, the wrapper refuses every verb. The flag is read only when a play renders the wrapper, so turning it on needs that play run again. The wrapper passes `stop` and `restart`
 to `harness panes`. [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249)
 removes only `--window`. No playbook calls the wrapper now.
 
