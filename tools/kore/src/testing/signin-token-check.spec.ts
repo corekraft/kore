@@ -137,6 +137,25 @@ describe("checkSessionTokens, the user, the browser and the refusals", () => {
     ).rejects.toThrow("the sign-in redirect timed out");
   });
 
+  it("the Keycloak test users run on the local profile only: refuses a managed provider before any runner call", async () => {
+    const real =
+      await vi.importActual<typeof import("./signin-check.js")>(
+        "./signin-check.js",
+      );
+    vi.mocked(withSignInTestUser).mockImplementationOnce(
+      real.withSignInTestUser,
+    );
+    const managed = {
+      environment: { provider: "managed" },
+    } as unknown as Repository;
+    const run = vi.fn();
+    await expect(
+      checkSessionTokens(managed, { run } as unknown as Runner, goldenPath),
+    ).rejects.toThrow("runs on the local profile only");
+    expect(run).not.toHaveBeenCalled();
+    expect(runHeadlessBrowser).not.toHaveBeenCalled();
+  });
+
   it("refuses a target with no paths of its own before any user is created", async () => {
     await expect(
       checkSessionTokens(repository, runner, {

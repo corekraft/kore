@@ -8,7 +8,7 @@ export async function assertLocalProfile(
 ): Promise<void> {
   if (repository.environment.provider !== "k3d") {
     throw new Error(
-      "This step runs on the local profile only. Set `KORE_LIVE_ENVIRONMENT=local`, or leave it unset, and run the step again.",
+      "This step runs on the local profile only. Set `KORE_LIVE_ENVIRONMENT=local`, or leave it unset, and run the step again. A run on another environment needs its own decision and its own step.",
     );
   }
   await assertExpectedCluster(repository, runner);

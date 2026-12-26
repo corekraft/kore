@@ -113,6 +113,29 @@ describe("checkBackstageDelivery, the browser run", () => {
     });
   });
 
+  it("the Keycloak test users run on the local profile only: refuses a managed provider before any runner call", async () => {
+    const real =
+      await vi.importActual<typeof import("./signin-check.js")>(
+        "./signin-check.js",
+      );
+    vi.mocked(withSignInTestUser).mockImplementationOnce(
+      real.withSignInTestUser,
+    );
+    const managed = {
+      environment: { provider: "managed" },
+    } as unknown as Repository;
+    const run = vi.fn();
+    await expect(
+      checkBackstageDelivery(
+        managed,
+        { run } as unknown as Runner,
+        "golden-path-example",
+      ),
+    ).rejects.toThrow("runs on the local profile only");
+    expect(run).not.toHaveBeenCalled();
+    expect(runHeadlessBrowser).not.toHaveBeenCalled();
+  });
+
   it("refuses a service name that is not one DNS label before it creates a user", async () => {
     await expect(
       checkBackstageDelivery(repository, runner, "Bad Name/../x"),

@@ -23,6 +23,16 @@ test("refuses a provider other than k3d before any cluster check, and runs nothi
   expect(calls).toEqual([]);
 });
 
+test("names the next step for another environment in the refusal", async () => {
+  const { runner } = recording();
+
+  await expect(
+    assertLocalProfile(repositoryOf("nonprod", "managed"), runner),
+  ).rejects.toThrow(
+    "A run on another environment needs its own decision and its own step.",
+  );
+});
+
 test("checks the expected cluster on a k3d provider", async () => {
   const repository = repositoryOf("local", "k3d");
   const { runner } = recording();
