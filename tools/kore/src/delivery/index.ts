@@ -1,4 +1,5 @@
 export { evaluateApp } from "./app-eval.js";
+export { PATTERN_CORRECTIONS } from "./pattern-correction.js";
 export type { EvalAttestations, EvalInput, EvalReport } from "./app-eval.js";
 export { planAppImages } from "./app-images.js";
 export type {

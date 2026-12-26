@@ -1576,5 +1576,9 @@
     {
       "home": "agent-runtime",
       "why": "Decides the signature rule that covers the service image in the platform mirror on kore-nonprod.",
+    },  "0422":
+    {
+      "home": "images",
+      "why": "Decides the one recorded correction of a commit's safety pattern that the publish evaluation applies.",
     },
 }
