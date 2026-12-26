@@ -89,7 +89,7 @@ describe("matchedParts", () => {
     });
   });
 
-  it("starts a new entry at a list mark and after an empty line, and keeps each other line with the entry before it", () => {
+  it("keeps the whole Options text as one entry, so a list item does not end a paragraph", () => {
     const body = [
       "### Options",
       "- Keep the cache.",
@@ -103,32 +103,36 @@ describe("matchedParts", () => {
       question: "Which one?",
       other: [
         "A",
-        "- Keep the cache.\n  It costs nothing.",
-        "1. Drop it.",
-        "Take the third.\nKeep going.",
+        "- Keep the cache.\n  It costs nothing.\n1. Drop it.\n\nTake the third.\nKeep going.",
       ],
+    });
+  });
+
+  it("keeps a two-item list in one entry, so the charter phrase in its first item stays with its question mark", () => {
+    const body = [
+      "### Options",
+      "- The job runs while hold all stands.",
+      "- May we end it?",
+    ].join("\n");
+    expect(matchedParts(body, BRIEF, true)).toEqual({
+      question: "Which one?",
+      other: ["A", "- The job runs while hold all stands.\n- May we end it?"],
     });
   });
 
   it("cuts the other list at the first subheading of the Options section with the charter matcher on and no advisor flag", () => {
     expect(matchedParts(SUBHEADED, BRIEF, true)).toEqual({
       question: "Which one?",
-      other: [
-        "A",
-        "### Option A",
-        "A. Take the first, which pays the invoice.",
-      ],
+      other: ["A", "### Option A\nA. Take the first, which pays the invoice."],
     });
   });
 
-  it("puts the recommendation and every option in the other list, with the charter matcher on and every option read", () => {
+  it("puts the recommendation and the whole Options text in the other list, with the charter matcher on and every option read", () => {
     expect(matchedParts(SUBHEADED, BRIEF, true, true)).toEqual({
       question: "Which one?",
       other: [
         "A",
-        "### Option A",
-        "A. Take the first, which pays the invoice.\n### Option B",
-        "B. Take the second.",
+        "### Option A\nA. Take the first, which pays the invoice.\n### Option B\nB. Take the second.",
       ],
     });
   });

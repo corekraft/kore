@@ -27,24 +27,6 @@ function mainOptionsOf(body: string): string {
   return OPTIONS.exec(body.replace(/\r\n/g, "\n"))?.[1]?.trim() ?? "";
 }
 
-const LIST_MARK = /^\s*(?:[-*+]|\d+\.|[A-Za-z]\.)\s/;
-
-function entriesOf(options: string): string[] {
-  const entries: string[] = [];
-  let startsNew = true;
-  for (const line of options.split("\n")) {
-    if (line.trim() === "") {
-      startsNew = true;
-    } else if (startsNew || LIST_MARK.test(line)) {
-      entries.push(line);
-      startsNew = false;
-    } else {
-      entries[entries.length - 1] += `\n${line}`;
-    }
-  }
-  return entries;
-}
-
 export function matchedParts(
   body: string,
   brief: Pick<DecisionBrief, "question" | "recommendation">,
@@ -57,7 +39,8 @@ export function matchedParts(
   const options = readAllOptions ? optionsOf(body) : mainOptionsOf(body);
   return {
     question: brief.question,
-    other: [brief.recommendation, ...entriesOf(options)],
+    other:
+      options === "" ? [brief.recommendation] : [brief.recommendation, options],
   };
 }
 
