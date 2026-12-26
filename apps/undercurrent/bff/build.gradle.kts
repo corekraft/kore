@@ -35,7 +35,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-session-jdbc:4.1.4")
     implementation("org.flywaydb:flyway-core:12.4.0")
     implementation("org.flywaydb:flyway-database-postgresql:12.4.0")
-    implementation("org.postgresql:postgresql:42.7.14")
+    implementation("org.postgresql:postgresql:42.7.15")
     implementation("org.jdbi:jdbi3-core:3.55.0")
     testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.4") {
         exclude(group = "org.mockito")
