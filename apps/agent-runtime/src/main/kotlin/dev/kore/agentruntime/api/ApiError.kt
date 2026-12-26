@@ -6,6 +6,8 @@ import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.AuditNotWritten
 import dev.kore.agentruntime.sandbox.IdentityRefused
 import dev.kore.agentruntime.sandbox.QuotaExceeded
+import dev.kore.agentruntime.sandbox.RequestIdReused
+import dev.kore.agentruntime.sandbox.RunStateStale
 import dev.kore.agentruntime.sandbox.SandboxExpired
 import dev.kore.agentruntime.sandbox.SandboxMarked
 import dev.kore.agentruntime.sandbox.SandboxNotFound
@@ -73,6 +75,9 @@ private const val MAY_HAVE_RUN = "The sandbox cluster did not confirm the comman
     "Look at its effect before you send it again; the service log names the cause."
 private const val NOT_A_COMMAND = "The body is not a command request. Send a JSON object with the string " +
     "command, such as {\"command\": \"uname -a\"}."
+internal const val NOT_A_RUN_CALL = "The body is not a run call. Send a JSON object with the string requestId, " +
+    "which is a new id for each call, and the integer runVersion that get gives, such as " +
+    "{\"requestId\": \"req-1\", \"runVersion\": 0}."
 private const val NOT_A_START =
     "The body is not a start request. Send a JSON object with the strings suborg, lane, product, " +
         "idea and holder, and the boolean live. The boolean signIn, the list services, the string preset " +
@@ -128,6 +133,18 @@ class ApiErrors {
     @ExceptionHandler
     fun notHeld(error: SandboxNotHeld): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "SANDBOX_NOT_HELD", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun requestIdReused(error: RequestIdReused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "REQUEST_ID_REUSED", error, mapOf("id" to error.id))
+
+    @ExceptionHandler
+    fun runStateStale(error: RunStateStale): ResponseEntity<ApiError> = refuse(
+        HttpStatus.CONFLICT,
+        "RUN_STATE_STALE",
+        error,
+        mapOf("id" to error.status.id, "runState" to error.status.runState, "runVersion" to error.status.runVersion),
+    )
 
     @ExceptionHandler
     fun requestKeyRefused(error: RequestKeyRefused): ResponseEntity<ApiError> =
@@ -216,8 +233,14 @@ class ApiErrors {
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(
-        FieldInvalid("body", if (request.requestURI.endsWith("/commands")) NOT_A_COMMAND else NOT_A_START),
+        FieldInvalid("body", bodyHelp(request.requestURI)),
     )
+
+    private fun bodyHelp(uri: String): String = when {
+        uri.endsWith("/commands") -> NOT_A_COMMAND
+        uri.endsWith("/suspend") || uri.endsWith("/resume") -> NOT_A_RUN_CALL
+        else -> NOT_A_START
+    }
 
     private fun refuse(
         status: HttpStatus,

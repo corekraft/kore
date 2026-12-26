@@ -1,16 +1,18 @@
 import type { Clock, Runner } from "../runtime/index.js";
 import type { Terminals } from "../terminal/index.js";
+import { CALL_LIMIT_MS, limitedRunner, TIMED_OUT } from "./call-limit.js";
 import {
   hasVerdict,
   type EnvState,
   type FactoryParts,
   type MainRun,
 } from "./factory-record.js";
-import type { WaitingItem } from "./factory-sources.js";
 import type { Fetch } from "./ingest.js";
 import { hcFailure } from "./lane-publish.js";
 import { mainStateOf } from "./main-reading.js";
 import { TILES_TIMEOUT_MS } from "./tiles-probe.js";
+
+type WaitingItem = FactoryParts["waiting"][number];
 
 const REPO = "corekraft/kore";
 const CALL_GAP_MS = 2000;
@@ -72,23 +74,30 @@ async function listedRunsOf(
   limit: number,
 ): Promise<MainRun[] | string> {
   await input.clock.sleep(CALL_GAP_MS);
-  const run = await input.runner.run("gh", [
-    "run",
-    "list",
-    "--repo",
-    REPO,
-    "--workflow",
-    workflow,
-    ...event,
-    "--branch",
-    "main",
-    "--status",
-    "completed",
-    "--limit",
-    String(limit),
-    "--json",
-    "databaseId,status,conclusion,updatedAt",
-  ]);
+  const run = await input.runner.run(
+    "gh",
+    [
+      "run",
+      "list",
+      "--repo",
+      REPO,
+      "--workflow",
+      workflow,
+      ...event,
+      "--branch",
+      "main",
+      "--status",
+      "completed",
+      "--limit",
+      String(limit),
+      "--json",
+      "databaseId,status,conclusion,updatedAt",
+    ],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (run.code === TIMED_OUT) {
+    return `gh did not answer in 60 seconds, so the ${workflow} runs of main are not known. Run \`gh auth status\`, then run the command again.`;
+  }
   return run.code === 0
     ? (JSON.parse(run.stdout) as MainRun[])
     : `gh could not list the ${workflow} runs of main: ${run.stderr.trim()}. Run \`gh auth status\`, then run the command again.`;
@@ -130,21 +139,32 @@ async function envStateOf(url: string, fetch: Fetch): Promise<EnvState> {
     : "unknown";
 }
 
+async function repositoryCountsOf(
+  input: FactoryReadInput,
+  now: Date,
+): Promise<Answer["data"] | string> {
+  const query = await input.runner.run(
+    "gh",
+    ["api", "graphql", "-f", `query=${queryOf(now)}`],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (query.code === TIMED_OUT) {
+    return "gh did not answer in 60 seconds, so the GitHub query for the factory record has no result. Run `gh auth status`, then run the command again.";
+  }
+  return query.code === 0
+    ? (JSON.parse(query.stdout) as Answer).data
+    : `The GitHub query for the factory record failed: ${query.stderr.trim()}. Run \`gh auth status\`, then run the command again.`;
+}
+
 export async function factoryPartsOf(
   input: FactoryReadInput,
 ): Promise<FactoryParts | string> {
   const now = input.clock.now();
-  const query = await input.runner.run("gh", [
-    "api",
-    "graphql",
-    "-f",
-    `query=${queryOf(now)}`,
-  ]);
-  if (query.code !== 0) {
-    return `The GitHub query for the factory record failed: ${query.stderr.trim()}. Run \`gh auth status\`, then run the command again.`;
+  const counted = await repositoryCountsOf(input, now);
+  if (typeof counted === "string") {
+    return counted;
   }
-  const { repository, over2h, merged24h } = (JSON.parse(query.stdout) as Answer)
-    .data;
+  const { repository, over2h, merged24h } = counted;
   const headSha = repository.defaultBranchRef.target.oid;
   const fullRuns = await completedRunsOf(input, "full.yml", []);
   if (typeof fullRuns === "string") {
@@ -155,7 +175,8 @@ export async function factoryPartsOf(
   if (typeof pushRuns === "string") {
     return pushRuns;
   }
-  const read = await mainStateOf(input, REPO, headSha);
+  const runner = limitedRunner(input.runner);
+  const read = await mainStateOf({ ...input, runner }, REPO, headSha);
   const terminals = await input.terminals.list({ withoutLabels: true });
   if ("error" in terminals) {
     return hcFailure("list the terminals", terminals);
