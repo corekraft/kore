@@ -16,7 +16,7 @@ The policy gives no read of a value. The store reads only metadata, and it write
 
 ## Inputs
 
-- `suborgs`: a list of suborg names. Each name holds only lowercase letters, digits and hyphens. A name with any other character is refused. Removing a name from the list removes its role and its policy.
+- `suborgs`: a list of suborg names. Each name holds only lowercase letters, digits and hyphens. A name with any other character is refused. A name that starts with `kore-` is refused, because that prefix is reserved for the platform's own namespaces ([A suborg is the namespace, quota and trust boundary of its services](../../../../docs/domains/suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md)). A name of more than 51 characters is refused, the cap of [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](../../../../docs/domains/secrets/decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md). Removing a name from the list removes its role and its policy.
 - `service_account_name` and `service_account_namespace`: the ServiceAccount of the secrets API. The repository does not name them yet, so a run must name them. Name them once the secrets API has its chart.
 - `vault_address`: the OpenBao that the stack configures.
 

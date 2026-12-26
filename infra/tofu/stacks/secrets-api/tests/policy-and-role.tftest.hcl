@@ -121,3 +121,36 @@ run "refuses_a_suborg_name_with_a_slash" {
 
   expect_failures = [var.suborgs]
 }
+
+run "refuses_a_suborg_name_that_starts_with_kore" {
+  command = plan
+
+  variables {
+    suborgs = ["kore-acme"]
+  }
+
+  expect_failures = [var.suborgs]
+}
+
+run "refuses_a_suborg_name_of_52_characters" {
+  command = plan
+
+  variables {
+    suborgs = [join("", [for i in range(52) : "a"])]
+  }
+
+  expect_failures = [var.suborgs]
+}
+
+run "accepts_a_suborg_name_of_51_characters" {
+  command = plan
+
+  variables {
+    suborgs = [join("", [for i in range(51) : "a"])]
+  }
+
+  assert {
+    condition     = length(vault_policy.secrets_api) == 1
+    error_message = "A suborg name of 51 characters must be accepted, because 51 is the longest name that the cap allows."
+  }
+}

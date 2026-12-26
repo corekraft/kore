@@ -11,6 +11,16 @@ variable "suborgs" {
     condition     = alltrue([for suborg in var.suborgs : can(regex("^[a-z0-9-]+$", suborg))])
     error_message = "Each suborg must hold only lowercase letters, digits and hyphens, such as acme or beta-2. A capital letter, an underscore, a dot, a slash or any other character is refused. Change the entry in the suborgs list."
   }
+
+  validation {
+    condition     = alltrue([for suborg in var.suborgs : !startswith(suborg, "kore-")])
+    error_message = "A suborg name must not start with kore-, because that prefix is reserved for the platform's own namespaces. Rename the entry in the suborgs list that starts with kore-."
+  }
+
+  validation {
+    condition     = alltrue([for suborg in var.suborgs : length(suborg) <= 51])
+    error_message = "A suborg name must be at most 51 characters, the cap on suborg names. Shorten the entry in the suborgs list that is longer."
+  }
 }
 
 variable "service_account_name" {
