@@ -48,7 +48,7 @@ export interface Fake {
   graphqlCode?: number;
   terminalError?: { message: string; hint?: string };
   getError?: "not-found" | "unavailable";
-  silent?: "api";
+  silent?: "api" | "check-cli.mjs" | "check-factory-redaction.mjs";
 }
 
 export const refusal = (line: string) => ({ ok: false, stderr: [`${line}\n`] });
@@ -121,7 +121,8 @@ function fakeRunner(
   return {
     run: async (_command, args, options) => {
       limits.push(options?.timeoutMs);
-      if (fake.silent === args[0]) {
+      const asked = args[0] === "api" ? "api" : args[0]!.split("/").at(-1);
+      if (fake.silent === asked) {
         return { code: 124, stdout: "", stderr: "timed out" };
       }
       if (args[0] === "api") {

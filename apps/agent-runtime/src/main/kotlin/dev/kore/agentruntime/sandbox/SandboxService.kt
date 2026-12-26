@@ -62,6 +62,7 @@ class SandboxService(
     private val persons: PersonTerminals = PersonTerminals(LogPersonAudit(), clock),
     private val flags: FlagSource = FlagSource { _, _ -> false },
     private val personClientId: String = "",
+    private val personSessions: PersonSessions? = null,
     private val refills: Executor = Executor { Thread.ofVirtual().name("warm-pool-refill").start(it) },
     private val credentialFilter: CredentialFilter = NoFilter,
 ) {
@@ -96,10 +97,20 @@ class SandboxService(
 
     val servesStarts: Boolean get() = cluster.servesStarts
 
-    fun startReporting(request: SandboxRequest, requireStartsOn: () -> Unit = {}): StartResult =
-        locked(suborgLocks, request.suborg) { startLocked(request, requireStartsOn) }
+    fun startReporting(
+        request: SandboxRequest,
+        compareFields: () -> Boolean = { false },
+        canSee: (SandboxView) -> Boolean = { true },
+        requireStartsOn: () -> Unit = {},
+    ): StartResult =
+        locked(suborgLocks, request.suborg) { startLocked(request, compareFields, canSee, requireStartsOn) }
 
-    private fun startLocked(request: SandboxRequest, requireStartsOn: () -> Unit): StartResult {
+    private fun startLocked(
+        request: SandboxRequest,
+        compareFields: () -> Boolean,
+        canSee: (SandboxView) -> Boolean,
+        requireStartsOn: () -> Unit,
+    ): StartResult {
         request.requestKey?.let { refuseEnding(request.suborg, it) }
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
@@ -109,7 +120,9 @@ class SandboxService(
             if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             if (repeated.spec.signIn && repeated.state == SandboxState.GONE) throw StartEnded()
-            return StartResult(view(repeated), true)
+            val stored = view(repeated)
+            if (canSee(stored) && compareFields()) differingField(repeated, request)?.let { throw RequestKeyChanged(it) }
+            return StartResult(stored, true)
         }
         requireStartsOn()
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
@@ -160,6 +173,27 @@ class SandboxService(
     private fun refuseEnding(suborg: String, key: String) {
         val ending = history.pendingEnds()
         if (keyedIds(suborg, key).any { it in ending }) throw StartEnded()
+    }
+
+    private fun differingField(stored: SandboxRecord, request: SandboxRequest): String? = when {
+        stored.spec.lane != request.lane -> "lane"
+        stored.spec.product != request.product -> "product"
+        stored.spec.idea != request.idea -> "idea"
+        stored.holder != request.holder -> "holder"
+        sizeDiffers(stored.spec.size, request) -> "size"
+        stored.spec.services != request.services.distinct() -> "services"
+        else -> null
+    }
+
+    private fun sizeDiffers(stored: SandboxSize, request: SandboxRequest): Boolean {
+        val shape = request.shape
+        return when {
+            request.preset != null && shape != null -> true
+            request.preset != null -> stored.name != request.preset
+            shape != null ->
+                stored.name != SHAPE_SIZE_NAME || stored.vcpu != shape.vcpu || stored.memoryGiB != shape.memoryGiB
+            else -> stored.name != (if (request.live) settings.sizes.live else settings.sizes.standard).name
+        }
     }
 
     private fun refuseEnded(suborg: String, key: String) {
@@ -384,7 +418,7 @@ class SandboxService(
         return result
     }
 
-    private fun countAsWork(id: String) {
+    fun countAsWork(id: String) {
         try {
             touch(id)
         } catch (failed: SandboxActionFailed) {
@@ -413,19 +447,49 @@ class SandboxService(
         return terminal
     }
 
-    fun openPersonTerminal(id: String, name: String, key: String, rows: Int, cols: Int): SandboxTerminal =
+    fun openPersonTerminal(
+        id: String,
+        name: String,
+        key: String,
+        rows: Int,
+        cols: Int,
+        session: String = "",
+    ): SandboxTerminal =
         locked(sandboxLocks, id) {
             refuseFaulted(id, person = true)
             val record = find(id, person = true)
             if (!view(record).signIn) throw NotMarkedForAPerson(id)
             val actions = held(record, person = true) { SandboxActionUnavailable(NO_TERMINALS) }
-            persons.open(id) {
+            persons.open(id, session) {
                 countAsWork(id)
                 actions.terminal(id, name, key, rows, cols, person = true)
             }
         }
 
-    fun closePersonTerminals() = persons.closeStale(::admitsThePerson)
+    fun closePersonTerminals() {
+        persons.closeStale(::admitsThePerson)
+        personSessions?.let { sessions -> persons.closeEnded { id, session -> sessionEnded(sessions, id, session) } }
+    }
+
+    private fun sessionEnded(sessions: PersonSessions, id: String, session: String): Boolean = try {
+        val ended = !sessions.isActive(session)
+        if (ended) {
+            log.warn(
+                "Closed the terminal of the person in the agent sandbox {}: the session of the person has ended. " +
+                    "The person signs in again, then attaches again.",
+                id,
+            )
+        }
+        ended
+    } catch (unknown: RuntimeException) {
+        log.warn(
+            "Closed the terminal of the person in the agent sandbox {}: the service could not check the session " +
+                "of the person: {}. Correct that cause, then attach again.",
+            id,
+            withoutOutput(unknown),
+        )
+        true
+    }
 
     private fun admitsThePerson(id: String): Boolean = personFlagHolds(id) && holdsAMarkedSandbox(id)
 
