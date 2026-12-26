@@ -1,18 +1,23 @@
 import { readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { loadRepository } from "../config/index.js";
+import { assertExpectedCluster } from "../cluster/index.js";
 import type { Runner } from "../runtime/index.js";
-import { runProofPerson } from "./proof-person.js";
+import type { KeycloakTestUsers } from "./keycloak-test-user.js";
+import { runMakeStep, runProofPerson } from "./proof-person.js";
 import {
   donePage,
   emptyState,
   fakeUsers,
   lines,
   recording,
+  repositoryOf,
   replied,
   signInFormAt,
 } from "./proof-person.fixtures.js";
+
+const { connect } = vi.hoisted(() => ({ connect: vi.fn() }));
 
 vi.mock("../config/index.js", () => ({
   gatewayEntryPort: 443,
@@ -21,14 +26,21 @@ vi.mock("../config/index.js", () => ({
     environment: { kubeContext: "k3d-kore-local" },
   }),
 }));
+vi.mock("../cluster/index.js", () => ({
+  assertExpectedCluster: vi.fn(),
+}));
 vi.mock("../runtime/index.js", () => ({
   liveEnvironment: () => "local",
   ProcessRunner: class {},
 }));
 vi.mock("./keycloak-test-user.js", () => ({
   defaultRealm: "platform",
-  KeycloakTestUsers: class {},
+  KeycloakTestUsers: { connect },
 }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 const kubeContext = "k3d-kore-local";
 const stateFileName = "proof-person.json";
@@ -294,4 +306,38 @@ test("refuses a saved state with no kube context, and changes nothing", async ()
   );
   expect(calls).toEqual([]);
   expect(fake.removed).toEqual([]);
+});
+
+test.each(["nonprod", "prod"])(
+  "the proof person runs on the local profile only: refuses %s before any call",
+  async (name) => {
+    const state = await emptyState();
+    const { calls, runner } = recording();
+
+    await expect(
+      runMakeStep(repositoryOf(name, "managed"), runner, state, lines()),
+    ).rejects.toThrow(
+      "This step runs on the local profile only. Set `KORE_LIVE_ENVIRONMENT=local`, or leave it unset, and run the step again.",
+    );
+    expect(calls).toEqual([]);
+    expect(connect).not.toHaveBeenCalled();
+    expect(assertExpectedCluster).not.toHaveBeenCalled();
+  },
+);
+
+test("the proof person runs on the local profile only: checks the cluster, then connects, then runs on local", async () => {
+  const state = await emptyState();
+  const fake = fakeUsers(state);
+  const repository = repositoryOf("local", "k3d");
+  const { runner } = recording();
+  connect.mockResolvedValue(fake.users as unknown as KeycloakTestUsers);
+
+  await runMakeStep(repository, runner, state, lines());
+
+  expect(assertExpectedCluster).toHaveBeenCalledWith(repository, runner);
+  expect(connect).toHaveBeenCalledWith(repository, runner);
+  expect(
+    vi.mocked(assertExpectedCluster).mock.invocationCallOrder[0]!,
+  ).toBeLessThan(connect.mock.invocationCallOrder[0]!);
+  expect(fake.removed).toEqual(["subject-1"]);
 });

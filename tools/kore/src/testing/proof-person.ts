@@ -6,6 +6,7 @@ import {
   ProcessRunner,
   type Runner,
 } from "../runtime/index.js";
+import { assertLocalProfile } from "./local-profile.js";
 import { KeycloakTestUsers } from "./keycloak-test-user.js";
 import { approveSignIn, userCodesFrom } from "./proof-person-sign-in.js";
 import {
@@ -141,18 +142,22 @@ export async function runProofPerson(
   }
 }
 
+export async function runMakeStep(
+  repository: Repository,
+  runner: Runner,
+  state: string,
+  codes: AsyncIterable<string> | Iterable<string>,
+): Promise<void> {
+  await assertLocalProfile(repository, runner);
+  const users = await KeycloakTestUsers.connect(repository, runner);
+  await runProofPerson(repository, runner, users, state, codes);
+}
+
 async function main([step, state]: string[]): Promise<void> {
   const repository = await loadRepository(liveEnvironment());
   const runner = new ProcessRunner();
   if (step === "make" && state !== undefined) {
-    const users = await KeycloakTestUsers.connect(repository, runner);
-    await runProofPerson(
-      repository,
-      runner,
-      users,
-      state,
-      userCodesFrom(process.stdin),
-    );
+    await runMakeStep(repository, runner, state, userCodesFrom(process.stdin));
   } else {
     throw new Error("Give a step: 'make <state-directory>'.");
   }

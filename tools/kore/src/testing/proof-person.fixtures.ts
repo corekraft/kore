@@ -1,7 +1,17 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+
+export function repositoryOf(
+  name: string,
+  provider: "k3d" | "managed",
+): Repository {
+  return {
+    environment: { name, provider, kubeContext: "k3d-kore-local" },
+  } as unknown as Repository;
+}
 
 export interface Call {
   command: string;
