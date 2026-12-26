@@ -2,7 +2,7 @@
 status: accepted
 summary: Kore installs Agent Substrate from unchanged copies of the upstream files of one pinned commit, and each change of Kore stays apart from the copy with its reason.
 date: 2026-12-23
-last-verified: 2026-12-23
+last-verified: 2026-12-26
 ---
 
 # ADR 0368: Kore installs Agent Substrate from unchanged copies of its upstream files
@@ -341,6 +341,8 @@ permits: an agent can make the limit stricter.
     and `<context>` are as the rebuild steps say. Keep `agent-runtime.sandbox-api`
     off from step 1, the list and delete step. Step 7 turns it on again. If a
     command fails, or a check is not true, stop at that step.
+
+    The open state and the close state of a change go on one branch, as two commits: the open state never merges to main, and the empty sandbox list and the go of owner-main stand in the ticket of the request.
 
     The store writes can be open after step 2, the platform up. If you stop there or later, do step 4,
     the close of the writes, before you leave.
