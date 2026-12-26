@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { Runner, RunResult } from "../runtime/index.js";
 
 export const BASE = "a".repeat(40);
 export const MIB = 1024 * 1024;
@@ -46,4 +49,44 @@ export function resultOf(
     named: files.map((file) => file.path),
     ...overrides,
   };
+}
+
+const reply = (stdout: string): RunResult => ({ stdout, stderr: "", code: 0 });
+
+export class FakeGit implements Runner {
+  readonly calls: string[][] = [];
+  scan = "";
+  scanFails = false;
+
+  constructor(
+    private readonly base: Entry[] = [],
+    private readonly links: Record<string, string> = {},
+  ) {}
+
+  async run(command: string, args: readonly string[]): Promise<RunResult> {
+    this.calls.push([command, ...args]);
+    if (command === "trufflehog") {
+      if (this.scanFails) {
+        throw new Error("spawn trufflehog ENOENT");
+      }
+      return reply(this.scan);
+    }
+    const [, , subcommand = "", ...rest] = args;
+    if (subcommand === "worktree" && rest[0] === "add") {
+      await this.checkout(String(rest[2]));
+    }
+    return reply("");
+  }
+
+  private async checkout(directory: string): Promise<void> {
+    await mkdir(directory, { recursive: true });
+    for (const file of this.base) {
+      await mkdir(dirname(join(directory, file.path)), { recursive: true });
+      await writeFile(join(directory, file.path), file.text ?? "");
+    }
+    for (const [path, target] of Object.entries(this.links)) {
+      await mkdir(dirname(join(directory, path)), { recursive: true });
+      await symlink(target, join(directory, path));
+    }
+  }
 }
