@@ -215,8 +215,38 @@ export function main(
     }
     return scanFailed ? scanNotRunCode : 0;
   } catch (error) {
+    if (!(error instanceof ArgumentError)) {
+      keepErrorInReport(argv, deps, error);
+    }
     printError(error instanceof ArgumentError ? error.message : unexpectedLine);
     return 2;
+  }
+}
+
+function keepErrorInReport(
+  argv: string[],
+  deps: ScanDeps,
+  error: unknown,
+): void {
+  const reportFile = reportFileOf(argv);
+  if (reportFile === undefined) {
+    return;
+  }
+  try {
+    deps.write(
+      reportFile,
+      `unexpected error: ${messageOf(error).replace(/\s+/g, " ")}\n`,
+    );
+  } catch {
+    return;
+  }
+}
+
+function reportFileOf(argv: string[]): string | undefined {
+  try {
+    return parseArguments(argv).reportFile;
+  } catch {
+    return undefined;
   }
 }
 
