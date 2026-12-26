@@ -5,6 +5,7 @@ import struct
 import subprocess
 import sys
 import threading
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "apps", "agent-runtime", "image"))
@@ -12,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import ws
 
 KEY = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes"]
+CUT_ERRORS = (ConnectionError,)
 
 
 def openssl(*arguments):
@@ -55,6 +57,7 @@ class Fake:
         self.answers = {}
         self.requests = []
         self.terminals = []
+        self.errors = []
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -92,7 +95,9 @@ class Fake:
 
         class Server(ThreadingHTTPServer):
             def handle_error(self, request, client_address):
-                pass
+                error = sys.exc_info()[1]
+                if not isinstance(error, CUT_ERRORS):
+                    fake.errors.append(error)
 
         self.server = Server(("127.0.0.1", 0), Handler)
         self.server.socket = context.wrap_socket(self.server.socket, server_side=True)
@@ -102,6 +107,17 @@ class Fake:
     def close(self):
         self.server.shutdown()
         self.server.server_close()
+        failed, self.errors = self.errors, []
+        if failed:
+            raise AssertionError("\n".join(report(error) for error in failed))
+
+
+def report(error):
+    trace = "".join(traceback.format_exception(error))
+    return (
+        "A relay of the test fake raised an error that is not a cut connection.\n%s"
+        "Fix the relay so that it ends the connection on purpose, or raise a ConnectionError for a cut." % trace
+    )
 
 
 REALM = "/realms/platform"
