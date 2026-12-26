@@ -38,6 +38,7 @@ const runtimeNames = [
   "chartLockDriftMessage",
   "chartVersionRowPrefix",
   "checkVersionFence",
+  "classifyImage",
   "closeGateIfDegraded",
   "composeChartDelivery",
   "composeConfigDeliveryFeatures",

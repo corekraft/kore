@@ -141,7 +141,10 @@ class OpenApiFileTest {
         assertEquals(listOf("200", "401", "403", "404", "409", "410", "502"), answers["delete $one"])
         assertTrue("502" in answers.getValue("post /api/v1/agent-sandboxes"))
         listOf("suspend", "resume").forEach {
-            assertEquals(listOf("200", "401", "403", "404", "409", "410", "422", "502"), answers["post $one/$it"])
+            assertEquals(
+                listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
+                answers["post $one/$it"],
+            )
         }
         assertEquals(
             listOf("200", "400", "401", "403", "404", "409", "410", "422", "502"),
@@ -151,6 +154,25 @@ class OpenApiFileTest {
             listOf("101", "400", "401", "403", "404", "409", "410", "422", "429", "502", "503"),
             answers["get $one/terminal"],
         )
+    }
+
+    @Test
+    fun `the suspend and resume calls take a requestId and a runVersion, and answer the run state with its version`() {
+        val call = schema("RunCallRequest")
+        val answer = schema("SandboxRunState")
+
+        assertEquals(listOf("requestId", "runVersion"), names(call.path("required")))
+        assertEquals("integer", call.path("properties").path("runVersion").path("type").asString())
+        assertEquals(listOf("id", "runState", "runVersion"), names(answer.path("required")))
+        assertEquals("integer", answer.path("properties").path("runVersion").path("type").asString())
+    }
+
+    @Test
+    fun `the view lists the run state and its version`() {
+        val properties = schema("AgentSandbox").path("properties")
+
+        assertEquals(listOf("RUNNING", "SUSPENDED"), names(properties.path("runState").path("enum")))
+        assertEquals("integer", properties.path("runVersion").path("type").asString())
     }
 
     @Test

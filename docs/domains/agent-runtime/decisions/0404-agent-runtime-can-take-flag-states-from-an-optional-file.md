@@ -52,10 +52,11 @@ Turn `agent-runtime.substrate` or `agent-runtime.caller-tokens` off only togethe
 
 The file
 [`infra/environments/nonprod/flags/agent-runtime.json`](../../../../infra/environments/nonprod/flags/agent-runtime.json)
-already states these flags for kore-nonprod, all off. No environment gives this
-file to the chart now. The limits apply to a change that gives it to the chart
-with a flag on. They also apply to each later change of the file that turns a
-flag on.
+already states these flags for kore-nonprod, all off. The render of the platform
+gives the flag file of an environment to the chart of kore-agent-runtime. The
+ConfigMap of the service then holds its values. An environment with no flag file renders
+as before. The limits apply to a change that turns a flag on in the file. They also
+apply to each later change of the file that turns a flag on.
 
 ## Consequences
 
