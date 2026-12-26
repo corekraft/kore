@@ -26,10 +26,23 @@ const helmForTheServiceOnly: Runner = {
   },
 };
 
-async function renderedFiles(repository: Repository): Promise<string[]> {
+const helmWithoutServiceImage: Runner = {
+  run(command, args, options) {
+    return helmForTheServiceOnly.run(
+      command,
+      [...args, "--set-string", "service.image="],
+      options,
+    );
+  },
+};
+
+async function renderedFiles(
+  repository: Repository,
+  runner: Runner = helmForTheServiceOnly,
+): Promise<string[]> {
   const output = await mkdtemp(join(tmpdir(), "kore-render-service-"));
   try {
-    await platformRender(repository, helmForTheServiceOnly, output, {
+    await platformRender(repository, runner, output, {
       offline: true,
     });
     return await readdir(output);
@@ -51,7 +64,9 @@ test.each(["local", "nonprod", "prod", "vps", "managed-example"])(
 test("platform render refuses the service with the flag on and no image digest", async () => {
   const repository = withService(await loadRepository("nonprod"));
 
-  await expect(renderedFiles(repository)).rejects.toThrow(refusal);
+  await expect(
+    renderedFiles(repository, helmWithoutServiceImage),
+  ).rejects.toThrow(refusal);
 });
 
 test("the install of platform up refuses the service with the flag on and no image digest", async () => {
@@ -72,6 +87,8 @@ test("the install of platform up refuses the service with the flag on and no ima
         "--namespace",
         service.namespace,
         ...values,
+        "--set-string",
+        "service.image=",
       ]),
       { cwd: repository.root },
     ),
