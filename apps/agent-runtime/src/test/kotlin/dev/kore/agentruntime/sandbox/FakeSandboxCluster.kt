@@ -38,7 +38,7 @@ class FakeSandboxCluster : SandboxCluster {
     }
 
     override fun remember(record: SandboxRecord) {
-        val current = records[record.spec.id] ?: throw SandboxNotFound(record.spec.id)
+        val current = records[record.spec.id] ?: return
         records[record.spec.id] = current.copy(
             lastActiveAt = record.lastActiveAt,
             endedBy = record.endedBy,
