@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import type { Runner, RunResult } from "../runtime/index.js";
 
 export const BASE = "a".repeat(40);
+export const COMMIT = "c".repeat(40);
 export const MIB = 1024 * 1024;
 
 export interface Entry {
@@ -57,6 +58,9 @@ export class FakeGit implements Runner {
   readonly calls: string[][] = [];
   scan = "";
   scanFails = false;
+  status = "";
+  commitError = "";
+  committed = false;
 
   constructor(
     private readonly base: Entry[] = [],
@@ -75,7 +79,16 @@ export class FakeGit implements Runner {
     if (subcommand === "worktree" && rest[0] === "add") {
       await this.checkout(String(rest[2]));
     }
-    return reply("");
+    if (subcommand === "commit") {
+      if (this.commitError !== "") {
+        throw new Error(this.commitError);
+      }
+      this.committed = true;
+    }
+    if (subcommand === "rev-parse") {
+      return reply(this.committed ? COMMIT : BASE);
+    }
+    return reply(subcommand === "status" ? this.status : "");
   }
 
   private async checkout(directory: string): Promise<void> {
