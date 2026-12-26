@@ -25,6 +25,15 @@ const remoteContext = "kore-proof-ssh";
 
 let fixture: Fixture;
 
+function cleanGitEnv(): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !entry[0].startsWith("GIT_"),
+    ),
+  );
+}
+
 async function waitUntil(
   condition: () => Promise<boolean>,
   timeoutMs: number,
@@ -50,7 +59,7 @@ async function stopMidRestore(
     cwd: runDir,
     detached: true,
     env: {
-      ...process.env,
+      ...cleanGitEnv(),
       PATH: `${fixture.bin}:${process.env["PATH"] ?? ""}`,
       PROOF_RECIPIENT: fixture.recipient,
       DOCKER_LOG: join(runDir, "docker.log"),
