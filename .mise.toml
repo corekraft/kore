@@ -50,6 +50,10 @@ run = "node tools/kore/.husky/test-related.mjs"
 description = "Run the unit spec of the static frontend template's flag reader with node:test: no dependency, no browser, no cluster"
 run = "node --test templates/static-frontend/test/flags.spec.js"
 
+[tasks.test-integration-alpine-pins]
+description = "Run the config specs of the Alpine packages of the static frontend template and the reference app: the packages at their pinned versions, root for the apk line alone, the base image's user after it, and no apk upgrade. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/static-template.spec.ts integration/config/config-pins.spec.ts"
+
 [tasks.test-kotlin-bff-flags]
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"

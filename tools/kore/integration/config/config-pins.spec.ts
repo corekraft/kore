@@ -98,6 +98,18 @@ test("chart image defaults and the reference base image match the catalog pins",
   );
 });
 
+test("the reference app installs its Alpine zlib pin as root, then runs as uid 1000, and upgrades no package", async () => {
+  const dockerfile = await readFile(
+    join(await findRoot(), "apps/reference/Dockerfile"),
+    "utf8",
+  );
+  assert.match(
+    dockerfile,
+    /^USER 0\nRUN apk add --no-cache zlib=1\.4-r0\nUSER 1000:1000$/m,
+  );
+  assert.doesNotMatch(dockerfile, /\bapk (upgrade|update)\b/);
+});
+
 const enrolmentCreators = [
   "charts/golden-path-delivery/templates/applicationset.yaml",
   "charts/platform-apis/templates/service-composition.yaml",
