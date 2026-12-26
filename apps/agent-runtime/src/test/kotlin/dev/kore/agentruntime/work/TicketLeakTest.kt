@@ -28,7 +28,7 @@ class TicketLeakTest {
             title = "TITLE-MARK",
             body = "BODY-MARK",
             base = "0123456789abcdef0123456789abcdef01234567",
-            archive = ByteArray(0),
+            archive = zipOf("docs/a.md"),
         )
 
     private val warnings = mutableListOf<Pair<String, String>>()
