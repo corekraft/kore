@@ -17,10 +17,13 @@ import {
 import type { ChangedFile } from "./diff.js";
 import { proofRunAudit } from "./proof-run-audit.js";
 
+export type OverlayName = Pick<Overlay, "environment" | "kubeContext">;
+
 export interface ActivationInput {
   files: readonly ChangedFile[];
   body: string;
   overlays: readonly OverlayPair[];
+  environments(): Promise<readonly OverlayName[]>;
   records?: EntryPair | undefined;
   requires(flag: string): Promise<string[]>;
   outcomes: OutcomeRecords;
@@ -159,32 +162,22 @@ function missingEntry(flip: Flip, idea: string): string {
   return `${flip.flag} in ${flip.environment} is a production overlay, so its activation needs an entry in ${ACTIVATION_RECORDS} whose proof is ${idea}, the confirmed outcome on the head. The check reports this and does not refuse it; add that entry before the turn-on`;
 }
 
-function overlayNameOf(
-  pair: OverlayPair,
-): Pick<Overlay, "environment" | "kubeContext"> {
-  const context = pair.after?.["kubeContext"];
-  return typeof context === "string"
-    ? { environment: pair.environment, kubeContext: context }
-    : { environment: pair.environment };
+function noCountingProof(flip: Flip, pickRefusals: readonly string[]): string {
+  const reasons =
+    pickRefusals.length > 0 ? ` Refused: ${pickRefusals.join("; ")}.` : "";
+  return `${flip.flag} in ${flip.environment} is a production overlay, and no proof counts on the head, so ${ACTIVATION_RECORDS} cannot name one yet.${reasons} Record a proof that counts before adding the entry: run ${flip.flag} live in ${flip.environment} under a run name that no refuted outcome names, then record it on an idea that has no outcome yet with \`harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag ${flip.flag} --environment ${flip.environment} --run <run name> --evidence <run> --summary <text>\` (add \`--path <flagged path>\` while the local overlay turns proof-provenance on). Commit the record on this branch, then add the entry with that idea as its proof. The check reports this and does not refuse it`;
 }
 
-function outcomeNamesOf(input: ActivationInput, flip: Flip): string[] {
-  const named = input.overlays.map(overlayNameOf);
-  const own = named.find((o) => o.environment === flip.environment) ?? {
-    environment: flip.environment,
-  };
-  return outcomeEnvironments(own, named);
-}
-
-async function sharedPickOf(
+function sharedPickOf(
   input: ActivationInput,
   flip: Flip,
+  named: readonly OverlayName[],
 ): Promise<Try<ActivationProof>> {
   return attempt(() =>
     pickActivationProof(
       input.outcomes,
       flip.flag,
-      outcomeNamesOf(input, flip),
+      outcomeNamesOf(named, flip),
       flip.environment,
       {
         release: undefined,
@@ -194,6 +187,11 @@ async function sharedPickOf(
       },
     ),
   );
+}
+
+function outcomeNamesOf(named: readonly OverlayName[], flip: Flip): string[] {
+  const own = named.find((o) => o.environment === flip.environment);
+  return outcomeEnvironments(own ?? { environment: flip.environment }, named);
 }
 
 function entryRefusals(
@@ -225,6 +223,7 @@ async function flipRefusals(
   input: ActivationInput,
   flip: Flip,
   entries: readonly ActivationEntry[],
+  named: readonly OverlayName[],
 ): Promise<FlipRead> {
   const pair = input.overlays.find((o) => o.environment === flip.environment);
   const requires = await attempt(() => input.requires(flip.flag));
@@ -245,7 +244,7 @@ async function flipRefusals(
   const entry = entries.find(
     (e) => e.flag === flip.flag && e.environment === flip.environment,
   );
-  const shared = await sharedPickOf(input, flip);
+  const shared = await sharedPickOf(input, flip, named);
   if (entry !== undefined) {
     if (!shared.ok) {
       return { refusals: [unreadableRunGate(flip, shared.error)] };
@@ -254,6 +253,10 @@ async function flipRefusals(
   }
   if (!flip.production) {
     return { refusals: [] };
+  }
+  if (shared.ok && shared.value.proof === undefined) {
+    const entryAudit = noCountingProof(flip, shared.value.refused);
+    return { refusals: [], entryAudit };
   }
   const idea =
     shared.ok && shared.value.proof !== undefined
@@ -276,11 +279,23 @@ export async function activationCheck(
   if (stop.value !== undefined) {
     return refused([stop.value]);
   }
+  const names =
+    rule.flips.length === 0
+      ? { ok: true as const, value: [] }
+      : await attempt(() => input.environments());
+  if (!names.ok) {
+    return refused([names.error]);
+  }
   const refusals = await decisionRefusals(input, rule.flips);
   const runAudits: string[] = [];
   const entryAudits: string[] = [];
   for (const flip of rule.flips) {
-    const read = await flipRefusals(input, flip, rule.entries ?? []);
+    const read = await flipRefusals(
+      input,
+      flip,
+      rule.entries ?? [],
+      names.value,
+    );
     refusals.push(...read.refusals);
     if (read.entryAudit !== undefined) {
       entryAudits.push(read.entryAudit);
