@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: One confidential client, agent-runtime-operator, is declared for local and nonprod behind a flag that is off in local. In kore-nonprod the flag is on, by the answer of owner-main on the ticket [Turn the two agent runtime Keycloak clients on in kore-nonprod](https://github.com/corekraft/kore/issues/9170), and prod stays off; it takes the client credentials grant with a 300-second token, the audience agent-runtime and the suborg factory, its secret is a recorded exception in the Secret agent-runtime-operator-oidc, and its disabled switch ends it.
+summary: One confidential client, agent-runtime-operator, is declared for local and nonprod behind a flag that is off in local. In kore-nonprod the flag is on, by the answer of owner-main on the ticket Turn the two agent runtime Keycloak clients on in kore-nonprod, and prod stays off; it takes the client credentials grant with a 300-second token, the audience agent-runtime and the suborg factory, its secret is a recorded exception in the Secret agent-runtime-operator-oidc, and its disabled switch ends it.
 date: 2026-12-23
 last-verified: 2026-12-26
 ---
