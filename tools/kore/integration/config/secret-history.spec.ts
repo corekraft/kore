@@ -53,7 +53,23 @@ async function fixture(): Promise<Fixture> {
   const dir = await mkdtemp(join(tmpdir(), "secret-history-"));
   const stubDir = await mkdtemp(join(tmpdir(), "trufflehog-stub-"));
   const stub = join(stubDir, "trufflehog");
-  await writeFile(stub, "#!/usr/bin/env bash\nprintf '%s\\n' \"$@\"\n");
+  await writeFile(
+    stub,
+    [
+      "#!/usr/bin/env bash",
+      "seen=' '",
+      'for arg in "$@"; do',
+      '  flag="${arg%%=*}"',
+      '  case "$flag" in',
+      "    --*)",
+      '      case "$seen" in *" $flag "*) echo "$flag provided more than once" >&2; exit 1;; esac',
+      '      seen="$seen$flag ";;',
+      "  esac",
+      "done",
+      "printf '%s\\n' \"$@\"",
+      "",
+    ].join("\n"),
+  );
   await chmod(stub, 0o755);
 
   git(dir, ["init", "-q", "-b", "main"]);
@@ -106,6 +122,7 @@ test("a pull request scans only the commits between its merge base and its head"
       fx.feature,
       "--since-commit",
       fx.mergeBase,
+      "--no-verification",
       "--fail",
       "",
     ].join("\n"),
@@ -119,7 +136,15 @@ test("a push to main scans the full history of main and no other branch", async 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(
     result.stdout,
-    ["git", "file://.", "--branch", fx.main, "--fail", ""].join("\n"),
+    [
+      "git",
+      "file://.",
+      "--branch",
+      fx.main,
+      "--no-verification",
+      "--fail",
+      "",
+    ].join("\n"),
   );
   assert.ok(
     !result.stdout.includes("--since-commit"),
