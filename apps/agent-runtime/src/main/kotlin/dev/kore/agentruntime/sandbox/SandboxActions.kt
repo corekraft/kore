@@ -16,6 +16,8 @@ interface SandboxTerminal : Closeable {
 data class CommandResult(val stdout: String, val stderr: String, val exitCode: Int)
 
 interface SandboxActions {
+    fun refuseSuspendIfMarked(id: String) {}
+
     fun suspend(id: String)
 
     fun resume(id: String)
