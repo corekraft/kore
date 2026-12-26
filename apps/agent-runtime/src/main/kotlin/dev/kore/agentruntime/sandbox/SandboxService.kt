@@ -96,10 +96,17 @@ class SandboxService(
 
     val servesStarts: Boolean get() = cluster.servesStarts
 
-    fun startReporting(request: SandboxRequest, requireStartsOn: () -> Unit = {}): StartResult =
-        locked(suborgLocks, request.suborg) { startLocked(request, requireStartsOn) }
+    fun startReporting(
+        request: SandboxRequest,
+        canSee: (SandboxView) -> Boolean = { true },
+        requireStartsOn: () -> Unit = {},
+    ): StartResult = locked(suborgLocks, request.suborg) { startLocked(request, canSee, requireStartsOn) }
 
-    private fun startLocked(request: SandboxRequest, requireStartsOn: () -> Unit): StartResult {
+    private fun startLocked(
+        request: SandboxRequest,
+        canSee: (SandboxView) -> Boolean,
+        requireStartsOn: () -> Unit,
+    ): StartResult {
         request.requestKey?.let { refuseEnding(request.suborg, it) }
         val existing = cluster.list(request.suborg)
         val repeated = request.requestKey?.let { key ->
@@ -109,7 +116,10 @@ class SandboxService(
             if (repeated.spec.id in history.pendingEnds()) throw StartEnded()
             if (repeated.spec.signIn != request.signIn) throw SignInChanged()
             if (repeated.spec.signIn && repeated.state == SandboxState.GONE) throw StartEnded()
-            return StartResult(view(repeated), true)
+            val stored = view(repeated)
+            if (!canSee(stored)) return StartResult(stored, true)
+            differingField(repeated, request)?.let { throw RequestKeyChanged(it) }
+            return StartResult(stored, true)
         }
         requireStartsOn()
         val asked = request.requestKey?.let { "${request.suborg}/$it" }
@@ -160,6 +170,16 @@ class SandboxService(
     private fun refuseEnding(suborg: String, key: String) {
         val ending = history.pendingEnds()
         if (keyedIds(suborg, key).any { it in ending }) throw StartEnded()
+    }
+
+    private fun differingField(stored: SandboxRecord, request: SandboxRequest): String? = when {
+        stored.spec.lane != request.lane -> "lane"
+        stored.spec.product != request.product -> "product"
+        stored.spec.idea != request.idea -> "idea"
+        stored.holder != request.holder -> "holder"
+        stored.spec.size != sizeOf(request) -> "size"
+        stored.spec.services != request.services.distinct() -> "services"
+        else -> null
     }
 
     private fun refuseEnded(suborg: String, key: String) {
