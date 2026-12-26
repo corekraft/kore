@@ -14,6 +14,10 @@ paths:
         content:
           application/json: {schema: {$ref: '#/components/schemas/CreateRequest'}}
       responses:
+        '200':
+          description: A repeat of a source link that the book holds. The server returns the existing request and writes no row.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Request'}}
         '201':
           description: The server created the request in the state received.
           content:
