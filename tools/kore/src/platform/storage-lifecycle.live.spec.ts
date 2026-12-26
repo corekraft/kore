@@ -5,6 +5,7 @@ import { loadRepository } from "../config/index.js";
 import { appDown } from "../app/index.js";
 import { retainedResources } from "../cluster/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
+import { timeoutDiagnostics } from "./storage-lifecycle-diagnostics.js";
 
 type Repository = Awaited<ReturnType<typeof loadRepository>>;
 type Kubectl = (args: string[], input?: string) => Promise<string>;
@@ -64,14 +65,21 @@ function newSession(repository: Repository): Session {
 }
 
 async function assertReady({ kubectl }: Session, name: string): Promise<void> {
-  await kubectl(
-    inNamespace([
-      "wait",
-      "--for=condition=Ready",
-      `${CLAIMS}/${name}`,
-      "--timeout=15m",
-    ]),
-  );
+  try {
+    await kubectl(
+      inNamespace([
+        "wait",
+        "--for=condition=Ready",
+        `${CLAIMS}/${name}`,
+        "--timeout=15m",
+      ]),
+    );
+  } catch (error) {
+    for (const line of await timeoutDiagnostics(name, NAMESPACE, kubectl)) {
+      console.error(line);
+    }
+    throw error;
+  }
   const endpoint = await kubectl(
     inNamespace([
       "get",
