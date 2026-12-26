@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import type { Service, Snapshot } from './verdict';
 import { CardList } from './CardList';
-import { ALL_WELL, ANSWER_PLAN_UNDERCURRENT, PROD_DOWN } from './fixture-snapshots';
+import { ALL_WELL, ANSWER_PLAN_UNDERCURRENT, PRODUCTS, PROD_DOWN } from './fixture-snapshots';
 import type { AvailabilityShown } from './SummaryBar';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
@@ -25,6 +25,25 @@ function renderList(snapshot: Snapshot, now: Date = NOW): HTMLElement {
 function minutesAfter(observedAt: string, minutes: number): Date {
   return new Date(Date.parse(observedAt) + minutes * 60_000);
 }
+
+test('the list shows the worst day caption of the uptime strip only while the uptime strip flag is on', () => {
+  const off = render(<CardList snapshot={ALL_WELL} source="file" now={NOW} />).container;
+  expect(off.textContent).toContain('worst 12-10: 3 min');
+  expect(off.textContent).not.toContain('worst day:');
+  cleanup();
+  const on = render(<CardList snapshot={ALL_WELL} source="file" now={NOW} uptimeStrip />).container;
+  expect(on.textContent).toContain('worst day: 3 down min on 2026-12-10');
+  expect(on.textContent).not.toContain('worst 12-10');
+});
+
+test('the list shows the glance stage dots on each idea only while the glance stages flag is on', () => {
+  const ideaCount = ALL_WELL.services.reduce((count, service) => count + service.ideas.length, 0);
+  const off = render(<CardList snapshot={ALL_WELL} source="file" now={NOW} />).container;
+  expect(off.querySelectorAll('.idea-dot')).toHaveLength(0);
+  cleanup();
+  const on = render(<CardList snapshot={ALL_WELL} source="file" now={NOW} glanceStages />).container;
+  expect(on.querySelectorAll('.idea-dot')).toHaveLength(5 * ideaCount);
+});
 
 test('the list greys the cockpit when the snapshot is more than 30 minutes old', () => {
   const snapshot = { ...ALL_WELL, observedAt: '2026-12-16T08:55:00Z' };
@@ -60,6 +79,25 @@ test('the list gives each card only the plan that names its service', () => {
     container.querySelector(`article[data-service="${service}"] [data-slot="plan"]`)?.childElementCount;
   expect(slotted('undercurrent')).toBeGreaterThan(0);
   expect(slotted('billing')).toBe(0);
+});
+
+test('the list shows the same service cards with the product cards off, whether or not the snapshot holds products', () => {
+  const withProducts = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} />).container;
+  const withoutProducts = render(<CardList snapshot={{ ...PRODUCTS, products: undefined }} source="file" now={NOW} />).container;
+  expect(withProducts.innerHTML).toBe(withoutProducts.innerHTML);
+  expect(withProducts.querySelectorAll('[data-service]')).toHaveLength(4);
+});
+
+test('the list shows one product card for each product, and no service card, while the product cards are on', () => {
+  const { container } = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} productCards />);
+  expect(container.textContent).toContain('Undercurrent: the factory view');
+  expect(container.textContent).toContain('Flagger');
+  expect(container.querySelectorAll('[data-service]')).toHaveLength(0);
+});
+
+test('the list shows the service cards while the product cards are on and the products list is empty', () => {
+  const { container } = render(<CardList snapshot={{ ...PRODUCTS, products: [] }} source="file" now={NOW} productCards />);
+  expect(container.querySelectorAll('[data-service]')).toHaveLength(4);
 });
 
 test('the list shows the page age once, from generatedAt, in the page header, with the exact time kept for hover', () => {

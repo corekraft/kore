@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProofWithRunGate,
-  clearanceProof,
+  pickActivationProof,
   flagRequires,
   measurementAccepted,
   measuringRule,
@@ -27,9 +26,8 @@ vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
 vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProofWithRunGate: vi.fn(),
+  pickActivationProof: vi.fn(),
   clearanceAccepted: vi.fn(() => Promise.resolve(false)),
-  clearanceProof: vi.fn(),
   exitAfterCleanupTicket: vi.fn(() => Promise.resolve(0)),
   flagRequires: vi.fn(),
   measurementAccepted: vi.fn(),
@@ -75,8 +73,7 @@ beforeEach(() => {
   vi.mocked(parseManifest).mockReturnValue([]);
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(readOverlay).mockResolvedValue(overlay("local", false));
-  vi.mocked(activationProofWithRunGate).mockResolvedValue(NO_PROOF);
-  vi.mocked(clearanceProof).mockResolvedValue(undefined);
+  vi.mocked(pickActivationProof).mockResolvedValue(NO_PROOF);
   vi.mocked(measurementAccepted).mockResolvedValue(true);
   vi.mocked(measuringRule).mockResolvedValue((flag) => flag === FLAG);
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
@@ -132,7 +129,7 @@ describe("flag activate measures a harness flag in local, with the measurement f
   });
 
   it("keeps the refusal of a refused live run for a harness flag in local, and turns nothing on", async () => {
-    vi.mocked(activationProofWithRunGate).mockResolvedValue({
+    vi.mocked(pickActivationProof).mockResolvedValue({
       proof: undefined,
       refused: [REFUSED_RUN],
     });
