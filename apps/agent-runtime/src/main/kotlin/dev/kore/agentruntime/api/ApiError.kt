@@ -52,10 +52,6 @@ class StartsOff(
         "Ask the owner of agent-runtime to turn the flag on.",
 ) : RuntimeException("$reason You can still get, list and stop agent sandboxes.")
 
-class RequestKeyHidden : RuntimeException(
-    "The Idempotency-Key belongs to an agent sandbox that this caller cannot see. Send a new Idempotency-Key.",
-)
-
 private const val NOT_DONE = "The sandbox cluster did not do the call"
 private const val ASK_OWNER = "ask the owner of agent-runtime; the service log names the cause."
 private const val SEND_AGAIN = "$NOT_DONE. Send the call again. If it fails again, $ASK_OWNER"
@@ -177,10 +173,6 @@ class ApiErrors {
     @ExceptionHandler
     fun actionUnavailable(error: SandboxActionUnavailable): ResponseEntity<ApiError> =
         refuse(HttpStatus.UNPROCESSABLE_CONTENT, "ACTION_NOT_AVAILABLE", error, emptyMap())
-
-    @ExceptionHandler
-    fun requestKeyHidden(error: RequestKeyHidden): ResponseEntity<ApiError> =
-        refuse(HttpStatus.NOT_FOUND, "SANDBOX_NOT_FOUND", error, emptyMap())
 
     @ExceptionHandler
     fun sandboxNotFound(error: SandboxNotFound): ResponseEntity<ApiError> =
