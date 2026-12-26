@@ -825,7 +825,7 @@
       {
         "name": "signin-test-user-proof",
         "kind": "feature",
-        "applies": ["nonprod"],
+        "applies": ["local", "nonprod"],
         "pending": true,
         "reason": "The temporary sign-in test user chart is not delivered until its nonprod proof has run."
       },
