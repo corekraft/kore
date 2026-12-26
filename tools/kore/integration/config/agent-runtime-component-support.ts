@@ -26,13 +26,21 @@ export function component(repository: Repository, name: string): Component {
 }
 
 export function withService(repository: Repository): Repository {
+  return withFlag(repository, true);
+}
+
+export function withoutService(repository: Repository): Repository {
+  return withFlag(repository, false);
+}
+
+function withFlag(repository: Repository, on: boolean): Repository {
   return {
     ...repository,
     environment: {
       ...repository.environment,
       features: {
         ...repository.environment.features,
-        "agent-runtime-service": true,
+        "agent-runtime-service": on,
       },
     },
   };

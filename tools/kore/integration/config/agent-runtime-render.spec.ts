@@ -8,7 +8,11 @@ import { loadRepository, type Repository } from "../../src/config/index.js";
 import { helmUpgradeArgs, platformRender } from "../../src/platform/index.js";
 import type { Runner } from "../../src/runtime/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
-import { component, withService } from "./agent-runtime-component-support.js";
+import {
+  component,
+  withoutService,
+  withService,
+} from "./agent-runtime-component-support.js";
 
 const run = promisify(execFile);
 const release = "kore-agent-runtime";
@@ -54,7 +58,9 @@ async function renderedFiles(
 test.each(["local", "nonprod", "prod", "vps", "managed-example"])(
   "platform render of %s succeeds with the flag of the service off, and writes no file for it",
   async (environment) => {
-    const files = await renderedFiles(await loadRepository(environment));
+    const files = await renderedFiles(
+      withoutService(await loadRepository(environment)),
+    );
 
     expect(files).not.toContain(`${release}.yaml`);
     expect(files.length).toBeGreaterThan(0);

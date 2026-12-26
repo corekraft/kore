@@ -829,6 +829,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0357-release-gate-clearance-of-agent-runtime-owner-client-from-lo.md`](ideas/0357-release-gate-clearance-of-agent-runtime-owner-client-from-lo.md) — Release-gate clearance of agent-runtime-owner-client from local proof lets the flag turn on in kore-nonprod
 - [`docs/ideas/0358-release-gate-clearance-of-agent-runtime-operator-client-from.md`](ideas/0358-release-gate-clearance-of-agent-runtime-operator-client-from.md) — Release-gate clearance of agent-runtime-operator-client from local proof lets the flag turn on in kore-nonprod
 - [`docs/ideas/0359-run-the-sandbox-isolation-check-on-kore-nonprod-before-the-n.md`](ideas/0359-run-the-sandbox-isolation-check-on-kore-nonprod-before-the-n.md) — Run the sandbox isolation check on kore-nonprod before the next image publish
+- [`docs/ideas/0360-release-gate-clearance-of-agent-runtime-service-from-local-p.md`](ideas/0360-release-gate-clearance-of-agent-runtime-service-from-local-p.md) — Release-gate clearance of agent-runtime-service from local proof lets the flag turn on in kore-nonprod
 
 ## Operations and Guides
 
