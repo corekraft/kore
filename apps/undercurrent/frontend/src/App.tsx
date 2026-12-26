@@ -3,7 +3,16 @@ import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
 import { readActivation, readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
-import { COCKPIT_FACTORY_FLAG, COCKPIT_LANES_FLAG, COCKPIT_SCREEN_FLAG, FLAGS_KEY, SESSION_END_FLAG } from './flags';
+import {
+  COCKPIT_FACTORY_FLAG,
+  COCKPIT_GLANCE_STAGES_FLAG,
+  COCKPIT_LANES_FLAG,
+  COCKPIT_PRODUCT_CARD_FLAG,
+  COCKPIT_SCREEN_FLAG,
+  COCKPIT_UPTIME_STRIP_FLAG,
+  FLAGS_KEY,
+  SESSION_END_FLAG,
+} from './flags';
 import { LaneRows } from './LaneRows';
 import { Ribbon } from './Ribbon';
 import { SessionEnded } from './SessionEnded';
@@ -72,6 +81,9 @@ function useCockpit() {
     reading,
     lanes: cockpitOn && onFlags.includes(COCKPIT_LANES_FLAG) ? loadState : null,
     topLine: cockpitOn && onFlags.includes(COCKPIT_FACTORY_FLAG) ? loadState : null,
+    uptimeStrip: cockpitOn && onFlags.includes(COCKPIT_UPTIME_STRIP_FLAG),
+    glanceStages: cockpitOn && onFlags.includes(COCKPIT_GLANCE_STAGES_FLAG),
+    productCards: cockpitOn && onFlags.includes(COCKPIT_PRODUCT_CARD_FLAG),
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
     activation: cockpitOn && activationOn ? (activation ?? []) : null,
@@ -94,7 +106,18 @@ function FailedBlocks({ topLine, lanes }: { readonly topLine: boolean; readonly 
 }
 
 function Screen() {
-  const { cockpitOn, reading, availability, heartbeat, activation, lanes, topLine } = useCockpit();
+  const {
+    cockpitOn,
+    reading,
+    availability,
+    heartbeat,
+    activation,
+    lanes,
+    topLine,
+    uptimeStrip,
+    glanceStages,
+    productCards,
+  } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
     return (
       <CardList
@@ -106,6 +129,9 @@ function Screen() {
         activation={activation}
         lanes={lanes}
         topLine={topLine}
+        uptimeStrip={uptimeStrip}
+        glanceStages={glanceStages}
+        productCards={productCards}
       />
     );
   }
