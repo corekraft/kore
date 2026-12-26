@@ -29,7 +29,7 @@ The publish evaluation holds one list of corrections, beside the safety-pattern 
 1. A correction applies only when a commit has that exact sha and its trailer is the wrong pattern. Any other commit is judged by its own trailer.
 2. The right pattern goes through every rule for that commit. A correction is never a skip.
 3. The list fails closed. A short or repeated sha, a right pattern that is not accepted, a wrong pattern equal to the right one, or an empty ticket fails the evaluation and names the entry.
-4. The sha must name a commit of this repository. A spec checks it against the history.
+4. An entry whose sha names no commit of the range corrects nothing.
 5. The eval report names each correction it used: the commit, the wrong pattern, the right pattern and the ticket.
 6. No commit trailer, app file, flag or environment variable can make a correction.
 
