@@ -4,6 +4,7 @@ import dev.kore.agentruntime.Application
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.api.CallerResolver
 import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -28,8 +29,20 @@ class CommandKeyBeforeArchiveTest {
         fun knownCaller(): CallerResolver = CallerResolver { Caller("session-1", "factory", emptySet()) }
     }
 
+    @TestConfiguration(proxyBeanMethods = false)
+    class TestArchiveConfig {
+        @Bean
+        fun testArchive(): ArchivePort =
+            ArchivePort { ArchiveResult.Confirmed("test/transcript", "test/telemetry") }
+    }
+
     private fun started(check: ConfigurableApplicationContext.() -> Unit) {
-        SpringApplicationBuilder(Application::class.java, FakeClusterConfig::class.java, KnownCallerConfig::class.java)
+        SpringApplicationBuilder(
+            Application::class.java,
+            FakeClusterConfig::class.java,
+            KnownCallerConfig::class.java,
+            TestArchiveConfig::class.java,
+        )
             .run("--server.port=0", "--agent-runtime.kubernetes.token-file=/nonexistent/token")
             .use { it.check() }
     }
