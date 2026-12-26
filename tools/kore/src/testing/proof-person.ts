@@ -138,7 +138,9 @@ export async function runProofPerson(
     }
   } finally {
     await users.remove(person.subject);
-    await forgetState(state);
+    if ((await loadState(state))?.subject === person.subject) {
+      await forgetState(state);
+    }
   }
 }
 
