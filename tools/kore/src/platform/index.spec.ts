@@ -45,6 +45,7 @@ const runtimeNames = [
   "composeGoldenPathDelivery",
   "composePlatformDelivery",
   "composeSuborgDelivery",
+  "enrollSharedGatewayRoute",
   "ensureClosedAdmissionGate",
   "envOption",
   "fetchCharts",

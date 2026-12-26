@@ -58,6 +58,7 @@ export function gatewayArgs(
 }
 
 const sharedGatewayValueKeys: Record<string, string | undefined> = {
+  "kore-agent-runtime": "sharedGateway",
   "kore-platform-backstage": "sharedGateway",
   "kore-platform-keycloak": "sharedGateway",
   "kore-golden-path-delivery": "ingress.sharedGateway",
