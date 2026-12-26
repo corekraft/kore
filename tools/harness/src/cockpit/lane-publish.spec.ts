@@ -35,7 +35,18 @@ const TERMINALS = [
   { id: "t3", name: "far", state: "live" as const },
 ].map((each) => ({ ...each, labels: {}, cwd: "/" }));
 
+const ownerCheck = await vi.importActual<{
+  OWNER_NAMES: string[];
+  run: (
+    args: string[],
+    read: (file: string) => string,
+  ) => { code: number; lines: string[] };
+}>("../../../../apps/undercurrent/schema/check-factory-redaction.mjs");
+const OWNER = ownerCheck.OWNER_NAMES.at(-1)!;
+const TOKEN = ["gh", "p_", "0".repeat(16)].join("");
+
 interface Fake {
+  title?: string;
   files?: Record<string, string | undefined>;
   handoff?: string;
   redaction?: string;
@@ -72,7 +83,8 @@ function reading(fake: Fake = {}) {
     runner: {
       run: async (_command, args) => {
         if (args[0] === "api") {
-          const open = { nodes: [PULL] };
+          const title = fake.title ?? PULL.title;
+          const open = { nodes: [{ ...PULL, title }] };
           const data = { repository: { open, merged: { nodes: [] } } };
           const stdout = JSON.stringify({ data });
           return {
@@ -82,8 +94,18 @@ function reading(fake: Fake = {}) {
           };
         }
         checked.push(args.at(-1)!);
+        const script = args[0]!;
+        if (
+          script.endsWith("check-factory-redaction.mjs") &&
+          fake.redaction === undefined
+        ) {
+          const { code, lines } = ownerCheck.run(args.slice(1), (file) =>
+            files.get(file)!,
+          );
+          return { code, stdout: "", stderr: `${lines.join("\n")}\n` };
+        }
         return answer(
-          args[0]?.endsWith("check-cli.mjs") ? fake.schema : fake.redaction,
+          script.endsWith("check-cli.mjs") ? fake.schema : fake.redaction,
         );
       },
     },
@@ -204,7 +226,7 @@ describe("a terminal that a Writer line names", () => {
 });
 
 const UNCLEAN =
-  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name:\n";
+  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name. Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:\n";
 
 describe("the checks before a lane record leaves the host", () => {
   it.each([
@@ -214,17 +236,19 @@ describe("the checks before a lane record leaves the host", () => {
     "read notes/invented.md",
     "mail someone@example.test",
     `${"a ".repeat(60)}/srv/invented`,
-  ])("refuses %j and names only the field", async (text) => {
+    "read [/invented-notes]",
+    "read </invented-notes>",
+    "read first,/invented-notes",
+    "/invented-notes",
+    "read https://example.test/invented",
+    "read https://github.com.example.test",
+    "read https://github.com/other/invented",
+    "read https://github.com/corekraft",
+    "read https://github.com/corekraft,/invented-notes",
+  ])("refuses %j and names the field and the rule", async (text) => {
     const outcome = await reading({ handoff: section(`Now: ${text}`) }).run();
 
-    expect(outcome).toEqual(refusal(`${UNCLEAN}$.now`));
-  });
-
-  it("refuses the fields the owner-name and token check names, and leaves no scratch file", async () => {
-    const lane = reading({ redaction: "Refused:\n$.owner[1].text\n" });
-
-    expect(await lane.run()).toEqual(refusal(`${UNCLEAN}$.now`));
-    expect([...lane.files.keys()]).toEqual([STATE, STALE, HANDOFF]);
+    expect(outcome).toEqual(refusal(`${UNCLEAN}$.now: path or address rule`));
   });
 
   it("refuses when the owner-name and token check fails and names no field", async () => {
@@ -251,6 +275,39 @@ describe("the checks before a lane record leaves the host", () => {
 
     expect(outcome).toEqual({ ok: false, stderr: ["Fix these:\n$.asks\n"] });
   });
+});
+
+describe("the texts of a lane at the owner-name and token check", () => {
+  it.each<[string, Fake]>([
+    ["$.goal", { handoff: `## Cockpit\nGoal: ${OWNER}\nNow: A step` }],
+    ["$.now", { handoff: section(`Now: use ${TOKEN}`) }],
+    [
+      "$.blockers[0].text",
+      { handoff: section("Now: A step", `Blocker: wait for ${OWNER}`) },
+    ],
+    [
+      "$.asks[0].text",
+      { handoff: section("Now: A step", `Ask owner-main: use ${TOKEN}`) },
+    ],
+    [
+      "$.asks[0].to",
+      { handoff: section("Now: A step", `Ask ${OWNER}: an invented ask`) },
+    ],
+    [
+      "$.pulls[0].waitingOn",
+      { handoff: section("Now: A step", `Pull #11 waits on ${OWNER}`) },
+    ],
+  ])(
+    "refuses an owner name or a token in %s, and leaves no scratch file",
+    async (field, fake) => {
+      const lane = reading(fake);
+
+      expect(await lane.run()).toEqual(
+        refusal(`${UNCLEAN}${field}: owner name or secret rule`),
+      );
+      expect([...lane.files.keys()]).toEqual([STATE, STALE, HANDOFF]);
+    },
+  );
 });
 
 describe("the rules that refuse a free text", () => {

@@ -95,7 +95,7 @@ describe("decisionRoute with the doubt gate", () => {
     vi.mocked(advisorTakesDoubt).mockReturnValue(true);
     const route = decisionRoute(input(), true, undefined, {
       on: true,
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
     expect(route).toStrictEqual({
@@ -111,7 +111,7 @@ describe("decisionRoute with the doubt gate", () => {
     vi.mocked(countedModels).mockReturnValue([]);
     const route = decisionRoute(input(), true, undefined, {
       on: true,
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
     expect(route.reasons).toContain(
@@ -126,7 +126,7 @@ describe("decisionRoute with the doubt gate, what the predicate reads", () => {
     vi.mocked(advisorTakesDoubt).mockReturnValue(false);
     decisionRoute(input(), true, undefined, {
       on: true,
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
     expect(advisorTakesDoubt).toHaveBeenCalledWith({
@@ -134,7 +134,7 @@ describe("decisionRoute with the doubt gate, what the predicate reads", () => {
       charterOn: true,
       readable: true,
       category: "architecture",
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
       zeroCostOn: false,
     });
@@ -145,7 +145,7 @@ describe("decisionRoute with the doubt gate, what the predicate reads", () => {
     expect(
       decisionRoute(input(), true, undefined, {
         on: true,
-        text: TEXT,
+        parts: { question: "", other: [TEXT] },
         screened: SCREENED,
       }),
     ).toStrictEqual({
@@ -162,7 +162,7 @@ describe("decisionRoute with the doubt gate, what the predicate reads", () => {
     });
     const route = decisionRoute(input(), true, undefined, {
       on: true,
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
     expect(route.route).toBe("two-way");
@@ -175,7 +175,7 @@ describe("decisionRoute with the doubt gate, what the predicate reads", () => {
       input({ brief: { missing: [{ field: "question", reason: "absent" }] } }),
       true,
       undefined,
-      { on: true, text: TEXT, screened: SCREENED },
+      { on: true, parts: { question: "", other: [TEXT] }, screened: SCREENED },
     );
     expect(advisorTakesDoubt).toHaveBeenCalledWith(
       expect.objectContaining({ readable: false }),
@@ -190,8 +190,8 @@ describe("decisionRoute with the doubt and no-default gates together", () => {
     const route = decisionRoute(
       input(),
       true,
-      { on: true, text: TEXT, screened: SCREENED },
-      { on: true, text: TEXT, screened: SCREENED },
+      { on: true, parts: { question: "", other: [TEXT] }, screened: SCREENED },
+      { on: true, parts: { question: "", other: [TEXT] }, screened: SCREENED },
     );
     expect(route.reasons).toContain(DOUBT_ADVISOR_REASON);
     expect(route.challenger).toBeDefined();
@@ -204,8 +204,8 @@ describe("decisionRoute with the doubt and no-default gates together", () => {
     const route = decisionRoute(
       input(),
       true,
-      { on: true, text: TEXT, screened: SCREENED },
-      { on: true, text: TEXT, screened: SCREENED },
+      { on: true, parts: { question: "", other: [TEXT] }, screened: SCREENED },
+      { on: true, parts: { question: "", other: [TEXT] }, screened: SCREENED },
     );
     expect(route).toStrictEqual({
       route: "advisor",
@@ -218,7 +218,7 @@ describe("decisionRoute with the doubt and no-default gates together", () => {
     vi.mocked(advisorTakesDoubt).mockReturnValue(true);
     decisionRoute(input({ verdicts: ["a", "b"] }), true, undefined, {
       on: true,
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
     expect(countedModels).toHaveBeenCalledWith(
@@ -238,13 +238,13 @@ describe("decisionRoute screens a challenger's escalation text on the doubt rout
     vi.mocked(advisorTakesDoubt).mockReturnValue(false);
     decisionRoute(input(), true, undefined, {
       on: true,
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
     expect(advisorTakesDoubt).toHaveBeenCalledWith(
       expect.objectContaining({
         screened: `${SCREENED} ${ESCALATION}`,
-        text: TEXT,
+        parts: { question: "", other: [TEXT] },
       }),
     );
   });
@@ -255,7 +255,7 @@ describe("decisionRoute screens a challenger's escalation text on the doubt rout
     );
     const route = decisionRoute(input(), true, undefined, {
       on: true,
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
     expect(route.route).toBe("one-way");
@@ -267,8 +267,8 @@ describe("decisionRoute screens a challenger's escalation text on the doubt rout
     decisionRoute(
       input(),
       true,
-      { on: true, text: TEXT, screened: SCREENED },
-      { on: true, text: TEXT, screened: SCREENED },
+      { on: true, parts: { question: "", other: [TEXT] }, screened: SCREENED },
+      { on: true, parts: { question: "", other: [TEXT] }, screened: SCREENED },
     );
     expect(advisorTakesNoDefault).toHaveBeenCalledWith(
       expect.objectContaining({ screened: `${SCREENED} ${ESCALATION}` }),
@@ -285,7 +285,7 @@ describe("decisionRoute screens a challenger's escalation text on the doubt rout
     );
     const route = decisionRoute(input(), true, undefined, {
       on: true,
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
     expect(moneyScreenReason).toHaveBeenCalledWith(

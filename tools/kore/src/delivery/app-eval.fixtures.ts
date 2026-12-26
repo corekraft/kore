@@ -42,4 +42,5 @@ export const source: AppSource = {
   headText: async () => "",
   commits: async () => [],
   headMessage: async () => "feat: add\n\nSafety-pattern: feature-flagged\n",
+  headSha: async () => "",
 };

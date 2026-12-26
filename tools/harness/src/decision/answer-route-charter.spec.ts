@@ -5,8 +5,8 @@ import { briefFixture } from "./brief-support.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("./brief.js", () => ({ parseBrief: vi.fn() }));
-vi.mock("./matcher.js", () => ({ matchedBy: vi.fn() }));
-vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
+vi.mock("./matcher.js", () => ({ matchedByParts: vi.fn() }));
+vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn() }));
 vi.mock("./markers.js", () => ({
   briefDigest: vi.fn(),
   parseVerdict: vi.fn(),

@@ -17,7 +17,7 @@ function routing(
     charterOn: true,
     readable: true,
     category: "product-scope",
-    text: TEXT,
+    parts: { question: "", other: [TEXT] },
     screened: SCREENED,
     ...overrides,
   };
@@ -59,7 +59,7 @@ describe("advisorTakesDoubt", () => {
     advisorTakesDoubt(routing({ category: "architecture" }));
     expect(ownerKeeps).toHaveBeenCalledWith({
       category: "architecture",
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
       zeroCostOn: false,
     });
@@ -87,7 +87,7 @@ describe("advisorTakesDoubt", () => {
     advisorTakesDoubt(routing({ moneyOnly: true }));
     expect(ownerKeeps).toHaveBeenCalledWith({
       category: "product-scope",
-      text: TEXT,
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
       moneyOnly: true,
       zeroCostOn: false,

@@ -177,11 +177,14 @@ export function hardLimitQuestions(open: readonly OpenQuestion[]): Question[] {
         return false;
       }
       const parsed = parseBrief(body);
-      const text =
+      const hits =
         "missing" in parsed
-          ? `${title}\n${body}`
-          : `${parsed.brief.question}\n${parsed.brief.recommendation}`;
-      return matchedBy(text) !== undefined;
+          ? [matchedBy(`${title}\n${body}`, false)]
+          : [
+              matchedBy(parsed.brief.question, true),
+              matchedBy(parsed.brief.recommendation, false),
+            ];
+      return hits.some((hit) => hit !== undefined);
     })
     .map(({ issue, title }) => ({ issue, title }))
     .sort((a, b) => a.issue - b.issue);

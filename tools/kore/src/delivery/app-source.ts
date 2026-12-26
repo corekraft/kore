@@ -22,6 +22,7 @@ export interface AppSource {
   changes(): Promise<AppChange[]>;
   headText(path: string): Promise<string>;
   headMessage(): Promise<string>;
+  headSha(): Promise<string>;
   commits(): Promise<AppCommit[]>;
 }
 
@@ -78,6 +79,8 @@ export function gitAppSource(options: GitAppSourceOptions): AppSource {
     headText: (path) => headText(runner, dir, appRevision(folder, path)),
     headMessage: () =>
       git(runner, dir, base, ["log", "-1", "--format=%B", "HEAD"]),
+    headSha: async () =>
+      (await git(runner, dir, base, ["rev-parse", "HEAD"])).trim(),
     commits: async () => {
       const shas = lines(
         await git(runner, dir, base, [

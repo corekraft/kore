@@ -1,6 +1,6 @@
 import { patternCheckOf, type PatternCheck } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { upstreamGateMode } from "./judge-modes.js";
+import { precheckModes } from "./judge-modes.js";
 
 const FEATURE_FLAGGED = "feature-flagged";
 
@@ -11,15 +11,11 @@ export async function checkPattern(
   pattern: string,
 ): Promise<PatternCheck> {
   const { runner, env } = context.deps;
-  return patternCheckOf({
-    runner,
-    env,
-    root,
-    repo,
-    pattern,
-    upstreamGate:
-      pattern === FEATURE_FLAGGED ? await upstreamGateMode(context) : "audit",
-  });
+  const modes =
+    pattern === FEATURE_FLAGGED
+      ? await precheckModes(context)
+      : { upstreamGate: "audit" as const, appFlagRefusals: "audit" as const };
+  return patternCheckOf({ runner, env, root, repo, pattern, ...modes });
 }
 
 export function refusalOf(check: PatternCheck): string | undefined {

@@ -4,7 +4,7 @@ import type { BriefResult, DecisionBrief } from "./brief.js";
 import { parseBrief } from "./brief.js";
 import { heldByOwner } from "./inbox-route-gates.js";
 import { inboxItemOf, type OpenDecision } from "./inbox-route.js";
-import { matchedBy } from "./matcher.js";
+import { matchedByParts } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
 
@@ -18,7 +18,7 @@ vi.mock("./markers.js", () => ({
   parseWriterMarker: vi.fn(),
 }));
 vi.mock("./matcher.js", () => ({
-  matchedBy: vi.fn(),
+  matchedByParts: vi.fn(),
 }));
 vi.mock("./inbox-route-gates.js", () => ({
   gatesOf: vi.fn(() => []),
@@ -88,7 +88,7 @@ function verdictOf(
 
 beforeEach(() => {
   vi.mocked(parseBrief).mockReset();
-  vi.mocked(matchedBy).mockReset();
+  vi.mocked(matchedByParts).mockReset();
   vi.mocked(parseWriterMarker).mockReset();
   vi.mocked(parseVerdict).mockReset();
   vi.mocked(briefDigest).mockReset();
@@ -96,7 +96,7 @@ beforeEach(() => {
   vi.mocked(briefDigest).mockReturnValue(CURRENT);
   vi.mocked(parseWriterMarker).mockReturnValue(undefined);
   vi.mocked(parseVerdict).mockReturnValue(undefined);
-  vi.mocked(matchedBy).mockReturnValue(undefined);
+  vi.mocked(matchedByParts).mockReturnValue(undefined);
   vi.mocked(parseBrief).mockReturnValue(brief());
   vi.mocked(decisionRoute).mockReturnValue({
     route: "one-way",

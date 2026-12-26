@@ -2,19 +2,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BriefResult } from "./brief.js";
 import { parseBrief } from "./brief.js";
 import { briefFixture } from "./brief-support.js";
-import { matchedText } from "./matched-text.js";
-import { matchedBy } from "./matcher.js";
+import { matchedParts } from "./matched-text.js";
+import { matchedByParts } from "./matcher.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { checkRoute, type RouteDecision } from "./two-way-check.js";
 import { checkVerdictRoute } from "./verdict-route.js";
+
+const MATCHED_PARTS = { question: "", other: ["the matched text"] };
 
 vi.mock("./brief.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./brief.js")>()),
   parseBrief: vi.fn(),
 }));
-vi.mock("./matched-text.js", () => ({ matchedText: vi.fn() }));
+vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn() }));
 vi.mock("./matcher.js", () => ({
-  matchedBy: vi.fn(),
+  matchedByParts: vi.fn(),
 }));
 vi.mock("./two-way-check.js", () => ({
   challengerTextOf: () => [],
@@ -45,8 +47,8 @@ function decided(route: RouteDecision["route"]): RouteDecision {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(parseBrief).mockReturnValue(PARSED);
-  vi.mocked(matchedText).mockReturnValue("the matched text");
-  vi.mocked(matchedBy).mockReturnValue(undefined);
+  vi.mocked(matchedParts).mockReturnValue(MATCHED_PARTS);
+  vi.mocked(matchedByParts).mockReturnValue(undefined);
   vi.mocked(checkRoute).mockReturnValue(decided("two-way"));
 });
 
@@ -54,7 +56,7 @@ describe("checkVerdictRoute: what the matcher reads", () => {
   it("matches the brief's question and recommendation, the text a brief decides on", () => {
     checkVerdictRoute(INPUT);
 
-    expect(matchedBy).toHaveBeenCalledWith("the matched text", undefined);
+    expect(matchedByParts).toHaveBeenCalledWith(MATCHED_PARTS, undefined);
   });
 
   it("matches nothing when the brief does not parse, and the check then routes it one-way", () => {
@@ -64,7 +66,7 @@ describe("checkVerdictRoute: what the matcher reads", () => {
 
     checkVerdictRoute(INPUT);
 
-    expect(matchedBy).not.toHaveBeenCalled();
+    expect(matchedByParts).not.toHaveBeenCalled();
     expect(checkRoute).toHaveBeenCalledWith(
       expect.objectContaining({ matched: undefined }),
     );
@@ -86,7 +88,7 @@ describe("checkVerdictRoute: what the route check is given", () => {
   });
 
   it("passes the matcher's name on to the check", () => {
-    vi.mocked(matchedBy).mockReturnValue("destruction");
+    vi.mocked(matchedByParts).mockReturnValue("destruction");
 
     checkVerdictRoute(INPUT);
 
@@ -118,5 +120,28 @@ describe("checkVerdictRoute with the charter matcher on", () => {
 
     expect(checkVerdictRoute({ ...INPUT, charterOn: true })).toBe("two-way");
     expect(checkVerdictRoute(INPUT)).toBe("one-way");
+  });
+
+  it("gives a one-way door to a brief whose question field the matcher reads as hold all", () => {
+    const holdAll = "May we act while hold all stands";
+    vi.mocked(parseBrief).mockReturnValue({
+      brief: briefFixture({ question: holdAll, recommendation: "A" }),
+    });
+    vi.mocked(matchedParts).mockImplementation((_body, brief) => ({
+      question: brief.question,
+      other: [""],
+    }));
+    vi.mocked(matchedByParts).mockImplementation(({ question }) =>
+      question === holdAll ? "charter" : undefined,
+    );
+    vi.mocked(checkRoute).mockImplementation(({ matched }) =>
+      decided(matched === "charter" ? "one-way" : "two-way"),
+    );
+
+    expect(checkVerdictRoute({ ...INPUT, charterOn: true })).toBe("one-way");
+    expect(matchedByParts).toHaveBeenCalledWith(
+      { question: holdAll, other: [""] },
+      true,
+    );
   });
 });

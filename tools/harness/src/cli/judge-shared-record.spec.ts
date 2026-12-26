@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ItemVerdict } from "../judge/index.js";
-import { Ledger } from "../ledger/index.js";
+import { windowFigures } from "../hook/index.js";
+import { Ledger, type LedgerEvent } from "../ledger/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { CLOCK, reportOf } from "./judge-command-support.js";
@@ -157,6 +158,116 @@ describe("record writes each enforced upstream pass as a guard.pass, one per pul
     expect(fake.write.mock.calls.map((call) => call[0])).not.toContainEqual(
       expect.objectContaining({ kind: "guard.audit" }),
     );
+  });
+});
+
+const APP_FLAG = "judge-app-flag-refusals";
+const APP_FLAG_AUDITS = [
+  {
+    item: `${APP_FLAG}/prod-on`,
+    file: "infra/environments/nonprod/flags/undercurrent.json",
+    detail: "undercurrent.cockpit-product-card in prod is refused: prodOn",
+    fix: "the refusal is in audit mode",
+  },
+  {
+    item: `${APP_FLAG}/undeclared`,
+    file: "infra/environments/nonprod/flags/undercurrent.json",
+    detail: "undercurrent.cockpit-ledger is refused: undeclared",
+    fix: "the refusal is in audit mode",
+  },
+];
+
+function writtenWith(
+  write: { mock: { calls: unknown[][] } },
+  label: string,
+): unknown[] {
+  return write.mock.calls
+    .map(([input]) => input as { label?: string })
+    .filter((input) => input.label === label);
+}
+
+describe("record writes the app flag refusals as one guard.audit labelled judge-app-flag-refusals, one per pull request and head", () => {
+  it("writes one guard.audit for the pull request's head, however many forms refuse", async () => {
+    const fake = fakeLedger();
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+
+    await record(context(), reportOf({ audits: APP_FLAG_AUDITS }));
+
+    expect(writtenWith(fake.write, APP_FLAG)).toEqual([
+      expect.objectContaining({
+        kind: "guard.audit",
+        label: APP_FLAG,
+        id: "judge.audit:42:abc1234:judge-app-flag-refusals",
+      }),
+    ]);
+  });
+
+  it("writes nothing for the app flag refusals when their audit is already logged for this head", async () => {
+    const fake = fakeLedger([
+      {
+        kind: "guard.audit",
+        id: "judge.audit:42:abc1234:judge-app-flag-refusals",
+        label: APP_FLAG,
+      },
+    ]);
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+
+    await record(context(), reportOf({ audits: APP_FLAG_AUDITS }));
+
+    expect(writtenWith(fake.write, APP_FLAG)).toEqual([]);
+  });
+
+  it("writes no app flag guard.audit when the report has no app flag refusal", async () => {
+    const fake = fakeLedger();
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+
+    await record(context(), reportOf({}));
+
+    expect(writtenWith(fake.write, APP_FLAG)).toEqual([]);
+  });
+
+  it("writes no guard.pass for the app flag refusals, since the audit only observes them", async () => {
+    const fake = fakeLedger();
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+
+    await record(context(), reportOf({ audits: APP_FLAG_AUDITS }));
+
+    expect(writtenWith(fake.write, APP_FLAG)).not.toContainEqual(
+      expect.objectContaining({ kind: "guard.pass" }),
+    );
+  });
+});
+
+describe("the app flag guard.audit that record writes counts in the audit window", () => {
+  it("counts the guard.audit that one run of record writes as one warning in the audit window", async () => {
+    const fake = fakeLedger();
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+
+    await record(context(), reportOf({ audits: APP_FLAG_AUDITS }));
+    const written = fake.write.mock.calls.map(
+      ([input]) => input as LedgerEvent,
+    );
+    const figures = await windowFigures(written, 0, () =>
+      Promise.resolve({ state: "OPEN" }),
+    );
+
+    expect(figures.find((row) => row.rule === APP_FLAG)).toEqual({
+      rule: APP_FLAG,
+      warnings: 1,
+      heeded: 0,
+      overridden: 0,
+      unresolved: 1,
+    });
   });
 });
 
