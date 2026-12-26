@@ -14,6 +14,7 @@ import java.net.ServerSocket
 import java.net.URI
 import java.nio.file.Path
 import java.security.KeyStore
+import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
@@ -21,6 +22,9 @@ import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 
 private const val STORE_PASSWORD = "changeit"
+private const val STALL_MILLIS = 3_000L
+private val STALL_LIMIT: Duration = Duration.ofSeconds(1)
+private val ANSWER_LIMIT: Duration = Duration.ofSeconds(60)
 private const val RANGES = "140.82.112.0/20, 192.30.252.0/22, 185.199.108.0/22 and 143.55.64.0/20"
 
 class HttpGitHubTransportTest {
@@ -51,6 +55,11 @@ class HttpGitHubTransportTest {
             } else if (path == "/large") {
                 exchange.sendResponseHeaders(200, 0)
                 exchange.responseBody.write(ByteArray(GITHUB_ANSWER_BYTES + 1))
+            } else if (path == "/stall") {
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.write("partial".toByteArray())
+                exchange.responseBody.flush()
+                Thread.sleep(STALL_MILLIS)
             } else {
                 val body = "answer".toByteArray()
                 exchange.sendResponseHeaders(if (path == "/absent") 404 else 200, body.size.toLong())
@@ -73,7 +82,7 @@ class HttpGitHubTransportTest {
     private fun reaching(
         target: URI,
         bearer: () -> String? = { null },
-    ) = HttpGitHubTransport(target, GitHubHosts(target, target), bearer)
+    ) = HttpGitHubTransport(target, GitHubHosts(target, target), ANSWER_LIMIT, bearer)
 
     @AfterEach
     fun stop() {
@@ -127,6 +136,18 @@ class HttpGitHubTransportTest {
 
         assertEquals(0 to 0, answer.status to answer.body.size)
         assertNotNull(answer.failure)
+    }
+
+    @Test
+    fun `ends an answer whose body stalls past the time limit with a failure that names the host`() {
+        val started = System.nanoTime()
+
+        val answer = HttpGitHubTransport(origin, GitHubHosts(origin, origin), STALL_LIMIT).send("GET", "/stall", null)
+
+        val seconds = (System.nanoTime() - started) / 1_000_000_000.0
+        assertNotNull(answer.failure)
+        assertTrue("${origin.host} port ${origin.port}" in answer.failure.message.orEmpty(), answer.failure.message)
+        assertTrue(seconds < STALL_MILLIS / 1_000.0, "the send returned after $seconds seconds")
     }
 
     @Test

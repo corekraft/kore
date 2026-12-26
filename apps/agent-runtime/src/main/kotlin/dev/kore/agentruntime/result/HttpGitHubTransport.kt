@@ -1,6 +1,7 @@
 package dev.kore.agentruntime.result
 
 import java.io.IOException
+import java.io.InputStream
 import java.net.ConnectException
 import java.net.InetAddress
 import java.net.URI
@@ -10,6 +11,10 @@ import java.net.http.HttpConnectTimeoutException
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLHandshakeException
 
 const val GITHUB_ANSWER_BYTES = 40 * 1024 * 1024
@@ -36,6 +41,7 @@ fun interface GitHubTransport {
 class HttpGitHubTransport(
     private val origin: URI,
     private val hosts: GitHubHosts = GitHubHosts.PUBLIC,
+    private val bodyLimit: Duration = BODY_LIMIT,
     private val bearer: () -> String? = { null },
 ) : GitHubTransport {
     private val client =
@@ -63,7 +69,7 @@ class HttpGitHubTransport(
         bearer()?.let { request.header("Authorization", "Bearer $it") }
         return try {
             val answer = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream())
-            val body = answer.body().use { it.readNBytes(GITHUB_ANSWER_BYTES + 1) }
+            val body = bodyWithin(answer)
             if (body.size > GITHUB_ANSWER_BYTES) {
                 val over = "The answer of GitHub is over $GITHUB_ANSWER_BYTES bytes, so the service stopped reading it."
                 GitHubResponse(NO_ANSWER, ByteArray(0), IOException(over))
@@ -78,6 +84,23 @@ class HttpGitHubTransport(
             throw handshakeFailed(failure)
         } catch (failure: IOException) {
             GitHubResponse(NO_ANSWER, ByteArray(0), failure)
+        }
+    }
+
+    private fun bodyWithin(answer: HttpResponse<InputStream>): ByteArray {
+        val reader = CompletableFuture.supplyAsync { answer.body().use { it.readNBytes(GITHUB_ANSWER_BYTES + 1) } }
+        return try {
+            reader.get(bodyLimit.toMillis(), TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            reader.cancel(true)
+            answer.body().close()
+            throw IOException(
+                "The answer of ${target()} did not end within ${bodyLimit.toSeconds()} seconds, so the service " +
+                    "stopped reading it. Send the call again. If it stalls again, ask the owner of agent-runtime " +
+                    "to check the network between the pod and GitHub.",
+            )
+        } catch (failure: ExecutionException) {
+            throw failure.cause as? IOException ?: IOException(failure.cause)
         }
     }
 
@@ -125,5 +148,6 @@ class HttpGitHubTransport(
         const val RANGES = "140.82.112.0/20, 192.30.252.0/22, 185.199.108.0/22 and 143.55.64.0/20"
         val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(10)
         val TIMEOUT: Duration = Duration.ofSeconds(60)
+        val BODY_LIMIT: Duration = Duration.ofSeconds(120)
     }
 }

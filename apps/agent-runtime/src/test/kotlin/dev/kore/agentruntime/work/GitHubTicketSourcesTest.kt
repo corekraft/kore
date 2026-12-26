@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -131,6 +132,19 @@ class GitHubTicketSourcesTest {
     @Test
     fun `refuses a rate limit of GitHub`() {
         assertThrows(SourceUnreadable::class.java) { sources(issueStatus = 403).read(7) }
+    }
+
+    @Test
+    fun `ends a download whose body stalls past its time limit as SourceUnreadable`() {
+        val stalled =
+            GitHubTicketSources(
+                GitHubTransport { _, path, _ -> apiAnswer(path, issue(), 200) },
+                GitHubTransport { _, _, _ ->
+                    GitHubResponse(0, ByteArray(0), IOException("The answer of GitHub did not end in time."))
+                },
+            )
+
+        assertThrows(SourceUnreadable::class.java) { stalled.read(7) }
     }
 
     @Test
