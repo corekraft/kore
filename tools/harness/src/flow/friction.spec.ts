@@ -196,3 +196,21 @@ describe("reworkMetrics", () => {
     expect(vi.mocked(trailingMetric).mock.calls[0]?.[0]).toEqual([]);
   });
 });
+
+describe("reworkMetrics leaves the judge's own audits out of frictionPerIdea", () => {
+  it("leaves the judge-app-flag-refusals' own audits out of frictionPerIdea, and keeps the other audits", () => {
+    vi.mocked(closedIdeas).mockReturnValue([
+      {
+        idea: "#1",
+        at: 1,
+        own: [
+          event("guard.audit", { label: "judge-app-flag-refusals" }),
+          event("guard.audit", { label: "x" }),
+        ],
+      },
+    ]);
+    reworkMetrics(new Map(), WINDOW, 5);
+    const frictionValues = vi.mocked(trailingMetric).mock.calls[2]?.[0];
+    expect(frictionValues).toEqual([{ idea: "#1", value: 1 }]);
+  });
+});

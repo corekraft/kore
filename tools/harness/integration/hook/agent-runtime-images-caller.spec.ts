@@ -11,9 +11,10 @@ afterEach(removeStepRoots);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const READ = "Read the agent-runtime-images flag from the nonprod overlay";
 const OVERLAY = "infra/environments/nonprod/environment.yaml";
-const NEW_COMMIT = "47edb19a16c1ffd4be0596585c826df5bdc8f787";
+const NEW_COMMIT = "94f8283ddb8769ee027a1c56ae20532fae62dd07";
 const SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM = [
   "f74adba696a53b244ebcb99276517051710a8299",
+  "47edb19a16c1ffd4be0596585c826df5bdc8f787",
   NEW_COMMIT,
 ];
 const SIGNERS_THAT_SCAN_THE_IMAGE = [
@@ -190,5 +191,14 @@ describe("the images of agent-runtime are signed as each other app image", () =>
       carriesPlan: false,
       visibility: "public",
     });
+  });
+});
+
+describe("the pin of the agent-runtime images is a commit of the workflow", () => {
+  it("pins a commit of the workflow, never forty zeros", async () => {
+    const images = callerJobText(await callerText(), "images");
+    const pinned = /app-images\.yml@([0-9a-f]{40})\n/.exec(images)?.[1];
+
+    expect(pinned).not.toBe("0".repeat(40));
   });
 });
