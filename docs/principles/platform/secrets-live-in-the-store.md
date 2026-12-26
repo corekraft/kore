@@ -52,6 +52,7 @@ are:
 - [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](../../domains/agent-runtime/decisions/0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 - [The agent-runtime operator client is one confidential client of local and nonprod, behind a flag that is off in local](../../domains/identity/decisions/0391-the-agent-runtime-operator-client-is-one-confidential-client-of-local-and-nonprod-behind-a-flag-that-is-off.md) names its client secret as a recorded exception to secrets living only in the store
 - [The one-time production database copy is a recorded exception to secrets living only in the store, ending when the daily backup and its restore are proven](../../domains/secrets/decisions/0394-the-one-time-production-database-copy-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-when-the-daily-backup-and-its-restore-are-proven.md)
+- [The two keys of the daily ledger copy are a recorded exception to secrets living only in the store, until 2027-03-31](../../domains/factory/decisions/0423-the-two-keys-of-the-daily-ledger-copy-are-a-recorded-exception-to-secrets-living-only-in-the-store-until-2027-03-31.md)
 
 _Enforced: `secret-path`, `sops-plaintext`._
 
