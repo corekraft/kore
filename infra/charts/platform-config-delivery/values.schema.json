@@ -90,6 +90,10 @@
       "description": "Only while pvc-ownership-admission is on, kore passes true, and the AppProject admits the PVC-ownership constraint kind (issue 1666). Absent, the project is unchanged.",
       "type": "boolean"
     },
+    "signinTestUserGuard": {
+      "description": "Only while signin-test-user-proof is on, kore passes true, and the AppProject admits the exact group and kind of the sign-in test user's guard constraint and no other. Absent, the project is unchanged.",
+      "type": "boolean"
+    },
     "listenerSetHostnameOwnership": {
       "description": "Only while service-listener-sets is on, kore passes true, and the AppProject admits the listener-set hostname constraint kind. Absent, the project is unchanged.",
       "type": "boolean"
