@@ -1,0 +1,257 @@
+package dev.kore.agentruntime.api
+
+import dev.kore.agentruntime.access.Caller
+import dev.kore.agentruntime.access.PersonValues
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.ArchiveResult
+import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.work.RelayFailed
+import dev.kore.agentruntime.work.SandboxRefusesWork
+import dev.kore.agentruntime.work.SourceTooLarge
+import dev.kore.agentruntime.work.SourceUnreadable
+import dev.kore.agentruntime.work.TicketNotUsable
+import dev.kore.agentruntime.work.TicketWork
+import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkState
+import dev.kore.agentruntime.work.WorkStatus
+import jakarta.servlet.http.HttpServletRequest
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import tools.jackson.databind.json.JsonMapper
+
+private const val ROUTE = "/api/v1/agent-sandboxes"
+private const val PERSON_CLIENT = "kore-terminal"
+private const val PERSON = "made-up-person"
+private const val TICKET_BODY = """{"ticket": 1234}"""
+private val person = PersonValues(PERSON_CLIENT, PERSON)
+private val ticketOn = FlagSource { flag, _ -> flag == TICKET_WORK }
+
+private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
+    val calls = mutableListOf<Pair<String, Int>>()
+
+    override fun call(sandbox: String, ticket: Int): WorkStatus {
+        calls += sandbox to ticket
+        return answer(ticket)
+    }
+}
+
+private class MovingClock(var now: Instant) : Clock() {
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId): Clock = this
+
+    override fun instant(): Instant = now
+}
+
+private fun working(ticket: Int) = WorkStatus(ticket, WorkState.WORKING, null, null)
+
+private fun personToken() = token {
+    claim("azp", PERSON_CLIENT)
+    claim("kore_suborg", null)
+    subject(PERSON)
+}
+
+private fun Api.sandboxOf(holder: String = "lane-writer", signIn: Boolean = true): String =
+    service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", holder, false, signIn = signIn)).id
+
+private fun Api.sendTicket(token: String, id: String, body: String = TICKET_BODY): ResultActions =
+    mvc.perform(
+        post("$ROUTE/$id/work").header("Authorization", "Bearer $token")
+            .contentType(MediaType.APPLICATION_JSON).content(body),
+    )
+
+private fun ResultActions.refusedWith(status: Int, code: String): ResultActions =
+    andExpect(status().`is`(status)).andExpect(jsonPath("$.code").value(code))
+
+class AgentSandboxWorkTest {
+    @Test
+    fun `the person sends a ticket to a marked agent sandbox and reads the answer with four fields`() {
+        val stand = Stand(::working)
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf()
+
+            val answer = sendTicket(personToken(), id).andExpect(status().isOk).andReturn().response.contentAsString
+            val body = JsonMapper.builder().build().readTree(answer)
+
+            assertEquals(listOf("ticket", "state", "code", "digest"), body.propertyNames().toList())
+            assertEquals(1234, body.path("ticket").asInt())
+            assertEquals("working", body.path("state").asString())
+            assertTrue(body.path("code").isNull())
+            assertTrue(body.path("digest").isNull())
+            assertEquals(listOf(id to 1234), stand.calls)
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkState::class)
+    fun `the answer names each state of the work in lower case`(state: WorkState) {
+        val stand = Stand { WorkStatus(it, state, "made-up-code", "made-up-digest") }
+        withRealm(person = person, tickets = stand) {
+            sendTicket(personToken(), sandboxOf())
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.state").value(state.name.lowercase()))
+                .andExpect(jsonPath("$.code").value("made-up-code"))
+                .andExpect(jsonPath("$.digest").value("made-up-digest"))
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "{\"ticket\": 1234, \"title\": \"made-up\"}",
+            "{\"ticket\": \"1234\"}",
+            "{\"ticket\": 0}",
+            "{\"ticket\": -4}",
+            "{\"ticket\": 1.5}",
+            "{}",
+            "[1]",
+        ],
+    )
+    fun `the route refuses a body with another field or no positive whole ticket, and starts no work`(body: String) {
+        val stand = Stand(::working)
+        withRealm(person = person, tickets = stand) {
+            sendTicket(personToken(), sandboxOf(), body).refusedWith(400, "FIELD_INVALID")
+
+            assertEquals(emptyList<Pair<String, Int>>(), stand.calls)
+        }
+    }
+
+    @Test
+    fun `the route refuses with WORK_OFF while the flag is off, and starts no work`() {
+        val stand = Stand(::working)
+        withRealm(person = person, ticketFlags = FlagSource { _, _ -> false }, tickets = stand) {
+            sendTicket(personToken(), sandboxOf()).refusedWith(404, "WORK_OFF")
+
+            assertEquals(emptyList<Pair<String, Int>>(), stand.calls)
+        }
+    }
+
+    @Test
+    fun `a flag that cannot be read refuses with WORK_OFF, and starts no work`() {
+        val stand = Stand(::working)
+        val unreadable = FlagSource { flag, _ -> if (flag == TICKET_WORK) error("made-up read failure") else true }
+        withRealm(person = person, ticketFlags = unreadable, tickets = stand) {
+            sendTicket(personToken(), sandboxOf()).refusedWith(404, "WORK_OFF")
+
+            assertEquals(emptyList<Pair<String, Int>>(), stand.calls)
+        }
+    }
+
+    @Test
+    fun `a sandbox with no mark refuses the ticket with WORK_SANDBOX`() {
+        val stand = Stand(::working)
+        withRealm(person = person, tickets = stand) {
+            sendTicket(personToken(), sandboxOf(signIn = false)).refusedWith(409, "WORK_SANDBOX")
+
+            assertEquals(emptyList<Pair<String, Int>>(), stand.calls)
+        }
+    }
+
+    @Test
+    fun `a sandbox that is not running refuses the ticket with WORK_SANDBOX`() {
+        val stand = Stand(::working)
+        val failing = ArchivePort { ArchiveResult.Failed("made-up archive failure") }
+        withRealm(person = person, archive = failing, tickets = stand) {
+            val id = sandboxOf()
+            runCatching { service.stop(id) }
+
+            sendTicket(personToken(), id).refusedWith(409, "WORK_SANDBOX")
+            assertEquals(emptyList<Pair<String, Int>>(), stand.calls)
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource("WORK_SANDBOX,409", "WORK_BUSY,409", "WORK_TICKET,422", "WORK_SOURCE,502", "WORK_SOURCE_SIZE,422", "WORK_RELAY,502")
+    fun `each refusal of the work has its code and a message that says what to do next`(code: String, status: Int) {
+        val failure: RuntimeException = when (code) {
+            "WORK_BUSY" -> WorkBusy()
+            "WORK_TICKET" -> TicketNotUsable()
+            "WORK_SOURCE" -> SourceUnreadable()
+            "WORK_SOURCE_SIZE" -> SourceTooLarge()
+            "WORK_RELAY" -> RelayFailed()
+            else -> SandboxRefusesWork()
+        }
+        withRealm(person = person, tickets = Stand { throw failure }) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(status, code)
+                .andExpect(jsonPath("$.message").isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `a ticket sent by a client of the person that is not the person is refused`() {
+        withRealm(person = person, tickets = Stand(::working)) {
+            val other = token { claim("azp", PERSON_CLIENT); claim("kore_suborg", null); subject("made-up-second-person") }
+
+            sendTicket(other, sandboxOf()).refusedWith(403, "PERSON_REFUSED")
+        }
+    }
+
+    @Test
+    fun `an agent client that holds a marked agent sandbox gets SANDBOX_MARKED, and starts no work`() {
+        val stand = Stand(::working)
+        withRealm(person = person, tickets = stand) {
+            sendTicket(token(), sandboxOf()).refusedWith(403, "SANDBOX_MARKED")
+
+            assertEquals(emptyList<Pair<String, Int>>(), stand.calls)
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "operator key that holds nothing,agent-runtime-operator,true,404,SANDBOX_NOT_FOUND",
+        "agent client that holds an unmarked agent sandbox,lane-writer,false,403,SANDBOX_NOT_MARKED",
+    )
+    fun `an operator key or an agent client without a mark gets the refusal that exists today`(
+        case: String,
+        client: String,
+        marked: Boolean,
+        status: Int,
+        code: String,
+    ) {
+        val stand = Stand(::working)
+        withRealm(person = person, tickets = stand) {
+            sendTicket(token { claim("azp", client) }, sandboxOf(signIn = marked)).refusedWith(status, code)
+
+            assertEquals(emptyList<Pair<String, Int>>(), stand.calls)
+        }
+    }
+
+    @Test
+    fun `a ticket sent to the marked agent sandbox counts as its work`() {
+        val clock = MovingClock(Instant.parse("2026-12-22T08:00:00Z"))
+        val cluster = FakeSandboxCluster()
+        val stand = Stand(::working)
+        val callers = object : dev.kore.agentruntime.api.CallerResolver {
+            override fun resolve(request: HttpServletRequest): Caller = error("made-up agent call")
+
+            override fun isPerson(request: HttpServletRequest): Boolean = true
+        }
+        withApi(callers = callers, clock = clock, cluster = cluster, flags = ticketOn, tickets = stand) {
+            val id = sandboxOf()
+            clock.now = Instant.parse("2026-12-22T09:00:00Z")
+
+            mvc.perform(post("$ROUTE/$id/work").contentType(MediaType.APPLICATION_JSON).content(TICKET_BODY))
+                .andExpect(status().isOk)
+
+            assertEquals(clock.now, cluster.find(id)?.lastActiveAt)
+        }
+    }
+}

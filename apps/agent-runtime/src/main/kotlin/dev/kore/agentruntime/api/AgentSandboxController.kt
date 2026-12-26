@@ -6,6 +6,9 @@ import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
+import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.work.SandboxRefusesWork
+import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.EndedSandbox
@@ -71,11 +74,13 @@ data class CommandRequest(val command: String)
 
 data class SandboxRunState(val id: String, val runState: RunState, val runVersion: Long)
 
+data class WorkAnswer(val ticket: Int, val state: String, val code: String?, val digest: String?)
+
 data class RunCallRequest(val requestId: String? = null, val runVersion: Long? = null)
 
 class PersonNotAllowed : RuntimeException(
-    "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
-        "Send each other call with the token of an agent client.",
+    "The token is of a person. A person only reads a marked agent sandbox by its id, opens its terminal " +
+        "and sends it a ticket at POST .../{id}/work. Send each other call with the token of an agent client.",
 )
 
 class PersonRefused(reason: String) : RuntimeException(reason)
@@ -126,6 +131,7 @@ class AgentSandboxController(
     private val service: SandboxService,
     private val callers: CallerResolver,
     private val flags: FlagSource,
+    private val tickets: TicketWork? = null,
 ) {
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
@@ -248,13 +254,61 @@ class AgentSandboxController(
         }.onFailure { terminal.close() }.getOrThrow()
     }
 
-    private fun requireHolder(id: String, request: HttpServletRequest) {
+    private fun requireHolder(id: String, request: HttpServletRequest): SandboxView {
         val caller = callers.resolve(request)
         val sandbox = visible(id, caller)
         if (sandbox.holder != caller.id) {
             service.requireUnmarked(sandbox)
             throw NotTheHolder(id)
         }
+        return sandbox
+    }
+
+    @PostMapping("/{id}/work")
+    fun work(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: Map<String, Any?>?,
+        request: HttpServletRequest,
+    ): WorkAnswer {
+        if (!isThePerson(request)) {
+            val sandbox = requireHolder(id, request)
+            service.requireUnmarked(sandbox)
+            throw NotMarkedForAPerson(id)
+        }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        val sandbox = service.get(id, person = true)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        val ticket = ticketOf(body)
+        val source = tickets ?: throw WorkOff()
+        service.countAsWork(id)
+        val status = source.call(id, ticket)
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
+    }
+
+    private fun ticketWorkOn(suborg: String): Boolean =
+        runCatching { flags.isOn(TICKET_WORK, suborg) }.getOrDefault(false)
+
+    private fun ticketOf(body: Map<String, Any?>?): Int {
+        if (body == null) {
+            throw FieldInvalid("body", "The body is missing. Send a JSON object with the field ticket, such as {\"ticket\": 1234}.")
+        }
+        body.keys.firstOrNull { it != "ticket" }?.let { field ->
+            throw FieldInvalid(
+                field,
+                "The body holds the field $field, which this route does not take. " +
+                    "Send only the field ticket, such as {\"ticket\": 1234}.",
+            )
+        }
+        val ticket = body["ticket"]
+        if (ticket !is Int || ticket < 1) {
+            throw FieldInvalid(
+                "ticket",
+                "The field ticket is missing or not a positive whole number. Send a whole number from 1 up, " +
+                    "such as {\"ticket\": 1234}.",
+            )
+        }
+        return ticket
     }
 
     @PostMapping

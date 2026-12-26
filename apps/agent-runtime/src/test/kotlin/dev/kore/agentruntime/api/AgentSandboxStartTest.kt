@@ -9,6 +9,7 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.ServiceHistory
@@ -77,6 +78,7 @@ fun withApi(
     suspendEnabled: Boolean = false,
     results: ResultsPort? = null,
     credentialFilter: CredentialFilter = FakeCredentialFilter,
+    tickets: TicketWork? = null,
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -89,7 +91,7 @@ fun withApi(
         results = results ?: NoResults,
         credentialFilter = credentialFilter,
     )
-    WebApplicationContextRunner()
+    val runner = WebApplicationContextRunner()
         .withConfiguration(
             AutoConfigurations.of(
                 JacksonAutoConfiguration::class.java,
@@ -101,6 +103,8 @@ fun withApi(
         .withBean(CallerResolver::class.java, Supplier { callers })
         .withBean(FlagSource::class.java, Supplier { flags })
         .withUserConfiguration(AgentSandboxController::class.java, ApiErrors::class.java)
+    val withTickets = tickets?.let { runner.withBean(TicketWork::class.java, Supplier { it }) } ?: runner
+    withTickets
         .run { context ->
             val mvc = MockMvcBuilders.webAppContextSetup(context)
                 .addFilters<DefaultMockMvcBuilder>(PersonRefusalAudit(callers))

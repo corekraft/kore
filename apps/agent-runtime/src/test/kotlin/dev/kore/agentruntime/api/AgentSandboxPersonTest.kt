@@ -117,8 +117,8 @@ class AgentSandboxPersonTest {
         with(personToken(), request).refuses(
             403,
             "PERSON_NOT_ALLOWED",
-            "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
-                "Send each other call with the token of an agent client.",
+            "The token is of a person. A person only reads a marked agent sandbox by its id, opens its terminal " +
+                "and sends it a ticket at POST .../{id}/work. Send each other call with the token of an agent client.",
         )
 
         assertEquals(emptyList<String>(), cluster.done)

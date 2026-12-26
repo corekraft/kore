@@ -1,6 +1,13 @@
 package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.work.RelayFailed
+import dev.kore.agentruntime.work.SandboxRefusesWork
+import dev.kore.agentruntime.work.SourceTooLarge
+import dev.kore.agentruntime.work.SourceUnreadable
+import dev.kore.agentruntime.work.TicketNotUsable
+import dev.kore.agentruntime.work.WorkBusy
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.AuditNotWritten
@@ -63,6 +70,27 @@ private const val SAME_ANSWER = "$NOT_DONE, and the same call gets the same answ
     "Ask the owner of agent-runtime; the service log names the cause."
 private const val DO_NOT_SEND_AGAIN = "$SAME_ANSWER If the list of agent sandboxes shows one that you do not want, " +
     "stop it."
+
+class WorkOff : RuntimeException(
+    "The flag $TICKET_WORK is off, or the service cannot read it, so no ticket work starts. " +
+        "Ask the owner of agent-runtime to turn the flag on, then send the call again.",
+)
+
+private const val NOT_A_WORK = "The body is not a ticket request. Send a JSON object with the one field ticket, " +
+    "a whole number from 1 up, such as {\"ticket\": 1234}."
+private const val WORK_SANDBOX_NEXT = "The agent sandbox takes no ticket work now. It must be marked for sign-in " +
+    "and held. Send the id of a marked agent sandbox that is held, then send the call again."
+private const val WORK_BUSY_NEXT = "The agent sandbox already works on a ticket, so no second ticket starts. " +
+    "Send the call again after the current ticket has a state other than working."
+private const val WORK_TICKET_NEXT = "The ticket is not usable for work. Send the number of another open ticket " +
+    "of corekraft/kore, then send the call again."
+private const val WORK_SOURCE_NEXT = "The source of the ticket could not be read. Send the call again. " +
+    "If it fails again, ask the owner of agent-runtime; the service log names the cause."
+private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large for an agent sandbox. " +
+    "Split the ticket into smaller tickets, then send each call again."
+private const val WORK_RELAY_NEXT = "The relay to the agent sandbox failed, and the work may have started. " +
+    "Get the agent sandbox to read its state before you send the call again. " +
+    "If it fails again, ask the owner of agent-runtime; the service log names the cause."
 
 private const val OF_THE_PERSON = "dev.kore.agentruntime.api.ofThePerson"
 
@@ -231,6 +259,33 @@ class ApiErrors {
     fun workerNotRevoked(error: WorkerNotRevoked): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "WORKER_NOT_REVOKED", error, mapOf("id" to error.id), retry = true)
 
+    @ExceptionHandler
+    fun workOff(error: WorkOff): ResponseEntity<ApiError> = refuse(HttpStatus.NOT_FOUND, "WORK_OFF", error, emptyMap())
+
+    @ExceptionHandler
+    fun sandboxRefusesWork(error: SandboxRefusesWork): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_SANDBOX", error, emptyMap(), message = WORK_SANDBOX_NEXT)
+
+    @ExceptionHandler
+    fun workBusy(error: WorkBusy): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_BUSY", error, emptyMap(), message = WORK_BUSY_NEXT)
+
+    @ExceptionHandler
+    fun ticketNotUsable(error: TicketNotUsable): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_TICKET", error, emptyMap(), message = WORK_TICKET_NEXT)
+
+    @ExceptionHandler
+    fun sourceUnreadable(error: SourceUnreadable): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "WORK_SOURCE", error, emptyMap(), retry = true, message = WORK_SOURCE_NEXT)
+
+    @ExceptionHandler
+    fun sourceTooLarge(error: SourceTooLarge): ResponseEntity<ApiError> =
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_SOURCE_SIZE", error, emptyMap(), message = WORK_SOURCE_SIZE_NEXT)
+
+    @ExceptionHandler
+    fun relayFailed(error: RelayFailed): ResponseEntity<ApiError> =
+        refuse(HttpStatus.BAD_GATEWAY, "WORK_RELAY", error, emptyMap(), message = WORK_RELAY_NEXT)
+
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(
         FieldInvalid("body", bodyHelp(request.requestURI)),
@@ -239,6 +294,7 @@ class ApiErrors {
     private fun bodyHelp(uri: String): String = when {
         uri.endsWith("/commands") -> NOT_A_COMMAND
         uri.endsWith("/suspend") || uri.endsWith("/resume") -> NOT_A_RUN_CALL
+        uri.endsWith("/work") -> NOT_A_WORK
         else -> NOT_A_START
     }
 
@@ -248,8 +304,9 @@ class ApiErrors {
         error: RuntimeException,
         detail: Map<String, Any?>,
         retry: Boolean = false,
+        message: String? = error.message,
     ): ResponseEntity<ApiError> {
         request()?.nameRefusal(code)
-        return ResponseEntity.status(status).body(ApiError(code, error.message, retry, detail))
+        return ResponseEntity.status(status).body(ApiError(code, message, retry, detail))
     }
 }
