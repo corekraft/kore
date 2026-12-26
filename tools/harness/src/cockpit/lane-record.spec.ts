@@ -175,40 +175,62 @@ describe("the pulls of the lane", () => {
   });
 });
 
+async function recordWith(text: string) {
+  const found = await writers();
+  return lane.laneRecordOf({
+    observedAt: AT.toISOString(),
+    lastActivityAt: AT.toISOString(),
+    cockpit: {
+      goal: text,
+      now: text,
+      blockers: [{ text, sinceHours: null }],
+      asks: [{ text, to: "lane-b" }],
+      waits: new Map(),
+      writers: new Set(),
+    },
+    pulls: [...PULLS, ...PULLS, ...PULLS, ...PULLS].map((pull) => ({
+      ...pull,
+      title: text,
+    })),
+    writers: [...found, ...found, ...found],
+  });
+}
+
+const textsOf = (record: Awaited<ReturnType<typeof recordWith>>) => [
+  record.goal,
+  record.now,
+  record.blockers[0]?.text,
+  record.asks[0]?.text,
+  record.pulls[9]?.title,
+];
+
+const LINK = "https://github.com/corekraft/kore/pull/11";
+
 describe("the lane record", () => {
-  it("is the record of the lane undercurrent, with each text cut to 80 characters and each list capped", async () => {
-    const long = "x".repeat(90);
-    const found = await writers();
+  it("is the record of the lane undercurrent, with each long text cut to whole words and each list capped", async () => {
+    const record = await recordWith("word ".repeat(20));
+    const sent = "word ".repeat(16).trim();
 
-    const record = lane.laneRecordOf({
-      observedAt: AT.toISOString(),
-      lastActivityAt: AT.toISOString(),
-      cockpit: {
-        goal: long,
-        now: long,
-        blockers: [{ text: long, sinceHours: null }],
-        asks: [{ text: long, to: "lane-b" }],
-        waits: new Map(),
-        writers: new Set(),
-      },
-      pulls: [...PULLS, ...PULLS, ...PULLS, ...PULLS].map((pull) => ({
-        ...pull,
-        title: long,
-      })),
-      writers: [...found, ...found, ...found],
-    });
-
-    expect([
-      record.goal,
-      record.now,
-      record.blockers[0]?.text,
-      record.asks[0]?.text,
-      record.pulls[9]?.title,
-    ]).toEqual(Array<string>(5).fill("x".repeat(80)));
+    expect(textsOf(record)).toEqual(Array<string>(5).fill(sent));
     expect([record.name, record.pulls.length, record.writers.length]).toEqual([
       "undercurrent",
       10,
       10,
     ]);
+  });
+});
+
+const FIFTEEN = "word ".repeat(15);
+
+describe("the text that is sent in place of a long one", () => {
+  it.each([
+    ["x".repeat(80), "x".repeat(80)],
+    [`${FIFTEEN}abcdefghij`, FIFTEEN.trim()],
+    [`${FIFTEEN}words more`, `${FIFTEEN}words`],
+    [`${FIFTEEN}word and more`, `${FIFTEEN}word`],
+    [`${"word ".repeat(9)}${LINK}`, "word ".repeat(9).trim()],
+    ["x".repeat(81), "text not shown"],
+  ])("sends %j as %j, which ends at a whole word", (text, sent) => {
+    expect(lane.sentTextOf(text)).toBe(sent);
   });
 });

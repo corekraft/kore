@@ -1542,6 +1542,11 @@
       "home": "identity",
       "why": "Sets the confidential client agent-runtime-operator of local and nonprod, and its recorded secret exception, which the identity domain owns.",
     },
+  "0401":
+    {
+      "home": "platform",
+      "why": "It refines the cockpit decision of Undercurrent, and its checks run in the harness and in the ingest of the app.",
+    },
   "0403":
     {
       "home": "agent-runtime",

@@ -1,10 +1,10 @@
 import type { Terminal } from "../terminal/index.js";
+import { sentTextOf } from "./lane-record.js";
 
 const NAMED_HOST = "kore-agent-runner";
 const WAITING_LABEL = "ready-for-human";
 const ITEM_URL =
   /^https:\/\/github\.com\/corekraft\/kore\/(?:issues|pull)\/([1-9]\d*)$/;
-const TEXT_LIMIT = 80;
 const WAITING_LIMIT = 10;
 const HOST_LIMIT = 4;
 
@@ -37,7 +37,7 @@ export function waitingOf(items: readonly WaitingItem[]) {
     .slice(0, WAITING_LIMIT);
   return {
     owner: shown.map(({ title, url }) => ({
-      text: Array.from(title).slice(0, TEXT_LIMIT).join(""),
+      text: sentTextOf(title),
       url,
     })),
     titles: shown.map((each) => each.title),
