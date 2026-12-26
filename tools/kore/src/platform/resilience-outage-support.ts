@@ -14,45 +14,32 @@ interface Operation {
   operation?: { initiatedBy?: { username?: string; automated?: boolean } };
 }
 
-interface Application {
-  spec?: { syncPolicy?: { automated?: unknown } };
+interface Document {
+  spec?: { syncPolicy?: { automated?: unknown }; replicas?: number };
   status?: {
     sync?: { status?: string };
     history?: { id?: number; revision?: string; deployedAt?: string }[];
     operationState?: Operation;
+    availableReplicas?: number;
   };
-}
-
-interface Deployment {
-  spec?: { replicas?: number };
-  status?: { availableReplicas?: number };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function specAndStatusAreRecords(value: Record<string, unknown>): boolean {
-  return ["spec", "status"].every(
-    (field) => value[field] === undefined || isRecord(value[field]),
+function isDocument(value: unknown): value is Document {
+  return (
+    isRecord(value) &&
+    ["spec", "status"].every(
+      (field) => value[field] === undefined || isRecord(value[field]),
+    )
   );
 }
 
-function isApplication(value: unknown): value is Application {
-  return isRecord(value) && specAndStatusAreRecords(value);
-}
-
-function isDeployment(value: unknown): value is Deployment {
-  return isRecord(value) && specAndStatusAreRecords(value);
-}
-
-function parseDocument<T>(
-  stdout: string,
-  isType: (value: unknown) => value is T,
-  what: string,
-): T {
+function parseDocument(stdout: string, what: string): Document {
   const value: unknown = JSON.parse(stdout);
-  if (!isType(value)) {
+  if (!isDocument(value)) {
     throw new Error(
       `${what} is not the JSON object that this check reads; run kubectl get on it with --output=yaml to see its fields`,
     );
@@ -81,9 +68,7 @@ function patchArgs(target: ApplicationTarget, automated: unknown): string[] {
   ]);
 }
 
-async function readApplication(
-  target: ApplicationTarget,
-): Promise<Application> {
+async function readApplication(target: ApplicationTarget): Promise<Document> {
   const stdout = await kubectl(
     target.runner,
     argocdArgs(target.context, [
@@ -92,11 +77,7 @@ async function readApplication(
       "--output=json",
     ]),
   );
-  return parseDocument(
-    stdout,
-    isApplication,
-    `Application ${target.application}`,
-  );
+  return parseDocument(stdout, `Application ${target.application}`);
 }
 
 function starterOf(operation: Operation | undefined): string {
@@ -107,10 +88,7 @@ function starterOf(operation: Operation | undefined): string {
   return initiator?.automated ? "automated sync" : "unknown";
 }
 
-function showApplication(
-  target: ApplicationTarget,
-  document: Application,
-): void {
+function showApplication(target: ApplicationTarget, document: Document): void {
   const status = document.status ?? {};
   const operation = status.operationState;
   target.log(
@@ -156,13 +134,13 @@ export async function withSelfHealPaused<T>(
   target: ApplicationTarget,
   body: () => Promise<T>,
 ): Promise<T> {
-  let document: Application;
+  let document: Document;
   try {
     document = await readApplication(target);
   } catch (error) {
-    if (!(
-      error instanceof CommandError && /NotFound/.test(error.result.stderr)
-    )) {
+    const missing =
+      error instanceof CommandError && /NotFound/.test(error.result.stderr);
+    if (!missing) {
       throw error;
     }
     target.log(
@@ -210,7 +188,6 @@ export async function describeReplicas(
       `deployment/${deployment}`,
       "--output=json",
     ]),
-    isDeployment,
     `deployment/${deployment}`,
   );
   return `spec.replicas ${document.spec?.replicas ?? "unset"} status.availableReplicas ${document.status?.availableReplicas ?? 0}`;

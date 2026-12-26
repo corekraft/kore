@@ -11,6 +11,9 @@ const removal = JSON.stringify({ spec: { syncPolicy: { automated: null } } });
 const restoration = JSON.stringify({
   spec: { syncPolicy: { automated: savedPolicy } },
 });
+const declaredPatch = JSON.stringify({
+  spec: { syncPolicy: { automated: { prune: false, selfHeal: true } } },
+});
 
 class FakeCluster implements Runner {
   readonly patches: string[] = [];
@@ -18,10 +21,19 @@ class FakeCluster implements Runner {
   constructor(
     private readonly automated: unknown = savedPolicy,
     private readonly refuse?: string,
+    private readonly missing = false,
   ) {}
 
   async run(_command: string, args: readonly string[]): Promise<RunResult> {
     if (args.includes("get")) {
+      if (this.missing) {
+        throw new CommandError("kubectl", args, {
+          stdout: "",
+          stderr:
+            'Error from server (NotFound): applications.argoproj.io "opa-authorizer" not found',
+          code: 1,
+        });
+      }
       const stdout = JSON.stringify({
         spec: { syncPolicy: { automated: this.automated } },
         status: {},
@@ -37,29 +49,15 @@ class FakeCluster implements Runner {
   }
 }
 
-class MissingApplication implements Runner {
-  readonly patches: string[] = [];
-
-  async run(_command: string, args: readonly string[]): Promise<RunResult> {
-    if (args.includes("get")) {
-      throw new CommandError("kubectl", args, {
-        stdout: "",
-        stderr:
-          'Error from server (NotFound): applications.argoproj.io "opa-authorizer" not found',
-        code: 1,
-      });
-    }
-    this.patches.push(args[args.indexOf("--patch") + 1] ?? "");
-    return { stdout: "", stderr: "", code: 0 };
-  }
-}
-
-function targetFor(runner: Runner): ApplicationTarget {
+function targetFor(
+  runner: Runner,
+  log: (line: string) => void = () => undefined,
+): ApplicationTarget {
   return {
     context: "kore-nonprod",
     runner,
     application: "opa-authorizer",
-    log: () => undefined,
+    log,
   };
 }
 
@@ -101,11 +99,11 @@ describe("withSelfHealPaused", () => {
 
   test("runs the body with no pause when the Application does not exist", async () => {
     const logged: string[] = [];
-    const cluster = new MissingApplication();
+    const cluster = new FakeCluster(savedPolicy, undefined, true);
     let bodyRan = false;
 
     await withSelfHealPaused(
-      { ...targetFor(cluster), log: (line) => logged.push(line) },
+      targetFor(cluster, (line) => logged.push(line)),
       async () => {
         bodyRan = true;
       },
@@ -129,10 +127,7 @@ describe("withSelfHealPaused", () => {
       (error: Error) =>
         error.message.includes(
           "Application opa-authorizer has no automated sync policy",
-        ) &&
-        error.message.includes(
-          `'${JSON.stringify({ spec: { syncPolicy: { automated: { prune: false, selfHeal: true } } } })}'`,
-        ),
+        ) && error.message.includes(`'${declaredPatch}'`),
     );
 
     assert.equal(bodyRan, false);
