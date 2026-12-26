@@ -629,6 +629,7 @@ jobs:
       - static-checks
       - unit-kore
       - knowledge-base
+      - base-image-node-version
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

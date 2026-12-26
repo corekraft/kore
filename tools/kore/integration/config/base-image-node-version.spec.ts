@@ -9,9 +9,13 @@ async function read(path: string): Promise<string> {
 }
 
 async function nodeVersionJob(): Promise<string> {
+  return jobBlock("base-image-node-version");
+}
+
+async function jobBlock(name: string): Promise<string> {
   const lines = (await read(".github/workflows/check.yml")).split("\n");
-  const start = lines.indexOf("  base-image-node-version:");
-  assert.ok(start >= 0, "check.yml has a base-image-node-version job");
+  const start = lines.indexOf(`  ${name}:`);
+  assert.ok(start >= 0, `check.yml has a ${name} job`);
   const next = lines.findIndex(
     (line, index) => index > start && /^ {2}[a-z][\w-]*:$/.test(line),
   );
@@ -37,6 +41,11 @@ test("the job starts the distroless runtime image that the Backstage image pins,
     job,
     /docker run --rm --network none --user 65532:65532 --entrypoint \/nodejs\/bin\/node "\$image" -v/,
   );
+});
+
+test("the aggregate check job waits for the Node version job, so a failed version check fails check", async () => {
+  const check = await jobBlock("check");
+  assert.match(check, /^ {6}- base-image-node-version$/m);
 });
 
 test("the job fails when the started runtime is not a Node 26 release, and names the Dockerfile pins to check", async () => {
