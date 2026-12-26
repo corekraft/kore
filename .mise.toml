@@ -846,8 +846,12 @@ description = "Render the sign-in test user chart for the local environment with
 run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-local-render.spec.ts"
 
 [tasks.test-integration-signin-test-user-flag-off]
-description = "Load each environment with the repository loader and check that, with the sign-in test user flag off, the enabled components and the flag map equal the state before the chart, plus the flag as false. No cluster, no render"
+description = "Load each environment with the repository loader and check that, with the sign-in test user flag off, the sign-in test user component is not enabled and its flag is declared false. No cluster, no render"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/signin-test-user-flag-off.spec.ts"
+
+[tasks.test-integration-signin-test-user-guard]
+description = "Render the platform delivery with helm alone, no cluster: with the sign-in test user flag on, the AppProject admits exactly the group and kind of its guard constraint; off, the guard name appears in no rendered object in the four environments that compose a delivery, and managed-example composes none"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-config-delivery-signin-guard.spec.ts"
 
 [tasks.release-closing-words]
 description = "Remove the closing words from the body of each open release pull request, so a merge of it closes no ticket. The release-please job runs it after each release-please run. Needs GITHUB_REPOSITORY and a GH_TOKEN that can read and edit pull requests"
