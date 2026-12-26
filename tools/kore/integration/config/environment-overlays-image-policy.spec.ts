@@ -23,7 +23,7 @@ const legacyFormAppSubject =
 const formerPinAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@47edb19a16c1ffd4be0596585c826df5bdc8f787";
 const correctedPinAppSubject =
-  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@0000000000000000000000000000000000000000";
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@94f8283ddb8769ee027a1c56ae20532fae62dd07";
 
 const appSubjectsByEnvironment = {
   nonprod: [

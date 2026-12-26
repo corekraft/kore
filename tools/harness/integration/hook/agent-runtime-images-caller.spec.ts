@@ -11,7 +11,7 @@ afterEach(removeStepRoots);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const READ = "Read the agent-runtime-images flag from the nonprod overlay";
 const OVERLAY = "infra/environments/nonprod/environment.yaml";
-const NEW_COMMIT = "0000000000000000000000000000000000000000";
+const NEW_COMMIT = "94f8283ddb8769ee027a1c56ae20532fae62dd07";
 const SIGNERS_THAT_SIGN_IN_THE_LEGACY_FORM = [
   "f74adba696a53b244ebcb99276517051710a8299",
   "47edb19a16c1ffd4be0596585c826df5bdc8f787",
@@ -194,8 +194,8 @@ describe("the images of agent-runtime are signed as each other app image", () =>
   });
 });
 
-describe("the pin of the agent-runtime images is a real commit, not a placeholder", () => {
-  it("refuses the placeholder of forty zeros, which the merge commit of the correction replaces", async () => {
+describe("the pin of the agent-runtime images is a commit of the workflow", () => {
+  it("pins a commit of the workflow, never forty zeros", async () => {
     const images = callerJobText(await callerText(), "images");
     const pinned = /app-images\.yml@([0-9a-f]{40})\n/.exec(images)?.[1];
 
