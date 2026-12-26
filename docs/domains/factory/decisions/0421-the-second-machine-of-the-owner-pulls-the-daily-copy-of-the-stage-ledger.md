@@ -17,16 +17,17 @@ The stage ledger holds the live events of the vps environment. A copy must leave
 
 - **A pull.** The second machine of the owner pulls the copy. Each pull is one ssh connection to one forced command. The command streams the live ledger file, gzipped and encrypted with age to the prod recipients that `.sops.yaml` names.
 - **No new secret on the host.** The host holds only the public key of the second machine. The age identity stays on the second machine.
-- **Fourteen copies.** The second machine keeps 14 daily copies. Each run decrypts the copy and compares its line count and its SHA-256 with the values that the stream prints on its error output.
+- **Nothing is on.** The flag `agent-runner-ledger-pull` is off. No pull key exists yet. The flag, the role tasks and the timer that the host runs come in the next change. This change adds no role task and no timer, so it has no effect on a host.
+- **Two plain lines and one encrypted line.** The stream prints on its error output `lines <count>`, `sha256 <digest>` of the plain ledger, and `encrypted <bytes> bytes sha256 <digest>` of the bytes that it writes to stdout.
+- **Fourteen copies.** The second machine keeps 14 daily copies, and it keeps the two plain lines beside each copy. Each day it checks only the size and the SHA-256 of the encrypted stream against the encrypted line.
 - **The key.** The key line has `restrict` and one forced command. A person adds the public key to the role variables in a pull request, so git holds it. The agents role refuses a pull key that is one of the agent account's own keys. It writes the key line only while the flag is on and the public key is not empty.
-- **The pull time.** The host records the time of each sent stream. That note does not prove that the other machine could decrypt the copy. The decrypt and the comparison on the second machine are the proof.
+- **The pull time.** The host records the time of each sent stream. That note does not prove that the other machine could decrypt the copy. The restore proof is the decrypt and the comparison on the second machine. A person runs it by hand at installation and then monthly. The daily size and SHA-256 check proves only that the encrypted bytes arrived unchanged.
 - **What the copy holds.** The copy holds the live ledger file only. This copy does not hold archived events. A change of this needs a change of the stream command.
 - **The warning.** When the last pull is more than 48 hours old, an hourly command sends a warning to the lead session.
 - **The backup target does not carry this copy.** [The box is rebuilt from git, GHCR and backups under a recovery hold](../../../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md) decides that the ledger goes to the backup target each day. This record changes that for the second machine. Its copy goes by a pull, because the backup target can bill. The flag `ledger-offsite-copy` and its code stay as they are. This record does not remove them.
-- **The flag.** The flag `agent-runner-ledger-pull` is off.
 
 ## Consequences
 
 - The pull adds no cost and no bucket.
-- A copy that the second machine cannot decrypt is not proved by the host's note. Only the second machine's comparison proves it.
+- A copy that the second machine cannot decrypt is not caught by the daily size and SHA-256 check. Only the restore proof, run by hand at installation and then monthly, shows that it decrypts.
 - A change to what the copy holds changes the stream command, and this record with it.
