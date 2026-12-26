@@ -405,6 +405,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/flag-m
 description = "Run the integration spec of the lanes-images and lanes-delivery feature flags alone: their catalog entries, and their false value in every overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-flags.spec.ts"
 
+[tasks.test-integration-agent-runtime-tls]
+description = "Run the config specs of the HTTPS of the agent-runtime service: its certificate from kore-local-ca, its probes and its startup probe on HTTPS, its refusal with the flag on and no issuer, the nonprod issuer alone, its install after kore-local-tls, its nonprod start and its Kubernetes API render. Needs Helm"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-tls.spec.ts integration/config/agent-runtime-nonprod-start.spec.ts integration/config/agent-runtime-kubernetes-api.spec.ts"
+
+[tasks.test-integration-agent-runtime-certificate]
+description = "Run the config spec of the certificate component of the agent-runtime service, rendered by helm alone: nothing rendered with the flag off, one Certificate for the service in its namespace with the flag on, a refusal with an empty issuer that names the values to set, and the issuer installed before the certificate on an empty cluster. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-certificate.spec.ts"
+
 [tasks.test-integration-agent-runtime-nonprod-settings]
 description = "Run the config spec of the settings of the agent-runtime service on kore-nonprod: the person client, the caller keys with the issuer of the Keycloak host, no GitHub range in the network policy, and the policy equal to the default one. Needs Helm"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-nonprod-settings.spec.ts"
@@ -617,6 +625,10 @@ run = "npm --prefix tools/kore run test:integration"
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
+
+[tasks.test-integration-tofu-stack]
+description = "Run the spec of the OpenTofu stacks: each stack pins OpenTofu and its providers, declares no backend, and carries no credential material beyond the one operator token line that the credential-provider stack allows."
+run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/tofu-stack.spec.ts"
 
 [tasks.test-integration-path-filter]
 description = "Run the spec of the integration merge check's path filter, and the tier spec that reads its gates: each job's paths in integration.yml, and the workflow's triggers and jobs. Yq only, no cluster and no build"

@@ -32,6 +32,8 @@ import tools.jackson.databind.node.ObjectNode
 
 private const val ROUTE = "/api/cockpit/snapshot"
 private const val FLAG_ON = """{"undercurrent.cockpit-snapshot":true}"""
+private const val FLAGS_WITH_FEATURES =
+    """{"undercurrent.cockpit-snapshot":true,"undercurrent.cockpit-feature-cells":true}"""
 private const val OBSERVED = "2026-12-16T10:00:00Z"
 private const val LATER = "2026-12-16T12:00:00Z"
 private const val POSTED = "2026-12-16T12:05:00Z"
@@ -246,6 +248,11 @@ private fun goalThatFillsTheCap(): String =
 
 private fun snapshotOf(records: List<LatestRecord>): JsonNode =
     MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
+
+private fun featuresOf(records: List<LatestRecord>): JsonNode {
+    val body = perform(FakeLatestView(records), FLAGS_WITH_FEATURES).response.contentAsString
+    return MAPPER.readTree(body)
+}
 
 private fun perform(
     view: LatestView?,
@@ -1180,4 +1187,95 @@ class JdbcLatestViewTest :
                 }
             }
         }
+
+        describe("the features of a snapshot") {
+            it("gives a flag with activation records in two environments one feature") {
+                val answer =
+                    featuresOf(
+                        listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION, PROD_ACTIVATION)
+                    )
+
+                SchemaCheck.check(answer).shouldBeEmpty()
+                answer.service("undercurrent").get("features") shouldBe
+                    MAPPER.readTree(
+                        """[{"name":"read-route","group":"cockpit","cells":{""" +
+                            """"nonprod":{"cell":"active","since":"2026-12-16","reason":null},""" +
+                            """"prod":{"cell":"not-proven","since":null,""" +
+                            """"reason":"test unclear"}},""" +
+                            """"asOf":"$LATER","subjectKey":"$READ_ROUTE_FLAG_KEY",""" +
+                            """"lastChange":null,"aliases":[]}]"""
+                    )
+            }
+
+            it("leaves out a flag that has no activation record") {
+                val answer = featuresOf(listOf(PLAN_RECORD, FLAG_RECORD))
+
+                answer.service("undercurrent").get("features").size() shouldBe 0
+            }
+
+            it("builds no feature while the feature cells flag is off") {
+                val answer = snapshotOf(listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION))
+
+                answer.service("undercurrent").get("features").size() shouldBe 0
+            }
+
+            it("counts an activation record in generatedAt with the feature cells flag off") {
+                val answer = snapshotOf(listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION))
+
+                answer.get("generatedAt").asString() shouldBe LATER
+            }
+
+            it("takes the newest activation record of each environment for the cell") {
+                val answer =
+                    featuresOf(
+                        listOf(PLAN_RECORD, FLAG_RECORD, NONPROD_ACTIVATION, OLD_NONPROD_ACTIVATION)
+                    )
+
+                val feature = answer.service("undercurrent").get("features").single()
+                feature.get("cells").size() shouldBe 1
+                feature.get("cells").get("nonprod").get("cell").asString() shouldBe "active"
+            }
+        }
     })
+
+private const val READ_ROUTE_FLAG_KEY = "undercurrent:flag:01JZ8Q3K5M7N9P2R4T6V8W0X2G"
+private const val NONPROD_KEY = "undercurrent:activation:01JZ8Q3K5M7N9P2R4T6V8W0X2H"
+private const val PROD_KEY = "undercurrent:activation:01JZ8Q3K5M7N9P2R4T6V8W0X2J"
+private const val OLD_NONPROD_KEY = "undercurrent:activation:01JZ8Q3K5M7N9P2R4T6V8W0X2K"
+
+private val FLAG_RECORD =
+    latest(
+        10,
+        READ_ROUTE_FLAG_KEY,
+        "flag",
+        """{"name":"read-route","group":"cockpit","subjectKey":"$READ_ROUTE_FLAG_KEY",""" +
+            """"lastChange":null,"aliases":[]}""",
+    )
+
+private val NONPROD_ACTIVATION =
+    latest(
+        11,
+        NONPROD_KEY,
+        "activation",
+        """{"service":"undercurrent","feature":"read-route","env":"nonprod","cell":"active",""" +
+            """"since":"2026-12-16","reason":null}""",
+        LATER,
+    )
+
+private val PROD_ACTIVATION =
+    latest(
+        12,
+        PROD_KEY,
+        "activation",
+        """{"service":"undercurrent","feature":"read-route","env":"prod","cell":"not-proven",""" +
+            """"since":null,"reason":"test unclear"}""",
+    )
+
+private val OLD_NONPROD_ACTIVATION =
+    latest(
+        13,
+        OLD_NONPROD_KEY,
+        "activation",
+        """{"service":"undercurrent","feature":"read-route","env":"nonprod","cell":"off",""" +
+            """"since":null,"reason":null}""",
+    )

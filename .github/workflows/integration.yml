@@ -95,6 +95,11 @@ jobs:
         run: npm ci --prefix tools/harness
       - name: Run the kore integration tier
         run: mise run test-integration-kore
+      - name: Run the harness specs that load the kore source or its build
+        if: needs.changes.outputs.harness != 'true'
+        run: |
+          npm --prefix tools/kore run build
+          npm --prefix tools/harness run test:integration -- --reporter=verbose integration/judge-hostname-claims.spec.ts integration/ledger-copy-contract.spec.ts
 
   integration-harness:
     needs: changes
@@ -118,6 +123,8 @@ jobs:
         run: npm ci --prefix tools/kore
       - name: Install harness dependencies
         run: npm ci --prefix tools/harness
+      - name: Build the kore CLI for the harness specs that load it
+        run: npm --prefix tools/kore run build
       - name: Run the harness integration tier
         run: mise run test-integration-harness
 

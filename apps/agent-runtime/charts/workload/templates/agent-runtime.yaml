@@ -1,6 +1,14 @@
 {{- if and .Values.requireImageDigest (not (regexMatch "^sha256:[0-9a-f]{64}$" (toString .Values.image.digest))) }}
 {{- fail "The service runs only an image with a pinned digest. Set image.digest to the sha256 digest of the published agent-runtime service image, in the values file that componentValues lists for kore-agent-runtime in the environment, or keep the flag agent-runtime-service off." }}
 {{- end }}
+{{- $serving := index (.Values.features | default dict) "agent-runtime-service" }}
+{{- if and $serving (not .Values.tls.issuer) }}
+{{- fail "The service serves only HTTPS while the flag agent-runtime-service is on, and tls.issuer is empty. Set tls.issuer to the ClusterIssuer that signs its certificate, for example kore-local-ca, in the values file that componentValues lists for kore-agent-runtime in the environment, or keep the flag agent-runtime-service off." }}
+{{- end }}
+{{- $issuer := "" }}
+{{- if $serving }}
+{{- $issuer = .Values.tls.issuer }}
+{{- end }}
 {{- $substrate := index (.Values.features | default dict) "agent-substrate" }}
 apiVersion: v1
 kind: ServiceAccount
@@ -71,7 +79,6 @@ spec:
             - name: AGENTRUNTIME_FLAGSFILE
               value: /etc/agent-runtime/flags/flags.json
             {{- end }}
-            {{- $serving := index (.Values.features | default dict) "agent-runtime-service" }}
             {{- if and .Values.callerTokens.issuer .Values.callerTokens.jwkSetUri }}
             - name: AGENTRUNTIME_CALLERTOKENS_ISSUER
               value: {{ .Values.callerTokens.issuer | quote }}
@@ -93,17 +100,27 @@ spec:
             - name: SPRING_APPLICATION_JSON
               value: {{ dict "agent-runtime" . | toJson | quote }}
             {{- end }}
+            {{- if $issuer }}
+            - name: SERVER_SSL_BUNDLE
+              value: serving
+            - name: SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_CERTIFICATE
+              value: file:/var/run/secrets/agent-runtime-tls/tls.crt
+            - name: SPRING_SSL_BUNDLE_PEM_SERVING_KEYSTORE_PRIVATEKEY
+              value: file:/var/run/secrets/agent-runtime-tls/tls.key
+            - name: SPRING_SSL_BUNDLE_PEM_SERVING_RELOADONUPDATE
+              value: "true"
+            {{- end }}
           {{- with .Values.startupProbe }}
           startupProbe:
-            httpGet: {path: /actuator/health/liveness, port: http}
+            httpGet: {path: /actuator/health/liveness, port: http{{ if $issuer }}, scheme: HTTPS{{ end }}}
             {{- toYaml . | nindent 12 }}
           {{- end }}
           livenessProbe:
-            httpGet: {path: /actuator/health/liveness, port: http}
+            httpGet: {path: /actuator/health/liveness, port: http{{ if $issuer }}, scheme: HTTPS{{ end }}}
             initialDelaySeconds: 10
             periodSeconds: 10
           readinessProbe:
-            httpGet: {path: /actuator/health/readiness, port: http}
+            httpGet: {path: /actuator/health/readiness, port: http{{ if $issuer }}, scheme: HTTPS{{ end }}}
             initialDelaySeconds: 5
             periodSeconds: 5
           resources: {{ toYaml .Values.resources | nindent 12 }}
@@ -117,6 +134,9 @@ spec:
             - {name: flags, mountPath: /etc/agent-runtime/flags, readOnly: true}
             {{- end }}
             - {name: person, mountPath: /etc/agent-runtime/person, readOnly: true}
+            {{- if $issuer }}
+            - {name: tls, mountPath: /var/run/secrets/agent-runtime-tls, readOnly: true}
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -159,6 +179,10 @@ spec:
         {{- end }}
         - name: person
           configMap: {name: agent-runtime-person, optional: true}
+        {{- if $issuer }}
+        - name: tls
+          secret: {secretName: agent-runtime-tls}
+        {{- end }}
 {{- if $substrate }}
 ---
 apiVersion: v1
