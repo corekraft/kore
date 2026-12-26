@@ -28,6 +28,13 @@ GraalVM publishes the same line, on Oracle Linux 9, as JDK 25.0.5.1 with the tag
 - On 2026-12-26 the service image of `apps/agent-runtime` builds with Jib on this base, to a local Docker daemon, as `kore-jib/service:build`.
 - On 2026-12-26 `gradle test` of `apps/agent-runtime` passed with 943 tests.
 - On 2026-12-26 the image secret scan of the built service image passes with the accepted list in `apps/agent-runtime/image-secret-scan-accepted.json`.
+- On 2026-12-26 the service image built from this change started on the kore-local cluster, in place of the released image.
+- The pod of the service became ready with 0 restarts.
+- The server started with Apache Tomcat 11.0.30.
+- `GET /actuator/health` returned 200.
+- `GET /api/v1/agent-sandboxes/owner-notices` without a token returned 401.
+- The log held no error except failed telemetry exports to a local port with no collector.
+- After the run, we put the released image back on the cluster.
 - We read the instruction-set notes of the ELF files in the root file system of each base with `readelf -n`. The earlier base has 621 ELF files and the new base has 620. In each base, `readelf` could not read one library. The notes name only the baseline level and the x86-64-v2 level. No file in either base names x86-64-v3 or x86-64-v4. The new base has 335 files with a note, and the earlier base has 336.
 
 ## What is not proven
