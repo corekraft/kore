@@ -167,6 +167,17 @@ class RouterWorkRelayTest {
     }
 
     @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `an answer whose body is not JSON logs the reason and never the body`(output: CapturedOutput) {
+        assertThrows(RelayFailed::class.java) {
+            relayAnswering(answer("200 OK", MARKER)).read("sandbox-7")
+        }
+
+        assertTrue("the body is not JSON" in output.toString(), output.toString())
+        assertFalse(MARKER in output.toString(), output.toString())
+    }
+
+    @Test
     fun `a start answered with 503 and a read answered with any status but 200 or 404 throw RelayFailed`() {
         val started = assertThrows(RelayFailed::class.java) {
             relayAnswering(answer("503 Service Unavailable", MARKER)).start("sandbox-7", "fix", ByteArray(0))

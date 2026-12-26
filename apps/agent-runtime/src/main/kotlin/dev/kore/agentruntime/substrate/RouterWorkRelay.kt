@@ -72,15 +72,22 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
             throw RelayFailed()
         }
 
+    private fun failed(reason: String): RelayFailed {
+        log.warn("The relay answer is unusable, so the call failed: {}", reason)
+        return RelayFailed()
+    }
+
     private fun bodyOf(answer: Answer): JsonNode {
-        if ("transfer-encoding" in answer.headers) throw RelayFailed()
-        val length = answer.headers["content-length"]?.toIntOrNull()?.takeIf { it >= 0 } ?: throw RelayFailed()
+        if ("transfer-encoding" in answer.headers) throw failed("the answer is chunked")
+        val length =
+            answer.headers["content-length"]?.toIntOrNull()?.takeIf { it >= 0 }
+                ?: throw failed("the answer has no content-length")
         val bytes = answer.rest.readNBytes(minOf(length, ANSWER_LIMIT + 1))
-        if (bytes.size > ANSWER_LIMIT) throw RelayFailed()
+        if (bytes.size > ANSWER_LIMIT) throw failed("the answer is over the size limit")
         return try {
             json.readTree(bytes.decodeToString())
-        } catch (_: JacksonException) {
-            throw RelayFailed()
+        } catch (error: JacksonException) {
+            throw failed("the body is not JSON, cause ${error.javaClass.simpleName}")
         }
     }
 
@@ -95,20 +102,20 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
             "unreadable" -> RelayState.Unreadable
             "tooLarge" -> RelayState.TooLarge
             "ended" -> RelayState.Ended(changes(node))
-            else -> throw RelayFailed()
+            else -> throw failed("the state is not a known state")
         }
 
     private fun changes(node: JsonNode): List<FileChange> {
         val entries = node.path("changes")
-        if (!entries.isArray) throw RelayFailed()
+        if (!entries.isArray) throw failed("changes is not an array")
         return entries.values().map { change(it) }
     }
 
     private fun change(node: JsonNode): FileChange {
-        if (!node.isObject) throw RelayFailed()
+        if (!node.isObject) throw failed("a change is not an object")
         val names = node.properties().map { it.key }.toSet()
         val path = node.path("path")
-        if (!path.isString) throw RelayFailed()
+        if (!path.isString) throw failed("a change has no path")
         val deleted = node.path("deleted")
         val mode = node.path("mode")
         val content = node.path("content")
@@ -117,7 +124,7 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
                 DeletedFile(path.asString(""))
             names == setOf("path", "mode", "content") && mode.isString && content.isString ->
                 WrittenFile(path.asString(""), mode.asString(""), decode(content.asString("")))
-            else -> throw RelayFailed()
+            else -> throw failed("a change has a shape that the service does not take")
         }
     }
 
@@ -125,6 +132,6 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
         try {
             Base64.getDecoder().decode(text)
         } catch (_: IllegalArgumentException) {
-            throw RelayFailed()
+            throw failed("a file content is not base64")
         }
 }
