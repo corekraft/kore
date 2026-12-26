@@ -41,5 +41,5 @@ GraalVM publishes the same line, on Oracle Linux 9, as JDK 25.0.5.1 with the tag
 ## Consequences
 
 - The base digest changes in the agent runtime service image. Rollback is a revert of the digest.
-- The [agent-runtime-images workflow](../../../../.github/workflows/agent-runtime-images.yml) publishes the service image of `apps/agent-runtime`. It runs on a push to `main` that changes `apps/agent-runtime/**`. It publishes only while the flag `agent-runtime-images` is on in the nonprod overlay. That flag is off. This decision turns on no flag.
+- The [agent-runtime-images workflow](../../../../.github/workflows/agent-runtime-images.yml) publishes the service image of `apps/agent-runtime`. It runs on a push to `main` that changes `apps/agent-runtime/**`. It publishes only while the flag `agent-runtime-images` is on in the nonprod overlay. This decision turns on no flag.
 - The live run that [Run the Kotlin BFF on the OL9 GraalVM base so it starts on x86-64-v2 hosts](0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md) names remains the proof of the x86-64-v2 start. It has not yet run for this base.
