@@ -43,7 +43,6 @@ test("the security barrel exposes exactly the local secret sync, local trust, lo
     "removeLocalTrustArtifacts",
     "syncLocalSecrets",
     "trustIssuer",
-    "writeAppSecret",
     "writeBackupWriteCredential",
   ]);
   expect(security.activeTokenConsumers).toBe(activeTokenConsumers);

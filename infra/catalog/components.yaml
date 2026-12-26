@@ -1447,6 +1447,19 @@
           }
       },
       {
+        "name": "kore-agent-runtime-certificate",
+        "phase": "configuration",
+        "namespace": "agent-runtime--nonprod",
+        "kind": "local-chart",
+        "chart": "infra/charts/agent-runtime-certificate",
+        "version": "local",
+        "featureFlag": "agent-runtime-service",
+        "ownsCRDs": [],
+        "dependencies": ["kore-agent-substrate", "kore-local-tls"],
+        "timeout": "5m",
+        "readiness": ["certificate/agent-runtime-tls"]
+      },
+      {
         "name": "kore-agent-runtime",
         "phase": "configuration",
         "namespace": "agent-runtime--nonprod",
@@ -1456,13 +1469,15 @@
         "featureFlag": "agent-runtime-service",
         "ownsCRDs": [],
         "dependencies": [
+          "kore-agent-runtime-certificate",
           "kore-agent-substrate",
           "kore-image-policy",
+          "kore-local-tls",
           "kore-storage"
         ],
         "timeout": "5m",
         "values": ["infra/environments/common/values/agent-runtime.yaml"],
-        "readiness": ["deployment/agent-runtime"]
+        "readiness": ["certificate/agent-runtime-tls", "deployment/agent-runtime"]
       },
       {
         "name": "kore-platform-config",

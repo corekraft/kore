@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: "Five temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, it runs one replica, with Recreate and no disruption budget, the claim of its records is in the workload release, a person compares the GitHub ranges by hand, and no backup covers the claim."
+summary: "Four temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, it runs one replica, with Recreate and no disruption budget, the claim of its records is in the workload release, and no backup covers the claim."
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -22,7 +22,7 @@ moved them there from memory.
 
 ## Decision
 
-owner-main decided five exceptions, four on 2026-12-23 and one on 2026-12-24.
+owner-main decided four exceptions, three on 2026-12-23 and one on 2026-12-24.
 Each one applies to
 agent-runtime on kore-nonprod only.
 
@@ -174,6 +174,7 @@ to a file.
    off, say so on the ticket instead. An install of `kore-agent-substrate` also
    sets the count to 1 again. So from the scale to 0, run no `platform up` on
    kore-nonprod until you finish step 9 and the ticket holds the answer.
+
 6. For each actor without a record, ask for a yes with the request on the
    ticket. Without a record the holder is not known. On kore-nonprod one named
    person signs in: ask that person. Wait until the ticket records the yes.
@@ -188,36 +189,29 @@ to a file.
 [Kore installs Agent Substrate from unchanged copies of its upstream files](0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md)
 tells how to close the writes. Its step 8 has the form of steps 7 and 8.
 
-## The service reaches GitHub by address
+## The service reaches no address outside the cluster
 
-owner-main approved this design on 2026-12-23, for kore-nonprod and one agent
-sandbox.
+owner-main decided this on 2026-12-24, for kore-nonprod. It replaces the design
+that owner-main approved on 2026-12-23, which let the service send TCP 443 to
+four GitHub ranges. The reason: the policy limits addresses, not host names, and
+GitHub holds content of other persons in those ranges, while the service has no
+list of GitHub host names yet.
 
-- The network policy of the service pod lets it send TCP 443 to four IPv4
-  ranges of GitHub. The ranges are in
-  `infra/environments/nonprod/values/agent-runtime.yaml`.
-- The policy limits addresses, not host names. GitHub holds content of other
-  persons in these ranges. The service has no list of GitHub host names yet.
-  Until that list and the refusal of redirects are on main and in the installed
-  image, no GitHub App key and no GitHub token is on kore-nonprod. See
+- The network policy of the service pod opens no address outside the cluster.
+  The chart gives the pod nothing of a GitHub App.
+- No GitHub App key and no GitHub token is on kore-nonprod. Before one is, a
+  change gives the pod the App values and opens the GitHub addresses. The list
+  of GitHub host names and the refusal of redirects are then on main and in the
+  installed image. See
   [feat(agent-runtime): the service calls only the listed GitHub hosts and follows no redirect](https://github.com/corekraft/kore/issues/8924).
   The same condition holds for the entry of the key in
   [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md#entry-of-the-key).
 - The token issuer gets no public route. The service reads its key set from
   Keycloak in the cluster, on port 8080.
-- Run `mise run github-ranges-compare` before each `platform up`. It fails when
-  GitHub no longer names a range. This is a manual step and an exception to
-  [It just works](../../../principles/platform/it-just-works.md), because no job
-  runs the compare yet. GitHub changes these ranges seldom, and with an old range
-  the service reaches less, not more. The exception ends when
-  [feat(agent-runtime): a scheduled job compares the GitHub ranges of kore-nonprod and reports a difference](https://github.com/corekraft/kore/issues/8893) runs, at the
-  latest on 2027-01-31.
 - Before a person signs in, a proof from the service pod on kore-nonprod shows
-  that GitHub answers. It also shows no answer from a public address outside the
-  ranges, a node address and `169.254.169.254`. It shows no answer from a pod in
-  a namespace that the policy does not name.
-- When GitHub does not answer through the four ranges, report the address. Do
-  not widen a range.
+  no answer from a public address outside the cluster, a node address and
+  `169.254.169.254`. It shows no answer from a pod in a namespace that the
+  policy does not name.
 
 ## Consequences
 
@@ -226,9 +220,6 @@ sandbox.
   name this exception.
 - [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md)
   names it too.
-- The compare of the GitHub ranges by hand is a manual step until
-  [feat(agent-runtime): a scheduled job compares the GitHub ranges of kore-nonprod and reports a difference](https://github.com/corekraft/kore/issues/8893)
-  runs.
 - An update of agent-runtime on kore-nonprod is a short outage of its API, and
   it loses the count against the limits of the node.
-- A later record supersedes this one when all five exceptions end.
+- A later record supersedes this one when all four exceptions end.

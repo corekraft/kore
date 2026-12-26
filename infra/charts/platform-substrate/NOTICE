@@ -59,8 +59,8 @@ The flag `agent-substrate` is on only in kore-nonprod and off elsewhere.
 10. Each port of the store listens only on loopback, because SeaweedFS 4.58 opens its S3 gRPC
    port, which asks for no right, on the same address as S3 and has no flag to turn it off. A
    second container of the same image forwards only port 8333 of the pod address to S3, with a
-   limit on the number of connections and on the life of each one. Only ate-api-server and atelet
-   reach that port. Thus the log of the store cannot name the address of a caller: each request
+   limit on the number of connections and on the life of each one. Only ate-api-server, atelet and
+   the golden digest Job reach that port. Thus the log of the store cannot name the address of a caller: each request
    comes from 127.0.0.1. The pod holds each TCP buffer to 512 KiB or less, so that a full load
    stays in the memory limit of the forwarder.
 11. templates/postgres.yaml renders the PostgreSQL of upstream from its unchanged manifest. It
@@ -100,6 +100,11 @@ The flag `agent-substrate` is on only in kore-nonprod and off elsewhere.
    takes these from git. The record "agent-runtime gives its agent sandboxes one worker and one
    actor template that git renders" gives each choice. Its file is
    docs/domains/agent-runtime/decisions/0377-agent-runtime-gives-its-agent-sandboxes-one-worker-and-one-actor-template-that-git-renders.md.
+   It also makes the ServiceAccount
+   agent-runtime-template-reader, which the access policy names as a viewer. It has no Secret, no
+   token in a pod and no right in Kubernetes. A person makes a token for it for 10 minutes, with the
+   audience api.ate-system.svc, to read the template that runs. The readiness check of the component
+   covers the pool.
 15. templates/router.yaml renders atenet-router. It changes these fields of the Deployment: the
    replica count, each image to a pinned one, each memory request and limit, and a CPU request and
    limit for each container, all from values.yaml. It adds the one caller that the router admits: the ServiceAccount of agent-runtime,
@@ -129,6 +134,29 @@ The flag `agent-substrate` is on only in kore-nonprod and off elsewhere.
    makes. Without that member the gateway refuses each connection. Each second, ext-proc writes
    "ATE API gRPC health check failed", because no role lets it list all actors. The gateway stays
    Ready, because no readiness probe reads this check.
+19. templates/agent-runtime-golden-digest.yaml is ours: a Job that records the size and SHA-256
+   of each golden snapshot object, and of the file that the object unpacks to, in the ConfigMap
+   golden-snapshot-digests. In verify mode it fails when the store and the record differ. It never
+   changes an entry. Reason: the store holds the snapshot that each sandbox starts from. A person
+   starts it from the CronJob golden-digest-record or golden-digest-verify:
+
+       kubectl --context <context> --namespace ate-system create job <name> --from=cronjob/golden-digest-record
+
+   Do these steps in this order: open the writes of the store, build the golden snapshot, run
+   record, close the writes, run verify. The record Job does not wait for the golden build. So go on
+   only when its output names a snapshot that the record did not hold before the build. The record
+   "Kore installs Agent Substrate from unchanged copies of its upstream files" gives each command
+   in its image change steps. Those steps write the tags of the first read into a ticket. A run
+   that stopped compares with that comment, not with a new read.
+   store.substrateWrites opens and closes the writes. When
+   verify does not end with result equal, start no sandbox. The Job reads the store with the reader keys.
+   Its own ServiceAccount can only get and update that ConfigMap. Its network policy lets it reach
+   the store on port 8333 and the Kubernetes API of its cluster, and nothing else. At the install,
+   the chart reads the addresses and the ports of the API from the EndpointSlice kubernetes in the
+   namespace default. When the slice gives no address or no port, the install fails. A render with
+   no cluster names a placeholder that no cluster accepts. When the Job cannot reach the API, run
+   `kore platform up --environment <environment>` again. The removal of the release removes the
+   record, so a later install does these steps again.
 
 While an agent sandbox with a sign-in or work runs, change no worker pool, worker image or actor
 template. A change ends the sandbox. Its holder must sign in again, and the work can be lost. The
@@ -185,7 +213,9 @@ Then turn the sandbox API on again, only if that ticket says that it was on.
 
 To rebuild after the loss of the database, do the rebuild steps of the record
 "Kore installs Agent Substrate from unchanged copies of its upstream files". Rebuild the store and
-the database together.
+the database together. Those steps remove the key digests.json of the ConfigMap
+golden-snapshot-digests after they delete the store, record the new snapshots while the writes are
+open, and verify them after the writes close.
 
 Before the flag is on in an environment, no other pod there can mount /var/lib/ate or a folder above
 it, because patches/admission.yaml refuses the pod. The node exporter of Prometheus mounts / by
@@ -210,7 +240,11 @@ copies of its upstream files", in
 docs/domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md.
 
 If a command fails or a check is not true, stop at that step. The deletion of the pools does not go
-back. To install again, turn the flag agent-substrate on and run
+back.
+
+After the uninstall, install again only on new volumes, with the way back at the end of this
+section. If the removal stopped before the uninstall, delete no volume: the release still runs on
+them. To install again after such a stop, turn the flag agent-substrate on and run
 `kore platform up --environment <environment>`. The sandboxes do not come back.
 
 A second run can follow a run that stopped. Each command below can run again. First run this
@@ -260,7 +294,32 @@ one that is still there:
 
     kubectl --context <context> delete namespace agent-runtime-substrate-setup agent-sandbox-workers --ignore-not-found
 
-The removal keeps the volumes in ate-system and their data, so a later install finds them. This
-command lists them:
+The removal keeps the volumes in ate-system and their data. This command lists them:
 
     kubectl --context <context> --namespace ate-system get persistentvolumeclaim
+
+Do not install again on these volumes. Before a later install, delete them. This deletes the data
+of the database and the golden snapshots, and nothing brings it back. On kore-nonprod this step
+needs its own approval of owner-main.
+
+    kubectl --context <context> --namespace ate-system delete persistentvolumeclaim --all
+
+Delete all the volumes or none, because the database names snapshots that are in the store.
+
+Then install again with the rebuild steps of the record "Kore installs Agent Substrate from
+unchanged copies of its upstream files". Turn the flag agent-substrate on, and keep
+agent-runtime.sandbox-api off. Do these rebuild steps, in this order:
+
+- The values change. It sets setup.image, apiServer.bootstrapOwners and store.substrateWrites to
+  true.
+- The platform up.
+- The setup account and the check of its Job. The Job makes the atespace, the access policy and the
+  actor template again, and a golden build makes the snapshot again.
+- The golden record and the test sandbox.
+- The close of the writes. It takes the values out, runs the platform up and verifies the digests.
+
+Leave out the delete of the worker pools and the actor state, and the delete of the database and the
+store. The removal leaves no actor state, and the command above deletes the volumes. The uninstall
+removes the golden record. Leave out the step that makes the worker pools again, because the removal
+saves no file of the worker pools. The platform up makes the pool agent-runtime from git. No run
+proved this way back yet.
