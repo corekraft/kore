@@ -1,0 +1,34 @@
+variable "vault_address" {
+  type        = string
+  description = "The address of the OpenBao server that this stack configures. The stack reads the name that OpenBao reports about itself, and it applies only when that name is kore-nonprod. The address alone does not decide the target. There is no default, so a run names its target."
+}
+
+variable "suborgs" {
+  type        = list(string)
+  description = "The suborgs of the secrets API. Each entry gets one role named secrets-api-<suborg> and one policy. Removing an entry removes its role and its policy. The list has no default, so a run without it refuses."
+
+  validation {
+    condition     = alltrue([for suborg in var.suborgs : can(regex("^[a-z0-9-]+$", suborg))])
+    error_message = "Each suborg must hold only lowercase letters, digits and hyphens, such as acme or beta-2. A capital letter, an underscore, a dot, a slash or any other character is refused. Change the entry in the suborgs list."
+  }
+}
+
+variable "service_account_name" {
+  type        = string
+  description = "The name of the ServiceAccount of the secrets API. Each role binds this ServiceAccount alone. There is no default, so a run names it."
+
+  validation {
+    condition     = can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", var.service_account_name))
+    error_message = "The ServiceAccount name must be one DNS label: lowercase letters, digits and hyphens, at most 63 characters. Change service_account_name."
+  }
+}
+
+variable "service_account_namespace" {
+  type        = string
+  description = "The namespace of the ServiceAccount of the secrets API. Each role binds that namespace alone. There is no default, so a run names it."
+
+  validation {
+    condition     = can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", var.service_account_namespace))
+    error_message = "The namespace must be one DNS label: lowercase letters, digits and hyphens, at most 63 characters. Change service_account_namespace."
+  }
+}
