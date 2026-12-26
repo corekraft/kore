@@ -27,4 +27,4 @@ The made-up person proof-person opened the terminal of the sandbox. The lead typ
 
 The search for the made-up word after the end is a separate check for the sign-in and is not part of this record.
 
-One difference stays: the egress list of kore-local holds the GitHub address ranges. The list of kore-nonprod holds none.
+kore-local is not the same as kore-nonprod. Its egress list holds the GitHub address ranges, and the list of kore-nonprod holds none. Its overlay has its own values for the service, for Agent Substrate and for the image policy, and the commit holds a change of the image trust code that is not on main. The service image and the sandbox image are the same.
