@@ -825,3 +825,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 [tasks.test-integration-nonprod-mirror-images]
 description = "Run the platform spec that renders the components the agent-runtime service and Substrate flags turn on in nonprod, and checks that each image is one enforce accepts, and that the service pulls from the platform mirror. Renders local charts with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/nonprod-mirror-images.spec.ts"
+
+[tasks.test-integration-platform-readiness-image-policy]
+description = "Run the platform spec of the image policy component: it waits on each ClusterImagePolicy by its fully qualified kind, and the enforce rule of the service image in the platform mirror waits with the flag agent-runtime-service. Renders with no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/platform.readiness-image-policy.spec.ts"
