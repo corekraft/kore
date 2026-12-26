@@ -1,12 +1,25 @@
 {{- if index (.Values.features | default dict) "golden-path-ingress-limit" }}
+{{- $gateways := list }}
+{{- if index (.Values.features | default dict) "service-listener-sets" }}
 {{- $internal := (.Values.ingress | default dict).internalGateway | default dict }}
 {{- $internalName := required "ingress.internalGateway is required while golden-path-ingress-limit is on: set its name and namespace to the internal platform Gateway, or turn golden-path-ingress-limit off; kore passes it while service-listener-sets is on" $internal.name }}
 {{- $internalNamespace := required "ingress.internalGateway.namespace is required while golden-path-ingress-limit is on: set it to the namespace of the internal platform Gateway, or turn golden-path-ingress-limit off" $internal.namespace }}
-{{- $gateways := list (dict "name" $internalName "namespace" $internalNamespace) }}
+{{- $gateways = list (dict "name" $internalName "namespace" $internalNamespace) }}
 {{- with (.Values.ingress | default dict).externalGateway }}
 {{- $externalName := required "ingress.externalGateway.name is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway, or remove ingress.externalGateway" .name }}
 {{- $externalNamespace := required "ingress.externalGateway.namespace is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway, or remove ingress.externalGateway" .namespace }}
 {{- $gateways = append $gateways (dict "name" $externalName "namespace" $externalNamespace) }}
+{{- end }}
+{{- else }}
+{{- $shared := (.Values.ingress | default dict).sharedGateway | default dict }}
+{{- $sharedName := required "ingress.sharedGateway is required while golden-path-ingress-limit is on and service-listener-sets is off: set its name and namespace to the shared platform Gateway, or turn golden-path-ingress-limit off; kore passes it while platform-shared-gateway is on" $shared.name }}
+{{- $sharedNamespace := required "ingress.sharedGateway.namespace is required while golden-path-ingress-limit is on and service-listener-sets is off: set it to the namespace of the shared platform Gateway, or turn golden-path-ingress-limit off" $shared.namespace }}
+{{- $gateways = list (dict "name" $sharedName "namespace" $sharedNamespace) }}
+{{- with $shared.externalParent }}
+{{- $parentName := required "ingress.sharedGateway.externalParent.name is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway the shared route names, or remove ingress.sharedGateway.externalParent" .name }}
+{{- $parentNamespace := required "ingress.sharedGateway.externalParent.namespace is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway the shared route names, or remove ingress.sharedGateway.externalParent" .namespace }}
+{{- $gateways = append $gateways (dict "name" $parentName "namespace" $parentNamespace) }}
+{{- end }}
 {{- end }}
 ---
 apiVersion: networking.k8s.io/v1
@@ -16,7 +29,10 @@ metadata:
   labels:
     app.kubernetes.io/part-of: {{ $.Values.service }}
 spec:
-  podSelector: {}
+  podSelector:
+    matchExpressions:
+      - key: gateway.networking.k8s.io/gateway-name
+        operator: DoesNotExist
   policyTypes: [Ingress]
   ingress:
     - from:

@@ -249,7 +249,7 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged. golden-path-ingress-limit renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress.internalGateway and ingress.externalGateway, cnpg-system and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the database pods; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged. golden-path-ingress-limit renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress (ingress.sharedGateway and its externalParent while service-listener-sets is off, ingress.internalGateway and ingress.externalGateway while it is on), cnpg-system and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the database pods; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },
@@ -304,7 +304,7 @@
           "minLength": 1
         },
         "sharedGateway": {
-          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves, or the platform domain while suborg-gateway-listeners is on and service-listener-sets is off. A host under that domain also gets a route on it; any other host does not.",
+          "description": "Set by the ApplicationSet only while platform-shared-gateway is on (ADR 0133): the shared platform Gateway and the organization's domain its wildcard listener serves, or the platform domain while suborg-gateway-listeners is on and service-listener-sets is off. A host under that domain also gets a route on it; any other host does not. While golden-path-ingress-limit is on and service-listener-sets is off, its name and namespace, and those of externalParent when it is set, are the gateways the service's NetworkPolicy admits, and the render is refused without a name and namespace.",
           "type": "object",
           "required": ["name", "namespace", "domain"],
           "additionalProperties": false,
@@ -357,7 +357,7 @@
           }
         },
         "internalGateway": {
-          "description": "The internal platform Gateway the route is parented on, read only while service-listener-sets is on. While golden-path-ingress-limit is on, its name and namespace are also the internal shared Gateway the service's NetworkPolicy admits.",
+          "description": "The internal platform Gateway the route is parented on, read only while service-listener-sets is on. While golden-path-ingress-limit and service-listener-sets are both on, its name and namespace are also the internal Gateway the service's NetworkPolicy admits.",
           "type": "object",
           "required": ["name", "namespace"],
           "additionalProperties": false,
@@ -372,7 +372,7 @@
           }
         },
         "externalGateway": {
-          "description": "The external platform Gateway, read only while service-listener-sets is on: each public name's ListenerSet attaches to it. A route parents on the ListenerSets, not on this Gateway, which has no https listener. While golden-path-ingress-limit is on, its name and namespace are also admitted by the service's NetworkPolicy.",
+          "description": "The external platform Gateway, read only while service-listener-sets is on: each public name's ListenerSet attaches to it. A route parents on the ListenerSets, not on this Gateway, which has no https listener. While golden-path-ingress-limit and service-listener-sets are both on, its name and namespace are also admitted by the service's NetworkPolicy.",
           "type": "object",
           "required": ["name", "namespace"],
           "additionalProperties": false,

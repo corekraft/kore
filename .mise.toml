@@ -623,7 +623,7 @@ description = "Render the golden-path delivery chart with real helm and check th
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-proof-chart.spec.ts"
 
 [tasks.test-golden-path-ingress-limit-chart]
-description = "Render the golden-path workload and delivery charts with real helm and check that golden-path-ingress-limit renders one NetworkPolicy for the release namespace that admits its own pods, the shared gateways named by the ingress values, and cnpg-system, that a render with no internal gateway is refused, and that the flag off changes no render. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+description = "Render the golden-path workload and delivery charts with real helm and check that golden-path-ingress-limit renders one NetworkPolicy for the release namespace that admits its own pods, the shared gateways named by the ingress values, and cnpg-system, that a render with no shared gateway or no internal gateway is refused, and that the flag off changes no render. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-ingress-limit-chart.spec.ts integration/config/golden-path-delivery-ingress-limit-chart.spec.ts"
 
 [tasks.test-integration]

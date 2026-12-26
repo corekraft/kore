@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { parse } from "yaml";
@@ -8,9 +9,12 @@ import { findRoot } from "../../src/config/index.js";
 const run = promisify(execFile);
 const frontendImage = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
-const refusal =
-  "ingress.internalGateway is required while golden-path-ingress-limit is on: set its name and namespace to the internal platform Gateway, or turn golden-path-ingress-limit off; kore passes it while service-listener-sets is on";
+const sharedGatewayRefusal =
+  "ingress.sharedGateway is required while golden-path-ingress-limit is on and service-listener-sets is off: set its name and namespace to the shared platform Gateway, or turn golden-path-ingress-limit off; kore passes it while platform-shared-gateway is on";
+const internalGatewayRefusal =
+  "ingress.internalGateway is required while service-listener-sets is on: set its name and namespace to the internal platform Gateway";
 const probeAddress = "169.254.7.127/32";
+const gatewayNameLabel = "gateway.networking.k8s.io/gateway-name";
 
 async function renderArgs(...set: string[]): Promise<string> {
   const root = await findRoot();
@@ -37,6 +41,20 @@ const workload = [
   "--set",
   "ingress.issuer=kore-local-ca",
 ];
+const sharedGateway = [
+  "--set",
+  "ingress.sharedGateway.name=kore-gateway",
+  "--set",
+  "ingress.sharedGateway.namespace=kore-system",
+  "--set",
+  "ingress.sharedGateway.domain=acme.kore.internal",
+];
+const sharedExternalParent = [
+  "--set",
+  "ingress.sharedGateway.externalParent.name=kore-gateway-external",
+  "--set",
+  "ingress.sharedGateway.externalParent.namespace=kore-system",
+];
 const internalGateway = [
   "--set",
   "ingress.internalGateway.name=kore-gateway",
@@ -49,6 +67,14 @@ const externalGateway = [
   "--set",
   "ingress.externalGateway.namespace=kore-system",
 ];
+const listenerSets = [
+  "--set",
+  "features.service-listener-sets=true",
+  "--set-json",
+  'ingress.names={"internal":"auth.acme.kore.internal","public":[]}',
+  "--set",
+  "ingress.internalListenerSet.namespace=default",
+];
 const flagOn = ["--set", "features.golden-path-ingress-limit=true"];
 const flagOff = ["--set", "features.golden-path-ingress-limit=false"];
 
@@ -58,12 +84,68 @@ const documents = (rendered: string): string[] =>
 const policies = (rendered: string): unknown[] =>
   documents(rendered).map((doc) => parse(doc));
 
+type Labels = Record<string, string>;
+type Selector = {
+  matchLabels?: Labels;
+  matchExpressions?: { key: string; operator: string }[];
+};
+type Peer = {
+  namespaceSelector?: { matchLabels?: Labels };
+  podSelector?: Selector;
+  ipBlock?: { cidr: string };
+};
+type NetworkPolicy = {
+  metadata: { name: string };
+  spec: { podSelector: Selector; ingress?: { from?: Peer[] }[] };
+};
+
+const networkPolicies = (rendered: string): NetworkPolicy[] =>
+  documents(rendered).map((doc) => parse(doc) as NetworkPolicy);
+
+function selects(selector: Selector, labels: Labels): boolean {
+  const labelsMatch = Object.entries(selector.matchLabels ?? {}).every(
+    ([key, value]) => labels[key] === value,
+  );
+  const expressionsMatch = (selector.matchExpressions ?? []).every(
+    ({ key, operator }) => {
+      if (operator === "Exists") return key in labels;
+      if (operator === "DoesNotExist") return !(key in labels);
+      throw new Error(
+        `This spec reads the Exists and DoesNotExist operators only, not ${operator}. Extend selects in this spec to read it.`,
+      );
+    },
+  );
+  return labelsMatch && expressionsMatch;
+}
+
+function admitsNamespace(policy: NetworkPolicy, namespace: string): boolean {
+  return (policy.spec.ingress ?? []).some((rule) =>
+    (rule.from ?? []).some(
+      (peer) =>
+        peer.namespaceSelector !== undefined &&
+        (Object.keys(peer.namespaceSelector).length === 0 ||
+          peer.namespaceSelector.matchLabels?.[
+            "kubernetes.io/metadata.name"
+          ] === namespace),
+    ),
+  );
+}
+
+const frontendPod: Labels = {
+  "app.kubernetes.io/name": "auth-frontend",
+  "app.kubernetes.io/part-of": "auth",
+};
+const bffPod: Labels = {
+  "app.kubernetes.io/name": "auth-bff",
+  "app.kubernetes.io/part-of": "auth",
+};
+
 const gatewayPeer = (gateway: string) => ({
   namespaceSelector: {
     matchLabels: { "kubernetes.io/metadata.name": "kore-system" },
   },
   podSelector: {
-    matchLabels: { "gateway.networking.k8s.io/gateway-name": gateway },
+    matchLabels: { [gatewayNameLabel]: gateway },
   },
 });
 
@@ -75,7 +157,9 @@ const policy = (gatewayPeers: object[]) => ({
     labels: { "app.kubernetes.io/part-of": "auth" },
   },
   spec: {
-    podSelector: {},
+    podSelector: {
+      matchExpressions: [{ key: gatewayNameLabel, operator: "DoesNotExist" }],
+    },
     policyTypes: ["Ingress"],
     ingress: [
       { from: [{ podSelector: {} }] },
@@ -121,11 +205,11 @@ const databasePolicy = {
   },
 };
 
-test("with golden-path-ingress-limit on the workload renders the release namespace policy and the database policy, each as its exact object", async () => {
+test("with golden-path-ingress-limit on and service-listener-sets off, the release namespace policy admits the shared gateway and its external parent, each as its exact object", async () => {
   const rendered = await renderArgs(
     ...workload,
-    ...internalGateway,
-    ...externalGateway,
+    ...sharedGateway,
+    ...sharedExternalParent,
     ...flagOn,
   );
   expect(policies(rendered)).toEqual([
@@ -134,19 +218,51 @@ test("with golden-path-ingress-limit on the workload renders the release namespa
   ]);
 });
 
-test("with golden-path-ingress-limit on and no external gateway declared, the release namespace policy admits only the internal gateway", async () => {
-  const rendered = await renderArgs(...workload, ...internalGateway, ...flagOn);
+test("with golden-path-ingress-limit on and service-listener-sets off and no external parent, the release namespace policy admits only the shared gateway", async () => {
+  const rendered = await renderArgs(...workload, ...sharedGateway, ...flagOn);
   expect(policies(rendered)).toEqual([
     policy([gatewayPeer("kore-gateway")]),
     databasePolicy,
   ]);
 });
 
+test("with golden-path-ingress-limit on and service-listener-sets on, the release namespace policy admits the internal and external gateways and not the shared gateway", async () => {
+  const rendered = await renderArgs(
+    ...workload,
+    ...listenerSets,
+    ...internalGateway,
+    ...externalGateway,
+    ...sharedGateway,
+    ...flagOn,
+  );
+  expect(policies(rendered)).toEqual([
+    policy([gatewayPeer("kore-gateway"), gatewayPeer("kore-gateway-external")]),
+    databasePolicy,
+  ]);
+});
+
+test("the flag golden-path-ingress-limit turns on without service-listener-sets, because the flag declares no requires", async () => {
+  const root = await findRoot();
+  const catalog = parse(
+    await readFile(join(root, "infra/catalog/flags.yaml"), "utf8"),
+  ) as { flags: { name: string; requires?: string[] }[] };
+  const entry = catalog.flags.find(
+    (flag) => flag.name === "golden-path-ingress-limit",
+  );
+  expect(entry?.requires).toBeUndefined();
+});
+
+test("the release namespace policy leaves out the pods of an app's own Gateway", async () => {
+  const rendered = await renderArgs(...workload, ...sharedGateway, ...flagOn);
+  expect(networkPolicies(rendered)[0]?.spec.podSelector).toEqual({
+    matchExpressions: [{ key: gatewayNameLabel, operator: "DoesNotExist" }],
+  });
+});
+
 test("the release namespace policy admits the mesh probe address 169.254.7.127/32 for every pod", async () => {
-  const rendered = await renderArgs(...workload, ...internalGateway, ...flagOn);
+  const rendered = await renderArgs(...workload, ...sharedGateway, ...flagOn);
   expect(policies(rendered)[0]).toMatchObject({
     spec: {
-      podSelector: {},
       ingress: expect.arrayContaining([
         { from: [{ ipBlock: { cidr: probeAddress } }] },
       ]),
@@ -155,19 +271,47 @@ test("the release namespace policy admits the mesh probe address 169.254.7.127/3
 });
 
 test("the database policy selects only the cnpg.io/cluster pods and admits the kore-backup namespace on TCP 5432 alone", async () => {
-  const rendered = await renderArgs(...workload, ...internalGateway, ...flagOn);
+  const rendered = await renderArgs(...workload, ...sharedGateway, ...flagOn);
   expect(policies(rendered)[1]).toEqual(databasePolicy);
 });
 
-test("with golden-path-ingress-limit on and no internal gateway the render is refused with the value to set", async () => {
+test("no NetworkPolicy that selects a frontend or BFF pod admits the kore-backup namespace", async () => {
+  const rendered = await renderArgs(
+    ...workload,
+    ...sharedGateway,
+    ...sharedExternalParent,
+    ...flagOn,
+  );
+  const rules = networkPolicies(rendered);
+  expect(rules).toHaveLength(2);
+  const offending = rules
+    .filter((rule) =>
+      [frontendPod, bffPod].some((labels) =>
+        selects(rule.spec.podSelector, labels),
+      ),
+    )
+    .filter((rule) => admitsNamespace(rule, "kore-backup"))
+    .map((rule) => rule.metadata.name);
+  expect(offending).toEqual([]);
+});
+
+test("with golden-path-ingress-limit on and service-listener-sets off, the render is refused when no shared gateway is set, naming the value to set", async () => {
   await expect(renderArgs(...workload, ...flagOn)).rejects.toMatchObject({
-    stderr: expect.stringContaining(refusal),
+    stderr: expect.stringContaining(sharedGatewayRefusal),
+  });
+});
+
+test("with golden-path-ingress-limit on and service-listener-sets on, the render is refused when no internal gateway is set, naming the value to set", async () => {
+  await expect(
+    renderArgs(...workload, ...listenerSets, ...flagOn),
+  ).rejects.toMatchObject({
+    stderr: expect.stringContaining(internalGatewayRefusal),
   });
 });
 
 test("with golden-path-ingress-limit off the render is identical to one with the flag unset, and renders no NetworkPolicy", async () => {
-  const unset = await renderArgs(...workload, ...internalGateway);
-  const off = await renderArgs(...workload, ...internalGateway, ...flagOff);
+  const unset = await renderArgs(...workload, ...sharedGateway);
+  const off = await renderArgs(...workload, ...sharedGateway, ...flagOff);
   expect(off).toBe(unset);
   expect(documents(unset)).toHaveLength(0);
 });

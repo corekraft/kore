@@ -141,7 +141,7 @@
       "type": "boolean"
     },
     "goldenPathIngressLimit": {
-      "description": "Set by kore only while golden-path-ingress-limit is on, which requires service-listener-sets. The sync then passes features.golden-path-ingress-limit to each workload, which renders two NetworkPolicies in the release namespace: one admits its own pods, the shared gateways named in ingress, cnpg-system and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the database pods. Off, the sync passes no ingress-limit value.",
+      "description": "Set by kore only while golden-path-ingress-limit is on. The sync then passes features.golden-path-ingress-limit to each workload, which renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress (ingress.sharedGateway and its externalParent while service-listener-sets is off, ingress.internalGateway and ingress.externalGateway while it is on), cnpg-system and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the database pods. Off, the sync passes no ingress-limit value.",
       "type": "boolean"
     },
     "goldenPathSessionClaimPruneGuard": {

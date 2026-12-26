@@ -487,8 +487,7 @@
       {
         "name": "golden-path-ingress-limit",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
-        "requires": ["service-listener-sets"]
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "app-delivery",
