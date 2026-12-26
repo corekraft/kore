@@ -38,7 +38,11 @@ class StoredTicketWork(
         if (record.code == SECRET && record.ticket != ticket) throw SandboxRefusesWork()
         if (record.ticket != ticket) throw WorkBusy()
         if (record.settled) return record.status()
-        if (record.code == NOT_STARTED) return startWork(sandbox, dir, ticket, record)
+        if (record.code == NOT_STARTED) {
+            val notStarted = relay.read(sandbox)
+            if (notStarted == null || notStarted == RelayState.NotStarted) return startWork(sandbox, dir, ticket, record)
+            return settle(sandbox, dir, record, notStarted).status()
+        }
         val state = relay.read(sandbox)
         if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record)
         return settle(sandbox, dir, record, state).status()

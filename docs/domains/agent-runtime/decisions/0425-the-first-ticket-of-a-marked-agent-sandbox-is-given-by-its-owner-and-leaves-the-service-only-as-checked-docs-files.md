@@ -41,6 +41,10 @@ tickets.
   runs. Claude Code waits at an empty input line in `~/work`, or the source of
   the ticket is corrected, then the same call starts the same ticket again. A
   start that the relay answers with an error is read before it is refused.
+- A ticket whose start the relay answered as not started is read before any new
+  start. The read starts the same ticket again only when it answers `notStarted`
+  or no work (404). Each other state settles the record of the first start, with
+  its base and its source paths, and no source is read again.
 - The one call that gives the work is the call of
   [feat(agent-runtime): a marked agent sandbox gets its work by ticket number only](https://github.com/corekraft/kore/issues/8519).
 
