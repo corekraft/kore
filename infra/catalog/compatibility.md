@@ -190,7 +190,7 @@ flag turns on, so one tool owns the `v1beta1.metrics.k8s.io` APIService;
 `kore local up` with the flag on is owed a live run, which also proves the
 chart against Kubernetes 1.37 and Gatekeeper admission.
 
-Keycloak 26.8.4 and the Crossplane Keycloak provider v3.2.3 (resolved
+Keycloak 26.8.4 (resolved 2026-12-26) and the Crossplane Keycloak provider v3.2.3 (resolved
 2026-11-14) are pinned but not installed: the `platform-portal` flag is off in
 `local` and `managed-example`, and no component carries it yet ([Run a Keycloak for the platform organization's operators](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md), the [Next Horizon: Services as First-Class Objects Plan](../plans/15-next-horizon.md)
 Step 6). Provider evaluation, done first as [Give each tenant its own Keycloak with groups mirroring organizations](../../docs/domains/identity/decisions/0040-keycloak-human-identity.md) requires:

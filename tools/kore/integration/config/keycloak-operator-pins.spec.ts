@@ -52,7 +52,7 @@ test("the approved list pins the Keycloak operator to 26.8.4 by digest", async (
   );
 });
 
-test("the approved list holds no 26.8.2 entry, because the previous digests are written in the pull request body", async () => {
+test("the approved list holds no 26.8.2 entry", async () => {
   const text = await read("infra/catalog/approved-images.yaml");
   assert.equal(text.includes(PRE_UPDATE_VERSION), false);
 });
@@ -158,20 +158,19 @@ test("no file in the infra or images folder names 26.8.2, except the verificatio
   const root = await findRoot();
   const offenders: string[] = [];
   for (const folder of ["infra", "images"]) {
-    const files = await readdir(join(root, folder), {
+    const entries = await readdir(join(root, folder), {
       recursive: true,
+      withFileTypes: true,
     });
-    for (const file of files) {
-      const path = `${folder}/${file}`;
+    for (const entry of entries) {
+      if (!entry.isFile()) {
+        continue;
+      }
+      const path = join(entry.parentPath, entry.name).slice(root.length + 1);
       if (KEPT_PREVIOUS_CHECKSUMS.includes(path)) {
         continue;
       }
-      if (!/\.(yaml|yml|json|kts|xml|lockfile|md|Dockerfile)$/.test(file)) {
-        continue;
-      }
-      const text = await readFile(join(root, folder, file), "utf8").catch(
-        () => "",
-      );
+      const text = await readFile(join(entry.parentPath, entry.name), "utf8");
       if (text.includes(PRE_UPDATE_VERSION)) {
         offenders.push(path);
       }
