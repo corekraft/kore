@@ -48,6 +48,9 @@ class HttpGitHubTransportTest {
             if (path == "/moved") {
                 exchange.responseHeaders.add("Location", "${originOf(elsewhere)}/there")
                 exchange.sendResponseHeaders(302, -1)
+            } else if (path == "/large") {
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.write(ByteArray(GITHUB_ANSWER_BYTES + 1))
             } else {
                 val body = "answer".toByteArray()
                 exchange.sendResponseHeaders(if (path == "/absent") 404 else 200, body.size.toLong())
@@ -116,6 +119,14 @@ class HttpGitHubTransportTest {
 
         assertEquals(302, answer.status)
         assertEquals(emptyList<String>(), askedElsewhere)
+    }
+
+    @Test
+    fun `stops reading an answer over the size limit and gives no body`() {
+        val answer = reaching(origin).send("GET", "/large", null)
+
+        assertEquals(0 to 0, answer.status to answer.body.size)
+        assertNotNull(answer.failure)
     }
 
     @Test
