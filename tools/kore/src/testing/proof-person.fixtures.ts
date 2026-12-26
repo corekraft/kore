@@ -12,7 +12,12 @@ export interface Call {
 export function recording({
   failRollout = false,
   configMap = "",
-}: { failRollout?: boolean; configMap?: string } = {}) {
+  replies = [],
+}: {
+  failRollout?: boolean;
+  configMap?: string;
+  replies?: string[];
+} = {}) {
   const calls: Call[] = [];
   const runner: Runner = {
     run: (command, args, options) => {
@@ -20,12 +25,41 @@ export function recording({
       if (failRollout && args.includes("status")) {
         return Promise.reject(new Error("rollout did not finish"));
       }
+      if (command === "curl") {
+        return Promise.resolve({
+          stdout: replies.shift() ?? "",
+          stderr: "",
+          code: 0,
+        });
+      }
       const stdout = args.includes("get") ? configMap : "";
       return Promise.resolve({ stdout, stderr: "", code: 0 });
     },
   };
   return { calls, runner };
 }
+
+export const issuer = "https://keycloak.platform.kore.internal";
+
+export const loginPage = `<form id="kc-form-login" action="${issuer}/login?a=1&amp;b=2" method="post"><input name="username"><input name="password" type="password"></form>`;
+export const consentPage = `<form action="${issuer}/consent" method="POST"><input type="hidden" name="code" value="consent-code"><input name="accept" type="submit" value="Yes"></form>`;
+export const consentButtonPage = `<form action="${issuer}/consent" method="POST"><input type="hidden" name="code" value="consent-code"><button type="submit" name="accept" value="Yes">Yes</button></form>`;
+export const donePage = "<p>Device Login Successful</p>";
+
+export const signInFormAt = (action: string): string =>
+  `<form action="${action}" method="post"><input name="username"><input name="password" type="password"></form>`;
+
+export const replied = ({
+  body = "",
+  setCookie = [],
+  status = 200,
+}: { body?: string; setCookie?: string[]; status?: number } = {}): string =>
+  [
+    `HTTP/2 ${status}`,
+    ...setCookie.map((cookie) => `set-cookie: ${cookie}`),
+    "",
+    body,
+  ].join("\n");
 
 export function fakeUsers(state: string) {
   const live = new Set<string>();
