@@ -360,6 +360,7 @@ class AgentSandboxController(
                 body.shape,
                 body.signIn,
             ),
+            canSee = { Visibility.canSee(caller, it) },
         ) {
             if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
             if (!service.servesStarts) {
@@ -374,7 +375,7 @@ class AgentSandboxController(
                 if (!flags.isOn(CREDENTIAL_FILTER, body.suborg)) throw SandboxActionUnavailable(FLAG_OFF)
             }
         }
-        if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()
+        if (result.replayed && !Visibility.canSee(caller, result.view)) throw SandboxNotFound(result.view.id)
         return result.view
     }
 

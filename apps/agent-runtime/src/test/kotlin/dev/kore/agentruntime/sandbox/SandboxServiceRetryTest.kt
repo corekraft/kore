@@ -9,6 +9,8 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SandboxServiceRetryTest {
@@ -88,13 +90,40 @@ class SandboxServiceRetryTest {
     }
 
     @Test
-    fun `the repeat of a start returns the stored view, not the holder of the repeated request`() {
+    fun `a repeat that changes the lane is a conflict for a caller who can see the sandbox, and creates nothing`() {
+        service.start(request(requestKey = "key-a"))
+        val created = cluster.creates
+
+        val refused = assertThrows(RequestKeyChanged::class.java) {
+            service.startReporting(request(requestKey = "key-a").copy(lane = "agent-runtime-a7"), canSee = { true })
+        }
+
+        assertEquals("lane", refused.field)
+        assertEquals(created, cluster.creates)
+    }
+
+    @Test
+    fun `a repeat that changes the holder gives the stored view to a caller who cannot see it, so the API hides it`() {
         val first = service.start(request(holder = "session-1", requestKey = "key-a"))
 
-        val repeat = service.start(request(holder = "session-2", requestKey = "key-a"))
+        val repeat = service.startReporting(
+            request(holder = "session-2", requestKey = "key-a"),
+            canSee = { false },
+        )
 
-        assertEquals("session-1", repeat.holder)
-        assertEquals(first, repeat)
+        assertTrue(repeat.replayed)
+        assertEquals(first, repeat.view)
+        assertEquals(1, cluster.creates)
+    }
+
+    @Test
+    fun `an equal repeat gives the stored view to a caller who can see the sandbox`() {
+        val first = service.start(request(requestKey = "key-a"))
+
+        val repeat = service.startReporting(request(requestKey = "key-a"), canSee = { true })
+
+        assertTrue(repeat.replayed)
+        assertEquals(first, repeat.view)
         assertEquals(1, cluster.creates)
     }
 
