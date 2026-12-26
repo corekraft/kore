@@ -141,7 +141,7 @@ test("Capability request (Platform releases): the backup request hook of the gol
   );
   expect(
     requestRole,
-    "the render holds one Role that lets the hook create and get a BackupRequest",
+    "the render holds one Role on BackupRequest objects for the hook",
   ).toHaveLength(1);
   const bindings = docs.filter(
     (doc) =>
