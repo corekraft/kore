@@ -1,10 +1,12 @@
 {
   "allowManagedHooksOnly": true,
+  "allowManagedMcpServersOnly": true,
   "allowManagedPermissionRulesOnly": true,
   "disableClaudeAiConnectors": true,
   "forceLoginMethod": "claudeai",
   "enableArtifact": false,
   "env": {
+    "ANTHROPIC_BASE_URL": "https://api.anthropic.com",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "DISABLE_TELEMETRY": "1"
   },
@@ -13,5 +15,6 @@
     "disableAutoMode": "disable",
     "disableBypassPermissionsMode": "disable",
     "deny": ["Read(~/.claude/**)"]
-  }
+  },
+  "strictKnownMarketplaces": []
 }

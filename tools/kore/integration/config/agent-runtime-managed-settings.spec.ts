@@ -38,11 +38,13 @@ test("Claude Code starts in a mode that asks before a change", async () => {
     settings,
     {
       allowManagedHooksOnly: true,
+      allowManagedMcpServersOnly: true,
       allowManagedPermissionRulesOnly: true,
       disableClaudeAiConnectors: true,
       forceLoginMethod: "claudeai",
       enableArtifact: false,
       env: {
+        ANTHROPIC_BASE_URL: "https://api.anthropic.com",
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
         DISABLE_TELEMETRY: "1",
       },
@@ -52,6 +54,7 @@ test("Claude Code starts in a mode that asks before a change", async () => {
         disableBypassPermissionsMode: "disable",
         deny: ["Read(~/.claude/**)"],
       },
+      strictKnownMarketplaces: [],
     },
     `${IMAGE}/managed-settings.json must hold exactly the settings of the whole object, and no other key`,
   );
