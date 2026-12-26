@@ -54,20 +54,34 @@ class ImageTest(unittest.TestCase):
         self.assertEqual(
             {
                 "allowManagedHooksOnly": True,
+                "allowManagedMcpServersOnly": True,
                 "allowManagedPermissionRulesOnly": True,
                 "disableClaudeAiConnectors": True,
                 "forceLoginMethod": "claudeai",
                 "enableArtifact": False,
-                "env": {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_TELEMETRY": "1"},
+                "env": {
+                    "ANTHROPIC_BASE_URL": "https://api.anthropic.com",
+                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                    "DISABLE_TELEMETRY": "1",
+                },
                 "permissions": {
                     "defaultMode": "default",
                     "disableAutoMode": "disable",
                     "disableBypassPermissionsMode": "disable",
                     "deny": ["Read(~/.claude/**)"],
                 },
+                "strictKnownMarketplaces": [],
             },
             settings,
         )
+
+    def test_sends_claude_code_to_the_model_host_and_closes_the_mcp_servers_and_plugins_of_the_user_and_project(self):
+        with open(os.path.join(HERE, "managed-settings.json")) as file:
+            settings = json.load(file)
+
+        self.assertEqual("https://api.anthropic.com", settings["env"]["ANTHROPIC_BASE_URL"])
+        self.assertIs(True, settings["allowManagedMcpServersOnly"])
+        self.assertEqual([], settings["strictKnownMarketplaces"])
 
     def test_turns_the_updates_of_claude_code_off(self):
         settings = dict(re.findall(r"\b([A-Z_]+)=(\S+)", self.text))
