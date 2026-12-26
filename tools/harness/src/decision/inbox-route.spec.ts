@@ -10,7 +10,7 @@ import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { decisionRoute } from "./two-way-route.js";
 
-const PARTS = { question: "", other: "the matched text" };
+const PARTS = { question: "", other: ["the matched text"] };
 
 vi.mock("./brief.js", () => ({ parseBrief: vi.fn() }));
 vi.mock("./markers.js", () => ({

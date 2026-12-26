@@ -34,7 +34,7 @@ const AUTHOR = "decide-3268";
 const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
-const MATCHED = { question: "", other: "the question and the options" };
+const MATCHED = { question: "", other: ["the question and the options"] };
 const SCREENED = "the question, the recommendation and the reversibility";
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {

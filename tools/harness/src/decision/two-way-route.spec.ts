@@ -104,7 +104,7 @@ describe("decisionRoute with the two-way check off", () => {
     vi.mocked(checkRoute).mockReturnValue(ADVISOR);
     const gate = {
       on: true,
-      parts: { question: "", other: "T" },
+      parts: { question: "", other: ["T"] },
       screened: "S",
     };
 

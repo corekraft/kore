@@ -21,7 +21,7 @@ vi.mock("./reserved.js", async (importOriginal) => ({
 const SCREENED = "the screened text";
 const brief = (text: string, category = "other-reserved") => ({
   category,
-  parts: { question: "", other: text },
+  parts: { question: "", other: [text] },
   screened: SCREENED,
   moneyOnly: true,
 });
@@ -44,7 +44,7 @@ describe("ownerKeeps with decision-keep-money-only on", () => {
 
     expect(ownerKeeps(brief("Which store?"))).toBe(true);
     expect(matchedByParts).toHaveBeenCalledWith(
-      { question: "", other: "Which store?" },
+      { question: "", other: ["Which store?"] },
       true,
     );
   });

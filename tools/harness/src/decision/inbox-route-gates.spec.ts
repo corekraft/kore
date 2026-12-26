@@ -13,7 +13,7 @@ vi.mock("./matched-text.js", () => ({ matchedParts: vi.fn() }));
 vi.mock("./money-screen.js", () => ({ screenedText: vi.fn() }));
 
 const BODY = "the brief body";
-const MATCHED = { question: "the question", other: "and the options" };
+const MATCHED = { question: "the question", other: ["and the options"] };
 const SCREENED = "the question, the recommendation and the reversibility";
 
 function brief(): { readonly brief: DecisionBrief } {

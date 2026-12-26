@@ -6,7 +6,7 @@ import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { decisionRoute, type GatedRoute } from "./two-way-route.js";
 import { twoWayOf } from "./answer-route.js";
 
-const MATCHED_PARTS = { question: "", other: "the matched text" };
+const MATCHED_PARTS = { question: "", other: ["the matched text"] };
 
 vi.mock("./brief.js", () => ({
   parseBrief: vi.fn(),
@@ -135,7 +135,7 @@ describe("twoWayOf with a question field that the charter matcher reads as hold 
     } as unknown as BriefResult);
     vi.mocked(matchedParts).mockImplementation((_body, brief) => ({
       question: brief.question,
-      other: "",
+      other: [""],
     }));
     vi.mocked(matchedByParts).mockImplementation(({ question }) =>
       question === holdAll ? "charter" : undefined,
@@ -148,7 +148,7 @@ describe("twoWayOf with a question field that the charter matcher reads as hold 
       twoWayOf({ issue: ISSUE, body: BODY, comments: [] }, true, true),
     ).toBe(false);
     expect(matchedByParts).toHaveBeenCalledWith(
-      { question: holdAll, other: "" },
+      { question: holdAll, other: [""] },
       true,
     );
   });

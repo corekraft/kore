@@ -80,7 +80,7 @@ describe("inboxItemOf with a question field that the charter matcher reads as ho
     vi.mocked(parseBrief).mockReturnValue(brief(HOLD_ALL));
     vi.mocked(matchedParts).mockImplementation((_body, parsed) => ({
       question: parsed.question,
-      other: "",
+      other: [""],
     }));
     vi.mocked(matchedByParts).mockImplementation(({ question }) =>
       question === HOLD_ALL ? "charter" : undefined,
@@ -91,7 +91,7 @@ describe("inboxItemOf with a question field that the charter matcher reads as ho
 
     expect(inboxItemOf(decision(), true, true)?.route).toBe("one-way");
     expect(matchedByParts).toHaveBeenCalledWith(
-      { question: HOLD_ALL, other: "" },
+      { question: HOLD_ALL, other: [""] },
       true,
     );
   });

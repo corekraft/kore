@@ -39,7 +39,7 @@ export function classify(input: ClassifyInput): Classification {
     return { route: "owner", signal: "reserved-category" };
   }
   const matched = matchedByParts(
-    { question: input.question, other: input.action },
+    { question: input.question, other: [input.action] },
     charterOn,
   );
   if (matched === ADVISOR_FILES) {

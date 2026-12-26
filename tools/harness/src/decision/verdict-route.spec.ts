@@ -8,7 +8,7 @@ import { RESERVED_CATEGORIES } from "./reserved.js";
 import { checkRoute, type RouteDecision } from "./two-way-check.js";
 import { checkVerdictRoute } from "./verdict-route.js";
 
-const MATCHED_PARTS = { question: "", other: "the matched text" };
+const MATCHED_PARTS = { question: "", other: ["the matched text"] };
 
 vi.mock("./brief.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./brief.js")>()),
@@ -129,7 +129,7 @@ describe("checkVerdictRoute with the charter matcher on", () => {
     });
     vi.mocked(matchedParts).mockImplementation((_body, brief) => ({
       question: brief.question,
-      other: "",
+      other: [""],
     }));
     vi.mocked(matchedByParts).mockImplementation(({ question }) =>
       question === holdAll ? "charter" : undefined,
@@ -140,7 +140,7 @@ describe("checkVerdictRoute with the charter matcher on", () => {
 
     expect(checkVerdictRoute({ ...INPUT, charterOn: true })).toBe("one-way");
     expect(matchedByParts).toHaveBeenCalledWith(
-      { question: holdAll, other: "" },
+      { question: holdAll, other: [""] },
       true,
     );
   });

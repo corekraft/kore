@@ -33,7 +33,7 @@ vi.mock("./two-way-route.js", () => ({
 
 const ISSUE = 3268;
 const BODY = "the brief body";
-const MATCHED = { question: "", other: "the question and the options" };
+const MATCHED = { question: "", other: ["the question and the options"] };
 const SCREENED = "the question, the recommendation and the reversibility";
 const DOUBT_GATE = { on: true, parts: MATCHED, screened: SCREENED };
 

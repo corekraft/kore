@@ -17,7 +17,7 @@ import {
 import { contextWith } from "./command-support.js";
 import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 
-const MATCHED_PARTS = { question: "", other: "the matched text" };
+const MATCHED_PARTS = { question: "", other: ["the matched text"] };
 
 vi.mock("../decision/index.js", () => ({
   ONE_WAY_WAIT_LABEL: "decision:one-way-wait",

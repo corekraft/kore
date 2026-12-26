@@ -12,7 +12,7 @@ import { matchedByParts } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { decisionRoute } from "./two-way-route.js";
 
-const MATCHED_PARTS = { question: "", other: "the matched text" };
+const MATCHED_PARTS = { question: "", other: ["the matched text"] };
 
 vi.mock("./brief.js", () => ({ parseBrief: vi.fn() }));
 vi.mock("./markers.js", () => ({

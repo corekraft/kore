@@ -58,7 +58,7 @@ beforeEach(() => {
   } as never);
   vi.mocked(matchedParts).mockImplementation((_body, brief) => ({
     question: brief.question,
-    other: brief.recommendation,
+    other: [brief.recommendation],
   }));
   vi.mocked(parseVerdict).mockReturnValue(undefined);
   vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);

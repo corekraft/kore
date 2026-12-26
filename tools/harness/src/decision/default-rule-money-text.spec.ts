@@ -38,7 +38,7 @@ const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
 const DIGEST = "a".repeat(64);
-const MATCHED = { question: "", other: "the question and the options" };
+const MATCHED = { question: "", other: ["the question and the options"] };
 const SCREENED_TEXT =
   "the question, the recommendation, and a counter-argument";
 const HOLD = "the money screen holds the brief's text, so the owner keeps it";

@@ -106,7 +106,7 @@ describe("the question field that holds hold all", () => {
 
   it("names charter as the match of the question field, with the charter matcher on", () => {
     expect(matchedBy(HOLD_ALL, true, true)).toBe("charter");
-    expect(matchedByParts({ question: HOLD_ALL, other: "" }, true)).toBe(
+    expect(matchedByParts({ question: HOLD_ALL, other: [""] }, true)).toBe(
       "charter",
     );
   });
@@ -124,7 +124,7 @@ describe("matchedByParts", () => {
   it("matches the question as a question field and the other fields as text, with the charter matcher on", () => {
     vi.mocked(hardLimit).mockReturnValue(undefined);
 
-    matchedByParts({ question: "Which store?", other: "Option A" }, true);
+    matchedByParts({ question: "Which store?", other: ["Option A"] }, true);
 
     expect(hardLimit).toHaveBeenCalledWith("Which store?", true);
     expect(hardLimit).toHaveBeenCalledWith("Option A", false);
@@ -134,7 +134,7 @@ describe("matchedByParts", () => {
     expect(
       matchedByParts({
         question: "Read .kore/keys/age.txt",
-        other: "Edit .claude/agents/advisor.md",
+        other: ["Edit .claude/agents/advisor.md"],
       }),
     ).toBe(ADVISOR_FILES);
   });
@@ -143,12 +143,12 @@ describe("matchedByParts", () => {
     vi.mocked(reservedCategory).mockReturnValue("destruction");
 
     expect(
-      matchedByParts({ question: "Delete the stale branch?", other: "" }),
+      matchedByParts({ question: "Delete the stale branch?", other: [""] }),
     ).toBe("destruction");
     expect(
       matchedByParts({
         question: "Read .kore/keys/age.txt?",
-        other: "Delete the stale branch",
+        other: ["Delete the stale branch"],
       }),
     ).toBe(SECRET_PATH_RULE);
   });
@@ -159,7 +159,10 @@ describe("matchedByParts", () => {
     );
 
     expect(
-      matchedByParts({ question: "Which store?", other: "It buys one." }, true),
+      matchedByParts(
+        { question: "Which store?", other: ["It buys one."] },
+        true,
+      ),
     ).toBe("spend");
   });
 
@@ -169,7 +172,22 @@ describe("matchedByParts", () => {
     );
 
     expect(
-      matchedByParts({ question: "Which store?", other: "Option A" }, true),
+      matchedByParts({ question: "Which store?", other: ["Option A"] }, true),
     ).toBe("charter");
+  });
+
+  it("matches each entry of the other list apart, with the charter matcher on", () => {
+    vi.mocked(hardLimit).mockImplementation((text) =>
+      text === "Option B" ? "spend" : undefined,
+    );
+
+    expect(
+      matchedByParts(
+        { question: "Which store?", other: ["Option A", "Option B"] },
+        true,
+      ),
+    ).toBe("spend");
+    expect(hardLimit).toHaveBeenCalledWith("Option A", false);
+    expect(hardLimit).toHaveBeenCalledWith("Option B", false);
   });
 });

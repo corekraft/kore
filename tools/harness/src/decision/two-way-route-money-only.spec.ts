@@ -27,7 +27,7 @@ vi.mock("./money-screen.js", () => ({ moneyScreenReason: vi.fn() }));
 
 const GATE = {
   on: true,
-  parts: { question: "", other: "T" },
+  parts: { question: "", other: ["T"] },
   screened: "S",
   moneyOnly: true,
 };
@@ -79,7 +79,7 @@ describe("decisionRoute with decision-keep-money-only on", () => {
       });
       expect(releasedByMoneyOnly).toHaveBeenCalledWith({
         category: "other-reserved",
-        parts: { question: "", other: "T" },
+        parts: { question: "", other: ["T"] },
         screened: "S",
         moneyOnly: true,
         zeroCostOn: false,

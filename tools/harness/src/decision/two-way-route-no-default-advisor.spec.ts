@@ -77,7 +77,7 @@ describe("decisionRoute with a no-default gate", () => {
     expect(
       decisionRoute(routeInput(), true, {
         on: true,
-        parts: { question: "", other: TEXT },
+        parts: { question: "", other: [TEXT] },
         screened: SCREENED,
       }),
     ).toEqual({
@@ -89,7 +89,7 @@ describe("decisionRoute with a no-default gate", () => {
       on: true,
       category: "product-scope",
       noDefault: true,
-      parts: { question: "", other: TEXT },
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
       zeroCostOn: false,
     });
@@ -100,13 +100,13 @@ describe("decisionRoute with a no-default gate", () => {
 
     decisionRoute(routeInput(), true, {
       on: true,
-      parts: { question: "", other: TEXT },
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
 
     expect(advisorTakesNoDefault).toHaveBeenCalledWith(
       expect.objectContaining({
-        parts: { question: "", other: TEXT },
+        parts: { question: "", other: [TEXT] },
         screened: SCREENED,
       }),
     );
@@ -118,7 +118,7 @@ describe("decisionRoute with a no-default gate", () => {
     expect(
       decisionRoute(routeInput(), true, {
         on: true,
-        parts: { question: "", other: TEXT },
+        parts: { question: "", other: [TEXT] },
         screened: SCREENED,
       }),
     ).toEqual({
@@ -141,7 +141,7 @@ describe("decisionRoute with a no-default gate", () => {
         }),
       }),
       true,
-      { on: true, parts: { question: "", other: TEXT }, screened: SCREENED },
+      { on: true, parts: { question: "", other: [TEXT] }, screened: SCREENED },
     );
 
     expect(advisorTakesNoDefault).toHaveBeenCalledWith(
@@ -160,7 +160,7 @@ describe("decisionRoute reads no predicate when no brief can take the advisor ro
     expect(
       decisionRoute(routeInput(), true, {
         on: true,
-        parts: { question: "", other: TEXT },
+        parts: { question: "", other: [TEXT] },
         screened: SCREENED,
       }),
     ).toEqual({
@@ -176,7 +176,7 @@ describe("decisionRoute reads no predicate when no brief can take the advisor ro
 
     decisionRoute(routeInput({ brief: undefined }), true, {
       on: true,
-      parts: { question: "", other: TEXT },
+      parts: { question: "", other: [TEXT] },
       screened: SCREENED,
     });
     decisionRoute(
@@ -184,7 +184,7 @@ describe("decisionRoute reads no predicate when no brief can take the advisor ro
         brief: { missing: [{ field: "default", reason: "is absent" }] },
       }),
       true,
-      { on: true, parts: { question: "", other: TEXT }, screened: SCREENED },
+      { on: true, parts: { question: "", other: [TEXT] }, screened: SCREENED },
     );
 
     expect(advisorTakesNoDefault).not.toHaveBeenCalled();
@@ -216,7 +216,7 @@ describe("decisionRoute with the money screen on a brief the check routes to the
   it("hands the gate's screened text to the money screen", () => {
     decisionRoute(routeInput(), true, {
       on: true,
-      parts: { question: "", other: TEXT },
+      parts: { question: "", other: [TEXT] },
       screened: "Pay the invoice before Friday.",
     });
     expect(moneyScreenReason).toHaveBeenCalledWith(
@@ -229,7 +229,7 @@ describe("decisionRoute with the money screen on a brief the check routes to the
     expect(
       decisionRoute(routeInput(), true, {
         on: true,
-        parts: { question: "", other: TEXT },
+        parts: { question: "", other: [TEXT] },
         screened: "Pay the invoice before Friday.",
       }),
     ).toEqual({
@@ -243,7 +243,7 @@ describe("decisionRoute with the money screen on a brief the check routes to the
     expect(
       decisionRoute(routeInput(), true, undefined, {
         on: true,
-        parts: { question: "", other: TEXT },
+        parts: { question: "", other: [TEXT] },
         screened: "Pay the invoice before Friday.",
       }),
     ).toMatchObject({ route: "one-way", audited: "one-way" });
@@ -253,7 +253,7 @@ describe("decisionRoute with the money screen on a brief the check routes to the
     expect(
       decisionRoute(routeInput(), true, {
         on: true,
-        parts: { question: "", other: TEXT },
+        parts: { question: "", other: [TEXT] },
         screened: SCREENED,
       }),
     ).toEqual({
@@ -287,7 +287,7 @@ describe("decisionRoute with a held gate, which is off but still screens", () =>
     expect(
       decisionRoute(routeInput(), true, {
         on: false,
-        parts: { question: "", other: TEXT },
+        parts: { question: "", other: [TEXT] },
         screened: "Pay the invoice before Friday.",
       }),
     ).toEqual({
@@ -301,7 +301,7 @@ describe("decisionRoute with a held gate, which is off but still screens", () =>
     expect(
       decisionRoute(routeInput(), true, {
         on: false,
-        parts: { question: "", other: TEXT },
+        parts: { question: "", other: [TEXT] },
         screened: SCREENED,
       }),
     ).toEqual({

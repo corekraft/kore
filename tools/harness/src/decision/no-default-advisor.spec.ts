@@ -19,7 +19,7 @@ vi.mock("./reserved.js", () => ({
 
 const TEXT = "Which store holds the backups?";
 const SCREENED = "Which store? Use S3. Reversible by a flag.";
-const PARTS = { question: "", other: TEXT };
+const PARTS = { question: "", other: [TEXT] };
 
 function routing(
   overrides: Partial<Parameters<typeof advisorTakesNoDefault>[0]> = {},
@@ -123,7 +123,7 @@ describe("advisorTakesNoDefault", () => {
 describe("advisorTakesNoDefault with a question field that the charter matcher reads as hold all", () => {
   it("is false, with the question in the question field of the match", () => {
     const holdAll = "May we act while hold all stands";
-    const parts = { question: holdAll, other: "Option A" };
+    const parts = { question: holdAll, other: ["Option A"] };
     vi.mocked(matchedByParts).mockImplementation(({ question }) =>
       question === holdAll ? "charter" : undefined,
     );

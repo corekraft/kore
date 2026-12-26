@@ -37,7 +37,7 @@ describe("classify", () => {
     expect(matchedByParts).toHaveBeenCalledWith(
       {
         question: "Should the column be named Median or P50?",
-        other: "Rename the column to Median.",
+        other: ["Rename the column to Median."],
       },
       false,
     );
@@ -93,7 +93,7 @@ describe("classify with the charter matcher on", () => {
       classify({ ...INPUT, category: "flag-activation", charterOn: true }),
     ).toEqual({ route: "advisor", signal: "agreed" });
     expect(matchedByParts).toHaveBeenLastCalledWith(
-      { question: INPUT.question, other: INPUT.action },
+      { question: INPUT.question, other: [INPUT.action] },
       true,
     );
   });
@@ -116,7 +116,7 @@ describe("classify with the charter matcher on", () => {
     expect(matchedByParts).toHaveBeenCalledWith(
       {
         question: holdAll,
-        other: "Record the decision in the issue as written",
+        other: ["Record the decision in the issue as written"],
       },
       true,
     );

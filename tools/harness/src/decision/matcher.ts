@@ -11,7 +11,7 @@ const ADVISOR_OWN_FILES =
 
 export interface MatchParts {
   readonly question: string;
-  readonly other: string;
+  readonly other: readonly string[];
 }
 
 export function matchedBy(
@@ -33,17 +33,20 @@ export function matchedByParts(
   charterOn = false,
 ): string | undefined {
   const question = matchedBy(parts.question, true, charterOn);
-  const other = matchedBy(parts.other, false, charterOn);
-  if (question === ADVISOR_FILES || other === ADVISOR_FILES) {
+  const hits = [
+    question,
+    ...parts.other.map((text) => matchedBy(text, false, charterOn)),
+  ];
+  if (hits.includes(ADVISOR_FILES)) {
     return ADVISOR_FILES;
   }
-  if (question === SECRET_PATH_RULE || other === SECRET_PATH_RULE) {
+  if (hits.includes(SECRET_PATH_RULE)) {
     return SECRET_PATH_RULE;
   }
   const order = charterOn
     ? HARD_LIMITS.map((entry) => entry.limit)
     : RESERVED_CATEGORIES.map((entry) => entry.category);
-  return [question, other]
+  return hits
     .filter((hit): hit is string => hit !== undefined)
     .sort((a, b) => order.indexOf(a) - order.indexOf(b))[0];
 }
