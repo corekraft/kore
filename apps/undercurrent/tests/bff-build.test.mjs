@@ -8,7 +8,7 @@ const wrapperPropertiesPath = new URL('../bff/gradle/wrapper/gradle-wrapper.prop
 const pinnedDeclarations = [
   ['Kotlin', 'id("org.jetbrains.kotlin.jvm") version "2.4.21"'],
   ['the Kotlin Spring plugin', 'id("org.jetbrains.kotlin.plugin.spring") version "2.4.21"'],
-  ['Spring Boot', 'id("org.springframework.boot") version "4.1.2"'],
+  ['Spring Boot', 'id("org.springframework.boot") version "4.1.4"'],
   ['PostgreSQL JDBC', '"org.postgresql:postgresql:42.7.14"'],
 ];
 
