@@ -939,7 +939,11 @@ class SubstrateSandboxClusterTest {
 
         val message = failed.message.orEmpty()
         assertTrue("kubectl-ate gave no answer in 120 seconds" in message, message)
-        assertTrue("agent-runtime.substrate.timeout-seconds" in message, message)
+        assertTrue(
+            "Try again. If it happens again, check that the Substrate API answers, or set " +
+                "agent-runtime.substrate.timeout-seconds to a longer time." in message,
+            message,
+        )
         assertFalse("code = " in message, message)
         assertFalse("planted-secret" in message, message)
         assertFalse("planted-secret" in failed.withoutOutput, failed.withoutOutput)

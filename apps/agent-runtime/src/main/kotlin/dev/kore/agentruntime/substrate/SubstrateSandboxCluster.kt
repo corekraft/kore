@@ -459,7 +459,8 @@ class SubstrateSandboxCluster(
                 return SubstrateFailed(
                     "Substrate did not $action. The name is ${Refusal.SUBSTRATE_CALL_FAILED.word}. kubectl-ate gave no " +
                         "answer in ${settings.timeoutSeconds} seconds. Its output is not shown for a marked agent sandbox. " +
-                        "Set agent-runtime.substrate.timeout-seconds to a longer time. $next",
+                        "Try again. If it happens again, check that the Substrate API answers, or set " +
+                        "agent-runtime.substrate.timeout-seconds to a longer time. $next",
                     retry,
                 )
             }
