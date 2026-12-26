@@ -13,7 +13,7 @@ Refines: [Run the Kotlin BFF on the OL9 GraalVM base so it starts on x86-64-v2 h
 
 [Run the Kotlin BFF on the OL9 GraalVM base so it starts on x86-64-v2 hosts](0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md) pins the Oracle Linux 9 line of GraalVM CE JDK 25.0.2 as the Jib base. That record chose the OL9 line because the delivery host has x86-64-v2 CPUs and no AVX2.
 
-GraalVM publishes the same line, on Oracle Linux 9, as JDK 25.0.5.1 with the tag `25i6-25.0.5.1-ol9`. This record moves the service image of `apps/agent-runtime` to that base. It also moves that service to Spring Boot 4.1.4 and pins the Jackson 2 artifacts at 2.22.3.
+GraalVM publishes the same line, on Oracle Linux 9, as JDK 25.0.5.1 with the tag `25i6-25.0.5.1-ol9`. This record moves the service image of `apps/agent-runtime` to that base. It also moves that service to Spring Boot 4.1.4 and pins the Jackson 2 artifacts at 2.22.3. The service image takes newer upstream releases of the base, Spring Boot and Jackson 2, so that it does not stay behind them.
 
 ## Decision
 
