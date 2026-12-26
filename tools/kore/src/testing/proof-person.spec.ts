@@ -7,8 +7,6 @@ import type { Runner } from "../runtime/index.js";
 import { runProofPerson } from "./proof-person.js";
 
 vi.mock("../config/index.js", () => ({
-  gatewayEntryPort: 443,
-  keycloakHostname: () => "keycloak.platform.kore.internal",
   loadRepository: async () => ({
     environment: { kubeContext: "k3d-kore-local" },
   }),
@@ -17,96 +15,103 @@ vi.mock("../runtime/index.js", () => ({
   liveEnvironment: () => "local",
   ProcessRunner: class {},
 }));
-vi.mock("./keycloak-test-user.js", () => ({
-  defaultRealm: "platform",
-  KeycloakTestUsers: class {},
-}));
+vi.mock("./keycloak-test-user.js", () => ({ KeycloakTestUsers: class {} }));
 
-interface Call {
-  command: string;
-  args: readonly string[];
-  input: string;
-}
+const kubeContext = "k3d-kore-local";
+const stateFileName = "proof-person.json";
 
-function recording({
-  failRollout = false,
-  configMap = "",
-}: { failRollout?: boolean; configMap?: string } = {}) {
-  const calls: Call[] = [];
+function recording({ failRollout = false, configMap = "" } = {}) {
+  const calls: { command: string; args: readonly string[]; input: string }[] =
+    [];
   const runner: Runner = {
-    run: (command, args, options) => {
+    run: async (command, args, options) => {
       calls.push({ command, args, input: String(options?.input ?? "") });
       if (failRollout && args.includes("status")) {
-        return Promise.reject(new Error("rollout did not finish"));
+        throw new Error("rollout did not finish");
       }
-      const stdout = args.includes("get") ? configMap : "";
-      return Promise.resolve({ stdout, stderr: "", code: 0 });
+      return {
+        stdout: args.includes("get") ? configMap : "",
+        stderr: "",
+        code: 0,
+      };
     },
   };
   return { calls, runner };
 }
 
 function fakeUsers(state: string) {
-  const live = new Set<string>();
-  const byUsername = new Map<string, string>();
+  const live = new Map<string, string>();
   const passwords: string[] = [];
   const removed: string[] = [];
   const stateAtRemoval: string[] = [];
   let peak = 0;
-  let made = 0;
+  const add = (username: string, subject: string): void => {
+    live.set(subject, username);
+    peak = Math.max(peak, live.size);
+  };
   const users = {
-    create: (username: string, password: string): Promise<string> => {
-      made += 1;
-      const subject = `subject-${made}`;
+    create: async (username: string, password: string) => {
       passwords.push(password);
-      byUsername.set(username, subject);
-      live.add(subject);
-      peak = Math.max(peak, live.size);
-      return Promise.resolve(subject);
+      const subject = `subject-${passwords.length}`;
+      add(username, subject);
+      return subject;
     },
-    findIdByUsername: (username: string): Promise<string | undefined> => {
-      const subject = byUsername.get(username);
-      return Promise.resolve(
-        subject !== undefined && live.has(subject) ? subject : undefined,
-      );
-    },
-    remove: async (subject: string): Promise<void> => {
+    findIdByUsername: async (username: string) =>
+      [...live].find(([, name]) => name === username)?.[0],
+    remove: async (subject: string) => {
       stateAtRemoval.push(
-        await readFile(join(state, "proof-person.json"), "utf8").catch(
-          () => "",
-        ),
+        await readFile(join(state, stateFileName), "utf8").catch(() => ""),
       );
       removed.push(subject);
       live.delete(subject);
     },
   };
-  const seed = (username: string): void => {
-    const subject = `subject-seed-${username}`;
-    byUsername.set(username, subject);
-    live.add(subject);
-    peak = Math.max(peak, live.size);
-  };
   return {
     users,
-    seed,
     live,
     passwords,
     removed,
     stateAtRemoval,
     peak: () => peak,
+    seed: (username: string) => add(username, `subject-seed-${username}`),
   };
 }
 
-async function emptyState(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "proof-person-"));
+async function startRun(saved?: object) {
+  const state = await mkdtemp(join(tmpdir(), "proof-person-"));
+  if (saved !== undefined) {
+    await writeFile(join(state, stateFileName), JSON.stringify(saved));
+  }
+  return { state, fake: fakeUsers(state) };
+}
+
+async function run(
+  state: string,
+  fake: ReturnType<typeof fakeUsers>,
+  runner = recording().runner,
+) {
+  return runProofPerson(
+    await loadRepository("local"),
+    runner,
+    fake.users,
+    state,
+  );
+}
+
+async function stopAtRollout(
+  state: string,
+  fake: ReturnType<typeof fakeUsers>,
+) {
+  await expect(
+    run(state, fake, recording({ failRollout: true }).runner),
+  ).rejects.toThrow("rollout did not finish");
 }
 
 test("applies the made-up person's subject as a ConfigMap, then restarts the service", async () => {
-  const state = await emptyState();
-  const repository = await loadRepository("local");
+  const { state, fake } = await startRun();
   const { calls, runner } = recording();
 
-  await runProofPerson(repository, runner, fakeUsers(state).users, state);
+  await run(state, fake, runner);
 
   expect(JSON.parse(calls[1]!.input)).toMatchObject({
     kind: "ConfigMap",
@@ -119,18 +124,17 @@ test("applies the made-up person's subject as a ConfigMap, then restarts the ser
     ["rollout", "restart"],
     ["rollout", "status"],
   ]);
-  expect(calls.every(({ args }) => args[1] === "k3d-kore-local")).toBe(true);
+  expect(calls.every(({ args }) => args[1] === kubeContext)).toBe(true);
 });
 
-test("writes only the username and the user id to disk, never the password", async () => {
-  const state = await emptyState();
-  const repository = await loadRepository("local");
+test("writes only the kube context, the username and the user id to disk, never the password", async () => {
+  const { state, fake } = await startRun();
   const { calls, runner } = recording();
-  const fake = fakeUsers(state);
 
-  await runProofPerson(repository, runner, fake.users, state);
+  await run(state, fake, runner);
 
   expect(JSON.parse(fake.stateAtRemoval[0]!)).toEqual({
+    kubeContext,
     username: expect.stringMatching(/^proof-person-[0-9a-f]{8}$/),
     subject: "subject-1",
   });
@@ -139,15 +143,12 @@ test("writes only the username and the user id to disk, never the password", asy
 });
 
 test("removes the person that an earlier run left before it makes another", async () => {
-  const state = await emptyState();
-  await writeFile(
-    join(state, "proof-person.json"),
-    JSON.stringify({ subject: "subject-earlier" }),
-  );
-  const repository = await loadRepository("local");
-  const fake = fakeUsers(state);
+  const { state, fake } = await startRun({
+    kubeContext,
+    subject: "subject-earlier",
+  });
 
-  await runProofPerson(repository, recording().runner, fake.users, state);
+  await run(state, fake);
 
   expect(fake.removed).toEqual(["subject-earlier", "subject-1"]);
 });
@@ -164,75 +165,50 @@ test.each([
     ["subject-1"],
   ],
 ] as const)("%s", async (_name, seeded, removed) => {
-  const state = await emptyState();
-  await writeFile(
-    join(state, "proof-person.json"),
-    JSON.stringify({ username: "proof-person-stopped" }),
-  );
-  const repository = await loadRepository("local");
-  const fake = fakeUsers(state);
+  const { state, fake } = await startRun({
+    kubeContext,
+    username: "proof-person-stopped",
+  });
   if (seeded) {
     fake.seed("proof-person-stopped");
   }
 
-  await runProofPerson(repository, recording().runner, fake.users, state);
+  await run(state, fake);
 
   expect(fake.removed).toEqual(removed);
   expect(fake.live.size).toBe(0);
 });
 
 test("leaves one person at most when a run stops, and removes it on the next run", async () => {
-  const state = await emptyState();
-  const repository = await loadRepository("local");
-  const fake = fakeUsers(state);
+  const { state, fake } = await startRun();
 
-  await expect(
-    runProofPerson(
-      repository,
-      recording({ failRollout: true }).runner,
-      fake.users,
-      state,
-    ),
-  ).rejects.toThrow("rollout did not finish");
+  await stopAtRollout(state, fake);
   expect(fake.live.size).toBe(1);
 
-  await runProofPerson(repository, recording().runner, fake.users, state);
+  await run(state, fake);
 
   expect(fake.peak()).toBe(1);
   expect(fake.live.size).toBe(0);
 });
 
 test("leaves the state directory with only the state file while a run is stopped, and empty after it", async () => {
-  const state = await emptyState();
-  const repository = await loadRepository("local");
-  const fake = fakeUsers(state);
+  const { state, fake } = await startRun();
 
-  await expect(
-    runProofPerson(
-      repository,
-      recording({ failRollout: true }).runner,
-      fake.users,
-      state,
-    ),
-  ).rejects.toThrow("rollout did not finish");
-  expect(await readdir(state)).toEqual(["proof-person.json"]);
+  await stopAtRollout(state, fake);
+  expect(await readdir(state)).toEqual([stateFileName]);
 
-  await runProofPerson(repository, recording().runner, fake.users, state);
+  await run(state, fake);
 
   expect(await readdir(state)).toEqual([]);
 });
 
 test("refuses to replace a ConfigMap that another owner set, and changes nothing", async () => {
-  const state = await emptyState();
-  const repository = await loadRepository("local");
+  const { state, fake } = await startRun();
   const { calls, runner } = recording({
     configMap: JSON.stringify({ data: { "owner-login": "someone-else" } }),
   });
-  const fake = fakeUsers(state);
 
-  await expect(
-    runProofPerson(repository, runner, fake.users, state),
-  ).rejects.toThrow(
+  await expect(run(state, fake, runner)).rejects.toThrow(
     /owned by "someone-else", not by proof-person.*Leave that ConfigMap unchanged/,
   );
   expect(calls.map(({ args }) => args.slice(4, 5))).toEqual([["get"]]);
@@ -240,8 +216,7 @@ test("refuses to replace a ConfigMap that another owner set, and changes nothing
 });
 
 test("runs again over the ConfigMap that an earlier run applied, and leaves no person", async () => {
-  const state = await emptyState();
-  const repository = await loadRepository("local");
+  const { state, fake } = await startRun();
   const { calls, runner } = recording({
     configMap: JSON.stringify({
       metadata: { resourceVersion: "41" },
@@ -251,9 +226,8 @@ test("runs again over the ConfigMap that an earlier run applied, and leaves no p
       },
     }),
   });
-  const fake = fakeUsers(state);
 
-  await runProofPerson(repository, runner, fake.users, state);
+  await run(state, fake, runner);
 
   expect(calls.map(({ args }) => args.slice(4, 6))).toEqual([
     ["get", "configmap"],
@@ -269,8 +243,7 @@ test("runs again over the ConfigMap that an earlier run applied, and leaves no p
 });
 
 test("stops when the ConfigMap appeared after the check, and restarts nothing", async () => {
-  const state = await emptyState();
-  const repository = await loadRepository("local");
+  const { state, fake } = await startRun();
   const { calls, runner } = recording();
   const racing: Runner = {
     run: (command, args, options) =>
@@ -281,8 +254,46 @@ test("stops when the ConfigMap appeared after the check, and restarts nothing", 
         : runner.run(command, args, options),
   };
 
-  await expect(
-    runProofPerson(repository, racing, fakeUsers(state).users, state),
-  ).rejects.toThrow("already exists");
+  await expect(run(state, fake, racing)).rejects.toThrow("already exists");
   expect(calls.some(({ args }) => args.includes("restart"))).toBe(false);
+});
+
+test("a second run to completion on the same state leaves no person and no second effect", async () => {
+  const { state, fake } = await startRun();
+
+  await run(state, fake);
+  const second = recording();
+  await run(state, fake, second.runner);
+
+  expect(fake.removed).toEqual(["subject-1", "subject-2"]);
+  expect(fake.live.size).toBe(0);
+  expect(await readdir(state)).toEqual([]);
+  expect(
+    second.calls.filter(({ args }) => args.includes("create")),
+  ).toHaveLength(1);
+});
+
+test("refuses a saved state from another kube context, and changes nothing", async () => {
+  const { state, fake } = await startRun({
+    kubeContext: "k3d-kore-remote",
+    subject: "subject-earlier",
+  });
+  const { calls, runner } = recording();
+
+  await expect(run(state, fake, runner)).rejects.toThrow(
+    /made in kube context "k3d-kore-remote".*Switch to kube context "k3d-kore-remote", remove the person it names by hand there/,
+  );
+  expect(calls).toEqual([]);
+  expect(fake.removed).toEqual([]);
+});
+
+test("refuses a saved state with no kube context, and changes nothing", async () => {
+  const { state, fake } = await startRun({ subject: "subject-earlier" });
+  const { calls, runner } = recording();
+
+  await expect(run(state, fake, runner)).rejects.toThrow(
+    /has no kube context.*Nothing was changed/,
+  );
+  expect(calls).toEqual([]);
+  expect(fake.removed).toEqual([]);
 });
