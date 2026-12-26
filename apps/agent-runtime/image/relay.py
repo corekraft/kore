@@ -176,8 +176,11 @@ class Relay(BaseHTTPRequestHandler):
     def ensure(self, name):
         quiet = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": HC_SECONDS}
         try:
-            if subprocess.run([self.hc, "get", name], **quiet).returncode == 0:
+            state = terminal_state(subprocess.run([self.hc, "get", name, "--json"], **quiet))
+            if state == "live":
                 return None
+            if state is None:
+                return "hc get %s --json answered no state that the relay can read" % name
             where = []
             if name == claude_input.TERMINAL:
                 path = claude_input.work_folder()
@@ -190,13 +193,17 @@ class Relay(BaseHTTPRequestHandler):
                 except PermissionError as failed:
                     raise WorkFolderError("cannot make ~/work: %s. Check its permissions, then call again." % failed)
                 where = ["--cwd", path]
+            if state == "finished":
+                removed = subprocess.run([self.hc, "rm", name], **quiet)
+                if removed.returncode:
+                    return "the finished terminal %s cannot be removed: %s. Run hc rm %s in the actor, then call again." % (name, tail(removed), name)
             start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, *where, "--", "bash"]
             ran = subprocess.run(start, **quiet)
         except subprocess.TimeoutExpired:
             return "no answer in %s seconds" % HC_SECONDS
         except OSError as failed:
             return str(failed)
-        return None if ran.returncode == 0 else ran.stderr.decode(errors="replace").strip()[-300:]
+        return None if ran.returncode == 0 else tail(ran)
 
     def attach(self, name, rows, cols):
         terminal, inner = os.openpty()
@@ -312,6 +319,25 @@ def keep_alive(connection, done):
 
 def length(text, limit):
     return int(text) if text.isascii() and text.isdigit() and int(text) <= limit else None
+
+
+def terminal_state(answer):
+    try:
+        found = json.loads(answer.stdout if answer.returncode == 0 else answer.stderr)
+    except (TypeError, ValueError, RecursionError):
+        return None
+    if not isinstance(found, dict):
+        return None
+    if answer.returncode == 0 and found.get("state") in ("live", "finished"):
+        return found["state"]
+    error = found.get("error")
+    if answer.returncode and isinstance(error, dict) and error.get("kind") == "not_found":
+        return "missing"
+    return None
+
+
+def tail(answer):
+    return answer.stderr.decode(errors="replace").strip()[-300:]
 
 
 def advice(failed):
