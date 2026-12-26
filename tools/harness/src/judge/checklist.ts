@@ -10,6 +10,7 @@ export const ITEMS = [
   "principles-review",
   "expand-step",
   "pattern-match",
+  "proof-run",
   "guardrail-activation",
   "evidence",
   "charter-review",
@@ -30,6 +31,7 @@ export type Findings = Readonly<
         Item,
         | "scan"
         | "expand-step"
+        | "proof-run"
         | "guardrail-activation"
         | "evidence"
         | "charter-review"
@@ -41,6 +43,7 @@ export type Findings = Readonly<
   } & {
     scan?: Check;
     "expand-step"?: Check;
+    "proof-run"?: Check;
     "guardrail-activation"?: Check;
     evidence?: Check;
     "charter-review"?: Check;
@@ -83,6 +86,7 @@ export function evaluateChecklist(
 }
 
 const AUDIT_WHEN_UNLISTED: readonly Item[] = [
+  "proof-run",
   "evidence",
   "charter-review",
   "live-run",
@@ -132,6 +136,15 @@ function evidenceCheck(findings: readonly AuditFinding[]): Check {
       };
 }
 
+function proofRunOf(report: Report): Check | undefined {
+  const audits = (
+    report.hints?.["activation"] as { runAudits?: string[] } | undefined
+  )?.runAudits;
+  return audits === undefined
+    ? undefined
+    : { result: "fail", detail: audits.join("; ") };
+}
+
 export function applyChecklist(
   report: Report,
   modes: ItemModes,
@@ -141,6 +154,7 @@ export function applyChecklist(
   if (checks === undefined) {
     return report;
   }
+  const proofRun = proofRunOf(report);
   const checklist = evaluateChecklist(
     {
       ci: checks.ci,
@@ -154,6 +168,7 @@ export function applyChecklist(
         report.patternMatches === true
           ? { result: "pass" }
           : { result: "fail", detail: report.patternMismatch ?? "" },
+      ...(proofRun === undefined ? {} : { "proof-run": proofRun }),
       ...(report.guardrailChanges === undefined
         ? {}
         : {
