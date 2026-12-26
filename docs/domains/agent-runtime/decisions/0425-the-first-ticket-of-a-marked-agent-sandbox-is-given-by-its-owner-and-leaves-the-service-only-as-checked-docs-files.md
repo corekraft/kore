@@ -37,6 +37,10 @@ tickets.
   ConfigMap `agent-runtime-person`, when it starts. The flag
   `agent-runtime.ticket-work` needs this file. With the file empty, the service
   refuses each ticket of a person with `WORK_OWNER` and starts no work.
+- A start that the relay refuses answers `WORK_REFUSED` with 409, and nothing
+  runs. Claude Code waits at an empty input line in `~/work`, or the source of
+  the ticket is corrected, then the same call starts the same ticket again. A
+  start that the relay answers with an error is read before it is refused.
 - The one call that gives the work is the call of
   [feat(agent-runtime): a marked agent sandbox gets its work by ticket number only](https://github.com/corekraft/kore/issues/8519).
 

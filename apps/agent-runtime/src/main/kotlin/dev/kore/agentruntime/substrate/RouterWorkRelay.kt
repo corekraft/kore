@@ -3,7 +3,9 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.result.DeletedFile
 import dev.kore.agentruntime.result.FileChange
 import dev.kore.agentruntime.result.WrittenFile
+import dev.kore.agentruntime.work.RelayErrored
 import dev.kore.agentruntime.work.RelayFailed
+import dev.kore.agentruntime.work.RelayRefused
 import dev.kore.agentruntime.work.RelayState
 import dev.kore.agentruntime.work.WorkRelay
 import java.util.Base64
@@ -15,6 +17,8 @@ private const val ANSWER_LIMIT = 9 * 1024 * 1024
 private const val WORK_ROUTE = "/work/1"
 private const val OK = 200
 private const val NOT_FOUND = 404
+private const val SERVER_ERROR = 500
+private val CLIENT_ERRORS = 400..499
 
 class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
     private val json = JsonMapper.builder().build()
@@ -25,9 +29,15 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
         )
         val headers = listOf("Content-Type: application/json", "Content-Length: ${body.size}", "Connection: close")
         return route(sandbox, "PUT $WORK_ROUTE", headers, body) { answer ->
-            if (answer.status != OK) throw RelayFailed()
-            val node = bodyOf(answer)
-            if (endedWithoutChanges(node)) RelayState.Working else state(node)
+            when (answer.status) {
+                OK -> {
+                    val node = bodyOf(answer)
+                    if (endedWithoutChanges(node)) RelayState.Working else state(node)
+                }
+                in CLIENT_ERRORS -> throw RelayRefused(answer.status)
+                SERVER_ERROR -> throw RelayErrored()
+                else -> throw RelayFailed()
+            }
         }
     }
 

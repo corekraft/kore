@@ -9,6 +9,8 @@ import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkRefusal
+import dev.kore.agentruntime.work.WorkRefused
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.AuditNotWritten
@@ -77,8 +79,14 @@ private const val NOT_A_WORK = "The body is not a ticket request. Send a JSON ob
     "a whole number from 1 up, such as {\"ticket\": 1234}."
 private const val WORK_SANDBOX_NEXT = "The agent sandbox takes no ticket work now. It must be marked for sign-in " +
     "and held. Send the id of a marked agent sandbox that is held, then send the call again."
-private const val WORK_BUSY_NEXT = "The agent sandbox already works on a ticket, so no second ticket starts. " +
-    "Send the call again after the current ticket has a state other than working."
+private const val WORK_BUSY_NEXT = "Each agent sandbox takes one ticket, and this agent sandbox already has one. " +
+    "Start the new ticket in a new agent sandbox."
+private const val WORK_REFUSED_CLAUDE_NEXT = "Nothing runs. Claude Code does not wait for a ticket. " +
+    "Wait at an empty input line in ~/work, then send the same call again."
+private const val WORK_REFUSED_SOURCE_NEXT = "Nothing runs. The relay refuses the source of the ticket, " +
+    "and the same source fails again. Correct the repository or send another ticket, then send the call again."
+private const val WORK_REFUSED_RELAY_NEXT = "Nothing runs. The relay could not start the work. " +
+    "Read terminal main, correct the cause, then send the call again."
 private const val WORK_TICKET_NEXT = "The ticket is not usable for work. Send the number of another open ticket " +
     "of corekraft/kore, then send the call again."
 private const val WORK_SOURCE_NEXT = "The source of the ticket could not be read. Send the call again. " +
@@ -270,6 +278,17 @@ class ApiErrors {
     @ExceptionHandler
     fun workBusy(error: WorkBusy): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "WORK_BUSY", error, emptyMap(), message = WORK_BUSY_NEXT)
+
+    @ExceptionHandler
+    fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_REFUSED", error, emptyMap(), message = workRefusedNext(error.reason))
+
+    private fun workRefusedNext(reason: WorkRefusal): String =
+        when (reason) {
+            WorkRefusal.CLAUDE_NOT_WAITING -> WORK_REFUSED_CLAUDE_NEXT
+            WorkRefusal.SOURCE_REFUSED -> WORK_REFUSED_SOURCE_NEXT
+            WorkRefusal.RELAY_NOT_STARTED -> WORK_REFUSED_RELAY_NEXT
+        }
 
     @ExceptionHandler
     fun ticketNotUsable(error: TicketNotUsable): ResponseEntity<ApiError> =

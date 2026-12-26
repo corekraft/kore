@@ -34,28 +34,57 @@ class StoredTicketWork(
         ticket: Int,
     ): WorkStatus {
         val dir = dirOf(sandbox)
-        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket)
+        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null)
         if (record.code == SECRET && record.ticket != ticket) throw SandboxRefusesWork()
         if (record.ticket != ticket) throw WorkBusy()
         if (record.settled) return record.status()
-        return settle(sandbox, dir, record, relay.read(sandbox)).status()
+        if (record.code == NOT_STARTED) return startWork(sandbox, dir, ticket, record)
+        val state = relay.read(sandbox)
+        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record)
+        return settle(sandbox, dir, record, state).status()
     }
 
     private fun startWork(
         sandbox: String,
         dir: Path,
         ticket: Int,
+        previous: Record?,
     ): WorkStatus {
         val source = sources.read(ticket)
         if (!COMMIT.matches(source.base)) throw TicketNotUsable()
         val paths = pathsOf(source.archive)
         val ticketText = "${source.title}\n${source.body}"
-        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null)
+        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, confirmed = false)
         Files.createDirectories(dir)
+        val pathsBefore = if (Files.exists(dir.resolve(PATHS))) Files.readAllBytes(dir.resolve(PATHS)) else null
         writeAtomic(dir.resolve(PATHS), paths.joinToString("\n").toByteArray())
         save(dir, record, null)
-        val state = relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive)
+        val state =
+            try {
+                relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive)
+            } catch (refused: RelayRefused) {
+                val reason = if (refused.status == BUSY) WorkRefusal.CLAUDE_NOT_WAITING else WorkRefusal.SOURCE_REFUSED
+                refuse(dir, previous, pathsBefore, reason)
+            } catch (errored: RelayErrored) {
+                relay.read(sandbox) ?: refuse(dir, previous, pathsBefore, WorkRefusal.RELAY_NOT_STARTED)
+            }
         return settle(sandbox, dir, record, state).status()
+    }
+
+    private fun refuse(
+        dir: Path,
+        previous: Record?,
+        pathsBefore: ByteArray?,
+        reason: WorkRefusal,
+    ): Nothing {
+        if (previous != null && previous.confirmed && pathsBefore != null) {
+            save(dir, previous, null)
+            writeAtomic(dir.resolve(PATHS), pathsBefore)
+        } else {
+            Files.deleteIfExists(dir.resolve(WORK))
+            Files.deleteIfExists(dir.resolve(PATHS))
+        }
+        throw WorkRefused(reason)
     }
 
     private fun settle(
@@ -63,16 +92,18 @@ class StoredTicketWork(
         dir: Path,
         record: Record,
         state: RelayState?,
-    ): Record =
-        when (state) {
-            null -> finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_LOST"), null)
-            RelayState.Working -> finish(sandbox, dir, record.become(WorkState.WORKING, null), null)
-            RelayState.Waiting -> finish(sandbox, dir, record.become(WorkState.WAITING, null), null)
-            RelayState.NotStarted -> finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_NOT_STARTED"), null)
-            RelayState.Unreadable -> finish(sandbox, dir, record.become(WorkState.REFUSED, "RESULT_UNREADABLE"), null)
-            RelayState.TooLarge -> finish(sandbox, dir, record.become(WorkState.REFUSED, "RESULT_TOO_LARGE"), null)
-            is RelayState.Ended -> ended(sandbox, dir, record, state.changes)
+    ): Record {
+        if (state == null) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_LOST"), null)
+        val known = record.copy(confirmed = true)
+        return when (state) {
+            RelayState.Working -> finish(sandbox, dir, known.become(WorkState.WORKING, null), null)
+            RelayState.Waiting -> finish(sandbox, dir, known.become(WorkState.WAITING, null), null)
+            RelayState.NotStarted -> finish(sandbox, dir, known.become(WorkState.FAILED, NOT_STARTED), null)
+            RelayState.Unreadable -> finish(sandbox, dir, known.become(WorkState.REFUSED, "RESULT_UNREADABLE"), null)
+            RelayState.TooLarge -> finish(sandbox, dir, known.become(WorkState.REFUSED, "RESULT_TOO_LARGE"), null)
+            is RelayState.Ended -> ended(sandbox, dir, known, state.changes)
         }
+    }
 
     private fun ended(
         sandbox: String,
@@ -128,7 +159,10 @@ class StoredTicketWork(
     }
 
     private fun plainCodePoint(code: Int): Boolean =
-        !Character.isISOControl(code) && Character.getType(code) != Character.FORMAT.toInt()
+        !Character.isISOControl(code) &&
+            Character.getType(code) !in UNPLAIN_TYPES &&
+            code !in UNPLAIN_CODES &&
+            code !in UNPLAIN_RANGE
 
     private fun finish(
         sandbox: String,
@@ -222,6 +256,7 @@ class StoredTicketWork(
             state = WorkState.valueOf(node.get("state").asText().uppercase()),
             code = node.get("code").takeUnless { it.isNull() }?.asText(),
             digest = node.get("digest").takeUnless { it.isNull() }?.asText(),
+            confirmed = node.get("confirmed")?.asBoolean() ?: false,
         )
 
     private fun dirOf(sandbox: String): Path {
@@ -259,9 +294,13 @@ class StoredTicketWork(
         val state: WorkState,
         val code: String?,
         val digest: String?,
+        val confirmed: Boolean,
     ) {
         val settled: Boolean
-            get() = state == WorkState.CHECKED || state == WorkState.REFUSED || state == WorkState.FAILED
+            get() =
+                state == WorkState.CHECKED ||
+                    state == WorkState.REFUSED ||
+                    (state == WorkState.FAILED && code != NOT_STARTED)
 
         fun become(
             next: WorkState,
@@ -279,11 +318,24 @@ class StoredTicketWork(
                 "state" to state.name.lowercase(),
                 "code" to code,
                 "digest" to digest,
+                "confirmed" to confirmed,
             )
     }
 
     private companion object {
         const val SECRET = "RESULT_SECRET"
+        const val NOT_STARTED = "WORK_NOT_STARTED"
+        const val BUSY = 409
+        val UNPLAIN_TYPES =
+            setOf(
+                Character.FORMAT,
+                Character.LINE_SEPARATOR,
+                Character.PARAGRAPH_SEPARATOR,
+                Character.PRIVATE_USE,
+                Character.UNASSIGNED,
+            ).map { it.toInt() }.toSet()
+        val UNPLAIN_CODES = setOf(0x115F, 0x1160, 0x3164, 0xFFA0)
+        val UNPLAIN_RANGE = 0xE0100..0xE01EF
         const val WORK = "work.json"
         const val PATHS = "source-paths"
         const val RESULT = "result.json"

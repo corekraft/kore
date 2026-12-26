@@ -16,8 +16,8 @@ import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.work.WorkBusy
-import dev.kore.agentruntime.work.WorkRefused
 import dev.kore.agentruntime.work.WorkRefusal
+import dev.kore.agentruntime.work.WorkRefused
 import dev.kore.agentruntime.work.WorkState
 import dev.kore.agentruntime.work.WorkStatus
 import jakarta.servlet.http.HttpServletRequest
