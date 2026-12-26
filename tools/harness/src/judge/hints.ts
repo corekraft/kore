@@ -132,7 +132,7 @@ function hunkFlags(file: ChangedFile, environment: string): FlagChange[] {
   return found;
 }
 
-function flagChanges(files: readonly ChangedFile[]): FlagChange[] {
+export function flagChanges(files: readonly ChangedFile[]): FlagChange[] {
   return files.flatMap((file) => {
     const environment = OVERLAY.exec(file.path)?.[1];
     return environment === undefined ? [] : overlayFlags(file, environment);

@@ -13,6 +13,7 @@ const ENFORCE: ItemModes = {
   "principles-review": "enforce",
   "expand-step": "enforce",
   "pattern-match": "enforce",
+  "production-turn-on": "audit",
   "proof-run": "audit",
   "activation-entry": "audit",
   "guardrail-activation": "enforce",

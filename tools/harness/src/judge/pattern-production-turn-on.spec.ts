@@ -42,9 +42,10 @@ const FORMS: [string, Pattern, ChangedFile[], boolean][] = [
 ];
 
 describe.each(FORMS)("pattern-match for %s", (_, pattern, files, matches) => {
-  it("keeps the parent commit's result", async () => {
+  it("keeps the parent commit's result, and only the production turn-on item fails", async () => {
     const hints = await hintsOf(pattern, apiWith(), REPO, VIEW, files);
     expect(assess(pattern, hints, files).patternMatches).toBe(matches);
+    expect(hints["productionTurnOn"]).toMatchObject({ result: "fail" });
   });
 });
 

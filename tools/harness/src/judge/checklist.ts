@@ -10,6 +10,7 @@ export const ITEMS = [
   "principles-review",
   "expand-step",
   "pattern-match",
+  "production-turn-on",
   "proof-run",
   "activation-entry",
   "guardrail-activation",
@@ -32,6 +33,7 @@ export type Findings = Readonly<
         Item,
         | "scan"
         | "expand-step"
+        | "production-turn-on"
         | "proof-run"
         | "activation-entry"
         | "guardrail-activation"
@@ -45,6 +47,7 @@ export type Findings = Readonly<
   } & {
     scan?: Check;
     "expand-step"?: Check;
+    "production-turn-on"?: Check;
     "proof-run"?: Check;
     "activation-entry"?: Check;
     "guardrail-activation"?: Check;
@@ -89,6 +92,7 @@ export function evaluateChecklist(
 }
 
 const AUDIT_WHEN_UNLISTED: readonly Item[] = [
+  "production-turn-on",
   "proof-run",
   "activation-entry",
   "evidence",
@@ -177,6 +181,11 @@ export function applyChecklist(
         report.patternMatches === true
           ? { result: "pass" }
           : { result: "fail", detail: report.patternMismatch ?? "" },
+      ...(report.hints?.["productionTurnOn"] === undefined
+        ? {}
+        : {
+            "production-turn-on": report.hints["productionTurnOn"] as Check,
+          }),
       ...(proofRun === undefined ? {} : { "proof-run": proofRun }),
       ...(entryRun === undefined ? {} : { "activation-entry": entryRun }),
       ...(report.guardrailChanges === undefined
