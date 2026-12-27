@@ -84,7 +84,7 @@ export async function withConstraintSelfHealPaused<T>(
     await assertSelfHealOn(cluster).catch((readError: unknown) => {
       throw new AggregateError(
         [error, readError],
-        `the round trip failed, and self-heal of ${constraintApplication} is still off: the first error is the round trip's, the second is the read-back's`,
+        `the round trip failed, and the read-back of self-heal of ${constraintApplication} also failed: the first error is the round trip's, the second is the read-back's`,
       );
     });
     throw error;

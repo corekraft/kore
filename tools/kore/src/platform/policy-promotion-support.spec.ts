@@ -21,11 +21,13 @@ interface FakeOptions {
   automated?: unknown;
   dropsRestore?: boolean;
   missing?: boolean;
+  unreadableAfterPatch?: boolean;
 }
 
 class FakeCluster implements Runner {
   readonly calls: string[][] = [];
   automated: unknown;
+  private patched = false;
 
   constructor(private readonly options: FakeOptions = {}) {
     this.automated = "automated" in options ? options.automated : savedPolicy;
@@ -44,12 +46,20 @@ class FakeCluster implements Runner {
           code: 1,
         });
       }
+      if (this.options.unreadableAfterPatch && this.patched) {
+        throw new CommandError("kubectl", args, {
+          stdout: "",
+          stderr: "Unable to connect to the server: connection refused",
+          code: 1,
+        });
+      }
       const spec = { syncPolicy: { automated: this.automated } };
       return { stdout: JSON.stringify({ spec }), stderr: "", code: 0 };
     }
     const patch = JSON.parse(args[args.indexOf("--patch") + 1] ?? "{}") as {
       spec: { syncPolicy: { automated: unknown } };
     };
+    this.patched = true;
     const value = patch.spec.syncPolicy.automated;
     if (!(this.options.dropsRestore && value !== null)) {
       this.automated = value;
@@ -160,6 +170,29 @@ test("keeps the body's error and the read-back error when self-heal stays off af
       error.errors[1].message.includes(
         "Self-heal is off on Application kore-policy-constraints",
       ),
+  );
+});
+
+test("names the round trip and the read-back as two failures when the Application cannot be read after a failed body, and does not say self-heal is off", async () => {
+  const cluster = new FakeCluster({ unreadableAfterPatch: true });
+  const { log } = logger();
+
+  await assert.rejects(
+    withConstraintSelfHealPaused(
+      { context, runner: cluster, log },
+      async () => {
+        throw new Error("the constraint did not reach deny");
+      },
+    ),
+    (error: AggregateError) =>
+      error.errors.length === 2 &&
+      error.errors[0] instanceof Error &&
+      error.errors[0].message === "the constraint did not reach deny" &&
+      error.errors[1] instanceof Error &&
+      error.errors[1].message.includes("connection refused") &&
+      error.message.includes("the round trip failed") &&
+      error.message.includes("read-back of self-heal") &&
+      !/self-heal[^.]*\boff\b/i.test(error.message),
   );
 });
 
