@@ -32,6 +32,18 @@ const callerText = (): Promise<string> => read(LANES_CALLER);
 const pinnedIn = (job: string): string | undefined =>
   /app-images\.yml@([0-9a-f]{40})\n/.exec(job)?.[1];
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const overlayFeatures = async (): Promise<Record<string, unknown>> => {
+  const overlay: unknown = JSON.parse(await read(OVERLAY));
+  const features = isRecord(overlay) ? overlay["features"] : undefined;
+  if (!isRecord(features)) {
+    throw new Error(`${OVERLAY} has no features object`);
+  }
+  return features;
+};
+
 function readFlag(body: string, features: string) {
   const result = runStep(body, READ, {
     env: (root) => ({ GITHUB_OUTPUT: join(root, "github-output") }),
@@ -76,11 +88,9 @@ describe("the publish of the lanes image is off behind the lanes-images flag", (
   });
 
   it("finds the flag declared in the nonprod overlay of the repository, so a push does not fail", async () => {
-    const overlay = JSON.parse(await read(OVERLAY)) as {
-      features: Record<string, unknown>;
-    };
+    const features = await overlayFeatures();
 
-    expect(typeof overlay.features["lanes-images"]).toBe("boolean");
+    expect(typeof features["lanes-images"]).toBe("boolean");
   });
 
   it("refuses an overlay with no boolean for the flag, naming the file and the key, and publishes nothing", async () => {
@@ -113,7 +123,9 @@ describe("the publish of the lanes image is off behind the lanes-images flag", (
     const body = await callerText();
 
     expect(body).toMatch(/^on:\n {2}push:\n {4}branches: \[main\]\n/m);
-    expect(body).not.toMatch(/pull_request|workflow_dispatch|schedule:|workflow_run/);
+    expect(body).not.toMatch(
+      /pull_request|workflow_dispatch|schedule:|workflow_run/,
+    );
   });
 });
 
@@ -126,8 +138,12 @@ describe("a change to lanes starts only its own image build", () => {
     const other = watched(await read(UNDERCURRENT_CALLER));
 
     expect(own).toContain("apps/lanes/**");
-    expect(own.filter((path) => path.startsWith("apps/undercurrent"))).toEqual([]);
-    expect(own.filter((path) => path.startsWith("apps/agent-runtime"))).toEqual([]);
+    expect(own.filter((path) => path.startsWith("apps/undercurrent"))).toEqual(
+      [],
+    );
+    expect(own.filter((path) => path.startsWith("apps/agent-runtime"))).toEqual(
+      [],
+    );
     expect(other.filter((path) => path.startsWith("apps/lanes"))).toEqual([]);
   });
 
@@ -153,7 +169,9 @@ describe("the images of lanes are signed as the other app images", () => {
   it("calls a commit that the nonprod image policy trusts", async () => {
     const pinned = pinnedIn(callerJobText(await callerText(), "images"));
 
-    expect(await read("infra/environments/nonprod/values/image-policy.yaml")).toContain(
+    expect(
+      await read("infra/environments/nonprod/values/image-policy.yaml"),
+    ).toContain(
       `"https://github.com/corekraft/kore/.github/workflows/app-images.yml@${pinned}"`,
     );
   });
@@ -166,13 +184,12 @@ describe("the images of lanes are signed as the other app images", () => {
 
   it("keeps the publish off until the call pins a signer that scans the image", async () => {
     const pinned = pinnedIn(callerJobText(await callerText(), "images"));
-    const overlay = JSON.parse(await read(OVERLAY)) as {
-      features: Record<string, unknown>;
-    };
-    const on = overlay.features["lanes-images"] === true;
+    const on = (await overlayFeatures())["lanes-images"] === true;
 
     expect(pinned).toBeDefined();
-    expect(!on || SIGNERS_THAT_SCAN_THE_IMAGE.includes(pinned ?? "")).toBe(true);
+    expect(!on || SIGNERS_THAT_SCAN_THE_IMAGE.includes(pinned ?? "")).toBe(
+      true,
+    );
   });
 
   it("builds the folder apps/lanes into the namespace corekraft/lanes", async () => {
@@ -215,11 +232,11 @@ describe("the pin of the lanes images is a commit of the reusable workflow", () 
   });
 
   it("grants no write scope to the job that reads the flag", async () => {
-    const read = callerJobText(await callerText(), "read-flag");
+    const readJob = callerJobText(await callerText(), "read-flag");
 
-    expect(read).toContain("    permissions:\n      contents: read\n");
-    expect(read).not.toContain("packages: write");
-    expect(read).not.toContain("id-token: write");
+    expect(readJob).toContain("    permissions:\n      contents: read\n");
+    expect(readJob).not.toContain("packages: write");
+    expect(readJob).not.toContain("id-token: write");
   });
 
   it("has exactly two jobs: one that reads the flag, and one that calls app-images.yml", async () => {
