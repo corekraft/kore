@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { assertExpectedCluster } from "../cluster/index.js";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { KeycloakTestUsers } from "./keycloak-test-user.js";
@@ -8,9 +9,17 @@ vi.mock("../config/index.js", () => ({
   keycloakHostname: vi.fn(() => "keycloak.platform.kore.internal"),
 }));
 
+vi.mock("../cluster/index.js", () => ({
+  assertExpectedCluster: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
 const password = "Tq9-pass_w0rd-Zx7";
 const repository = {
-  environment: { kubeContext: "k3d-kore-local" },
+  environment: { provider: "k3d", kubeContext: "k3d-kore-local" },
 } as unknown as Repository;
 
 const adminSecret = JSON.stringify({
@@ -66,6 +75,27 @@ function sentBody(input: string | undefined): Record<string, unknown> {
   }
   return JSON.parse(JSON.parse(quoted) as string) as Record<string, unknown>;
 }
+
+describe("the Keycloak test users run on the local profile only", () => {
+  it("refuses a provider other than k3d before any runner call, so no admin Secret is read", async () => {
+    const { runner, calls } = fakeRunner(() => created);
+    const managed = {
+      environment: { provider: "managed", kubeContext: "nonprod-context" },
+    } as unknown as Repository;
+    await expect(KeycloakTestUsers.connect(managed, runner)).rejects.toThrow(
+      "This step runs on the local profile only",
+    );
+    expect(calls).toEqual([]);
+    expect(assertExpectedCluster).not.toHaveBeenCalled();
+  });
+
+  it("checks the local cluster, then reads the admin Secret and gets a token", async () => {
+    const { runner, calls } = fakeRunner(() => created);
+    await KeycloakTestUsers.connect(repository, runner);
+    expect(assertExpectedCluster).toHaveBeenCalledWith(repository, runner);
+    expect(calls.map((call) => call.command)).toEqual(["kubectl", "curl"]);
+  });
+});
 
 describe("KeycloakTestUsers in the realm it is given", () => {
   it("creates, groups and removes the user in the realm it is given, and sends no admin request to the platform realm", async () => {
