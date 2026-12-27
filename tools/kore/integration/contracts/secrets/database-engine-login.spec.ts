@@ -1,9 +1,7 @@
 import { expect, test } from "vitest";
 import { at, renderDocuments } from "./database-engine-login-render.js";
-import {
-  brokenEngineLoginRenders,
-  grantingEngineLoginRender,
-} from "./database-engine-login-fixtures.js";
+import { brokenEngineLoginRenders } from "./database-engine-login-broken.js";
+import { grantingEngineLoginRender } from "./database-engine-login-fixtures.js";
 import {
   checkEngineLoginContract,
   engineLoginOf,

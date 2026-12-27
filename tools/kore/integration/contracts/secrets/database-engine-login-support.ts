@@ -25,6 +25,7 @@ export const engineLoginContractRules = {
   noSecret: "the composition writes no Secret for the login",
   noPassword: "the composition gives the login no password",
   flagOff: "with the flag off, the composition renders no login",
+  oneLogin: "with the flag on, the composition declares one login, not two",
 } as const;
 
 export const flagOnClaim: EngineLoginClaim = {
@@ -70,10 +71,14 @@ const compositionRoles: ReadonlySet<string> = new Set([
 const isLogin = (role: Record<string, unknown>): boolean =>
   typeof role.name !== "string" || !compositionRoles.has(role.name);
 
+const loginRolesOf = (
+  documents: RenderedDocument[],
+): Record<string, unknown>[] => managedRolesOf(documents).filter(isLogin);
+
 export function engineLoginOf(
   documents: RenderedDocument[],
 ): EngineLogin | undefined {
-  const role = managedRolesOf(documents).find(isLogin);
+  const role = loginRolesOf(documents)[0];
   if (role === undefined) {
     return undefined;
   }
@@ -154,6 +159,7 @@ export async function checkEngineLoginContract(
       login !== undefined && login.passwordSecret === undefined,
     ],
     [engineLoginContractRules.flagOff, engineLoginOf(undeclared) === undefined],
+    [engineLoginContractRules.oneLogin, loginRolesOf(declared).length <= 1],
   ];
   return holds.filter(([, ok]) => !ok).map(([rule]) => rule);
 }
