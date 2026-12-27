@@ -7,6 +7,7 @@ import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
 import {
   isReservedName,
   reservedServiceRefusal,
+  reservedSuborgRefusal,
 } from "./secrets-token-request.js";
 
 export type SecretRole = "read" | "write";
@@ -214,6 +215,11 @@ export async function handleSecretsRequest(
   const refused = await checkCaller(request, route, deps);
   if (refused !== undefined) {
     return refused;
+  }
+  if (isReservedName(route.suborg)) {
+    return reply(deps, request, 400, {
+      error: reservedSuborgRefusal(route.suborg),
+    });
   }
   if (route.kind === "list") {
     return reply(deps, request, 200, {
