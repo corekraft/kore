@@ -161,6 +161,33 @@ class CredentialProviderTest {
     }
 
     @Test
+    fun `writes no value line when the deadline expires during the store read`() {
+        val expiringStore = object : SecretStore {
+            override fun read(suborg: String, grantName: String, deadline: Deadline): ByteArray {
+                deadline.expire()
+                return freshSecret().toByteArray()
+            }
+        }
+        val lines = mutableListOf<String>()
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), expiringStore, lines)
+
+        val result = provider.fetch(URI, actorOf("alpha"), deadline = Deadline.afterMillis(60_000))
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertFalse(lines.any { it.contains("result=value") }, lines.toString())
+    }
+
+    @Test
+    fun `tells the caller that a decision line reached its ticket before the caller closed it`() {
+        val lines = mutableListOf<String>()
+        val ticket = FetchTicket()
+        providerOver(FakeGrants("alpha" to identity("alpha")), storeHolding(freshSecret()), lines)
+            .fetch(URI, actorOf("alpha"), ticket = ticket)
+
+        assertTrue(ticket.close(), "a decision line reached the ticket, so the caller must answer with that decision")
+    }
+
+    @Test
     fun `refuses a URI that names another suborg`() {
         val store = storeHolding(freshSecret())
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())

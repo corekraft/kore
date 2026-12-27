@@ -42,9 +42,9 @@ internal class TestPki(private val dir: Path) {
         pem("CERTIFICATE", serverCert.encoded) + pem("PRIVATE KEY", serverKeys.private.encoded),
     )
 
-    fun clientCredentials(uri: String): Pair<PrivateKey, Array<X509Certificate>> {
+    fun clientCredentials(vararg uris: String): Pair<PrivateKey, Array<X509Certificate>> {
         val keys = newKeys()
-        val names = GeneralNames(GeneralName(GeneralName.uniformResourceIdentifier, uri))
+        val names = GeneralNames(uris.map { GeneralName(GeneralName.uniformResourceIdentifier, it) }.toTypedArray())
         val cert = certificate(X500Name("CN=client"), keys.public, caKeys.private, caName, names, ca = false)
         return keys.private to arrayOf(cert)
     }
