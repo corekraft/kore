@@ -185,6 +185,30 @@ test("refuses a copy with the refusal componentRefusal gives for the entry and i
   expect(appImageReference).not.toHaveBeenCalled();
 });
 
+test("a bff-only entry that its record accepts gives references with the bff alone and no frontend key", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      board: {
+        commit: entry.commit,
+        components: { bff: entry.components.bff },
+      },
+    },
+  });
+  vi.mocked(componentRefusal).mockReturnValue(undefined);
+  vi.mocked(appImageReference).mockReset();
+  vi.mocked(appImageReference).mockImplementation(
+    (_repository, component) => component.repository,
+  );
+
+  const copy = await prepareAppImageCopy(fakeRepository(), service);
+
+  expect(copy.references).toStrictEqual({
+    bff: "ghcr.io/corekraft/board/api",
+  });
+  expect(appImageReference).toHaveBeenCalledTimes(1);
+});
+
 test("refuses a copy when the lock has no entry for the service", async () => {
   vi.mocked(readAppImageLock).mockResolvedValue({
     version: 1,

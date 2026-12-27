@@ -112,6 +112,33 @@ test("with a lock for undercurrent, merges one locked entry that holds its Servi
   expect(result.applicationImages).toEqual(merged);
 });
 
+test("a locked service with only a bff component gives the list only its bff digest, with no undefined entry", async () => {
+  const bffOnlyLock: AppImageLock = {
+    version: 1,
+    services: {
+      undercurrent: {
+        commit: "a".repeat(40),
+        components: {
+          bff: {
+            repository: "ghcr.io/corekraft/undercurrent/bff",
+            digest: digest("4"),
+          },
+        },
+      },
+    },
+  };
+  await withLockedApplicationImages(repositoryWith(on, [release]), bffOnlyLock);
+  expect(mergeApplicationImages).toHaveBeenCalledWith(
+    [release],
+    [
+      expect.objectContaining({
+        service: "undercurrent",
+        digests: [digest("4")],
+      }),
+    ],
+  );
+});
+
 test("with no list yet, merges the locked entry into an empty list", async () => {
   await withLockedApplicationImages(repositoryWith(on), appLock);
   expect(mergeApplicationImages).toHaveBeenCalledWith(
