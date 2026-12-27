@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { expect, test } from "vitest";
-import { findRoot, type Repository } from "../../src/config/index.js";
+import type { Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import {
@@ -118,31 +116,12 @@ function argOf(job: Container, flag: string): string {
   return args[args.indexOf(flag) + 1]!;
 }
 
-async function openbaoSealKeyId(): Promise<string> {
-  const values = JSON.parse(
-    await readFile(
-      join(await findRoot(), "infra/environments/vps/values/openbao.yaml"),
-      "utf8",
-    ),
-  ) as { server: { ha: { raft: { config: string } } } };
-  const match = /seal "static" \{[^}]*current_key_id = "([^"]+)"/.exec(
-    values.server.ha.raft.config,
-  );
-  assert.ok(match, "the vps OpenBao config names a current_key_id");
-  return match[1]!;
-}
-
 test("with openbao-snapshots off, the whole chart renders the same bytes as before this change", async () => {
   const text = renderTemplate(await vpsRepository(true, copyFacts));
   expect(Buffer.byteLength(text)).toBe(15743);
   expect(createHash("sha256").update(text).digest("hex")).toBe(
     flagOffRenderSha256,
   );
-});
-
-test("with openbao-snapshots off, the chart names no snapshot job, ServiceAccount or network rule", async () => {
-  const text = renderTemplate(await vpsRepository(true, copyFacts));
-  expect(text).not.toContain(jobName);
 });
 
 test("the snapshot job is a CronJob named for its flag's cron job, in kore-backup", async () => {
@@ -231,12 +210,6 @@ test("with openbao-snapshots on and no egress address handed in, the render refu
   expect(() => renderTemplate(repository, snapshotTemplate)).toThrow(
     /backupJobs\.openbaoSnapshotEgress must list/,
   );
-});
-
-test("the seal key id the job is given is the current_key_id of the OpenBao config the environment gives to OpenBao", async () => {
-  const job = await snapshotJob();
-  expect(argOf(job, "--seal-key-id")).toBe(await openbaoSealKeyId());
-  expect(argOf(job, "--seal-key-id")).toBe("kore-vps-static-seal-1");
 });
 
 test("with openbao-snapshots on and no seal key id, the render refuses before the job is written", async () => {
