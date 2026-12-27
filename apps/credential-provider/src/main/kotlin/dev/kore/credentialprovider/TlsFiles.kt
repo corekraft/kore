@@ -33,15 +33,18 @@ import javax.net.ssl.X509ExtendedTrustManager
 
 private const val SERVER_ALIAS = "credential-provider"
 
-internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext =
-    FreshSslContext {
+internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext {
+    val keys = keyManagerFactory(BundleKeyManager(bundle, writeLine))
+    val trust = trustManagerFactory(ClientCaTrustManager(clientCa, writeLine))
+    return FreshSslContext {
         GrpcSslContexts.configure(
-            SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle, writeLine)))
-                .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa, writeLine)))
+            SslContextBuilder.forServer(keys)
+                .trustManager(trust)
                 .clientAuth(ClientAuth.REQUIRE)
                 .protocols("TLSv1.3"),
         ).build()
     }
+}
 
 internal class FreshSslContext(private val build: () -> SslContext) : SslContext() {
     private val template: SslContext = build()
