@@ -27,7 +27,7 @@ type Operation = "keep" | "rotate";
 
 export interface Rollout {
   consumers: readonly TokenConsumer[];
-  roll: (consumer: string, version: number) => Promise<void>;
+  rollUnlessOlder: (consumer: string, version: number) => Promise<void>;
 }
 
 export interface Written {
@@ -198,7 +198,7 @@ async function rollConsumers(
       .filter((item) => item.name === consumer)
       .map((item) => item.token.value);
     try {
-      await rollout.roll(consumer, version);
+      await rollout.rollUnlessOlder(consumer, version);
       rolled.push(consumer);
     } catch (error) {
       const message = scrubbed(error, [token.value, ...held]);

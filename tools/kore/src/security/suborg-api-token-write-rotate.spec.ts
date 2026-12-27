@@ -21,21 +21,25 @@ const newerMessage =
 function consumerFleet(failOn?: string) {
   const markers = new Map<string, number>();
   const changes: string[] = [];
-  const roll = async (consumer: string, version: number) => {
+  const rollUnlessOlder = async (consumer: string, version: number) => {
     if (consumer === failOn) {
       throw new Error(`consumer ${consumer} did not answer`);
     }
-    if (markers.get(consumer) !== version) {
+    const held = markers.get(consumer);
+    if (held !== undefined && version < held) {
+      return;
+    }
+    if (held !== version) {
       markers.set(consumer, version);
       changes.push(consumer);
     }
   };
-  return { roll, markers, changes };
+  return { rollUnlessOlder, markers, changes };
 }
 
 const rolls = (fleet: ReturnType<typeof consumerFleet>) => ({
   consumers,
-  roll: fleet.roll,
+  rollUnlessOlder: fleet.rollUnlessOlder,
 });
 
 test("rotate writes the new value under its request ID at the expected version, then rolls each consumer of the token", async () => {
@@ -145,6 +149,43 @@ test("a send late, at an expected version behind the newest one, is refused and 
   ).rejects.toThrow(new Error(newerMessage));
   expect(fleet.changes).toEqual([]);
   expect(fake.writes).toHaveLength(2);
+});
+
+test("a late roll of an older run cannot move a consumer back to its older version", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  await writer.keep(acmeCaller, acmeBilling, requestA);
+  const fleet = consumerFleet();
+  let newerRunSent = false;
+  const lateRollout = {
+    consumers,
+    rollUnlessOlder: async (consumer: string, version: number) => {
+      if (!newerRunSent) {
+        newerRunSent = true;
+        await writer.rotate(
+          acmeCaller,
+          acmeBillingNewer,
+          requestC,
+          2,
+          rolls(fleet),
+        );
+      }
+      return fleet.rollUnlessOlder(consumer, version);
+    },
+  };
+  const older = await writer.rotate(
+    acmeCaller,
+    acmeBillingRotated,
+    requestB,
+    1,
+    lateRollout,
+  );
+  expect(older).toMatchObject({ version: 2, failed: [] });
+  expect([...fleet.markers]).toEqual([
+    ["billing-job", 3],
+    ["billing-report-job", 3],
+  ]);
+  expect(fake.writes.at(-1)?.value).toBe(acmeBillingNewer.value);
 });
 
 test("a repeated request ID with another value writes nothing, and rolls to the version it holds", async () => {
