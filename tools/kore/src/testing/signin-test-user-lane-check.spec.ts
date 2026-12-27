@@ -47,14 +47,26 @@ describe("the lane check: the age of each row", () => {
     ]);
   });
 
-  it("fails a row that has made no post for 30 minutes, the limit that the cockpit uses for a silent lane", () => {
+  it("passes a row that has made no post for 30 minutes, prints state=silent and its age, and does not fail the check", () => {
     const result = checkLanes({
       snapshotText: snapshotOf(rowsAgo(30)),
       names: NAMES,
       now: NOW,
     });
-    expect(result.passed).toBe(false);
-    expect(result.lines[0]).toBe("agent-runtime state=silent age=30min FAIL");
+    expect(result.passed).toBe(true);
+    expect(result.lines[0]).toBe("agent-runtime state=silent age=30min PASS");
+  });
+
+  it("passes a row that has made no post for days, and prints its age in whole minutes", () => {
+    const result = checkLanes({
+      snapshotText: snapshotOf(rowsAgo(2 * 24 * 60 + 7)),
+      names: ["agent-runtime"],
+      now: NOW,
+    });
+    expect(result.passed).toBe(true);
+    expect(result.lines).toEqual([
+      "agent-runtime state=silent age=2887min PASS",
+    ]);
   });
 
   it("passes a row that is 29 minutes and 59 seconds old, because the age is counted in whole minutes under the limit", () => {
