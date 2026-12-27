@@ -156,6 +156,7 @@ class WorkerIdentityLauncher(
 
     private fun fixFor(code: RefusalCode): String = when (code) {
         RefusalCode.NO_VALID_TOKEN -> "Send the header `Authorization: Bearer <token>`, with a token of the realm platform for the audience `grants`."
+        RefusalCode.KEY_SET_UNREACHABLE -> "Send the call again."
         RefusalCode.CALLER_NOT_LISTED -> "Send the call from the launcher client, which is the only client that may issue or revoke here."
         RefusalCode.BODY_NOT_THE_CALLER -> "Send `requestedBy` as `$LAUNCHER_CLIENT`, and the suborg that the launcher started with."
         RefusalCode.OTHER_SUBORG -> "Send the id of a worker identity of the suborg that the launcher started with."

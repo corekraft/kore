@@ -121,6 +121,7 @@ class WorkerIdentityController(private val service: WorkerIdentityService, priva
             error.message.orEmpty(),
             fixFor(error.code),
             code = error.code.name,
+            retryable = error.code.retryable,
         )
 
     @ExceptionHandler(InvalidWorkerIdentityBody::class)
@@ -214,6 +215,7 @@ class WorkerIdentityController(private val service: WorkerIdentityService, priva
     private fun fixFor(code: RefusalCode): String =
         when (code) {
             RefusalCode.NO_VALID_TOKEN -> "Send the header `Authorization: Bearer <token>`, with a token of the realm platform for the audience `grants` whose client carries the claims `azp` and `kore_suborg`."
+            RefusalCode.KEY_SET_UNREACHABLE -> "Send the call again. If it fails again, ask the owner of Grants to check that Grants reaches `grants.worker-identity.caller-tokens.jwk-set-uri`."
             RefusalCode.CALLER_NOT_LISTED -> "Send the call from a client on the list `grants.worker-identity.issuing-clients`, or ask the owner of Grants to add the client to that list."
             RefusalCode.BODY_NOT_THE_CALLER -> "Send `requestedBy` as the `azp` of your token and `suborg` as its `kore_suborg` claim."
             RefusalCode.OTHER_SUBORG -> "Send the id of a worker identity of your own suborg. Grants answers no call across suborgs."
@@ -229,12 +231,13 @@ class WorkerIdentityController(private val service: WorkerIdentityService, priva
         detail: String,
         fix: String,
         code: String? = null,
+        retryable: Boolean = false,
     ): ResponseEntity<ProblemDetail> {
         val body = ProblemDetail.forStatusAndDetail(status, detail)
         body.type = URI.create("/problems/${status.reasonPhrase.lowercase().replace(' ', '-')}")
         body.title = status.reasonPhrase
         body.setProperty("fix", fix)
-        body.setProperty("retryable", false)
+        body.setProperty("retryable", retryable)
         code?.let { body.setProperty("code", it) }
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(body)
     }

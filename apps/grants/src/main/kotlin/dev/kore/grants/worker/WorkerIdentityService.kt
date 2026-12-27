@@ -9,8 +9,9 @@ private val MAX_LIFETIME: Duration = Duration.ofHours(24)
 
 enum class WorkerIdentityState { ACTIVE, REVOKED, EXPIRED }
 
-enum class RefusalCode(val status: Int) {
+enum class RefusalCode(val status: Int, val retryable: Boolean = false) {
     NO_VALID_TOKEN(401),
+    KEY_SET_UNREACHABLE(503, retryable = true),
     CALLER_NOT_LISTED(403),
     BODY_NOT_THE_CALLER(403),
     OTHER_SUBORG(403),
@@ -65,8 +66,7 @@ class WorkerIdentityService(
                 caller,
                 "sandboxId=${submitted.sandboxId}",
                 RefusalCode.CALLER_NOT_LISTED,
-                "The client `${caller.azp}` is not on the list of clients that may issue a worker identity. " +
-                    "Grants answers no call from a client that is not on that list.",
+                "The client `${caller.azp}` is not on the list of clients that may issue a worker identity.",
             )
         }
         if (submitted.requestedBy != caller.azp || submitted.suborg != caller.suborg) {
@@ -163,8 +163,7 @@ class WorkerIdentityService(
                 caller,
                 "workerIdentityId=$workerIdentityId",
                 RefusalCode.CALLER_NOT_LISTED,
-                "The client `${caller.azp}` is not on the list of clients that may revoke a worker identity. " +
-                    "Grants answers no call from a client that is not on that list.",
+                "The client `${caller.azp}` is not on the list of clients that may revoke a worker identity.",
             )
         }
         val identity = store.findById(workerIdentityId) ?: return

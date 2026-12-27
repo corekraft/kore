@@ -1,12 +1,15 @@
 package dev.kore.grants.worker
 
+import org.slf4j.LoggerFactory
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.OAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult
+import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtException
+import org.springframework.security.oauth2.jwt.JwtValidationException
 import org.springframework.security.oauth2.jwt.JwtValidators
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 
@@ -15,16 +18,28 @@ private const val BEARER = "Bearer "
 
 data class WorkerCaller(val azp: String, val suborg: String)
 
-class WorkerCallers(private val decoder: JwtDecoder) {
+class WorkerCallers(
+    private val decoder: JwtDecoder,
+    private val log: (String, Throwable) -> Unit = { message, cause -> logger.warn(message, cause) },
+) {
     fun resolve(authorization: String?): WorkerCaller {
         val token = authorization?.takeIf { it.startsWith(BEARER) }?.removePrefix(BEARER)?.takeIf { it.isNotBlank() }
             ?: throw refusal("The call has no token. Send the header `Authorization: Bearer <token>`, with a token of the realm platform.")
         val jwt = try {
             decoder.decode(token)
-        } catch (invalid: JwtException) {
-            throw refusal(
-                "The token is not valid for Grants: its signature, issuer, audience `$AUDIENCE` or expiry fails. " +
-                    "If the token is valid, check that Grants reaches the key set at `grants.worker-identity.caller-tokens.jwk-set-uri`.",
+        } catch (invalid: BadJwtException) {
+            throw invalidToken()
+        } catch (invalid: JwtValidationException) {
+            throw invalidToken()
+        } catch (unreachable: JwtException) {
+            log(
+                "Grants could not read the key set of the realm to check a token. " +
+                    "Check that Grants reaches grants.worker-identity.caller-tokens.jwk-set-uri.",
+                unreachable,
+            )
+            throw WorkerIdentityRefused(
+                RefusalCode.KEY_SET_UNREACHABLE,
+                "Grants could not read the key set of the realm, so it cannot check the token.",
             )
         }
         return WorkerCaller(azp = jwt.required("azp"), suborg = jwt.required("kore_suborg"))
@@ -36,7 +51,12 @@ class WorkerCallers(private val decoder: JwtDecoder) {
 
     private fun refusal(detail: String) = WorkerIdentityRefused(RefusalCode.NO_VALID_TOKEN, detail)
 
+    private fun invalidToken() =
+        refusal("The token is not valid for Grants: its signature, issuer, audience `$AUDIENCE` or expiry fails. Send a token of the realm platform for the audience `$AUDIENCE`.")
+
     companion object {
+        private val logger = LoggerFactory.getLogger(WorkerCallers::class.java)
+
         fun of(issuer: String, jwkSetUri: String): WorkerCallers {
             val decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build()
             decoder.setJwtValidator(workerTokenValidator(issuer))
