@@ -158,6 +158,12 @@ test("states the reserved kore- prefix in the service parameter and in the 400 t
   expect(put.responses["400"]?.description).toContain("starts with kore-");
 });
 
+test("states the reserved kore- service refusal as a 400 of the delete on the write route", async () => {
+  const document = await loadDocument();
+  const remove = operationOf(document, writePath, "delete");
+  expect(remove.responses["400"]?.description).toContain("starts with kore-");
+});
+
 test("states the reserved kore- suborg refusal as a 400 of the write route and of the list route", async () => {
   const document = await loadDocument();
   const put = operationOf(document, writePath, "put");

@@ -68,3 +68,15 @@ test("refuses a delete of a path that is not suborg, service and name, and sends
   );
   expect(transport).not.toHaveBeenCalled();
 });
+
+test("the delete and the version read refuse a service that starts with kore-, and send no request", async () => {
+  const reserved = "acme/kore-api-tokens/billing-sync";
+  const { store, transport } = storeWith(() => json(204, {}));
+  await expect(store.delete(reserved)).rejects.toThrow(
+    /reserves for API tokens/,
+  );
+  await expect(store.currentVersion(reserved)).rejects.toThrow(
+    /reserves for API tokens/,
+  );
+  expect(transport).not.toHaveBeenCalled();
+});

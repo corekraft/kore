@@ -10,6 +10,10 @@ import type {
   SecretsRequest,
   SecretsResponse,
 } from "./secrets-api.js";
+import {
+  isReservedName,
+  reservedServiceRefusal,
+} from "./secrets-token-request.js";
 import { failureDetail } from "./secrets-server-failure.js";
 
 const versionReadFailed =
@@ -49,15 +53,30 @@ async function refuseUnlessRestorable(
   return undefined;
 }
 
+function refuseNameOrService(
+  request: SecretsRequest,
+  route: DeleteRoute,
+  deps: SecretsDependencies,
+): SecretsResponse | undefined {
+  const badName = refuseBadName(request, route, deps);
+  if (badName !== undefined) {
+    return badName;
+  }
+  if (isReservedName(route.service)) {
+    return reply(deps, request, 400, { error: reservedServiceRefusal });
+  }
+  return undefined;
+}
+
 export async function deleteSecret(
   request: SecretsRequest,
   route: DeleteRoute,
   deps: SecretsDependencies,
 ): Promise<SecretsResponse> {
   const { suborg, service, name } = route;
-  const badName = refuseBadName(request, route, deps);
-  if (badName !== undefined) {
-    return badName;
+  const refusedName = refuseNameOrService(request, route, deps);
+  if (refusedName !== undefined) {
+    return refusedName;
   }
   const missing = await firstValueMissing(deps.firstValue);
   if (missing.length > 0) {

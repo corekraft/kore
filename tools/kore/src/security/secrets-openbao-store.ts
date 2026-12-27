@@ -11,7 +11,7 @@ import {
   type Send,
 } from "./secrets-openbao-wire.js";
 import {
-  checkWritePath,
+  checkSecretPath,
   tokenStoreMethods,
   type TokenStore,
 } from "./secrets-openbao-token-store.js";
@@ -44,7 +44,6 @@ export function openBaoSecretStore(
   return {
     async write(path, value) {
       guardPath(options, path);
-      checkWritePath(path);
       const response = await send("POST", "data", path, { data: { value } });
       if (!response.ok) {
         throw refusal("write", path, response.status, mount);
@@ -88,4 +87,5 @@ function guardPath(options: OpenBaoStoreOptions, path: string): void {
   checkFlag(options.flagOn);
   checkPath(path);
   checkScope(options.suborg, path);
+  checkSecretPath(path);
 }

@@ -97,7 +97,7 @@ async function putToken(
   return { version };
 }
 
-export function checkWritePath(path: string): void {
+export function checkSecretPath(path: string): void {
   checkPath(path);
   checkSuborg(path.split("/")[0] ?? "");
   if (isReservedName(path.split("/")[1] ?? "")) {
