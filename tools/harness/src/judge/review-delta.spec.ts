@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withoutSender } from "../sender/index.js";
 import type { PrView } from "./checks.js";
 import { earlierReview } from "./review-delta.js";
+import {
+  HEAD,
+  LISTED,
+  comment,
+  verdict,
+  view,
+} from "./review-delta-support.js";
 import { sendBackReason } from "./send-back.js";
 import { trustedPrComments } from "./trusted-comments.js";
 
@@ -12,27 +19,6 @@ vi.mock("./send-back.js", () => ({
   sendBackReason: vi.fn<(body: string) => string | undefined>(),
 }));
 vi.mock("./trusted-comments.js");
-
-const HEAD = "cccccccc33333333cccccccc33333333cccccccc";
-const LISTED = ["junners"];
-const comment = (body: string) => ({
-  body,
-  author: "junners",
-  createdAt: "2026-12-01T10:00:00Z",
-});
-const view = (...bodies: string[]): PrView => ({
-  baseSha: "",
-  body: "",
-  comments: bodies.map(comment),
-  headCommittedAt: undefined,
-  headSha: HEAD,
-  rollup: [],
-});
-const verdict = (head: string, ...findings: string[]) =>
-  [
-    `principles-review: ${findings.length} violations (head ${head})`,
-    ...findings.map((f) => `- ${f}`),
-  ].join("\n");
 
 beforeEach(() => {
   vi.mocked(withoutSender).mockImplementation((body) => body);
@@ -91,33 +77,6 @@ describe("earlierReview finds the last verdict on another head", () => {
         LISTED,
       ),
     ).toMatchObject({ head: "aaaaaaaa" });
-  });
-
-  it("is undefined when the only verdict is on the current head", () => {
-    expect(
-      earlierReview(view(verdict("cccccccc")), undefined, LISTED),
-    ).toBeUndefined();
-  });
-
-  it("is undefined with no verdict comment at all", () => {
-    expect(
-      earlierReview(
-        view("looks good to me", "head aaaaaaaa"),
-        undefined,
-        LISTED,
-      ),
-    ).toBeUndefined();
-    expect(earlierReview(view(), undefined, LISTED)).toBeUndefined();
-  });
-
-  it("is undefined for a verdict that names no head, since the delta has no start", () => {
-    expect(
-      earlierReview(
-        view("principles-review: No violations."),
-        undefined,
-        LISTED,
-      ),
-    ).toBeUndefined();
   });
 
   it("reads a verdict past its sender line", () => {
