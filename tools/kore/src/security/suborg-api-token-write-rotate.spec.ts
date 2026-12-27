@@ -211,6 +211,18 @@ test("a repeated request ID with another value writes nothing, and rolls to the 
   expect(fake.writes.at(-1)?.value).toBe(acmeBillingRotated.value);
 });
 
+test("a rotate resumed by its request ID says in its log that it wrote nothing, and that the version of the request ID stands", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  await writer.keep(acmeCaller, acmeBilling, requestA);
+  const roll = rolls(consumerFleet());
+  await writer.rotate(acmeCaller, acmeBillingRotated, requestB, 1, roll);
+  await writer.rotate(acmeCaller, acmeBillingNewer, requestB, 1, roll);
+  expect(fake.logs).toContain(
+    `Rotate of API token billing-sync of suborg acme wrote nothing. The version of request ID ${requestB} stands at version 2: 2 rolled, 0 failed.`,
+  );
+});
+
 test("rotate refuses a token that is not kept yet, before any write and any roll", async () => {
   const fake = fakeStore();
   const fleet = consumerFleet();

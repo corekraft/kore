@@ -5,6 +5,7 @@ import {
   acmeCaller,
   acmeReader,
   acmeWriter,
+  consumers,
   fakeStore,
   globexCaller,
   globexRoleless,
@@ -74,6 +75,28 @@ test("keep after the newest version was deleted or destroyed is refused with the
   await expect(writer.keep(acmeCaller, acmeBilling, requestB)).rejects.toThrow(
     new Error(deletedMessage),
   );
+  expect(fake.writes).toHaveLength(1);
+});
+
+test("rotate after the newest version was deleted or destroyed is refused with the one text that names the restore and the new name, before any roll", async () => {
+  const fake = fakeStore();
+  const rolled: string[] = [];
+  const rollout = {
+    consumers,
+    rollUnlessOlder: async (consumer: string) => {
+      rolled.push(consumer);
+    },
+  };
+  await writerFor(fake).keep(acmeCaller, acmeBilling, requestA);
+  fake.deleteNewest("acme", "billing-sync");
+  await expect(
+    writerFor(fake).rotate(acmeCaller, acmeBilling, requestB, 1, rollout),
+  ).rejects.toThrow(
+    new Error(
+      "The newest version of API token billing-sync of suborg acme was deleted or destroyed, so rotate wrote nothing. If an operator restores that version in OpenBao, then run rotate at that version. If that version does not come back, keep the token under a new name and move its consumers to that name.",
+    ),
+  );
+  expect(rolled).toEqual([]);
   expect(fake.writes).toHaveLength(1);
 });
 

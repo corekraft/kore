@@ -97,7 +97,7 @@ export function suborgApiTokenWriter({
     checkRotateVersion(token, expectedVersion);
     const before = await readCurrent(store, token);
     if (before === undefined) {
-      throw new Error(notKeptRefusal(token));
+      throw new Error(await missingRefusal(store, token));
     }
     const attempt: Attempt = {
       requestId,
@@ -111,13 +111,24 @@ export function suborgApiTokenWriter({
       written.version,
       log,
     );
-    log(
-      `Rotated API token ${token.name} of suborg ${token.suborg} to version ${written.version}: ${rolled.length} rolled, ${failed.length} failed.`,
-    );
+    log(rotateLog(token, requestId, written, rolled.length, failed.length));
     return { ...written, rolled, failed };
   }
 
   return { find, keep, rotate };
+}
+
+function rotateLog(
+  token: SuborgApiToken,
+  requestId: string,
+  written: Written,
+  rolled: number,
+  failed: number,
+): string {
+  const summary = `${rolled} rolled, ${failed} failed.`;
+  return written.resumed
+    ? `Rotate of API token ${token.name} of suborg ${token.suborg} wrote nothing. The version of request ID ${requestId} stands at version ${written.version}: ${summary}`
+    : `Rotated API token ${token.name} of suborg ${token.suborg} to version ${written.version}: ${summary}`;
 }
 
 async function readCurrent(
@@ -217,6 +228,20 @@ function checkRotateVersion(token: SuborgApiToken, expectedVersion: number) {
       `The expected version of API token ${token.name} must be a whole number from 1 up, such as 2. Read the current version with find, then retry.`,
     );
   }
+}
+
+async function missingRefusal(
+  store: WriteStore,
+  token: SuborgApiToken,
+): Promise<string> {
+  const summaries = await store
+    .listTokens(token.suborg)
+    .catch((error: unknown) => {
+      throw new Error(scrubbed(error, [token.value]));
+    });
+  return summaries.some((summary) => summary.name === token.name)
+    ? deletedNewestRefusal(token, "rotate")
+    : notKeptRefusal(token);
 }
 
 function notKeptRefusal(token: SuborgApiToken): string {
