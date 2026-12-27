@@ -65,6 +65,7 @@ beforeEach(() => {
     file: "/repo/infra/environments/local/services/undercurrent.json",
     repository: source,
     signingRepository,
+    declaresFrontend: true,
   });
   vi.mocked(trustedAppSubjects).mockReturnValue([subject]);
   vi.mocked(appImageRecord).mockReturnValue(entry);
@@ -153,6 +154,46 @@ test("a ready verdict builds the image path from repository, verifies the signin
     "undercurrent",
     entry,
   );
+});
+
+test("a lock with no frontend writes an entry with only the bff digest, and verifies only that", async () => {
+  const bffOnly: AppImageService = {
+    commit,
+    components: { bff: entry.components.bff },
+  };
+  vi.mocked(readServiceSourceRepository).mockResolvedValue({
+    file: "/repo/infra/environments/local/services/undercurrent.json",
+    repository: source,
+    signingRepository,
+    declaresFrontend: false,
+  });
+  vi.mocked(appImageRecord).mockReturnValue(bffOnly);
+
+  await expect(
+    lockAppImage(runner, repository, { ...request, frontend: undefined }),
+  ).resolves.toEqual(bffOnly);
+
+  expect(appImageRecord).toHaveBeenCalledWith(source, commit, undefined, bff);
+  expect(writeAppImageService).toHaveBeenCalledWith(
+    "/repo",
+    "local",
+    "undercurrent",
+    bffOnly,
+  );
+});
+
+test("a lock with no frontend is refused for a record that declares a frontend, naming the record file and the fix, and writes nothing", async () => {
+  vi.mocked(appImageRecord).mockReturnValue({
+    commit,
+    components: { bff: entry.components.bff },
+  });
+  await expect(
+    lockAppImage(runner, repository, { ...request, frontend: undefined }),
+  ).rejects.toThrow(
+    "/repo/infra/environments/local/services/undercurrent.json needs a frontend, because it has no spec.components block or names frontend in it. To fix: give --frontend with the frontend digest the platform workflow pushed, then rerun images lock",
+  );
+
+  expect(writeAppImageService).not.toHaveBeenCalled();
 });
 
 test("a migration that is not expand-only stops the lock before any write", async () => {

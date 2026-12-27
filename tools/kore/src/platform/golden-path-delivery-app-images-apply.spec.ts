@@ -82,6 +82,7 @@ beforeEach(() => {
       file: `/repo/services/${service}.yaml`,
       repository: `github.com/corekraft/${service}`,
       signingRepository: "github.com/corekraft/kore",
+      declaresFrontend: true,
     }),
   );
   vi.mocked(verifyAppImageService).mockResolvedValue("ready");
@@ -169,6 +170,29 @@ test("removes the appImages key when every service is absent, and warns naming e
 
   expect(result).not.toHaveProperty("goldenPathDelivery.appImages");
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining("undercurrent"));
+  expect(stderr).toHaveBeenCalledWith(expect.stringContaining("ledger"));
+});
+
+test("a service whose lock has only a bff image keeps the template images for it, and warns naming it", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      undercurrent: lockService("undercurrent"),
+      ledger: {
+        commit: sha,
+        components: { bff: lockService("ledger").components.bff },
+      },
+    },
+  });
+
+  const result = await applyGoldenPathAppImages(
+    repositoryWith(flagsOn),
+    runner,
+  );
+
+  expect(Object.keys(result.goldenPathDelivery?.appImages ?? {})).toEqual([
+    "undercurrent",
+  ]);
   expect(stderr).toHaveBeenCalledWith(expect.stringContaining("ledger"));
 });
 

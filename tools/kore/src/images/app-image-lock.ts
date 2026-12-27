@@ -2,9 +2,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { environmentStatePath } from "../runtime/index.js";
 
-const appImageComponentNames = ["frontend", "bff"] as const;
-
-type AppImageComponentName = (typeof appImageComponentNames)[number];
+export const appImageComponentNames = ["frontend", "bff"] as const;
 
 export interface AppImageComponent {
   repository: string;
@@ -18,7 +16,7 @@ export interface AppImageMigrationFile {
 
 export interface AppImageService {
   commit: string;
-  components: Record<AppImageComponentName, AppImageComponent>;
+  components: { bff: AppImageComponent; frontend?: AppImageComponent };
   migrations?: "expand-only";
   migrationFiles?: AppImageMigrationFile[];
 }
@@ -151,6 +149,9 @@ function checkService(
   }
   for (const name of appImageComponentNames) {
     const component = (components as Record<string, unknown>)[name];
+    if (name === "frontend" && component === undefined) {
+      continue;
+    }
     if (!component || typeof component !== "object") {
       throw refuse(`has no ${name} component for ${service}`);
     }

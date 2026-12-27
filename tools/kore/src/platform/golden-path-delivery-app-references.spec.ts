@@ -106,3 +106,19 @@ test("maps no lock to no app images", () => {
 test("maps a lock with no services to no app images", () => {
   expect(appImageValues({ version: 1, services: {} })).toEqual({});
 });
+
+test("leaves out a service whose lock has only a bff image, so its template images stay", () => {
+  const bffOnly = {
+    commit: "a".repeat(40),
+    components: {
+      bff: {
+        repository: "ghcr.io/corekraft/ledger/bff",
+        digest: `sha256:${"4".repeat(64)}`,
+      },
+    },
+  };
+
+  expect(appImageValues({ version: 1, services: { ledger: bffOnly } })).toEqual(
+    { appImages: {} },
+  );
+});

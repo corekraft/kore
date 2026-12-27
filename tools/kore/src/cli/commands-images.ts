@@ -48,7 +48,7 @@ async function lockCommand(context: CommandContext): Promise<number> {
   const request = {
     service: requiredFlag(parsed, "service", "lock"),
     commit: requiredFlag(parsed, "commit", "lock"),
-    frontend: requiredFlag(parsed, "frontend", "lock"),
+    frontend: stringFlag(parsed, "frontend"),
     bff: requiredFlag(parsed, "bff", "lock"),
     source: requiredFlag(parsed, "source", "lock"),
   };

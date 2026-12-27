@@ -58,6 +58,7 @@ beforeEach(() => {
     file: "record.yaml",
     repository: "github.com/corekraft/board",
     signingRepository: "github.com/corekraft/kore",
+    declaresFrontend: true,
   });
   vi.mocked(appImageReference)
     .mockReturnValueOnce("reference/")

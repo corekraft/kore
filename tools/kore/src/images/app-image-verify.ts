@@ -17,11 +17,15 @@ function lockCommand(service: string): string {
   return `kore images lock --environment <name> --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>`;
 }
 
-interface ComponentCheck {
+interface PresentComponent {
+  name: Component;
+  component: AppImageComponent;
+}
+
+interface ComponentCheck extends PresentComponent {
   runner: Runner;
   service: string;
   entry: AppImageService;
-  name: Component;
   repositoryName: string;
   subjects: readonly string[];
 }
@@ -33,14 +37,14 @@ export async function verifyAppImageService(
   source: string,
   subjects: readonly string[],
 ): Promise<AppImageVerdict> {
-  const present = await componentPresence(runner, service, entry);
-  const missing = componentNames.filter((name) => !present[name]);
-  if (missing.length === componentNames.length) {
+  const components = presentComponents(entry);
+  const missing = await missingComponents(runner, service, components);
+  if (missing.length === components.length) {
     return "absent";
   }
   if (missing.length > 0) {
     const listed = missing
-      .map((name) => `${name} at ${referenceOf(entry.components[name])}`)
+      .map(({ name, component }) => `${name} at ${referenceOf(component)}`)
       .join(", ");
     throw new Error(
       `app image service ${service} has ${listed} missing from its registry while the other component is present, so the service is half published and not ready. To fix: publish the service again from a new commit (the version tag may already be applied to ${entry.commit}), then run ${lockCommand(service)} with the new commit and digests`,
@@ -49,13 +53,14 @@ export async function verifyAppImageService(
   const repositoryName = sourceRepository(service, source);
   refuseSubjects(service, subjects);
   const failures: string[] = [];
-  for (const name of componentNames) {
+  for (const { name, component } of components) {
     failures.push(
       ...(await verifyComponent({
         runner,
         service,
         entry,
         name,
+        component,
         repositoryName,
         subjects,
       })),
@@ -73,21 +78,25 @@ function referenceOf(component: AppImageComponent): string {
   return `${component.repository}@${component.digest}`;
 }
 
-async function componentPresence(
+function presentComponents(entry: AppImageService): PresentComponent[] {
+  return componentNames.flatMap((name) => {
+    const component = entry.components[name];
+    return component === undefined ? [] : [{ name, component }];
+  });
+}
+
+async function missingComponents(
   runner: Runner,
   service: string,
-  entry: AppImageService,
-): Promise<Record<Component, boolean>> {
-  const presence = {} as Record<Component, boolean>;
-  for (const name of componentNames) {
-    presence[name] = await digestPresent(
-      runner,
-      service,
-      name,
-      entry.components[name],
-    );
+  components: readonly PresentComponent[],
+): Promise<PresentComponent[]> {
+  const missing: PresentComponent[] = [];
+  for (const item of components) {
+    if (!(await digestPresent(runner, service, item.name, item.component))) {
+      missing.push(item);
+    }
   }
-  return presence;
+  return missing;
 }
 
 async function digestPresent(
@@ -155,8 +164,8 @@ async function verifyAgainst(
   check: ComponentCheck,
   subject: string,
 ): Promise<string[]> {
-  const { runner, service, entry, name, repositoryName } = check;
-  const reference = referenceOf(entry.components[name]);
+  const { runner, service, entry, name, component, repositoryName } = check;
+  const reference = referenceOf(component);
   const flags = [
     "--certificate-identity",
     subject,

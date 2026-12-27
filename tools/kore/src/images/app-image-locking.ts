@@ -5,6 +5,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { componentRefusal } from "./app-image-components.js";
 import {
   writeAppImageService,
   type AppImageService,
@@ -17,7 +18,7 @@ import { readServiceSourceRepository } from "./service-source-repository.js";
 export interface AppImageLockRequest {
   service: string;
   commit: string;
-  frontend: string;
+  frontend?: string | undefined;
   bff: string;
   source: string;
 }
@@ -37,10 +38,11 @@ function checkRequest(request: AppImageLockRequest): void {
       `images lock has the commit ${request.commit}, which is not 40 lowercase hex characters (a tag or a short commit is refused). To fix: give the 40 hex commit the platform workflow was built from`,
     );
   }
-  for (const [name, digest] of [
-    ["frontend", request.frontend],
-    ["bff", request.bff],
-  ] as const) {
+  const named: Array<[string, string]> = [["bff", request.bff]];
+  if (request.frontend !== undefined) {
+    named.push(["frontend", request.frontend]);
+  }
+  for (const [name, digest] of named) {
     if (!digestPattern.test(digest)) {
       throw new Error(
         `images lock has the ${name} digest ${digest}, which is not sha256 with 64 hex characters (a tag is refused). To fix: give the digest the platform workflow pushed for ${name}`,
@@ -68,6 +70,10 @@ export async function lockAppImage(
     service,
   );
   const entry = appImageRecord(source.repository, commit, frontend, bff);
+  const refusal = componentRefusal(service, source, entry);
+  if (refusal !== undefined) {
+    throw new Error(refusal);
+  }
   const verdict = await verifyAppImageService(
     runner,
     service,

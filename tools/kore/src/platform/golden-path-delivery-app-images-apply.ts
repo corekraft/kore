@@ -51,6 +51,12 @@ export async function applyGoldenPathAppImages(
       subjects,
     );
     if (verdict === "ready") {
+      if (entry.components.frontend === undefined) {
+        process.stderr.write(
+          `warning: app image service ${service} has no frontend image in its lock, so the delivery keeps the template images for it. The delivery of a service with only a bff image is not built yet.\n`,
+        );
+        continue;
+      }
       verified[service] = entry;
     } else {
       process.stderr.write(
@@ -58,19 +64,30 @@ export async function applyGoldenPathAppImages(
       );
     }
   }
-  const appImages = Object.fromEntries(
-    Object.entries(verified).map(([service, entry]) => [
-      service,
-      {
-        frontend: `${entry.components.frontend.repository}@${entry.components.frontend.digest}`,
-        bff: `${entry.components.bff.repository}@${entry.components.bff.digest}`,
-      },
-    ]),
-  );
+  const appImages = lockedAppImages(verified);
   return withAppImages(
     repository,
     Object.keys(appImages).length === 0 ? undefined : appImages,
   );
+}
+
+function lockedAppImages(
+  verified: AppImageLock["services"],
+): Record<string, { frontend: string; bff: string }> {
+  const images: Array<[string, { frontend: string; bff: string }]> = [];
+  for (const [service, entry] of Object.entries(verified)) {
+    const { frontend, bff } = entry.components;
+    if (frontend !== undefined) {
+      images.push([
+        service,
+        {
+          frontend: `${frontend.repository}@${frontend.digest}`,
+          bff: `${bff.repository}@${bff.digest}`,
+        },
+      ]);
+    }
+  }
+  return Object.fromEntries(images);
 }
 
 function withAppImages(

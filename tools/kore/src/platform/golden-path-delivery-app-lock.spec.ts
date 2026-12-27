@@ -59,6 +59,7 @@ beforeEach(() => {
     file: `/repo/${undercurrentFile}`,
     repository: "github.com/corekraft/undercurrent",
     signingRepository: "github.com/corekraft/kore",
+    declaresFrontend: true,
   });
   vi.mocked(mergeApplicationImages).mockReturnValue(merged);
 });

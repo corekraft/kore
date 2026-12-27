@@ -156,6 +156,25 @@ test("images lock takes the environment lock once and prints the locked entry wi
   expect(print).toHaveBeenCalledWith(entry, true);
 });
 
+test("images lock needs no --frontend, and locks a service with only a bff image", async () => {
+  flagsOn(goldenPathAppImagesFlag, appImageTrustFlag);
+  vi.mocked(stringFlag).mockImplementation((_parsed, name) =>
+    name === "frontend" ? undefined : lockFlags[name],
+  );
+  const context = fakeContext({
+    command: "images",
+    action: "lock",
+    parsed: parsedArgs(),
+  });
+
+  await expect(imagesCommand(context)).resolves.toBe(0);
+  expect(lockAppImage).toHaveBeenCalledWith(
+    context.runner,
+    context.repository,
+    { service: "undercurrent", commit, bff, source },
+  );
+});
+
 const copyResult: AppImageCopyResult = {
   service: "undercurrent",
   images: [],

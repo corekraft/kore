@@ -38,7 +38,10 @@ export async function withLockedApplicationImages(
       service,
       file: relative(repository.root, source.file),
       repository: source.repository,
-      digests: [entry.components.frontend.digest, entry.components.bff.digest],
+      digests: [
+        entry.components.frontend?.digest,
+        entry.components.bff.digest,
+      ].filter((digest): digest is string => digest !== undefined),
     });
   }
   return {

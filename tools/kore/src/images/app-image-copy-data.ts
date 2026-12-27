@@ -14,7 +14,7 @@ export interface AppImageCopyData {
   entry: AppImageService;
   source: string;
   subjects: string[];
-  references: Record<"frontend" | "bff", string>;
+  references: { bff: string; frontend?: string };
 }
 
 export async function prepareAppImageCopy(
@@ -63,7 +63,11 @@ export async function prepareAppImageCopy(
     source,
     subjects,
     references: {
-      frontend: appImageReference(repository, entry.components.frontend),
+      ...(entry.components.frontend === undefined
+        ? {}
+        : {
+            frontend: appImageReference(repository, entry.components.frontend),
+          }),
       bff: appImageReference(repository, entry.components.bff),
     },
   };
