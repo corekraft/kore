@@ -8,7 +8,11 @@ import {
 } from "../runtime/index.js";
 import { assertLocalProfile } from "./local-profile.js";
 import { KeycloakTestUsers } from "./keycloak-test-user.js";
-import { approveSignIn, userCodesFrom } from "./proof-person-sign-in.js";
+import {
+  approveSignIn,
+  proofPersonMakeCommand,
+  userCodesFrom,
+} from "./proof-person-sign-in.js";
 import {
   forgetState,
   loadState,
@@ -82,7 +86,7 @@ async function refuseForeignConfigMap(
   const owner = existing.data?.["owner-login"] ?? "nobody";
   if (owner !== login) {
     throw new Error(
-      `The ConfigMap ${configMapName} in ${serviceNamespaceOf(repository)} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run the make step again on a cluster where no other owner has set it.`,
+      `The ConfigMap ${configMapName} in ${serviceNamespaceOf(repository)} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run \`${proofPersonMakeCommand}\` on a cluster where no other owner has set it.`,
     );
   }
   return existing.metadata?.resourceVersion ?? "";
@@ -167,14 +171,20 @@ export async function runMakeStep(
   await runProofPerson(repository, runner, users, state, codes);
 }
 
-async function main([step, state]: string[]): Promise<void> {
+export function stateDirectoryOf([step, state]: string[]): string {
+  if (step === "make" && state !== undefined) {
+    return state;
+  }
+  throw new Error(
+    `Give a step and a state directory. Run \`${proofPersonMakeCommand}\`.`,
+  );
+}
+
+async function main(args: string[]): Promise<void> {
+  const state = stateDirectoryOf(args);
   const repository = await loadRepository(liveEnvironment());
   const runner = new ProcessRunner();
-  if (step === "make" && state !== undefined) {
-    await runMakeStep(repository, runner, state, userCodesFrom(process.stdin));
-  } else {
-    throw new Error("Give a step: 'make <state-directory>'.");
-  }
+  await runMakeStep(repository, runner, state, userCodesFrom(process.stdin));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
