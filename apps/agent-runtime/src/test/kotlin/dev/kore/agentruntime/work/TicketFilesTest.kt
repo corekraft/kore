@@ -1,0 +1,180 @@
+package dev.kore.agentruntime.work
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class TicketFilesTest {
+    @Test
+    fun `lists each dash line of the section Files in backticks and stops at the next heading`() {
+        val body = "Text.\n\n## Files\n\n- `apps/agent-runtime/`\n- `docs/note.md`\n\n## Notes\n\n- `tools/harness/`\n"
+
+        assertEquals(listOf("apps/agent-runtime/", "docs/note.md"), TicketFiles.listedBy(body))
+    }
+
+    @Test
+    fun `lists no path when the ticket has no section Files`() {
+        assertEquals(emptyList<String>(), TicketFiles.listedBy("## Notes\n\n- `docs/note.md`\n"))
+    }
+
+    @Test
+    fun `allows a named file and each file below a named folder, and no other path`() {
+        val named = listOf("docs/note.md", "apps/agent-runtime/")
+
+        assertTrue(TicketFiles.allows(named, "docs/note.md"))
+        assertTrue(TicketFiles.allows(named, "apps/agent-runtime/src/Main.kt"))
+        assertFalse(TicketFiles.allows(named, "docs/other.md"))
+        assertFalse(TicketFiles.allows(named, "apps/agent-runtime-old/Main.kt"))
+        assertFalse(TicketFiles.allows(emptyList(), "docs/note.md"))
+    }
+
+    @Test
+    fun `refuses a named workflow, guard, agent file or agent configuration, and names the entry`() {
+        listOf(
+            ".github/workflows/ci.yml",
+            ".github/",
+            ".claude/settings.json",
+            "tools/harness/",
+            "tools/kore/.husky/pre-commit",
+            "AGENTS.md",
+            "apps/agent-runtime/CLAUDE.md",
+            ".envrc",
+        ).forEach { entry ->
+            assertEquals(entry, TicketFiles.refusedEntry(listOf("docs/note.md", entry)), entry)
+        }
+    }
+
+    @Test
+    fun `refuses a named folder that holds a guard, and the parent of one`() {
+        assertEquals("tools/", TicketFiles.refusedEntry(listOf("tools/")))
+        assertEquals("infra/", TicketFiles.refusedEntry(listOf("infra/")))
+    }
+
+    @Test
+    fun `refuses a named key file, key folder, RBAC template and policy folder`() {
+        listOf(
+            "apps/agent-runtime/deploy/signing.key",
+            "apps/agent-runtime/deploy/tls.pem",
+            "apps/agent-runtime/deploy/id_ed25519",
+            "apps/agent-runtime/keys/",
+            "infra/charts/platform/templates/agent-rbac.yaml",
+            "infra/policies/gatekeeper/constraints/one.yaml",
+        ).forEach { entry ->
+            assertEquals(entry, TicketFiles.refusedEntry(listOf(entry)), entry)
+        }
+    }
+
+    @Test
+    fun `refuses a named file of prod`() {
+        listOf("apps/agent-runtime/values-prod.yaml", "apps/agent-runtime/prod/values.yaml", "apps/agent-runtime/prod.env")
+            .forEach { entry ->
+                assertEquals(entry, TicketFiles.refusedEntry(listOf(entry)), entry)
+            }
+    }
+
+    @Test
+    fun `refuses an absolute path, a path with two dots and a path into git`() {
+        listOf("/etc/passwd", "docs/../AGENTS.md", "apps/../apps/x.kt", "apps/.git/config", "apps//x.kt", "apps/a\\b.kt")
+            .forEach { entry ->
+                assertEquals(entry, TicketFiles.refusedEntry(listOf(entry)), entry)
+            }
+    }
+
+    @Test
+    fun `refuses a named decision record or idea record, in the docs folder or in a domain`() {
+        listOf(
+            "docs/domains/agent-runtime/decisions/",
+            "docs/domains/agent-runtime/decisions/0425-a-record.md",
+            "docs/decisions/0001-a-record.md",
+            "docs/ideas/0273-an-idea.md",
+        ).forEach { entry ->
+            assertEquals(entry, TicketFiles.refusedEntry(listOf(entry)), entry)
+        }
+    }
+
+    @Test
+    fun `leaves docs and the agent runtime app unrefused`() {
+        listOf("docs/note.md", "apps/agent-runtime/", "apps/agent-runtime/src/main/kotlin/Main.kt", "docs/domains/agent-runtime/CHARTER.md")
+            .forEach { entry ->
+                assertNull(TicketFiles.refusedEntry(listOf(entry)), entry)
+            }
+    }
+
+    private fun assertPermitted(path: String) = assertTrue(TicketFiles.permits(listOf(path), path), path)
+
+    private fun assertRefused(path: String) = assertFalse(TicketFiles.permits(listOf(path), path), path)
+
+    @Test
+    fun `permits a change of the source of an app, of its bff and of its frontend`() {
+        listOf("apps/agent-runtime/src/main/kotlin/Main.kt", "apps/web/bff/src/Route.kt", "apps/web/frontend/src/App.tsx").forEach(::assertPermitted)
+    }
+
+    @Test
+    fun `permits a change of the source and of the integration tests of the tool kore`() {
+        listOf("tools/kore/src/Main.ts", "tools/kore/integration/config/one.spec.ts").forEach(::assertPermitted)
+    }
+
+    @Test
+    fun `permits a Markdown file below docs that is no decision, idea or agent file, and no other docs file`() {
+        listOf("docs/note.md", "docs/domains/agent-runtime/CHARTER.md").forEach(::assertPermitted)
+        assertRefused("docs/note.txt")
+    }
+
+    @Test
+    fun `permits the two relay files of the sandbox image by name, and no other file of the image`() {
+        listOf("apps/agent-runtime/image/relay.py", "apps/agent-runtime/image/test_relay.py").forEach(::assertPermitted)
+        assertRefused("apps/agent-runtime/image/work.py")
+    }
+
+    @Test
+    fun `refuses a change under apps grants, whole, whatever the case`() {
+        listOf("apps/grants/src/Main.kt", "apps/grants/bff/src/Route.kt", "Apps/Grants/src/Main.kt").forEach(::assertRefused)
+    }
+
+    @Test
+    fun `refuses a change under apps credential-provider, whole`() {
+        assertRefused("apps/credential-provider/src/main/Main.kt")
+    }
+
+    @Test
+    fun `refuses a change in a resources folder`() {
+        listOf("apps/web/src/main/resources/app.yml", "apps/web/src/resources/x.kt").forEach(::assertRefused)
+    }
+
+    @Test
+    fun `refuses a change in a migrations folder and in a folder named migration`() {
+        listOf("apps/web/src/migrations/V1.sql", "apps/web/src/migration/V2.sql").forEach(::assertRefused)
+    }
+
+    @Test
+    fun `refuses a change under tools kore src security`() {
+        assertRefused("tools/kore/src/security/Policy.ts")
+    }
+
+    @Test
+    fun `refuses a change under tools kore src ticket-result`() {
+        assertRefused("tools/kore/src/ticket-result/Check.ts")
+    }
+
+    @Test
+    fun `refuses a change under tools kore integration contracts`() {
+        assertRefused("tools/kore/integration/contracts/one.spec.ts")
+    }
+
+    @Test
+    fun `refuses a change in the result, work and policy packages of agent-runtime, main and test`() {
+        listOf(
+            "apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/result/ResultCheck.kt",
+            "apps/agent-runtime/src/test/kotlin/dev/kore/agentruntime/work/StoredTicketWorkTest.kt",
+            "apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/policy/Policy.kt",
+        ).forEach(::assertRefused)
+    }
+
+    @Test
+    fun `refuses a path in a new top folder that the section names, without a change to the list`() {
+        assertFalse(TicketFiles.permits(listOf("newtop/src/Main.kt"), "newtop/src/Main.kt"))
+        assertFalse(TicketFiles.permits(listOf("newtop/"), "newtop/src/Main.kt"))
+    }
+}
