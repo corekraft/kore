@@ -185,20 +185,13 @@ class GitHubAdapterPullRequestsTest {
     }
 
     @Test
-    fun `refuses when labels first exceeds reasonable limit`() {
-        GitHubStubWithTooManyLabels().use { stub ->
-            val result = adapter(stub).openPullRequests()
-
-            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
-        }
-    }
-
-    @Test
     fun `refuses with github-unavailable on GraphQL error with type`() {
         GitHubStubWithTypedGraphQLError().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).contains("GraphQL error GRAPHQL_PARSE_FAILED")
         }
     }
 
@@ -207,7 +200,20 @@ class GitHubAdapterPullRequestsTest {
         GitHubStubWithNonBooleanHasNextPage().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).contains("hasNextPage not boolean")
+        }
+    }
+
+    @Test
+    fun `refuses when data is absent`() {
+        GitHubStubWithAbsentData().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).contains("absent data")
         }
     }
 }

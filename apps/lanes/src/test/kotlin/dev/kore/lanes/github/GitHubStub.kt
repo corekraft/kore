@@ -115,7 +115,13 @@ class GitHubStubForPullRequests : GitHubTestServer {
 
             val firstMatches = Regex("""first:\s*(\d+)""").findAll(query).map { it.groupValues[1].toInt() }.toList()
             if (firstMatches.size < 3) return 400 to """{"errors":[{"message":"Invalid query"}]}"""
-            val nodeCount = firstMatches[0] * firstMatches[1] * firstMatches[2]
+            val prsCount = firstMatches[0]
+            val issuesCount = firstMatches[1]
+            val labelsCount = firstMatches[2]
+            if (issuesCount > 20 || labelsCount > 50) {
+                return 200 to """{"errors":[{"type":"MAX_NODE_LIMIT_EXCEEDED","message":"Node limit exceeded"}]}"""
+            }
+            val nodeCount = prsCount + (prsCount * issuesCount) + (prsCount * issuesCount * labelsCount)
             if (nodeCount > 500000) {
                 return 200 to """{"errors":[{"type":"MAX_NODE_LIMIT_EXCEEDED","message":"Node limit exceeded"}]}"""
             }
@@ -450,7 +456,7 @@ class GitHubStubWithAbsentLabels : GitHubTestServer {
     override fun close() = server.stop(0)
 }
 
-class GitHubStubWithTooManyLabels : GitHubTestServer {
+class GitHubStubWithAbsentData : GitHubTestServer {
     private val received = mutableListOf<TestRequest>()
     private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
     override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
@@ -466,7 +472,7 @@ class GitHubStubWithTooManyLabels : GitHubTestServer {
                 received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
             }
             val (status, responseBody) = when {
-                path == "/graphql" -> 200 to """{"errors":[{"type":"MAX_NODE_LIMIT_EXCEEDED","message":"Node limit exceeded"}]}"""
+                path == "/graphql" -> 200 to """{"data":null}"""
                 else -> 404 to """{"message":"Not Found"}"""
             }
             val bytes = responseBody.toByteArray()
