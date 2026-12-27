@@ -67,8 +67,14 @@ warn` admits with a warning, `enforce` denies
 Local is on `enforce`; a new policy starts on `warn`.
 
 The offline tests prove refusal with violations, with stale or missing
-evidence, and the rollback. The live round trip is opt-in:
-`npm --prefix tools/kore run test:live:policy` promotes
+evidence, and the rollback. The live round trip is opt-in, and it needs the two platform locks that
+`kore local up` takes, each in its own variable. `KORE_PLATFORM_CHART_LOCK`
+names the `platform-charts.lock.json`, fetched with
+`kore local fetch-lock --output <platform-charts.lock.json> --newest-on-main`.
+`KORE_PLATFORM_TEMPLATE_LOCK` names the `template-images.lock.json`, fetched
+with `gh release download --pattern template-images.lock.json --dir <directory>`.
+Run it as `KORE_PLATFORM_CHART_LOCK=<path> KORE_PLATFORM_TEMPLATE_LOCK=<path>
+npm --prefix tools/kore run test:live:policy`. It promotes
 `kore-workload-identity`, proves a default-ServiceAccount workload is rejected,
 rolls back, and proves it is admitted again. It has not run live yet, and no
 committed constraint is promoted.

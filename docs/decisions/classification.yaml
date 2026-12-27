@@ -1562,6 +1562,11 @@
       "home": "catalog-engine",
       "why": "The portability check skips YAML comments only in upstream copies of platform charts, and a projected token audience is lower-case words joined by hyphens.",
     },
+  "0409":
+    {
+      "home": "agent-runtime",
+      "why": "Makes the list of refused files of a result stricter, which the agent runtime service checks.",
+    },
   "0411":
     {
       "home": "agent-runtime",
@@ -1596,5 +1601,30 @@
     {
       "home": "platform",
       "why": "Sets the language rule for every tool under tools/, which binds the whole repository.",
+    },
+  "0425":
+    {
+      "home": "agent-runtime",
+      "why": "Gives the first ticket of a marked agent sandbox a smaller form, refining the agent-runtime record on the holding repository for that ticket only.",
+    },
+  "0427":
+    {
+      "home": "platform",
+      "why": "Sets which sources the golden path workload chart admits to a service's pods and database, behind a flag.",
+    },
+  "0428":
+    {
+      "home": "agent-runtime",
+      "why": "Lets one ticket of a marked agent sandbox bring out two image files of the relay, refining the agent-runtime record on the first ticket for that one ticket only.",
+    },
+  "0429":
+    {
+      "home": "images",
+      "why": "Decides which flag turn-on commits the publish evaluation accepts and what the image attestation then says.",
+    },
+  "0433":
+    {
+      "home": "host-node",
+      "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
     },
 }

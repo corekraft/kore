@@ -2,6 +2,7 @@ package dev.kore.lanes.security
 
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.github.LinkedIssuesController
 import dev.kore.lanes.probe.ProbeController
 import dev.kore.lanes.view.LanesPagesController
 import org.springframework.context.annotation.Bean
@@ -49,6 +50,7 @@ class SecurityConfiguration {
                     "/requests",
                     "/requests/*",
                     "/admissions/*",
+                    LinkedIssuesController.PATH,
                     "/actuator/health",
                     "/actuator/health/readiness",
                     "/actuator/health/liveness",

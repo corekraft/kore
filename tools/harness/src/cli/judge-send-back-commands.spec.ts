@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   hasSentBack,
   approvedAfter,
+  readPr,
   sendBackBody,
   sentBackAt,
+  trustOf,
 } from "../judge/index.js";
 import { APPROVAL_REFUSAL, signedBody } from "../sender/index.js";
-import { JUDGE_ENV, REPO, ROOT } from "./judge-command-support.js";
+import { JUDGE_ENV, REPO, ROOT, prView } from "./judge-command-support.js";
 import {
   LOGGED_AT,
   refusalOf,
@@ -26,6 +28,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   readPr: vi.fn(),
   sentBackAt: vi.fn(() => undefined),
   sendBackBody: vi.fn(),
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
 }));
 vi.mock("./judge-verdict.js", () => ({
   trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
@@ -51,6 +54,62 @@ vi.mock("./text-option.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./text-option.js")>()),
   readTextOption: vi.fn(),
 }));
+
+describe("judge send-back checks the reason with the owner trust, so an outside comment does not count", () => {
+  it("passes the owner trust and the view with the outside comment to hasSentBack", async () => {
+    const { context } = sendBackOf();
+    const outside = {
+      body: "too slow",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    const view = prView({ comments: [outside] });
+    vi.mocked(readPr).mockResolvedValue(view);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await sendBackCommand.run(context);
+
+    expect(hasSentBack).toHaveBeenCalledWith(view, expect.any(String), {
+      owner: "junners",
+    });
+  });
+
+  it("prints the left-out notice for a send-back from an outside account", async () => {
+    const { context } = sendBackOf();
+    const stderr = vi.spyOn(context.deps, "stderr");
+    const outside = {
+      body: "Sent back by the judge: too slow",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    vi.mocked(readPr).mockResolvedValue(prView({ comments: [outside] }));
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await sendBackCommand.run(context);
+
+    expect(stderr).toHaveBeenCalledWith(
+      "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).\n",
+    );
+  });
+});
+
+describe("judge send-back reads the time of an earlier send-back with the owner trust", () => {
+  it("passes the owner trust to sentBackAt when the reason is already on the head", async () => {
+    const { context } = sendBackOf();
+    vi.mocked(hasSentBack).mockReturnValue(true);
+    vi.mocked(trustOf).mockResolvedValue({ owner: "junners" });
+
+    await sendBackCommand.run(context);
+
+    expect(sentBackAt).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      { owner: "junners" },
+    );
+  });
+});
 
 describe("judge send-back posts the reason", () => {
   it("posts the signed reason on the PR and records a send-back event named by its head", async () => {

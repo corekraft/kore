@@ -20,6 +20,7 @@ import dev.kore.agentruntime.sandbox.SignInChanged
 import dev.kore.agentruntime.sandbox.withoutOutput
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import dev.kore.agentruntime.work.WorkRelay
 import java.nio.file.Files
 import java.time.Instant
 import org.slf4j.LoggerFactory
@@ -82,6 +83,8 @@ private const val SUSPENDING = "ACTOR_STATE_SUSPENDING"
 private const val SUSPENDED = "ACTOR_STATE_SUSPENDED"
 private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgument", "FailedPrecondition", "NotFound")
 
+internal fun actorOf(id: String): String = "$ACTOR_PREFIX$id"
+
 class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
@@ -136,6 +139,9 @@ class SubstrateSandboxCluster(
 
     private val json = JsonMapper.builder().build()
     private val egress = EgressPolicy.listed()
+
+    fun workRelay(): WorkRelay? =
+        (channel as? RouterChannel)?.let { RouterWorkRelay(it) { id -> requirePolicy(actorOf(id)) } }
 
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         requireSupported(spec)
@@ -422,8 +428,6 @@ class SubstrateSandboxCluster(
             )
         }
     }
-
-    private fun actorOf(id: String): String = "sandbox-$id"
 
     private fun actor(id: String): JsonNode? {
         val name = actorOf(id)
