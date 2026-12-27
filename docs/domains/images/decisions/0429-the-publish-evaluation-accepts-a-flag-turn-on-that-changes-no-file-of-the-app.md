@@ -28,6 +28,7 @@ The refusal protects nothing. The image holds only the files of the app, and the
 3. The attestation of an accepted turn-on says `no-behaviour-change`. The pattern in the attestation describes the image, and the image did not change. The commit on main keeps the record of the turn-on.
 4. The head commit can be a turn-on while one earlier commit in the range changes the app. The evaluation then judges the earlier commit by its own trailer.
 5. The evaluation does not check the proof of the turn-on. The judge does that before the merge, and stays the only place that does.
+6. Only the publish evaluation accepts `activation`. The pull request check of an app still refuses it. A pull request that changes the app is not only a turn-on.
 
 ## Other ways considered
 

@@ -183,6 +183,7 @@ the diff contradicts: a migration under migrations/ forces expand-contract, a ne
 flag forces feature-flagged, and only tests and docs may claim no-behaviour-change.
 A commit that only turns a flag on declares activation: it passes when it changes no
 file of the app but tests and docs, and the report then attests no-behaviour-change.
+"app-check" still refuses activation.
 It refuses a version already published for another digest. A flag past its
 expiry only warns and never fails. --version is the manifest semver plus the
 commit SHA; --digest is the candidate image's sha256.

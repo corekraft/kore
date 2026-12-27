@@ -11,6 +11,7 @@ import { rangePattern, type RangeCommit } from "./range-pattern.js";
 import {
   identityTrailer,
   patternFailures,
+  refusedPattern,
   safetyTrailer,
   type PatternInput,
 } from "./safety-pattern.js";
@@ -67,6 +68,17 @@ export async function checkPattern(
         ? []
         : [correctionWarning(reads.correction, subject(reads.message))],
   };
+}
+
+export async function turnOnFailures(source: AppSource): Promise<string[]> {
+  const commits = await source.commits();
+  const judged =
+    commits.length > 1
+      ? commits.map((commit) => commit.message)
+      : [await source.headMessage()];
+  return judged.some((message) => safetyTrailer(message) === ACTIVATION)
+    ? [refusedPattern(ACTIVATION)]
+    : [];
 }
 
 function attestedPattern(pattern: string | undefined): string | undefined {

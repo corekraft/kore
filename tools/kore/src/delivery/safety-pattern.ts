@@ -45,6 +45,10 @@ export function identityTrailer(message: string): string | undefined {
   return IDENTITY_TRAILER.exec(message)?.[1];
 }
 
+export function refusedPattern(pattern: string): string {
+  return `Safety-pattern must be one of ${ACCEPTED_PATTERNS.join(", ")}; got "${pattern}"`;
+}
+
 export function patternFailures(input: PatternInput): string[] {
   const { pattern, changedPaths, newFlags, identity } = input;
   const owner = input.owner ?? HEAD_COMMIT;
@@ -57,9 +61,7 @@ export function patternFailures(input: PatternInput): string[] {
     return activationFailures(changedPaths, owner);
   }
   if (!ACCEPTED_PATTERNS.includes(pattern)) {
-    return [
-      `Safety-pattern must be one of ${ACCEPTED_PATTERNS.join(", ")}; got "${pattern}"`,
-    ];
+    return [refusedPattern(pattern)];
   }
   const failures: string[] = [];
   const migrates = changedPaths.some((path) =>

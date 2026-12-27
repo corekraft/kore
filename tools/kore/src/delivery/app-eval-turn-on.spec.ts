@@ -6,7 +6,7 @@ import {
   today,
   version,
 } from "./app-eval.fixtures.js";
-import { evaluateApp } from "./app-eval.js";
+import { evaluateApp, safetyPatternFailures } from "./app-eval.js";
 import type { AppCommit, AppSource } from "./app-source.js";
 import { statement } from "./attestation.js";
 import { checkCandidate } from "./candidate.js";
@@ -80,5 +80,33 @@ test("a turn-on that itself changes an app source file fails the evaluation and 
   expect(report.verdict).toBe("fail");
   expect(report.failures).toEqual([
     "commit aaaaaaa (feat: change the app): activation only turns a flag on, and this commit also changes src/app.ts; put the change in its own pull request with the safety pattern that fits it",
+  ]);
+});
+
+test("the pull request check of an app still refuses a flag turn-on, alone or in a range", async () => {
+  const refused = [
+    'Safety-pattern must be one of no-behaviour-change, feature-flagged, dark-launched, expand-contract, branch-by-abstraction; got "activation"',
+  ];
+  expect(
+    await safetyPatternFailures(turnOnAfter(), { identitySource: true }),
+  ).toEqual(refused);
+  expect(
+    await safetyPatternFailures(
+      turnOnAfter(appCommit("branch-by-abstraction"), appCommit("activation")),
+      { identitySource: true },
+    ),
+  ).toEqual(refused);
+});
+
+test("a turn-on that adds a migration fails the evaluation and names the migration", async () => {
+  const migration = {
+    ...appCommit("activation"),
+    changedPaths: ["migrations/V2__note.sql"],
+  };
+  const report = await evaluateApp(turnOnAfter(migration), input);
+
+  expect(report.verdict).toBe("fail");
+  expect(report.failures).toEqual([
+    expect.stringContaining("also changes migrations/V2__note.sql"),
   ]);
 });
