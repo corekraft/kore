@@ -174,8 +174,8 @@ class CredentialProvider(
         var grantName = "none"
 
         fun line(outcome: String): String =
-            "credential decision sandboxId=$sandboxId workerIdentityId=$workerIdentityId " +
-                "suborg=$suborg grant=$grantName result=$outcome"
+            "credential decision sandboxId=${escaped(sandboxId)} workerIdentityId=${escaped(workerIdentityId)} " +
+                "suborg=${escaped(suborg)} grant=${escaped(grantName)} result=$outcome"
     }
 }
 
@@ -204,8 +204,18 @@ private fun outcomeOf(result: FetchResult): String = when (result) {
     is FetchResult.Unavailable -> "unavailable reason=\"${escaped(result.reason)}\" fix=\"${escaped(result.fix)}\""
 }
 
-internal fun escaped(text: String): String =
-    text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+internal fun escaped(text: String): String = buildString {
+    for (char in text) {
+        when {
+            char == '\\' -> append("\\\\")
+            char == '"' -> append("\\\"")
+            char == '\n' -> append("\\n")
+            char == '\r' -> append("\\r")
+            char.isISOControl() -> append("\\u").append("%04x".format(char.code))
+            else -> append(char)
+        }
+    }
+}
 
 private fun checkName(value: String, what: String): String {
     if (!NAME_FORM.matches(value)) {
