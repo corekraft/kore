@@ -1,6 +1,7 @@
 package dev.kore.lanes.github
 
 import dev.kore.lanes.credentials.ChartCredentialSource
+import dev.kore.lanes.credentials.chartCredentialConfigured
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.line.RequestSource
 import java.time.Instant
@@ -37,7 +38,7 @@ class GitHubPortConfiguration {
         @Value("\${lanes.github.repository:corekraft/kore}") repository: String,
     ): RequestSource {
         val log = LoggerFactory.getLogger("dev.kore.lanes.github")
-        val credentialConfigured = credentialFile.isNotBlank()
+        val credentialConfigured = isCredentialConfigured(credentialFile)
         return GitHubRequestSource(
             baseUrl = baseUrl,
             repository = repository,
@@ -48,4 +49,7 @@ class GitHubPortConfiguration {
             now = Instant::now,
         )
     }
+
+    private fun isCredentialConfigured(filePath: String): Boolean =
+        chartCredentialConfigured(filePath, System::getenv, GitHubPortSelector.REFERENCE)
 }
