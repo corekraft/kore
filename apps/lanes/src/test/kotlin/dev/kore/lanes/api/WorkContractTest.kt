@@ -51,7 +51,8 @@ class WorkContractTest {
     }
 
     private fun loadContract(): Map<String, Any?> {
-        val file = File("apps/agent-runtime/openapi/agent-runtime.openapi.json")
+        val repoRoot = java.nio.file.Paths.get("").toAbsolutePath()
+        val file = File(repoRoot.toFile(), "apps/agent-runtime/openapi/agent-runtime.openapi.json")
         val yaml = Yaml()
         return yaml.load(file.inputStream()) as Map<String, Any?>
     }

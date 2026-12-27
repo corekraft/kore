@@ -25,13 +25,15 @@ class FakeAllowancePortTest {
     }
 
     @Test
-    fun `records all calls`() {
-        port.allow("sandbox-id", 123)
-        port.allow("sandbox-id", 124)
-        port.allow("sandbox-id", 123)
+    fun `records all calls to allowGive`() {
+        port.allowGive("sandbox-id", 123)
+        port.allowGive("sandbox-id", 124)
+        port.allowGive("sandbox-id", 123)
 
         assertThat(port.recordedCalls).hasSize(3)
         assertThat(port.recordedCalls[0].sandboxId).isEqualTo("sandbox-id")
         assertThat(port.recordedCalls[0].ticketNumber).isEqualTo(123)
+        assertThat(port.recordedCalls[1].ticketNumber).isEqualTo(124)
+        assertThat(port.recordedCalls[2].ticketNumber).isEqualTo(123)
     }
 }
