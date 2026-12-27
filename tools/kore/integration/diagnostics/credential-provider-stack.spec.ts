@@ -282,6 +282,7 @@ test("keeps the operator token out of the shell trace when the caller turns trac
     );
     assert.match(run.output, /reads the operator token and applies nothing/);
     assert.doesNotMatch(run.output, new RegExp(operatorToken));
+    assert.doesNotMatch(run.output, /read -rs token/);
     assert.deepEqual(openBao.requests, []);
   });
 }, 300_000);
