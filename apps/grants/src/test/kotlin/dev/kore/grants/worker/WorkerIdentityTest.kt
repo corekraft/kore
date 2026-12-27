@@ -303,6 +303,21 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `a revoke by a client that is not listed writes one log line, and a line break in the id does not reach it`() {
+        val service = service()
+        service.issue(agent7, request())
+        logLines.clear()
+
+        assertThrows(WorkerIdentityRefused::class.java) {
+            service.revoke(WorkerCaller(azp = "cdn-client", suborg = "acme"), "wid-1\nforged line")
+        }
+
+        assertEquals(1, logLines.size, logLines.toString())
+        assertFalse(logLines.single().contains("\n"), logLines.single())
+        assertFalse(logLines.single().contains("forged line"), logLines.single())
+    }
+
+    @Test
     fun `only a listed client can revoke, and a refused revoke changes nothing`() {
         val service = service()
         val identity = service.issue(agent7, request()).identity.workerIdentityId

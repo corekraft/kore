@@ -3,15 +3,23 @@ package dev.kore.grants.worker
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.function.ThrowingSupplier
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.security.oauth2.jwt.JwtValidationException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.time.Duration
 import java.time.Instant
+import java.util.Base64
+import java.util.concurrent.atomic.AtomicReference
 
 private const val REALM_ISSUER = "https://keycloak.example/realms/platform"
 
@@ -39,6 +47,30 @@ class WorkerCallersTest {
     private fun callersKnowing(vararg tokens: Jwt): WorkerCallers {
         val byValue = tokens.associateBy { it.tokenValue }
         return WorkerCallers(JwtDecoder { value -> byValue[value] ?: throw BadJwtException("The token is not known.") })
+    }
+
+    @Test
+    fun `a key set that does not answer ends as 503 within twenty seconds`() {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            val held = AtomicReference<Socket?>()
+            Thread { held.set(server.accept()) }.apply { isDaemon = true; start() }
+            try {
+                val callers = WorkerCallers.of(REALM_ISSUER, "http://127.0.0.1:${server.localPort}/keys")
+                val refusal = assertTimeoutPreemptively(Duration.ofSeconds(20), ThrowingSupplier {
+                    assertThrows(WorkerIdentityRefused::class.java) { callers.resolve("Bearer ${unsignedToken()}") }
+                })
+                assertEquals(RefusalCode.KEY_SET_UNREACHABLE, refusal.code)
+            } finally {
+                held.get()?.close()
+            }
+        }
+    }
+
+    private fun unsignedToken(): String {
+        val encoder = Base64.getUrlEncoder().withoutPadding()
+        val header = encoder.encodeToString("""{"alg":"RS256"}""".toByteArray())
+        val payload = encoder.encodeToString("""{"iss":"$REALM_ISSUER","aud":"grants"}""".toByteArray())
+        return "$header.$payload.c2lnbmF0dXJl"
     }
 
     @Test
