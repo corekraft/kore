@@ -13,10 +13,7 @@ import {
 const snapshotTemplate = "templates/openbao-snapshot-job.yaml";
 const dailyTemplate = "templates/backup-job.yaml";
 const jobNamespace = "kore-backup";
-const freshnessNamespace = "kore-backup-freshness";
 const jobName = "kore-backup-openbao-snapshot";
-const flagOffRenderSha256 =
-  "b8e3d983653fc596727776bce91ad116f2ee89303d36d266ee4682d4c56eaa11";
 const egress = [
   "--set-json",
   'backupJobs.openbaoSnapshotEgress=[{"cidr":"192.0.2.0/24","port":443}]',
@@ -25,7 +22,6 @@ const egress = [
 ];
 
 interface Document {
-  apiVersion: string;
   kind: string;
   metadata: { name: string; namespace?: string };
   roleRef?: unknown;
@@ -37,8 +33,6 @@ interface Document {
         template: { spec: Container };
       };
     };
-    egress?: unknown[];
-    podSelector?: unknown;
   };
 }
 
@@ -49,7 +43,6 @@ interface Container {
     env: { name: string; value?: string }[];
   }[];
   volumes?: unknown[];
-  activeDeadlineSeconds?: number;
 }
 
 function renderTemplate(
@@ -105,12 +98,6 @@ async function snapshotJob(extra: string[] = egress): Promise<Container> {
   return cronJob.spec!.jobTemplate!.spec.template.spec;
 }
 
-function envOf(job: Container): Record<string, string | undefined> {
-  return Object.fromEntries(
-    job.containers![0]!.env.map(({ name, value }) => [name, value]),
-  );
-}
-
 function argOf(job: Container, flag: string): string {
   const args = job.containers![0]!.args;
   return args[args.indexOf(flag) + 1]!;
@@ -118,9 +105,8 @@ function argOf(job: Container, flag: string): string {
 
 test("with openbao-snapshots off, the whole chart renders the same bytes as before this change", async () => {
   const text = renderTemplate(await vpsRepository(true, copyFacts));
-  expect(Buffer.byteLength(text)).toBe(15743);
   expect(createHash("sha256").update(text).digest("hex")).toBe(
-    flagOffRenderSha256,
+    "b8e3d983653fc596727776bce91ad116f2ee89303d36d266ee4682d4c56eaa11",
   );
 });
 
@@ -230,10 +216,18 @@ test("the job runs the snapshot mode for the OpenBao namespace and cluster, with
 
 test("the job reads OpenBao at the address its values name over http, and logs in with a projected token for the openbao audience", async () => {
   const job = await snapshotJob();
-  expect(envOf(job)).toMatchObject({
-    KORE_OPENBAO_ADDR: "http://openbao-active.openbao:8200",
-    KORE_OPENBAO_TOKEN_PATH: "/var/run/secrets/openbao/token",
-  });
+  expect(job.containers![0]!.env).toEqual(
+    expect.arrayContaining([
+      {
+        name: "KORE_OPENBAO_ADDR",
+        value: "http://openbao-active.openbao:8200",
+      },
+      {
+        name: "KORE_OPENBAO_TOKEN_PATH",
+        value: "/var/run/secrets/openbao/token",
+      },
+    ]),
+  );
   expect(job.volumes).toContainEqual({
     name: "openbao-token",
     projected: {
@@ -256,7 +250,7 @@ test("the snapshot ServiceAccount may write the freshness record, through the da
   );
   const binding = documents.find((document) => document.kind === "RoleBinding");
   expect(binding).toMatchObject({
-    metadata: { namespace: freshnessNamespace },
+    metadata: { namespace: "kore-backup-freshness" },
     roleRef: {
       apiGroup: "rbac.authorization.k8s.io",
       kind: "Role",
