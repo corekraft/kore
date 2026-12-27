@@ -68,7 +68,10 @@ function fakeRunner(
   return { calls, runner };
 }
 
-function fakeUsers({ createFails = false }: { createFails?: boolean } = {}) {
+function fakeUsers({
+  createFails = false,
+  removeFails = false,
+}: { createFails?: boolean; removeFails?: boolean } = {}) {
   const removed: string[] = [];
   const create = vi.fn(async (_username: string, _password: string) => {
     if (createFails) {
@@ -77,6 +80,9 @@ function fakeUsers({ createFails = false }: { createFails?: boolean } = {}) {
     return "subject-1";
   });
   const remove = vi.fn(async (subject: string) => {
+    if (removeFails) {
+      throw new Error("keycloak refused the removal");
+    }
     removed.push(subject);
   });
   const findIdByUsername = vi.fn(async (_username: string) => undefined);
@@ -190,4 +196,32 @@ test("removes nothing and keeps no state when the person cannot be created", asy
   ).rejects.toThrow("keycloak is unavailable");
   expect(removed).toEqual([]);
   expect(memory.state).toEqual({ kubeContext, username: expect.any(String) });
+});
+
+test("keeps the first error of the step, reports the failed removal beside it with the user name, and keeps the saved state", async () => {
+  const { users } = fakeUsers({ removeFails: true });
+  const { runner } = fakeRunner((args) =>
+    args.includes("status") ? "rollout did not finish" : undefined,
+  );
+
+  const failure = await runProofPerson(
+    repository(),
+    runner,
+    users,
+    "proof-state",
+  ).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+
+  expect(failure).toBeInstanceOf(Error);
+  expect((failure as Error).message).toMatch(
+    /^rollout did not finish\..*proof-person-[0-9a-f]{8}.*keycloak refused the removal/,
+  );
+  expect((failure as Error).cause).toEqual(new Error("rollout did not finish"));
+  expect(memory.state).toEqual({
+    kubeContext,
+    username: expect.stringMatching(/^proof-person-[0-9a-f]{8}$/),
+    subject: "subject-1",
+  });
 });

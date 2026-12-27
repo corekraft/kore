@@ -125,11 +125,22 @@ async function makeProofPerson(
       "--timeout=300s",
     ]);
   } catch (error) {
-    await users.remove(subject);
+    try {
+      await users.remove(subject);
+    } catch (removeError) {
+      throw new Error(
+        `${messageOf(error)}. Removing the person ${username} also failed: ${messageOf(removeError)}. The saved state keeps ${username}, so the next run removes it.`,
+        { cause: error },
+      );
+    }
     await forgetPersonState(state, subject);
     throw error;
   }
   return { username, password, subject };
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 async function forgetPersonState(state: string, subject: string) {
