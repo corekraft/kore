@@ -438,5 +438,5 @@ stays on hold. Kore buys no API key.
 - Git holds no copy of the sign-in, not even encrypted.
 - Another credential in a sandbox is a violation of this record. A copy of the
   sign-in outside its sandbox is also a violation. The snapshot of the one test
-  of a move is the only exception. Then the lane stops, and the owner ends the
-  session at once.
+  of a move is the only exception. At a violation, the lane stops, and the
+  owner ends the session at once.
