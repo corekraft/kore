@@ -143,6 +143,52 @@ class WorkerIdentityRouteTest {
     }
 
     @Test
+    fun `issue answers 400 for a list that names one name twice, and no identity exists after it`() {
+        val response = mockMvc.perform(
+            post(ROUTE).contentType(MediaType.APPLICATION_JSON).content(issueJson(egress = "\"api-example\",\"api-example\"")),
+        )
+            .andExpect(status().isBadRequest())
+            .andReturn()
+            .response
+            .contentAsString
+
+        assertTrue(response.contains("`egress`"), response)
+        assertTrue(response.contains("names one name twice"), response)
+        mockMvc.perform(get("$ROUTE/wid-route-1")).andExpect(status().isNotFound())
+    }
+
+    @Test
+    fun `issue answers 400 that the body is not a JSON object for a body that cannot be read, and holds no content of it`() {
+        val unreadable = "{\"sandboxId\":\"sandbox-secret-name\""
+
+        val response = mockMvc.perform(post(ROUTE).contentType(MediaType.APPLICATION_JSON).content(unreadable))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value("The body is not a JSON object."))
+            .andExpect(jsonPath("$.fix").isNotEmpty())
+            .andReturn()
+            .response
+            .contentAsString
+
+        assertFalse(response.contains("sandbox-secret-name"), response)
+        mockMvc.perform(get("$ROUTE/wid-route-1")).andExpect(status().isNotFound())
+    }
+
+    @Test
+    fun `issue answers 400 that names the expiresAt field and its date form, and holds no content of the body`() {
+        val response = mockMvc.perform(post(ROUTE).contentType(MediaType.APPLICATION_JSON).content(issueJson(expiresAt = "tomorrow-ish")))
+            .andExpect(status().isBadRequest())
+            .andReturn()
+            .response
+            .contentAsString
+
+        assertTrue(response.contains("`expiresAt`"), response)
+        assertTrue(response.contains("2026-12-22T12:00:00Z"), response)
+        assertFalse(response.contains("tomorrow-ish"), response)
+        assertFalse(response.contains("deserialize"), response)
+        mockMvc.perform(get("$ROUTE/wid-route-1")).andExpect(status().isNotFound())
+    }
+
+    @Test
     fun `read answers 200 with the state and 404 for an unknown id`() {
         mockMvc.perform(post(ROUTE).contentType(MediaType.APPLICATION_JSON).content(issueJson()))
             .andExpect(status().isCreated())
