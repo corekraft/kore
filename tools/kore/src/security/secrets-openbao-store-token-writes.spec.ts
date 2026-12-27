@@ -129,3 +129,45 @@ test("writeToken refuses a token name or suborg that is not one segment, or a su
   }
   expect(bao.requests).toEqual([]);
 });
+
+test("writeToken refuses an expected version that is not a whole number from 0 up, before any request", async () => {
+  const bao = fakeBao();
+  const store = storeFor(bao);
+  for (const expectedVersion of [-1, 1.5]) {
+    await expect(
+      store.writeToken(
+        "acme",
+        "billing-sync",
+        value,
+        requestId,
+        expectedVersion,
+      ),
+    ).rejects.toThrow(/expected version/);
+  }
+  expect(bao.requests).toEqual([]);
+});
+
+test("writeToken's check-and-set refusal says to read the current version of the token, then retry at that version", async () => {
+  const store = storeAnswering(async () =>
+    json(400, {
+      errors: ["check-and-set parameter did not match the current version"],
+    }),
+  );
+  const error = await store
+    .writeToken("acme", "billing-sync", value, requestId, 0)
+    .catch((caught: unknown) => caught);
+  expect((error as Error).message).toContain(
+    "Read the current version of the token, then retry at that version.",
+  );
+});
+
+test("writeToken refuses an answer with no numeric version, and says to read the current version before a retry", async () => {
+  for (const body of [{}, { data: {} }]) {
+    const store = storeAnswering(async () => json(200, body));
+    await expect(
+      store.writeToken("acme", "billing-sync", value, requestId, 0),
+    ).rejects.toThrow(
+      /without a numeric version\..*read the current version of the token before a retry/,
+    );
+  }
+});
