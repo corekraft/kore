@@ -54,11 +54,38 @@ The consumer relies on four fields of the step 2 response: `lease_id` (string), 
 
 ## Database side
 
-The login is a member of the owner role `app`, as the DDL role is today. PostgreSQL refuses to drop a role that still owns objects. So, before its first DDL statement the hook runs `SET ROLE app`. The objects the migration creates then belong to `app`. The login owns nothing, so OpenBao drops it when the lease ends. The live proof checks that OpenBao drops the expired login.
+The login is a member of the DDL role `app_ddl`, and `app_ddl` is a member of the owner role `app`. PostgreSQL refuses to drop a role that still owns objects. So, before its first DDL statement the hook runs `SET ROLE app`. The objects the migration creates then belong to `app`. The login owns nothing, so OpenBao drops it when the lease ends. The live proof checks that OpenBao drops the expired login.
 
 ## The engine login's grant
 
-A statement in `spec.bootstrap.initdb.postInitSQL` or `spec.bootstrap.initdb.postInitApplicationSQL` of the Cluster grants a role to the login `WITH ADMIN OPTION`, in the form `GRANT <owner role> TO <login> WITH ADMIN OPTION`.
+A statement in `spec.bootstrap.initdb.postInitSQL` or `spec.bootstrap.initdb.postInitApplicationSQL` of the Cluster grants `app_ddl` to the login `WITH ADMIN OPTION`, in the form `GRANT app_ddl TO <login> WITH ADMIN OPTION`.
+
+The method below comes from [Decision (credentials): the method for the engine login, an addition of 2026-12-27](https://github.com/corekraft/kore/issues/3454#issuecomment-8123500680). The login can create and remove short-lived logins that have the rights of the database owner.
+
+### A new database
+
+- The cluster bootstrap step is `spec.bootstrap.initdb.postInitSQL`. It runs as the cluster superuser.
+- It creates the DDL role `app_ddl` and makes it a member of the owner role, `bootstrap.initdb.owner`.
+- It creates the engine login with `CREATEROLE`, without superuser rights and without a password.
+- It grants `app_ddl` to the login `WITH ADMIN OPTION`, in the form `GRANT app_ddl TO <login> WITH ADMIN OPTION`.
+- `spec.managed.roles` does not name the login. The role step of the operator leaves the login's memberships as they are. It names `app_ddl` with `inRoles: [app]`, and the operator adopts the role that the bootstrap made.
+- The engine makes each short-lived login a member of `app_ddl`. The migration hook runs `SET ROLE app`, as the Database side section says.
+- The first password comes from the first-value step of [Decision (credentials): the five choices for the migration DDL credential](https://github.com/corekraft/kore/issues/3454#issuecomment-7452809834).
+
+### A database that stands
+
+The bootstrap SQL does not run on it. The turn-on ticket of each environment holds its own step for this work.
+
+- `app_ddl` exists before the step, because the flag needs `database-role-split`.
+- The step gives the exact statements, a read-back and a way back.
+- The cluster superuser runs the statements once. They create the login and make the grant.
+- The read-back shows that the login has `CREATEROLE`, has no superuser rights and holds `ADMIN OPTION` on `app_ddl`.
+- The way back ends each live short-lived login first. Then it removes the grant and the login. It does not use `CASCADE`.
+- On nonprod, owner-main says yes. On production, the owner says yes. No code does this step by itself.
+
+### Turn-on watch
+
+The turn-on work holds this watch: the members of `app_ddl` are only the engine login and the logins of live leases.
 
 ## Sealed or refused
 
