@@ -1,29 +1,31 @@
 ---
 status: accepted
-summary: The lane client of kore-nonprod has a recorded exception for its secret on the agent runner host until 2027-01-31 at the latest, and the review of record 0366 chooses what replaces it.
+summary: The lane client of kore-nonprod has a recorded exception for its secret on the agent runner host until 2027-01-31 at the latest, and the review of No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner chooses what replaces it.
 date: 2026-12-27
 last-verified: 2026-12-27
 ---
 
 # ADR 0431: The secret of the lane client may sit on the agent runner host until 2027-01-31
 
-Refines: [ADR 0366](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md).
+Refines: [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md).
+
+Source: [feat(identity): nonprod declares the lane client of agent-runtime, off by default](https://github.com/corekraft/kore/issues/9351)
 
 ## Context
 
-[ADR 0366](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) permits one temporary client secret for one caller outside the cluster. It keeps the secret in no file, unless owner-main accepts a recorded exception first. The record 0355, in [pull request 8514](https://github.com/corekraft/kore/pull/8514), states how the host holds the secret.
+[No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) permits one temporary client secret for one caller outside the cluster. It keeps the secret in no file, unless owner-main accepts a recorded exception first. The record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) states how the host holds the secret.
 
 The owner permitted this exception on 2026-12-27.
 
 ## Decision
 
 - **What.** The client secret of one Keycloak client, `agent-nonprod-lane`, for kore-nonprod only. It is never for prod. This record declares that client.
-- **Where.** Two places outside the secrets store. One is the agent runner host, in one systemd encrypted credential with file mode 600, as the record 0355 states. The other is the Secret `agent-nonprod-lane-oidc` in the cluster.
+- **Where.** Two places outside the secrets store. One is the agent runner host, in one systemd encrypted credential with file mode 600, as the record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) states. The other is the Secret `agent-nonprod-lane-oidc` in the cluster.
 - **Until when.** Until 2027-01-31, or until the review before the second lane moves to a sandbox. The earlier one counts.
 - **Who ends it.** The identity lead ends it: it sets `disabled: true` on the client. A person deletes the credential on the host. The declaration and the Secret in the cluster go too.
-- **What replaces it.** An identity that needs no stored secret. The review in ADR 0366 chooses between a SPIRE server and a caller inside the cluster.
+- **What replaces it.** An identity that needs no stored secret. The review in [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) chooses between a SPIRE server and a caller inside the cluster.
 
-The record 0355 states who can read the secret. It also states the rotation and the revoke.
+The record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) states who can read the secret. It also states the rotation and the revoke.
 
 The secret goes onto the host only when these limits work:
 
@@ -39,6 +41,6 @@ A person puts the secret on the host, and only after a go of owner-main. The sec
 
 - After 2027-01-31, this secret needs a new decision of the owner.
 - A ticket reminds the identity lead on 2027-01-24.
-- This record changes one limit of ADR 0366: the secret does not go through the Secrets API. Each other limit stays.
+- This record changes one limit of [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md): the secret does not go through the Secrets API. Each other limit stays.
 - With the flag of this client on, the platform realm keeps the events of client logins and their errors. It keeps them for every client, for 14 days at most. This setting stays after the flag goes off, until a person removes it.
 - On kore-local, a test of this client uses a throwaway secret in the Secret agent-nonprod-lane-oidc.
