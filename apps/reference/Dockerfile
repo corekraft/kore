@@ -3,8 +3,6 @@ LABEL org.opencontainers.image.source="https://github.com/corekraft/kore"
 WORKDIR /app
 COPY package.json ./
 COPY src ./src
-USER 0
-RUN apk add --no-cache zlib=1.4-r0
 USER 1000:1000
 EXPOSE 8080
 CMD ["node", "--experimental-strip-types", "src/server.ts"]
