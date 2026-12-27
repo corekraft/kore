@@ -28,14 +28,13 @@ internal fun grantsHttpClient(): HttpClient = HttpClient.newBuilder()
 class GrantsWorkerGrants(
     private val baseUrl: URI,
     private val bearerToken: () -> String? = { null },
-    private val limit: Duration = TIMEOUT,
     private val http: HttpClient = grantsHttpClient(),
 ) : WorkerGrants {
     private val mapper = ObjectMapper()
 
     override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity? {
-        val wait = Duration.ofMillis(minOf(limit.toMillis(), deadline.remainingMillis()))
-        if (wait.isZero) {
+        val limit = Duration.ofMillis(minOf(TIMEOUT.toMillis(), deadline.remainingMillis()))
+        if (limit.isZero) {
             throw GrantsFailure(
                 "the fetch reached its time limit before Grants was asked",
                 "Retry the fetch. The whole fetch has a time limit of 3.5 seconds.",
@@ -43,7 +42,7 @@ class GrantsWorkerGrants(
         }
         val query = "sandboxId=" + URLEncoder.encode(sandboxId, StandardCharsets.UTF_8)
         val request = HttpRequest.newBuilder(baseUrl.resolve("/api/v1/worker-identities?$query"))
-            .timeout(wait)
+            .timeout(limit)
             .header("Accept", "application/json")
         bearerToken()?.let { token ->
             try {
@@ -55,7 +54,7 @@ class GrantsWorkerGrants(
                 )
             }
         }
-        val response = send(request.GET().build(), wait)
+        val response = send(request.GET().build(), limit)
         return when (response.statusCode()) {
             200 -> readIdentity(response.body())
             404 -> null

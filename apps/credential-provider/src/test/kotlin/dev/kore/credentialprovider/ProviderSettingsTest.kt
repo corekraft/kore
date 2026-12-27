@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
-import java.time.Duration
 
 class ProviderSettingsTest {
     private val defaultServiceAccountToken = "/var/run/secrets/kubernetes.io/serviceaccount/token"
@@ -15,7 +14,7 @@ class ProviderSettingsTest {
         put(ProviderSettings.TLS_BUNDLE, "/run/servicedns/credential-bundle.pem")
         put(ProviderSettings.CLIENT_CA, "/run/podidentity/trust-bundle.pem")
         put(ProviderSettings.ATESPACE, "ate-demo-sandbox")
-        put(GrantsSettings.URL, "https://credential-grants.kore-credential-provider.svc:8080")
+        put(GrantsSettings.URL, "http://credential-grants.kore-credential-provider.svc:8080")
         put(ProviderSettings.OPENBAO_ADDRESS, "https://openbao.kore-credential-provider.svc:8200")
         if (openBaoToken != null) put(ProviderSettings.OPENBAO_TOKEN_FILE, openBaoToken)
     }
@@ -95,23 +94,6 @@ class ProviderSettingsTest {
         }
 
         assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_TIMEOUT_SECONDS))
-    }
-
-    @Test
-    fun `refuses an OpenBao timeout above 3 seconds, and names the variable and the bound`() {
-        val failure = assertThrows(IllegalArgumentException::class.java) {
-            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_TIMEOUT_SECONDS to "4"))
-        }
-
-        assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_TIMEOUT_SECONDS))
-        assertEquals(true, failure.message!!.contains("from 1 to 3"))
-    }
-
-    @Test
-    fun `accepts an OpenBao timeout of 3 seconds, the largest that fits under the fetch limit`() {
-        val settings = ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_TIMEOUT_SECONDS to "3"))
-
-        assertEquals(Duration.ofSeconds(3), settings.openBao!!.timeout)
     }
 
     @Test

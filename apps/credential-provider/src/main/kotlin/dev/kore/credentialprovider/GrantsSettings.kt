@@ -25,7 +25,7 @@ data class GrantsSettings(val url: URI, val tokenFile: Path?) {
         const val URL = "KORE_CREDENTIAL_PROVIDER_GRANTS_URL"
         const val TOKEN_FILE = "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_FILE"
 
-        private const val EXAMPLE = "https://credential-grants.kore-credential-provider.svc:8080"
+        private const val EXAMPLE = "http://credential-grants.kore-credential-provider.svc:8080"
 
         fun from(env: Map<String, String>): GrantsSettings {
             val text = env[URL]
@@ -39,9 +39,6 @@ data class GrantsSettings(val url: URI, val tokenFile: Path?) {
             }
             require(url.scheme in setOf("http", "https") && url.host != null) {
                 "$URL is \"$text\", which has no http or https scheme and host. Set it to the address of Grants, such as $EXAMPLE."
-            }
-            require(url.scheme == "https") {
-                "$URL is \"$text\", which is plain http, so the token would cross the network unencrypted. Set it to an https address, such as $EXAMPLE."
             }
             return GrantsSettings(url, env[TOKEN_FILE]?.takeIf { it.isNotBlank() }?.let { Path.of(it) })
         }
