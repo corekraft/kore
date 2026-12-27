@@ -25,13 +25,6 @@ const contractNames: Record<string, string> = {
   lastSuccessSizeMetric: "kore:backup_last_success_size_bytes",
 };
 
-const openbaoSnapshotArgs = [
-  "--set-json",
-  `backupJobs.openbaoSnapshotEgress=${JSON.stringify([{ cidr: "192.0.2.0/24", port: 443 }])}`,
-  "--set-string",
-  "backupJob.openbaoSealKeyId=kore-vps-static-seal-1",
-];
-
 const backupFactsArgs = [
   "--set-json",
   `backupFacts=${JSON.stringify({ targetKind: "off-host", services: {} })}`,
@@ -160,10 +153,7 @@ test("with both backup flags on and the job values set, the vps platform-config 
     "database-backups": true,
     "openbao-snapshots": true,
   });
-  const rendered = await render(repository, [
-    ...backupFactsArgs,
-    ...openbaoSnapshotArgs,
-  ]);
+  const rendered = await render(repository, backupFactsArgs);
   assert.match(rendered, /^kind: ConfigMap$/m);
 });
 
@@ -187,7 +177,6 @@ test("with openbao-snapshots on, a blank OpenBao snapshot CronJob name refuses t
   });
   const message = await refusal(repository, [
     ...backupFactsArgs,
-    ...openbaoSnapshotArgs,
     "--set-string",
     "backupJobs.openbaoSnapshotCronJob=",
   ]);
