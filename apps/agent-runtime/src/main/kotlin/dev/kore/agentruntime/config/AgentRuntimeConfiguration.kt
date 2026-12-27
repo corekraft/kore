@@ -16,11 +16,17 @@ import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.FlaggerSource
 import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
+import dev.kore.agentruntime.result.GitHubHosts
+import dev.kore.agentruntime.result.HttpGitHubTransport
 import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.CredentialFilter
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.NoFilter
+import dev.kore.agentruntime.sandbox.NoResults
 import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.ServiceHistory
@@ -37,6 +43,10 @@ import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
+import dev.kore.agentruntime.substrate.withTemplateFile
+import dev.kore.agentruntime.work.GitHubTicketSources
+import dev.kore.agentruntime.work.StoredTicketWork
+import dev.kore.agentruntime.work.TicketWork
 import jakarta.servlet.http.HttpServletRequest
 import java.io.File
 import java.nio.file.Path
@@ -91,7 +101,7 @@ class AgentRuntimeConfiguration {
             }
             return KubernetesSandboxCluster(api, settings)
         }
-        val substrate = settings.substrate
+        val substrate = settings.substrate.withTemplateFile()
         check(substrate.kubeconfig.isNotBlank()) {
             "The flag $SUBSTRATE is on and agent-runtime.substrate.kubeconfig is not set. " +
                 "Set it to a kubeconfig of the cluster that runs Substrate; the default kubeconfig is never used."
@@ -132,7 +142,9 @@ class AgentRuntimeConfiguration {
             "The flag $SUBSTRATE is on and $outside. A sign-in must not live longer than the decision records allow."
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
-        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate)
+        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate) {
+            flags.isOn(START_WAITS, CLUSTER_SUBJECT)
+        }
         val records = SandboxRecordFiles(Path.of(substrate.records))
         return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
@@ -173,6 +185,7 @@ class AgentRuntimeConfiguration {
         notices: ServiceHistory,
         flags: FlagSource,
         person: PersonValues,
+        credentialFilter: ObjectProvider<CredentialFilter>,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -184,14 +197,35 @@ class AgentRuntimeConfiguration {
         identity = identity.getIfAvailable(),
         signIns = signIns.getIfAvailable { signInFor(cluster) },
         history = notices,
-        results = results.getIfAvailable { ResultsPort { false } },
+        results = results.getIfAvailable { NoResults },
         flags = flags,
         personClientId = person.clientId,
+        credentialFilter = credentialFilter.getIfAvailable { NoFilter },
     )
 
     @Bean
     fun expirySweeper(service: SandboxService, settings: AgentRuntimeSettings, clock: Clock): ExpirySweeper =
         ExpirySweeper(service, settings, clock)
+
+    @Bean
+    fun ticketWork(
+        cluster: SandboxCluster,
+        settings: AgentRuntimeSettings,
+        person: PersonValues,
+    ): TicketWork? {
+        val relay = (cluster as? SubstrateSandboxCluster)?.workRelay() ?: return null
+        val hosts = GitHubHosts.PUBLIC
+        val sources =
+            GitHubTicketSources(
+                HttpGitHubTransport(hosts.api, hosts),
+                HttpGitHubTransport(hosts.source, hosts),
+                person.ownerLogin,
+            )
+        val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
+        return StoredTicketWork(Path.of(settings.substrate.records), sources, relay) { sandbox, text ->
+            log.warn("The work of the sandbox {} stopped because a secret is in the result of the ticket: {}", sandbox, text)
+        }
+    }
 
     @Bean
     fun personValues(

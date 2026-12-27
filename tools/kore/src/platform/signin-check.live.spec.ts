@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { live, setup } from "./identity-live.js";
-import { checkSignIn } from "../testing/index.js";
+import { live } from "./identity-live.js";
+import { checkSignIn, localSetup } from "../testing/index.js";
 
 test(
   "a sign-in through Keycloak reaches Backstage, and a request with no sign-in is refused",
   live,
   async () => {
-    const { repository, runner } = await setup();
+    const { repository, runner } = await localSetup();
     const result = await checkSignIn(repository, runner);
     console.log(JSON.stringify(result));
     assert.deepEqual(

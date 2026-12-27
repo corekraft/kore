@@ -125,6 +125,7 @@ class FlagFileTest {
         val line = lines.list.single().formattedMessage
         assertTrue(line.startsWith("flags at start: "), line)
         assertTrue("$SUBSTRATE=on" in line, line)
+        assertTrue("agent-runtime.start-waits=off" in line, line)
         (FlagManifest.bundled().names - SUBSTRATE).forEach { assertTrue("$it=off" in line, line) }
     }
 

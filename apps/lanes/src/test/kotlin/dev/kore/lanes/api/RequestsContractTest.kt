@@ -29,6 +29,11 @@ class RequestsContractTest {
     }
 
     @Test
+    fun `answers 200 with the existing request to a repeat of a source link, and 201 to a new one`() {
+        assertThat(responsesOf("post /requests")).contains("200", "201")
+    }
+
+    @Test
     fun `answers 404 for an unknown request, and 409 for a move that is not allowed`() {
         assertThat(responsesOf("get /requests/{key}")).contains("404")
         assertThat(responsesOf("get /requests/{key}/timeline")).contains("404")

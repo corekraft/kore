@@ -106,3 +106,11 @@ digests; an unsigned image is denied there, which is the intent.
 The runner never labels in audit, never labels an exemption, and issues no
 change on a second run; `enrollment.spec.ts` and
 `platform.enrollment-order.spec.ts` fake the runner to prove it.
+
+## Amendment: one namespace is enrolled before its release
+
+`platform up` creates the namespace of `kore-agent-runtime` and enrolls it before
+it installs that release, with the field manager `kore-enrollment`. So the label
+is there when the first pod of the service starts. The step of the Order above
+finds the namespace enrolled and changes nothing. Only this release enrolls
+early.

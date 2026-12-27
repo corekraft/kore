@@ -43,6 +43,7 @@ describe("hook retro-scan", () => {
     expect(report.rules.audit.map((r) => r.rule)).toEqual([
       "factory-budget",
       "image-digest",
+      "judge-app-flag-refusals",
       "judge-charter-review",
       "judge-loop-challenge",
       "judge-upstream-gate",

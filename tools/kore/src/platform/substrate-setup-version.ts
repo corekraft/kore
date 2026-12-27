@@ -21,9 +21,9 @@ export async function substrateSetupVersion(
     "--namespace",
     namespace,
   ];
-  let keys: string;
+  let template: string;
   try {
-    ({ stdout: keys } = await runner.run(
+    ({ stdout: template } = await runner.run(
       "kubectl",
       [
         ...at,
@@ -31,7 +31,7 @@ export async function substrateSetupVersion(
         `configmap/${configMap}`,
         "--ignore-not-found",
         "--output",
-        "jsonpath={.data.atespace} {.data.actor-template-name}",
+        "jsonpath={.data.actor-template\\.json}",
       ],
       { capture: true },
     ));
@@ -40,7 +40,10 @@ export async function substrateSetupVersion(
       `Cannot read ConfigMap ${namespace}/${configMap}, which says if the actor template of ${serviceRelease} changed: ${error instanceof Error ? error.message : String(error)}. Run \`kubectl ${at.join(" ")} get configmap ${configMap}\` to see the cause, then rerun.`,
     );
   }
-  return keys.trim() === ""
+  return template.trim() === ""
     ? undefined
-    : createHash("sha256").update(keys).digest("hex").slice(0, markerLength);
+    : createHash("sha256")
+        .update(template)
+        .digest("hex")
+        .slice(0, markerLength);
 }

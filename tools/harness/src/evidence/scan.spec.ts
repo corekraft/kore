@@ -17,6 +17,7 @@ describe("the secret scan runs TruffleHog on its input text", () => {
       "--results=verified,unknown,unverified",
       "--no-update",
       "--no-verification",
+      "--no-ignore-tag",
       "--fail",
       "--no-color",
       "--json",
@@ -25,6 +26,10 @@ describe("the secret scan runs TruffleHog on its input text", () => {
 
   it("passes --no-verification to the scanner, so the secret scan runs offline", () => {
     expect(SCAN_ARGS).toContain("--no-verification");
+  });
+
+  it("reports a finding even on a line tagged trufflehog:ignore", () => {
+    expect(SCAN_ARGS).toContain("--no-ignore-tag");
   });
 });
 

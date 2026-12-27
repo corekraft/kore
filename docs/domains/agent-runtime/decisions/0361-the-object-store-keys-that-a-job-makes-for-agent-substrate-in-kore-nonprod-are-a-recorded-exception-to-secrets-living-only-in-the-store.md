@@ -2,7 +2,7 @@
 status: accepted
 summary: A Job in kore-nonprod can make the keys of the two identities of the Agent Substrate object store and keep them in one Kubernetes Secret, until 2027-03-31 at the latest.
 date: 2026-12-23
-last-verified: 2026-12-23
+last-verified: 2026-12-26
 ---
 
 # ADR 0361: The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store
@@ -129,6 +129,23 @@ So can each of these:
 - an identity that can run a command in a pod that reads the Secret
 - an identity that can add a debug container to that pod
 
+### One exception for a workstation, on 2026-12-26
+
+The owner permitted one exception to the rule that no key goes to a runner or
+a workstation. It applied to the checks of the rehearsals and of the first
+sign-in in kore-nonprod. The checks used it, and it ended on 2026-12-26 with
+that sign-in.
+
+- It covered the key pair of `substrate-writer` only.
+- Two checks used it. With writes closed, one check tried a write that the
+  store must refuse. The other check compared the objects in `ate-golden` with
+  the record of the golden snapshot.
+- For each request to the store, a check read the key pair from the Secret
+  `ate-golden-store` and passed it through a pipe. No check showed the key or
+  saved it.
+- The exception permits no later use. A later use needs a new decision of
+  the owner.
+
 ### Copies of a key
 
 These Secrets stay in the same k3s datastore as the signing keys. On
@@ -155,9 +172,9 @@ Each `kubectl` step uses `--context kore-nonprod`.
    the new key at its next run.
 6. Confirm that each part is ready and that one actor runs.
 
-A rotation is not yet free of downtime. The change that turns the flag on
-solves this or records it as an exception to
-[It just works](../../../principles/platform/it-just-works.md).
+A rotation is not free of downtime. The exception to It just works is in
+[The Agent Substrate signing keys that a Job makes in kore-nonprod are a recorded exception to secrets living only in the store](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-exception-to-it-just-works).
+It covers these keys.
 
 A rotation does not change a copy. An old copy of the datastore still holds the
 old keys.
@@ -191,6 +208,9 @@ Job. These limits apply also:
 
 In the run of 2026-12-23, a run script makes the key pairs in three Secrets:
 `ate-system/s3-server`, `ate-system/s3-writer` and `proof-digest/s3-reader`.
+
+Until 2027-01-06, the exception also covers one throwaway local cluster at a time
+for the rehearsal of the rotation steps, with the same limits.
 
 ## Consequences
 
