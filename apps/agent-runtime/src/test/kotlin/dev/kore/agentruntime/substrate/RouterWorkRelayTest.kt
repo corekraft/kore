@@ -36,7 +36,21 @@ class RouterWorkRelayTest {
         router = StrictRouter({ setOf("sandbox-7") }) { answering() }
         return RouterWorkRelay(
             RouterChannel({ router.open() }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space")),
+            { _ -> },
         )
+    }
+
+    @Test
+    fun `a failed policy check stops the call before a connection opens and keeps the message of the check`() {
+        router = StrictRouter({ setOf("sandbox-7") }) { ByteArrayInputStream(answer("200 OK", WORKING)) }
+        val relay = RouterWorkRelay(
+            RouterChannel({ router.open() }, "router.invalid", AgentRuntimeSettings.Substrate(atespace = "trial-space")),
+        ) { throw SubstrateFailed("The actor sandbox-7 has no egress policy, so the service starts nothing in it.") }
+
+        val failed = assertThrows(SubstrateFailed::class.java) { relay.start("7", "fix", ByteArray(0)) }
+
+        assertEquals("The actor sandbox-7 has no egress policy, so the service starts nothing in it.", failed.message)
+        assertEquals(0, router.opened)
     }
 
     @Test
@@ -241,6 +255,7 @@ class RouterWorkRelayTest {
     fun `a router that takes no connection throws RelayFailed`() {
         val relay = RouterWorkRelay(
             RouterChannel({ throw IOException("refused") }, "router.invalid", AgentRuntimeSettings.Substrate()),
+            { _ -> },
         )
 
         assertThrows(RelayFailed::class.java) { relay.read("7") }

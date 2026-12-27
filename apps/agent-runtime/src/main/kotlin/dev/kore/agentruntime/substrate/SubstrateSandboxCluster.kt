@@ -140,7 +140,8 @@ class SubstrateSandboxCluster(
     private val json = JsonMapper.builder().build()
     private val egress = EgressPolicy.listed()
 
-    fun workRelay(): WorkRelay? = (channel as? RouterChannel)?.let(::RouterWorkRelay)
+    fun workRelay(): WorkRelay? =
+        (channel as? RouterChannel)?.let { RouterWorkRelay(it) { id -> requirePolicy(actorOf(id)) } }
 
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         requireSupported(spec)

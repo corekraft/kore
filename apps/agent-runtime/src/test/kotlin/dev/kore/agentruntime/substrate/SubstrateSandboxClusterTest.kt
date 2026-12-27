@@ -1060,6 +1060,33 @@ class SubstrateSandboxClusterTest {
         assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in router.sent, router.sent)
     }
 
+    @Test
+    fun `the work relay sends nothing to an agent sandbox whose policy is absent, empty or different`() {
+        val router = StrictRouter({ ate.actors.keys }) { request ->
+            val body = if (request.startsWith("POST /commands")) {
+                """{"stdout": "", "stderr": "", "exitCode": 0}"""
+            } else {
+                """{"state": "working"}"""
+            }
+            ByteArrayInputStream("HTTP/1.1 200 OK\r\ncontent-length: ${body.length}\r\n\r\n$body".toByteArray())
+        }
+        val wired = SubstrateSandboxCluster(ate, settings, records, RouterChannel({ router.open() }, "router.invalid", settings))
+        wired.create(spec("7"), "session-1", started)
+        val relay = checkNotNull(wired.workRelay())
+        val opened = router.opened
+
+        ate.livePolicy = ""
+        val missing = assertThrows(SubstrateFailed::class.java) { relay.start("7", "fix the test", byteArrayOf(1)) }
+        assertTrue("sandbox-7 has no egress policy" in missing.message.orEmpty(), missing.message)
+        for (live in others) {
+            ate.livePolicy = live
+
+            assertThrows(SubstrateFailed::class.java, { relay.start("7", "fix the test", byteArrayOf(1)) }, live)
+            assertThrows(SubstrateFailed::class.java, { relay.read("7") }, live)
+        }
+        assertEquals(opened, router.opened)
+    }
+
     companion object {
         @TempDir
         @JvmStatic

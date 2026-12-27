@@ -18,7 +18,15 @@ internal class StrictRouter(
     var closed = false
         private set
 
-    fun open(): Socket =
+    var opened = 0
+        private set
+
+    fun open(): Socket {
+        opened++
+        return connection()
+    }
+
+    private fun connection(): Socket =
         object : Socket() {
             private val out = ByteArrayOutputStream()
 
