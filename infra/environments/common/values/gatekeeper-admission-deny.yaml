@@ -4,9 +4,13 @@
     {
       "kubernetes.io/metadata.name":
         [
+          "agent-runtime--nonprod",
+          "agent-sandboxes",
           "agentgateway-system",
           "argocd",
+          "ate-system",
           "backstage",
+          "backup-canary",
           "canary-prober",
           "cert-manager",
           "cnpg-system",
@@ -28,6 +32,7 @@
           "opa-system",
           "openbao",
           "opentelemetry-operator-system",
+          "podcertificate-controller-system",
           "sealed-secrets"
         ]
     }
