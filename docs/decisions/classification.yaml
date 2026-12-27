@@ -1617,4 +1617,9 @@
       "home": "agent-runtime",
       "why": "Lets one ticket of a marked agent sandbox bring out two image files of the relay, refining the agent-runtime record on the first ticket for that one ticket only.",
     },
+  "0429":
+    {
+      "home": "host-node",
+      "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
+    },
 }
