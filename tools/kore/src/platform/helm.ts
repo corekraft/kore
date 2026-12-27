@@ -14,6 +14,7 @@ import {
   type Component,
   type Repository,
 } from "../config/index.js";
+import { flagFileValues } from "./agent-runtime-flag-file.js";
 import { chartArchiveTarget } from "./chart-archive.js";
 import { cachedChartTarget, usesChartCache } from "./helm-cache-target.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
@@ -151,6 +152,9 @@ function chartSelectionArgs(
   }
   for (const values of componentValues(repository, component)) {
     args.push("--values", absolute(repository, values));
+  }
+  for (const values of flagFileValues(repository, component.name)) {
+    args.push("--values", values);
   }
   if (registryConsumers.includes(component.name)) {
     args.push(...registryHelmArgs(repository.environment, component.name));

@@ -26,6 +26,10 @@ function code(text: string): string {
     .join("\n");
 }
 
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ");
+}
+
 test("the role holds no copy of the window: its defaults declare none, and its tasks read the figures from k3s_maintenance_window", async () => {
   const defaults = await readRole("defaults/main.yaml");
   const tasks = await readRole("tasks/main.yaml");
@@ -35,7 +39,7 @@ test("the role holds no copy of the window: its defaults declare none, and its t
   assert.match(code(tasks), /k3s_maintenance_window\.hour_utc/);
 });
 
-test("the window's data is checked on every run with the flag on, before any host change, so a malformed window fails at once", async () => {
+test("the window's data is checked on every run with the window switch on, before any host change, so a malformed window fails at once", async () => {
   const tasks = await readRole("tasks/main.yaml");
   const check = taskBlock(
     tasks,
@@ -53,7 +57,10 @@ test("the window's data is checked on every run with the flag on, before any hos
   );
   assert.match(check, /^ {6}- k3s_maintenance_window\.confirmed is defined$/m);
   assert.doesNotMatch(check, /day_of_month/);
-  assert.match(check, /'k3s-upgrade-window' is on/);
+  assert.match(
+    oneLine(check),
+    /The check runs only while k3s_upgrade_window is true in the VM play/,
+  );
   assert.ok(
     tasks.indexOf(
       "- name: Refuse a maintenance window the role cannot read\n",
@@ -153,6 +160,30 @@ test("the override is off by default, named, and printed when a run uses it to u
   );
   assert.match(say, /OVERRIDE/);
   assert.match(say, /k3s_outside_window_override/);
+});
+
+test("both window refusals name the VM play of epyc.yaml as the place that holds the window, and no inventory", async () => {
+  const tasks = await readRole("tasks/main.yaml");
+  for (const name of [
+    "Refuse a maintenance window the role cannot read",
+    "Refuse a k3s upgrade outside the maintenance window",
+  ]) {
+    const block = oneLine(taskBlock(tasks, name));
+    assert.match(block, /VM play of infra\/hosts\/vps\/epyc\.yaml/, name);
+    assert.doesNotMatch(block, /inventory\.yaml/, name);
+  }
+});
+
+test("the window refusal tells the reader to correct the keys in the VM play or set its k3s_upgrade_window false, and never claims the overlay flag turns the check on there", async () => {
+  const tasks = await readRole("tasks/main.yaml");
+  const block = oneLine(
+    taskBlock(tasks, "Refuse a maintenance window the role cannot read"),
+  );
+  assert.match(
+    block,
+    /Correct these keys there, or set k3s_upgrade_window false for this play\./,
+  );
+  assert.doesNotMatch(block, /k3s-upgrade-window/);
 });
 
 test("a pin that skips a minor version is refused before any host change, and no override reaches that check", async () => {

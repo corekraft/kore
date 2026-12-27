@@ -1,0 +1,27 @@
+{{- $namespace := toString (default "" .Values.caller.namespace) }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$" $namespace) }}
+{{- fail (printf "caller.namespace is %q. Give the one namespace that agent-runtime runs in, as a Kubernetes name: lower case letters, digits and hyphens." $namespace) }}
+{{- end }}
+{{- $source := .Files.Get "upstream/manifests/ate-install/atenet-router.yaml" }}
+{{- range $document := splitList "\n---\n" $source }}
+{{- $object := fromYaml (printf "%s\n" $document) }}
+{{- if eq $object.kind "Deployment" }}
+{{- $name := $object.metadata.name }}
+{{- $pod := $object.spec.template.spec }}
+{{- $_ := set $object.spec "replicas" (index $.Values.replicas $name) }}
+{{- include "substrate.pin" (dict "pod" $pod "workload" $name "values" $.Values) }}
+{{- $caller := printf "--ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/%s/sa/%s" $namespace $.Values.caller.name }}
+{{- range $container := $pod.containers }}
+{{- if eq $container.name $name }}
+{{- $_ := set $container "args" (append $container.args $caller) }}
+{{- end }}
+{{- end }}
+{{- $metadata := $object.spec.template.metadata }}
+{{- $_ := set $metadata "annotations" (merge (dict "checksum/config" (sha256sum (printf "%s%s" $source $caller))) (default dict $metadata.annotations)) }}
+---
+{{ toYaml $object }}
+{{- else if has $object.kind (list "ServiceAccount" "Service" "ConfigMap") }}
+---
+{{ toYaml $object }}
+{{- end }}
+{{- end }}

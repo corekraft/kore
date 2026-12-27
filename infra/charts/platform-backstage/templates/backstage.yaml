@@ -163,6 +163,17 @@ spec:
                 secretKeyRef:
                   name: backstage-db-connection
                   key: database
+{{- if .Values.startupProbe }}
+          startupProbe:
+            exec:
+              command:
+                - /nodejs/bin/node
+                - -e
+                - fetch("http://127.0.0.1:7007/.backstage/health/v1/readiness").then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+{{- end }}
           readinessProbe:
             exec:
               command:

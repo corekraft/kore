@@ -15,6 +15,9 @@ class CredentialUnreadable(path: String) :
 
 fun chartVariableName(reference: String): String = reference.uppercase().replace('-', '_')
 
+fun chartCredentialConfigured(filePath: String, environment: (String) -> String?, reference: String): Boolean =
+    filePath.isNotBlank() || environment(chartVariableName(reference))?.isNotBlank() == true
+
 class ChartCredentialSource(
     private val filePath: String,
     private val environment: (String) -> String?,
