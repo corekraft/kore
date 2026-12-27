@@ -21,6 +21,7 @@ object RegistrationTarget {
             }
         val host = uri.host
         require(uri.scheme in listOf("http", "https") && host != null) { notABaseAddress(value) }
+        require(uri.userInfo == null) { userInfoRefusal() }
         require(host in LOOPBACK_HOSTS || host == nonprodHostOf(environment)) { notAllowedHost(value, host, environment) }
         require(!holdsProd(host)) { notAllowedHost(value, host, environment) }
         return value
@@ -45,13 +46,19 @@ object RegistrationTarget {
                     "or to a host without prod that $NONPROD_HOST_VARIABLE names exactly."
             } else if (named == null) {
                 "The host $host is not loopback, and $NONPROD_HOST_VARIABLE names no host. " +
-                    "Set $NONPROD_HOST_VARIABLE=$host to allow it, or set $VARIABLE to a loopback address."
+                    "Use a loopback address or the nonprod host. " +
+                    "Name $host there only when a person confirms that it is a nonprod host."
             } else {
                 "The host $host is not loopback, and $NONPROD_HOST_VARIABLE names $named. " +
-                    "Set $NONPROD_HOST_VARIABLE=$host to allow $host, or set $VARIABLE to $named."
+                    "Use a loopback address or the nonprod host. " +
+                    "Name $host there only when a person confirms that it is a nonprod host."
             }
         return "$VARIABLE is \"$value\", which the contract refuses before it sends a request. $fix"
     }
+
+    private fun userInfoRefusal(): String =
+        "$VARIABLE has user info, which the contract refuses. " +
+            "Give the address without the part before @, such as https://127.0.0.1:8080."
 
     private fun notABaseAddress(value: String): String =
         "$VARIABLE is \"$value\", which is not a base address. " +

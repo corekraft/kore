@@ -186,6 +186,7 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
 
     private fun fixFor(code: RefusalCode): String =
         when (code) {
+            RefusalCode.INVALID_SANDBOX_ID -> "Send a sandbox id that is not blank and has no control character."
             RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours after now."
             RefusalCode.SANDBOX_ENDED -> "Start a sandbox with a new sandbox id."
             RefusalCode.SANDBOX_CONFLICT -> "Send the same body as the first request, or use a new sandbox id."

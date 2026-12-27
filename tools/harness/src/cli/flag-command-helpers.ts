@@ -1,13 +1,12 @@
 import type { CommandContext, FileSystem } from "../runtime/index.js";
 import {
-  activationProofWithRunGate,
   assertMayTurnOn,
   clearanceAccepted,
-  clearanceProof,
   FlagError,
   flagRequires,
   nonprodClearanceAccepted,
   parseReleaseLock,
+  pickActivationProof,
   proofEnvironments,
   type ActivationProof,
   type Overlay,
@@ -102,22 +101,10 @@ export async function activationFor(
   const { flag, environment, overlay, release } = ask;
   const repo = new IdeaRepository(deps.fs, deps.clock, base);
   const outcomeEnvironment = await proofEnvironments(deps.fs, base, overlay);
-  const production = overlay.production === true;
-  const found = await activationProofWithRunGate(
-    repo,
-    flag,
-    outcomeEnvironment,
-    {
-      release,
-      production,
-      nonprodAccepted: () => nonprodClearanceAccepted(deps.fs, base),
-    },
-  );
-  if (found.proof !== undefined) {
-    return found;
-  }
-  const cleared = await clearanceProof(repo, flag, environment, () =>
-    clearanceAccepted(deps.fs, base),
-  );
-  return { proof: cleared, refused: found.refused };
+  return pickActivationProof(repo, flag, outcomeEnvironment, environment, {
+    release,
+    production: overlay.production === true,
+    nonprodAccepted: () => nonprodClearanceAccepted(deps.fs, base),
+    clearance: () => clearanceAccepted(deps.fs, base),
+  });
 }

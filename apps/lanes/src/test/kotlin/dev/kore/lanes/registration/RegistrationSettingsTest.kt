@@ -125,10 +125,22 @@ class RegistrationSettingsTest {
     }
 
     @Test
-    fun `refuses a host that no variable names, naming the nonprod host variable and the fix`() {
+    fun `refuses a host that no variable names, with the advice and without a ready assignment of that host`() {
         assertThatThrownBy { baseAddress("https://undercurrent.platform.example") }
             .hasMessageContaining(RegistrationTarget.NONPROD_HOST_VARIABLE)
             .hasMessageContaining("undercurrent.platform.example")
+            .hasMessageContaining("Use a loopback address or the nonprod host.")
+            .hasMessageContaining("Name undercurrent.platform.example there only when a person confirms that it is a nonprod host.")
+            .hasMessageNotContaining("${RegistrationTarget.NONPROD_HOST_VARIABLE}=undercurrent.platform.example")
+    }
+
+    @Test
+    fun `refuses a base address with user info, without the value in the message`() {
+        assertThatThrownBy { baseAddress("https://user:secret@127.0.0.1:8080") }
+            .hasMessageContaining(RegistrationTarget.VARIABLE)
+            .hasMessageContaining("user info")
+            .hasMessageNotContaining("secret")
+            .hasMessageNotContaining("https://user:secret@127.0.0.1:8080")
     }
 
     @Test
@@ -142,6 +154,8 @@ class RegistrationSettingsTest {
         assertThatThrownBy { baseAddress("https://other.example", "undercurrent-nonprod.example") }
             .hasMessageContaining(RegistrationTarget.NONPROD_HOST_VARIABLE)
             .hasMessageContaining("undercurrent-nonprod.example")
+            .hasMessageContaining("Use a loopback address or the nonprod host.")
+            .hasMessageNotContaining("${RegistrationTarget.NONPROD_HOST_VARIABLE}=other.example")
     }
 
     @Test

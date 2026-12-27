@@ -144,7 +144,7 @@ its start. So Agent Substrate does not run on a VM without its own filesystem.
 With `ate_state_volume` true, as for `kore-nonprod` only, the role also mounts
 an ext4 filesystem on that directory, before k3s at each start. The filesystem
 is on a second virtual disk, so no loop file is on the root disk. The disk is a
-30 GiB block volume of the thin pool, `kore-nonprod-atestate`. The `epyc-vms`
+10 GiB block volume of the thin pool, `kore-nonprod-atestate`. The `epyc-vms`
 role makes and attaches it, with the size `state_disk` of its VM list.
 
 - `ate_state_device` is the path of the disk in the VM. The inventory sets it.
@@ -158,10 +158,10 @@ disk. Then run `ansible-playbook --diff epyc.yaml --limit kore-nonprod`.
 The run on `kore-epyc` does more than attach the disk. It converges the whole
 host, and it sets the CPU and memory limits of each VM to the values of the VM
 list of `epyc-vms`. A run with `--check` skips each `incus` command that changes
-something. So it shows neither the new disk nor a new limit. Before the run, on
-`kore-epyc`, read `incus config get <vm> limits.cpu` and
-`incus config get <vm> limits.memory` for each VM, and compare them with the
-list.
+something. For each VM that exists, it prints the wanted and the present CPU and
+memory limit, and whether a normal run changes them. A limit that is not set
+shows as `not set`. It prints no line about the new disk. Before the run, read
+those lines: a `Difference` line names a limit that the run changes.
 
 To undo it, first stop `atelet` and each worker pod, because the unmount fails
 while they use the files. Before `atelet` ran for the first time, nothing must
