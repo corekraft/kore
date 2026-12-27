@@ -96,6 +96,18 @@
         "criteria": ["a live run on kore-nonprod shows the lanes page of a product"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "lanes-work",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod gives a ticket to an agent sandbox and takes its result"],
+        "soakHours": 24
+      }
     }
   ]
 }
