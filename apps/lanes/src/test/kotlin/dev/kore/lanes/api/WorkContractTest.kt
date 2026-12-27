@@ -13,6 +13,7 @@ class WorkContractTest {
         assertThat(document["openapi"].toString()).startsWith("3.")
         val paths = document["paths"].asMap()
         assertThat(paths.keys).contains("/api/v1/agent-sandboxes/{id}/work")
+        assertThat(paths.keys).contains("/api/v1/agent-sandboxes/{id}/work/result")
     }
 
     @Test
@@ -30,8 +31,8 @@ class WorkContractTest {
         val request = post["requestBody"].asMap()
         assertThat(request["required"]).isEqualTo(true)
 
-        val schema = component(schemaRefOf(request))
-        assertThat(schema["properties"].asMap()["ticket"].asMap()["type"]).isEqualTo("integer")
+        val schema = request["content"].asMap()["application/json"].asMap()["schema"].asMap()
+        assertThat(schema["properties"].asMap().keys).containsExactly("ticket")
     }
 
     @Test
@@ -39,9 +40,26 @@ class WorkContractTest {
         val post = document["paths"].asMap()["/api/v1/agent-sandboxes/{id}/work"].asMap()["post"].asMap()
         val response = post["responses"].asMap()["200"].asMap()
 
-        val schema = component(schemaRefOf(response))
+        val schema = response["content"].asMap()["application/json"].asMap()["schema"].asMap()
         assertThat(schema["properties"].asMap().keys)
             .containsExactlyInAnyOrder("ticket", "state", "code", "digest")
+    }
+
+    @Test
+    fun `offers GET to retrieve ticket result`() {
+        val resultPath = document["paths"].asMap()["/api/v1/agent-sandboxes/{id}/work/result"].asMap()
+        assertThat(resultPath).containsKey("get")
+
+        val get = resultPath["get"].asMap()
+        assertThat(get["operationId"]).isEqualTo("getTicketResultFromAgentSandbox")
+    }
+
+    @Test
+    fun `GET result offers 200 and 409 responses`() {
+        val get = document["paths"].asMap()["/api/v1/agent-sandboxes/{id}/work/result"].asMap()["get"].asMap()
+        val responses = get["responses"].asMap()
+
+        assertThat(responses.keys).containsExactlyInAnyOrder("200", "401", "403", "404", "409", "410", "500", "502")
     }
 
     @Test
@@ -51,22 +69,13 @@ class WorkContractTest {
     }
 
     private fun loadContract(): Map<String, Any?> {
-        val file = File("../agent-runtime/openapi/agent-runtime.openapi.json")
+        val candidates = listOf(
+            File("../agent-runtime/openapi/agent-runtime.openapi.json"),
+            File("../../agent-runtime/openapi/agent-runtime.openapi.json"),
+        )
+        val file = candidates.first { it.isFile }
         val yaml = Yaml()
         return yaml.load(file.inputStream()) as Map<String, Any?>
-    }
-
-    private fun schemaRefOf(obj: Any?): String {
-        val map = obj.asMap()
-        val content = map["content"].asMap()
-        val json = content["application/json"].asMap()
-        val schema = json["schema"].asMap()
-        return schema["\$ref"].toString()
-    }
-
-    private fun component(ref: String): Map<String, Any?> {
-        val path = ref.removePrefix("#/components/schemas/")
-        return document["components"].asMap()["schemas"].asMap()[path].asMap()
     }
 
     private fun Any?.asMap(): Map<String, Any?> = this as Map<String, Any?>
