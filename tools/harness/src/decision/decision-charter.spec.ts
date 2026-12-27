@@ -11,6 +11,7 @@ vi.mock("./hard-limits.js", () => ({
   namesHardLimit: vi.fn(),
 }));
 
+const HOLD_ALL_QUESTION = "May we act while hold all stands";
 const INPUT = {
   issue: "3272",
   category: "proof-order",
@@ -56,6 +57,20 @@ describe("makeDecision with the charter matcher on", () => {
       /ADR 0215 hard limit "destruction"/,
     );
 
+    expect(p.post).not.toHaveBeenCalled();
+  });
+
+  it("refuses a question field that the hard limits name as charter, with the question in that field", async () => {
+    vi.mocked(hardLimit).mockImplementation((text, isQuestion) =>
+      text === HOLD_ALL_QUESTION && isQuestion ? "charter" : undefined,
+    );
+    const p = ports();
+
+    await expect(
+      makeDecision(p, { ...INPUT, question: HOLD_ALL_QUESTION }),
+    ).rejects.toThrow(/hard limit "charter"/);
+
+    expect(hardLimit).toHaveBeenCalledWith(HOLD_ALL_QUESTION, true);
     expect(p.post).not.toHaveBeenCalled();
   });
 

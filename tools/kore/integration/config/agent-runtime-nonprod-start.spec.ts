@@ -1,10 +1,6 @@
 import { expect, test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
-import {
-  digest,
-  rendered,
-  withService,
-} from "./agent-runtime-component-support.js";
+import { rendered, withService } from "./agent-runtime-component-support.js";
 
 interface PodTemplate {
   template: {
@@ -18,8 +14,6 @@ test("on kore-nonprod the service has 180 seconds to start and limits of 2 CPUs 
   const manifests = await rendered(
     repository,
     "kore-agent-runtime",
-    "--set",
-    `image.digest=${digest}`,
   );
 
   const deployment = manifests.find(({ kind }) => kind === "Deployment");

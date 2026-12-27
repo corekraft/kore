@@ -10,7 +10,11 @@ import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
 import type { Api } from "./manifest-source.js";
-import { productionRead, productionTurnOnOf } from "./production-read.js";
+import {
+  productionRead,
+  productionTurnOnOf,
+  withAppFlagMode,
+} from "./production-read.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -32,6 +36,7 @@ export async function hintsOf(
     body: string;
     headSha: string;
     activation?: ActivationSource;
+    appFlagMode?: Mode | undefined;
   },
   files: readonly ChangedFile[],
 ): Promise<Hints> {
@@ -54,10 +59,14 @@ export async function hintsOf(
     read.overlays,
     read.failures,
   );
-  const hints =
+  const hints = withAppFlagMode(
     pattern === "feature-flagged" || pattern === NONE
       ? hintsFor(pattern, files, read.overlays, read.constants, read.gates)
-      : hintsFor(pattern, files, [], [], read.gates);
+      : hintsFor(pattern, files, [], [], read.gates),
+    pattern,
+    read.overlays,
+    view.appFlagMode,
+  );
   const checked: Hints =
     turnOn === undefined ? hints : { ...hints, productionTurnOn: turnOn };
   if (pattern !== NONE) {
@@ -87,6 +96,8 @@ type Changes = {
 };
 const UPSTREAM_FIX =
   "the gate is in audit mode, so the verdict stays a mismatch; the loop moves the rule to enforce through guardrail request and guardrail activate, once the audit window shows no false positive";
+const APP_FLAG_FIX =
+  "the refusal is in audit mode, so the verdict stays what main gives; the loop moves judge-app-flag-refusals to enforce through guardrail request and guardrail activate, once the audit window shows no false refusal";
 export function withMode(
   hints: Hints,
   mode: Mode | undefined,
@@ -105,6 +116,7 @@ export async function declaredHints(
     view: Parameters<typeof hintsOf>[3];
     files: readonly ChangedFile[];
     mode: Mode | undefined;
+    appFlagRefusals?: Mode | undefined;
   },
 ): Promise<Hints> {
   return withMode(
@@ -112,7 +124,7 @@ export async function declaredHints(
       declaration.pattern,
       read.api,
       read.repo,
-      read.view,
+      { ...read.view, appFlagMode: read.appFlagRefusals },
       read.files,
     ),
     read.mode,
@@ -130,15 +142,16 @@ export function verdictReport<
           flags?: string;
         }
       | undefined;
+    appFlagAudits?: { item: string; file: string; detail: string }[];
   },
->({ upstreamAudit: upstream, ...fields }: T, changes: Changes) {
-  return upstream === undefined
-    ? { ...fields, ...changes }
-    : {
-        ...fields,
-        ...changes,
-        audits: [
-          ...(changes.audits ?? []),
+>(
+  { upstreamAudit: upstream, appFlagAudits: appFlags = [], ...fields }: T,
+  changes: Changes,
+) {
+  const extra = [
+    ...(upstream === undefined
+      ? []
+      : [
           {
             item: upstream.rule,
             file: upstream.file,
@@ -147,6 +160,10 @@ export function verdictReport<
             ...(upstream.gate === undefined ? {} : { gate: upstream.gate }),
             ...(upstream.flags === undefined ? {} : { flags: upstream.flags }),
           },
-        ],
-      };
+        ]),
+    ...appFlags.map((a) => ({ ...a, fix: APP_FLAG_FIX })),
+  ];
+  return extra.length === 0
+    ? { ...fields, ...changes }
+    : { ...fields, ...changes, audits: [...(changes.audits ?? []), ...extra] };
 }

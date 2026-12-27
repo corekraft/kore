@@ -5,6 +5,7 @@ import {
   hintsFor,
   type BaseOverlay,
   type FlagChange,
+  type Hints,
 } from "./hints.js";
 import { appFlagChanges, unreadableAppFlagFiles } from "./feature-flags.js";
 import {
@@ -15,8 +16,12 @@ import {
   type Api,
   type FlagSources,
 } from "./manifest-source.js";
-import { overlayEditGatesOf } from "./overlay-edit-sources.js";
 import { APP_FLAG_FILE } from "./overlay-features.js";
+import {
+  appFlagModeGate,
+  featureGatesOf,
+  type AppFlagRefusalMode,
+} from "./feature-gates.js";
 
 type Gates = Parameters<typeof hintsFor>[4];
 type View = { baseSha: string; headSha: string };
@@ -92,13 +97,7 @@ export async function productionRead(
               view.headSha,
               files,
             )),
-            ...(await overlayEditGatesOf(
-              sources.overlays,
-              api,
-              repo,
-              view,
-              files,
-            )),
+            ...(await featureGatesOf(sources.overlays, api, repo, view, files)),
           }
         : NO_GATES;
     return { ...sources, gates, failures: unparsedOverlays(sources.overlays) };
@@ -183,4 +182,15 @@ export function productionTurnOnOf(
   return reasons.length === 0
     ? { result: "pass" }
     : { result: "fail", detail: reasons.join("; ") };
+}
+
+export function withAppFlagMode(
+  hints: Hints,
+  pattern: Pattern,
+  overlays: readonly BaseOverlay[],
+  mode: AppFlagRefusalMode | undefined,
+): Hints {
+  return pattern === "feature-flagged"
+    ? { ...hints, ...appFlagModeGate(overlays, mode) }
+    : hints;
 }

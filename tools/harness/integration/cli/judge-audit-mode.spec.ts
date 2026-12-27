@@ -11,6 +11,19 @@ import {
   verbs,
 } from "./judge-support.js";
 
+const SKIPPED_RULES = [
+  "judge-guardrail-activation",
+  "judge-evidence",
+  "judge-loop-challenge",
+  "judge-charter-review",
+  "judge-live-run",
+  "judge-service-flag-key",
+  "judge-upstream-gate",
+  "judge-app-flag-refusals",
+  "judge-proof-run",
+  "judge-activation-entry",
+  "judge-production-turn-on",
+];
 const failingScan = [passing[0], { ...passing[1], conclusion: "FAILURE" }];
 const audits = (ledger: string | undefined) =>
   (ledger ?? "")
@@ -26,18 +39,7 @@ const repositoryItems = () => {
   return (
     JSON.parse(text) as { guardrails: { rule: string; mode: string }[] }
   ).guardrails.filter(
-    (g) =>
-      g.rule.startsWith("judge-") &&
-      g.rule !== "judge-guardrail-activation" &&
-      g.rule !== "judge-evidence" &&
-      g.rule !== "judge-loop-challenge" &&
-      g.rule !== "judge-charter-review" &&
-      g.rule !== "judge-live-run" &&
-      g.rule !== "judge-service-flag-key" &&
-      g.rule !== "judge-upstream-gate" &&
-      g.rule !== "judge-proof-run" &&
-      g.rule !== "judge-activation-entry" &&
-      g.rule !== "judge-production-turn-on",
+    (g) => g.rule.startsWith("judge-") && !SKIPPED_RULES.includes(g.rule),
   );
 };
 
