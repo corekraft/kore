@@ -94,6 +94,19 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `refuses a sandbox id that another suborg holds and keeps the first identity`() {
+        val service = service(approved + ("beta" to approved.getValue("acme")))
+        val first = service.issue(request()).identity
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request().copy(suborg = "beta"))
+        }
+
+        assertEquals(RefusalCode.SANDBOX_CONFLICT, refusal.code)
+        assertEquals(first, service.readBySandbox("sandbox-1")!!.identity)
+    }
+
+    @Test
     fun `a revoked sandbox id gets no new identity and revoke is safe to repeat`() {
         val service = service()
         val identity = service.issue(request()).identity.workerIdentityId
@@ -167,7 +180,30 @@ class WorkerIdentityTest {
     }
 
     @Test
-    fun `each issue, refusal and revoke writes one log line with its sandbox id`() {
+    fun `refuses a blank sandbox id without repeating it`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service().issue(request(sandboxId = "   "))
+        }
+
+        assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
+        assertFalse(refusal.message.orEmpty().contains("   "), refusal.message)
+    }
+
+    @Test
+    fun `refuses a sandbox id with a control character and keeps it out of the message and the log`() {
+        val service = service()
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request(sandboxId = "sandbox-1\nworker identity issued forged"))
+        }
+
+        assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
+        assertFalse(refusal.message.orEmpty().any { it.isISOControl() }, refusal.message)
+        assertEquals(listOf("worker identity refused code=INVALID_SANDBOX_ID"), logLines)
+    }
+
+    @Test
+    fun `each issue, refusal and revoke of a valid sandbox id writes one log line with its sandbox id`() {
         val service = service()
         val identity = service.issue(request()).identity.workerIdentityId
         assertThrows(WorkerIdentityRefused::class.java) {

@@ -6,7 +6,7 @@ date: 2026-12-23
 last-verified: 2026-12-23
 ---
 
-# ADR 0429: The secrets API verifies a Keycloak token, logs in to OpenBao per suborg with its own identity, and deletes every version
+# ADR 0432: The secrets API verifies a Keycloak token, logs in to OpenBao per suborg with its own identity, and deletes every version
 
 Source: [the service-design decision on the secrets API ticket](https://github.com/corekraft/kore/issues/6369#issuecomment-7984485172), and [the naming decision on the agent-client secret ticket](https://github.com/corekraft/kore/issues/8512#issuecomment-7984486752).
 
