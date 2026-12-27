@@ -153,7 +153,7 @@ async function observePair(
 }
 
 test(
-  "the local cluster enforces NetworkPolicy for an enrolled pair and an un-enrolled pair: default-deny blocks a connection and an explicit allow lets one through, and the proof reads an answer and uses the identity rule beside NetworkPolicy",
+  "the local cluster enforces NetworkPolicy for an enrolled pair and an un-enrolled pair: default-deny blocks a connection and an explicit allow lets one through, and for the enrolled pair the identity rule refuses a client with no grant that NetworkPolicy admits",
   live,
   async (t) => {
     const suffix = randomBytes(3).toString("hex");
@@ -186,9 +186,13 @@ test(
       `verdict: ${outcome}; observations: ${JSON.stringify(observations)}`,
     );
     for (const pair of PAIRS) {
+      const expectation =
+        pair === "enrolled"
+          ? "must block the denied client, refuse the third client and admit the allowed one. If the third client is admitted, check the AuthorizationPolicy netpol-target--grants and the ambient enrolment of the pair"
+          : "must block the denied client and admit the allowed one";
       assert.ok(
         pairEnforces(observations[pair]),
-        `the ${pair} pair must block the denied client and admit the allowed one; observed ${JSON.stringify(observations[pair])}`,
+        `the ${pair} pair ${expectation}; observed ${JSON.stringify(observations[pair])}`,
       );
     }
     assert.equal(outcome, "enforced");

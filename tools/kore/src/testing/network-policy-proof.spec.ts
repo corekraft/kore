@@ -141,12 +141,16 @@ test("the server and both client pods of an unenrolled pair run the pinned image
   }
 });
 
-test("an enrolled pair adds a third client, and every one of its pods runs the pinned image without root", () => {
+test("an enrolled pair adds a third client, and every one of its pods runs the pinned image without root and without privilege escalation", () => {
   const pods = podsOf(enrolled, "enrolled");
   assert.equal(pods.length, 4);
   for (const pod of pods) {
     assert.equal(get(pod, "spec.containers.0.image"), options.image);
     assert.equal(get(pod, "spec.securityContext.runAsNonRoot"), true);
+    assert.equal(
+      get(pod, "spec.containers.0.securityContext.allowPrivilegeEscalation"),
+      false,
+    );
   }
 });
 
