@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: The harness checks each text of a cockpit record more strictly than the ingest does; a refused title gets a fixed text with its number and the post goes on; a github.com issue or pull link outside https://github.com/corekraft/kore/ is left out of its step.
 date: 2026-12-24
-last-verified: 2026-12-24
+last-verified: 2026-12-27
 ---
 
 # ADR 0401: The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post
@@ -27,11 +27,13 @@ data for every lane and every plan.
   fixed text holds the number of the pull request or the ticket. The command
   names the title and the rule. A refused text of a lane or of the factory
   itself still stops the post.
-- **The harness leaves a step link out when it is not an allowed link.** This
-  includes a link of another github.com owner. The step keeps its text. The
-  command names the step and the field, and never prints the link. One link
-  stops the snapshot: a link that holds a token of a form that the check knows.
-  The command then names only its field.
+- **The harness leaves a step link out when it is not an allowed link.** The plan
+  reader takes only a `https://github.com` issue or pull link as a step link.
+  Thus the harness leaves out a link of another github.com owner. The step keeps
+  its text. The command names the step and the field, and never prints the link.
+
+  One link stops the snapshot: a link that holds a token fragment (`ghp_`,
+  `github_pat_` or `-----BEGIN`). The command then names only its field.
 - **The rules are one list.** `apps/undercurrent/schema/text-rules.json` holds
   the rules for the texts and links of the cockpit records, and
   `text-examples.json` beside it holds the examples that test them. The harness

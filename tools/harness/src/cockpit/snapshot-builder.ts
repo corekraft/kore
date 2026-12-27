@@ -120,7 +120,7 @@ function withOwnLinks(
       if (url !== null && isLeftOutLink(url) && !holdsTokenFragment(url)) {
         kept[field] = null;
         onLeftOut?.(
-          `The snapshot leaves out a link outside https://github.com/corekraft/kore/, the ${field} of the step "${step.title}" in ${plan.source.file}. The row shows its text without it. Link a ticket of corekraft/kore to show a link.\n`,
+          `The snapshot leaves out a link that is not an allowed link of https://github.com/corekraft/kore/, the ${field} of the step "${step.title}" in ${plan.source.file}. The row shows its text without it. Link an issue or a pull request of corekraft/kore to show a link.\n`,
         );
       }
     }
