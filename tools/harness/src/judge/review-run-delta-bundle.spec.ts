@@ -56,7 +56,7 @@ beforeEach(() => {
   io.read.mockResolvedValue("PANE");
   io.deltaOn.mockResolvedValue(false);
   io.runLine.mockResolvedValue(NOW_LINE);
-  io.bundleSound.mockResolvedValue(true);
+  io.bundleSound.mockResolvedValue({ sound: true });
   io.listedReviewers.mockResolvedValue(["junners"]);
   vi.mocked(earlierReview).mockReturnValue(undefined);
   vi.mocked(readVerdict).mockReturnValue([]);
@@ -86,9 +86,24 @@ describe("ReviewRun reads the whole difference against main when the earlier ver
 
   it("gives the full review when the earlier line's bundle is not the harness of the merge base", async () => {
     vi.mocked(earlierReview).mockReturnValue(EARLIER);
-    io.bundleSound.mockResolvedValue(false);
+    io.bundleSound.mockResolvedValue({ sound: false });
     await new ReviewRun(io).run(42, WHO);
     expect(io.bundleSound).toHaveBeenCalledWith(BUNDLE, EARLIER_FULL);
+    expect(io.spawn.mock.calls[0]?.[1]).toBe(reviewerBrief(42, HEAD_A));
+    expect(io.notice).not.toHaveBeenCalled();
+  });
+
+  it("gives the full review and names git's failure in a notice, when git cannot check the bundle", async () => {
+    vi.mocked(earlierReview).mockReturnValue(EARLIER);
+    io.bundleSound.mockResolvedValue({
+      sound: false,
+      gitError:
+        "git could not find the merge base of the head and origin/main: fatal",
+    });
+    await new ReviewRun(io).run(42, WHO);
+    expect(io.notice).toHaveBeenCalledExactlyOnceWith(
+      "Full review of PR #42, because git could not find the merge base of the head and origin/main: fatal. Run `git fetch origin`, then rerun `harness review run 42`.",
+    );
     expect(io.spawn.mock.calls[0]?.[1]).toBe(reviewerBrief(42, HEAD_A));
   });
 

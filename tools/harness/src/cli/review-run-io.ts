@@ -3,6 +3,7 @@ import {
   reviewRunLine,
   trustOf,
   type BranchReviewPorts,
+  type BundleCheck,
   type PrView,
   type ReviewPorts,
 } from "../judge/index.js";
@@ -230,20 +231,33 @@ export function runLinePorts(
       const head = await tool("git", ["rev-parse", "HEAD"], "git rev-parse");
       return reviewRunLine(branch.trim(), head.trim(), bundleCommit());
     },
-    bundleSound: async (bundle, head) => {
+    bundleSound: async (bundle, head): Promise<BundleCheck> => {
       const base = await git(["merge-base", head, "origin/main"]);
       if (base.code !== 0) {
-        return false;
+        return {
+          sound: false,
+          gitError: `git could not find the merge base of the head and origin/main: ${base.stderr.trim()}`,
+        };
       }
+      const merge = base.stdout.trim();
       const diff = await git([
         "diff",
         "--quiet",
         bundle,
-        base.stdout.trim(),
+        merge,
         "--",
         "tools/harness",
       ]);
-      return diff.code === 0;
+      if (diff.code === 0) {
+        return { sound: true };
+      }
+      if (diff.code === 1) {
+        return { sound: false };
+      }
+      return {
+        sound: false,
+        gitError: `git could not compare the bundle with the merge base ${merge}: ${diff.stderr.trim()}`,
+      };
     },
   };
 }

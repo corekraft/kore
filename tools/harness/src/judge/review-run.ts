@@ -15,6 +15,11 @@ import { ruleLabels } from "./review-rules.js";
 
 export const MAX_REVIEW_RUNS = 3;
 
+export interface BundleCheck {
+  sound: boolean;
+  gitError?: string;
+}
+
 export interface ReviewPorts {
   view(pr: number): Promise<PrView>;
   deltaOn(): Promise<boolean>;
@@ -34,7 +39,7 @@ export interface ReviewPorts {
     rules?: readonly string[],
   ): Promise<void>;
   runLine(): Promise<string>;
-  bundleSound(bundle: string, head: string): Promise<boolean>;
+  bundleSound(bundle: string, head: string): Promise<BundleCheck>;
 }
 
 export interface ReviewRunResult {
@@ -133,7 +138,7 @@ export class ReviewRun {
       const findings = await this.review(
         pr,
         reviewed,
-        delta ? await this.trustedEarlier(seen, trust, listed) : undefined,
+        delta ? await this.trustedEarlier(pr, seen, trust, listed) : undefined,
       );
       const now = await this.ports.view(pr);
       if (now.headSha !== reviewed) {
@@ -167,6 +172,7 @@ export class ReviewRun {
   }
 
   private async trustedEarlier(
+    pr: number,
     view: PrView,
     trust: DeltaTrust,
     listed: readonly string[],
@@ -180,9 +186,13 @@ export class ReviewRun {
     ) {
       return undefined;
     }
-    return (await this.ports.bundleSound(line.bundle, line.head))
-      ? earlier
-      : undefined;
+    const check = await this.ports.bundleSound(line.bundle, line.head);
+    if (check.gitError !== undefined) {
+      this.ports.notice(
+        `Full review of PR #${pr}, because ${oneLine(check.gitError)}. Run \`git fetch origin\`, then rerun \`harness review run ${pr}\`.`,
+      );
+    }
+    return check.sound ? earlier : undefined;
   }
 
   private async review(

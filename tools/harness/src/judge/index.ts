@@ -116,6 +116,7 @@ export { verdictHeads, type VerdictHeadsInput } from "./verdict-carry.js";
 export {
   MAX_REVIEW_RUNS,
   ReviewRun,
+  type BundleCheck,
   type ReviewPorts,
   type ReviewRunResult,
 } from "./review-run.js";

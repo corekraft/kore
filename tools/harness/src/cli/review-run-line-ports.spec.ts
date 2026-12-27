@@ -49,10 +49,12 @@ describe("bundleSound says whether the bundle equals tools/harness at the merge 
     git.set(`merge-base ${HEAD} origin/main`, ok(`${BASE}\n`));
     git.set(`diff --quiet ${BUNDLE} ${BASE} -- tools/harness`, ok(""));
 
-    await expect(ports().bundleSound(BUNDLE, HEAD)).resolves.toBe(true);
+    await expect(ports().bundleSound(BUNDLE, HEAD)).resolves.toEqual({
+      sound: true,
+    });
   });
 
-  it("answers no when the bundle's tools/harness differs from the merge base's", async () => {
+  it("answers no, with no git error, when the bundle's tools/harness differs from the merge base's", async () => {
     git.set(`merge-base ${HEAD} origin/main`, ok(`${BASE}\n`));
     git.set(`diff --quiet ${BUNDLE} ${BASE} -- tools/harness`, {
       code: 1,
@@ -60,13 +62,33 @@ describe("bundleSound says whether the bundle equals tools/harness at the merge 
       stderr: "",
     });
 
-    await expect(ports().bundleSound(BUNDLE, HEAD)).resolves.toBe(false);
+    await expect(ports().bundleSound(BUNDLE, HEAD)).resolves.toEqual({
+      sound: false,
+    });
   });
 
-  it("answers no, and diffs nothing, when git finds no merge base with main, such as a head not fetched", async () => {
+  it("names git's error when the diff against the merge base cannot run", async () => {
+    git.set(`merge-base ${HEAD} origin/main`, ok(`${BASE}\n`));
+    git.set(`diff --quiet ${BUNDLE} ${BASE} -- tools/harness`, {
+      code: 128,
+      stdout: "",
+      stderr: "fatal: bad object",
+    });
+
+    await expect(ports().bundleSound(BUNDLE, HEAD)).resolves.toEqual({
+      sound: false,
+      gitError: `git could not compare the bundle with the merge base ${BASE}: fatal: bad object`,
+    });
+  });
+
+  it("names git's error, and diffs nothing, when git finds no merge base with main, such as a head not fetched", async () => {
     git.set(`merge-base ${HEAD} origin/main`, fail);
 
-    await expect(ports().bundleSound(BUNDLE, HEAD)).resolves.toBe(false);
+    await expect(ports().bundleSound(BUNDLE, HEAD)).resolves.toEqual({
+      sound: false,
+      gitError:
+        "git could not find the merge base of the head and origin/main: fatal",
+    });
     expect(runner.run).not.toHaveBeenCalledWith(
       "git",
       expect.arrayContaining(["diff"]),

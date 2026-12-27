@@ -58,7 +58,7 @@ beforeEach(() => {
   io.read.mockResolvedValue("PANE");
   io.deltaOn.mockResolvedValue(false);
   io.runLine.mockResolvedValue(NOW_LINE);
-  io.bundleSound.mockResolvedValue(true);
+  io.bundleSound.mockResolvedValue({ sound: true });
   io.listedReviewers.mockResolvedValue(["junners"]);
   vi.mocked(earlierReview).mockReturnValue(undefined);
   vi.mocked(readVerdict).mockReturnValue([]);
