@@ -33,12 +33,64 @@ export async function startBao(): Promise<ScratchBao> {
     "-dev",
   ]);
   const id = stdout.trim();
-  const { stdout: published } = await run("docker", ["port", id, "8200"]);
-  const port = published.split("\n")[0]?.split(":").pop() ?? "";
-  const address = `http://127.0.0.1:${port}`;
-  await waitHealthy(address, id);
-  await mountKeyValue(address);
-  return { id, address };
+  try {
+    const { stdout: published } = await run("docker", ["port", id, "8200"]);
+    const port = published.split("\n")[0]?.split(":").pop() ?? "";
+    const address = `http://127.0.0.1:${port}`;
+    await waitHealthy(address, id);
+    await mountKeyValue(address);
+    return { id, address };
+  } catch (error) {
+    throw await stopAfterFailure(id, error);
+  }
+}
+
+export interface ScratchContainer {
+  logs: (id: string) => Promise<string>;
+  stop: (id: string) => Promise<void>;
+}
+
+const dockerContainer: ScratchContainer = {
+  logs: dockerLogs,
+  stop: stopBao,
+};
+
+async function dockerLogs(id: string): Promise<string> {
+  const { stdout, stderr } = await run("docker", ["logs", id]);
+  return `${stdout}${stderr}`;
+}
+
+export async function stopAfterFailure(
+  id: string,
+  error: unknown,
+  container: ScratchContainer = dockerContainer,
+): Promise<Error> {
+  const logs = await container
+    .logs(id)
+    .catch(
+      (logError: unknown) => `The logs could not be read: ${textOf(logError)}`,
+    );
+  const stopNote = await container.stop(id).then(
+    () => "",
+    (stopError: unknown) =>
+      `The container did not stop: ${textOf(stopError)}. Stop it by id with docker stop ${id}.`,
+  );
+  const safeLogs = logs.split(rootToken).join("[root token removed]");
+  return new Error(
+    [
+      textOf(error),
+      `Logs of container ${id}, with the root token removed:`,
+      safeLogs.trimEnd(),
+      stopNote,
+    ]
+      .filter((line) => line !== "")
+      .join("\n"),
+    { cause: error },
+  );
+}
+
+function textOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 async function waitHealthy(address: string, id: string): Promise<void> {
