@@ -5,10 +5,12 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtException
+import org.springframework.security.oauth2.jwt.JwtValidationException
 import java.time.Instant
 
 private const val REALM_ISSUER = "https://keycloak.example/realms/platform"
@@ -126,6 +128,19 @@ class WorkerCallersTest {
     fun `a token that is refused as bad gets 401 that cannot be retried, and nothing is logged`() {
         val logged = mutableListOf<Throwable>()
         val callers = WorkerCallers(JwtDecoder { _ -> throw BadJwtException("The token is expired.") }, log = { _, failure -> logged += failure })
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { callers.resolve("Bearer token-agent-7") }
+
+        assertEquals(RefusalCode.NO_VALID_TOKEN, refusal.code)
+        assertFalse(refusal.code.retryable)
+        assertTrue(logged.isEmpty())
+    }
+
+    @Test
+    fun `a token that fails its validation, such as an expired one, gets 401 that cannot be retried`() {
+        val logged = mutableListOf<Throwable>()
+        val expired = JwtValidationException("The token is expired.", listOf(OAuth2Error("invalid_token")))
+        val callers = WorkerCallers(JwtDecoder { _ -> throw expired }, log = { _, failure -> logged += failure })
 
         val refusal = assertThrows(WorkerIdentityRefused::class.java) { callers.resolve("Bearer token-agent-7") }
 
