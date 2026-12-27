@@ -111,15 +111,15 @@ describe("the sign-in test user proof Job: the sign-in, part two", () => {
 });
 
 describe("the sign-in test user proof Job: the HTTP rule", () => {
-  it("makes exactly one form POST to the app's login, and that is its only non-GET call to the app", () => {
+  it("makes exactly one form POST to the app's login, and no other form POST", () => {
     const script = read("templates/user-config.yaml");
     expect(script.match(/application\/x-www-form-urlencoded/g)).toHaveLength(1);
   });
 
-  it("sends no write header to any app", () => {
-    expect(read("templates/user-config.yaml")).not.toMatch(
-      /X-Undercurrent-Write/i,
-    );
+  it("sends the write header in exactly one write probe, to the tiles API and to no other path", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script.match(/X-Undercurrent-Write/g)).toHaveLength(1);
+    expect(script).toMatch(/"\$\{APP%\/\}\/api\/tiles"/);
   });
 
   it("reads no token endpoint and makes no password grant", () => {

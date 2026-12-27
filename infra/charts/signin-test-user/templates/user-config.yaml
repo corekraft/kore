@@ -19,6 +19,7 @@ data:
     SNAPSHOT={{ required "snapshotUrl must be set to the cockpit snapshot call" .Values.snapshotUrl | quote }}
     WHOAMI={{ required "whoamiUrl must be set to a call that answers signed in or not" .Values.whoamiUrl | quote }}
     MARK={{ .Values.signedInMarker | quote }}
+    EXPECT_WRITE_REFUSAL={{ .Values.expectWriteRefusal | quote }}
     CA="/local-ca/bundle.crt"
     USERS=$API/apis/user.keycloak.m.crossplane.io/v1alpha1/namespaces/$NS/users
     SECRETS=$API/api/v1/namespaces/$NS/secrets
@@ -112,6 +113,16 @@ data:
       exit 1
     fi
     echo "cockpit snapshot: read"
+    write=$(curl -s --cacert "$CA" -b "$J1" -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'X-Undercurrent-Write: 1' --data-binary '{}' "${APP%/}/api/tiles")
+    if [ "$EXPECT_WRITE_REFUSAL" = "true" ]; then
+      if [ "$write" != "403" ]; then
+        echo "FAIL write refusal: HTTP $write, not 403"
+        exit 1
+      fi
+      echo "write refusal: HTTP 403"
+    else
+      echo "write refusal: HTTP $write, not checked"
+    fi
     avail=$(curl -s --cacert "$CA" -b "$J1" -o /tmp/avail.json -w '%{http_code}' "$AVAIL")
     if [ "$avail" = "200" ]; then
       tr -d ' \n' < /tmp/avail.json > /tmp/avail1.json
