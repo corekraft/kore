@@ -94,6 +94,19 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `refuses a sandbox id that another suborg holds and keeps the first identity`() {
+        val service = service(approved + ("beta" to approved.getValue("acme")))
+        val first = service.issue(request()).identity
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request().copy(suborg = "beta"))
+        }
+
+        assertEquals(RefusalCode.SANDBOX_CONFLICT, refusal.code)
+        assertEquals(first, service.readBySandbox("sandbox-1")!!.identity)
+    }
+
+    @Test
     fun `a revoked sandbox id gets no new identity and revoke is safe to repeat`() {
         val service = service()
         val identity = service.issue(request()).identity.workerIdentityId
