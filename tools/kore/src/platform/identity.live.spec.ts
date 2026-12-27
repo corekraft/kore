@@ -117,7 +117,14 @@ test(
   },
 );
 
-function nextStep(environment: string, source: string, action: string): string {
+function nextStep(
+  environment: string,
+  { application, source }: { application: string; source: string },
+  action: string,
+): string {
+  if (application === "reference") {
+    return `Run \`kore app up reference --environment ${environment}\` to ${action}.`;
+  }
   if (source.startsWith("component ")) {
     return `Run \`kore platform up --environment ${environment}\` to ${action}.`;
   }
@@ -169,19 +176,19 @@ test(
         const detail = error instanceof Error ? error.message : String(error);
         failures.push(
           /Error from server \(NotFound\)/.test(detail)
-            ? `${target} does not exist in the cluster, though ${source} declares it. ${nextStep(repository.environment.name, source, "create it")}`
+            ? `${target} does not exist in the cluster, though ${source} declares it. ${nextStep(repository.environment.name, { application, source }, "create it")}`
             : `${target} cannot be read from the cluster, though ${source} declares it: ${detail}. Check the kube context of the environment in its environment.yaml, then run this test again.`,
         );
         continue;
       }
       if (labels["policy.sigstore.dev/include"] !== "true") {
         failures.push(
-          `${target} is not enrolled in image admission, though ${source} declares it. ${nextStep(repository.environment.name, source, "enrol it in image admission")}`,
+          `${target} is not enrolled in image admission, though ${source} declares it. ${nextStep(repository.environment.name, { application, source }, "enrol it in image admission")}`,
         );
       }
       if (labels["istio.io/dataplane-mode"] !== "ambient") {
         failures.push(
-          `${target} is not in the ambient mesh, though ${source} declares it. ${nextStep(repository.environment.name, source, "put it in the ambient mesh")}`,
+          `${target} is not in the ambient mesh, though ${source} declares it. ${nextStep(repository.environment.name, { application, source }, "put it in the ambient mesh")}`,
         );
       }
     }
