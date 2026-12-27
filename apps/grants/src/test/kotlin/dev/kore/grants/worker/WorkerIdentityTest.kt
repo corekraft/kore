@@ -2,7 +2,6 @@ package dev.kore.grants.worker
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -367,7 +366,7 @@ class WorkerIdentityTest {
                 "grants.worker-identity.caller-tokens.jwk-set-uri=$REALM_KEYS",
             )
             .run { context ->
-                val failure = assertNotNull(context.startupFailure, "grants started with no caller-token issuer")
+                val failure = checkNotNull(context.startupFailure) { "grants started with no caller-token issuer" }
                 val messages = generateSequence<Throwable>(failure) { it.cause }
                     .mapNotNull { it.message }
                     .joinToString("\n")
