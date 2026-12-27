@@ -105,3 +105,7 @@ tickets.
 - The filter of stored records is not complete
   ([feat(agent-runtime): a filter keeps a Claude credential out of the records of a marked agent sandbox](https://github.com/corekraft/kore/issues/8500)):
   it comes back before the service stores text of a sandbox.
+
+## Refinement 2026-12-27
+
+The owner of the sandbox may fetch the checked result by the API. The route is `GET /api/v1/agent-sandboxes/{id}/work/result`. It answers only the owner, the same way the start call checks the person. It answers exactly the stored bytes of the result, with the reader, the digest and the pull request unchanged. It gives no other text of the sandbox and answers with a fixed code when no checked result is ready.

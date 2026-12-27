@@ -55,6 +55,8 @@ private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
         calls += sandbox to ticket
         return answer(ticket)
     }
+
+    override fun resultBytes(sandbox: String): ByteArray? = null
 }
 
 private class MovingClock(var now: Instant) : Clock() {

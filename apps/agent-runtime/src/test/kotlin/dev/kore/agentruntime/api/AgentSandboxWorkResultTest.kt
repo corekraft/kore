@@ -1,0 +1,201 @@
+package dev.kore.agentruntime.api
+
+import dev.kore.agentruntime.access.PersonValues
+import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.sandbox.FakeSandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxRequest
+import dev.kore.agentruntime.work.TicketWork
+import dev.kore.agentruntime.work.WorkNoResult
+import dev.kore.agentruntime.work.WorkState
+import dev.kore.agentruntime.work.WorkStatus
+import org.junit.jupiter.api.Test
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import tools.jackson.databind.json.JsonMapper
+
+private const val ROUTE = "/api/v1/agent-sandboxes"
+private const val PERSON_CLIENT = "kore-terminal"
+private const val PERSON = "made-up-person"
+private val person = PersonValues(PERSON_CLIENT, PERSON)
+private val ticketOn = FlagSource { flag, _ -> flag == TICKET_WORK }
+
+private class StandWithResult(
+    private val results: MutableMap<String, ByteArray> = mutableMapOf(),
+) : TicketWork {
+    override fun call(sandbox: String, ticket: Int): WorkStatus =
+        WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
+
+    override fun resultBytes(sandbox: String): ByteArray? = results[sandbox]
+
+    fun storeResult(sandbox: String, result: ByteArray) {
+        results[sandbox] = result
+    }
+}
+
+private fun personToken() = token {
+    claim("azp", PERSON_CLIENT)
+    claim("kore_suborg", null)
+    subject(PERSON)
+}
+
+private fun Api.sandboxOf(holder: String = "lane-writer", signIn: Boolean = true): String =
+    service.start(SandboxRequest("factory", "a6", "agent-runtime", "trial", holder, false, signIn = signIn)).id
+
+private fun Api.getResult(token: String, id: String): ResultActions =
+    mvc.perform(
+        get("$ROUTE/$id/work/result")
+            .header("Authorization", "Bearer $token")
+            .contentType(MediaType.APPLICATION_JSON),
+    )
+
+class AgentSandboxWorkResultTest {
+    @Test
+    fun `the owner of a marked sandbox gets the exact bytes of a checked result with application-json content type`() {
+        val testResult = """{"ticket":1234,"base":"abc123def456","digest":"digest-sha256-1","files":[],"named":[]}"""
+            .toByteArray()
+        val stand = StandWithResult()
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf()
+            stand.storeResult(id, testResult)
+
+            getResult(personToken(), id)
+                .andExpect(status().isOk)
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().bytes(testResult))
+        }
+    }
+
+    @Test
+    fun `another person gets PERSON_REFUSED when fetching the result`() {
+        val stand = StandWithResult()
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf()
+            val other = token { claim("azp", PERSON_CLIENT); claim("kore_suborg", null); subject("made-up-second-person") }
+
+            getResult(other, id)
+                .andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value("PERSON_REFUSED"))
+        }
+    }
+
+    @Test
+    fun `an agent client gets SANDBOX_MARKED when fetching the result of a marked sandbox`() {
+        val stand = StandWithResult()
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf()
+
+            getResult(token(), id)
+                .andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value("SANDBOX_MARKED"))
+        }
+    }
+
+    @Test
+    fun `when the flag is off, the route answers WORK_OFF`() {
+        val stand = StandWithResult()
+        withRealm(person = person, ticketFlags = FlagSource { _, _ -> false }, tickets = stand) {
+            val id = sandboxOf()
+
+            getResult(personToken(), id)
+                .andExpect(status().isNotFound)
+                .andExpect(jsonPath("$.code").value("WORK_OFF"))
+        }
+    }
+
+    @Test
+    fun `a flag that cannot be read answers WORK_OFF`() {
+        val stand = StandWithResult()
+        val unreadable = FlagSource { flag, _ -> if (flag == TICKET_WORK) error("made-up read failure") else true }
+        withRealm(person = person, ticketFlags = unreadable, tickets = stand) {
+            val id = sandboxOf()
+
+            getResult(personToken(), id)
+                .andExpect(status().isNotFound)
+                .andExpect(jsonPath("$.code").value("WORK_OFF"))
+        }
+    }
+
+    @Test
+    fun `a sandbox with no mark gets SANDBOX_NOT_MARKED`() {
+        val stand = StandWithResult()
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf(signIn = false)
+
+            getResult(personToken(), id)
+                .andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value("SANDBOX_NOT_MARKED"))
+        }
+    }
+
+    @Test
+    fun `when no result file exists, the route answers WORK_NO_RESULT`() {
+        val stand = object : TicketWork {
+            override fun call(sandbox: String, ticket: Int): WorkStatus =
+                WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
+
+            override fun resultBytes(sandbox: String): ByteArray? = throw WorkNoResult()
+        }
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf()
+
+            getResult(personToken(), id)
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("WORK_NO_RESULT"))
+        }
+    }
+
+    @Test
+    fun `when work is running, the route answers WORK_NO_RESULT`() {
+        val stand = object : TicketWork {
+            override fun call(sandbox: String, ticket: Int): WorkStatus =
+                WorkStatus(ticket, WorkState.WORKING, null, null)
+
+            override fun resultBytes(sandbox: String): ByteArray? = throw WorkNoResult()
+        }
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf()
+
+            getResult(personToken(), id)
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("WORK_NO_RESULT"))
+        }
+    }
+
+    @Test
+    fun `when the result is refused, the route answers WORK_NO_RESULT`() {
+        val stand = object : TicketWork {
+            override fun call(sandbox: String, ticket: Int): WorkStatus =
+                WorkStatus(ticket, WorkState.REFUSED, "RESULT_PATH", null)
+
+            override fun resultBytes(sandbox: String): ByteArray? = throw WorkNoResult()
+        }
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf()
+
+            getResult(personToken(), id)
+                .andExpect(status().isConflict)
+                .andExpect(jsonPath("$.code").value("WORK_NO_RESULT"))
+        }
+    }
+
+    @Test
+    fun `the owner of a marked sandbox gets the exact bytes for a code way ticket result`() {
+        val testResult = """{"ticket":9304,"base":"abc123def456","digest":"digest-sha256-2","files":[],"named":["docs/agents/relay-agent.md"]}"""
+            .toByteArray()
+        val stand = StandWithResult()
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf()
+            stand.storeResult(id, testResult)
+
+            getResult(personToken(), id)
+                .andExpect(status().isOk)
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().bytes(testResult))
+        }
+    }
+}

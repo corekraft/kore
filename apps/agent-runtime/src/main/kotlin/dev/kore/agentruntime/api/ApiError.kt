@@ -10,6 +10,7 @@ import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkNoResult
 import dev.kore.agentruntime.work.WorkRecordUnreadable
 import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRefused
@@ -333,6 +334,10 @@ class ApiErrors {
     @ExceptionHandler
     fun workRecordUnreadable(error: WorkRecordUnreadable): ResponseEntity<ApiError> =
         refuse(HttpStatus.INTERNAL_SERVER_ERROR, "WORK_RECORD", error, emptyMap(), retry = false, message = "The work record is corrupted. Ask the owner of agent-runtime to repair or remove it, then send the call again.")
+
+    @ExceptionHandler
+    fun workNoResult(error: WorkNoResult): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_NO_RESULT", error, emptyMap())
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(

@@ -79,9 +79,13 @@ The service and the reader treat each ticket as trusted input. Give only a ticke
 - Code for any other ticket, and any other path: they come back with a later
   record, after a reader has checked what they change.
 - Deletion and new files for a ticket with a code way.
-- A route in the API that gives a checked file to a caller.
+- A route in the API that gives a checked file to a caller. See the refinement below.
 
 ## When to decide again
 
 - Before a second ticket with a code way, or a change of its list, write a new
   record.
+
+## Refinement 2026-12-27
+
+The owner of the sandbox may fetch the checked result of this code way ticket by the API. The route is `GET /api/v1/agent-sandboxes/{id}/work/result`. It answers only the owner, the same way the start call checks the person. It answers exactly the stored bytes of the result, with the reader, the digest and the pull request unchanged. It gives no other text of the sandbox and answers with a fixed code when no checked result is ready.
