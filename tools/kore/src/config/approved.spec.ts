@@ -15,7 +15,10 @@ vi.mock("./mirror.js");
 vi.mock("./seeds.js");
 
 const digest = `@sha256:${"a".repeat(64)}`;
-const evidence = {} as SeedEvidence;
+const evidence = {
+  provenance: { signed: true, issuer: "release-issuer", identity: "release" },
+} as SeedEvidence;
+const unsigned = { provenance: { signed: false } } as SeedEvidence;
 const notAList =
   "approved.images must be a list (infra/catalog/approved-images.yaml): record every platform image the mirror may copy";
 
@@ -266,7 +269,7 @@ test("a next image with no evidence is refused, under the label of that next ima
 });
 
 test("the next digest goes through the same evidence check as the approved digest, under its own label", async () => {
-  const nextEvidence = { method: "cosign-keyless" } as SeedEvidence;
+  const nextEvidence = { ...evidence, source: "next-source" };
   const repository = repositoryWith(
     [],
     [
@@ -283,6 +286,22 @@ test("the next digest goes through the same evidence check as the approved diges
       `next image ui:2${nextDigest} of approved image ui:1${digest}`,
       nextEvidence,
     ],
+  ]);
+});
+
+test("a next image from another repository than its approved image is refused", async () => {
+  const next = { image: `registry:2${nextDigest}`, evidence };
+  const entry = withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), next);
+  expect(await imageListErrors(repositoryWith([], [entry]))).toEqual([
+    `approved image ui:1${digest}: next image registry:2${nextDigest} must come from the repository of ui:1${digest}; a next digest is a newer copy`,
+  ]);
+});
+
+test("a next image whose provenance is not signed is refused", async () => {
+  const next = { image: `ui:2${nextDigest}`, evidence: unsigned };
+  const entry = withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), next);
+  expect(await imageListErrors(repositoryWith([], [entry]))).toEqual([
+    `next image ui:2${nextDigest} of approved image ui:1${digest}: provenance must be signed: true; the mirror copies only a signed next image`,
   ]);
 });
 

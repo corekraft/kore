@@ -36,8 +36,40 @@ function digestOf(image: string | undefined): string | undefined {
   return image?.split("@")[1];
 }
 
+function repositoryOf(image: string): string {
+  const name = image.split("@")[0] ?? "";
+  const tagColon = name.indexOf(":", name.lastIndexOf("/") + 1);
+  return tagColon === -1 ? name : name.slice(0, tagColon);
+}
+
+function nextSourceErrors(
+  label: string,
+  image: string,
+  next: Partial<ApprovedNextImage>,
+): string[] {
+  const unsigned =
+    next.evidence?.provenance !== undefined &&
+    next.evidence.provenance.signed !== true;
+  const otherRepository =
+    next.image !== undefined &&
+    repositoryOf(next.image) !== repositoryOf(image);
+  return [
+    ...(unsigned
+      ? [
+          `next image ${next.image} of ${label}: provenance must be signed: true; the mirror copies only a signed next image`,
+        ]
+      : []),
+    ...(otherRepository
+      ? [
+          `${label}: next image ${next.image} must come from the repository of ${image}; a next digest is a newer copy`,
+        ]
+      : []),
+  ];
+}
+
 function nextErrors(
   label: string,
+  image: string,
   next: Partial<ApprovedNextImage> | null | undefined,
   digests: string[],
 ): string[] {
@@ -47,6 +79,7 @@ function nextErrors(
   const nextDigest = digestOf(next?.image);
   return [
     ...evidenceErrors(`next image ${next?.image} of ${label}`, next?.evidence),
+    ...nextSourceErrors(label, image, next ?? {}),
     ...(digest.test(next?.image ?? "")
       ? []
       : [`${label}: next image must be pinned tag@sha256:<digest>`]),
@@ -80,7 +113,7 @@ function approvedErrors(repository: Repository): string[] {
     const label = `approved image ${entry.image}`;
     return [
       ...evidenceErrors(label, entry.evidence),
-      ...nextErrors(label, entry.next, digests),
+      ...nextErrors(label, entry.image, entry.next, digests),
       ...(digest.test(entry.image ?? "")
         ? []
         : [`${label}: image must be pinned tag@sha256:<digest>`]),
