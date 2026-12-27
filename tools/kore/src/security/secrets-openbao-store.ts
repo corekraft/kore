@@ -1,14 +1,12 @@
 import type { SecretDeleteStore } from "./secrets-api.js";
-import {
-  SecretsServerFailure,
-  type FailureCause,
-} from "./secrets-server-failure.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
 import {
   checkFlag,
   checkPath,
   checkSuborg,
   readJson,
   refusal,
+  sendTo,
   walk,
   type Send,
 } from "./secrets-openbao-wire.js";
@@ -16,15 +14,6 @@ import {
 export { SECRETS_API_FLAG } from "./secrets-openbao-wire.js";
 
 export type Transport = (input: string, init: RequestInit) => Promise<Response>;
-
-const noTokenMessage =
-  "The token source gave no OpenBao token. Check the token source of the secrets API, then try again.";
-
-function tokenCauseOf(error: unknown): FailureCause {
-  return error instanceof SecretsServerFailure
-    ? error.failureCause
-    : "no-token";
-}
 
 export interface OpenBaoStoreOptions {
   address: string;
@@ -43,29 +32,7 @@ export function openBaoSecretStore(
   const transport: Transport =
     options.transport ?? ((input, init) => fetch(input, init));
 
-  const send: Send = async (method, route, key, body, query = "") => {
-    const token = await Promise.resolve(options.token()).catch(
-      (error: unknown) => {
-        throw new SecretsServerFailure(noTokenMessage, tokenCauseOf(error));
-      },
-    );
-    const url = `${base}/v1/${mount}/${route}/${key.split("/").map(encodeURIComponent).join("/")}${query}`;
-    const init: RequestInit = {
-      method,
-      headers: { "X-Vault-Token": token, "Content-Type": "application/json" },
-    };
-    if (body !== undefined) {
-      init.body = JSON.stringify(body);
-    }
-    try {
-      return await transport(url, init);
-    } catch {
-      throw new SecretsServerFailure(
-        `OpenBao cannot be reached at ${base}. Check the address and that OpenBao is running and unsealed, then try again.`,
-        "unreachable",
-      );
-    }
-  };
+  const send: Send = sendTo(options, base, mount, transport);
 
   return {
     async write(path, value) {
