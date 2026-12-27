@@ -9,7 +9,11 @@ import { renderChart, yamlDocuments } from "../../src/testing/index.js";
 const digest =
   "sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9";
 
-type Json = Record<string, any>;
+type RenderedDocument = {
+  kind?: string;
+  roleRef?: { name?: string };
+  subjects?: { kind: string; name: string; namespace: string }[];
+} | null;
 
 function kinds(rendered: string): string[] {
   return rendered
@@ -75,7 +79,7 @@ test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
       ({ name }) => name === "openbao",
     )!;
     const rendered = await renderChart(repository, component);
-    const documents = (await yamlDocuments(rendered)) as Json[];
+    const documents = (await yamlDocuments(rendered)) as RenderedDocument[];
     const bindings = documents.filter(
       (document) => document?.["kind"] === "ClusterRoleBinding",
     );
