@@ -293,10 +293,12 @@ class GitHubTicketSourcesTest {
     }
 
     @Test
-    fun `refuses a docs file over 2 MiB`() {
+    fun `refuses a docs file over 2 MiB, and says that the section Files does not count`() {
         val archive = zipOf(mapOf("$TOP/docs/big.md" to ByteArray(2 * MIB + 1)))
 
-        assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
+        val error = assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
+
+        assertFalse(error.files)
     }
 
     @Test
@@ -333,12 +335,4 @@ class GitHubTicketSourcesTest {
         assertTrue(error.files)
     }
 
-    @Test
-    fun `a docs file over 2 MiB, read without the flag, is too large and says that the section Files does not count`() {
-        val archive = zipOf(mapOf("$TOP/docs/big.md" to ByteArray(2 * MIB + 1)))
-
-        val error = assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
-
-        assertFalse(error.files)
-    }
 }

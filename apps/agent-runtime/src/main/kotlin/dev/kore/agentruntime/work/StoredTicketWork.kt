@@ -84,19 +84,7 @@ class StoredTicketWork(
         val named = if (files) TicketFiles.checkedBy(source.body).ifEmpty { null } else null
         val paths = pathsOf(source.archive)
         val ticketText = "${source.title}\n${source.body}"
-        val record =
-            Record(
-                ticket = ticket,
-                base = source.base,
-                ticketSha256 = sha(ticketText.toByteArray()),
-                state = WorkState.WORKING,
-                code = null,
-                digest = null,
-                confirmed = false,
-                run = run,
-                takenTickets = previous?.takenTickets ?: emptySet(),
-                files = named,
-            )
+        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, false, run, previous?.takenTickets ?: emptySet(), named)
         Files.createDirectories(dir)
         val pathsBefore = if (Files.exists(dir.resolve(PATHS))) Files.readAllBytes(dir.resolve(PATHS)) else null
         val resultBefore = if (Files.exists(dir.resolve(RESULT))) Files.readAllBytes(dir.resolve(RESULT)) else null
@@ -389,10 +377,10 @@ class StoredTicketWork(
         val code: String?,
         val digest: String?,
         val confirmed: Boolean,
-        val files: List<String>? = null,
-        val path: String? = null,
         val run: Int = FIRST_RUN,
         val takenTickets: Set<Int> = emptySet(),
+        val files: List<String>? = null,
+        val path: String? = null,
     ) {
         val settled: Boolean
             get() =
