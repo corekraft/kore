@@ -84,4 +84,16 @@ class BearerGateTest {
 
         assertThat(gate.check("bearer $token", "read")).isEqualTo(GateVerdict.Admitted("caller"))
     }
+
+    @Test
+    fun `refuses a token with a blank identity as unauthorized`() {
+        given(authorizer.authorize(token)).willReturn(AuthorizedToken("", setOf("read")))
+
+        val verdict = gate.check("Bearer $token", "read")
+
+        assertThat(verdict).isInstanceOfSatisfying(GateVerdict.Refused::class.java) { refusal ->
+            assertThat(refusal.status).isEqualTo(HttpStatus.UNAUTHORIZED)
+            assertThat(refusal.error.code).isEqualTo("unauthorized")
+        }
+    }
 }
