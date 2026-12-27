@@ -545,3 +545,33 @@ class GitHubStubWithNonBooleanHasNextPage : GitHubTestServer {
 
     override fun close() = server.stop(0)
 }
+
+class GitHubStubWithNoDataField : GitHubTestServer {
+    private val received = mutableListOf<TestRequest>()
+    private val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    override val baseUrl: String = "http://127.0.0.1:${server.address.port}"
+
+    override val requests: List<GitHubStub.Request>
+        get() = synchronized(received) { received.map { GitHubStub.Request(it.method, it.path, it.authorization) } }
+
+    init {
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = exchange.requestBody.bufferedReader().readText()
+            synchronized(received) {
+                received += TestRequest(exchange.requestMethod, path, exchange.requestHeaders.getFirst("Authorization"), body)
+            }
+            val (status, responseBody) = when {
+                path == "/graphql" -> 200 to """{}"""
+                else -> 404 to """{"message":"Not Found"}"""
+            }
+            val bytes = responseBody.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    override fun close() = server.stop(0)
+}

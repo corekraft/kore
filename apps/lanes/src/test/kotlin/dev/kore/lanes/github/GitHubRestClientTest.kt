@@ -133,4 +133,24 @@ class GitHubRestClientTest {
                 assertThat(failure.status).isNull()
             }
     }
+
+    @Test
+    fun `throws a failure with GraphQL error message when GraphQL response has errors`() {
+        answerWith(200, """{"errors":[{"type":"GRAPHQL_PARSE_FAILED"}]}""")
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error GRAPHQL_PARSE_FAILED. Check that the credential can read the repository, then read again.")
+            }
+    }
+
+    @Test
+    fun `throws a failure with unknown type when GraphQL error has no type`() {
+        answerWith(200, """{"errors":[{"message":"error"}]}""")
+
+        assertThatThrownBy { client(null).graphql("query { }") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.message).isEqualTo("GitHub POST /graphql: GraphQL error unknown. Check that the credential can read the repository, then read again.")
+            }
+    }
 }

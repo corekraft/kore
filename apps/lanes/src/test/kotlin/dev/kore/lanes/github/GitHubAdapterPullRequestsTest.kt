@@ -61,7 +61,9 @@ class GitHubAdapterPullRequestsTest {
         GitHubStubWithGraphQLError().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).startsWith("GitHub POST /graphql: GraphQL error")
         }
     }
 
@@ -79,7 +81,9 @@ class GitHubAdapterPullRequestsTest {
         GitHubStubWithCutIssuesList().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).isEqualTo("GitHub POST /graphql: pull request 30 closes more than 20 issues. Link at most 20 issues to it, then read again.")
         }
     }
 
@@ -88,7 +92,9 @@ class GitHubAdapterPullRequestsTest {
         GitHubStubWithCutLabelsList().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).isEqualTo("GitHub POST /graphql: an issue of pull request 30 has more than 50 labels. Remove labels from that issue, then read again.")
         }
     }
 
@@ -145,7 +151,9 @@ class GitHubAdapterPullRequestsTest {
         GitHubStubWithMissingCursor().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).isEqualTo("GitHub POST /graphql: bad cursor. GitHub reports a next page but gives no new cursor. Read again later.")
         }
     }
 
@@ -171,7 +179,9 @@ class GitHubAdapterPullRequestsTest {
         GitHubStubWithAbsentPageInfo().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).startsWith("GitHub POST /graphql: absent pageInfo. The answer does not match the query. Compare the query with the GitHub schema, then read again.")
         }
     }
 
@@ -180,7 +190,9 @@ class GitHubAdapterPullRequestsTest {
         GitHubStubWithAbsentLabels().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).startsWith("GitHub POST /graphql: absent labels. The answer does not match the query. Compare the query with the GitHub schema, then read again.")
         }
     }
 
@@ -191,7 +203,7 @@ class GitHubAdapterPullRequestsTest {
 
             val refused = result as GitHubResult.Refused
             assertThat(refused.code).isEqualTo("github-unavailable")
-            assertThat(refused.message).contains("GraphQL error GRAPHQL_PARSE_FAILED")
+            assertThat(refused.message).isEqualTo("GitHub POST /graphql: GraphQL error GRAPHQL_PARSE_FAILED. Check that the credential can read the repository, then read again.")
         }
     }
 
@@ -202,7 +214,7 @@ class GitHubAdapterPullRequestsTest {
 
             val refused = result as GitHubResult.Refused
             assertThat(refused.code).isEqualTo("github-unavailable")
-            assertThat(refused.message).contains("hasNextPage not boolean")
+            assertThat(refused.message).startsWith("GitHub POST /graphql: hasNextPage not boolean. The answer does not match the query. Compare the query with the GitHub schema, then read again.")
         }
     }
 
@@ -213,7 +225,18 @@ class GitHubAdapterPullRequestsTest {
 
             val refused = result as GitHubResult.Refused
             assertThat(refused.code).isEqualTo("github-unavailable")
-            assertThat(refused.message).contains("absent data")
+            assertThat(refused.message).startsWith("GitHub POST /graphql: absent data. The answer does not match the query. Compare the query with the GitHub schema, then read again.")
+        }
+    }
+
+    @Test
+    fun `refuses when data field is missing entirely`() {
+        GitHubStubWithNoDataField().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            val refused = result as GitHubResult.Refused
+            assertThat(refused.code).isEqualTo("github-unavailable")
+            assertThat(refused.message).startsWith("GitHub POST /graphql: absent data. The answer does not match the query. Compare the query with the GitHub schema, then read again.")
         }
     }
 }

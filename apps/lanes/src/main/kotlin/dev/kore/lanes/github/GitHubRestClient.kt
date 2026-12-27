@@ -48,17 +48,17 @@ internal class GitHubRestClient(
                         } else {
                             "unknown"
                         }
-                        throw GitHubRequestFailed("/graphql", null, reason = "GraphQL error $errorType", method = "POST")
+                        throw GitHubRequestFailed("/graphql", null, reason = "GraphQL error $errorType. Check that the credential can read the repository, then read again.", method = "POST")
                     }
                     result
                 }
-                else -> throw GitHubRequestFailed("POST /graphql", response.statusCode(), response.headers())
+                else -> throw GitHubRequestFailed("/graphql", response.statusCode(), response.headers(), method = "POST")
             }
         } catch (failure: IOException) {
-            throw GitHubRequestFailed("POST /graphql", null)
+            throw GitHubRequestFailed("/graphql", null, method = "POST")
         } catch (failure: InterruptedException) {
             Thread.currentThread().interrupt()
-            throw GitHubRequestFailed("POST /graphql", null)
+            throw GitHubRequestFailed("/graphql", null, method = "POST")
         }
     }
 
@@ -95,7 +95,7 @@ internal class GitHubRestClient(
 internal class GitHubRequestFailed(val path: String, val status: Int?, val headers: HttpHeaders? = null, val reason: String? = null, val method: String = "GET") :
     RuntimeException(
         when {
-            reason != null -> "GitHub $method $path $reason"
+            reason != null -> "GitHub $method $path: $reason"
             status == null -> "GitHub did not answer $method $path. Check that the base address is reachable, then read again."
             else -> "GitHub answered status $status to $method $path. Read again later. A 401 or 403 means the credential lacks read access."
         }
