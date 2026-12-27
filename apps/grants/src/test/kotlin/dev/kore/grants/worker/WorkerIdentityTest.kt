@@ -399,6 +399,7 @@ class WorkerIdentityTest {
 
     @Test
     fun `grants starts with the flag on and the caller-token settings set`() {
+        check(TestDatabase.migrated) { "The test database did not migrate. Read the Flyway error in the test output." }
         ApplicationContextRunner()
             .withUserConfiguration(WorkerIdentityConfig::class.java)
             .withBean(Clock::class.java, { clock })
