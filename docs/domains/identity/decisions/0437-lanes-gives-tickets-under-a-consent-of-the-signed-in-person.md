@@ -122,7 +122,7 @@ A full stop has this order:
 1. The person makes the stop call. This step alone holds, and the person needs no other step.
 2. A person with admin rights turns the Keycloak client of each Lanes client off in the console, and tells owner-main.
 3. owner-main has the program that gives work for Lanes stopped at once.
-4. A change in git turns the flag off, or sets `disabled: true` on the client.
+4. A change in git turns the flag `agent-runtime.ticket-work-lanes` off, or sets `disabled: true` on each Lanes client.
 5. owner-main looks at the console state again until that change is live.
 
 The console step alone does not hold. The provider of the platform checks each client every 10 minutes by default. So the next check can turn the client on again right after the click. We read this in the source of provider-keycloak v3.2.3, not on a cluster.
