@@ -189,6 +189,22 @@ class WorkerIdentityRouteTest {
     }
 
     @Test
+    fun `issue answers 400 that names the sandboxId field when the field is missing`() {
+        val missing = "{\"suborg\":\"acme\",\"product\":\"kore\",\"lane\":\"lane-a\",\"idea\":\"idea-1\"," +
+            "\"requestedBy\":\"agent-7\",\"egress\":[\"api-example\"],\"secrets\":[\"github-token\"],\"expiresAt\":\"2026-12-22T12:00:00Z\"}"
+
+        val response = mockMvc.perform(post(ROUTE).contentType(MediaType.APPLICATION_JSON).content(missing))
+            .andExpect(status().isBadRequest())
+            .andReturn()
+            .response
+            .contentAsString
+
+        assertTrue(response.contains("`sandboxId`"), response)
+        assertFalse(response.contains("deserialize"), response)
+        mockMvc.perform(get("$ROUTE/wid-route-1")).andExpect(status().isNotFound())
+    }
+
+    @Test
     fun `read answers 200 with the state and 404 for an unknown id`() {
         mockMvc.perform(post(ROUTE).contentType(MediaType.APPLICATION_JSON).content(issueJson()))
             .andExpect(status().isCreated())
