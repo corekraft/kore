@@ -1,7 +1,6 @@
 package dev.kore.credentialprovider
 
 import com.google.protobuf.ByteString
-import io.grpc.Attributes
 import io.grpc.Grpc
 import io.grpc.Metadata
 import io.grpc.Server
@@ -9,7 +8,6 @@ import io.grpc.ServerCall
 import io.grpc.ServerCallHandler
 import io.grpc.ServerInterceptor
 import io.grpc.ServerInterceptors
-import io.grpc.ServerTransportFilter
 import io.grpc.Status
 import io.grpc.netty.NettyServerBuilder
 import io.grpc.stub.StreamObserver
@@ -74,7 +72,6 @@ fun startIfEnabled(
     val server = try {
         NettyServerBuilder.forPort(settings.port)
             .sslContext(sslContext)
-            .addTransportFilter(SessionInvalidatingFilter())
             .maxConnectionAge(maxConnectionAge.toMillis(), TimeUnit.MILLISECONDS)
             .maxConnectionAgeGrace(CONNECTION_GRACE.toMillis(), TimeUnit.MILLISECONDS)
             .addService(service)
@@ -87,13 +84,6 @@ fun startIfEnabled(
         )
     }
     return RunningServer(server)
-}
-
-internal class SessionInvalidatingFilter : ServerTransportFilter() {
-    override fun transportReady(attributes: Attributes): Attributes {
-        attributes.get(Grpc.TRANSPORT_ATTR_SSL_SESSION)?.invalidate()
-        return attributes
-    }
 }
 
 internal fun limitLine(uri: String, actorSpiffeId: String): String =

@@ -1,6 +1,8 @@
 package dev.kore.credentialprovider
 
 import io.grpc.netty.GrpcSslContexts
+import io.netty.buffer.ByteBufAllocator
+import io.netty.handler.ssl.ApplicationProtocolNegotiator
 import io.netty.handler.ssl.ClientAuth
 import io.netty.handler.ssl.SslContext
 import io.netty.handler.ssl.SslContextBuilder
@@ -22,6 +24,7 @@ import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.KeyManagerFactorySpi
 import javax.net.ssl.ManagerFactoryParameters
 import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSessionContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.TrustManagerFactorySpi
@@ -29,10 +32,9 @@ import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509ExtendedTrustManager
 
 private const val SERVER_ALIAS = "credential-provider"
-private const val SESSION_TICKETS = "jdk.tls.server.enableSessionTicketExtension"
 
 internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext =
-    withoutSessionTickets {
+    FreshSslContext {
         GrpcSslContexts.configure(
             SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle, writeLine)))
                 .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa, writeLine)))
@@ -41,14 +43,22 @@ internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) 
         ).build()
     }
 
-private inline fun <T> withoutSessionTickets(build: () -> T): T {
-    val previous = System.getProperty(SESSION_TICKETS)
-    System.setProperty(SESSION_TICKETS, "false")
-    try {
-        return build()
-    } finally {
-        if (previous == null) System.clearProperty(SESSION_TICKETS) else System.setProperty(SESSION_TICKETS, previous)
-    }
+internal class FreshSslContext(private val build: () -> SslContext) : SslContext() {
+    private val template: SslContext = build()
+
+    override fun isClient(): Boolean = template.isClient()
+
+    override fun cipherSuites(): List<String> = template.cipherSuites()
+
+    override fun applicationProtocolNegotiator(): ApplicationProtocolNegotiator =
+        template.applicationProtocolNegotiator()
+
+    override fun sessionContext(): SSLSessionContext = template.sessionContext()
+
+    override fun newEngine(alloc: ByteBufAllocator): SSLEngine = build().newEngine(alloc)
+
+    override fun newEngine(alloc: ByteBufAllocator, peerHost: String, peerPort: Int): SSLEngine =
+        build().newEngine(alloc, peerHost, peerPort)
 }
 
 internal class CurrentFile<T>(
