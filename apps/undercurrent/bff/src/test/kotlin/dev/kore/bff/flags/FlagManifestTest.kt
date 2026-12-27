@@ -54,6 +54,7 @@ class FlagManifestTest :
                         "undercurrent.bff-health-route",
                         "undercurrent.session-end",
                         "undercurrent.outside-check",
+                        "undercurrent.registration",
                     )
             }
 
