@@ -24,6 +24,11 @@ vi.mock("../config/index.js", () => ({
   keycloakHostname: () => "keycloak.platform.kore.internal",
   loadRepository: async () => ({
     environment: { kubeContext: "k3d-kore-local" },
+    catalog: {
+      components: [
+        { name: "kore-agent-runtime", namespace: "agent-runtime--nonprod" },
+      ],
+    },
   }),
 }));
 vi.mock("../cluster/index.js", () => ({
@@ -83,7 +88,10 @@ test("applies the made-up person's subject as a ConfigMap, then restarts the ser
 
   expect(JSON.parse(calls[1]!.input)).toMatchObject({
     kind: "ConfigMap",
-    metadata: { name: "agent-runtime-person", namespace: "agent-runtime" },
+    metadata: {
+      name: "agent-runtime-person",
+      namespace: "agent-runtime--nonprod",
+    },
     data: { "person-subject": "subject-1", "owner-login": "proof-person" },
   });
   expect(calls.map(({ args }) => args.slice(4, 6))).toEqual([
