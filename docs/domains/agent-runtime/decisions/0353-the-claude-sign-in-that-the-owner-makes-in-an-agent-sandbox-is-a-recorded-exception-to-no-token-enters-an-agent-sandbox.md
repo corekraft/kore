@@ -236,9 +236,9 @@ sandbox still answers. Then the run deletes. No second try runs on the same day.
 
 - This section is on `main`. It reaches `main` only after the second yes of the
   owner for the exact plan.
-- The second yes of the owner names the exact plan by its sha256 sum. The
+- A sha256 sum names the plan that the owner says yes to. The
   permission of owner-main names the run script by its sha256 sum. Only that
-  script runs.
+  script runs, and a changed plan needs a new yes.
 - The owner checks that they can find the place in the account settings that
   ends the entry.
 - The same path ran with a made-up secret and passed.
