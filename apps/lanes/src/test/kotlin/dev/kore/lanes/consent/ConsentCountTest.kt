@@ -197,11 +197,12 @@ class ConsentCountTest {
         val threadCount = 100
         val latch = CountDownLatch(threadCount)
 
+        val clientNames = listOf("client-a", "client-b", "client-c")
         val threads = (1..threadCount).map { i ->
             Thread {
                 val result = count.checkAllowed(
                     consentNumber = "5",
-                    clientId = "client-${i % 3}",
+                    clientId = clientNames[(i - 1) % 3],
                     requestId = "req-$i",
                     time = time
                 )
