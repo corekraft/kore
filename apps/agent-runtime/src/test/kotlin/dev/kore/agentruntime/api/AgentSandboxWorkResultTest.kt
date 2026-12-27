@@ -174,7 +174,7 @@ class AgentSandboxWorkResultTest {
             override fun call(sandbox: String, ticket: Int): WorkStatus =
                 WorkStatus(ticket, WorkState.WORKING, null, null)
 
-            override fun resultBytes(sandbox: String): ByteArray? = throw WorkNoResult()
+            override fun resultBytes(sandbox: String): ByteArray = throw WorkNoResult()
         }
         withRealm(person = person, tickets = stand) {
             val id = sandboxOf()
@@ -191,7 +191,7 @@ class AgentSandboxWorkResultTest {
             override fun call(sandbox: String, ticket: Int): WorkStatus =
                 WorkStatus(ticket, WorkState.REFUSED, "RESULT_PATH", null)
 
-            override fun resultBytes(sandbox: String): ByteArray? = throw WorkNoResult()
+            override fun resultBytes(sandbox: String): ByteArray = throw WorkNoResult()
         }
         withRealm(person = person, tickets = stand) {
             val id = sandboxOf()
