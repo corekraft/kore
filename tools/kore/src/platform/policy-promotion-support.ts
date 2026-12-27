@@ -71,17 +71,24 @@ export async function withConstraintSelfHealPaused<T>(
   cluster: ConstraintCluster & { log: (line: string) => void },
   body: () => Promise<T>,
 ): Promise<T> {
+  const target = {
+    context: cluster.context,
+    runner: cluster.runner,
+    application: constraintApplication,
+    log: cluster.log,
+  };
+  let result: T;
   try {
-    return await withSelfHealPaused(
-      {
-        context: cluster.context,
-        runner: cluster.runner,
-        application: constraintApplication,
-        log: cluster.log,
-      },
-      body,
-    );
-  } finally {
-    await assertSelfHealOn(cluster);
+    result = await withSelfHealPaused(target, body);
+  } catch (error) {
+    await assertSelfHealOn(cluster).catch((readError: unknown) => {
+      throw new AggregateError(
+        [error, readError],
+        `the round trip failed, and self-heal of ${constraintApplication} is still off: the first error is the round trip's, the second is the read-back's`,
+      );
+    });
+    throw error;
   }
+  await assertSelfHealOn(cluster);
+  return result;
 }

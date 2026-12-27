@@ -141,6 +141,28 @@ test("fails the read-back when self-heal is still off after the round trip", asy
   );
 });
 
+test("keeps the body's error and the read-back error when self-heal stays off after a failed body", async () => {
+  const cluster = new FakeCluster({ dropsRestore: true });
+  const { log } = logger();
+
+  await assert.rejects(
+    withConstraintSelfHealPaused(
+      { context, runner: cluster, log },
+      async () => {
+        throw new Error("the constraint did not reach deny");
+      },
+    ),
+    (error: AggregateError) =>
+      error.errors.length === 2 &&
+      error.errors[0] instanceof Error &&
+      error.errors[0].message === "the constraint did not reach deny" &&
+      error.errors[1] instanceof Error &&
+      error.errors[1].message.includes(
+        "Self-heal is off on Application kore-policy-constraints",
+      ),
+  );
+});
+
 test("reports self-heal as off when the read-back finds no automated policy", async () => {
   const cluster = new FakeCluster({ automated: null });
 
