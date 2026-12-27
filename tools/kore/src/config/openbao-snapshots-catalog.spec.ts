@@ -35,4 +35,14 @@ describe("the openbao-snapshots flag in the flag catalog", () => {
       "managed-example",
     ]);
   });
+
+  test("names the ticket that builds the nonprod bucket and its three days", async () => {
+    const manifest = await loadManifest();
+    const reason = flagEntry(manifest, flag)?.reason ?? "";
+
+    expect(reason).toContain(
+      "Ticket [kore-nonprod keeps 3 days of backups, not 14](https://github.com/corekraft/kore/issues/9404) builds that bucket and its three days.",
+    );
+    expect(reason).not.toContain("The bucket keeps three days of copies");
+  });
 });
