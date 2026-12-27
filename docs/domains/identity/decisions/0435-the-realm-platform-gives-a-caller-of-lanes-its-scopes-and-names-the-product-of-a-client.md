@@ -1,0 +1,39 @@
+---
+status: accepted
+summary: The realm platform gives an agent client with the audience lanes its Lanes scopes as optional scopes, and it names the one product of a client in the claim kore_product; a client for several products gets no claim, and the flag lanes-token-scopes controls all of this and is off.
+date: 2026-12-27
+last-verified: 2026-12-27
+---
+
+# ADR 0435: The realm platform gives a caller of Lanes its scopes and names the product of a client
+
+Source: [request(identity): the grants for Lanes callers and the sign-in for the lanes view (request from Lanes)](https://github.com/corekraft/kore/issues/7730)
+
+## Context
+
+Lanes needs a token that names what the caller can do. It also needs a token that names the product of the caller, because a caller reads and writes only the lane of its own product. No claim named a product. A suborg is not a product: the claim `kore_suborg` names a suborg, and a suborg can hold more than one product.
+
+The advisor decision in [request(identity): the grants for Lanes callers and the sign-in for the lanes view (request from Lanes)](https://github.com/corekraft/kore/issues/7730#issuecomment-8114520876) sets the product claim that this record decides.
+
+## Decision
+
+- An agent client can take the audience `lanes`. It names its scopes from this list: `read`, `set-weight`, `write-request-state`, `admit`, `make-claim`, `order-queue`, `write-lane-record`, `read-lane-record`.
+- The scopes are optional scopes. A caller names each scope in its token request.
+- A client that speaks for one product names it. Git sets it. The access token then has the claim `kore_product` with that one value. No other place sets it.
+- A client for several products gets no claim. Lanes then refuses a read or a write of a lane record. It never uses `kore_suborg` or the request body instead.
+- The claim is not a grant. A token lives 5 minutes.
+- The flag `lanes-token-scopes` controls all of this and is off.
+- This record declares no client and no secret.
+
+### Reasons
+
+- A scope for each product makes the scope list grow with each product.
+- The claim `kore_suborg` means a different thing: it names a suborg, not a product.
+- A product that the request body names has no check.
+
+## Consequences
+
+- Each product needs its own client before its lane lead can write its record.
+- Sessions that share one client cannot write a lane record, because that client names no product.
+- A read across products is not decided by this record.
+- A new caller outside the cluster needs its own decision.
