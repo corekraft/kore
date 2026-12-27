@@ -148,12 +148,75 @@ describe("the sign-in test user proof Job: what it prints and runs with", () => 
     expect(script).not.toMatch(/base64/);
     expect(script).not.toMatch(/get secret[^\n]*-o\s*(yaml|json)/);
   });
+});
 
-  it("runs one container from an approved image pinned by digest, which has curl", () => {
+describe("the sign-in test user proof Job: its containers", () => {
+  it("runs the sign-in as the init container from the curl image, and the lane check as the one main container from the Node image, both pinned by digest", () => {
+    const job = read("templates/proof-job.yaml");
     expect(read("values.yaml")).toMatch(
       /^image: docker\.io\/curlimages\/curl@sha256:[0-9a-f]{64}$/m,
     );
-    expect(read("templates/proof-job.yaml")).not.toMatch(/initContainers:/);
+    expect(read("values.yaml")).toMatch(
+      /^nodeImage: gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}$/m,
+    );
+    expect(job).toMatch(
+      /initContainers:\n {8}- name: sign-in\n {10}image: \{\{ \.Values\.image \| quote \}\}/,
+    );
+    expect(job).toMatch(
+      /containers:\n {8}- name: check-lanes\n {10}image: \{\{ \.Values\.nodeImage \| quote \}\}/,
+    );
+  });
+
+  it("gives the lane check no service account token, and mounts the work volume read-only", () => {
+    const job = read("templates/proof-job.yaml");
+    expect(job).toMatch(/automountServiceAccountToken: false/);
+    const lanes = job.slice(job.indexOf("- name: check-lanes"));
+    expect(lanes).toMatch(/mountPath: \/work\n {14}readOnly: true/);
+    expect(lanes).not.toMatch(/serviceaccount/);
+  });
+
+  it("gives the sign-in its service account token through a projected volume, and writes only the cockpit snapshot to the work volume", () => {
+    const job = read("templates/proof-job.yaml");
+    expect(job).toMatch(/serviceAccountToken:/);
+    expect(job).toMatch(
+      /mountPath: \/var\/run\/secrets\/kubernetes\.io\/serviceaccount/,
+    );
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/-o \/work\/snapshot\.json/);
+    expect(script).not.toMatch(/cat \/work/);
+  });
+});
+
+describe("the sign-in test user proof Job: the snapshot and the lanes", () => {
+  it("reads the snapshot with the session cookie after the first sign-in, and refuses any answer other than 200", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(
+      /SNAPSHOT=\{\{ required "snapshotUrl must be set to the cockpit snapshot call" \.Values\.snapshotUrl \| quote \}\}/,
+    );
+    expect(script).toMatch(
+      /-b "\$J1" -o \/work\/snapshot\.json -w '%\{http_code\}' "\$SNAPSHOT"/,
+    );
+    expect(script).toMatch(/cockpit snapshot answered HTTP/);
+  });
+});
+
+describe("the sign-in test user proof Job: the six lanes", () => {
+  it("names the six lanes in the values, refuses a list of any other length, and passes the names to the lane check", () => {
+    expect(read("values.yaml")).toMatch(
+      /^lanes:\n {2}- agent-runtime\n {2}- identity\n {2}- lanes\n {2}- prod-path\n {2}- secrets\n {2}- undercurrent$/m,
+    );
+    expect(read("templates/proof-job.yaml")).toMatch(
+      /fail "lanes must name the six lanes/,
+    );
+    expect(read("templates/proof-job.yaml")).toMatch(
+      /name: SIGNIN_LANES\n {14}value: \{\{ join "," \.Values\.lanes \| quote \}\}/,
+    );
+  });
+
+  it("ships the lane check in the same ConfigMap as the sign-in, from its file", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/^ {2}lane-check\.mjs: \|$/m);
+    expect(script).toMatch(/\.Files\.Get "files\/lane-check\.mjs"/);
   });
 
   it("runs as its own service account, as an Argo CD hook after the admission guard", () => {

@@ -16,6 +16,7 @@ data:
     APP={{ required "appUrl must be set to the app's public address" .Values.appUrl | quote }}
     LOGIN={{ required "keycloakLoginPrefix must be set to the Keycloak host plus /realms/platform/login-actions/" .Values.keycloakLoginPrefix | quote }}
     AVAIL={{ required "availabilityUrl must be set to the cockpit availability call" .Values.availabilityUrl | quote }}
+    SNAPSHOT={{ required "snapshotUrl must be set to the cockpit snapshot call" .Values.snapshotUrl | quote }}
     WHOAMI={{ required "whoamiUrl must be set to a call that answers signed in or not" .Values.whoamiUrl | quote }}
     MARK={{ .Values.signedInMarker | quote }}
     CA="/local-ca/bundle.crt"
@@ -105,6 +106,12 @@ data:
       exit 1
     fi
     echo "first sign-in: signed in"
+    snap=$(curl -s --cacert "$CA" -b "$J1" -o /work/snapshot.json -w '%{http_code}' "$SNAPSHOT")
+    if [ "$snap" != "200" ]; then
+      echo "cockpit snapshot answered HTTP $snap"
+      exit 1
+    fi
+    echo "cockpit snapshot: read"
     avail=$(curl -s --cacert "$CA" -b "$J1" -o /tmp/avail.json -w '%{http_code}' "$AVAIL")
     if [ "$avail" = "200" ]; then
       tr -d ' \n' < /tmp/avail.json > /tmp/avail1.json
@@ -141,4 +148,6 @@ data:
     fi
     echo "second sign-in: the login page refused the deleted user, and no session exists"
     exit 0
+  lane-check.mjs: |
+    {{- .Files.Get "files/lane-check.mjs" | nindent 4 }}
 {{- end }}
