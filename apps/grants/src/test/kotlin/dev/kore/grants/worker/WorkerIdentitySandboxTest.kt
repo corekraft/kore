@@ -25,6 +25,7 @@ class WorkerIdentitySandboxTest {
         approvals = { mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token"))) },
         issuingClients = setOf("agent-7"),
         newId = { "wid-sandbox" },
+        generation = 1L,
         log = {},
     )
 

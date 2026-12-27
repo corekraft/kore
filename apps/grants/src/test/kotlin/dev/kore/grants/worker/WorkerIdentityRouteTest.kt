@@ -61,6 +61,7 @@ class WorkerIdentityRouteTest {
         approvals = { approved },
         issuingClients = setOf("agent-7", "agent-9"),
         newId = { "wid-route-1" },
+        generation = 1L,
         log = { logLines += it },
     )
 

@@ -35,6 +35,9 @@ class WorkerIdentityOpenApiTest {
         assertTrue(description(issue, "503").contains("Send the call again")) {
             "The 503 answer of issueWorkerIdentity must say that the caller can send the call again. Set its description in openapi/grants.openapi.json."
         }
+        assertTrue(description(issue, "503").contains("APPROVALS_OUT_OF_DATE")) {
+            "The 503 answer of issueWorkerIdentity must name APPROVALS_OUT_OF_DATE, for a repeat in a process with older approvals. Set its description in openapi/grants.openapi.json."
+        }
 
         val read = operation(WORKER_IDENTITY_PATH, "get")
         assertEquals("readWorkerIdentity", read.text("operationId"))
@@ -46,6 +49,9 @@ class WorkerIdentityOpenApiTest {
         assertEquals("#/components/schemas/Problem", schemaRef(read, "403"))
         assertEquals("#/components/schemas/Problem", schemaRef(read, "404"))
         assertEquals("#/components/schemas/Problem", schemaRef(read, "503"))
+        assertTrue(description(read, "503").contains("APPROVALS_OUT_OF_DATE")) {
+            "The 503 answer of readWorkerIdentity must name APPROVALS_OUT_OF_DATE, for a read in a process with older approvals. Set its description in openapi/grants.openapi.json."
+        }
 
         val revoke = operation(WORKER_IDENTITY_PATH, "delete")
         assertEquals("revokeWorkerIdentity", revoke.text("operationId"))

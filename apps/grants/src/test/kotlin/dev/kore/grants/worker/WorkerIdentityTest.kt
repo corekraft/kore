@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mock
+import dev.kore.grants.persistence.TestDatabase
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import java.time.Clock
 import java.time.Duration
@@ -36,13 +36,19 @@ class WorkerIdentityTest {
     private val agent7 = WorkerCaller(azp = "agent-7", suborg = "acme")
     private val agent9OfBeta = WorkerCaller(azp = "agent-9", suborg = "beta")
 
-    private fun service(current: Map<String, SuborgApprovals> = approved) =
+    private fun service(
+        current: Map<String, SuborgApprovals> = approved,
+        generation: Long = 1L,
+        store: WorkerIdentityStore = InMemoryWorkerIdentityStore(),
+    ) =
         WorkerIdentityService(
             clock = clock,
             approvals = { current },
             issuingClients = setOf("agent-7", "agent-9"),
             newId = { "wid-${++nextId}" },
             log = { logLines += it },
+            generation = generation,
+            store = store,
         )
 
     private fun request(
@@ -297,6 +303,7 @@ class WorkerIdentityTest {
             approvals = { current },
             issuingClients = setOf("agent-7"),
             newId = { "wid-1" },
+            generation = 1L,
             log = { logLines += it },
         )
         val identity = service.issue(agent7, request()).identity.workerIdentityId
@@ -316,6 +323,7 @@ class WorkerIdentityTest {
             approvals = { current },
             issuingClients = setOf("agent-7"),
             newId = { "wid-1" },
+            generation = 1L,
             log = { logLines += it },
         )
         service.issue(agent7, request())
@@ -324,6 +332,38 @@ class WorkerIdentityTest {
         val refusal = assertThrows(WorkerIdentityRefused::class.java) { service.issue(agent7, request()) }
 
         assertEquals(RefusalCode.SANDBOX_ENDED, refusal.code)
+    }
+
+    @Test
+    fun `readBySandbox answers 503 in an older process and stores no revoke`() {
+        val store = InMemoryWorkerIdentityStore()
+        val newerApprovals = mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token", "deploy-key")))
+        service(current = newerApprovals, generation = 2L, store = store)
+            .issue(agent7, request(secrets = setOf("github-token", "deploy-key")))
+        val older = service(generation = 1L, store = store)
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) { older.readBySandbox("sandbox-1") }
+
+        assertEquals(RefusalCode.APPROVALS_OUT_OF_DATE, refusal.code)
+        assertEquals(503, refusal.code.status)
+        assertTrue(refusal.code.retryable)
+        assertNull(store.findBySandbox("sandbox-1")!!.revokedAt)
+    }
+
+    @Test
+    fun `readBySandbox stores a revoke in a newer process and logs it with no azp, because no caller asked`() {
+        val store = InMemoryWorkerIdentityStore()
+        service(generation = 1L, store = store).issue(agent7, request())
+        val newer = service(current = emptyMap(), generation = 2L, store = store)
+
+        val view = newer.readBySandbox("sandbox-1")
+
+        assertEquals(WorkerIdentityState.REVOKED, view?.state)
+        assertTrue(
+            logLines.contains("worker identity revoked by a withdrawn approval workerIdentityId=wid-1 sandboxId=sandbox-1"),
+            logLines.toString(),
+        )
+        assertTrue(logLines.none { it.contains("withdrawn") && it.contains("azp=") }, logLines.toString())
     }
 
     @Test
@@ -342,7 +382,7 @@ class WorkerIdentityTest {
         ApplicationContextRunner()
             .withUserConfiguration(WorkerIdentityConfig::class.java)
             .withBean(Clock::class.java, { clock })
-            .withBean(DataSource::class.java, { mock(DataSource::class.java) })
+            .withBean(DataSource::class.java, { TestDatabase.dataSource() })
             .withPropertyValues(
                 "grants.worker-identity.enabled=true",
                 "grants.worker-identity.issuing-clients=agent-7",
@@ -360,7 +400,7 @@ class WorkerIdentityTest {
         ApplicationContextRunner()
             .withUserConfiguration(WorkerIdentityConfig::class.java)
             .withBean(Clock::class.java, { clock })
-            .withBean(DataSource::class.java, { mock(DataSource::class.java) })
+            .withBean(DataSource::class.java, { TestDatabase.dataSource() })
             .withPropertyValues(
                 "grants.worker-identity.enabled=true",
                 "grants.worker-identity.caller-tokens.jwk-set-uri=$REALM_KEYS",
@@ -376,12 +416,13 @@ class WorkerIdentityTest {
 
     @Test
     fun `a repeat that loses the insert race to another replica returns the winner's identity`() {
-        val winner = WorkerIdentity("wid-winner", request(), issuedAt = START)
+        val winner = WorkerIdentity("wid-winner", request(), issuedAt = START, issuedByGeneration = 1L)
         val service = WorkerIdentityService(
             clock = clock,
             approvals = { approved },
             issuingClients = setOf("agent-7"),
             newId = { "wid-loser" },
+            generation = 1L,
             log = { logLines += it },
             store = RacingStore(winner),
         )
@@ -394,12 +435,13 @@ class WorkerIdentityTest {
 
     @Test
     fun `a different body that loses the insert race to another replica is refused with the sandbox conflict`() {
-        val winner = WorkerIdentity("wid-winner", request(), issuedAt = START)
+        val winner = WorkerIdentity("wid-winner", request(), issuedAt = START, issuedByGeneration = 1L)
         val service = WorkerIdentityService(
             clock = clock,
             approvals = { approved },
             issuingClients = setOf("agent-7"),
             newId = { "wid-loser" },
+            generation = 1L,
             log = { logLines += it },
             store = RacingStore(winner),
         )
@@ -429,4 +471,6 @@ private class RacingStore(winner: WorkerIdentity) : WorkerIdentityStore {
     override fun findById(workerIdentityId: String): WorkerIdentity? = inner.findById(workerIdentityId)
 
     override fun revoke(workerIdentityId: String, at: Instant) = inner.revoke(workerIdentityId, at)
+
+    override fun nextGeneration(): Long = inner.nextGeneration()
 }
