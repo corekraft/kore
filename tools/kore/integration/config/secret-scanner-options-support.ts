@@ -108,6 +108,6 @@ export function assertSameOptions(
   const extra = copy.filter((option) => !source.includes(option));
   assert.ok(
     missing.length === 0 && extra.length === 0,
-    `${label} differs from its source. Missing from the copy: ${missing.join(" ") || "none"}. Extra in the copy: ${extra.join(" ") || "none"}.`,
+    `${label} differs from its source. Missing from the copy: ${missing.join(" ") || "none"}. Extra in the copy: ${extra.join(" ") || "none"}. Give the copy the same options as its source, then run the task again.`,
   );
 }
