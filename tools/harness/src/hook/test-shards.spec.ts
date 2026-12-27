@@ -292,3 +292,20 @@ describe("harness hook test-shards --jobs: the main commit each job tested", () 
     );
   });
 });
+
+describe("harness hook test-shards --jobs: a shard report the merge job lacks", () => {
+  it("names the CI cause and the workflow steps to open when the merge job has no shard report", async () => {
+    const result = await run(
+      {
+        ...TWO_FILES,
+        shard2: null,
+        env: { UNIT_SHARD_JOBS: passedJobs(), UNIT_SHARD_MAIN: MAIN },
+      },
+      { jobs: true },
+    );
+    expect(result.code).toBe(1);
+    expect(result.stderr).toBe(
+      `test-shards: shard 2 of 2 wrote no unit report at tools/harness/test-results/unit-2.json, so its spec files are unknown. In CI the merge job does not have that report. The download step of ${MERGE} has continue-on-error, and the artifact of ${JOB_2} expires after 1 day (retention-days: 1). Open the download step of ${MERGE} and the upload step of ${JOB_2} in .github/workflows/full.yml, then dispatch the full run again\n`,
+    );
+  });
+});

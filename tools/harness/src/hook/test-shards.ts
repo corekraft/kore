@@ -14,6 +14,8 @@ const PREFIX = "test-shards: ";
 const EACH_ONCE =
   "each spec file must run in exactly one shard. Run mise run harness-test-sharded, then check again";
 const LIST_COMMAND = ["vitest", "list", "--filesOnly", "--json"];
+const LOCAL_REPAIR =
+  "Run mise run harness-test-sharded to write both reports, then check again";
 
 interface NeedsEntry {
   result?: string;
@@ -40,10 +42,19 @@ async function readIfPresent(
   }
 }
 
+function missingReportRepair(index: number, jobs: boolean): string {
+  if (!jobs) {
+    return LOCAL_REPAIR;
+  }
+  const job = SHARD_JOBS[index - 1];
+  return `In CI the merge job does not have that report. The download step of ${MERGE_JOB} has continue-on-error, and the artifact of ${job} expires after 1 day (retention-days: 1). Open the download step of ${MERGE_JOB} and the upload step of ${job} in .github/workflows/full.yml, then dispatch the full run again`;
+}
+
 async function shardRuns(
   deps: CliDeps,
   root: string,
   packageDir: string,
+  jobs: boolean,
 ): Promise<{ ran: string[]; problems: string[] }> {
   const ran: string[] = [];
   const problems: string[] = [];
@@ -52,7 +63,7 @@ async function shardRuns(
     const text = await readIfPresent(deps, `${root}/${report}`);
     if (text === undefined) {
       problems.push(
-        `${PREFIX}shard ${index} of ${SHARD_COUNT} wrote no unit report at ${report}, so its spec files are unknown. Run mise run harness-test-sharded to write both reports, then check again`,
+        `${PREFIX}shard ${index} of ${SHARD_COUNT} wrote no unit report at ${report}, so its spec files are unknown. ${missingReportRepair(index, jobs)}`,
       );
       continue;
     }
@@ -175,7 +186,7 @@ async function check(
   jobs: boolean,
 ): Promise<HookResult> {
   const root = await checkoutOf(deps);
-  const shards = await shardRuns(deps, root, packageDir);
+  const shards = await shardRuns(deps, root, packageDir, jobs);
   const problems = [...shards.problems];
   let stdout = "";
   if (shards.problems.length === 0) {
