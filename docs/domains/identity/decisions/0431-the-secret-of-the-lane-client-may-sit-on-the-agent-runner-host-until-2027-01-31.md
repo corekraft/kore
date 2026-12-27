@@ -20,7 +20,7 @@ The owner permitted the copy on the agent runner host on 2026-12-27. owner-main 
 ## Decision
 
 - **What.** The client secret of one Keycloak client, `agent-nonprod-lane`, for kore-nonprod. It is never for prod. This record declares that client.
-- **Where.** Two places outside the secrets store. One is the agent runner host, in one systemd encrypted credential with file mode 600, as the record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) states. The other is the Secret `agent-nonprod-lane-oidc` in the cluster.
+- **Where.** Two places outside the secrets store. One is the agent runner host, in one systemd encrypted credential with file mode 600. The record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) describes this credential. The other is the Secret `agent-nonprod-lane-oidc` in the cluster.
 - **The test on kore-local.** The exception also covers one throwaway secret of this client in the Secret `agent-nonprod-lane-oidc` on kore-local. It works only on that local cluster. A test uses it. The one who runs the test deletes the Secret at its end.
 - **Until when.** Until 2027-01-31, or until the review before the second lane moves to a sandbox. The earlier one counts.
 - **Who ends it.** The identity lead ends it: it sets `disabled: true` on the client. A person deletes the credential on the host. The declaration and the Secret in the cluster go too.
