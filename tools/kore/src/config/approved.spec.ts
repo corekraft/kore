@@ -162,3 +162,141 @@ test("evidence problems are reported under the image's own label, from the seeds
     [`approved image ui:1${digest}`, evidence],
   ]);
 });
+
+const nextDigest = `@sha256:${"b".repeat(64)}`;
+
+function withNext(entry: object, next: object) {
+  return { ...entry, next };
+}
+
+test("an approved image with a valid next digest passes", async () => {
+  const repository = repositoryWith(
+    [],
+    [
+      withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), {
+        image: `ui:2${nextDigest}`,
+        evidence,
+      }),
+    ],
+  );
+  expect(await imageListErrors(repository)).toEqual([]);
+});
+
+test("a next image without a pinned digest is rejected under the approved image it belongs to", async () => {
+  const repository = repositoryWith(
+    [],
+    [
+      withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), {
+        image: "ui:2",
+        evidence,
+      }),
+    ],
+  );
+  expect(await imageListErrors(repository)).toEqual([
+    `approved image ui:1${digest}: next image must be pinned tag@sha256:<digest>`,
+  ]);
+});
+
+test("a next digest equal to the approved digest of its own image is rejected", async () => {
+  const repository = repositoryWith(
+    [],
+    [
+      withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), {
+        image: `ui:2${digest}`,
+        evidence,
+      }),
+    ],
+  );
+  expect(await imageListErrors(repository)).toEqual([
+    `approved image ui:1${digest}: next image ui:2${digest} repeats a digest that is already approved or next; each digest appears once`,
+  ]);
+});
+
+test("a next digest equal to another entry's approved digest is rejected on the entry that holds it", async () => {
+  const repository = repositoryWith(
+    [],
+    [
+      withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), {
+        image: `ui:3${nextDigest}`,
+        evidence,
+      }),
+      approved("kore-registry", `registry:2${nextDigest}`),
+    ],
+  );
+  expect(await imageListErrors(repository)).toEqual([
+    `approved image ui:1${digest}: next image ui:3${nextDigest} repeats a digest that is already approved or next; each digest appears once`,
+  ]);
+});
+
+test("a next digest equal to another entry's next digest is rejected on each entry that holds it", async () => {
+  const repository = repositoryWith(
+    [],
+    [
+      withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), {
+        image: `ui:3${nextDigest}`,
+        evidence,
+      }),
+      withNext(approved("kore-registry", `registry:2${digest}`), {
+        image: `registry:3${nextDigest}`,
+        evidence,
+      }),
+    ],
+  );
+  expect(await imageListErrors(repository)).toEqual([
+    `approved image ui:1${digest}: next image ui:3${nextDigest} repeats a digest that is already approved or next; each digest appears once`,
+    `approved image registry:2${digest}: next image registry:3${nextDigest} repeats a digest that is already approved or next; each digest appears once`,
+  ]);
+});
+
+test("a next image with no evidence is refused, under the label of that next image", async () => {
+  vi.mocked(evidenceErrors).mockImplementation((label, value) =>
+    value === undefined ? [`${label}: evidence is missing`] : [],
+  );
+  const repository = repositoryWith(
+    [],
+    [
+      withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), {
+        image: `ui:2${nextDigest}`,
+      }),
+    ],
+  );
+  expect(await imageListErrors(repository)).toEqual([
+    `next image ui:2${nextDigest} of approved image ui:1${digest}: evidence is missing`,
+  ]);
+});
+
+test("the next digest goes through the same evidence check as the approved digest, under its own label", async () => {
+  const nextEvidence = { method: "cosign-keyless" } as SeedEvidence;
+  const repository = repositoryWith(
+    [],
+    [
+      withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), {
+        image: `ui:2${nextDigest}`,
+        evidence: nextEvidence,
+      }),
+    ],
+  );
+  expect(await imageListErrors(repository)).toEqual([]);
+  expect(vi.mocked(evidenceErrors).mock.calls).toEqual([
+    [`approved image ui:1${digest}`, evidence],
+    [
+      `next image ui:2${nextDigest} of approved image ui:1${digest}`,
+      nextEvidence,
+    ],
+  ]);
+});
+
+test("the approved list leaves out the next digest, so no pin or admission check reads it", () => {
+  const repository = repositoryWith(
+    [],
+    [
+      withNext(approved("kore-ui", `ui:1${digest}`, "kore-ui"), {
+        image: `ui:2${nextDigest}`,
+        evidence,
+      }),
+    ],
+  );
+  expect(approvedImageList(repository)).toEqual([
+    { name: "kore-ui", image: `ui:1${digest}`, evidence, seed: false },
+  ]);
+});

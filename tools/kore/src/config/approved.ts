@@ -1,6 +1,6 @@
 import { managedMirrorErrors, postgresqlImageMirrorErrors } from "./mirror.js";
 import { evidenceErrors, seedErrors } from "./seeds.js";
-import type { Repository, SeedEvidence } from "./types.js";
+import type { ApprovedNextImage, Repository, SeedEvidence } from "./types.js";
 
 const digest = /@sha256:[0-9a-f]{64}$/;
 
@@ -32,6 +32,33 @@ function duplicates(values: string[]): Set<string> {
   return new Set(values.filter((value, i) => values.indexOf(value) !== i));
 }
 
+function digestOf(image: string | undefined): string | undefined {
+  return image?.split("@")[1];
+}
+
+function nextErrors(
+  label: string,
+  next: Partial<ApprovedNextImage> | null | undefined,
+  digests: string[],
+): string[] {
+  if (next === undefined) {
+    return [];
+  }
+  const nextDigest = digestOf(next?.image);
+  return [
+    ...evidenceErrors(`next image ${next?.image} of ${label}`, next?.evidence),
+    ...(digest.test(next?.image ?? "")
+      ? []
+      : [`${label}: next image must be pinned tag@sha256:<digest>`]),
+    ...(nextDigest !== undefined &&
+    digests.filter((value) => value === nextDigest).length > 1
+      ? [
+          `${label}: next image ${next?.image} repeats a digest that is already approved or next; each digest appears once`,
+        ]
+      : []),
+  ];
+}
+
 function approvedErrors(repository: Repository): string[] {
   const images = repository.approved?.images;
   if (!Array.isArray(images)) {
@@ -45,10 +72,15 @@ function approvedErrors(repository: Repository): string[] {
   const listed = approvedImageList(repository);
   const repeatedNames = duplicates(listed.map((entry) => entry.name));
   const repeatedImages = duplicates(listed.map((entry) => entry.image));
+  const digests = [
+    ...listed.flatMap((entry) => digestOf(entry.image) ?? []),
+    ...images.flatMap((entry) => digestOf(entry.next?.image) ?? []),
+  ];
   return images.flatMap((entry) => {
     const label = `approved image ${entry.image}`;
     return [
       ...evidenceErrors(label, entry.evidence),
+      ...nextErrors(label, entry.next, digests),
       ...(digest.test(entry.image ?? "")
         ? []
         : [`${label}: image must be pinned tag@sha256:<digest>`]),
