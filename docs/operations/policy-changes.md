@@ -92,7 +92,7 @@ Argo CD owns each constraint where `platform-argocd-delivery` is on. Local, nonp
 4. `kore platform up --environment <name> --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>` moves the chart digest in the Argo CD Application.
 5. Argo CD syncs the Application and applies the constraint. Prune is off.
 
-As the last check, read the live `enforcementAction` of the constraint. Run `kubectl --context <context> get <kind>.constraints.gatekeeper.sh <name> --output json`, and read `spec.enforcementAction` in the output. The context is `k3d-kore-local` for local, `kore-nonprod` for nonprod and `kore-prod` for prod and `kore-vps` for vps.
+As the last check, read the live `enforcementAction` of the constraint. Run `kubectl --context <context> get <kind>.constraints.gatekeeper.sh <name> --output json`, and read `spec.enforcementAction` in the output. The context is `k3d-kore-local` for local, `kore-nonprod` for nonprod, `kore-prod` for prod, and `kore-vps` for vps.
 
 Local takes the chart lock of `main`. Wait until the charts-main job of the merge commit has finished. Then run `kore local fetch-lock --output <platform-charts.lock.json> --commit <merge-sha>`. Check that the printed `commit` is the merge commit or a later one. Local takes the template lock from the latest release: `gh release download --pattern template-images.lock.json --dir <directory>`. Then pass both locks to `kore platform up --environment local`.
 
