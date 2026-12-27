@@ -883,14 +883,14 @@
           }
       },
       {
-        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_99c171b463a9@sha256:5f476ebec9beba3eed44d433bb923351ef993e9e9a038a556ecbb0c23c3b4647",
+        "image": "ghcr.io/corekraft/agent-runtime/service:0.1.0_1be590132b2e@sha256:2ba2b3f033b87e0317831c9f442b2afde8363e38b5e26e166b688912782fda9b",
         "name": "agent-runtime-service",
         "component": "kore-agent-runtime",
         "evidence":
           {
             "method": "cosign-keyless",
-            "source": "The image is built by the app-images workflow in run 51901865676 on main at 99c171b463a942c328f3969940317ccca6f6f5a6. crane digest of ghcr.io/corekraft/agent-runtime/service:0.1.0_99c171b463a9 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
-            "checked": "2026-12-26",
+            "source": "The image is built by the app-images workflow in run 52027112994 on main at 1be590132b2ef6dfc4ccfd27bfe41b6bb846388b. crane digest of ghcr.io/corekraft/agent-runtime/service:0.1.0_1be590132b2e resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
+            "checked": "2026-12-27",
             "provenance":
               {
                 "signed": true,
@@ -900,14 +900,14 @@
           }
       },
       {
-        "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_99c171b463a9@sha256:49c25ddfa9bbc3a6c679a197b87a7b02f42fb3ecd36874226b0e8d30bdd28f3d",
+        "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_1be590132b2e@sha256:1d600d3d5966f93b56be32d655c1586613753e5f24007099bad765c1ff331f81",
         "name": "agent-runtime-agent-sandbox",
         "component": "kore-agent-substrate",
         "evidence":
           {
             "method": "cosign-keyless",
-            "source": "The image is built by the app-images workflow in run 51901865676 on main at 99c171b463a942c328f3969940317ccca6f6f5a6. crane digest of ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_99c171b463a9 resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
-            "checked": "2026-12-26",
+            "source": "The image is built by the app-images workflow in run 52027112994 on main at 1be590132b2ef6dfc4ccfd27bfe41b6bb846388b. crane digest of ghcr.io/corekraft/agent-runtime/agent-sandbox:0.1.0_1be590132b2e resolves to this index digest, and cosign verify with the certificate identity and issuer below passes, with its claims in the transparency log. The mirror job of the release that carries this entry copies it.",
+            "checked": "2026-12-27",
             "provenance":
               {
                 "signed": true,

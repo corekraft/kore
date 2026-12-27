@@ -8,7 +8,7 @@ import { withAbsoluteChart } from "../../src/testing/index.js";
 
 const run = promisify(execFile);
 const mirror = "ghcr.io/corekraft/kore/mirror";
-const sandboxImage = `${mirror}/agent-runtime-agent-sandbox@sha256:49c25ddfa9bbc3a6c679a197b87a7b02f42fb3ecd36874226b0e8d30bdd28f3d`;
+const sandboxImage = `${mirror}/agent-runtime-agent-sandbox@sha256:1d600d3d5966f93b56be32d655c1586613753e5f24007099bad765c1ff331f81`;
 
 interface Container {
   image: string;
