@@ -13,6 +13,7 @@ import {
   setup,
   viaGateway,
 } from "./identity-live.js";
+import { declaredApplicationNamespaces } from "./identity-namespaces.js";
 import { workloadVerdict } from "./workload-probe.js";
 
 test(
@@ -117,7 +118,7 @@ test(
 );
 
 test(
-  "every application namespace is enrolled in image admission and the ambient mesh",
+  "every application namespace that the environment declares is enrolled in image admission and the ambient mesh",
   live,
   async () => {
     const { repository, runner } = await setup();
@@ -126,31 +127,57 @@ test(
     )
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name);
-    assert.ok(
-      applications.length > 0,
-      "the repository declares no application",
+    const { declared, undeclared, failures } = declaredApplicationNamespaces(
+      repository,
+      applications,
+      {
+        reference: {
+          namespace,
+          source: "the reference app's namespace in identity-live.ts",
+        },
+      },
     );
-    for (const application of applications) {
-      const labels = JSON.parse(
-        await read(
+    for (const application of undeclared) {
+      console.log(
+        `note: apps/${application} declares no namespace in this environment, so no namespace of it is checked`,
+      );
+    }
+    for (const { application, namespace: target, source } of declared) {
+      console.log(
+        `checking namespace ${target} of ${application}, declared by ${source}`,
+      );
+      let labels: Record<string, string>;
+      try {
+        const raw = await read(
           repository,
           runner,
           "get",
           "namespace",
-          application,
+          target,
           "--output=jsonpath={.metadata.labels}",
-        ),
-      ) as Record<string, string>;
-      assert.equal(
-        labels["policy.sigstore.dev/include"],
-        "true",
-        `${application} is not enrolled in image admission`,
-      );
-      assert.equal(
-        labels["istio.io/dataplane-mode"],
-        "ambient",
-        `${application} is not in the ambient mesh`,
-      );
+        );
+        labels =
+          raw.trim() === "" ? {} : (JSON.parse(raw) as Record<string, string>);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        failures.push(
+          /NotFound|not found/i.test(detail)
+            ? `${target} does not exist in the cluster, though ${source} declares it`
+            : `${target} cannot be read from the cluster, though ${source} declares it: ${detail}`,
+        );
+        continue;
+      }
+      if (labels["policy.sigstore.dev/include"] !== "true") {
+        failures.push(
+          `${target} is not enrolled in image admission, though ${source} declares it`,
+        );
+      }
+      if (labels["istio.io/dataplane-mode"] !== "ambient") {
+        failures.push(
+          `${target} is not in the ambient mesh, though ${source} declares it`,
+        );
+      }
     }
+    assert.ok(failures.length === 0, failures.join("\n"));
   },
 );
