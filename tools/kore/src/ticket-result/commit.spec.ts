@@ -109,6 +109,7 @@ test.each([
     "not named",
     async (git: FakeGit) => {
       git.status = " M docs/keep.md\0";
+      return Promise.resolve();
     },
     /does not name/,
   ],
