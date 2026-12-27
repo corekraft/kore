@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: For the first ticket of a marked agent sandbox, its owner gives the work with their own sign-in, the service gives only docs/ and the ticket text, and only checked Markdown files below docs/ leave the service, copied by a named operator.
+summary: For the first ticket of a marked agent sandbox, its owner gives the work with their own sign-in (as a bridge, an agent session can use that sign-in), the service gives only docs/ and the ticket text, and only checked Markdown files below docs/ leave the service, copied by a named operator.
 date: 2026-12-26
 last-verified: 2026-12-26
 ---
@@ -13,6 +13,7 @@ Refines:
 
 - [agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md).
   It refines that record for the first ticket only. Each later ticket keeps the design of that record until a later record decides it.
+- [Agents have their own identity for each role and act for a person only by token exchange](../../identity/decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md)
 
 ## Context
 
@@ -32,6 +33,7 @@ tickets.
 ### Who gives the work
 
 - The person who owns the marked sandbox gives the work, with their own sign-in.
+  [The bridge](#a-bridge-a-helper-session-confirms-a-sign-in) is the one exception to this.
 - No agent client can give the work.
 - The service reads the login of the owner from the file `owner-login` of the
   ConfigMap `agent-runtime-person`, when it starts. The flag
@@ -53,6 +55,8 @@ tickets.
 As a bridge, a helper session on the computer of the owner may confirm a sign-in of kore-terminal. It needs a yes of the owner to that one sign-in. The owner gave the yes to this bridge on 2026-12-27, through a session on the Mac. The bridge ends in an environment when the Lanes client gives the work there.
 
 The service still refuses an agent client. With the bridge, an agent session holds the token of the person and gives the work with it.
+
+This bridge is an exception that ends. It departs from the rule [An agent is a first-class user](../../../principles/platform-agents/an-agent-is-a-first-class-user.md): the agent does not act with its own identity. It also refines [Agents have their own identity for each role and act for a person only by token exchange](../../identity/decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md): the agent session carries the person without token exchange. [An agent client with the audience agent-runtime has standard token exchange off](../../identity/decisions/0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md) stays as it is: no agent client gets the exchange or acts for a person. The session uses kore-terminal. The reason: the service refuses an agent client, an agent client with this audience has no token exchange, and the Lanes client does not give the work yet.
 
 Conditions of the bridge:
 
