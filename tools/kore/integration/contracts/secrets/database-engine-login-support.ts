@@ -1,16 +1,19 @@
 import {
   at,
   type EngineLoginClaim,
-  managedRolesOf,
   type RenderedDocument,
+  managedRolesOf,
 } from "./database-engine-login-render.js";
+
+export const engineLoginDdlRole = "app_ddl";
 
 export interface EngineLogin {
   name: string;
   createRole: boolean;
   superuser: boolean;
+  password: boolean;
+  grantedRoles: string[];
   adminOptionOn: string[];
-  passwordSecret: string | undefined;
 }
 
 export type EngineLoginRender = (
@@ -21,7 +24,12 @@ export const engineLoginContractRules = {
   canCreateRoles:
     "a database claim with the flag on makes a login that can create roles",
   noSuperuser: "a database claim refuses a login with superuser rights",
-  adminOption: "the login holds ADMIN OPTION on the claim's owner role",
+  adminOption: "the login holds ADMIN OPTION on app_ddl, the DDL role",
+  onlyDdlRoleGranted:
+    "the login holds no grant of any role but app_ddl, the owner role included",
+  ddlRoleInOwner:
+    "the bootstrap makes app_ddl a member of the owner role that bootstrap.initdb.owner names",
+  notManagedRole: "spec.managed.roles does not name the login",
   noSecret: "the composition writes no Secret for the login",
   noPassword: "the composition gives the login no password",
   flagOff: "with the flag off, the composition renders no login",
@@ -36,67 +44,109 @@ export const flagOnClaim: EngineLoginClaim = {
 
 export const flagOffClaim: EngineLoginClaim = { ...flagOnClaim, flagOn: false };
 
-const adminOptionGrant =
-  /^GRANT\s+(\S+)\s+TO\s+(\S+)\s+WITH\s+ADMIN\s+OPTION\s*;?$/i;
-
-const initdbStatements = (cluster: RenderedDocument): string[] =>
-  ["postInitSQL", "postInitApplicationSQL"].flatMap((key) => {
-    const statements = at(cluster, "spec", "bootstrap", "initdb", key);
-    return Array.isArray(statements)
-      ? statements.filter(
-          (statement): statement is string => typeof statement === "string",
-        )
-      : [];
-  });
-
-const adminOptionRolesOf = (
-  documents: RenderedDocument[],
-  login: string,
-): string[] =>
-  documents
-    .filter((doc) => doc.kind === "Cluster")
-    .flatMap(initdbStatements)
-    .flatMap((statement) => {
-      const match = adminOptionGrant.exec(statement.trim());
-      const granted = match?.[1];
-      return match?.[2] === login && granted !== undefined ? [granted] : [];
-    });
-
 const compositionRoles: ReadonlySet<string> = new Set([
   "app_ddl",
   "app_dml",
   "app_backup",
 ]);
 
-const isLogin = (role: Record<string, unknown>): boolean =>
-  typeof role.name !== "string" || !compositionRoles.has(role.name);
+const createRoleStatement = /^CREATE\s+ROLE\s+(\S+)\s*(.*)$/i;
+const grantStatement =
+  /^GRANT\s+(\S+)\s+TO\s+(\S+)(\s+WITH\s+ADMIN\s+OPTION)?\s*;?$/i;
 
-const loginRolesOf = (
+interface Grant {
+  role: string;
+  grantee: string;
+  adminOption: boolean;
+}
+
+const bootstrapStatements = (documents: RenderedDocument[]): string[] =>
+  documents
+    .filter((doc) => doc.kind === "Cluster")
+    .flatMap((cluster) =>
+      ["postInitSQL", "postInitApplicationSQL"].flatMap((key) => {
+        const statements = at(cluster, "spec", "bootstrap", "initdb", key);
+        return Array.isArray(statements)
+          ? statements
+              .filter((s): s is string => typeof s === "string")
+              .map((s) => s.trim())
+          : [];
+      }),
+    );
+
+const grantsOf = (documents: RenderedDocument[]): Grant[] =>
+  bootstrapStatements(documents).flatMap((statement) => {
+    const match = grantStatement.exec(statement);
+    return match?.[1] !== undefined && match[2] !== undefined
+      ? [
+          {
+            role: match[1],
+            grantee: match[2],
+            adminOption: match[3] !== undefined,
+          },
+        ]
+      : [];
+  });
+
+const createdRolesOf = (
   documents: RenderedDocument[],
-): Record<string, unknown>[] => managedRolesOf(documents).filter(isLogin);
+): { name: string; attributes: string }[] =>
+  bootstrapStatements(documents).flatMap((statement) => {
+    const match = createRoleStatement.exec(statement);
+    return match?.[1] !== undefined
+      ? [{ name: match[1], attributes: (match[2] ?? "").replace(/;\s*$/, "") }]
+      : [];
+  });
+
+export const initdbOwnerOf = (
+  documents: RenderedDocument[],
+): string | undefined => {
+  const owner = documents
+    .filter((doc) => doc.kind === "Cluster")
+    .map((cluster) => at(cluster, "spec", "bootstrap", "initdb", "owner"))
+    .find((name) => typeof name === "string");
+  return typeof owner === "string" ? owner : undefined;
+};
 
 export function engineLoginOf(
   documents: RenderedDocument[],
 ): EngineLogin | undefined {
-  const role = loginRolesOf(documents)[0];
-  if (role === undefined) {
+  const created = createdRolesOf(documents).find(
+    (role) => role.name !== engineLoginDdlRole,
+  );
+  if (created === undefined) {
     return undefined;
   }
-  if (typeof role.name !== "string") {
-    throw new Error(
-      "A managed role of the Cluster has no name. Name it in spec.managed.roles of the Cluster in infra/apis/postgresql, for example <database>_engine.",
-    );
-  }
-  const passwordSecret = at(role, "passwordSecret", "name");
+  const granted = grantsOf(documents).filter(
+    (grant) => grant.grantee === created.name,
+  );
   return {
-    name: role.name,
-    createRole: role.createrole === true,
-    superuser: role.superuser === true,
-    adminOptionOn: adminOptionRolesOf(documents, role.name),
-    passwordSecret:
-      typeof passwordSecret === "string" ? passwordSecret : undefined,
+    name: created.name,
+    createRole: /\bCREATEROLE\b/i.test(created.attributes),
+    superuser: /\bSUPERUSER\b/i.test(created.attributes),
+    password: /\bPASSWORD\s+(?!NULL\b)\S/i.test(created.attributes),
+    grantedRoles: granted.map((grant) => grant.role),
+    adminOptionOn: granted
+      .filter((grant) => grant.adminOption)
+      .map((grant) => grant.role),
   };
 }
+
+const loginNamesOf = (documents: RenderedDocument[]): Set<string> => {
+  const login = engineLoginOf(documents);
+  const managed = managedRolesOf(documents)
+    .map((role) => role.name)
+    .filter(
+      (name): name is string =>
+        typeof name === "string" && !compositionRoles.has(name),
+    );
+  return new Set([...(login ? [login.name] : []), ...managed]);
+};
+
+const managedRoleNames = (documents: RenderedDocument[]): string[] =>
+  managedRolesOf(documents)
+    .map((role) => role.name)
+    .filter((name): name is string => typeof name === "string");
 
 const decoded = (value: unknown): string | undefined =>
   typeof value === "string"
@@ -138,6 +188,7 @@ export async function checkEngineLoginContract(
   const declared = await render(flagOnClaim);
   const login = engineLoginOf(declared);
   const undeclared = await render(flagOffClaim);
+  const owner = initdbOwnerOf(declared);
   const holds: ReadonlyArray<[string, boolean]> = [
     [engineLoginContractRules.canCreateRoles, login?.createRole === true],
     [
@@ -146,7 +197,24 @@ export async function checkEngineLoginContract(
     ],
     [
       engineLoginContractRules.adminOption,
-      login?.adminOptionOn.includes(flagOnClaim.ownerRole) === true,
+      login?.adminOptionOn.includes(engineLoginDdlRole) === true,
+    ],
+    [
+      engineLoginContractRules.onlyDdlRoleGranted,
+      login !== undefined &&
+        login.grantedRoles.every((role) => role === engineLoginDdlRole),
+    ],
+    [
+      engineLoginContractRules.ddlRoleInOwner,
+      owner !== undefined &&
+        grantsOf(declared).some(
+          (grant) =>
+            grant.role === owner && grant.grantee === engineLoginDdlRole,
+        ),
+    ],
+    [
+      engineLoginContractRules.notManagedRole,
+      login === undefined || !managedRoleNames(declared).includes(login.name),
     ],
     [
       engineLoginContractRules.noSecret,
@@ -156,10 +224,10 @@ export async function checkEngineLoginContract(
     ],
     [
       engineLoginContractRules.noPassword,
-      login !== undefined && login.passwordSecret === undefined,
+      login !== undefined && !login.password,
     ],
     [engineLoginContractRules.flagOff, engineLoginOf(undeclared) === undefined],
-    [engineLoginContractRules.oneLogin, loginRolesOf(declared).length <= 1],
+    [engineLoginContractRules.oneLogin, loginNamesOf(declared).size <= 1],
   ];
   return holds.filter(([, ok]) => !ok).map(([rule]) => rule);
 }

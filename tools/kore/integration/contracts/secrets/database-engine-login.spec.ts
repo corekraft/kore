@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
 import { at, renderDocuments } from "./database-engine-login-render.js";
 import { brokenEngineLoginRenders } from "./database-engine-login-broken.js";
-import { grantingEngineLoginRender } from "./database-engine-login-fixtures.js";
+import {
+  grantingEngineLoginRender,
+  renamedOwnerRender,
+} from "./database-engine-login-fixtures.js";
 import {
   checkEngineLoginContract,
   engineLoginOf,
@@ -12,67 +15,70 @@ import {
 const flagOnDeclaresLogin =
   engineLoginOf(await renderDocuments(flagOnClaim)) !== undefined;
 
-const grant =
-  "GRANT acme_billing_owner TO acme_billing_engine WITH ADMIN OPTION";
-
-const clusterDeclaringLogin = {
-  kind: "Cluster",
-  spec: {
-    managed: {
-      roles: [
-        {
-          name: "acme_billing_engine",
-          ensure: "present",
-          login: true,
-          createrole: true,
-          superuser: false,
-          passwordSecret: { name: "acme_billing_engine-password" },
-        },
-      ],
-    },
-  },
-};
+const createLogin =
+  "CREATE ROLE acme_billing_engine LOGIN CREATEROLE NOSUPERUSER";
+const grant = "GRANT app_ddl TO acme_billing_engine WITH ADMIN OPTION";
 
 const clusterWithInitdb = (initdb: Record<string, unknown>) => ({
-  ...clusterDeclaringLogin,
-  spec: { ...clusterDeclaringLogin.spec, bootstrap: { initdb } },
+  kind: "Cluster",
+  spec: { bootstrap: { initdb: { owner: "app", ...initdb } } },
 });
 
-test("the adapter reads the login that a rendered Cluster declares, with its CREATEROLE, superuser and password", () => {
-  expect(engineLoginOf([clusterDeclaringLogin])).toEqual({
+test("the adapter reads the login from the CREATE ROLE statement of the bootstrap SQL, with CREATEROLE and no superuser rights", () => {
+  expect(
+    engineLoginOf([clusterWithInitdb({ postInitSQL: [createLogin] })]),
+  ).toEqual({
     name: "acme_billing_engine",
     createRole: true,
     superuser: false,
+    password: false,
+    grantedRoles: [],
     adminOptionOn: [],
-    passwordSecret: "acme_billing_engine-password",
   });
 });
 
-test("the adapter reads the ADMIN OPTION grant from the Cluster's postInitSQL and from its postInitApplicationSQL", () => {
+test("the adapter reads the ADMIN OPTION grant from the bootstrap's postInitSQL and from its postInitApplicationSQL", () => {
   expect(
-    engineLoginOf([clusterWithInitdb({ postInitSQL: [grant] })])?.adminOptionOn,
-  ).toEqual(["acme_billing_owner"]);
-  expect(
-    engineLoginOf([clusterWithInitdb({ postInitApplicationSQL: [grant] })])
+    engineLoginOf([clusterWithInitdb({ postInitSQL: [createLogin, grant] })])
       ?.adminOptionOn,
-  ).toEqual(["acme_billing_owner"]);
+  ).toEqual(["app_ddl"]);
+  expect(
+    engineLoginOf([
+      clusterWithInitdb({ postInitApplicationSQL: [createLogin, grant] }),
+    ])?.adminOptionOn,
+  ).toEqual(["app_ddl"]);
 });
 
-test("the adapter reads no ADMIN OPTION grant from a statement that omits WITH ADMIN OPTION", () => {
+test("the adapter reads a grant that omits WITH ADMIN OPTION as a grant, and not as ADMIN OPTION", () => {
+  const login = engineLoginOf([
+    clusterWithInitdb({
+      postInitSQL: [createLogin, "GRANT app_ddl TO acme_billing_engine"],
+    }),
+  ]);
+  expect(login?.grantedRoles).toEqual(["app_ddl"]);
+  expect(login?.adminOptionOn).toEqual([]);
+});
+
+test("the adapter reads a PASSWORD clause that names a value as a password, and PASSWORD NULL as none", () => {
   expect(
     engineLoginOf([
       clusterWithInitdb({
-        postInitSQL: ["GRANT acme_billing_owner TO acme_billing_engine"],
+        postInitSQL: [
+          "CREATE ROLE acme_billing_engine LOGIN PASSWORD engine_password",
+        ],
       }),
-    ])?.adminOptionOn,
-  ).toEqual([]);
+    ])?.password,
+  ).toBe(true);
+  expect(
+    engineLoginOf([
+      clusterWithInitdb({
+        postInitSQL: ["CREATE ROLE acme_billing_engine LOGIN PASSWORD NULL"],
+      }),
+    ])?.password,
+  ).toBe(false);
 });
 
-test("the composition renders no login with the flag off", async () => {
-  expect(engineLoginOf(await renderDocuments(flagOffClaim))).toBeUndefined();
-});
-
-test("the adapter reads a managed role that is not a composition role as the login, even when it omits createrole", () => {
+test("the adapter reads no login from spec.managed.roles, even a role that omits createrole", () => {
   expect(
     engineLoginOf([
       {
@@ -86,13 +92,7 @@ test("the adapter reads a managed role that is not a composition role as the log
         },
       },
     ]),
-  ).toEqual({
-    name: "acme_billing_engine",
-    createRole: false,
-    superuser: false,
-    adminOptionOn: [],
-    passwordSecret: undefined,
-  });
+  ).toBeUndefined();
 });
 
 test("the adapter reads none of the composition's own roles app_ddl, app_dml and app_backup as the login", () => {
@@ -129,6 +129,10 @@ test("the adapter reads none of the composition's own roles app_ddl, app_dml and
   ).toBeUndefined();
 });
 
+test("the composition renders no login with the flag off", async () => {
+  expect(engineLoginOf(await renderDocuments(flagOffClaim))).toBeUndefined();
+});
+
 test("with the flag on, the adapter takes no composition role as the login, and the flag-off render declares none", async () => {
   expect(engineLoginOf(await renderDocuments(flagOffClaim))).toBeUndefined();
   const flagOnLogin = engineLoginOf(await renderDocuments(flagOnClaim));
@@ -150,8 +154,12 @@ test("with the flag on, the real composition adds no Password or ExternalSecret 
   expect(added).toEqual([]);
 });
 
-test("the contract passes a composition whose Cluster grants the owner role WITH ADMIN OPTION", async () => {
+test("the contract passes a composition whose bootstrap grants app_ddl WITH ADMIN OPTION", async () => {
   expect(await checkEngineLoginContract(grantingEngineLoginRender)).toEqual([]);
+});
+
+test("the contract reads the owner role from the render's bootstrap.initdb.owner, so a render with another owner passes", async () => {
+  expect(await checkEngineLoginContract(renamedOwnerRender)).toEqual([]);
 });
 
 test.each(brokenEngineLoginRenders)(

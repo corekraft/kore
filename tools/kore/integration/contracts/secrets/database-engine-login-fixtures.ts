@@ -1,34 +1,61 @@
 import {
+  at,
   type EngineLoginClaim,
   isRecord,
   type RenderedDocument,
   renderDocuments,
 } from "./database-engine-login-render.js";
-import type { EngineLoginRender } from "./database-engine-login-support.js";
+import {
+  type EngineLoginRender,
+  engineLoginDdlRole,
+} from "./database-engine-login-support.js";
 
 interface ManagedRole {
   name: string;
   ensure: string;
   login: boolean;
-  createrole?: boolean;
   superuser: boolean;
-  passwordSecret?: { name: string };
 }
 
-export const referenceLogin = (claim: EngineLoginClaim): ManagedRole => ({
-  name: `${claim.database}_engine`,
-  ensure: "present",
-  login: true,
-  createrole: true,
-  superuser: false,
-});
+export interface LoginStatementOptions {
+  attributes?: string;
+  grants?: string[];
+  ddlInOwner?: boolean;
+}
 
-export const withoutCreaterole = (role: ManagedRole): ManagedRole => ({
-  name: role.name,
-  ensure: role.ensure,
-  login: role.login,
-  superuser: role.superuser,
-});
+export const loginNameOf = (claim: EngineLoginClaim): string =>
+  `${claim.database}_engine`;
+
+export const ownerOf = (documents: RenderedDocument[]): string => {
+  const owner = documents
+    .filter((doc) => doc.kind === "Cluster")
+    .map((cluster) => at(cluster, "spec", "bootstrap", "initdb", "owner"))
+    .find((name) => typeof name === "string");
+  if (typeof owner !== "string") {
+    throw new Error(
+      "The Cluster renders no bootstrap.initdb.owner. Read the Cluster in infra/apis/postgresql/templates/composition.yaml.",
+    );
+  }
+  return owner;
+};
+
+export const engineLoginStatements = (
+  login: string,
+  owner: string,
+  options: LoginStatementOptions = {},
+): string[] => {
+  const {
+    attributes = "LOGIN CREATEROLE NOSUPERUSER",
+    grants = [`GRANT ${engineLoginDdlRole} TO ${login} WITH ADMIN OPTION`],
+    ddlInOwner = true,
+  } = options;
+  return [
+    `CREATE ROLE ${engineLoginDdlRole}`,
+    ...(ddlInOwner ? [`GRANT ${owner} TO ${engineLoginDdlRole}`] : []),
+    `CREATE ROLE ${login} ${attributes}`,
+    ...grants,
+  ];
+};
 
 function withCluster(
   documents: RenderedDocument[],
@@ -52,9 +79,9 @@ export function withManagedRole(
   });
 }
 
-function withInitdbStatement(
+export function withInitdbStatements(
   documents: RenderedDocument[],
-  statement: string,
+  statements: string[],
 ): RenderedDocument[] {
   return withCluster(documents, (cluster) => {
     const spec = isRecord(cluster.spec) ? cluster.spec : {};
@@ -69,38 +96,40 @@ function withInitdbStatement(
         ...spec,
         bootstrap: {
           ...bootstrap,
-          initdb: { ...initdb, postInitSQL: [...postInitSQL, statement] },
+          initdb: {
+            ...initdb,
+            postInitSQL: [...postInitSQL, ...statements],
+          },
         },
       },
     };
   });
 }
 
-export const declaringLogin =
-  (change: (role: ManagedRole) => ManagedRole): EngineLoginRender =>
+export const loginRender =
+  (
+    options: (login: string, owner: string) => LoginStatementOptions,
+    { always = false }: { always?: boolean } = {},
+  ): EngineLoginRender =>
   async (claim) => {
-    const documents = await renderDocuments(claim);
-    return claim.flagOn
-      ? withManagedRole(documents, change(referenceLogin(claim)))
-      : documents;
+    const documents = await renderDocuments(
+      always ? { ...claim, flagOn: true } : claim,
+    );
+    if (!always && !claim.flagOn) {
+      return documents;
+    }
+    const login = loginNameOf(claim);
+    const owner = ownerOf(documents);
+    return withInitdbStatements(
+      documents,
+      engineLoginStatements(login, owner, options(login, owner)),
+    );
   };
 
-export const declaringLoginGranting =
-  (grant: (claim: EngineLoginClaim) => string): EngineLoginRender =>
-  async (claim) => {
-    const documents = await renderDocuments(claim);
-    return claim.flagOn
-      ? withInitdbStatement(
-          withManagedRole(documents, referenceLogin(claim)),
-          grant(claim),
-        )
-      : documents;
-  };
+export const grantingEngineLoginRender = loginRender(() => ({}));
 
-export const grantingEngineLoginRender = declaringLoginGranting(
-  (claim) =>
-    `GRANT ${claim.ownerRole} TO ${referenceLogin(claim).name} WITH ADMIN OPTION`,
-);
+export const declaringLogin = (attributes: string): EngineLoginRender =>
+  loginRender(() => ({ attributes }));
 
 const generatedSecretFor = (
   database: string,
@@ -149,13 +178,49 @@ export const declaringLoginWithGeneratedSecret =
     secret: (claim: EngineLoginClaim) => { target: string; username: string },
   ): EngineLoginRender =>
   async (claim) => {
-    const documents = await renderDocuments(claim);
+    const documents = await grantingEngineLoginRender(claim);
     if (!claim.flagOn) {
       return documents;
     }
     const { target, username } = secret(claim);
     return [
-      ...withManagedRole(documents, referenceLogin(claim)),
+      ...documents,
       ...generatedSecretFor(claim.database, target, username),
     ];
+  };
+
+export const renamedOwnerRender: EngineLoginRender = async (claim) => {
+  const documents = await renderDocuments(claim);
+  if (!claim.flagOn) {
+    return documents;
+  }
+  const renamed = withCluster(documents, (cluster) => {
+    const spec = isRecord(cluster.spec) ? cluster.spec : {};
+    const bootstrap = isRecord(spec.bootstrap) ? spec.bootstrap : {};
+    const initdb = isRecord(bootstrap.initdb) ? bootstrap.initdb : {};
+    return {
+      ...cluster,
+      spec: {
+        ...spec,
+        bootstrap: { ...bootstrap, initdb: { ...initdb, owner: "acme_owner" } },
+      },
+    };
+  });
+  return withInitdbStatements(
+    renamed,
+    engineLoginStatements(loginNameOf(claim), "acme_owner"),
+  );
+};
+
+export const managedRoleNamingLogin =
+  (): EngineLoginRender => async (claim) => {
+    const documents = await grantingEngineLoginRender(claim);
+    return claim.flagOn
+      ? withManagedRole(documents, {
+          name: loginNameOf(claim),
+          ensure: "present",
+          login: true,
+          superuser: false,
+        })
+      : documents;
   };

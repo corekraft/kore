@@ -1,17 +1,19 @@
-import { renderDocuments } from "./database-engine-login-render.js";
 import {
   declaringLogin,
-  declaringLoginGranting,
   declaringLoginWithGeneratedSecret,
   grantingEngineLoginRender,
-  referenceLogin,
+  loginNameOf,
+  loginRender,
+  managedRoleNamingLogin,
   withManagedRole,
-  withoutCreaterole,
 } from "./database-engine-login-fixtures.js";
 import {
   type EngineLoginRender,
   engineLoginContractRules,
+  engineLoginDdlRole,
 } from "./database-engine-login-support.js";
+
+const rules = engineLoginContractRules;
 
 export const brokenEngineLoginRenders: ReadonlyArray<{
   description: string;
@@ -19,31 +21,31 @@ export const brokenEngineLoginRenders: ReadonlyArray<{
   violations: string[];
 }> = [
   {
-    description: "grants the login SUPERUSER rights",
-    render: declaringLogin((role) => ({ ...role, superuser: true })),
-    violations: [
-      engineLoginContractRules.noSuperuser,
-      engineLoginContractRules.adminOption,
-    ],
+    description: "gives the login SUPERUSER rights",
+    render: declaringLogin("LOGIN CREATEROLE SUPERUSER"),
+    violations: [rules.noSuperuser],
   },
   {
     description: "leaves the login without CREATEROLE",
-    render: declaringLogin((role) => ({ ...role, createrole: false })),
-    violations: [
-      engineLoginContractRules.canCreateRoles,
-      engineLoginContractRules.adminOption,
-    ],
+    render: declaringLogin("LOGIN NOCREATEROLE NOSUPERUSER"),
+    violations: [rules.canCreateRoles],
+  },
+  {
+    description: "gives the login a password in the bootstrap SQL",
+    render: declaringLogin(
+      "LOGIN CREATEROLE NOSUPERUSER PASSWORD engine_password",
+    ),
+    violations: [rules.noPassword],
   },
   {
     description: "writes a real Secret for the login",
     render: async (claim) => {
-      const documents = await renderDocuments(claim);
+      const documents = await grantingEngineLoginRender(claim);
       if (!claim.flagOn) {
         return documents;
       }
-      const login = referenceLogin(claim);
       return [
-        ...withManagedRole(documents, login),
+        ...documents,
         {
           apiVersion: "v1",
           kind: "Secret",
@@ -52,69 +54,70 @@ export const brokenEngineLoginRenders: ReadonlyArray<{
             namespace: "kore-contract",
           },
           type: "Opaque",
-          stringData: { username: login.name },
+          stringData: { username: loginNameOf(claim) },
         },
       ];
     },
-    violations: [
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.noSecret,
-    ],
+    violations: [rules.noSecret],
   },
   {
-    description:
-      "points the login at an existing password Secret, and writes none",
-    render: declaringLogin((role) => ({
-      ...role,
-      passwordSecret: { name: `${role.name}-password` },
-    })),
-    violations: [
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.noPassword,
-    ],
+    description: "names the login in spec.managed.roles",
+    render: managedRoleNamingLogin(),
+    violations: [rules.notManagedRole],
   },
   {
     description: "renders the login while the flag is off",
-    render: async (claim) =>
-      withManagedRole(
-        await renderDocuments({ ...claim, flagOn: true }),
-        referenceLogin(claim),
-      ),
-    violations: [
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.flagOff,
-    ],
+    render: loginRender(() => ({}), { always: true }),
+    violations: [rules.flagOff],
   },
   {
-    description: "grants the owner role to the login without WITH ADMIN OPTION",
-    render: declaringLoginGranting(
-      (claim) => `GRANT ${claim.ownerRole} TO ${referenceLogin(claim).name}`,
+    description:
+      "renders a login without CREATEROLE and with SUPERUSER while the flag is off",
+    render: loginRender(
+      () => ({ attributes: "LOGIN NOCREATEROLE SUPERUSER" }),
+      {
+        always: true,
+      },
     ),
-    violations: [engineLoginContractRules.adminOption],
+    violations: [rules.canCreateRoles, rules.noSuperuser, rules.flagOff],
+  },
+  {
+    description:
+      "grants the owner role to the login WITH ADMIN OPTION, and not app_ddl",
+    render: loginRender((login, owner) => ({
+      grants: [`GRANT ${owner} TO ${login} WITH ADMIN OPTION`],
+    })),
+    violations: [rules.adminOption, rules.onlyDdlRoleGranted],
+  },
+  {
+    description: "grants app_ddl to the login without WITH ADMIN OPTION",
+    render: loginRender((login) => ({
+      grants: [`GRANT ${engineLoginDdlRole} TO ${login}`],
+    })),
+    violations: [rules.adminOption],
+  },
+  {
+    description: "does not make app_ddl a member of the owner role",
+    render: loginRender(() => ({ ddlInOwner: false })),
+    violations: [rules.ddlRoleInOwner],
   },
   {
     description:
       "makes the login's Secret through an ExternalSecret whose templated username is the login's",
     render: declaringLoginWithGeneratedSecret((claim) => ({
       target: `${claim.database}-engine-secret`,
-      username: referenceLogin(claim).name,
+      username: loginNameOf(claim),
     })),
-    violations: [
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.noSecret,
-    ],
+    violations: [rules.noSecret],
   },
   {
     description:
       "makes the login's Secret through an ExternalSecret whose target is the login's name",
     render: declaringLoginWithGeneratedSecret((claim) => ({
-      target: referenceLogin(claim).name,
+      target: loginNameOf(claim),
       username: `${claim.database}_generated`,
     })),
-    violations: [
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.noSecret,
-    ],
+    violations: [rules.noSecret],
   },
   {
     description:
@@ -123,33 +126,7 @@ export const brokenEngineLoginRenders: ReadonlyArray<{
       target: `${claim.database}-generated`,
       username: `${claim.database}_generated`,
     })),
-    violations: [
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.noSecret,
-    ],
-  },
-  {
-    description: "declares the login without createrole, with the flag on",
-    render: declaringLogin(withoutCreaterole),
-    violations: [
-      engineLoginContractRules.canCreateRoles,
-      engineLoginContractRules.adminOption,
-    ],
-  },
-  {
-    description:
-      "renders a login without createrole and with superuser rights while the flag is off",
-    render: async (claim) =>
-      withManagedRole(await renderDocuments({ ...claim, flagOn: true }), {
-        ...withoutCreaterole(referenceLogin(claim)),
-        superuser: true,
-      }),
-    violations: [
-      engineLoginContractRules.canCreateRoles,
-      engineLoginContractRules.noSuperuser,
-      engineLoginContractRules.adminOption,
-      engineLoginContractRules.flagOff,
-    ],
+    violations: [rules.noSecret],
   },
   {
     description: "declares a second login beside the engine's login",
@@ -164,6 +141,6 @@ export const brokenEngineLoginRenders: ReadonlyArray<{
           })
         : documents;
     },
-    violations: [engineLoginContractRules.oneLogin],
+    violations: [rules.oneLogin],
   },
 ];
