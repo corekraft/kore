@@ -67,6 +67,8 @@ interface TicketWork {
         sandbox: String,
         ticket: Int,
     ): WorkStatus
+
+    fun resultBytes(sandbox: String): ByteArray
 }
 
 class SandboxRefusesWork : RuntimeException()
@@ -80,3 +82,7 @@ class WorkRecordUnreadable : RuntimeException()
 class WorkRefused(val reason: WorkRefusal) : RuntimeException()
 
 enum class WorkRefusal { CLAUDE_NOT_WAITING, SOURCE_REFUSED, RELAY_NOT_STARTED }
+
+class WorkNoResult : RuntimeException()
+
+class WorkNotStarted : RuntimeException()
