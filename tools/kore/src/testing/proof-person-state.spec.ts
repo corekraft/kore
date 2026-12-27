@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   forgetState,
   loadState,
@@ -9,6 +9,11 @@ import {
   removeEarlierPerson,
   saveState,
 } from "./proof-person-state.js";
+
+vi.mock(
+  "node:fs/promises",
+  async () => (await import("./memory-files.fixtures.js")).memoryFilesPromises,
+);
 
 const kubeContext = "k3d-kore-local";
 
