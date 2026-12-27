@@ -221,6 +221,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/underc
 description = "Run the config spec that holds the sign-out text of Undercurrent to the longest sign-in that the platform realm allows: the screen must say the realm's ssoSessionMaxLifespan in whole hours. Reads the files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-sign-out-text.spec.ts"
 
+[tasks.test-integration-undercurrent-database-claim]
+description = "Run the config specs of the Undercurrent database claim: the committed Service record declares undercurrent-db with backup true, keeps its data, passes the Service schema against an overlay that declares a backup target, and a database entry without size names size. The registry copy of the record declares the same backup value. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/undercurrent-database-claim.spec.ts integration/config/service-registrations.spec.ts"
+
 [tasks.test-integration-overlay-feature-keys]
 description = "Run the config spec that keeps each overlay's features map free of a flag name that appears twice: both readers keep the last value, so the earlier entry has no effect. Reads the overlay files, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/overlay-feature-keys.spec.ts"

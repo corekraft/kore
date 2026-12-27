@@ -19,14 +19,18 @@ private class SandboxClock(private val now: Instant) : Clock() {
 }
 
 class WorkerIdentitySandboxTest {
+    private val agent7 = WorkerCaller(azp = "agent-7", suborg = "acme")
     private val service = WorkerIdentityService(
         clock = SandboxClock(SANDBOX_START),
-        approvals = mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token"))),
+        approvals = { mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token"))) },
+        issuingClients = setOf("agent-7"),
         newId = { "wid-sandbox" },
+        generation = 1L,
         log = {},
     )
 
     private fun issue(sandboxId: String): WorkerIdentity = service.issue(
+        agent7,
         WorkerIdentityRequest(
             sandboxId = sandboxId,
             suborg = "acme",
@@ -61,7 +65,7 @@ class WorkerIdentitySandboxTest {
     fun `gives the state revoked after a revoke`() {
         val identity = issue("sandbox-1")
 
-        service.revoke(identity.workerIdentityId)
+        service.revoke(agent7, identity.workerIdentityId)
 
         assertEquals(WorkerIdentityState.REVOKED, service.readBySandbox("sandbox-1")?.state)
     }

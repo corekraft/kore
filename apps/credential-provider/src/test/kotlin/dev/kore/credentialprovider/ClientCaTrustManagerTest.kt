@@ -24,4 +24,17 @@ class ClientCaTrustManagerTest {
         assertTrue(lines.any { it.contains(ProviderSettings.CLIENT_CA) }, lines.toString())
         assertFalse(lines.any { it.startsWith("A client certificate was refused") }, lines.toString())
     }
+
+    @Test
+    fun `escapes each control character in the CA file path and in the reason of its log line`() {
+        val caFile = dir.resolve("client\tca.pem")
+        val lines = mutableListOf<String>()
+        val manager = ClientCaTrustManager(caFile) { lines += it }
+
+        assertThrows(Exception::class.java) { manager.checkClientTrusted(null, "RSA") }
+
+        val line = lines.single()
+        assertTrue(line.none { it.isISOControl() }, line)
+        assertTrue(line.contains("client\\u0009ca.pem"), line)
+    }
 }

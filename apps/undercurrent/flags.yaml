@@ -254,6 +254,18 @@
       }
     },
     {
+      "name": "undercurrent.signin-test-read-only",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod refuses a write of a sign-in test user with 403 and answers the same user's read"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "undercurrent.registration",
       "default": false,
       "owner": "undercurrent-lead",
