@@ -46,3 +46,35 @@ No `vault` provider stack exists yet: `infra/tofu/stacks` holds `cloudflare`, `m
 - The `openbao-secret-provider` capability in [`CAPABILITIES.md`](../CAPABILITIES.md) records this ADR in its decided-by list.
 
 Refined by: [Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it](0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md). That record adds the mount `kore-suborgs`, so the stack owns six objects, not five.
+
+## Refinement, 2026-12-27: OpenBao reviews each login token with its own service account
+
+This refinement decides the token reviewer only. The switch of platform-secrets stays open in ticket [Switch platform-secrets to OpenBao on vps through a provider value behind a dark flag](https://github.com/corekraft/kore/issues/1595).
+
+### Decision
+
+- OpenBao reviews each login token with the token of its own pod service account.
+- The chart value `server.authDelegator.enabled` is true. The chart then binds that account to the cluster role `system:auth-delegator`.
+- The auth config sets no `token_reviewer_jwt`. `disable_local_ca_jwt` stays false.
+- No client account gets `system:auth-delegator`.
+
+### The snapshot role
+
+- Its name is `kore-openbao-snapshot`, on the auth mount `kubernetes`. Its policy has the same name.
+- The policy grants `read` on `sys/storage/raft/snapshot` and on no other path.
+- The role binds only the one service account of the snapshot job, in its namespace.
+- The stack holds the role only while the flag `openbao-snapshots` is on. The flag is off in each environment. Nobody applies the stack.
+
+### Why
+
+No long-life token then exists, and the OpenTofu state holds no token. OpenBao reads its short-lived token file again.
+
+A reader account with a long-life token puts that token in the state. A client token as its own reviewer needs the cluster role on each client account.
+
+### Price
+
+The service account of OpenBao can ask the cluster whether a token is valid. The cluster role also lets the account ask what a subject may do; it changes nothing. If OpenBao cannot read its own token file, each login fails.
+
+### Checked and not checked
+
+The source of OpenBao 2.7.3 shows this: with a CA set and no `token_reviewer_jwt`, OpenBao still uses its local token. Nobody ran a render or a live login. The pull request that changes the chart value shows with a render that no environment changes.

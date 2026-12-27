@@ -234,6 +234,7 @@ export {
 export {
   PROBE_PODS,
   allowPolicy,
+  clientPods,
   connectCommand,
   deleteNamespaceArgs,
   denyPolicy,
@@ -244,6 +245,7 @@ export {
   verdict,
 } from "./network-policy-proof.js";
 export type { Names, Pair, ProbeOptions } from "./network-policy-proof.js";
+export { renderIdentityRule } from "./network-policy-identity.js";
 export { pairEnforces } from "./network-policy-pair.js";
 export type { Connection, PairObservation } from "./network-policy-pair.js";
 export {

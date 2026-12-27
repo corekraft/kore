@@ -14,7 +14,7 @@ const registered = services.flatMap((service) => {
 });
 
 const HOW_TO_FIX =
-  "Reword each named text in the plan: a word that starts with / or a web address outside https://github.com/corekraft/ is refused, as are a token, a key and a private path.";
+  "Reword each named text in the plan: a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/ is refused, as are a token, a key and a private path or address.";
 
 function refusedIn(plan: PlanBlockInput): string[] {
   try {
