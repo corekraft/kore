@@ -5,7 +5,7 @@ import {
   declaredApplicationNamespaces,
   readServiceRecords,
 } from "./identity-namespaces-support.js";
-import { workingTreeGit } from "./identity-namespaces-support-files.js";
+import { workingTreeGit } from "./identity-namespaces-files-support.js";
 
 const reference = {
   reference: {

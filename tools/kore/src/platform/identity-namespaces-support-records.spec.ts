@@ -10,7 +10,7 @@ import {
 import {
   readEnvironmentFolders,
   workingTreeGit,
-} from "./identity-namespaces-support-files.js";
+} from "./identity-namespaces-files-support.js";
 
 const reference = {
   reference: {
