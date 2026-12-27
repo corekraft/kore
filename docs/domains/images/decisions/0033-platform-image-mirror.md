@@ -192,7 +192,7 @@ mirror copy a new digest first.
   - its image comes from another repository than the approved image;
   - its digest repeats a digest that the list already holds, as approved or as next.
 - **The `<tag>-next` tag.** The mirror copies a next digest to
-  `mirror/<name>:<release tag>-next`. No tag moves to the next digest.
+  `mirror/<name>:<release tag>-next`. No other tag moves to the next digest.
 - **The signature.** The mirror checks the copy against the recorded digest. It
   then signs the copy with the release identity and verifies it at the exact tag,
   as it does for an approved digest.
