@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -15,8 +16,6 @@ from fakes import Authority, Fake, frame, play_device_flow
 TOKEN = "-".join(("made", "up", "access"))
 SANDBOX = "/api/v1/agent-sandboxes/sbx-1"
 LONG_ID = "0f8a1c2e-5b7d-4e19-9a3c-1234567890ab"
-NOT_SET = "hc did not set the label of this terminal, so hc ls does not name the agent sandbox."
-NOT_PUT_BACK = "hc did not put back the label where of this terminal. It can still name the agent sandbox."
 GET = ["get", "term-7"]
 STAND_IN = """#!%s
 import json, os, sys, time
@@ -37,6 +36,16 @@ if sys.argv[1] == "get":
 
 def label(text):
     return ["label", "term-7", "where=" + text]
+
+
+def not_set_message(terminal_id, text):
+    command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + text)])
+    return "hc did not set the label of this terminal. Run: " + command
+
+
+def not_put_back_message(terminal_id, old_value):
+    command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + old_value)])
+    return "hc did not put back the label of this terminal. Run: " + command
 
 
 def ends(connection, reader):
@@ -192,7 +201,7 @@ class CommandTest(unittest.TestCase):
         names = {name for action in parser._actions for name in action.option_strings}
 
         self.assertEqual(
-            {"-h", "--help", "--service", "--address", "--ca", "--issuer", "--client-id", "--ticket"}, names
+            {"-h", "--help", "--service", "--address", "--ca", "--issuer", "--client-id", "--label"}, names
         )
         required = {action.dest for action in parser._actions if action.required}
         self.assertEqual({"service", "ca", "issuer", "client_id", "sandbox"}, required)
@@ -200,15 +209,15 @@ class CommandTest(unittest.TestCase):
     def test_names_the_sandbox_in_hc_and_removes_the_label_at_the_end(self):
         self.inside_hc()
 
-        self.run_labelled()
+        self.run_labelled("--label", "")
 
         self.assertEqual([GET, label("sandbox 0f8a1c2e"), label("")], self.arguments())
 
-    def test_adds_the_ticket_and_puts_back_the_value_that_was_there(self):
+    def test_adds_the_label_and_puts_back_the_value_that_was_there(self):
         self.inside_hc()
         self.plan(labels={"where": "desk; echo $HOME"})
 
-        self.run_labelled("--ticket", "412")
+        self.run_labelled("--label", "ticket 412")
 
         self.assertEqual(
             [GET, label("sandbox 0f8a1c2e ticket 412"), label("desk; echo $HOME")], self.arguments()
@@ -217,12 +226,19 @@ class CommandTest(unittest.TestCase):
     def test_gives_hc_no_token(self):
         self.inside_hc()
 
-        self.run_labelled()
+        self.run_labelled("--label", "")
 
         self.assertEqual(3, len(self.calls()))
         self.assertNotIn(TOKEN, json.dumps(self.calls()))
 
     def test_does_not_call_hc_outside_hc(self):
+        self.run_command(self.keys)
+
+        self.assertEqual([], self.calls())
+
+    def test_does_not_call_hc_without_label_even_inside_hc(self):
+        self.inside_hc()
+
         self.run_command(self.keys)
 
         self.assertEqual([], self.calls())
@@ -233,7 +249,7 @@ class CommandTest(unittest.TestCase):
         self.service.answers["/api/v1/agent-sandboxes/" + LONG_ID] = [(200, {"id": LONG_ID, "signIn": False})]
 
         with self.assertRaises(SystemExit) as stopped:
-            self.run_labelled()
+            self.run_labelled("--label", "")
 
         self.assertIn("no mark for sign-in", str(stopped.exception))
         self.assertEqual([GET, label("sandbox 0f8a1c2e"), label("desk")], self.arguments())
@@ -255,7 +271,7 @@ class CommandTest(unittest.TestCase):
                 self.service.terminals = [stops]
 
                 with self.assertRaises(SystemExit) as stopped:
-                    self.run_labelled()
+                    self.run_labelled("--label", "")
 
                 self.assertEqual(
                     "The command was stopped. The agent sandbox keeps the terminal.", stopped.exception.code
@@ -271,7 +287,7 @@ class CommandTest(unittest.TestCase):
                 self.plan(labels={"where": "desk"})
                 open(os.path.join(self.hc, "calls"), "w").close()
                 command = subprocess.Popen(
-                    [sys.executable, "-B", script, *self.options()[:-1], LONG_ID],
+                    [sys.executable, "-B", script, *self.options()[:-1], "--label", "", LONG_ID],
                     stdin=self.keys,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.PIPE,
@@ -290,21 +306,21 @@ class CommandTest(unittest.TestCase):
         self.inside_hc()
         os.remove(os.path.join(self.hc, "hc"))
 
-        self.run_labelled()
+        self.run_labelled("--label", "")
 
-        self.assertEqual(1, self.said.count(NOT_SET))
-        self.assertNotIn(NOT_PUT_BACK, self.said)
+        expected_msg = not_set_message("term-7", "sandbox 0f8a1c2e")
+        self.assertEqual([expected_msg], [msg for msg in self.said if msg.startswith("hc ")])
         self.assertEqual("/api/v1/agent-sandboxes/%s/terminal" % LONG_ID, self.service.requests[-1][1].split("?")[0])
 
     def test_says_one_line_and_opens_the_terminal_when_hc_fails_or_does_not_answer(self):
         cases = (
-            ({"get": "fail"}, None, NOT_SET, [GET]),
-            ({"get": "hang"}, None, NOT_SET, [GET]),
-            ({}, "not JSON", NOT_SET, [GET]),
-            ({"label": "fail"}, None, NOT_SET, [GET, label("sandbox 0f8a1c2e"), label("")]),
-            ({"label": "hang"}, None, NOT_SET, [GET, label("sandbox 0f8a1c2e"), label("")]),
+            ({"get": "fail"}, None, [GET]),
+            ({"get": "hang"}, None, [GET]),
+            ({}, "not JSON", [GET]),
+            ({"label": "fail"}, None, [GET, label("sandbox 0f8a1c2e"), label("")]),
+            ({"label": "hang"}, None, [GET, label("sandbox 0f8a1c2e"), label("")]),
         )
-        for how, answer, line, calls in cases:
+        for how, answer, calls in cases:
             with self.subTest(how=how, answer=answer):
                 self.inside_hc()
                 self.plan(answer=answer, **how)
@@ -313,14 +329,16 @@ class CommandTest(unittest.TestCase):
                 self.service.terminals = [ends]
                 self.said.clear()
 
-                self.run_labelled()
+                self.run_labelled("--label", "")
 
-                self.assertEqual([line], [said for said in self.said if said.startswith("hc ")])
+                expected_msg = not_set_message("term-7", "sandbox 0f8a1c2e")
+                self.assertEqual([expected_msg], [said for said in self.said if said.startswith("hc ")])
                 self.assertEqual(calls, self.arguments())
                 self.assertIn("The terminal ended.", self.said[-1])
 
     def test_says_one_line_when_hc_cannot_put_the_value_back(self):
         self.inside_hc()
+        self.plan(labels={"where": "desk"})
 
         def breaks(connection, reader):
             self.plan(label="fail")
@@ -328,9 +346,10 @@ class CommandTest(unittest.TestCase):
 
         self.service.terminals = [breaks]
 
-        self.run_labelled()
+        self.run_labelled("--label", "")
 
-        self.assertEqual([NOT_PUT_BACK], [said for said in self.said if said.startswith("hc ")])
+        expected_msg = not_put_back_message("term-7", "desk")
+        self.assertEqual([expected_msg], [said for said in self.said if said.startswith("hc ")])
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ import contextlib
 import functools
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -13,8 +14,6 @@ import terminal
 
 HC_SECONDS = 2
 HC_FAILURES = (OSError, subprocess.SubprocessError, ValueError, AttributeError)
-NOT_SET = "hc did not set the label of this terminal, so hc ls does not name the agent sandbox."
-NOT_PUT_BACK = "hc did not put back the label where of this terminal. It can still name the agent sandbox."
 
 
 class Stopped(BaseException):
@@ -31,6 +30,16 @@ def hc(*arguments):
     ).stdout
 
 
+def not_set_message(terminal_id, text):
+    command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + text)])
+    return "hc did not set the label of this terminal. Run: " + command
+
+
+def not_put_back_message(terminal_id, old_value):
+    command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + old_value)])
+    return "hc did not put back the label of this terminal. Run: " + command
+
+
 def where(terminal_id):
     return (json.loads(hc("get", terminal_id)).get("labels") or {}).get("where", "")
 
@@ -40,8 +49,8 @@ def set_where(terminal_id, text):
 
 
 @contextlib.contextmanager
-def labelled(terminal_id, text, say):
-    if not terminal_id:
+def labelled(terminal_id, label_text, say):
+    if not terminal_id or not label_text:
         yield
         return
     received = []
@@ -57,10 +66,10 @@ def labelled(terminal_id, text, say):
     try:
         try:
             previous = where(terminal_id)
-            set_where(terminal_id, text)
+            set_where(terminal_id, label_text)
             named = True
         except HC_FAILURES:
-            say(NOT_SET)
+            say(not_set_message(terminal_id, label_text))
         yield
     finally:
         ignored = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
@@ -71,7 +80,7 @@ def labelled(terminal_id, text, say):
         except HC_FAILURES:
             if named:
                 with contextlib.suppress(OSError):
-                    say(NOT_PUT_BACK)
+                    say(not_put_back_message(terminal_id, previous))
         finally:
             for number, handler in before.items():
                 signal.signal(number, handler)
@@ -91,7 +100,7 @@ def parser():
     described.add_argument("--ca", required=True, help="the PEM file of the authority of the service")
     described.add_argument("--issuer", required=True, help="the URL of the issuer that signs you in")
     described.add_argument("--client-id", required=True, help="the client of the issuer for this command")
-    described.add_argument("--ticket", type=int, help="the number of the ticket, for the label of this hc terminal")
+    described.add_argument("--label", help="the text to label this hc terminal with")
     described.add_argument("sandbox", help="the id of the agent sandbox")
     return described
 
@@ -110,11 +119,13 @@ def main(argv, keys=0, screen=1, say=say, wait=time.sleep):
     options = parser().parse_args(argv)
     if not os.isatty(keys):
         sys.exit("This command opens a terminal, so run it in a terminal, with no pipe on its input.")
-    text = "sandbox " + options.sandbox[:8]
-    if options.ticket is not None:
-        text += " ticket %d" % options.ticket
+    label_text = None
+    if options.label is not None:
+        label_text = "sandbox " + options.sandbox[:8]
+        if options.label:
+            label_text += " " + options.label
     try:
-        with labelled(os.environ.get("HC_TERMINAL_ID"), text, say):
+        with labelled(os.environ.get("HC_TERMINAL_ID"), label_text, say):
             client = access.service(options.service, options.ca, options.address)
             token = access.sign_in(access.issuer(options.issuer), options.client_id, say, wait)
             access.marked(client, options.sandbox, token)
