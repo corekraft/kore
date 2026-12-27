@@ -82,6 +82,7 @@ gives.
   tickets.
 - A changed `package.json`, lock file, Gradle file or Dockerfile is not refused.
   The service names it to the reader.
+- [`A result of a marked agent sandbox is refused for more files than the first list named`](0409-a-result-of-a-marked-agent-sandbox-is-refused-for-more-files-than-the-first-list-named.md) makes this list stricter.
 
 ### The holding repository
 
