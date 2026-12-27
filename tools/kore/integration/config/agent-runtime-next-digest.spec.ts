@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 
-test("the agent-runtime sandbox entry names the next digest of publish da171cff116f, and keeps its approved digest", async () => {
+test("the agent-runtime service and sandbox entries name the next digests of publishes f45ba4277f87 and da171cff116f, and keep their approved digests", async () => {
   const root = await findRoot();
   const approved: {
     images: {
@@ -18,8 +18,10 @@ test("the agent-runtime sandbox entry names the next digest of publish da171cff1
   } = JSON.parse(
     await readFile(join(root, "infra/catalog/approved-images.yaml"), "utf8"),
   );
-  const entries = approved.images.filter(
-    (entry) => entry.name === "agent-runtime-agent-sandbox",
+  const entries = approved.images.filter((entry) =>
+    ["agent-runtime-service", "agent-runtime-agent-sandbox"].includes(
+      entry.name,
+    ),
   );
   assert.deepEqual(
     entries.map(({ name, image, next }) => ({
@@ -30,6 +32,15 @@ test("the agent-runtime sandbox entry names the next digest of publish da171cff1
       nextSigned: next?.evidence.provenance.signed,
     })),
     [
+      {
+        name: "agent-runtime-service",
+        image:
+          "ghcr.io/corekraft/agent-runtime/service:0.1.0_99c171b463a9@sha256:5f476ebec9beba3eed44d433bb923351ef993e9e9a038a556ecbb0c23c3b4647",
+        nextImage:
+          "ghcr.io/corekraft/agent-runtime/service:0.1.0_f45ba4277f87@sha256:ca1a40d853635f3e8cf24561c0e66b199971f9ecb977fd84bb6e1ef21d37e9b4",
+        nextMethod: "cosign-keyless",
+        nextSigned: true,
+      },
       {
         name: "agent-runtime-agent-sandbox",
         image:
