@@ -32,6 +32,81 @@ test("keeps the API token under its request ID in one write, with the value out 
   expect(fake.logs.join("\n")).not.toContain(acmeBilling.value);
 });
 
+test("a keep sent again with the same request ID resumes at its version and writes nothing", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  await writer.keep(acmeCaller, acmeBilling, requestA);
+  const again = await writer.keep(acmeCaller, acmeBilling, requestA);
+  expect(again).toEqual({ version: 1, resumed: true });
+  expect(fake.writes).toHaveLength(1);
+});
+
+test("a keep sent again with the same request ID and another value writes nothing, and its log says that the version of the request ID stands", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  await writer.keep(acmeCaller, acmeBilling, requestA);
+  const other = { ...acmeBilling, value: `${acmeBilling.value}-other` };
+  await writer.keep(acmeCaller, other, requestA);
+  expect(fake.writes).toHaveLength(1);
+  expect(fake.logs).toContain(
+    `Keep of API token billing-sync of suborg acme wrote nothing. The version of request ID ${requestA} stands at version 1.`,
+  );
+  expect(fake.logs.join("\n")).not.toContain(other.value);
+});
+
+test("a keep whose request ID is written between its read and its write resumes at version 1 and writes nothing more", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  const readKeys = fake.store.readTokenKeys;
+  let raced = false;
+  fake.store.readTokenKeys = async (suborg, name) => {
+    const before = await readKeys(suborg, name);
+    if (!raced) {
+      raced = true;
+      await fake.store.writeToken(suborg, name, acmeBilling.value, requestA, 0);
+    }
+    return before;
+  };
+  const written = await writer.keep(acmeCaller, acmeBilling, requestA);
+  expect(written).toEqual({ version: 1, resumed: true });
+  expect(fake.writes).toHaveLength(1);
+});
+
+test("a keep sent again after its write lost the response resumes at version 1 and writes nothing more", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  const writeToken = fake.store.writeToken;
+  fake.store.writeToken = async (...args) => {
+    await writeToken(...args);
+    throw new Error(
+      "The response to the write was lost. Send the request again.",
+    );
+  };
+  await expect(writer.keep(acmeCaller, acmeBilling, requestA)).rejects.toThrow(
+    /response to the write was lost/,
+  );
+  fake.store.writeToken = writeToken;
+  const again = await writer.keep(acmeCaller, acmeBilling, requestA);
+  expect(again).toEqual({ version: 1, resumed: true });
+  expect(fake.writes).toHaveLength(1);
+});
+
+test("a keep sent again with an old request ID, when a newer version holds that request key, is refused and changes nothing", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  await writer.keep(acmeCaller, acmeBilling, requestA);
+  fake.held.set("acme/billing-sync", {
+    version: 2,
+    value: acmeBilling.value,
+    requestId: requestA,
+  });
+  await expect(writer.keep(acmeCaller, acmeBilling, requestA)).rejects.toThrow(
+    new Error(newerMessage),
+  );
+  expect(fake.writes).toHaveLength(1);
+  expect(fake.held.get("acme/billing-sync")?.version).toBe(2);
+});
+
 test("keep writes only a token that does not exist yet, so a second keep with a new request ID is refused with the find-then-rotate text", async () => {
   const fake = fakeStore();
   const writer = writerFor(fake);
@@ -123,7 +198,10 @@ test("a caller of the right suborg who lacks the role gets an error that names t
     );
   expect(refusal).toMatch(/write role/);
   expect(refusal).not.toMatch(/was refused/);
-  expect(fake.calls).toEqual(["writeToken acme billing-sync expected 0"]);
+  expect(fake.calls).toEqual([
+    "readTokenKeys acme billing-sync",
+    "writeToken acme billing-sync expected 0",
+  ]);
 });
 
 test("refuses a suborg or name outside the permitted form before the store is called, and never echoes a value", async () => {

@@ -1,6 +1,6 @@
 import type { Caller } from "./secrets-api.js";
 import type { TokenStore } from "./secrets-openbao-store.js";
-import { CheckAndSetRefused } from "./secrets-token-request.js";
+import { CheckAndSetRefused, requestKeyOf } from "./secrets-token-request.js";
 import type { SuborgApiToken } from "./suborg-api-token-store.js";
 import { suborgApiTokenWriter } from "./suborg-api-token-write.js";
 
@@ -56,6 +56,7 @@ export function fakeStore(): Fake {
   const failure: { write?: string } = {};
   const store: Pick<TokenStore, "writeToken" | "readTokenKeys"> = {
     async readTokenKeys(suborg, name) {
+      calls.push(`readTokenKeys ${suborg} ${name}`);
       const key = `${suborg}/${name}`;
       const current = held.get(key);
       if (current === undefined || deleted.has(key)) {
@@ -63,7 +64,7 @@ export function fakeStore(): Fake {
       }
       return {
         version: current.version,
-        keys: [`request-${current.requestId}`, "value"],
+        keys: [requestKeyOf(current.requestId), "value"],
       };
     },
     async writeToken(suborg, name, value, requestId, expectedVersion) {
