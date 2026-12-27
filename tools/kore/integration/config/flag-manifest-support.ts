@@ -74,6 +74,7 @@ export const vpsAppliedFlags = [
   "golden-path-image-digest-env",
   "golden-path-app-images",
   "golden-path-external-frontend",
+  "golden-path-ingress-limit",
   "app-delivery",
   "app-image-trust",
   "shadow-migration",

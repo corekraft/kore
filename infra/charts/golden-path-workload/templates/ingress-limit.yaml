@@ -1,0 +1,82 @@
+{{- if index (.Values.features | default dict) "golden-path-ingress-limit" }}
+{{- $databaseOperator := (.Values.ingress | default dict).databaseOperator | default dict }}
+{{- $databaseOperatorNamespace := required "ingress.databaseOperator.namespace is required while golden-path-ingress-limit is on: set it to the namespace of the database operator, or turn golden-path-ingress-limit off; kore passes it while golden-path-ingress-limit is on" $databaseOperator.namespace }}
+{{- $databaseOperatorPodLabel := required "ingress.databaseOperator.podLabel is required while golden-path-ingress-limit is on: set it to the label that names the cluster of each database pod, or turn golden-path-ingress-limit off; kore passes it while golden-path-ingress-limit is on" $databaseOperator.podLabel }}
+{{- $gateways := list }}
+{{- if index (.Values.features | default dict) "service-listener-sets" }}
+{{- $internal := (.Values.ingress | default dict).internalGateway | default dict }}
+{{- $internalName := required "ingress.internalGateway is required while golden-path-ingress-limit is on: set its name and namespace to the internal platform Gateway, or turn golden-path-ingress-limit off; kore passes it while service-listener-sets is on" $internal.name }}
+{{- $internalNamespace := required "ingress.internalGateway.namespace is required while golden-path-ingress-limit is on: set it to the namespace of the internal platform Gateway, or turn golden-path-ingress-limit off" $internal.namespace }}
+{{- $gateways = list (dict "name" $internalName "namespace" $internalNamespace) }}
+{{- with (.Values.ingress | default dict).externalGateway }}
+{{- $externalName := required "ingress.externalGateway.name is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway, or remove ingress.externalGateway" .name }}
+{{- $externalNamespace := required "ingress.externalGateway.namespace is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway, or remove ingress.externalGateway" .namespace }}
+{{- $gateways = append $gateways (dict "name" $externalName "namespace" $externalNamespace) }}
+{{- end }}
+{{- else }}
+{{- $shared := (.Values.ingress | default dict).sharedGateway | default dict }}
+{{- $sharedName := required "ingress.sharedGateway is required while golden-path-ingress-limit is on and service-listener-sets is off: set its name and namespace to the shared platform Gateway, or turn golden-path-ingress-limit off; kore passes it while platform-shared-gateway is on" $shared.name }}
+{{- $sharedNamespace := required "ingress.sharedGateway.namespace is required while golden-path-ingress-limit is on and service-listener-sets is off: set it to the namespace of the shared platform Gateway, or turn golden-path-ingress-limit off" $shared.namespace }}
+{{- $gateways = list (dict "name" $sharedName "namespace" $sharedNamespace) }}
+{{- with $shared.externalParent }}
+{{- $parentName := required "ingress.sharedGateway.externalParent.name is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway the shared route names, or remove ingress.sharedGateway.externalParent" .name }}
+{{- $parentNamespace := required "ingress.sharedGateway.externalParent.namespace is required while golden-path-ingress-limit is on: set its name and namespace to the external platform Gateway the shared route names, or remove ingress.sharedGateway.externalParent" .namespace }}
+{{- $gateways = append $gateways (dict "name" $parentName "namespace" $parentNamespace) }}
+{{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Values.service }}-ingress-limit
+  labels:
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: gateway.networking.k8s.io/gateway-name
+        operator: DoesNotExist
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+{{- range $gateway := $gateways }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $gateway.namespace | quote }}
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: {{ $gateway.name | quote }}
+{{- end }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $databaseOperatorNamespace }}
+{{- with (.Values.ingress | default dict).meshProbeCIDR }}
+    - from:
+        - ipBlock:
+            cidr: {{ . }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $.Values.service }}-database-ingress-limit
+  labels:
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: {{ $databaseOperatorPodLabel }}
+        operator: Exists
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-backup
+      ports:
+        - protocol: TCP
+          port: 5432
+{{- end }}

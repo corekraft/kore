@@ -50,6 +50,10 @@ run = "node tools/kore/.husky/test-related.mjs"
 description = "Run the unit spec of the static frontend template's flag reader with node:test: no dependency, no browser, no cluster"
 run = "node --test templates/static-frontend/test/flags.spec.js"
 
+[tasks.test-integration-alpine-pins]
+description = "Run the config spec of the Alpine packages of the static frontend template: the packages at their pinned versions, root for the apk line alone, the base image's user after it, and no apk upgrade. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/static-template.spec.ts"
+
 [tasks.test-kotlin-bff-flags]
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
@@ -637,6 +641,10 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 [tasks.test-golden-path-follow-proof-chart]
 description = "Render the golden-path delivery chart with real helm and check that revision accepts proof/<flag> on nonprod, refuses it on prod, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-proof-chart.spec.ts"
+
+[tasks.test-golden-path-ingress-limit-chart]
+description = "Render the golden-path workload and delivery charts with real helm and check the two NetworkPolicies that golden-path-ingress-limit renders in the release namespace. The release-namespace policy admits the app's own pods, the shared gateways named by the ingress values, the database operator namespace in the values, and the mesh probe address. The database policy admits only the kore-backup namespace on TCP 5432, to the pods that carry the database pod label. The chart spec checks both policies. The refusal spec checks that a render with no shared gateway, no internal gateway, or no database operator values is refused. The delivery chart spec checks what the ApplicationSet passes to each workload. With the flag off, no render changes. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-ingress-limit-chart.spec.ts integration/config/golden-path-delivery-ingress-limit-chart.spec.ts integration/config/golden-path-ingress-limit-refusal.spec.ts"
 
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
