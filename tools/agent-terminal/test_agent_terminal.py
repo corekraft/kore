@@ -38,12 +38,16 @@ def label(text):
     return ["label", "term-7", "where=" + text]
 
 
-def not_set_message(terminal_id, text):
+def not_set_message(terminal_id, text, error=""):
+    if error:
+        return 'hc did not set the label of this terminal: ' + error + '. Check that "hc get ' + terminal_id + '" works, then run this command again with --label.'
     command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + text)])
     return "hc did not set the label of this terminal. Run: " + command
 
 
-def not_put_back_message(terminal_id, old_value):
+def not_put_back_message(terminal_id, old_value, error=""):
+    if error:
+        return "hc did not put back the label of this terminal: " + error + ". Run: hc label " + terminal_id + " " + shlex.quote("where=" + old_value)
     command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + old_value)])
     return "hc did not put back the label of this terminal. Run: " + command
 
@@ -236,6 +240,14 @@ class CommandTest(unittest.TestCase):
 
         self.assertEqual([], self.calls())
 
+    def test_does_not_call_hc_with_label_but_no_hc_terminal_id(self):
+        try:
+            self.run_labelled("--label", "work")
+        except SystemExit:
+            pass
+
+        self.assertEqual([], self.calls())
+
     def test_does_not_call_hc_without_label_even_inside_hc(self):
         self.inside_hc()
 
@@ -302,17 +314,20 @@ class CommandTest(unittest.TestCase):
                 self.assertEqual(code, command.returncode)
                 self.assertEqual([GET, label("sandbox 0f8a1c2e"), label("desk")], self.arguments())
 
-    def test_says_one_line_and_opens_the_terminal_when_hc_is_missing(self):
+    def test_says_one_line_with_error_and_opens_the_terminal_when_hc_is_missing(self):
         self.inside_hc()
         os.remove(os.path.join(self.hc, "hc"))
 
         self.run_labelled("--label", "")
 
-        expected_msg = not_set_message("term-7", "sandbox 0f8a1c2e")
-        self.assertEqual([expected_msg], [msg for msg in self.said if msg.startswith("hc ")])
+        messages = [msg for msg in self.said if msg.startswith("hc ")]
+        self.assertEqual(1, len(messages))
+        self.assertIn("hc did not set the label of this terminal:", messages[0])
+        self.assertIn('Check that "hc get term-7" works', messages[0])
+        self.assertIn("run this command again with --label", messages[0])
         self.assertEqual("/api/v1/agent-sandboxes/%s/terminal" % LONG_ID, self.service.requests[-1][1].split("?")[0])
 
-    def test_says_one_line_and_opens_the_terminal_when_hc_fails_or_does_not_answer(self):
+    def test_says_one_line_with_error_and_opens_the_terminal_when_hc_fails_or_does_not_answer(self):
         cases = (
             ({"get": "fail"}, None, [GET]),
             ({"get": "hang"}, None, [GET]),
@@ -331,12 +346,15 @@ class CommandTest(unittest.TestCase):
 
                 self.run_labelled("--label", "")
 
-                expected_msg = not_set_message("term-7", "sandbox 0f8a1c2e")
-                self.assertEqual([expected_msg], [said for said in self.said if said.startswith("hc ")])
+                messages = [said for said in self.said if said.startswith("hc ")]
+                self.assertEqual(1, len(messages))
+                self.assertIn("hc did not set the label of this terminal:", messages[0])
+                self.assertIn('Check that "hc get term-7" works', messages[0])
+                self.assertIn("run this command again with --label", messages[0])
                 self.assertEqual(calls, self.arguments())
                 self.assertIn("The terminal ended.", self.said[-1])
 
-    def test_says_one_line_when_hc_cannot_put_the_value_back(self):
+    def test_says_one_line_with_error_when_hc_cannot_put_the_value_back(self):
         self.inside_hc()
         self.plan(labels={"where": "desk"})
 
@@ -348,8 +366,11 @@ class CommandTest(unittest.TestCase):
 
         self.run_labelled("--label", "")
 
-        expected_msg = not_put_back_message("term-7", "desk")
-        self.assertEqual([expected_msg], [said for said in self.said if said.startswith("hc ")])
+        messages = [said for said in self.said if said.startswith("hc ")]
+        self.assertEqual(1, len(messages))
+        self.assertIn("hc did not put back the label of this terminal:", messages[0])
+        self.assertIn("Run: hc label term-7", messages[0])
+        self.assertIn("where=desk", messages[0])
 
 
 if __name__ == "__main__":

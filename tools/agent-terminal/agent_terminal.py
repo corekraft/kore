@@ -30,12 +30,16 @@ def hc(*arguments):
     ).stdout
 
 
-def not_set_message(terminal_id, text):
+def not_set_message(terminal_id, text, error=None):
+    if error:
+        return 'hc did not set the label of this terminal: ' + " ".join(str(error).split()) + '. Check that "hc get ' + terminal_id + '" works, then run this command again with --label.'
     command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + text)])
     return "hc did not set the label of this terminal. Run: " + command
 
 
-def not_put_back_message(terminal_id, old_value):
+def not_put_back_message(terminal_id, old_value, error=None):
+    if error:
+        return "hc did not put back the label of this terminal: " + " ".join(str(error).split()) + ". Run: hc label " + terminal_id + " " + shlex.quote("where=" + old_value)
     command = " ".join(["hc", "label", terminal_id, shlex.quote("where=" + old_value)])
     return "hc did not put back the label of this terminal. Run: " + command
 
@@ -68,8 +72,8 @@ def labelled(terminal_id, label_text, say):
             previous = where(terminal_id)
             set_where(terminal_id, label_text)
             named = True
-        except HC_FAILURES:
-            say(not_set_message(terminal_id, label_text))
+        except HC_FAILURES as error:
+            say(not_set_message(terminal_id, label_text, error))
         yield
     finally:
         ignored = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
@@ -77,10 +81,10 @@ def labelled(terminal_id, label_text, say):
         try:
             if previous is not None:
                 set_where(terminal_id, previous)
-        except HC_FAILURES:
+        except HC_FAILURES as error:
             if named:
                 with contextlib.suppress(OSError):
-                    say(not_put_back_message(terminal_id, previous))
+                    say(not_put_back_message(terminal_id, previous, error))
         finally:
             for number, handler in before.items():
                 signal.signal(number, handler)
