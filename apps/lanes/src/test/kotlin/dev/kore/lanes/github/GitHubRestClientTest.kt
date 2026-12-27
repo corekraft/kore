@@ -135,7 +135,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `throws a failure with GraphQL error message when GraphQL response has errors`() {
+    fun `keeps the GitHub type and message when the answer holds errors`() {
         answerWith(200, """{"errors":[{"type":"GRAPHQL_PARSE_FAILED","message":"Parse error"}]}""")
 
         assertThatThrownBy { client(null).graphql("query { }") }
@@ -145,7 +145,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `throws a failure with unknown type when GraphQL error has no type`() {
+    fun `names the type unknown and keeps the message when GitHub sends no type`() {
         answerWith(200, """{"errors":[{"message":"error"}]}""")
 
         assertThatThrownBy { client(null).graphql("query { }") }
@@ -155,7 +155,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `throws a failure with FORBIDDEN error type`() {
+    fun `tells the reader to check the credential on FORBIDDEN`() {
         answerWith(200, """{"errors":[{"type":"FORBIDDEN","message":"Forbidden"}]}""")
 
         assertThatThrownBy { client(null).graphql("query { }") }
@@ -165,7 +165,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `throws a failure with NOT_FOUND error type`() {
+    fun `tells the reader to check the credential on NOT_FOUND`() {
         answerWith(200, """{"errors":[{"type":"NOT_FOUND","message":"Not found"}]}""")
 
         assertThatThrownBy { client(null).graphql("query { }") }
@@ -175,7 +175,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `throws a failure with RATE_LIMITED error type`() {
+    fun `tells the reader to wait on RATE_LIMITED`() {
         answerWith(200, """{"errors":[{"type":"RATE_LIMITED","message":"Rate limit exceeded"}]}""")
 
         assertThatThrownBy { client(null).graphql("query { }") }
@@ -185,7 +185,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `throws a failure with RATE_LIMIT error type`() {
+    fun `tells the reader to wait on RATE_LIMIT`() {
         answerWith(200, """{"errors":[{"type":"RATE_LIMIT","message":"Rate limit"}]}""")
 
         assertThatThrownBy { client(null).graphql("query { }") }
@@ -195,7 +195,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `throws a failure with MAX_NODE_LIMIT_EXCEEDED error type`() {
+    fun `tells the reader to compare the query on MAX_NODE_LIMIT_EXCEEDED`() {
         answerWith(200, """{"errors":[{"type":"MAX_NODE_LIMIT_EXCEEDED","message":"Node limit exceeded"}]}""")
 
         assertThatThrownBy { client(null).graphql("query { }") }
@@ -205,7 +205,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `throws a failure with no message when GraphQL error has no message`() {
+    fun `keeps the type and the fix when GitHub sends no message`() {
         answerWith(200, """{"errors":[{"type":"CUSTOM_ERROR"}]}""")
 
         assertThatThrownBy { client(null).graphql("query { }") }
@@ -215,7 +215,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `throws a failure with message condensed to 200 chars and line breaks replaced`() {
+    fun `keeps one line of at most 200 characters of the GitHub message`() {
         val jsonMessage = "A".repeat(150) + "\\n  \\t  " + "B".repeat(100)
         answerWith(200, """{"errors":[{"type":"ERROR","message":"$jsonMessage"}]}""")
 
