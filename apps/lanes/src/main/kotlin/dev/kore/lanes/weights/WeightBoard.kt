@@ -28,7 +28,7 @@ class WeightBoard(
     private val audit: AuditLog,
 ) {
     @Synchronized
-    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String = CALLER): SetWeightOutcome {
+    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome {
         val entries = store.entries()
         val stored = entries.firstOrNull { it.key == key }
         if (stored != null) {
@@ -77,8 +77,4 @@ class WeightBoard(
     }
 
     private fun ratio(part: Long, total: Long): Double = if (total == 0L) 0.0 else part.toDouble() / total
-
-    companion object {
-        const val CALLER = "set-weight"
-    }
 }

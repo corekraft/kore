@@ -15,6 +15,7 @@ class BearerGate(private val authorizer: Authorizer) {
     fun check(authorization: String?, requiredScope: String): GateVerdict {
         val token = bearerTokenOf(authorization) ?: return refusedUnauthorized()
         val authorized = authorizer.authorize(token) ?: return refusedUnauthorized()
+        if (authorized.identity.isBlank()) return refusedUnauthorized()
         return if (requiredScope in authorized.scopes) {
             GateVerdict.Admitted(authorized.identity)
         } else {
