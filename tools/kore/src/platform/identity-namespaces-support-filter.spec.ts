@@ -57,8 +57,31 @@ test("the nonprod environment with the record filter on leaves out both golden p
 });
 
 test("the local provider delivers both golden path records, whatever the record filter says", async () => {
-  const { values, leftOut } = await leftOutOf("local");
+  const local = await loadRepository("local");
+  const loaded = {
+    ...local,
+    environment: {
+      ...local.environment,
+      name: "scratch-local",
+      features: {
+        ...local.environment.features,
+        "app-env-record-filter": true,
+      },
+    },
+  };
+  const values = await excludedServiceValues(
+    loaded,
+    workingTreeGit(loaded.root),
+    "HEAD",
+  );
+  const result = declaredApplicationNamespaces(
+    loaded,
+    [],
+    reference,
+    await readServiceRecords(loaded.root),
+    values.excludedServices ?? [],
+  );
 
   expect(values).toEqual({});
-  expect(leftOut).toEqual([]);
+  expect(result.leftOut).toEqual([]);
 });
