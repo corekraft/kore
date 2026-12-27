@@ -305,4 +305,21 @@ class GitHubTicketSourcesTest {
 
         assertThrows(SourceTooLarge::class.java) { sources(archive = archive).read(7) }
     }
+
+    @Test
+    fun `keeps the file that the section Files names only for the source read with the flag, and reads no other file below the top folder`() {
+        val named = """{"state":"open","title":"Add a note","body":"## Files\n\n- `apps/agent-runtime/src/Main.kt`\n","user":{"login":"made-up-login","type":"User"}}"""
+        val archive =
+            zipOf(
+                mapOf(
+                    "$TOP/docs/a.md" to ByteArray(1),
+                    "$TOP/apps/agent-runtime/src/Main.kt" to ByteArray(1),
+                    "$TOP/apps/agent-runtime/other/Side.kt" to ByteArray(1),
+                ),
+            )
+        val source = sources(issue = named, archive = archive)
+
+        assertEquals(listOf("$TOP/docs/a.md", "$TOP/apps/agent-runtime/src/Main.kt"), namesIn(source.readFromTicketFiles(7).archive))
+        assertEquals(listOf("$TOP/docs/a.md"), namesIn(source.read(7).archive))
+    }
 }

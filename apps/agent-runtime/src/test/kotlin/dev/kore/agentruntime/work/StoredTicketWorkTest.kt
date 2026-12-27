@@ -535,4 +535,78 @@ class StoredTicketWorkTest {
         Files.writeString(file("work.json"), "{not json")
         assertThrows<WorkRecordUnreadable> { work().resultBytes("sb") }
     }
+
+    private val namedBody = "Change the file.\n\n## Files\n\n- `apps/agent-runtime/src/x.kt`\n"
+
+    private fun namedWork(body: String) =
+        StoredTicketWork(
+            volume,
+            TicketSources { TicketSource("Change the file", body, base, zip("docs/note.md", "apps/agent-runtime/src/x.kt", "apps/agent-runtime/src/y.kt")) },
+            relay,
+        ) { sandbox, text -> warnings += sandbox to text }
+
+    @Test
+    fun `a change of a file that the section Files names comes out as a checked result`() {
+        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/agent-runtime/src/x.kt", "100644", "text".toByteArray())))
+        assertEquals(WorkState.CHECKED, namedWork(namedBody).call("sb", 1, files = true).state)
+        assertTrue(Files.exists(file("result.json")))
+    }
+
+    @Test
+    fun `a change of a file that the section Files does not name refuses the whole result and names that path, also on a later call`() {
+        relay.startState =
+            RelayState.Ended(
+                listOf(
+                    WrittenFile("apps/agent-runtime/src/x.kt", "100644", "a".toByteArray()),
+                    WrittenFile("apps/agent-runtime/src/y.kt", "100644", "b".toByteArray()),
+                ),
+            )
+        val refused = WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/agent-runtime/src/y.kt")
+        assertEquals(refused, namedWork(namedBody).call("sb", 1, files = true))
+        assertEquals(refused, namedWork(namedBody).call("sb", 1, files = true))
+        assertFalse(Files.exists(file("result.json")))
+        assertThrows<WorkNoResult> { namedWork(namedBody).resultBytes("sb") }
+    }
+
+    @Test
+    fun `a section Files that names a guard is refused at the start, names the entry and starts no relay`() {
+        val failure = assertThrows<WorkFilesRefused> { namedWork("## Files\n\n- `.github/workflows/ci.yml`\n").call("sb", 1, files = true) }
+        assertTrue(failure.message.orEmpty().contains(".github/workflows/ci.yml"))
+        assertEquals(0, relay.starts.size)
+        assertFalse(Files.exists(volume.resolve("work")))
+    }
+
+    @Test
+    fun `with the flag off the section Files is ignored, so a file outside docs is refused without a path`() {
+        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/agent-runtime/src/x.kt", "100644", "text".toByteArray())))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null), namedWork(namedBody).call("sb", 1))
+    }
+
+    @Test
+    fun `a change outside the allowed forms, though the section names it, refuses the whole result and names that path`() {
+        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/agent-runtime/flags.yaml", "100644", "a".toByteArray())))
+        val body = "## Files\n\n- `apps/agent-runtime/flags.yaml`\n"
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/agent-runtime/flags.yaml"), namedWork(body).call("sb", 1, files = true))
+    }
+
+    @Test
+    fun `a deletion of a named file that the source holds comes out`() {
+        relay.startState = RelayState.Ended(listOf(DeletedFile("apps/agent-runtime/src/x.kt")))
+        assertEquals(WorkState.CHECKED, namedWork(namedBody).call("sb", 1, files = true).state)
+    }
+
+    @Test
+    fun `a rename counts for both names, so an old name the section does not name refuses the whole result`() {
+        relay.startState =
+            RelayState.Ended(
+                listOf(DeletedFile("apps/agent-runtime/src/y.kt"), WrittenFile("apps/agent-runtime/src/x.kt", "100644", "a".toByteArray())),
+            )
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/agent-runtime/src/y.kt"), namedWork(namedBody).call("sb", 1, files = true))
+    }
+
+    @Test
+    fun `a section Files that names a folder of grants is refused at the start`() {
+        assertThrows<WorkFilesRefused> { namedWork("## Files\n\n- `apps/grants/src/`\n").call("sb", 1, files = true) }
+        assertEquals(0, relay.starts.size)
+    }
 }

@@ -11,6 +11,8 @@ class TicketSource(
 
 fun interface TicketSources {
     fun read(ticket: Int): TicketSource
+
+    fun readFromTicketFiles(ticket: Int): TicketSource = read(ticket)
 }
 
 class TicketNotUsable : RuntimeException()
@@ -60,12 +62,14 @@ data class WorkStatus(
     val state: WorkState,
     val code: String?,
     val digest: String?,
+    val path: String? = null,
 )
 
 interface TicketWork {
     fun call(
         sandbox: String,
         ticket: Int,
+        files: Boolean = false,
     ): WorkStatus
 
     fun resultBytes(sandbox: String): ByteArray

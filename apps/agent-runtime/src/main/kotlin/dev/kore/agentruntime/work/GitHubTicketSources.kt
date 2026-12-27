@@ -36,7 +36,14 @@ class GitHubTicketSources(
     private val mapper = ObjectMapper()
     private val log = LoggerFactory.getLogger(GitHubTicketSources::class.java)
 
-    override fun read(ticket: Int): TicketSource {
+    override fun read(ticket: Int): TicketSource = source(ticket, files = false)
+
+    override fun readFromTicketFiles(ticket: Int): TicketSource = source(ticket, files = true)
+
+    private fun source(
+        ticket: Int,
+        files: Boolean,
+    ): TicketSource {
         val issue = json("/repos/$REPO/issues/$ticket", TicketNotUsable())
         if (owner.isBlank() && personOf(issue.get("user"))) throw OwnerLoginNotSet()
         when {
@@ -59,11 +66,12 @@ class GitHubTicketSources(
             throw SourceUnreadable()
         }
         val zip = answer(source, "/$REPO/zip/$base")
+        val body = issue.get("body")?.takeIf { it.isTextual }?.asText() ?: ""
         return TicketSource(
             title = text(issue, "title"),
-            body = issue.get("body")?.takeIf { it.isTextual }?.asText() ?: "",
+            body = body,
             base = base,
-            archive = archive(zip, ticket),
+            archive = archive(zip, ticket, if (files) TicketFiles.listedBy(body) else emptyList()),
         )
     }
 
@@ -144,6 +152,7 @@ class GitHubTicketSources(
     private fun archive(
         zip: ByteArray,
         ticket: Int,
+        named: List<String>,
     ): ByteArray {
         val out = ByteArrayOutputStream()
         try {
@@ -164,7 +173,8 @@ class GitHubTicketSources(
                         }
                         val below = name.substringAfter('/', "")
                         val kept =
-                            !entry.isDirectory && (below.startsWith("docs/") || CodeWay.sourceHolds(ticket, below))
+                            !entry.isDirectory &&
+                                (below.startsWith("docs/") || CodeWay.sourceHolds(ticket, below) || TicketFiles.allows(named, below))
                         val keep = ByteArrayOutputStream()
                         val size =
                             if (kept) {

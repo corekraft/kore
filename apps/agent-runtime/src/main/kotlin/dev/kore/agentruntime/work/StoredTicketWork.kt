@@ -44,19 +44,20 @@ class StoredTicketWork(
     override fun call(
         sandbox: String,
         ticket: Int,
+        files: Boolean,
     ): WorkStatus {
         val dir = dirOf(sandbox)
-        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null)
+        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null, files)
         if (record.code == SECRET && record.ticket != ticket) throw SecretInResult()
         if (record.ticket != ticket) throw WorkBusy()
         if (record.settled) return record.status()
         if (record.code == NOT_STARTED) {
             val notStarted = relay.read(sandbox)
-            if (notStarted == null || notStarted == RelayState.NotStarted) return startWork(sandbox, dir, ticket, record)
+            if (notStarted == null || notStarted == RelayState.NotStarted) return startWork(sandbox, dir, ticket, record, files)
             return settle(sandbox, dir, record, notStarted).status()
         }
         val state = relay.read(sandbox)
-        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record)
+        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record, files)
         return settle(sandbox, dir, record, state).status()
     }
 
@@ -65,15 +66,17 @@ class StoredTicketWork(
         dir: Path,
         ticket: Int,
         previous: Record?,
+        files: Boolean,
     ): WorkStatus {
-        val source = sources.read(ticket)
+        val source = if (files) sources.readFromTicketFiles(ticket) else sources.read(ticket)
         if (!COMMIT.matches(source.base)) {
             log.warn("The source base commit does not match the commit ID pattern, so the ticket is not usable: base {}", sanitize(source.base))
             throw TicketNotUsable()
         }
+        val named = if (files) TicketFiles.checkedBy(source.body) else null
         val paths = pathsOf(source.archive)
         val ticketText = "${source.title}\n${source.body}"
-        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, confirmed = false)
+        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, confirmed = false, files = named)
         Files.createDirectories(dir)
         val pathsBefore = if (Files.exists(dir.resolve(PATHS))) Files.readAllBytes(dir.resolve(PATHS)) else null
         writeAtomic(dir.resolve(PATHS), paths.joinToString("\n").toByteArray())
@@ -136,7 +139,9 @@ class StoredTicketWork(
         changes: List<FileChange>,
     ): Record {
         if (changes.isEmpty()) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_EMPTY"), null)
-        refusalOf(record.ticket, changes, sourcePathsOf(dir))?.let { return finish(sandbox, dir, record.become(WorkState.REFUSED, it), null) }
+        refusalOf(record, changes, sourcePathsOf(dir))?.let {
+            return finish(sandbox, dir, record.become(WorkState.REFUSED, it.code, nextPath = it.path), null)
+        }
         return when (val verdict = check.check(changes)) {
             is ResultVerdict.Refused ->
                 finish(sandbox, dir, record.become(WorkState.REFUSED, verdict.refusal.name), null)
@@ -149,20 +154,29 @@ class StoredTicketWork(
     }
 
     private fun refusalOf(
-        ticket: Int,
+        record: Record,
         changes: List<FileChange>,
         sourcePaths: Set<String>,
-    ): String? {
+    ): Refusal? {
         val written = changes.filterIsInstance<WrittenFile>()
+        val outside =
+            changes.firstOrNull { change ->
+                !allowedBy(record, change.path) ||
+                    (change is DeletedFile && (CodeWay.holds(record.ticket) || change.path !in sourcePaths))
+            }
         return when {
-            changes.any(SecretForms::foundIn) -> SECRET
-            changes.any { !pathAllowed(ticket, it.path) } ||
-                changes.any { it is DeletedFile && (CodeWay.holds(ticket) || it.path !in sourcePaths) } -> "RESULT_PATH"
-            written.any { !textAllowed(it.content) } -> "RESULT_TEXT"
-            written.any { it.mode != "100644" } -> "RESULT_MODE"
+            changes.any(SecretForms::foundIn) -> Refusal(SECRET)
+            outside != null -> Refusal("RESULT_PATH", outside.path.takeIf { record.files != null })
+            written.any { !textAllowed(it.content) } -> Refusal("RESULT_TEXT")
+            written.any { it.mode != "100644" } -> Refusal("RESULT_MODE")
             else -> null
         }
     }
+
+    private fun allowedBy(
+        record: Record,
+        path: String,
+    ): Boolean = record.files?.let { TicketFiles.permits(it, path) } ?: pathAllowed(record.ticket, path)
 
     private fun pathAllowed(
         ticket: Int,
@@ -284,6 +298,8 @@ class StoredTicketWork(
             code = node.get("code").takeUnless { it.isNull() }?.asText(),
             digest = node.get("digest").takeUnless { it.isNull() }?.asText(),
             confirmed = node.get("confirmed")?.asBoolean() ?: false,
+            files = node.get("files")?.takeUnless { it.isNull }?.let { array -> (0 until array.size()).map { array.get(it).asText() } },
+            path = node.get("path")?.takeUnless { it.isNull }?.asText(),
         )
 
     private fun dirOf(sandbox: String): Path {
@@ -334,6 +350,11 @@ class StoredTicketWork(
         return limited.map { if (it.isISOControl()) '?' else it }.joinToString("")
     }
 
+    private data class Refusal(
+        val code: String,
+        val path: String? = null,
+    )
+
     private data class Record(
         val ticket: Int,
         val base: String,
@@ -342,6 +363,8 @@ class StoredTicketWork(
         val code: String?,
         val digest: String?,
         val confirmed: Boolean,
+        val files: List<String>? = null,
+        val path: String? = null,
     ) {
         val settled: Boolean
             get() =
@@ -353,9 +376,10 @@ class StoredTicketWork(
             next: WorkState,
             nextCode: String?,
             nextDigest: String? = null,
-        ): Record = copy(state = next, code = nextCode, digest = nextDigest)
+            nextPath: String? = null,
+        ): Record = copy(state = next, code = nextCode, digest = nextDigest, path = nextPath)
 
-        fun status(): WorkStatus = WorkStatus(ticket, state, code, digest)
+        fun status(): WorkStatus = WorkStatus(ticket, state, code, digest, path)
 
         fun toMap(): Map<String, Any?> =
             mapOf(
@@ -366,6 +390,8 @@ class StoredTicketWork(
                 "code" to code,
                 "digest" to digest,
                 "confirmed" to confirmed,
+                "files" to files,
+                "path" to path,
             )
     }
 
