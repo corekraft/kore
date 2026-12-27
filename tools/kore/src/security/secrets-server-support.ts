@@ -2,6 +2,7 @@ import { vi } from "vitest";
 import type { Caller, TokenVerifier } from "./secrets-api.js";
 import type { ServerOptions } from "./secrets-server.js";
 import type { Transport } from "./secrets-openbao-store.js";
+import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 
 const word = (...parts: string[]) => parts.join("-");
 export const value = word("sample", "payload", "7e2a");
@@ -61,6 +62,7 @@ export function optionsWith(
     },
     log: vi.fn(),
     maxBodyBytes: 1024,
+    restorableBackup: refusesEveryRestorableBackup,
     ...overrides,
   };
 }

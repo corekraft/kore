@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { noFirstValueFacts } from "./secrets-first-value-gate.js";
+import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import {
   assertNoValueInLogLine,
   handleSecretsRequest,
@@ -60,6 +61,7 @@ function dependencies(
       log,
       flagOn: () => options.flagOn ?? true,
       firstValue,
+      restorableBackup: refusesEveryRestorableBackup,
     },
     write,
     listed,

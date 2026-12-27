@@ -4,6 +4,7 @@ import {
   type Caller,
   type SecretsRequest,
 } from "./secrets-api.js";
+import type { RestorableBackupAnswer } from "./secrets-restorable-backup.js";
 
 const tokens: Record<string, Caller> = {
   "token-acme-writer": { suborg: "acme", roles: ["write"] },
@@ -25,15 +26,22 @@ const remove = (token?: string, ifMatch?: string): SecretsRequest => ({
   ifMatch,
 });
 
+const holdingBackup = async () => ({ holds: true, reason: "" });
+
 function dependencies(
   options: {
     facts?: Record<string, boolean>;
     currentVersion?: () => Promise<number | undefined>;
     deleteSecret?: () => Promise<void>;
+    holdsVersion?: (
+      path: string,
+      version: number,
+    ) => Promise<RestorableBackupAnswer>;
   } = {},
 ) {
   const currentVersion = vi.fn(options.currentVersion ?? (async () => 3));
   const deleteSecret = vi.fn(options.deleteSecret ?? (async () => {}));
+  const holdsVersion = vi.fn(options.holdsVersion ?? holdingBackup);
   const log = vi.fn();
   const verifier = { verify: async (token: string) => tokens[token] };
   const firstValue = { read: async () => options.facts ?? allFacts };
@@ -49,9 +57,11 @@ function dependencies(
       log,
       flagOn: () => true,
       firstValue,
+      restorableBackup: { holdsVersion },
     },
     currentVersion,
     deleteSecret,
+    holdsVersion,
     log,
   };
 }
@@ -216,5 +226,44 @@ test("refuses a delete of a name that is not a valid segment, with 400", async (
     deps,
   );
   expect(response.status).toBe(400);
+  expect(deleteSecret).not.toHaveBeenCalled();
+});
+
+test("refuses a delete while no restorable backup holds the version, names the reason, and the store is never deleted", async () => {
+  const reason =
+    "No check exists yet that a restorable backup holds the version, so this API removes nothing.";
+  const { deps, deleteSecret } = dependencies({
+    holdsVersion: async () => ({ holds: false, reason }),
+  });
+  const response = await handleSecretsRequest(
+    remove("token-acme-writer", "3"),
+    deps,
+  );
+  expect(response.status).toBe(409);
+  expect(response.body).toEqual({
+    error: `Nothing was deleted. ${reason}`,
+  });
+  expect(deleteSecret).not.toHaveBeenCalled();
+});
+
+test("asks the restorable backup whether it holds the current version, and deletes once it does", async () => {
+  const { deps, holdsVersion, deleteSecret } = dependencies();
+  const response = await handleSecretsRequest(
+    remove("token-acme-writer", "3"),
+    deps,
+  );
+  expect(response.status).toBe(200);
+  expect(holdsVersion).toHaveBeenCalledWith("acme/billing/api-key", 3);
+  expect(deleteSecret).toHaveBeenCalledWith("acme/billing/api-key");
+});
+
+test("refuses a stale If-Match before it asks the restorable backup, and keeps the secret", async () => {
+  const { deps, holdsVersion, deleteSecret } = dependencies();
+  const response = await handleSecretsRequest(
+    remove("token-acme-writer", "2"),
+    deps,
+  );
+  expect(response.status).toBe(412);
+  expect(holdsVersion).not.toHaveBeenCalled();
   expect(deleteSecret).not.toHaveBeenCalled();
 });

@@ -76,6 +76,18 @@ describe("secretsServerSettings", () => {
     const settings = secretsServerSettings(variables, depsWith());
     expect(await settings.options.firstValue.read()).toEqual({});
   });
+
+  test("names no restorable backup yet, so the server refuses every delete and names ticket 6369", async () => {
+    const settings = secretsServerSettings(variables, depsWith());
+    const answer = await settings.options.restorableBackup.holdsVersion(
+      "acme/billing/api-key",
+      3,
+    );
+    expect(answer.holds).toBe(false);
+    expect(answer.reason).toContain(
+      "[Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369)",
+    );
+  });
 });
 
 describe("secretsServerSettings flags and port", () => {

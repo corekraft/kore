@@ -14,6 +14,7 @@ import {
   SECRETS_API_FLAG,
   type Transport,
 } from "./secrets-openbao-store.js";
+import type { RestorableBackupPort } from "./secrets-restorable-backup.js";
 
 export interface ServerOptions {
   verifier: TokenVerifier;
@@ -23,6 +24,7 @@ export interface ServerOptions {
   openApiDocument: Record<string, unknown>;
   flagOn: () => boolean;
   firstValue: FirstValueFactsPort;
+  restorableBackup: RestorableBackupPort;
   log: (line: string) => void;
   maxBodyBytes: number;
 }
@@ -149,6 +151,7 @@ export async function answerRequest(
       log: options.log,
       flagOn: options.flagOn,
       firstValue: options.firstValue,
+      restorableBackup: options.restorableBackup,
     },
   );
   return jsonAnswer(response.status, response.body);

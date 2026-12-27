@@ -73,6 +73,9 @@ export function createSecretsStub(
           offBoxCopiesConfirmed: true,
         }),
       },
+      restorableBackup: {
+        holdsVersion: async () => ({ holds: true, reason: "" }),
+      },
     },
   };
 }

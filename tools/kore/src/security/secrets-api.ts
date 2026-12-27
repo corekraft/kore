@@ -4,6 +4,15 @@ import {
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
 import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
+import type { RestorableBackupPort } from "./secrets-restorable-backup.js";
+import {
+  matchRoute,
+  type DeleteRoute,
+  type Route,
+  type SecretRoute,
+  type WriteRoute,
+} from "./secrets-api-route.js";
+import { parseVersion, versionRefusal } from "./secrets-api-version.js";
 
 export type SecretRole = "read" | "write";
 
@@ -37,6 +46,7 @@ export interface SecretsDependencies {
   log: (line: string) => void;
   flagOn: () => boolean;
   firstValue: FirstValueFactsPort;
+  restorableBackup: RestorableBackupPort;
 }
 
 export interface SecretsRequest {
@@ -52,17 +62,6 @@ export interface SecretsResponse {
   body: Record<string, unknown>;
 }
 
-type SecretRoute = {
-  suborg: string;
-  service: string;
-  name: string;
-};
-type WriteRoute = { kind: "write" } & SecretRoute;
-type DeleteRoute = { kind: "delete" } & SecretRoute;
-type Route = WriteRoute | DeleteRoute | { kind: "list"; suborg: string };
-
-const secretPath = /^\/v1\/suborgs\/([^/]+)\/secrets\/([^/]+)\/([^/]+)$/;
-const listPath = /^\/v1\/suborgs\/([^/]+)\/secrets$/;
 const nameSegment = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 
 export function assertNoValueInLogLine(line: string, value: string): void {
@@ -71,30 +70,6 @@ export function assertNoValueInLogLine(line: string, value: string): void {
       "a log line holds a secret value; remove the value from the log line and log the name and version instead",
     );
   }
-}
-
-function matchRoute(request: SecretsRequest): Route | undefined {
-  const secret = secretPath.exec(request.path);
-  if (secret && request.method === "PUT") {
-    return {
-      kind: "write",
-      suborg: secret[1]!,
-      service: secret[2]!,
-      name: secret[3]!,
-    };
-  }
-  if (secret && request.method === "DELETE") {
-    return {
-      kind: "delete",
-      suborg: secret[1]!,
-      service: secret[2]!,
-      name: secret[3]!,
-    };
-  }
-  const list = listPath.exec(request.path);
-  return request.method === "GET" && list
-    ? { kind: "list", suborg: list[1]! }
-    : undefined;
 }
 
 function reply(
@@ -220,32 +195,32 @@ async function writeSecret(
 const deleteNotConfirmed =
   "The delete is not confirmed: the store did not answer, so the secret may or may not be deleted. List the secrets with GET /v1/suborgs/<suborg>/secrets, then send the delete again with the current version in If-Match.";
 
-function parseVersion(ifMatch: string): number | undefined {
-  const bare = /^"(.*)"$/.exec(ifMatch)?.[1] ?? ifMatch;
-  return /^[1-9][0-9]*$/.test(bare) ? Number(bare) : undefined;
-}
-
-function refuseVersion(
+async function refuseUnlessRestorable(
   request: SecretsRequest,
   route: DeleteRoute,
   deps: SecretsDependencies,
   current: number | undefined,
   expected: number | undefined,
-): SecretsResponse | undefined {
+): Promise<SecretsResponse | undefined> {
   const { suborg, service, name } = route;
-  if (expected === undefined) {
-    return reply(deps, request, 412, {
-      error: `The If-Match header must be the current version number of ${service}/${name}, such as 3, and not \`${request.ifMatch}\`. Read the number with GET /v1/suborgs/${suborg}/secrets, then send the delete again.`,
+  const versionRefused = versionRefusal(
+    { suborg, service, name },
+    request.ifMatch,
+    current,
+    expected,
+  );
+  if (versionRefused !== undefined) {
+    return reply(deps, request, versionRefused.status, {
+      error: versionRefused.error,
     });
   }
-  if (current === undefined) {
-    return reply(deps, request, 412, {
-      error: `${service}/${name} has no current version, so no If-Match header can match it. Check the name with GET /v1/suborgs/${suborg}/secrets.`,
-    });
-  }
-  if (expected !== current) {
-    return reply(deps, request, 412, {
-      error: `The If-Match version does not match the current version of ${service}/${name}. Read the current version with GET /v1/suborgs/${suborg}/secrets, then send the delete again with it.`,
+  const backup = await deps.restorableBackup.holdsVersion(
+    `${suborg}/${service}/${name}`,
+    expected!,
+  );
+  if (!backup.holds) {
+    return reply(deps, request, 409, {
+      error: `Nothing was deleted. ${backup.reason}`,
     });
   }
   return undefined;
@@ -280,7 +255,13 @@ async function deleteSecret(
   } catch {
     return reply(deps, request, 502, { error: deleteNotConfirmed });
   }
-  const refused = refuseVersion(request, route, deps, current, expected);
+  const refused = await refuseUnlessRestorable(
+    request,
+    route,
+    deps,
+    current,
+    expected,
+  );
   if (refused !== undefined) {
     return refused;
   }

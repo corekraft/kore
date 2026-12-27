@@ -7,6 +7,7 @@ import {
   type SecretsDependencies,
   type SecretsRequest,
 } from "./secrets-api.js";
+import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 
 type Method = "get" | "put" | "delete";
 
@@ -268,6 +269,7 @@ function dependencies(storeRejects = false): SecretsDependencies {
         offBoxCopiesConfirmed: true,
       }),
     },
+    restorableBackup: refusesEveryRestorableBackup,
   };
 }
 

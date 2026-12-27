@@ -1,5 +1,6 @@
 import type { SecretRole } from "./secrets-api.js";
 import { noFirstValueFacts } from "./secrets-first-value-gate.js";
+import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import type { ServerOptions } from "./secrets-server.js";
 import {
   keycloakTokenVerifier,
@@ -173,6 +174,7 @@ export function secretsServerSettings(
       >,
       flagOn: flagSetting(variables),
       firstValue: noFirstValueFacts,
+      restorableBackup: refusesEveryRestorableBackup,
       log: deps.log,
       maxBodyBytes,
     },
