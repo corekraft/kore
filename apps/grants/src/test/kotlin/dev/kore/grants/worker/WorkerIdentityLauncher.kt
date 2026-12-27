@@ -161,7 +161,6 @@ class WorkerIdentityLauncher(
         RefusalCode.APPROVALS_OUT_OF_DATE -> "Send the call again."
         RefusalCode.CALLER_NOT_LISTED -> "Send the call from the launcher client, which is the only client that may issue or revoke here."
         RefusalCode.BODY_NOT_THE_CALLER -> "Send `requestedBy` as `$LAUNCHER_CLIENT`, and the suborg that the launcher started with."
-        RefusalCode.OTHER_SUBORG -> "Send the id of a worker identity of the suborg that the launcher started with."
         RefusalCode.INVALID_SANDBOX_ID -> "Send a sandbox id that is not blank and has no control character."
         RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours ahead."
         RefusalCode.SANDBOX_ENDED -> "Start a sandbox with a new sandbox id."

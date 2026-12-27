@@ -15,7 +15,6 @@ enum class RefusalCode(val status: Int, val retryable: Boolean = false) {
     APPROVALS_OUT_OF_DATE(503, retryable = true),
     CALLER_NOT_LISTED(403),
     BODY_NOT_THE_CALLER(403),
-    OTHER_SUBORG(403),
     INVALID_SANDBOX_ID(400),
     INVALID_EXPIRY(400),
     SANDBOX_ENDED(409),
@@ -147,7 +146,7 @@ class WorkerIdentityService(
     @Synchronized
     fun read(caller: WorkerCaller, workerIdentityId: String): WorkerIdentityView? {
         val found = store.findById(workerIdentityId) ?: return null
-        refuseOtherSuborg(caller, found)
+        if (hiddenFrom(caller, found)) return null
         val now = clock.instant()
         val identity = settle(caller, found, now)
         return WorkerIdentityView(identity, stateOf(identity, now))
@@ -172,7 +171,7 @@ class WorkerIdentityService(
             )
         }
         val identity = store.findById(workerIdentityId) ?: return
-        refuseOtherSuborg(caller, identity)
+        if (hiddenFrom(caller, identity)) return
         store.revoke(workerIdentityId, clock.instant().truncatedTo(ChronoUnit.MICROS))
         log("worker identity revoked workerIdentityId=$workerIdentityId sandboxId=${identity.request.sandboxId} azp=${caller.azp}")
     }
@@ -193,15 +192,14 @@ class WorkerIdentityService(
         return identity.copy(revokedAt = now)
     }
 
-    private fun refuseOtherSuborg(caller: WorkerCaller, identity: WorkerIdentity) {
-        if (identity.request.suborg == caller.suborg) return
-        refuse(
-            caller,
-            "workerIdentityId=${identity.workerIdentityId}",
-            RefusalCode.OTHER_SUBORG,
-            "The worker identity `${identity.workerIdentityId}` belongs to another suborg. A call reads and revokes " +
-                "only the worker identities of its own suborg, the suborg `${caller.suborg}`.",
+    private fun hiddenFrom(caller: WorkerCaller, identity: WorkerIdentity): Boolean {
+        if (identity.request.suborg == caller.suborg) return false
+        log(
+            "worker identity answered as unknown, because it belongs to another suborg " +
+                "workerIdentityId=${identity.workerIdentityId} azp=${caller.azp} " +
+                "callerSuborg=${caller.suborg} owningSuborg=${identity.request.suborg}",
         )
+        return true
     }
 
     private fun stateOf(identity: WorkerIdentity, now: Instant): WorkerIdentityState =

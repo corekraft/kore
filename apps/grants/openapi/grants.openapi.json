@@ -706,14 +706,6 @@
               }
             }
           },
-          "403": {
-            "description": "The identity belongs to another suborg. A call reads only the worker identities of its own suborg.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
           "503": {
             "description": "Grants could not read the key set of the realm, or this process of Grants has older approvals than the process that issued the identity. The code is KEY_SET_UNREACHABLE or APPROVALS_OUT_OF_DATE. Send the call again.",
             "content": {
@@ -747,7 +739,7 @@
             }
           },
           "403": {
-            "description": "The client is not on the list that may revoke a worker identity, or the identity belongs to another suborg. A refused call changes nothing.",
+            "description": "The client is not on the list that may revoke a worker identity. A refused call changes nothing.",
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" }

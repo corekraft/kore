@@ -219,7 +219,6 @@ class WorkerIdentityController(private val service: WorkerIdentityService, priva
             RefusalCode.APPROVALS_OUT_OF_DATE -> "Send the call again. If it fails again, ask the owner of Grants to finish the rollout of the new version."
             RefusalCode.CALLER_NOT_LISTED -> "Send the call from a client on the list `grants.worker-identity.issuing-clients`, or ask the owner of Grants to add the client to that list."
             RefusalCode.BODY_NOT_THE_CALLER -> "Send `requestedBy` as the `azp` of your token and `suborg` as its `kore_suborg` claim."
-            RefusalCode.OTHER_SUBORG -> "Send the id of a worker identity of your own suborg. Grants answers no call across suborgs."
             RefusalCode.INVALID_SANDBOX_ID -> "Send a sandbox id that is not blank and has no control character."
             RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours after now."
             RefusalCode.SANDBOX_ENDED -> "Start a sandbox with a new sandbox id."
