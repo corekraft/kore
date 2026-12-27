@@ -27,8 +27,9 @@ internal class GitHubRestClient(
 
     fun required(path: String): JsonNode = get(path) ?: throw GitHubRequestFailed(fullPath(path), 404)
 
-    fun graphql(query: String): JsonNode {
-        val body = """{"query":${"\""}$query${"\""}"""
+    fun graphql(query: String, variables: Map<String, Any?> = emptyMap()): JsonNode {
+        val bodyMap = mapOf("query" to query, "variables" to variables)
+        val body = MAPPER.writeValueAsString(bodyMap)
         val request = HttpRequest.newBuilder(URI.create(baseUrl + "/graphql"))
         request.header("Accept", "application/vnd.github+json")
         request.header("X-GitHub-Api-Version", "2022-11-28")
@@ -38,7 +39,11 @@ internal class GitHubRestClient(
         return try {
             val response = client.send(request.build(), HttpResponse.BodyHandlers.ofString())
             when (response.statusCode()) {
-                in 200..299 -> parse("/graphql", response.body())
+                in 200..299 -> {
+                    val result = parse("/graphql", response.body())
+                    if (result.has("errors")) throw GitHubRequestFailed("/graphql", null)
+                    result
+                }
                 else -> throw GitHubRequestFailed("/graphql", response.statusCode(), response.headers())
             }
         } catch (failure: IOException) {

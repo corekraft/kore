@@ -48,58 +48,100 @@ class GitHubAdapter(
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
         if (!isOn(CLAIMS_FLAG, flagSource)) return claimsOff()
         return try {
-            val query =
-                """
-                query {
-                  repository(owner: "${repository.substringBefore("/")}", name: "${repository.substringAfter("/")}") {
-                    pullRequests(states: OPEN, first: 100) {
-                      nodes {
-                        number
-                        title
-                        url
-                        closingIssuesReferences(first: 100) {
+            val pullRequests = mutableListOf<PullRequestView>()
+            var cursor: String? = null
+            var hasMore = true
+            while (hasMore) {
+                val query =
+                    """
+                    query(${'$'}after: String) {
+                      repository(owner: "${repository.substringBefore("/")}", name: "${repository.substringAfter("/")}") {
+                        pullRequests(states: OPEN, first: 100, after: ${'$'}after) {
+                          pageInfo {
+                            hasNextPage
+                            endCursor
+                          }
                           nodes {
                             number
                             title
                             url
-                            labels(first: 100) {
+                            closingIssuesReferences(first: 100) {
+                              pageInfo {
+                                hasNextPage
+                                endCursor
+                              }
                               nodes {
-                                name
+                                number
+                                title
+                                url
+                                labels(first: 100) {
+                                  pageInfo {
+                                    hasNextPage
+                                    endCursor
+                                  }
+                                  nodes {
+                                    name
+                                  }
+                                }
                               }
                             }
                           }
                         }
                       }
                     }
-                  }
-                }
-                """.trimIndent()
-            val response = rest.graphql(query)
-            val pullRequests = mutableListOf<PullRequestView>()
-            val prsNode = response.path("data").path("repository").path("pullRequests").path("nodes")
-            for (prNode in prsNode) {
-                val prNumber = prNode.path("number").asInt()
-                val prTitle = prNode.path("title").asText()
-                val prUrl = prNode.path("url").asText()
-                val issues = mutableListOf<LinkedIssue>()
-                val issuesNode = prNode.path("closingIssuesReferences").path("nodes")
-                for (issueNode in issuesNode) {
-                    val issueNumber = issueNode.path("number").asInt()
-                    val issueTitle = issueNode.path("title").asText()
-                    val issueUrl = issueNode.path("url").asText()
-                    val labels = mutableListOf<String>()
-                    val labelsNode = issueNode.path("labels").path("nodes")
-                    for (labelNode in labelsNode) {
-                        labels += labelNode.path("name").asText()
+                    """.trimIndent()
+                val variables = mapOf("after" to cursor)
+                val response = rest.graphql(query, variables)
+                val repository = response.path("data").path("repository")
+                if (repository.isNull) return unavailable(GitHubRequestFailed("/graphql", null))
+                val prsNode = repository.path("pullRequests")
+                val pageInfo = prsNode.path("pageInfo")
+                hasMore = pageInfo.path("hasNextPage").asBoolean(false)
+                cursor = pageInfo.path("endCursor").asText(null)
+                val nodesArray = prsNode.path("nodes")
+                for (prNode in nodesArray) {
+                    if (hasIssueListCut(prNode) || hasLabelListCut(prNode)) {
+                        return unavailable(GitHubRequestFailed("/graphql", null))
                     }
-                    issues += LinkedIssue(issueNumber, issueTitle, issueUrl, labels)
+                    val prNumber = prNode.path("number").asInt()
+                    val prTitle = prNode.path("title").asText()
+                    val prUrl = prNode.path("url").asText()
+                    val issues = mutableListOf<LinkedIssue>()
+                    val issuesNode = prNode.path("closingIssuesReferences").path("nodes")
+                    for (issueNode in issuesNode) {
+                        val issueNumber = issueNode.path("number").asInt()
+                        val issueTitle = issueNode.path("title").asText()
+                        val issueUrl = issueNode.path("url").asText()
+                        val labels = mutableListOf<String>()
+                        val labelsNode = issueNode.path("labels").path("nodes")
+                        for (labelNode in labelsNode) {
+                            labels += labelNode.path("name").asText()
+                        }
+                        issues += LinkedIssue(issueNumber, issueTitle, issueUrl, labels)
+                    }
+                    pullRequests += PullRequestView(prNumber, prTitle, prUrl, issues)
                 }
-                pullRequests += PullRequestView(prNumber, prTitle, prUrl, issues)
             }
             GitHubResult.Done(pullRequests)
         } catch (failure: GitHubRequestFailed) {
             unavailable(failure)
         }
+    }
+
+    private fun hasIssueListCut(prNode: JsonNode): Boolean {
+        val issuesPageInfo = prNode.path("closingIssuesReferences").path("pageInfo")
+        return issuesPageInfo.path("hasNextPage").asBoolean(false)
+    }
+
+    private fun hasLabelListCut(prNode: JsonNode): Boolean {
+        val issuesNode = prNode.path("closingIssuesReferences").path("nodes")
+        for (issueNode in issuesNode) {
+            val labelsPageInfo = issueNode.path("labels").path("pageInfo")
+            if (labelsPageInfo.path("hasNextPage").asBoolean(false)) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =
