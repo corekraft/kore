@@ -26,7 +26,7 @@ says.
 The first ticket needs one sandbox and one result. The holding repository and the
 GitHub App of the earlier record are more than that ticket needs. This record
 gives the first ticket a smaller form and keeps the earlier design for later
-tickets. On 2026-12-27 the owner said yes to three more text tickets after the move test, one sign-in each, so this form holds for them too.
+tickets. On 2026-12-27 the owner said yes to three more text tickets after [the one test of a move on a scratch cluster](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md#one-test-of-a-move-on-a-scratch-cluster), one sign-in each, so this form holds for them too.
 
 ## Decision
 

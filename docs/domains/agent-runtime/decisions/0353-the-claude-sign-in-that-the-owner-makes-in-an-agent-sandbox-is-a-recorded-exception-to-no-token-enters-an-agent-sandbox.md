@@ -198,7 +198,7 @@ No automatic copy does this.
 
   A second sandbox is a sandbox that exists at the same time as the first one.
   A new sandbox after the one before has ended is not a second one.
-  Reason: the three text tickets need one sandbox each, one after the other, and at one time only one sandbox holds a sign-in.
+  Reason: [the three text tickets](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md#when-to-decide-again) need one sandbox each, one after the other, and at one time only one sandbox holds a sign-in.
   A sandbox has ended when the service has deleted it and its disk.
   Before the next sign-in, the owner has ended the entry of the sandbox before in the Claude account.
   Decided by: owner, 2026-12-27.
