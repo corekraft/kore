@@ -76,21 +76,30 @@ function storeFor(suborg: string, options: ServerOptions): SecretDeleteStore {
   });
 }
 
+export class SecretsServerFailure extends Error {}
+
 const noSuborgMessage = "the path names no suborg, so no store serves it";
 const noSuborgStore: SecretDeleteStore = {
   async write() {
-    throw new Error(noSuborgMessage);
+    throw new SecretsServerFailure(noSuborgMessage);
   },
   async list() {
-    throw new Error(noSuborgMessage);
+    throw new SecretsServerFailure(noSuborgMessage);
   },
   async currentVersion() {
-    throw new Error(noSuborgMessage);
+    throw new SecretsServerFailure(noSuborgMessage);
   },
   async delete() {
-    throw new Error(noSuborgMessage);
+    throw new SecretsServerFailure(noSuborgMessage);
   },
 };
+
+function failureDetail(error: unknown): string {
+  if (error instanceof SecretsServerFailure) {
+    return error.message;
+  }
+  return error instanceof Error ? error.name : "a value that is not an error";
+}
 
 function isMethod(method: string): method is (typeof methods)[number] {
   return (methods as readonly string[]).includes(method);
@@ -162,29 +171,49 @@ async function readBody(
   return Buffer.concat(chunks).toString("utf8");
 }
 
+async function answerIncoming(
+  req: IncomingMessage,
+  options: ServerOptions,
+): Promise<HttpAnswer> {
+  let body: string;
+  try {
+    body = await readBody(req, options.maxBodyBytes);
+  } catch (error: unknown) {
+    options.log(
+      `the request body ended before it was complete with ${failureDetail(error)}`,
+    );
+    return jsonAnswer(400, {
+      error:
+        "The request body ended before it was complete. Send the request again with its whole body.",
+    });
+  }
+  return answerRequest(
+    {
+      method: req.method ?? "",
+      url: req.url ?? "",
+      authorization: req.headers.authorization,
+      ifMatch: req.headers["if-match"],
+      body,
+    },
+    options,
+  );
+}
+
 export function secretsListener(
   options: ServerOptions,
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   return async (req, res) => {
-    const body = await readBody(req, options.maxBodyBytes);
-    const answer = await answerRequest(
-      {
-        method: req.method ?? "",
-        url: req.url ?? "",
-        authorization: req.headers.authorization,
-        ifMatch: req.headers["if-match"],
-        body,
+    const answer = await answerIncoming(req, options).catch(
+      (error: unknown) => {
+        options.log(
+          `the request failed inside the server with ${failureDetail(error)}`,
+        );
+        return jsonAnswer(500, {
+          error:
+            "The secrets API failed inside the server. Check its log for the failure, then send the request again.",
+        });
       },
-      options,
-    ).catch((error: unknown) => {
-      options.log(
-        `the request failed inside the server with ${error instanceof Error ? error.name : "a value that is not an error"}`,
-      );
-      return jsonAnswer(500, {
-        error:
-          "The secrets API failed inside the server. Check its log for the failure, then send the request again.",
-      });
-    });
+    );
     res.statusCode = answer.status;
     res.setHeader("Content-Type", "application/json");
     res.end(answer.body);
