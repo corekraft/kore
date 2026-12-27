@@ -1622,4 +1622,9 @@
       "home": "images",
       "why": "Decides which flag turn-on commits the publish evaluation accepts and what the image attestation then says.",
     },
+  "0433":
+    {
+      "home": "host-node",
+      "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
+    },
 }
