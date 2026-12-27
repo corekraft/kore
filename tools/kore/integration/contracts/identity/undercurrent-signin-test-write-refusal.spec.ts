@@ -1,9 +1,11 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
 import { existsSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import { once } from "node:events";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -29,12 +31,12 @@ type Database = { id: string; port: number; jdbcUrl: string };
 type Application = { base: string; child: ChildProcess };
 
 let stage = "";
+let flagDirectory: string | undefined;
 let issuer: Issuer | undefined;
 let database: Database | undefined;
 let app: Application | undefined;
 
-const delay = (milliseconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+const delay = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 async function command(file: string, args: string[], env: Record<string, string> = {}) {
   const { stdout } = await run(file, args, { env: { ...process.env, ...env }, maxBuffer: 16 * 1024 * 1024 });
@@ -160,9 +162,10 @@ function classPath(): string {
   return `${join(stage, "app.jar")}${delimiter}${join(stage, "libs", "*")}`;
 }
 
-async function startApplication(issuerUri: string, postgres: Database): Promise<Application> {
+async function startApplication(issuerUri: string, postgres: Database, flagFile: string): Promise<Application> {
   const port = await freePort();
-  const child = spawn("java", ["-cp", classPath(), "dev.kore.bff.ApplicationKt", `--server.port=${port}`], {
+  const args = ["-cp", classPath(), "dev.kore.bff.ApplicationKt", `--server.port=${port}`, `--undercurrent.flags.state-file=${flagFile}`];
+  const child = spawn("java", args, {
     env: {
       PATH: process.env["PATH"] ?? "",
       JAVA_HOME: process.env["JAVA_HOME"] ?? "",
@@ -214,9 +217,7 @@ function sessionOf(response: Response): string | undefined {
 function redirectTarget(response: Response): string {
   const location = response.headers.get("location");
   if (response.status !== 302 || location === null) {
-    throw new Error(
-      `Expected a 302 with a Location, got ${response.status}. Check that the BFF runs with GOLDEN_PATH_SIGNIN=true.`,
-    );
+    throw new Error(`Expected a 302 with a Location, got ${response.status}. Check that the BFF runs with GOLDEN_PATH_SIGNIN=true.`);
   }
   return location;
 }
@@ -248,7 +249,7 @@ function writeTile(cookie: string): Promise<Response> {
 }
 
 test.skipIf(enabled)(
-  "request 9230 is opt-in. Set KORE_CHECK_SIGNIN_TEST_WRITE_REFUSAL=1 to run it. The run needs the staged BFF, Docker and Java 25. It also needs the flag undercurrent.signin-test-read-only in the flag file that the BFF reads.",
+  "request 9230 is opt-in. Set KORE_CHECK_SIGNIN_TEST_WRITE_REFUSAL=1 to run it. The run needs the staged BFF, Docker and Java 25. The BFF must read its flag file from the start property undercurrent.flags.state-file.",
   () => undefined,
 );
 
@@ -266,7 +267,9 @@ describe.skipIf(!enabled)(
       database = await startDatabase();
       const pg = { PGHOST: "127.0.0.1", PGPORT: String(database.port), PGDATABASE: "postgres", PGUSER: "postgres", PGPASSWORD: databasePassword, PGSSLMODE: "disable" };
       await command("java", ["-cp", classPath(), "dev.kore.bff.migration.MigrateKt"], pg);
-      app = await startApplication(issuer.uri, database);
+      flagDirectory = await mkdtemp(join(tmpdir(), "signin-test-flags-"));
+      await writeFile(join(flagDirectory, "flags.json"), JSON.stringify({ "undercurrent.signin-test-read-only": true }));
+      app = await startApplication(issuer.uri, database, join(flagDirectory, "flags.json"));
     }, 600_000);
 
     afterAll(async () => {
@@ -277,6 +280,9 @@ describe.skipIf(!enabled)(
       issuer?.server.close();
       if (database !== undefined) {
         await command("docker", ["stop", database.id]);
+      }
+      if (flagDirectory !== undefined) {
+        await rm(flagDirectory, { recursive: true, force: true });
       }
     }, 120_000);
 
