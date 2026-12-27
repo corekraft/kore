@@ -71,7 +71,7 @@ class GitHubTicketSources(
             title = text(issue, "title"),
             body = body,
             base = base,
-            archive = archive(zip, ticket, if (files) TicketFiles.listedBy(body) else emptyList()),
+            archive = archive(zip, ticket, if (files) TicketFiles.listedBy(body) else emptyList(), files),
         )
     }
 
@@ -153,6 +153,7 @@ class GitHubTicketSources(
         zip: ByteArray,
         ticket: Int,
         named: List<String>,
+        files: Boolean,
     ): ByteArray {
         val out = ByteArrayOutputStream()
         try {
@@ -184,7 +185,7 @@ class GitHubTicketSources(
                             }
                         if (kept && size > DOC_BYTES) {
                             log.warn("The file {} is {} bytes over the limit of {}, so the source is too large. A file of docs or of the section Files counts", sanitize(name), size, DOC_BYTES)
-                            throw SourceTooLarge()
+                            throw SourceTooLarge(files)
                         }
                         unpacked += size
                         if (unpacked > ARCHIVE_BYTES) {
@@ -197,11 +198,11 @@ class GitHubTicketSources(
                         when {
                             keptFiles > DOCS_FILES -> {
                                 log.warn("The docs and the files of the section Files have {} files over the limit of {}, so the source is too large", keptFiles, DOCS_FILES)
-                                throw SourceTooLarge()
+                                throw SourceTooLarge(files)
                             }
                             keptBytes > DOCS_BYTES -> {
                                 log.warn("The docs and the files of the section Files have {} bytes over the limit of {}, so the source is too large", keptBytes, DOCS_BYTES)
-                                throw SourceTooLarge()
+                                throw SourceTooLarge(files)
                             }
                         }
                         writer.putNextEntry(ZipEntry(name))

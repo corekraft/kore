@@ -21,7 +21,7 @@ class OwnerLoginNotSet : RuntimeException()
 
 class SourceUnreadable(message: String? = null, val retry: Boolean = true) : RuntimeException(message)
 
-class SourceTooLarge : RuntimeException()
+class SourceTooLarge(val files: Boolean = false) : RuntimeException()
 
 sealed interface RelayState {
     data object Working : RelayState

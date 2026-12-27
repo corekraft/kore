@@ -102,10 +102,13 @@ private const val WORK_TICKET_NEXT = "The ticket is not usable for work. Send th
     "of corekraft/kore, then send the call again."
 private const val WORK_SOURCE_NEXT = "The source of the ticket could not be read. Send the call again. " +
     "If it fails again, ask the owner of agent-runtime; the service log names the cause."
-private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large for the agent sandbox. " +
+private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large for the agent sandbox: " +
+    "docs/ of main is over a limit of 1200 files, 2 MiB in one file or 12 MiB in total. " +
+    "A smaller ticket does not fix it. The owner of agent-runtime raises the limit or docs/ gets smaller."
+private const val WORK_SOURCE_SIZE_FILES_NEXT = "The source of the ticket is too large for the agent sandbox. " +
     "The docs of main and the files of the section Files count together against a limit of 1200 files, 2 MiB in one file " +
-    "and 12 MiB in total. Name fewer or smaller files in the section Files, then send the ticket again. " +
-    "The owner of agent-runtime raises the limit."
+    "and 12 MiB in total. If your ticket has a section Files, name fewer or smaller files and send it again. " +
+    "Else the owner of agent-runtime raises the limit or docs/ gets smaller."
 private const val WORK_RELAY_NEXT = "The relay to the agent sandbox failed, and the work may have started. " +
     "Send the same call again: it reads the state of the work and starts no second work. " +
     "If it fails again, ask the owner of agent-runtime; the service log names the cause."
@@ -340,7 +343,13 @@ class ApiErrors {
 
     @ExceptionHandler
     fun sourceTooLarge(error: SourceTooLarge): ResponseEntity<ApiError> =
-        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_SOURCE_SIZE", error, emptyMap(), message = WORK_SOURCE_SIZE_NEXT)
+        refuse(
+            HttpStatus.UNPROCESSABLE_CONTENT,
+            "WORK_SOURCE_SIZE",
+            error,
+            emptyMap(),
+            message = if (error.files) WORK_SOURCE_SIZE_FILES_NEXT else WORK_SOURCE_SIZE_NEXT,
+        )
 
     @ExceptionHandler
     fun relayFailed(error: RelayFailed): ResponseEntity<ApiError> =

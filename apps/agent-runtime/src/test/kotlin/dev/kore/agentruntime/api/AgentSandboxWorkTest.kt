@@ -32,6 +32,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -63,6 +64,12 @@ private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
         filesFlags += files
         return answer(ticket)
     }
+
+    override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+}
+
+private class SizedBy : TicketWork {
+    override fun call(sandbox: String, ticket: Int, files: Boolean): WorkStatus = throw SourceTooLarge(files)
 
     override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
 }
@@ -213,13 +220,25 @@ class AgentSandboxWorkTest {
     }
 
     @Test
-    fun `the size refusal counts the files of the section Files with docs of main, and lets the caller name fewer or smaller files`() {
-        withRealm(person = person, tickets = Stand { throw SourceTooLarge() }) {
+    fun `with the flag of the files of a ticket on, the size refusal says that the section Files counts and that fewer or smaller files help`() {
+        withRealm(person = person, tickets = SizedBy(), ticketFlags = ticketAndFiles) {
             sendTicket(personToken(), sandboxOf())
                 .refusedWith(422, "WORK_SOURCE_SIZE")
                 .andExpect(jsonPath("$.message").value(containsString("The docs of main and the files of the section Files count together")))
-                .andExpect(jsonPath("$.message").value(containsString("Name fewer or smaller files in the section Files, then send the ticket again")))
-                .andExpect(jsonPath("$.message").value(containsString("The owner of agent-runtime raises the limit")))
+                .andExpect(jsonPath("$.message").value(containsString("If your ticket has a section Files, name fewer or smaller files and send it again")))
+                .andExpect(jsonPath("$.message").value(containsString("Else the owner of agent-runtime raises the limit or docs/ gets smaller")))
+                .andExpect(jsonPath("$.message").value(not(containsString("docs/ of main is over a limit"))))
+        }
+    }
+
+    @Test
+    fun `with the flag of the files of a ticket off, the size refusal names the limit of docs of main and says that a smaller ticket does not fix it`() {
+        withRealm(person = person, tickets = SizedBy()) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(422, "WORK_SOURCE_SIZE")
+                .andExpect(jsonPath("$.message").value(containsString("docs/ of main is over a limit of 1200 files, 2 MiB in one file or 12 MiB in total")))
+                .andExpect(jsonPath("$.message").value(containsString("A smaller ticket does not fix it")))
+                .andExpect(jsonPath("$.message").value(not(containsString("section Files"))))
         }
     }
 
