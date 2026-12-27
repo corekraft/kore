@@ -248,6 +248,7 @@ export interface GoldenPathDeliveryValues {
   ingress: GoldenPathIngressValues;
   serviceListenerSets?: boolean;
   goldenPathExternalFrontend?: boolean;
+  goldenPathIngressLimit?: boolean;
   goldenPathSessionClaimPruneGuard?: boolean;
   sharedGateway?: boolean;
   templateAdmission?: boolean;

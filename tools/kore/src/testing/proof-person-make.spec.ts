@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { proofPersonMakeCommand } from "./proof-person-sign-in.js";
 import type { SavedPerson } from "./proof-person-state.js";
 import { runProofPerson } from "./proof-person.js";
 
@@ -112,7 +113,7 @@ test("applies the ConfigMap and restarts the service in the namespace that the c
   });
 });
 
-test("restarts the Deployment agent-runtime and waits for it, under the ConfigMap agent-runtime-person", async () => {
+test("restarts the Deployment agent-runtime and waits for it until it is rolled out", async () => {
   const { users } = fakeUsers();
   const { calls, runner } = fakeRunner();
 
@@ -131,7 +132,9 @@ test("refuses to start when the catalog has no kore-agent-runtime, names the fil
   await expect(
     runProofPerson(repository([]), runner, users, "proof-state"),
   ).rejects.toThrow(
-    "No component named kore-agent-runtime. Add it to infra/catalog/components.yaml",
+    new Error(
+      `No component named kore-agent-runtime. Add it to infra/catalog/components.yaml. Then run ${proofPersonMakeCommand}`,
+    ),
   );
   expect(calls).toEqual([]);
   expect(create).not.toHaveBeenCalled();

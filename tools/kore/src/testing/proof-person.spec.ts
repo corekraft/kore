@@ -24,11 +24,7 @@ vi.mock("../config/index.js", () => ({
   keycloakHostname: () => "keycloak.platform.kore.internal",
   loadRepository: async () => ({
     environment: { kubeContext: "k3d-kore-local" },
-    catalog: {
-      components: [
-        { name: "kore-agent-runtime", namespace: "agent-runtime--nonprod" },
-      ],
-    },
+    catalog: (await import("./proof-person.fixtures.js")).catalog,
   }),
 }));
 vi.mock("../cluster/index.js", () => ({
@@ -42,6 +38,10 @@ vi.mock("./keycloak-test-user.js", () => ({
   defaultRealm: "platform",
   KeycloakTestUsers: { connect },
 }));
+vi.mock(
+  "node:fs/promises",
+  async () => (await import("./memory-files.fixtures.js")).memoryFilesPromises,
+);
 
 beforeEach(() => {
   vi.clearAllMocks();

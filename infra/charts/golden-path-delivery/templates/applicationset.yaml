@@ -144,6 +144,20 @@ spec:
             - name: features.golden-path-external-frontend
               value: "true"
             {{- end }}
+            {{- if .Values.goldenPathIngressLimit }}
+            - name: features.golden-path-ingress-limit
+              value: "true"
+            {{- with (.Values.ingress | default dict).databaseOperator }}
+            - name: ingress.databaseOperator.namespace
+              value: {{ .namespace | quote }}
+            - name: ingress.databaseOperator.podLabel
+              value: {{ .podLabel | quote }}
+            {{- end }}
+            {{- with (.Values.ingress | default dict).meshProbeCIDR }}
+            - name: ingress.meshProbeCIDR
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
             {{- if .Values.goldenPathSessionClaimPruneGuard }}
             - name: features.golden-path-session-claim-prune-guard
               value: "true"
