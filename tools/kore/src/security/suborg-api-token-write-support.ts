@@ -1,7 +1,10 @@
 import type { Caller } from "./secrets-api.js";
 import type { TokenStore } from "./secrets-openbao-store.js";
 import { CheckAndSetRefused, requestKeyOf } from "./secrets-token-request.js";
-import type { SuborgApiToken } from "./suborg-api-token-store.js";
+import type {
+  SuborgApiToken,
+  TokenConsumer,
+} from "./suborg-api-token-store.js";
 import { suborgApiTokenWriter } from "./suborg-api-token-write.js";
 
 const word = (...parts: string[]) => parts.join("-");
@@ -23,6 +26,29 @@ export const acmeBilling: SuborgApiToken = {
   name: "billing-sync",
   value: word("token", "acme", "billing", "sync"),
 };
+
+export const acmeBillingRotated: SuborgApiToken = {
+  ...acmeBilling,
+  value: word("token", "acme", "billing", "sync", "two"),
+};
+
+export const acmeBillingNewer: SuborgApiToken = {
+  ...acmeBilling,
+  value: word("token", "acme", "billing", "sync", "newer"),
+};
+
+export const globexBilling: SuborgApiToken = {
+  suborg: "globex",
+  name: "billing-sync",
+  value: word("token", "globex", "billing", "sync"),
+};
+
+export const consumers: readonly TokenConsumer[] = [
+  { name: "billing-job", token: acmeBilling },
+  { name: "billing-report-job", token: acmeBilling },
+  { name: "audit-job", token: { ...acmeBilling, name: "audit-sync" } },
+  { name: "ledger-job", token: globexBilling },
+];
 
 interface Held {
   version: number;

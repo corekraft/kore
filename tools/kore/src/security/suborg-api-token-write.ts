@@ -7,13 +7,15 @@ import {
   requestKeyOf,
   reservedSuborgRefusal,
 } from "./secrets-token-request.js";
-import type { SuborgApiToken } from "./suborg-api-token-store.js";
+import {
+  suborgTokenStore,
+  type SuborgApiToken,
+  type TokenConsumer,
+} from "./suborg-api-token-store.js";
 
 export const SUBORG_API_TOKEN_FLAG = "suborg-api-token-store";
 
 const permittedName = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
-const absentVersion = 0;
-const firstVersion = absentVersion + 1;
 const neutralRefusal =
   "The API token request was refused. Send a token of the suborg that the request names, then retry.";
 
@@ -21,6 +23,12 @@ type WriteStore = Pick<
   TokenStore,
   "writeToken" | "readTokenKeys" | "listTokens"
 >;
+type Operation = "keep" | "rotate";
+
+export interface Rollout {
+  consumers: readonly TokenConsumer[];
+  roll: (consumer: string, version: number) => Promise<void>;
+}
 
 export interface Written {
   version: number;
@@ -63,7 +71,12 @@ export function suborgApiTokenWriter({
     guardRequest(gate, caller, token.suborg, token.name, "write");
     checkRequestId(requestId);
     const before = await readCurrent(store, token);
-    const written = await writeOnce(store, token, requestId, before);
+    const attempt: Attempt = {
+      requestId,
+      expectedVersion: 0,
+      operation: "keep",
+    };
+    const written = await writeOnce(store, token, attempt, before);
     log(
       written.resumed
         ? `Keep of API token ${token.name} of suborg ${token.suborg} wrote nothing. The version of request ID ${requestId} stands at version ${written.version}.`
@@ -72,49 +85,39 @@ export function suborgApiTokenWriter({
     return written;
   }
 
-  return { find, keep };
-}
-
-async function writeOnce(
-  store: WriteStore,
-  token: SuborgApiToken,
-  requestId: string,
-  before: TokenKeys | undefined,
-): Promise<Written> {
-  const key = requestKeyOf(requestId);
-  if (before !== undefined && before.keys.includes(key)) {
-    return resumeAt(before, token);
-  }
-  try {
-    const { version } = await store.writeToken(
-      token.suborg,
-      token.name,
-      token.value,
+  async function rotate(
+    caller: Caller,
+    token: SuborgApiToken,
+    requestId: string,
+    expectedVersion: number,
+    rollout: Rollout,
+  ) {
+    guardRequest(gate, caller, token.suborg, token.name, "write");
+    checkRequestId(requestId);
+    checkRotateVersion(token, expectedVersion);
+    const before = await readCurrent(store, token);
+    if (before === undefined) {
+      throw new Error(notKeptRefusal(token));
+    }
+    const attempt: Attempt = {
       requestId,
-      absentVersion,
+      expectedVersion,
+      operation: "rotate",
+    };
+    const written = await writeOnce(store, token, attempt, before);
+    const { rolled, failed } = await rollConsumers(
+      token,
+      rollout,
+      written.version,
+      log,
     );
-    return { version, resumed: false };
-  } catch (error) {
-    if (!(error instanceof CheckAndSetRefused)) {
-      throw new Error(scrubbed(error, [token.value]));
-    }
-    const after = await readCurrent(store, token);
-    if (after !== undefined && after.keys.includes(key)) {
-      return resumeAt(after, token);
-    }
-    throw new Error(
-      after === undefined
-        ? deletedNewestRefusal(token, "keep")
-        : newerVersionRefusal(token, "keep"),
+    log(
+      `Rotated API token ${token.name} of suborg ${token.suborg} to version ${written.version}: ${rolled.length} rolled, ${failed.length} failed.`,
     );
+    return { ...written, rolled, failed };
   }
-}
 
-function resumeAt(current: TokenKeys, token: SuborgApiToken): Written {
-  if (current.version !== firstVersion) {
-    throw new Error(newerVersionRefusal(token, "keep"));
-  }
-  return { version: current.version, resumed: true };
+  return { find, keep, rotate };
 }
 
 async function readCurrent(
@@ -128,13 +131,112 @@ async function readCurrent(
   }
 }
 
-function newerVersionRefusal(token: SuborgApiToken, operation: "keep"): string {
-  return `A newer version of API token ${token.name} of suborg ${token.suborg} exists, so ${operation} wrote nothing. Read the current version with find. Then run rotate at that version, but only if this value is still the newest token.`;
+interface Attempt {
+  requestId: string;
+  expectedVersion: number;
+  operation: Operation;
+}
+
+async function writeOnce(
+  store: WriteStore,
+  token: SuborgApiToken,
+  attempt: Attempt,
+  before: TokenKeys | undefined,
+): Promise<Written> {
+  const { requestId, expectedVersion, operation } = attempt;
+  const key = requestKeyOf(requestId);
+  if (before !== undefined && before.keys.includes(key)) {
+    return resumeAt(before, token, attempt);
+  }
+  try {
+    const { version } = await store.writeToken(
+      token.suborg,
+      token.name,
+      token.value,
+      requestId,
+      expectedVersion,
+    );
+    return { version, resumed: false };
+  } catch (error) {
+    if (!(error instanceof CheckAndSetRefused)) {
+      throw new Error(scrubbed(error, [token.value]));
+    }
+    const after = await readCurrent(store, token);
+    if (after !== undefined && after.keys.includes(key)) {
+      return resumeAt(after, token, attempt);
+    }
+    throw new Error(
+      after === undefined
+        ? deletedNewestRefusal(token, operation)
+        : newerVersionRefusal(token, operation),
+    );
+  }
+}
+
+function resumeAt(
+  current: TokenKeys,
+  token: SuborgApiToken,
+  attempt: Attempt,
+): Written {
+  if (current.version !== attempt.expectedVersion + 1) {
+    throw new Error(newerVersionRefusal(token, attempt.operation));
+  }
+  return { version: current.version, resumed: true };
+}
+
+async function rollConsumers(
+  token: SuborgApiToken,
+  rollout: Rollout,
+  version: number,
+  log: (line: string) => void,
+) {
+  const rolled: string[] = [];
+  const failed: { consumer: string; message: string }[] = [];
+  for (const consumer of suborgTokenStore.rotate(token, rollout.consumers)
+    .rolled) {
+    const held = rollout.consumers
+      .filter((item) => item.name === consumer)
+      .map((item) => item.token.value);
+    try {
+      await rollout.roll(consumer, version);
+      rolled.push(consumer);
+    } catch (error) {
+      const message = scrubbed(error, [token.value, ...held]);
+      failed.push({ consumer, message });
+      log(
+        `Consumer ${consumer} did not roll to API token ${token.name} of suborg ${token.suborg} at version ${version}: ${message}`,
+      );
+    }
+  }
+  return { rolled, failed };
+}
+
+function checkRotateVersion(token: SuborgApiToken, expectedVersion: number) {
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
+    throw new Error(
+      `The expected version of API token ${token.name} must be a whole number from 1 up, such as 2. Read the current version with find, then retry.`,
+    );
+  }
+}
+
+function notKeptRefusal(token: SuborgApiToken): string {
+  return `No API token named ${token.name} is kept in suborg ${token.suborg}, so it cannot rotate yet. Run keep for it first, then rotate it.`;
+}
+
+function newerVersionRefusal(
+  token: SuborgApiToken,
+  operation: Operation,
+): string {
+  const head = `A newer version of API token ${token.name} of suborg ${token.suborg} exists, so ${operation} wrote nothing.`;
+  if (operation === "keep") {
+    return `${head} Read the current version with find. Then run rotate at that version, but only if this value is still the newest token.`;
+  }
+  return `${head} Send again only if this value is still the newest token, and read the current version first with find.`;
 }
 
 function deletedNewestRefusal(
   token: SuborgApiToken,
-  operation: "keep",
+  operation: Operation,
 ): string {
   return `The newest version of API token ${token.name} of suborg ${token.suborg} was deleted or destroyed, so ${operation} wrote nothing. If an operator restores that version in OpenBao, then run rotate at that version. If that version does not come back, keep the token under a new name and move its consumers to that name.`;
 }
