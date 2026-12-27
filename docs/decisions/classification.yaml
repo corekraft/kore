@@ -1627,4 +1627,9 @@
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
     },
+  "0437":
+    {
+      "home": "identity",
+      "why": "Sets the consent under which the Lanes client gives tickets to agent-runtime, which the identity domain owns.",
+    },
 }
