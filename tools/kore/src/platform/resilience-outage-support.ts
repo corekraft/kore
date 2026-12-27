@@ -160,6 +160,59 @@ export async function deploymentStatus(
   return JSON.parse(stdout) as Document;
 }
 
+export interface ReadinessRow {
+  name: string;
+  status: string;
+  detail: string;
+}
+
+export function expectedOutageRows(present: boolean): string[] {
+  return present
+    ? ["kore-config-delivery", "opa-authorizer"]
+    : ["opa-authorizer"];
+}
+
+export function outageSettled(
+  notReady: readonly string[],
+  expected: readonly string[],
+): boolean {
+  return (
+    expected.every((name) => notReady.includes(name)) ||
+    notReady.some((name) => !expected.includes(name))
+  );
+}
+
+function isNotReady({ status }: ReadinessRow): boolean {
+  return status !== "ready";
+}
+
+export function notReadyLines(rows: readonly ReadinessRow[]): string[] {
+  return rows
+    .filter(isNotReady)
+    .map(({ name, status, detail }) => `${name} ${status}: ${detail}`);
+}
+
+export function notReadyNames(rows: readonly ReadinessRow[]): string[] {
+  return rows
+    .filter(isNotReady)
+    .map(({ name }) => name)
+    .sort();
+}
+
+const namedApplication = /Application ([^\s;]+) is \S+ and /g;
+
+export function applicationNames(detail: string): string[] {
+  return [...detail.matchAll(namedApplication)].flatMap(([, name]) =>
+    name === undefined ? [] : [name],
+  );
+}
+
+export async function applicationExists(
+  target: ApplicationTarget,
+): Promise<boolean> {
+  return (await readApplication(target)) !== undefined;
+}
+
 export async function describeReplicas(
   target: ApplicationTarget,
   namespace: string,
