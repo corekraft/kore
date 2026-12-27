@@ -9,6 +9,7 @@ import {
   writeAppImageService,
   type AppImageService,
 } from "./app-image-lock.js";
+import { componentRefusal } from "./app-image-components.js";
 import { checkAppMigrations } from "./app-image-migrations.js";
 import { appImageRecord } from "./app-image-record.js";
 import { lockAppImage } from "./app-image-locking.js";
@@ -20,6 +21,7 @@ vi.mock("../config/index.js", async (importOriginal) => ({
   featureEnabled: vi.fn(),
   trustedAppSubjects: vi.fn(),
 }));
+vi.mock("./app-image-components.js");
 vi.mock("./app-image-lock.js");
 vi.mock("./app-image-migrations.js");
 vi.mock("./app-image-record.js");
@@ -96,6 +98,9 @@ test("a lock while golden-path-app-images is off names the flag and writes nothi
 
   await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
     "golden-path-app-images",
+  );
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    "then rerun images lock with --source <folder>",
   );
   expect(featureEnabled).toHaveBeenCalledWith(
     repository.environment,
@@ -182,17 +187,22 @@ test("a lock with no frontend writes an entry with only the bff digest, and veri
   );
 });
 
-test("a lock with no frontend is refused for a record that declares a frontend, naming the record file and the fix, and writes nothing", async () => {
+test("a lock with no frontend throws the refusal componentRefusal gives for the record, before any write", async () => {
   vi.mocked(appImageRecord).mockReturnValue({
     commit,
     components: { bff: entry.components.bff },
   });
+  vi.mocked(componentRefusal).mockReturnValue(
+    "app image lock of undercurrent has no frontend digest, refused by the record",
+  );
+
   await expect(
     lockAppImage(runner, repository, { ...request, frontend: undefined }),
   ).rejects.toThrow(
-    "/repo/infra/environments/local/services/undercurrent.json needs a frontend, because it has no spec.components block or names frontend in it. To fix: if the service has no frontend, name only bff in spec.components in /repo/infra/environments/local/services/undercurrent.json, then rerun images lock; if it has one, rerun images lock with the frontend digest the platform workflow pushed",
+    "app image lock of undercurrent has no frontend digest, refused by the record",
   );
 
+  expect(verifyAppImageService).not.toHaveBeenCalled();
   expect(writeAppImageService).not.toHaveBeenCalled();
 });
 
@@ -254,6 +264,9 @@ test("an absent verdict writes nothing and fails, so the lock file stays as it w
 
   await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
     /nothing was locked/,
+  );
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    "then rerun images lock with --source <folder> and the commit and digests",
   );
   expect(writeAppImageService).not.toHaveBeenCalled();
 });

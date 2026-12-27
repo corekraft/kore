@@ -26,7 +26,7 @@ export async function applyGoldenPathAppImages(
   const lock = await readAppImageLock(repository.root, environment);
   if (lock === undefined) {
     process.stderr.write(
-      `warning: ${goldenPathAppImagesFlag} is on, but environment ${environment} has no app image lock, so the delivery keeps the template images. Run kore images lock --environment ${environment} --service <service> --commit <commit> --frontend sha256:<hex> --bff sha256:<hex>, then run the command again.\n`,
+      `warning: ${goldenPathAppImagesFlag} is on, but environment ${environment} has no app image lock, so the delivery keeps the template images. Run kore images lock --environment ${environment} --service <service> --commit <commit> [--frontend sha256:<hex>] --bff sha256:<hex> --source <folder>, then run the command again.\n`,
     );
     return withAppImages(repository, undefined);
   }
@@ -94,7 +94,7 @@ function absentWarning(
 ): string {
   const frontendFlag =
     entry.components.frontend === undefined ? "" : " --frontend sha256:<hex>";
-  return `warning: app image service ${service} is absent from its registry, so the delivery keeps the template image for it. To fix: publish the service from its platform workflow, run kore images lock --environment ${environment} --service ${service} --commit <40 hex>${frontendFlag} --bff sha256:<hex> with the new commit and digests, then run the command again.\n`;
+  return `warning: app image service ${service} is absent from its registry, so the delivery keeps the template image for it. To fix: publish the service from its platform workflow, run kore images lock --environment ${environment} --service ${service} --commit <40 hex>${frontendFlag} --bff sha256:<hex> --source <folder> with the new commit and digests, then run the command again.\n`;
 }
 
 function withAppImages(

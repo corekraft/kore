@@ -9,6 +9,7 @@ import {
   writeAppImageService,
   type AppImageService,
 } from "./app-image-lock.js";
+import { componentRefusal } from "./app-image-components.js";
 import { checkAppMigrations } from "./app-image-migrations.js";
 import { appImageRecord } from "./app-image-record.js";
 import { lockAppImage } from "./app-image-locking.js";
@@ -20,6 +21,7 @@ vi.mock("../config/index.js", async (importOriginal) => ({
   featureEnabled: vi.fn(),
   trustedAppSubjects: vi.fn(),
 }));
+vi.mock("./app-image-components.js");
 vi.mock("./app-image-lock.js");
 vi.mock("./app-image-migrations.js");
 vi.mock("./app-image-record.js");
@@ -76,9 +78,12 @@ beforeEach(() => {
   });
 });
 
-test("a bff-only lock is refused for a record that has no components block or names frontend, naming the record file and the frontend fix, before any verification or write", async () => {
+test("a bff-only lock that its record refuses throws that refusal, before any verification or write", async () => {
   declaring(true);
   vi.mocked(appImageRecord).mockReturnValue(bffOnly);
+  vi.mocked(componentRefusal).mockReturnValue(
+    `${recordFile} needs a frontend, refused by the record`,
+  );
 
   await expect(
     lockAppImage(runner, repository, {
@@ -87,17 +92,18 @@ test("a bff-only lock is refused for a record that has no components block or na
       bff,
       source: "/work/undercurrent",
     }),
-  ).rejects.toThrow(
-    `${recordFile} needs a frontend, because it has no spec.components block or names frontend in it. To fix: if the service has no frontend, name only bff in spec.components in ${recordFile}, then rerun images lock; if it has one, rerun images lock with the frontend digest the platform workflow pushed`,
-  );
+  ).rejects.toThrow(`${recordFile} needs a frontend, refused by the record`);
 
   expect(verifyAppImageService).not.toHaveBeenCalled();
   expect(writeAppImageService).not.toHaveBeenCalled();
 });
 
-test("a frontend digest is refused for a record that names bff and no frontend, naming the record file and the fix, and nothing is written", async () => {
+test("a frontend digest that its record refuses throws that refusal, and nothing is written", async () => {
   declaring(false);
   vi.mocked(appImageRecord).mockReturnValue(twoImages);
+  vi.mocked(componentRefusal).mockReturnValue(
+    `${recordFile} names bff and no frontend, refused by the record`,
+  );
 
   await expect(
     lockAppImage(runner, repository, {
@@ -108,7 +114,7 @@ test("a frontend digest is refused for a record that names bff and no frontend, 
       source: "/work/undercurrent",
     }),
   ).rejects.toThrow(
-    `${recordFile} names bff and no frontend. To fix: remove --frontend and rerun images lock; or, if the service has a frontend, add frontend to spec.components in ${recordFile} first`,
+    `${recordFile} names bff and no frontend, refused by the record`,
   );
 
   expect(verifyAppImageService).not.toHaveBeenCalled();

@@ -58,7 +58,7 @@ export async function lockAppImage(
 ): Promise<AppImageService> {
   if (!featureEnabled(repository.environment, goldenPathAppImagesFlag)) {
     throw new Error(
-      `app image lock needs the flag ${goldenPathAppImagesFlag}, which is off for ${repository.environment.name}, so nothing was locked. To fix: only harness flag activate turns it on, after a recorded outcome; then rerun images lock`,
+      `app image lock needs the flag ${goldenPathAppImagesFlag}, which is off for ${repository.environment.name}, so nothing was locked. To fix: only harness flag activate turns it on, after a recorded outcome; then rerun images lock with --source <folder>`,
     );
   }
   checkRequest(request);
@@ -83,7 +83,7 @@ export async function lockAppImage(
   );
   if (verdict !== "ready") {
     throw new Error(
-      `app image service ${service} has no image at the digests given, so nothing was locked. To fix: publish the service from its platform workflow, then rerun images lock with the commit and digests that workflow published`,
+      `app image service ${service} has no image at the digests given, so nothing was locked. To fix: publish the service from its platform workflow, then rerun images lock with --source <folder> and the commit and digests that workflow published`,
     );
   }
   const migrations = await checkAppMigrations(runner, checkout, commit);
