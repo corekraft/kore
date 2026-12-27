@@ -211,7 +211,7 @@ describe("buildSnapshot and a ticket link of another github.com owner", () => {
         ["link", own[1]!.title],
       ].map(
         ([field, title]) =>
-          `The snapshot leaves out a link outside https://github.com/corekraft/kore/, the ${field} of the step "${title}" in infra/plans/demo.md. The row shows its text without it. Link a ticket of corekraft/kore to show a link.\n`,
+          `The snapshot leaves out a link that is not an allowed link of https://github.com/corekraft/kore/, the ${field} of the step "${title}" in infra/plans/demo.md. The row shows its text without it. Link an issue or a pull request of corekraft/kore to show a link.\n`,
       ),
     );
   });
@@ -271,5 +271,22 @@ describe("buildSnapshot and a ticket link of another github.com owner", () => {
       "https://github.com/corekraft/kore/issues/1002",
     );
     expect(said).toEqual([]);
+  });
+});
+
+describe("buildSnapshot and a pull link of corekraft/kore that is not an allowed link", () => {
+  it("says that the link is not an allowed link, and names no link", () => {
+    const text = PLAN_TEXT.replace(
+      "https://github.com/corekraft/kore/issues/1002",
+      "https://github.com/corekraft/kore/wiki/pull/3",
+    );
+
+    const { steps, said } = built(text);
+
+    expect(steps[1]!.link).toBeNull();
+    expect(said).toEqual([
+      'The snapshot leaves out a link that is not an allowed link of https://github.com/corekraft/kore/, the link of the step "Ship" in infra/plans/demo.md. The row shows its text without it. Link an issue or a pull request of corekraft/kore to show a link.\n',
+    ]);
+    expect(said.join("")).not.toContain("wiki");
   });
 });

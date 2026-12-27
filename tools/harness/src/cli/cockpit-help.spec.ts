@@ -16,9 +16,9 @@ describe("the whole command table passes the help registry the CLI checks, with 
 });
 
 describe("publishHelp says which step link the snapshot leaves out", () => {
-  it("names each issue or pull link outside the repository of the records", () => {
+  it("names each github.com issue or pull link that is not an allowed link of the repository of the records", () => {
     expect(publishHelp.purpose).toContain(
-      "a github.com issue or pull link outside https://github.com/corekraft/kore/",
+      "a github.com issue or pull link that is not an allowed link of https://github.com/corekraft/kore/",
     );
   });
 });

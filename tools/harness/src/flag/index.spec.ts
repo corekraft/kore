@@ -56,6 +56,7 @@ const BARREL_NAMES = [
   "measuringLine",
   "measuringRule",
   "mirrorReturnNotice",
+  "outcomeEnvironments",
   "outcomeFields",
   "parseActivationRecords",
   "parseCharts",

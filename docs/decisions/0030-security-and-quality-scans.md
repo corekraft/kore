@@ -29,8 +29,9 @@ git, and audit-before-enforce.
   opened), reporting verified, unknown, and unverified results.
   `.trufflehog-exclude` also names `.kore/`, `node_modules/`, build outputs, and
   `*.enc.yaml`: SOPS ciphertext is expected, and the age recipient in
-  `.sops.yaml` is a public key. Verification calls vendor APIs, so this task
-  needs network.
+  `.sops.yaml` is a public key. The scans pass `--no-verification`. In a control
+  test with a local endpoint, each pass sent no verification request with
+  those options.
 - **Vulnerabilities.** OSV-Scanner reads each tracked npm lockfile (today
   `tools/kore/package-lock.json`; `apps/reference` has no dependencies and no
   lockfile). A test fails if a tracked lockfile is missing from the task.
@@ -67,6 +68,8 @@ git, and audit-before-enforce.
 
 Refined 2026-12-19 by the change in [ci(check): run the knowledge-base check in the PR check on every pull request](https://github.com/corekraft/kore/pull/7108). The parts of the job `knowledge-base` in [check.yml](../../.github/workflows/check.yml) that read only the checkout always run, and each finding in them fails the job. A GitHub rate limit must not turn a pull request red, and a fault in the checkout must still fail the job. The step skips only one finding: a GitHub rate limit on the capability status read, after retries at 20, 40 and 60 seconds. The skip prints a `::notice::` line and writes two summary lines: `### kb-check skipped one part` and `- capability status: skipped, because GitHub rate-limited the read of the issue state after retries. Every part that reads only the checkout ran and passed. Rerun the job after the limit resets to run it.` The full run in `full.yml` still runs the capability status part.
 
+Refined 2026-12-24 by the change in [fix(harness): each secret scan runs with the same safe options](https://github.com/corekraft/kore/pull/8994). Each pass of the secret scan passes `--no-verification`. A control test, with a custom detector that verifies against a local endpoint, shows that each pass sends no request with those options, and at least one request without `--no-verification`. The publish scan passes `--no-ignore-tag`, so it reports a finding on a line that carries a trufflehog:ignore comment. The scan task does not verify a finding, so it sends no value from the repository to another service.
+
 ## Not added
 
 - **shellcheck:** no shell scripts are tracked.
@@ -78,8 +81,9 @@ Refined 2026-12-19 by the change in [ci(check): run the knowledge-base check in 
 
 ## Consequences
 
-- Secret verification and OSV lookups need network, so `scan-secrets` and
-  `scan-vulns` are not fully offline; the other scans are.
+- In the control test, the secret scans sent no verification request with
+  `--no-verification`. OSV lookups need network, so `scan-vulns` is not fully
+  offline; the other scans are.
 - New lockfiles, workflows, and Dockerfiles must be added to their task. The
   lockfile case is tested.
 - Scanner upgrades follow the pin-upgrade skill; new rules can add findings.
