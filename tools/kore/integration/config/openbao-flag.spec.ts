@@ -127,7 +127,7 @@ test("the vps render is one replica with Raft storage, the injector and CSI sub-
   assert.equal(values.server.ha.enabled, true);
   assert.equal(values.server.ha.replicas, 1);
   assert.equal(values.server.ha.raft.enabled, true);
-  assert.equal(values.server.authDelegator.enabled, false);
+  assert.equal(values.server.authDelegator.enabled, true);
   assert.equal(values.ui.enabled, false);
   const config: string = values.server.ha.raft.config;
   assert.match(config, /storage "raft" \{/);
