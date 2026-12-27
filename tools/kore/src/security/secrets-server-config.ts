@@ -103,8 +103,25 @@ function mappingRow(row: unknown, number: number): TokenMapping {
   return { ...base, client: record.client as string };
 }
 
+function mappingText(deps: SecretsServerDeps, path: string): string {
+  try {
+    return deps.readFile(path);
+  } catch {
+    throw new SecretsServerFailure(
+      `The mapping file ${path} named by SECRETS_API_MAPPING_FILE cannot be read. Mount the file at that path, then restart the server.`,
+    );
+  }
+}
+
 function mappingSetting(text: string, path: string): TokenMapping[] {
-  const parsed: unknown = JSON.parse(text);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new SecretsServerFailure(
+      `The mapping file ${path} named by SECRETS_API_MAPPING_FILE is not JSON. Rewrite it as a JSON array of rows, then restart the server.`,
+    );
+  }
   if (!Array.isArray(parsed)) {
     throw new Error(
       `The mapping file ${path} must hold a JSON array of rows. Rewrite it as an array, then restart the server.`,
@@ -166,7 +183,7 @@ export function secretsServerSettings(
 ): SecretsServerSettings {
   const jwksUrl = requiredSetting(variables, "SECRETS_API_KEYCLOAK_JWKS_URL");
   const mappingPath = requiredSetting(variables, "SECRETS_API_MAPPING_FILE");
-  const mapping = mappingSetting(deps.readFile(mappingPath), mappingPath);
+  const mapping = mappingSetting(mappingText(deps, mappingPath), mappingPath);
   const tokenFile =
     variables.SECRETS_API_SERVICE_ACCOUNT_TOKEN_FILE ?? defaultServiceTokenFile;
   const verifier = keycloakTokenVerifier({

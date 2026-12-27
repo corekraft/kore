@@ -162,6 +162,27 @@ describe("secretsServerSettings mapping file", () => {
     ).toThrow(/row 1 must name exactly one of `group` or `client`/);
   });
 
+  test("refuses a mapping file that is not JSON, as a server failure that names the file, the setting and the fix", () => {
+    const readable = { ...files, [mappingPath]: "rows: [not json" };
+    const failure = () =>
+      secretsServerSettings(variables, depsWith({}, readable));
+    expect(failure).toThrow(SecretsServerFailure);
+    expect(failure).toThrow(/\/etc\/secrets-api\/mapping.json/);
+    expect(failure).toThrow(/SECRETS_API_MAPPING_FILE/);
+    expect(failure).toThrow(/Rewrite it as a JSON array/);
+  });
+
+  test("refuses a mapping file the server cannot read, as a server failure that names the file, the setting and the fix", () => {
+    const readable = { ...files };
+    delete readable[mappingPath];
+    const failure = () =>
+      secretsServerSettings(variables, depsWith({}, readable));
+    expect(failure).toThrow(SecretsServerFailure);
+    expect(failure).toThrow(/\/etc\/secrets-api\/mapping.json/);
+    expect(failure).toThrow(/SECRETS_API_MAPPING_FILE/);
+    expect(failure).toThrow(/Mount the file/);
+  });
+
   test("refuses a mapping file that is not a JSON array, and names the file", () => {
     const readable = { ...files, [mappingPath]: JSON.stringify({}) };
     expect(() =>
