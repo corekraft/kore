@@ -3,5 +3,6 @@ keycloakLoginPrefix: "https://keycloak.platform.nonprod.corekraft.ca/realms/plat
 availabilityUrl: "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/availability"
 whoamiUrl: "https://undercurrent.platform.nonprod.corekraft.ca/api/whoami"
 snapshotUrl: "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshot"
+checkSchedule: ""
 localCa:
   configMap: "kore-local-ca"

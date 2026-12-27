@@ -1,4 +1,5 @@
 {{- if .Values.enabled }}
+{{- if .Values.checkSchedule }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -15,4 +16,5 @@ spec:
       template:
         spec:
 {{- include "signin-check.pod" . | nindent 10 }}
+{{- end }}
 {{- end }}

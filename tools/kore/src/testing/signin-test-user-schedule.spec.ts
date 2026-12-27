@@ -15,13 +15,20 @@ function read(path: string): string {
 }
 
 describe("the sign-in test user check: its schedule", () => {
-  it("runs the check from a CronJob on a schedule that is a value, every 30 minutes by default", () => {
-    expect(read("values.yaml")).toMatch(
-      /^checkSchedule: "\*\/30 \* \* \* \*"$/m,
-    );
+  it("runs the check from a CronJob on a schedule that is a value, every 6 hours by default", () => {
+    expect(read("values.yaml")).toMatch(/^checkSchedule: "0 \*\/6 \* \* \*"$/m);
     expect(read("templates/check-schedule.yaml")).toMatch(/kind: CronJob/);
     expect(read("templates/check-schedule.yaml")).toMatch(
       /schedule: \{\{ \.Values\.checkSchedule \| quote \}\}/,
+    );
+  });
+
+  it("renders no CronJob when checkSchedule is empty, so an environment can leave the schedule off", () => {
+    expect(read("templates/check-schedule.yaml")).toMatch(
+      /^\{\{- if \.Values\.enabled \}\}\n\{\{- if \.Values\.checkSchedule \}\}$/m,
+    );
+    expect(read("templates/check-schedule.yaml")).toMatch(
+      /^\{\{- end \}\}\n\{\{- end \}\}$/m,
     );
   });
 
@@ -59,7 +66,7 @@ describe("the sign-in test user check: its schedule", () => {
 });
 
 describe("the sign-in test user check: kore-nonprod", () => {
-  it("names the public Undercurrent and Keycloak hosts of kore-nonprod and the local CA ConfigMap, and sets no enabled key", () => {
+  it("names the public Undercurrent and Keycloak hosts of kore-nonprod and the local CA ConfigMap, leaves the schedule empty, and sets no enabled key", () => {
     expect(
       readFileSync(new URL("values/signin-test-user.yaml", nonprod), "utf8"),
     ).toBe(`appUrl: "https://undercurrent.platform.nonprod.corekraft.ca/"
@@ -67,6 +74,7 @@ keycloakLoginPrefix: "https://keycloak.platform.nonprod.corekraft.ca/realms/plat
 availabilityUrl: "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/availability"
 whoamiUrl: "https://undercurrent.platform.nonprod.corekraft.ca/api/whoami"
 snapshotUrl: "https://undercurrent.platform.nonprod.corekraft.ca/api/cockpit/snapshot"
+checkSchedule: ""
 localCa:
   configMap: "kore-local-ca"
 `);
