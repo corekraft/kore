@@ -61,10 +61,10 @@ a ticket builds it:
 - kore-agent-runner gets no k3s agent of kore-nonprod, no taint and no kubelet
   reservation for a join.
 - The tickets of the join are closed, with
-  [the live proof of the join](https://github.com/corekraft/kore/issues/7389).
+  [test(host-node): live proof of Stage 2, the node joined with its taint and reservation and the service dark](https://github.com/corekraft/kore/issues/7389).
 - The flag `epyc_network_agent_node_flag` and its firewall rules have no use. The
   flag stays off, and a later change removes the rules and their tests.
 - An agent sandbox could ping another one in the spike. The node rule for this is
   gone with the role. The test stays on
-  [the live proof ticket](https://github.com/corekraft/kore/issues/8309), which
-  needs a rewrite for Agent Substrate.
+  [test(agent-runtime): live proof that a sandbox gets no ICMP through and that another pod cannot use the token proxy](https://github.com/corekraft/kore/issues/8309),
+  which needs a rewrite for Agent Substrate.
