@@ -41,12 +41,11 @@ class WorkerIdentityOpenApiTest {
 
         val read = operation(WORKER_IDENTITY_PATH, "get")
         assertEquals("readWorkerIdentity", read.text("operationId"))
-        assertEquals(setOf("200", "401", "403", "404", "503"), responseCodes(read)) {
-            "The answers of readWorkerIdentity must hold 401, 403 and 503 for the caller. Add them to openapi/grants.openapi.json."
+        assertEquals(setOf("200", "401", "404", "503"), responseCodes(read)) {
+            "The answers of readWorkerIdentity must hold 401 and 503 for the caller, and 404 for an unknown id or another suborg. Set them in openapi/grants.openapi.json."
         }
         assertEquals("#/components/schemas/WorkerIdentity", schemaRef(read, "200"))
         assertEquals("#/components/schemas/Problem", schemaRef(read, "401"))
-        assertEquals("#/components/schemas/Problem", schemaRef(read, "403"))
         assertEquals("#/components/schemas/Problem", schemaRef(read, "404"))
         assertEquals("#/components/schemas/Problem", schemaRef(read, "503"))
         assertTrue(description(read, "503").contains("APPROVALS_OUT_OF_DATE")) {

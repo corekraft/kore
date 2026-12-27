@@ -1,5 +1,6 @@
 package dev.kore.grants.worker
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -310,19 +311,21 @@ class WorkerIdentityRouteTest {
     }
 
     @Test
-    fun `a caller of another suborg gets 403 and changes nothing`() {
-        issue().andExpect(status().isCreated())
+    fun `a caller of another suborg gets the answer of an unknown id, byte for byte, and changes nothing`() {
+        val readUnknown = answerOf(read("wid-route-1", token = TOKEN_AGENT_9))
+        val revokeUnknown = answerOf(revoke("wid-route-1", token = TOKEN_AGENT_9))
 
+        issue().andExpect(status().isCreated())
         issue(issueJson(sandboxId = "sandbox-2", requestedBy = "agent-9"), token = TOKEN_AGENT_9)
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("BODY_NOT_THE_CALLER"))
-        read("wid-route-1", token = TOKEN_AGENT_9)
-            .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.code").value("OTHER_SUBORG"))
-        revoke("wid-route-1", token = TOKEN_AGENT_9)
-            .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.code").value("OTHER_SUBORG"))
 
+        val readOtherSuborg = answerOf(read("wid-route-1", token = TOKEN_AGENT_9))
+        val revokeOtherSuborg = answerOf(revoke("wid-route-1", token = TOKEN_AGENT_9))
+
+        assertTrue(readOtherSuborg.startsWith("404 "), readOtherSuborg)
+        assertEquals(readUnknown, readOtherSuborg)
+        assertEquals(revokeUnknown, revokeOtherSuborg)
         read("wid-route-1")
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.state").value("active"))
@@ -346,9 +349,7 @@ class WorkerIdentityRouteTest {
         revoke("wid-route-1", token = TOKEN_CDN)
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("CALLER_NOT_LISTED"))
-        revoke("wid-route-1", token = TOKEN_AGENT_9)
-            .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.code").value("OTHER_SUBORG"))
+        revoke("wid-route-1", token = TOKEN_AGENT_9).andExpect(status().isNoContent())
         read("wid-route-1").andExpect(jsonPath("$.state").value("active"))
 
         revoke("wid-route-1").andExpect(status().isNoContent())
@@ -383,6 +384,7 @@ class WorkerIdentityRouteTest {
             .contentAsString
 
         assertFalse(answer.contains("acme"), answer)
+        assertFalse(answer.contains("globex"), answer)
         assertFalse(answer.contains("wid-route-1"), answer)
         assertFalse(answer.contains("active"), answer)
     }
@@ -423,6 +425,9 @@ class WorkerIdentityRouteTest {
 
     private fun revoke(workerIdentityId: String, token: String = TOKEN_AGENT_7): ResultActions =
         mockMvc.perform(delete("$ROUTE/$workerIdentityId").header(HttpHeaders.AUTHORIZATION, "Bearer $token"))
+
+    private fun answerOf(call: ResultActions): String =
+        call.andReturn().response.let { "${it.status} ${it.contentAsString}" }
 
     private fun issueJson(
         sandboxId: String = "sandbox-1",

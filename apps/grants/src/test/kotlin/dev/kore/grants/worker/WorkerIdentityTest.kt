@@ -270,16 +270,36 @@ class WorkerIdentityTest {
     }
 
     @Test
-    fun `a caller reads and revokes no identity of another suborg, and the identity stays active`() {
+    fun `a read of an identity of another suborg answers as an unknown id, and the identity stays active`() {
         val service = service()
         val identity = service.issue(agent7, request()).identity.workerIdentityId
 
-        val read = assertThrows(WorkerIdentityRefused::class.java) { service.read(agent9OfBeta, identity) }
-        val revoke = assertThrows(WorkerIdentityRefused::class.java) { service.revoke(agent9OfBeta, identity) }
-
-        assertEquals(RefusalCode.OTHER_SUBORG, read.code)
-        assertEquals(RefusalCode.OTHER_SUBORG, revoke.code)
+        assertNull(service.read(agent9OfBeta, identity))
+        assertNull(service.read(agent9OfBeta, "wid-unknown"))
         assertEquals(WorkerIdentityState.ACTIVE, service.read(agent7, identity)!!.state)
+    }
+
+    @Test
+    fun `a revoke of an identity of another suborg changes nothing and answers as an unknown id`() {
+        val service = service()
+        val identity = service.issue(agent7, request()).identity.workerIdentityId
+
+        service.revoke(agent9OfBeta, identity)
+        service.revoke(agent9OfBeta, "wid-unknown")
+
+        assertEquals(WorkerIdentityState.ACTIVE, service.read(agent7, identity)!!.state)
+    }
+
+    @Test
+    fun `the log names the client, the identity and the true cause of a hidden identity`() {
+        val service = service()
+        val identity = service.issue(agent7, request()).identity.workerIdentityId
+
+        service.read(agent9OfBeta, identity)
+        service.revoke(agent9OfBeta, identity)
+
+        val lines = logLines.filter { it.contains(identity) && it.contains("azp=agent-9") && it.contains("another suborg") }
+        assertEquals(2, lines.size, logLines.toString())
     }
 
     @Test
