@@ -687,7 +687,7 @@ description = "Bundle the harness CLI into skills/bin/harness.mjs (a build outpu
 run = "npm --prefix tools/harness run build"
 
 [tasks.harness-test]
-description = "Run the harness unit tests with the coverage threshold. Builds the harness bundle first, since the budget check runs it. Four workers, as the CI unit-harness job sets"
+description = "Run the harness unit tests with the coverage threshold. Builds the harness bundle first, since the budget check runs it. Four workers, as the CI unit jobs of full.yml set"
 env = { KORE_TEST_WORKERS = "4" }
 run = [
   "npm --prefix tools/harness run build",
@@ -695,7 +695,7 @@ run = [
 ]
 
 [tasks.harness-test-sharded]
-description = "Run the harness unit tests as two shards, each with its own budget check, then merge the shards' coverage and check the same thresholds as harness-test. The merged coverage equals one unsharded harness-test run on the same commit. Four workers, as the CI unit-harness job sets"
+description = "Run the harness unit tests as two shards, each with its own budget check, then check that the shards ran each spec file once, then merge the shards' coverage and check the same thresholds as harness-test. The merged coverage equals one unsharded harness-test run on the same commit. Four workers, as the CI shard jobs of full.yml set"
 env = { KORE_TEST_WORKERS = "4" }
 run = [
   "npm --prefix tools/harness run build",
@@ -704,6 +704,24 @@ run = [
   "KORE_UNIT_REPORT=test-results/unit-1.json npm --prefix tools/harness run test:budget",
   "KORE_UNIT_SHARD=2/2 npm --prefix tools/harness run test:unit:shard",
   "KORE_UNIT_REPORT=test-results/unit-2.json npm --prefix tools/harness run test:budget",
+  "npm --prefix tools/harness run test:unit:shards",
+  "npm --prefix tools/harness run test:unit:merge",
+  "npm --prefix tools/harness run test:specs",
+]
+
+[tasks.harness-test-shard]
+description = "Run one shard of the harness unit tests and its budget check, as one CI shard job of full.yml sets it: KORE_UNIT_SHARD names the shard, such as 1/2, and KORE_UNIT_REPORT its report. Four workers, as the CI shard jobs set"
+env = { KORE_TEST_WORKERS = "4" }
+run = [
+  "npm --prefix tools/harness run build",
+  "npm --prefix tools/harness run test:unit:shard",
+  "npm --prefix tools/harness run test:budget",
+]
+
+[tasks.harness-test-merge]
+description = "Check the two shard jobs of full.yml: each passed on one main commit, and together they ran each spec file once. Then merge the shards' coverage and check the thresholds as harness-test does, and run the unit-specs check. The merge job of full.yml runs it, with UNIT_SHARD_JOBS and UNIT_SHARD_MAIN set"
+run = [
+  "npm --prefix tools/harness run test:unit:shards:jobs",
   "npm --prefix tools/harness run test:unit:merge",
   "npm --prefix tools/harness run test:specs",
 ]
