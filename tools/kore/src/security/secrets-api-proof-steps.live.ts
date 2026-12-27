@@ -11,9 +11,11 @@ import {
   proofWriterGroup,
   serverValues,
   signProofToken,
+  type BrokenBodyAnswers,
   type ProofAnswers,
   type ProofKeys,
   type ProofNames,
+  type ServerAnswer,
 } from "./secrets-api-proof.js";
 import {
   openBaoSeedRequest,
@@ -49,7 +51,7 @@ export async function preflight(
   ]);
   if (probe.code === 0) {
     throw new Error(
-      `The namespace ${names.namespace} already exists in kore-local. The proof makes that namespace and deletes it, so it refuses to use one that is there. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}, delete it by name if a stopped run left it, then run the proof again.`,
+      `The namespace ${names.namespace} already exists in kore-local. The proof makes that namespace and deletes it, so it refuses to use one that is there. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}, delete it by name if a stopped run left it. A stopped run can also leave a cluster role binding: list them with kubectl --context ${proofContext} get clusterrolebinding -o name, then delete each one whose name starts with \`secrets-api-proof-\` by name. Then run the proof again.`,
     );
   }
   if (!/NotFound/.test(probe.stderr)) {
@@ -228,6 +230,12 @@ export async function askServer(
   const noToken = await call("GET", secrets);
   const wrongSuborg = await call("GET", secrets, other);
   const writeGate = await call("PUT", secret, writer, { value: refused });
+  const afterBrokenBody = await breakBodyAndList(
+    cluster,
+    names,
+    { writer, secret, secrets },
+    call,
+  );
   const logs = expectOk(
     await cluster.kubectl([
       "-n",
@@ -237,5 +245,31 @@ export async function askServer(
     ]),
     "read the server log",
   );
-  return { list, noToken, wrongSuborg, writeGate, logs };
+  return { list, noToken, wrongSuborg, writeGate, afterBrokenBody, logs };
+}
+
+async function breakBodyAndList(
+  cluster: ProofCluster,
+  names: ProofNames,
+  paths: { writer: string; secret: string; secrets: string },
+  call: (
+    method: string,
+    path: string,
+    bearer?: string,
+  ) => Promise<ServerAnswer>,
+): Promise<BrokenBodyAnswers> {
+  const restartsBefore = await cluster.serverRestarts();
+  await cluster.breakBodyInPod({
+    url: names.serverAddress + paths.secret,
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${paths.writer}`,
+      "Content-Type": "application/json",
+    },
+    declaredBytes: 1024,
+    partialBody: '{"value":"',
+  });
+  const list = await call("GET", paths.secrets, paths.writer);
+  const restartsAfter = await cluster.serverRestarts();
+  return { list, restartsBefore, restartsAfter };
 }

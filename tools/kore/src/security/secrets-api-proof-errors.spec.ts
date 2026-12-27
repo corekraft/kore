@@ -31,6 +31,16 @@ describe("the errors of the secrets API proof name the next command", () => {
     );
   });
 
+  test("names the command that lists the cluster role bindings a stopped run left, and their name prefix", async () => {
+    const cluster = clusterAnswering(answered("namespace/secrets-api-proof"));
+    await expect(preflight(cluster, names)).rejects.toThrow(
+      "kubectl --context k3d-kore-local get clusterrolebinding -o name",
+    );
+    await expect(preflight(cluster, names)).rejects.toThrow(
+      "whose name starts with `secrets-api-proof-`",
+    );
+  });
+
   test("names the context in the command that checks the cluster when a call to it fails", () => {
     expect(() =>
       expectOk(

@@ -4,6 +4,7 @@ import {
   type JsonWebKeyInput,
   type KeyObject,
 } from "node:crypto";
+import { firstValueFacts } from "./secrets-first-value-gate.js";
 import type { TokenMapping } from "./secrets-token-verifier.js";
 
 export type JsonWebKey = JsonWebKeyInput["key"] & {
@@ -145,11 +146,18 @@ export interface ServerAnswer {
   body: string;
 }
 
+export interface BrokenBodyAnswers {
+  list: ServerAnswer;
+  restartsBefore: number;
+  restartsAfter: number;
+}
+
 export interface ProofAnswers {
   list: ServerAnswer;
   noToken: ServerAnswer;
   wrongSuborg: ServerAnswer;
   writeGate: ServerAnswer;
+  afterBrokenBody: BrokenBodyAnswers;
   logs: string;
 }
 
@@ -169,6 +177,8 @@ export const proofCheckNames = {
     "a valid token of another suborg is refused with 403 on the proof suborg and no value",
   writeGateRefuses:
     "the first-value gate refuses a write with 409, names the missing facts and no value",
+  brokenBodyKeepsServer:
+    "a request whose body breaks off leaves the server up: the list call still answers 200 with the secret, and the server pod has no new restart",
   logHoldsNoValue: "no server log line holds a made-up value",
 } as const;
 
@@ -231,8 +241,18 @@ export function checkProofAnswers(
       name: proofCheckNames.writeGateRefuses,
       holds:
         refused(answers.writeGate, 409) &&
-        answers.writeGate.body.includes("first application value"),
-      detail: `the write answered ${answers.writeGate.status}, or its answer is not the first-value refusal, or it holds a made-up value`,
+        answers.writeGate.body.includes("first application value") &&
+        firstValueFacts.every((fact) => answers.writeGate.body.includes(fact)),
+      detail: `the write answered ${answers.writeGate.status}, or its answer is not the first-value refusal, or it does not name all of ${firstValueFacts.join(", ")}, or it holds a made-up value`,
+    },
+    {
+      name: proofCheckNames.brokenBodyKeepsServer,
+      holds:
+        answers.afterBrokenBody.list.status === 200 &&
+        holdsSecret(answers.afterBrokenBody.list.body) &&
+        answers.afterBrokenBody.restartsAfter ===
+          answers.afterBrokenBody.restartsBefore,
+      detail: `the list call after the broken body answered ${answers.afterBrokenBody.list.status} without the secret, or the server pod restarted from ${answers.afterBrokenBody.restartsBefore} to ${answers.afterBrokenBody.restartsAfter} times`,
     },
     {
       name: proofCheckNames.logHoldsNoValue,

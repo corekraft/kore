@@ -16,12 +16,12 @@ import {
   proofOtherGroup,
   renderSuborgPolicy,
   signProofToken,
-  type ProofAnswers,
 } from "./secrets-api-proof.js";
 import {
   openBaoSetupRequests,
   proofManifests,
 } from "./secrets-api-proof-objects.js";
+import { answersWith } from "./secrets-api-proof-support.js";
 import { keycloakTokenVerifier } from "./secrets-token-verifier.js";
 
 const policyTemplate = readFileSync(
@@ -47,34 +47,6 @@ function verifierFor(signingKeys: readonly unknown[]) {
     mapping: proofMapping,
     log: () => {},
   });
-}
-
-function answersWith(overrides: Partial<ProofAnswers> = {}): ProofAnswers {
-  return {
-    list: {
-      status: 200,
-      body: JSON.stringify({
-        secrets: [{ name: "billing/api-key", versions: [1] }],
-      }),
-    },
-    noToken: {
-      status: 401,
-      body: JSON.stringify({ error: "No bearer token." }),
-    },
-    wrongSuborg: {
-      status: 403,
-      body: JSON.stringify({ error: "The token belongs to suborg other." }),
-    },
-    writeGate: {
-      status: 409,
-      body: JSON.stringify({
-        error:
-          "The first application value of this environment waits for facts that the record does not show.",
-      }),
-    },
-    logs: "GET /v1/suborgs/proof/secrets 200\nThe secrets API listens on port 8080. The flag secrets-api is on.\n",
-    ...overrides,
-  };
 }
 
 describe("the proof names of a run", () => {

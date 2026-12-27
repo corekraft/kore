@@ -28,6 +28,9 @@ export interface OpenBaoRequest {
 export const clientScript =
   'let input = ""; process.stdin.setEncoding("utf8"); process.stdin.on("data", (chunk) => { input += chunk; }); process.stdin.on("end", async () => { const request = JSON.parse(input); const response = await fetch(request.url, { method: request.method, headers: request.headers, body: request.body ?? undefined }); process.stdout.write(JSON.stringify({ status: response.status, body: await response.text() })); });';
 
+export const brokenBodyScript =
+  'let input = ""; process.stdin.setEncoding("utf8"); process.stdin.on("data", (chunk) => { input += chunk; }); process.stdin.on("end", () => { const request = JSON.parse(input); const url = new URL(request.url); const sent = require("node:http").request({ hostname: url.hostname, port: url.port, path: url.pathname, method: request.method, headers: { ...request.headers, "Content-Length": String(request.declaredBytes) } }); sent.on("error", () => {}); sent.write(request.partialBody); setTimeout(() => { sent.destroy(); process.stdout.write(JSON.stringify({ status: 0, body: "the body broke off" })); }, 500); });';
+
 export const serveScript = [
   'const http = require("node:http");',
   'const fs = require("node:fs");',

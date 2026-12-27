@@ -77,7 +77,7 @@ function serverAnswer(
   if (exchange.method === "PUT") {
     return answer(409, {
       error:
-        "The first application value of this environment waits for facts that the record does not show.",
+        "The first application value of this environment waits for facts that the record does not show: `restoreDrillPassed`, `snapshotJobRan`, `offBoxCopiesConfirmed`.",
     });
   }
   const secret = { name: "billing/api-key", versions: [1] };
@@ -239,11 +239,11 @@ describe("the secrets API proof on kore-local", () => {
     expect(JSON.parse(values?.[1] ?? "{}")).toMatchObject({ flag: "on" });
   });
 
-  test("reports seven checks and ok when each answer is right", async () => {
+  test("reports every check and ok when each answer is right", async () => {
     const double = clusterDouble();
     const result = await run(double);
     expect(result.ok).toBe(true);
-    expect(result.checks).toHaveLength(7);
+    expect(result.checks).toHaveLength(8);
   });
 });
 

@@ -4,7 +4,7 @@ import {
   proofNamespace,
   type ServerAnswer,
 } from "./secrets-api-proof.js";
-import { clientScript } from "./secrets-api-proof-objects.js";
+import { brokenBodyScript, clientScript } from "./secrets-api-proof-objects.js";
 
 export interface ProofFiles {
   write(path: string, text: string): Promise<void>;
@@ -17,6 +17,22 @@ export interface InPodRequest {
   method: string;
   headers: Record<string, string>;
   body: string | null;
+}
+
+export interface BrokenBodyRequest {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  declaredBytes: number;
+  partialBody: string;
+}
+
+export function restartsOfServer(podLines: string): number {
+  return podLines
+    .split("\n")
+    .map((line) => line.trim().split(" "))
+    .filter(([name]) => name?.startsWith("secrets-api-"))
+    .reduce((total, [, count]) => total + Number(count ?? 0), 0);
 }
 
 export function expectOk(result: RunResult, what: string): string {
@@ -93,5 +109,40 @@ export class ProofCluster {
         `the call ${request.method} ${request.url} from the proof client`,
       ),
     );
+  }
+
+  async breakBodyInPod(request: BrokenBodyRequest): Promise<void> {
+    expectOk(
+      await this.kubectl(
+        [
+          "exec",
+          "-i",
+          "-n",
+          proofNamespace,
+          "deployment/proof-client",
+          "--",
+          "/nodejs/bin/node",
+          "-e",
+          brokenBodyScript,
+        ],
+        JSON.stringify(request),
+      ),
+      `the broken body of ${request.method} ${request.url} from the proof client`,
+    );
+  }
+
+  async serverRestarts(): Promise<number> {
+    const pods = expectOk(
+      await this.kubectl([
+        "-n",
+        proofNamespace,
+        "get",
+        "pods",
+        "-o",
+        'jsonpath={range .items[*]}{.metadata.name} {.status.containerStatuses[0].restartCount}{"\\n"}{end}',
+      ]),
+      `read the restart count of the server pod in ${proofNamespace}`,
+    );
+    return restartsOfServer(pods);
   }
 }
