@@ -2,6 +2,7 @@ package dev.kore.lanes.github
 
 import java.io.IOException
 import java.net.http.HttpClient
+import java.net.http.HttpHeaders
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import org.assertj.core.api.Assertions.assertThat
@@ -108,6 +109,18 @@ class GitHubRestClientTest {
         assertThatThrownBy { client(null).get("issues/11") }
             .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
                 assertThat(failure.status).isNull()
+            }
+    }
+
+    @Test
+    fun `keeps the answer headers on the failure of a non-2xx answer`() {
+        val response = answerWith(403, """{"message":"rate limit"}""")
+        given(response.headers())
+            .willReturn(HttpHeaders.of(mapOf("x-ratelimit-remaining" to listOf("0")), { _, _ -> true }))
+
+        assertThatThrownBy { client(null).get("issues/11") }
+            .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
+                assertThat(failure.headers!!.firstValue("x-ratelimit-remaining")).hasValue("0")
             }
     }
 

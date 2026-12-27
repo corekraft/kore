@@ -15,6 +15,7 @@ class ExpirySweeper(
     fun sweep(): List<ArchiveNotConfirmed> {
         val suborgs = settings.quotas.keys + service.startedSuborgs()
         val defects = mutableListOf<RuntimeException>()
+        step("close the terminals of the person", defects) { service.closePersonTerminals() }
         step("tell of unreadable records", defects) { service.tellUnreadable(suborgs) }
         step("finish the ends that started", defects) { service.finishEnds() }
         step("revoke the worker identities", defects) { service.retryRevokes() }

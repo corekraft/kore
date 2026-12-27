@@ -64,7 +64,7 @@ beforeEach(() => {
     credentials: CREDENTIALS,
     kind: "interim",
   });
-  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
+  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn(), list: vi.fn() });
   vi.mocked(runBackup).mockResolvedValue(OUTCOME);
 });
 

@@ -156,7 +156,10 @@ describe("writeEvidence adds the contract's renders to the Run part", () => {
     expect(vi.mocked(renderSection)).toHaveBeenCalledWith(
       expect.objectContaining({ runs: [HEAD_RUN, RENDER] }),
     );
-    expect(vi.mocked(stateOf)).toHaveBeenCalledWith([HEAD_RUN, RENDER]);
+    expect(vi.mocked(stateOf)).toHaveBeenCalledWith(
+      [HEAD_RUN, RENDER],
+      undefined,
+    );
     expect(result.runs).toEqual([HEAD_RUN, RENDER]);
   });
 

@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, posix, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { JudgeError } from "../judge/index.js";
 import {
   withoutGitEnv,
@@ -11,6 +11,7 @@ import {
   type CliDeps,
   type Runner,
 } from "../runtime/index.js";
+import { definitionPaths } from "../session/index.js";
 import { failed } from "./judge-shared.js";
 
 const BUNDLE_FILES = [
@@ -19,7 +20,6 @@ const BUNDLE_FILES = [
   "skills/bin/host-update.mjs",
 ];
 
-const DEFINITIONS = [".claude", ".mcp.json"];
 const RULES = [":(glob)**/AGENTS.md", ":(glob)**/CLAUDE.md"];
 
 function physical(path: string): string {
@@ -68,11 +68,12 @@ export class BundleBuild {
       "HEAD",
       "origin/main",
     ]);
-    for (const path of DEFINITIONS) {
+    const paths = await definitionPaths(
+      (args) => this.git(worktree, args),
+      base,
+    );
+    for (const path of paths) {
       await this.refuseChanged(worktree, base, path);
-    }
-    for (const folder of await this.linkedFolders(worktree, base)) {
-      await this.refuseChanged(worktree, base, folder);
     }
     const rules = await this.changed(worktree, base, RULES);
     const ruleFiles = rules === "" ? [] : rules.split("\n");
@@ -154,30 +155,6 @@ export class BundleBuild {
     }
   }
 
-  private async linkedFolders(
-    worktree: string,
-    base: string,
-  ): Promise<string[]> {
-    const listing = await this.git(worktree, [
-      "ls-tree",
-      "-r",
-      base,
-      "--",
-      ".claude",
-    ]);
-    const folders = new Set<string>();
-    for (const row of listing.split("\n")) {
-      const [meta = "", path = ""] = row.split("\t");
-      if (!meta.startsWith("120000 ")) {
-        continue;
-      }
-      const sha = meta.split(" ")[2] ?? "";
-      const target = await this.git(worktree, ["cat-file", "blob", sha]);
-      folders.add(posix.join(posix.dirname(path), target).split("/")[0] ?? "");
-    }
-    return [...folders];
-  }
-
   private changed(worktree: string, base: string, paths: string[]) {
     return this.git(worktree, [
       "diff",
@@ -231,7 +208,7 @@ export class BundleBuild {
 
   private async git(
     worktree: string,
-    args: string[],
+    args: readonly string[],
     fix = `Check the worktree path and that origin/main is fetched, then rerun \`harness bundle build --worktree ${worktree}\`.`,
   ): Promise<string> {
     const done = await this.ports.runner.run("git", args, {

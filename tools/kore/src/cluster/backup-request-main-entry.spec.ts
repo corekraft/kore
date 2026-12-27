@@ -12,14 +12,7 @@ const namespace = "auth--nonprod";
 const name = "release-backup";
 const requestPath = `/apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests/${name}`;
 const listPath = `/apis/backup.kore.dev/v1alpha1/namespaces/${namespace}/backuprequests`;
-const flags = [
-  "--request",
-  name,
-  "--namespace",
-  namespace,
-  "--clusters",
-  "auth-cluster",
-];
+const flags = ["--request", name, "--namespace", namespace];
 
 function json(status: number, body: unknown): ApiResponse {
   return { status, body: JSON.stringify(body) };

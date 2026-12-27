@@ -88,6 +88,49 @@ test("every request has the credential client-secret and never federated-jwt", (
   }
 });
 
+test("a request that names the audience and the suborg carries both, and a request that names neither carries neither", () => {
+  const withAudience = agentClientRequests({
+    trustDomain,
+    environment,
+    roles: ["billing"],
+    audience: "agent-runtime",
+    suborg: "factory",
+  });
+  expect(withAudience.errors).toEqual([]);
+  expect(withAudience.requests).toEqual([
+    {
+      name: "agent-nonprod-billing",
+      clientId: "spiffe://kore.test/ns/agents--nonprod/sa/billing",
+      credential: "client-secret",
+      roles: [],
+      audience: "agent-runtime",
+      suborg: "factory",
+    },
+  ]);
+
+  const plain = agentClientRequests({
+    trustDomain,
+    environment,
+    roles: ["billing"],
+  });
+  expect(plain.requests[0]).not.toHaveProperty("audience");
+  expect(plain.requests[0]).not.toHaveProperty("suborg");
+});
+
+test("a suborg that is not a DNS label gives an error that names the suborg and no request", () => {
+  const { requests, errors } = agentClientRequests({
+    trustDomain,
+    environment,
+    roles: ["billing"],
+    audience: "agent-runtime",
+    suborg: "Factory_Org",
+  });
+  expect(requests).toEqual([]);
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain('"Factory_Org"');
+  expect(errors[0]).toContain("suborg");
+});
+
 test("the requests go through namedClients and give one client for each role and no errors", () => {
   const { requests, errors } = agentClientRequests({
     trustDomain,

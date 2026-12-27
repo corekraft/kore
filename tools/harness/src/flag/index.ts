@@ -46,6 +46,8 @@ export type {
 export {
   activationProof,
   activationProofWithRunGate,
+  pickActivationProof,
+  type ProofPick,
 } from "./activation-gate.js";
 export { isRunRefusal } from "./run-gate.js";
 export type { OutcomeRecords } from "./outcome-records.js";
