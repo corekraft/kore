@@ -1,108 +1,25 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { findRoot, type Repository } from "../../src/config/index.js";
-import { helmTemplateArgs } from "../../src/platform/index.js";
-import { withAbsoluteChart } from "../../src/testing/index.js";
+import { findRoot } from "../../src/config/index.js";
+import {
+  argOf,
+  dailyTemplate,
+  documentsOf,
+  egress,
+  flagOn,
+  jobName,
+  jobNamespace,
+  renderTemplate,
+  snapshotJob,
+  snapshotTemplate,
+} from "./openbao-snapshot-job-support.js";
 import {
   copyFacts,
   vpsRepository,
 } from "../contracts/secrets/backup-copy-support.js";
-
-const snapshotTemplate = "templates/openbao-snapshot-job.yaml";
-const dailyTemplate = "templates/backup-job.yaml";
-const jobNamespace = "kore-backup";
-const jobName = "kore-backup-openbao-snapshot";
-const egress = [
-  "--set-json",
-  'backupJobs.openbaoSnapshotEgress=[{"cidr":"192.0.2.0/24","port":443}]',
-];
-
-interface Document {
-  kind: string;
-  metadata: { name: string; namespace?: string };
-  roleRef?: unknown;
-  subjects?: { kind: string; name: string; namespace: string }[];
-  spec?: Record<string, unknown> & {
-    jobTemplate?: {
-      spec: {
-        activeDeadlineSeconds?: number;
-        template: { spec: Container };
-      };
-    };
-  };
-}
-
-interface Container {
-  serviceAccountName?: string;
-  containers?: {
-    args: string[];
-    volumeMounts?: unknown[];
-    env: { name: string; value?: string }[];
-  }[];
-  volumes?: unknown[];
-}
-
-function renderTemplate(
-  repository: Repository,
-  template?: string,
-  extra: string[] = [],
-): string {
-  const component = repository.catalog.components.find(
-    (c) => c.name === "kore-platform-config",
-  )!;
-  const only = template === undefined ? [] : ["--show-only", template];
-  return execFileSync(
-    "helm",
-    withAbsoluteChart(repository, component, [
-      ...helmTemplateArgs(repository, component),
-      ...only,
-      ...extra,
-    ]),
-    { cwd: repository.root, encoding: "utf8" },
-  );
-}
-
-function documentsOf(text: string): Document[] {
-  const json = execFileSync("yq", ["-o=json", "-I=0", "."], {
-    input: text,
-    encoding: "utf8",
-  });
-  return json
-    .split("\n")
-    .filter((line) => line.trim() !== "" && line !== "null")
-    .map((line): Document => JSON.parse(line));
-}
-
-async function flagOn(): Promise<Repository> {
-  const repository = await vpsRepository(true, copyFacts);
-  return {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      features: {
-        ...repository.environment.features,
-        "openbao-snapshots": true,
-      },
-    },
-  };
-}
-
-async function snapshotJob(extra: string[] = egress): Promise<Container> {
-  const [cronJob] = documentsOf(
-    renderTemplate(await flagOn(), snapshotTemplate, extra),
-  ).filter((document) => document.kind === "CronJob");
-  assert.ok(cronJob, "the render holds the snapshot CronJob");
-  return cronJob.spec!.jobTemplate!.spec.template.spec;
-}
-
-function argOf(job: Container, flag: string): string {
-  const args = job.containers![0]!.args;
-  return args[args.indexOf(flag) + 1]!;
-}
 
 async function openbaoSealKeyId(): Promise<string> {
   const values = JSON.parse(
@@ -179,7 +96,7 @@ test("the snapshot job has the daily job's deadline, and two runs never overlap:
   );
 });
 
-test("the job's network rule reaches only OpenBao on 8200 and the listed address on its port, and nothing else", async () => {
+test("the job's network rule reaches only kube-dns on 53, OpenBao on 8200 and the listed address on its port, and nothing else", async () => {
   const [policy] = documentsOf(
     renderTemplate(await flagOn(), snapshotTemplate, egress),
   ).filter((document) => document.kind === "NetworkPolicy");
@@ -189,6 +106,20 @@ test("the job's network rule reaches only OpenBao on 8200 and the listed address
       podSelector: { matchLabels: { "app.kubernetes.io/name": jobName } },
       policyTypes: ["Egress"],
       egress: [
+        {
+          to: [
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "kube-system" },
+              },
+              podSelector: { matchLabels: { "k8s-app": "kube-dns" } },
+            },
+          ],
+          ports: [
+            { protocol: "UDP", port: 53 },
+            { protocol: "TCP", port: 53 },
+          ],
+        },
         {
           to: [
             {
@@ -281,72 +212,4 @@ test("the snapshot ServiceAccount may write the freshness record, through the da
       { kind: "ServiceAccount", name: jobName, namespace: jobNamespace },
     ],
   });
-});
-
-async function tlsOn(): Promise<Repository> {
-  const repository = await flagOn();
-  return {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      features: {
-        ...repository.environment.features,
-        "openbao-listener-tls": true,
-      },
-    },
-  };
-}
-
-test("with openbao-listener-tls off, the job mounts no OpenBao CA and reads OpenBao over http", async () => {
-  const job = await snapshotJob();
-  expect(job.volumes).not.toContainEqual(
-    expect.objectContaining({ name: "openbao-ca" }),
-  );
-  expect(job.containers![0]!.env).toContainEqual({
-    name: "KORE_OPENBAO_ADDR",
-    value: "http://openbao-active.openbao:8200",
-  });
-});
-
-test("with openbao-listener-tls on, the job mounts the CA ConfigMap's ca.crt read-only and reads OpenBao over https, trusting that CA file", async () => {
-  const repository = await tlsOn();
-  const [cronJob] = documentsOf(
-    renderTemplate(repository, snapshotTemplate, egress),
-  ).filter((document) => document.kind === "CronJob");
-  const job = cronJob!.spec!.jobTemplate!.spec.template.spec;
-  expect(job.volumes).toContainEqual({
-    name: "openbao-ca",
-    configMap: {
-      name: "openbao-ca",
-      items: [{ key: "ca.crt", path: "ca.crt" }],
-    },
-  });
-  expect(job.containers![0]!.volumeMounts).toContainEqual({
-    name: "openbao-ca",
-    mountPath: "/var/run/secrets/openbao-ca",
-    readOnly: true,
-  });
-  expect(job.containers![0]!.env).toEqual(
-    expect.arrayContaining([
-      {
-        name: "KORE_OPENBAO_ADDR",
-        value: "https://openbao-active.openbao:8200",
-      },
-      {
-        name: "KORE_OPENBAO_CA_FILE",
-        value: "/var/run/secrets/openbao-ca/ca.crt",
-      },
-    ]),
-  );
-});
-
-test("with openbao-listener-tls on and no https address handed in, the render refuses and names the value", async () => {
-  const repository = await tlsOn();
-  expect(() =>
-    renderTemplate(repository, snapshotTemplate, [
-      ...egress,
-      "--set-string",
-      "backupJobs.openbaoTlsAddress=",
-    ]),
-  ).toThrow(/backupJobs\.openbaoTlsAddress must be set/);
 });
