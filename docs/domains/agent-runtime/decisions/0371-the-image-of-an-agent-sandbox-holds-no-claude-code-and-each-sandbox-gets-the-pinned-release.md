@@ -55,8 +55,8 @@ This amendment replaces the consequences about the start mode and about auto mod
 
 The managed settings set `permissions.defaultMode` to `auto`. They no longer set `disableAutoMode`. Bypass mode stays forbidden by `disableBypassPermissionsMode`. The deny rules do not change.
 
-Auto mode stops the actions that its safety checks block. It does not stop every action. A deny rule for a file read stops only the read tool of Claude Code. It does not stop a program that opens the same file.
+Auto mode stops the actions that its safety checks block. It runs the other actions without a question to a person. A deny rule for a file read stops only the read tool of Claude Code. It does not stop a program that opens the same file.
 
-Auto mode pauses after many blocked actions. It goes back to questions after 3 blocked actions in a row, or after 20 blocked actions in total. A question waits for a person. The relay types nothing while Claude Code waits.
+Auto mode pauses after many blocked actions. It goes back to questions after 3 blocked actions in a row, or after 20 blocked actions in total. A question waits for a person. The relay types nothing while a question is open.
 
 The footer of auto mode is `⏵⏵ auto mode on (shift+tab to cycle)`. The relay types into an empty input line under this footer, and a test shows it. The footer text comes from the probe of Claude Code 2.1.357 in [the screen of auto mode](../../../../apps/agent-runtime/image/screens/empty-auto.txt). This change did not probe it again. A probe needs a signed-in Claude Code.
