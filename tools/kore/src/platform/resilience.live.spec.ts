@@ -14,9 +14,14 @@ import {
 } from "../runtime/index.js";
 import { scaleDeployment } from "./admission-probe.js";
 import {
+  applicationExists,
   type ApplicationTarget,
   deploymentStatus,
   describeReplicas,
+  expectedOutageRows,
+  notReadyLines,
+  notReadyNames,
+  outageSettled,
   printApplication,
   restoreDeclaredPolicy,
   withSelfHealPaused,
@@ -138,25 +143,23 @@ async function awaitOutage(
   repository: Repository,
   names: readonly string[],
   application: ApplicationTarget,
-  namespace: string,
-  deployment: string,
+  workload: { namespace: string; deployment: string },
+  expected: readonly string[],
 ): Promise<string[]> {
   try {
     return await until("status to report the outage", async () => {
       const rows = await platformStatus(repository, application.runner, names);
-      const row = rows.find(({ name }) => name === "opa-authorizer");
       const replicas = await describeReplicas(
         application,
-        namespace,
-        deployment,
+        workload.namespace,
+        workload.deployment,
       );
-      application.log(
-        `${new Date().toISOString()} opa-authorizer ${row?.status ?? "missing"}: ${row?.detail ?? ""}; ${replicas}`,
-      );
-      const broken = rows
-        .filter(({ status }) => status !== "ready")
-        .map(({ name }) => name);
-      return broken.length > 0 ? broken : undefined;
+      for (const line of notReadyLines(rows)) {
+        application.log(`${new Date().toISOString()} ${line}`);
+      }
+      application.log(`${new Date().toISOString()} ${replicas}`);
+      const broken = notReadyNames(rows);
+      return outageSettled(broken, expected) ? broken : undefined;
     });
   } catch (error) {
     await printApplication(application).catch((printError: unknown) =>
@@ -221,16 +224,19 @@ test(
 
     try {
       await withSelfHealPaused(application, async () => {
+        const expected = expectedOutageRows(
+          await applicationExists(application),
+        );
         try {
           await scale(0);
           const broken = await awaitOutage(
             repository,
             names,
             application,
-            namespace,
-            deployment,
+            { namespace, deployment },
+            expected,
           );
-          assert.deepEqual(broken, ["opa-authorizer"]);
+          assert.deepEqual(broken, expected);
         } finally {
           await scale(original);
         }
