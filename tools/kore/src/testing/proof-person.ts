@@ -17,7 +17,7 @@ import {
   saveState,
 } from "./proof-person-state.js";
 
-const serviceNamespace = "agent-runtime";
+const serviceName = "kore-agent-runtime";
 const login = "proof-person";
 
 type Users = Pick<KeycloakTestUsers, "create" | "remove" | "findIdByUsername">;
@@ -29,6 +29,18 @@ interface MadePerson {
 }
 
 const configMapName = "agent-runtime-person";
+
+function serviceNamespaceOf(repository: Repository): string {
+  const component = repository.catalog.components.find(
+    ({ name }) => name === serviceName,
+  );
+  if (component === undefined) {
+    throw new Error(
+      `No component named ${serviceName}. Add it to infra/catalog/components.yaml, then run the make step again.`,
+    );
+  }
+  return component.namespace;
+}
 
 function runKubectl(
   repository: Repository,
@@ -42,7 +54,7 @@ function runKubectl(
       "--context",
       repository.environment.kubeContext,
       "--namespace",
-      serviceNamespace,
+      serviceNamespaceOf(repository),
       ...args,
     ],
     { capture: true, ...(input === undefined ? {} : { input }) },
@@ -70,7 +82,7 @@ async function refuseForeignConfigMap(
   const owner = existing.data?.["owner-login"] ?? "nobody";
   if (owner !== login) {
     throw new Error(
-      `The ConfigMap ${configMapName} in ${serviceNamespace} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run the make step again on a cluster where no other owner has set it.`,
+      `The ConfigMap ${configMapName} in ${serviceNamespaceOf(repository)} is owned by "${owner}", not by ${login}. Nothing was changed. Leave that ConfigMap unchanged, and run the make step again on a cluster where no other owner has set it.`,
     );
   }
   return existing.metadata?.resourceVersion ?? "";
@@ -79,7 +91,7 @@ async function refuseForeignConfigMap(
 async function makeProofPerson(
   repository: Repository,
   runner: Runner,
-  users: Pick<KeycloakTestUsers, "create">,
+  users: Users,
   state: string,
   version: string | undefined,
 ): Promise<MadePerson> {
@@ -88,30 +100,42 @@ async function makeProofPerson(
   const kubeContext = repository.environment.kubeContext;
   await saveState(state, { kubeContext, username });
   const subject = await users.create(username, password);
-  await saveState(state, { kubeContext, username, subject });
-  const kubectl = (args: string[], input?: string) =>
-    runKubectl(repository, runner, args, input);
-  await kubectl(
-    [version === undefined ? "create" : "replace", "--filename=-"],
-    JSON.stringify({
-      apiVersion: "v1",
-      kind: "ConfigMap",
-      metadata: {
-        name: configMapName,
-        namespace: serviceNamespace,
-        ...(version === undefined ? {} : { resourceVersion: version }),
-      },
-      data: { "person-subject": subject, "owner-login": login },
-    }),
-  );
-  await kubectl(["rollout", "restart", "deployment/agent-runtime"]);
-  await kubectl([
-    "rollout",
-    "status",
-    "deployment/agent-runtime",
-    "--timeout=300s",
-  ]);
+  try {
+    await saveState(state, { kubeContext, username, subject });
+    const kubectl = (args: string[], input?: string) =>
+      runKubectl(repository, runner, args, input);
+    await kubectl(
+      [version === undefined ? "create" : "replace", "--filename=-"],
+      JSON.stringify({
+        apiVersion: "v1",
+        kind: "ConfigMap",
+        metadata: {
+          name: configMapName,
+          namespace: serviceNamespaceOf(repository),
+          ...(version === undefined ? {} : { resourceVersion: version }),
+        },
+        data: { "person-subject": subject, "owner-login": login },
+      }),
+    );
+    await kubectl(["rollout", "restart", "deployment/agent-runtime"]);
+    await kubectl([
+      "rollout",
+      "status",
+      "deployment/agent-runtime",
+      "--timeout=300s",
+    ]);
+  } catch (error) {
+    await users.remove(subject);
+    await forgetPersonState(state, subject);
+    throw error;
+  }
   return { username, password, subject };
+}
+
+async function forgetPersonState(state: string, subject: string) {
+  if ((await loadState(state))?.subject === subject) {
+    await forgetState(state);
+  }
 }
 
 export async function runProofPerson(
@@ -138,9 +162,7 @@ export async function runProofPerson(
     }
   } finally {
     await users.remove(person.subject);
-    if ((await loadState(state))?.subject === person.subject) {
-      await forgetState(state);
-    }
+    await forgetPersonState(state, person.subject);
   }
 }
 

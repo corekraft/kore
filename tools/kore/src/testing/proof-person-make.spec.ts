@@ -1,0 +1,193 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import type { Repository } from "../config/index.js";
+import type { Runner } from "../runtime/index.js";
+import type { SavedPerson } from "./proof-person-state.js";
+import { runProofPerson } from "./proof-person.js";
+
+const { memory } = vi.hoisted(() => ({
+  memory: { state: undefined as SavedPerson | undefined },
+}));
+
+vi.mock("../config/index.js", () => ({
+  gatewayEntryPort: 443,
+  keycloakHostname: () => "keycloak.platform.kore.internal",
+  loadRepository: async () => ({}),
+}));
+vi.mock("../cluster/index.js", () => ({
+  assertExpectedCluster: vi.fn(),
+}));
+vi.mock("../runtime/index.js", () => ({
+  liveEnvironment: () => "local",
+  ProcessRunner: class {},
+}));
+vi.mock("./keycloak-test-user.js", () => ({
+  defaultRealm: "platform",
+  KeycloakTestUsers: { connect: vi.fn() },
+}));
+vi.mock("./proof-person-state.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./proof-person-state.js")>()),
+  loadState: async () => memory.state,
+  saveState: async (_state: string, saved: SavedPerson) => {
+    memory.state = saved;
+  },
+  forgetState: async () => {
+    memory.state = undefined;
+  },
+}));
+
+const kubeContext = "k3d-kore-local";
+const namespace = "agent-runtime--nonprod";
+const catalogService = { name: "kore-agent-runtime", namespace };
+
+interface Call {
+  args: readonly string[];
+  input: string;
+}
+
+function repository(components = [catalogService]): Repository {
+  return {
+    environment: { kubeContext },
+    catalog: { components },
+  } as unknown as Repository;
+}
+
+function fakeRunner(
+  fail: (args: readonly string[]) => string | undefined = () => undefined,
+) {
+  const calls: Call[] = [];
+  const runner: Runner = {
+    run: async (_command, args, options) => {
+      calls.push({ args: [...args], input: String(options?.input ?? "") });
+      const message = fail(args);
+      if (message !== undefined) {
+        throw new Error(message);
+      }
+      return { stdout: "", stderr: "", code: 0 };
+    },
+  };
+  return { calls, runner };
+}
+
+function fakeUsers({ createFails = false }: { createFails?: boolean } = {}) {
+  const removed: string[] = [];
+  const create = vi.fn(async (_username: string, _password: string) => {
+    if (createFails) {
+      throw new Error("keycloak is unavailable");
+    }
+    return "subject-1";
+  });
+  const remove = vi.fn(async (subject: string) => {
+    removed.push(subject);
+  });
+  const findIdByUsername = vi.fn(async (_username: string) => undefined);
+  return { users: { create, remove, findIdByUsername }, create, removed };
+}
+
+function namespaceOf(args: readonly string[]): string | undefined {
+  return args[args.indexOf("--namespace") + 1];
+}
+
+beforeEach(() => {
+  memory.state = undefined;
+});
+
+test("applies the ConfigMap and restarts the service in the namespace that the catalog gives kore-agent-runtime", async () => {
+  const { users } = fakeUsers();
+  const { calls, runner } = fakeRunner();
+
+  await runProofPerson(repository(), runner, users, "proof-state");
+
+  expect(calls.map(({ args }) => namespaceOf(args))).toEqual(
+    calls.map(() => namespace),
+  );
+  expect(JSON.parse(calls[1]!.input)).toMatchObject({
+    kind: "ConfigMap",
+    metadata: { name: "agent-runtime-person", namespace },
+  });
+});
+
+test("restarts the Deployment agent-runtime and waits for it, under the ConfigMap agent-runtime-person", async () => {
+  const { users } = fakeUsers();
+  const { calls, runner } = fakeRunner();
+
+  await runProofPerson(repository(), runner, users, "proof-state");
+
+  expect(calls.slice(2).map(({ args }) => args.slice(4))).toEqual([
+    ["rollout", "restart", "deployment/agent-runtime"],
+    ["rollout", "status", "deployment/agent-runtime", "--timeout=300s"],
+  ]);
+});
+
+test("refuses to start when the catalog has no kore-agent-runtime, names the file to change, and calls nothing", async () => {
+  const { users, create } = fakeUsers();
+  const { calls, runner } = fakeRunner();
+
+  await expect(
+    runProofPerson(repository([]), runner, users, "proof-state"),
+  ).rejects.toThrow(
+    "No component named kore-agent-runtime. Add it to infra/catalog/components.yaml",
+  );
+  expect(calls).toEqual([]);
+  expect(create).not.toHaveBeenCalled();
+});
+
+test.each([
+  [
+    "the ConfigMap cannot be created",
+    "create",
+    'configmaps "agent-runtime-person" is forbidden',
+  ],
+  [
+    "the Deployment cannot restart",
+    "restart",
+    'deployments.apps "agent-runtime" is forbidden',
+  ],
+  ["the rollout does not finish", "status", "rollout did not finish"],
+] as const)(
+  "removes the person it made and forgets its state when %s",
+  async (_name, verb, message) => {
+    const { users, removed } = fakeUsers();
+    const { runner } = fakeRunner((args) =>
+      args.includes(verb) ? message : undefined,
+    );
+
+    await expect(
+      runProofPerson(repository(), runner, users, "proof-state"),
+    ).rejects.toThrow(message);
+    expect(removed).toEqual(["subject-1"]);
+    expect(memory.state).toBeUndefined();
+  },
+);
+
+test("keeps the state that a newer run saved while this run was failing", async () => {
+  const { users, removed } = fakeUsers();
+  const newer = {
+    kubeContext,
+    username: "proof-person-newer",
+    subject: "subject-newer",
+  };
+  const { runner } = fakeRunner((args) => {
+    if (!args.includes("create")) {
+      return undefined;
+    }
+    memory.state = newer;
+    return 'configmaps "agent-runtime-person" is forbidden';
+  });
+
+  await expect(
+    runProofPerson(repository(), runner, users, "proof-state"),
+  ).rejects.toThrow("is forbidden");
+  expect(removed).toEqual(["subject-1"]);
+  expect(memory.state).toEqual(newer);
+});
+
+test("removes nothing and keeps no state when the person cannot be created", async () => {
+  const { users, removed } = fakeUsers({ createFails: true });
+  const { runner } = fakeRunner();
+
+  await expect(
+    runProofPerson(repository(), runner, users, "proof-state"),
+  ).rejects.toThrow("keycloak is unavailable");
+  expect(removed).toEqual([]);
+  expect(memory.state).toEqual({ kubeContext, username: expect.any(String) });
+});

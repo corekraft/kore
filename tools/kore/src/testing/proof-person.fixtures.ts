@@ -10,6 +10,14 @@ export function repositoryOf(
 ): Repository {
   return {
     environment: { name, provider, kubeContext: "k3d-kore-local" },
+    catalog: {
+      components: [
+        {
+          name: "kore-agent-runtime",
+          namespace: "agent-runtime--nonprod",
+        },
+      ],
+    },
   } as unknown as Repository;
 }
 
