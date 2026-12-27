@@ -178,9 +178,14 @@ ruled its limits on 2026-12-27. The owner wants to see that Claude Code, after a
 sign-in, writes an answer, moves to another worker and goes on. This section
 permits that test one time.
 
-For this test, this section stands in place of the conditions before the first
-real sign-in. It also stands in place of the limit "kore-nonprod only". It keeps
-conditions 4, 5 and 7.
+For this test, this section stands in place of these three parts of this
+record:
+
+- the conditions before the first real sign-in
+- the conditions under "Snapshots that Substrate can still make"
+- the limit "kore-nonprod only".
+
+It keeps conditions 4, 5 and 7 of the first of these parts.
 
 The snapshot of this test is a copy of the sign-in outside its sandbox. For this
 test only, this record permits that copy.
@@ -231,6 +236,11 @@ sandbox still answers. Then the run deletes. No second try runs on the same day.
 
 - This section is on `main`. It reaches `main` only after the second yes of the
   owner for the exact plan.
+- The second yes of the owner names the exact plan by its sha256 sum. The
+  permission of owner-main names the run script by its sha256 sum. Only that
+  script runs.
+- The owner checks that they can find the place in the account settings that
+  ends the entry.
 - The same path ran with a made-up secret and passed.
 - A run with no real account covers the path up to the sign-in prompt. It shows
   that no log holds a made-up text that a person typed. It shows that a
@@ -411,7 +421,7 @@ stays on hold. Kore buys no API key.
 
 - No person signs in with a real account before each condition and each limit of
   this record is in place. This record builds none of the conditions, limits or
-  end rules.
+  end rules. The one test of a move is the only exception.
 - Each other agent sandbox keeps the rule: no token enters it.
 - Git holds no copy of the sign-in, not even encrypted.
 - Another credential in a sandbox is a violation of this record. A copy of the
