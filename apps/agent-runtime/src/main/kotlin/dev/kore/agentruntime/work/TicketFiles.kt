@@ -1,6 +1,8 @@
 package dev.kore.agentruntime.work
 
+import dev.kore.agentruntime.result.DeletedFile
 import dev.kore.agentruntime.result.ProtectedFiles
+import dev.kore.agentruntime.result.SecretForms
 
 class WorkFilesRefused(
     val entry: String,
@@ -10,20 +12,25 @@ class WorkFilesRefused(
     )
 
 internal object TicketFiles {
+    private const val NAME_LIMIT = 200
     private val prodToken = Regex("""(^|[/._-])prod([/._-]|$)""")
     private val keyFile = Regex("""(\.(key|pem|age|p12|pfx|jks|keystore)|(^|/)id_(rsa|ed25519|ecdsa)[^/]*)$""")
     private val imageFiles = setOf("apps/agent-runtime/image/relay.py", "apps/agent-runtime/image/test_relay.py")
     private val refusedFolders =
         listOf(
+            listOf("apps", "agent-runtime", "src"),
             listOf("apps", "grants"),
             listOf("apps", "credential-provider"),
             listOf("tools", "kore", "src", "security"),
             listOf("tools", "kore", "src", "ticket-result"),
             listOf("tools", "kore", "integration", "contracts"),
         )
-    private val refusedNames = setOf("resources", "migrations", "migration")
-    private val agentRuntimeRoot = listOf("apps", "agent-runtime", "src")
-    private val agentRuntimePackages = setOf("result", "work", "policy")
+    private val refusedWords =
+        listOf(
+            "guard", "policy", "policies", "admission", "authoriz", "authz", "rbac", "permission", "credential",
+            "secret", "grants", "security", "signin", "sign-in", "login", "token", "keycloak", "session", "password",
+        )
+    private val refusedNames = setOf("auth", "access", "identity", "gate", "gates", "resources", "migrations", "migration")
 
     fun listedBy(body: String): List<String> {
         val lines = body.lines()
@@ -44,7 +51,7 @@ internal object TicketFiles {
         return entries
     }
 
-    fun refusedEntry(entries: List<String>): String? = entries.firstOrNull(::refused)
+    fun refusedEntry(entries: List<String>): String? = entries.firstOrNull { !startable(it) }
 
     fun allows(
         entries: List<String>,
@@ -55,6 +62,20 @@ internal object TicketFiles {
         entries: List<String>,
         path: String,
     ): Boolean = allows(entries, path) && allowedForm(path) && !refused(path)
+
+    fun nameable(path: String): Boolean =
+        path.length <= NAME_LIMIT && path.all { it in ' '..'~' } && !SecretForms.foundIn(DeletedFile(path))
+
+    private fun startable(entry: String): Boolean =
+        if (entry.endsWith("/")) atOrBelowRoot(entry) && !refused(entry) else permits(listOf(entry), entry)
+
+    private fun atOrBelowRoot(folder: String): Boolean {
+        val parts = folder.trimEnd('/').split('/')
+        val appSource = parts.size >= 3 && parts[0] == "apps" && parts[2] == "src"
+        val appNestedSource = parts.size >= 4 && parts[0] == "apps" && parts[2] in setOf("bff", "frontend") && parts[3] == "src"
+        val tool = parts.size >= 3 && parts[0] == "tools" && parts[1] == "kore" && parts[2] in setOf("src", "integration")
+        return appSource || appNestedSource || tool || parts[0] == "docs"
+    }
 
     private fun allowedForm(path: String): Boolean {
         val parts = path.split('/')
@@ -73,22 +94,21 @@ internal object TicketFiles {
             ProtectedFiles.holds(path.trimEnd('/')) ||
             "keys" in parts ||
             keyFile.containsMatchIn(lower) ||
-            parts.any { "rbac" in it } ||
-            lower.startsWith("infra/policies/") ||
             prodToken.containsMatchIn(lower) ||
             lower.startsWith("docs/agents/") ||
             parts.first() == "docs" && ("decisions" in parts || "ideas" in parts) ||
-            parts.any { it in refusedNames } ||
-            refusedFolders.any { startsWithSegments(parts, it) } ||
-            agentRuntimePackage(parts)
+            parts.any(::refusedSegment) ||
+            refusedFolders.any { startsWithSegments(parts, it) }
     }
 
-    private fun agentRuntimePackage(parts: List<String>): Boolean =
-        parts.size > 8 &&
-            startsWithSegments(parts, agentRuntimeRoot) &&
-            parts[3] in setOf("main", "test") &&
-            parts.subList(4, 8) == listOf("kotlin", "dev", "kore", "agentruntime") &&
-            parts[8] in agentRuntimePackages
+    private fun refusedSegment(segment: String): Boolean {
+        val stem = segment.substringBeforeLast('.', segment)
+        return refusedWords.any { segment.contains(it) } ||
+            segment in refusedNames ||
+            stem in refusedNames ||
+            segment.startsWith("gate-") ||
+            segment.contains("-gate")
+    }
 
     private fun startsWithSegments(
         parts: List<String>,

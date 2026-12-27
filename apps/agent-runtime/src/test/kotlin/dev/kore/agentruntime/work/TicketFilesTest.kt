@@ -5,6 +5,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 class TicketFilesTest {
     @Test
@@ -96,7 +99,7 @@ class TicketFilesTest {
 
     @Test
     fun `leaves docs and the agent runtime app unrefused`() {
-        listOf("docs/note.md", "apps/agent-runtime/", "apps/agent-runtime/src/main/kotlin/Main.kt", "docs/domains/agent-runtime/CHARTER.md")
+        listOf("docs/note.md", "apps/agent-runtime/image/relay.py", "docs/domains/agent-runtime/CHARTER.md")
             .forEach { entry ->
                 assertNull(TicketFiles.refusedEntry(listOf(entry)), entry)
             }
@@ -108,7 +111,7 @@ class TicketFilesTest {
 
     @Test
     fun `permits a change of the source of an app, of its bff and of its frontend`() {
-        listOf("apps/agent-runtime/src/main/kotlin/Main.kt", "apps/web/bff/src/Route.kt", "apps/web/frontend/src/App.tsx").forEach(::assertPermitted)
+        listOf("apps/web/src/Main.kt", "apps/web/bff/src/Route.kt", "apps/web/frontend/src/App.tsx").forEach(::assertPermitted)
     }
 
     @Test
@@ -164,17 +167,80 @@ class TicketFilesTest {
     }
 
     @Test
-    fun `refuses a change in the result, work and policy packages of agent-runtime, main and test`() {
+    fun `refuses a change anywhere under apps agent-runtime src, main and test`() {
         listOf(
-            "apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/result/ResultCheck.kt",
-            "apps/agent-runtime/src/test/kotlin/dev/kore/agentruntime/work/StoredTicketWorkTest.kt",
-            "apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/policy/Policy.kt",
+            "apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/api/Controller.kt",
+            "apps/agent-runtime/src/test/kotlin/dev/kore/agentruntime/api/ControllerTest.kt",
         ).forEach(::assertRefused)
+        assertPermitted("apps/agent-runtime/image/relay.py")
     }
 
     @Test
     fun `refuses a path in a new top folder that the section names, without a change to the list`() {
         assertFalse(TicketFiles.permits(listOf("newtop/src/Main.kt"), "newtop/src/Main.kt"))
         assertFalse(TicketFiles.permits(listOf("newtop/"), "newtop/src/Main.kt"))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "guard", "policy", "policies", "admission", "authoriz", "authz", "rbac", "permission", "credential",
+            "secret", "grants", "security", "signin", "sign-in", "login", "token", "keycloak", "session", "password",
+        ],
+    )
+    fun `refuses a path segment that contains the word`(word: String) {
+        assertRefused("apps/web/src/my-$word.kt")
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["auth", "access", "identity", "gate", "gates"])
+    fun `refuses a path segment that equals the word, and a file name equal to it without its extension`(word: String) {
+        assertRefused("apps/web/src/$word/Main.kt")
+        assertRefused("apps/web/src/$word.ts")
+    }
+
+    @Test
+    fun `refuses a path segment that begins with gate-`() {
+        assertRefused("apps/web/src/gate-one.kt")
+    }
+
+    @Test
+    fun `refuses a path segment that has -gate in it`() {
+        assertRefused("apps/web/src/one-gate.kt")
+    }
+
+    @Test
+    fun `names a changed path in the answer only when it is printable ASCII`() {
+        assertTrue(TicketFiles.nameable("apps/web/src/Main.kt"))
+        assertFalse(TicketFiles.nameable("apps/web/src/Main\u00e9.kt"))
+        assertFalse(TicketFiles.nameable("apps/web/src/Main\u0007.kt"))
+    }
+
+    @Test
+    fun `names a changed path in the answer only when it has at most 200 characters`() {
+        val path = "apps/web/src/" + "a".repeat(184) + ".kt"
+        assertEquals(200, path.length)
+        assertTrue(TicketFiles.nameable(path))
+        assertFalse(TicketFiles.nameable(path + "a"))
+    }
+
+    @Test
+    fun `names a changed path in the answer only when SecretForms finds nothing in the path`() {
+        assertFalse(TicketFiles.nameable("apps/web/src/ghp_" + "a".repeat(36) + ".kt"))
+    }
+
+    @Test
+    fun `refuses at the start a named file that no allowed form permits, such as apps agent-runtime flags yaml`() {
+        assertThrows<WorkFilesRefused> { TicketFiles.checkedBy("## Files\n\n- `apps/agent-runtime/flags.yaml`\n") }
+    }
+
+    @Test
+    fun `accepts at the start a named folder at or below an allowed root`() {
+        assertEquals(listOf("apps/web/src/", "docs/"), TicketFiles.checkedBy("## Files\n\n- `apps/web/src/`\n- `docs/`\n"))
+    }
+
+    @Test
+    fun `refuses at the start a named folder above an allowed root`() {
+        assertThrows<WorkFilesRefused> { TicketFiles.checkedBy("## Files\n\n- `apps/web/`\n") }
     }
 }
