@@ -43,7 +43,7 @@ class RegistrationKeysTest {
     }
 
     @Test
-    fun `fails naming the host, the port and the cause when the port is in use`() {
+    fun `fails naming the host, the port, the cause, a next step and the key set variables when the port is in use`() {
         ServerSocket(0).use { busy ->
             val port = busy.localPort
             assertThatThrownBy { RegistrationKeys(port = port) }
@@ -52,6 +52,8 @@ class RegistrationKeysTest {
                 .hasMessageContaining("127.0.0.1 port $port")
                 .hasMessageContaining("The cause:")
                 .hasMessageContaining("Pass a free port and a local host, or omit them for loopback and a free port.")
+                .hasMessageContaining(RegistrationTarget.KEY_SET_HOST_VARIABLE)
+                .hasMessageContaining(RegistrationTarget.KEY_SET_PORT_VARIABLE)
         }
     }
 
