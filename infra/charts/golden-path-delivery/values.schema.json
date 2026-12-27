@@ -192,8 +192,12 @@
       "maxLength": 253,
       "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$"
     },
+    "componentDeclarations": {
+      "description": "Set by kore only while golden-path-app-images is on. The ApplicationSet then reads each Service record's spec.components: a record that names bff and no frontend gets the parameter hasFrontend false in place of frontend.image, and every other record keeps frontend.image. Absent, the ApplicationSet renders as before.",
+      "type": "boolean"
+    },
     "appImages": {
-      "description": "Maps a Service's name to the signed app image references its frontend and bff run in place of the template images. Absent, every Service runs the template images.",
+      "description": "Maps a Service's name to the signed app image references its frontend and bff run in place of the template images. A service whose lock has only a bff image has no frontend key. Absent, every Service runs the template images.",
       "type": "object",
       "propertyNames": {
         "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
@@ -348,7 +352,7 @@
     },
     "appImage": {
       "type": "object",
-      "required": ["frontend", "bff"],
+      "required": ["bff"],
       "additionalProperties": false,
       "properties": {
         "frontend": { "$ref": "#/definitions/appReference" },

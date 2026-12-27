@@ -38,15 +38,23 @@ export function appImageValues(
   const appImages: NonNullable<GoldenPathDeliveryValues["appImages"]> = {};
   for (const [service, entry] of Object.entries(lock.services)) {
     const { frontend, bff } = entry.components;
-    if (frontend === undefined) {
-      continue;
-    }
     appImages[service] = {
-      frontend: `${frontend.repository}@${frontend.digest}`,
+      ...(frontend === undefined
+        ? {}
+        : { frontend: `${frontend.repository}@${frontend.digest}` }),
       bff: `${bff.repository}@${bff.digest}`,
     };
   }
   return { appImages };
+}
+
+export function componentDeclarationValues(repository: Repository): {
+  componentDeclarations?: true;
+} {
+  if (repository.environment.features?.[goldenPathAppImagesFlag] !== true) {
+    return {};
+  }
+  return { componentDeclarations: true };
 }
 
 export function appImageGhcrPullValues(repository: Repository): {
