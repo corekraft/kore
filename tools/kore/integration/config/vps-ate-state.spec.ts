@@ -132,10 +132,10 @@ test.each([
 
 test("a disk that is too small is refused before it is formatted", async () => {
   const node = await host();
-  await node.attachDisk("", 29);
+  await node.attachDisk("", 9);
   const result = await node.run(on);
   expect(result.code).not.toBe(0);
-  expect(result.output).toMatch("is smaller than 30 GiB");
+  expect(result.output).toMatch("is smaller than 10 GiB");
   expect(await node.calls()).toEqual(["chattr +i"]);
 });
 

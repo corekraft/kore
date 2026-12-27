@@ -74,7 +74,7 @@ test("with the flag of the service off, the setup chart makes no copy", async ()
 
 test("with the flag of the service on and no sandbox image, the install fails and says what to set", async () => {
   await expect(
-    setupChart("features.agent-runtime-service=true"),
+    setupChart("features.agent-runtime-service=true", "sandbox.image="),
   ).rejects.toThrow(
     /there is no actor template for the service\. Set sandbox\.image to the sandbox image with its digest, or turn agent-runtime-service off\./,
   );

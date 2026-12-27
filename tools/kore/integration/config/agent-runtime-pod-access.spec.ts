@@ -55,8 +55,6 @@ async function manifests(
   return rendered(
     { ...repository, environment: { ...environment, features } },
     "kore-agent-runtime",
-    "--set-string",
-    `image.digest=${digest}`,
     ...args,
   );
 }
@@ -133,7 +131,9 @@ test("the pod carries a checksum of the actor template beside that of the flags,
     "checksum/actor-template": "fedcba9876543210",
     "checksum/flags": expect.stringMatching(/^[0-9a-f]{64}$/),
   });
-  expect(await podAnnotations()).toBeUndefined();
+  expect(await podAnnotations()).toEqual({
+    "checksum/flags": expect.stringMatching(/^[0-9a-f]{64}$/),
+  });
 });
 
 test("the pod takes a short-lived token, its router identity, the CA and the files, and no optional source, so it does not start before each one exists", async () => {
@@ -205,7 +205,11 @@ test("in Substrate the service has rights only in its own atespace: the access p
   ]);
   const setup = parseAllDocuments(stdout)
     .map((document) => document.toJS() as Rendered | null)
-    .find((manifest) => manifest?.metadata.name === "substrate-setup")!.data!;
+    .find(
+      (manifest) =>
+        manifest?.kind === "ConfigMap" &&
+        manifest.metadata.name === "substrate-setup",
+    )!.data!;
   const account = deployed(await manifests(true)).serviceAccountName;
 
   expect(JSON.parse(setup["actor-template.json"]!).metadata.atespace).toBe(

@@ -20,8 +20,13 @@ import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
+import dev.kore.agentruntime.result.GitHubHosts
+import dev.kore.agentruntime.result.HttpGitHubTransport
 import dev.kore.agentruntime.sandbox.ArchivePort
+import dev.kore.agentruntime.sandbox.CredentialFilter
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
+import dev.kore.agentruntime.sandbox.NoFilter
+import dev.kore.agentruntime.sandbox.NoResults
 import dev.kore.agentruntime.sandbox.ResultsPort
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.ServiceHistory
@@ -39,6 +44,9 @@ import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import dev.kore.agentruntime.substrate.withTemplateFile
+import dev.kore.agentruntime.work.GitHubTicketSources
+import dev.kore.agentruntime.work.StoredTicketWork
+import dev.kore.agentruntime.work.TicketWork
 import jakarta.servlet.http.HttpServletRequest
 import java.io.File
 import java.nio.file.Path
@@ -177,6 +185,7 @@ class AgentRuntimeConfiguration {
         notices: ServiceHistory,
         flags: FlagSource,
         person: PersonValues,
+        credentialFilter: ObjectProvider<CredentialFilter>,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -188,14 +197,35 @@ class AgentRuntimeConfiguration {
         identity = identity.getIfAvailable(),
         signIns = signIns.getIfAvailable { signInFor(cluster) },
         history = notices,
-        results = results.getIfAvailable { ResultsPort { false } },
+        results = results.getIfAvailable { NoResults },
         flags = flags,
         personClientId = person.clientId,
+        credentialFilter = credentialFilter.getIfAvailable { NoFilter },
     )
 
     @Bean
     fun expirySweeper(service: SandboxService, settings: AgentRuntimeSettings, clock: Clock): ExpirySweeper =
         ExpirySweeper(service, settings, clock)
+
+    @Bean
+    fun ticketWork(
+        cluster: SandboxCluster,
+        settings: AgentRuntimeSettings,
+        person: PersonValues,
+    ): TicketWork? {
+        val relay = (cluster as? SubstrateSandboxCluster)?.workRelay() ?: return null
+        val hosts = GitHubHosts.PUBLIC
+        val sources =
+            GitHubTicketSources(
+                HttpGitHubTransport(hosts.api, hosts),
+                HttpGitHubTransport(hosts.source, hosts),
+                person.ownerLogin,
+            )
+        val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
+        return StoredTicketWork(Path.of(settings.substrate.records), sources, relay) { sandbox, text ->
+            log.warn("The work of the sandbox {} stopped because a secret is in the result of the ticket: {}", sandbox, text)
+        }
+    }
 
     @Bean
     fun personValues(

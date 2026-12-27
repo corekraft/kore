@@ -175,3 +175,90 @@ describe("isCockpitSnapshot checks a value against the snapshot contract", () =>
     expect(isCockpitSnapshot(null)).toBe(false);
   });
 });
+
+const OTHER = "https://github.com/invented/tool/issues/";
+
+function built(plan: string) {
+  const said: string[] = [];
+  const snapshot = buildSnapshot(
+    input({
+      plans: [{ service: "demo", planFile: "demo.md", text: plan }],
+      onLeftOut: (line) => said.push(line),
+    }),
+  );
+  return { steps: snapshot.plans[0]!.steps, said };
+}
+
+describe("buildSnapshot and a ticket link of another github.com owner", () => {
+  const text = PLAN_TEXT.replaceAll(
+    "https://github.com/corekraft/kore/issues/",
+    OTHER,
+  );
+
+  it("keeps the row and its text without the link, and says so", () => {
+    const own = built(PLAN_TEXT).steps;
+
+    const { steps, said } = built(text);
+
+    expect(own[0]!.proofLink).not.toBeNull();
+
+    expect(steps).toEqual(
+      own.map((step) => ({ ...step, link: null, proofLink: null })),
+    );
+    expect(said).toEqual(
+      [
+        ["proofLink", own[0]!.title],
+        ["link", own[1]!.title],
+      ].map(
+        ([field, title]) =>
+          `The snapshot leaves out a link outside https://github.com/corekraft/, the ${field} of the step "${title}" in infra/plans/demo.md. The row shows its text without it. Link a ticket of corekraft to show a link.\n`,
+      ),
+    );
+  });
+
+  it("writes no owner or repository name of a left-out link into the notice or the snapshot", () => {
+    const token = ["gh", "o_", "0".repeat(16)].join("");
+    const plan = text.replace(
+      `${OTHER}1002`,
+      `https://github.com/invented/${token}/issues/1002`,
+    );
+
+    const { steps, said } = built(plan);
+
+    for (const written of [said.join(""), JSON.stringify(steps)]) {
+      expect(written).not.toContain(token);
+      expect(written).not.toContain("invented");
+    }
+  });
+
+  it("leaves a link with a token of a known form in place, and the refusal holds its field and not the token", () => {
+    const token = ["gh", "p_", "0".repeat(16)].join("");
+    const plan = text.replace(
+      `${OTHER}1002`,
+      `https://github.com/invented/${token}/issues/1002`,
+    );
+    let refused: unknown;
+    let said: string[] = [];
+
+    try {
+      said = built(plan).said;
+    } catch (error) {
+      refused = error;
+    }
+
+    expect(refused).toMatchObject({
+      secretPaths: ["$.plans[0].steps[1].link"],
+    });
+    expect(String(refused)).not.toContain(token);
+    expect(said.join("")).not.toContain(token);
+  });
+
+  it("keeps a link of corekraft and says nothing", () => {
+    const { steps, said } = built(PLAN_TEXT);
+
+    expect(steps[1]!.link).toBe(
+      "https://github.com/corekraft/kore/issues/1002",
+    );
+    expect(said).toEqual([]);
+  });
+});

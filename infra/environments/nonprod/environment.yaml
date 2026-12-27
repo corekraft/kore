@@ -54,7 +54,7 @@
     },
   "features":
     {
-      "agent-runtime-images": false,
+      "agent-runtime-images": true,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
@@ -71,11 +71,11 @@
       "argocd-registry-trust": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
-      "agent-runtime-service": false,
+      "agent-runtime-service": true,
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": true,
-      "agent-runtime-operator-client": false,
-      "agent-runtime-owner-client": false,
+      "agent-runtime-operator-client": true,
+      "agent-runtime-owner-client": true,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,

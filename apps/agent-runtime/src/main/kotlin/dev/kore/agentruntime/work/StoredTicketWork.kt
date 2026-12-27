@@ -1,0 +1,394 @@
+package dev.kore.agentruntime.work
+
+import dev.kore.agentruntime.result.DeletedFile
+import dev.kore.agentruntime.result.FileChange
+import dev.kore.agentruntime.result.ResultCheck
+import dev.kore.agentruntime.result.ResultVerdict
+import dev.kore.agentruntime.result.SecretForms
+import dev.kore.agentruntime.result.WrittenFile
+import java.io.ByteArrayInputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.HexFormat
+import java.util.zip.ZipInputStream
+import org.slf4j.LoggerFactory
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+
+class StoredTicketWork(
+    private val volume: Path,
+    private val sources: TicketSources,
+    private val relay: WorkRelay,
+    private val warnOwner: (sandbox: String, text: String) -> Unit,
+) : TicketWork {
+    private val json = JsonMapper.builder().build()
+    private val check = ResultCheck()
+    private val log = LoggerFactory.getLogger(StoredTicketWork::class.java)
+
+    @Synchronized
+    override fun resultBytes(sandbox: String): ByteArray {
+        val dir = dirOf(sandbox)
+        val record = readWork(dir) ?: throw WorkNotStarted()
+        if (record.state != WorkState.CHECKED) throw WorkNoResult()
+        val resultFile = dir.resolve(RESULT)
+        if (!Files.exists(resultFile)) throw WorkNoResult()
+        return Files.readAllBytes(resultFile)
+    }
+
+    @Synchronized
+    override fun call(
+        sandbox: String,
+        ticket: Int,
+    ): WorkStatus {
+        val dir = dirOf(sandbox)
+        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null)
+        if (record.code == SECRET && record.ticket != ticket) throw SecretInResult()
+        if (record.ticket != ticket) throw WorkBusy()
+        if (record.settled) return record.status()
+        if (record.code == NOT_STARTED) {
+            val notStarted = relay.read(sandbox)
+            if (notStarted == null || notStarted == RelayState.NotStarted) return startWork(sandbox, dir, ticket, record)
+            return settle(sandbox, dir, record, notStarted).status()
+        }
+        val state = relay.read(sandbox)
+        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record)
+        return settle(sandbox, dir, record, state).status()
+    }
+
+    private fun startWork(
+        sandbox: String,
+        dir: Path,
+        ticket: Int,
+        previous: Record?,
+    ): WorkStatus {
+        val source = sources.read(ticket)
+        if (!COMMIT.matches(source.base)) {
+            log.warn("The source base commit does not match the commit ID pattern, so the ticket is not usable: base {}", sanitize(source.base))
+            throw TicketNotUsable()
+        }
+        val paths = pathsOf(source.archive)
+        val ticketText = "${source.title}\n${source.body}"
+        val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, confirmed = false)
+        Files.createDirectories(dir)
+        val pathsBefore = if (Files.exists(dir.resolve(PATHS))) Files.readAllBytes(dir.resolve(PATHS)) else null
+        writeAtomic(dir.resolve(PATHS), paths.joinToString("\n").toByteArray())
+        save(dir, record, null)
+        val state =
+            try {
+                relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive)
+            } catch (refused: RelayRefused) {
+                val reason =
+                    when (refused.status) {
+                        BUSY -> WorkRefusal.CLAUDE_NOT_WAITING
+                        BAD_SOURCE, TOO_LARGE_SOURCE -> WorkRefusal.SOURCE_REFUSED
+                        else -> WorkRefusal.RELAY_NOT_STARTED
+                    }
+                refuse(dir, previous, pathsBefore, reason)
+            } catch (errored: RelayErrored) {
+                relay.read(sandbox) ?: refuse(dir, previous, pathsBefore, WorkRefusal.RELAY_NOT_STARTED)
+            }
+        return settle(sandbox, dir, record, state).status()
+    }
+
+    private fun refuse(
+        dir: Path,
+        previous: Record?,
+        pathsBefore: ByteArray?,
+        reason: WorkRefusal,
+    ): Nothing {
+        if (previous != null && previous.confirmed && pathsBefore != null) {
+            save(dir, previous, null)
+            writeAtomic(dir.resolve(PATHS), pathsBefore)
+        } else {
+            Files.deleteIfExists(dir.resolve(WORK))
+            Files.deleteIfExists(dir.resolve(PATHS))
+        }
+        throw WorkRefused(reason)
+    }
+
+    private fun settle(
+        sandbox: String,
+        dir: Path,
+        record: Record,
+        state: RelayState?,
+    ): Record {
+        if (state == null) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_LOST"), null)
+        val known = record.copy(confirmed = true)
+        return when (state) {
+            RelayState.Working -> finish(sandbox, dir, known.become(WorkState.WORKING, null), null)
+            RelayState.Waiting -> finish(sandbox, dir, known.become(WorkState.WAITING, null), null)
+            RelayState.NotStarted -> finish(sandbox, dir, known.become(WorkState.FAILED, NOT_STARTED), null)
+            RelayState.Unreadable -> finish(sandbox, dir, known.become(WorkState.REFUSED, "RESULT_UNREADABLE"), null)
+            RelayState.TooLarge -> finish(sandbox, dir, known.become(WorkState.REFUSED, "RESULT_TOO_LARGE"), null)
+            is RelayState.Ended -> ended(sandbox, dir, known, state.changes)
+        }
+    }
+
+    private fun ended(
+        sandbox: String,
+        dir: Path,
+        record: Record,
+        changes: List<FileChange>,
+    ): Record {
+        if (changes.isEmpty()) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_EMPTY"), null)
+        refusalOf(record.ticket, changes, sourcePathsOf(dir))?.let { return finish(sandbox, dir, record.become(WorkState.REFUSED, it), null) }
+        return when (val verdict = check.check(changes)) {
+            is ResultVerdict.Refused ->
+                finish(sandbox, dir, record.become(WorkState.REFUSED, verdict.refusal.name), null)
+            is ResultVerdict.Accepted -> {
+                val digest = digestOf(record, changes)
+                val result = resultJson(record, digest, changes, verdict.namedToReader)
+                finish(sandbox, dir, record.become(WorkState.CHECKED, null, digest), result)
+            }
+        }
+    }
+
+    private fun refusalOf(
+        ticket: Int,
+        changes: List<FileChange>,
+        sourcePaths: Set<String>,
+    ): String? {
+        val written = changes.filterIsInstance<WrittenFile>()
+        return when {
+            changes.any(SecretForms::foundIn) -> SECRET
+            changes.any { !pathAllowed(ticket, it.path) } ||
+                changes.any { it is DeletedFile && (CodeWay.holds(ticket) || it.path !in sourcePaths) } -> "RESULT_PATH"
+            written.any { !textAllowed(it.content) } -> "RESULT_TEXT"
+            written.any { it.mode != "100644" } -> "RESULT_MODE"
+            else -> null
+        }
+    }
+
+    private fun pathAllowed(
+        ticket: Int,
+        path: String,
+    ): Boolean {
+        if (CodeWay.holds(ticket)) return CodeWay.changes(ticket, path)
+        val lower = path.lowercase()
+        return path.startsWith("docs/") &&
+            path.endsWith(".md") &&
+            !lower.startsWith("docs/agents/") &&
+            lower.substringAfterLast('/') !in setOf("agents.md", "claude.md") &&
+            path.codePoints().allMatch { plainCodePoint(it) }
+    }
+
+    private fun textAllowed(content: ByteArray): Boolean {
+        val text =
+            try {
+                Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(content)).toString()
+            } catch (failure: CharacterCodingException) {
+                return false
+            }
+        return text.codePoints().allMatch { it == '\n'.code || it == '\t'.code || plainCodePoint(it) }
+    }
+
+    private fun plainCodePoint(code: Int): Boolean =
+        !Character.isISOControl(code) &&
+            Character.getType(code) !in UNPLAIN_TYPES &&
+            code !in UNPLAIN_CODES &&
+            code !in UNPLAIN_RANGE
+
+    private fun finish(
+        sandbox: String,
+        dir: Path,
+        next: Record,
+        result: ByteArray?,
+    ): Record {
+        save(dir, next, result)
+        if (next.code == SECRET) warnOwner(sandbox, OWNER)
+        return next
+    }
+
+    private fun digestOf(
+        record: Record,
+        changes: List<FileChange>,
+    ): String {
+        val text = StringBuilder("${record.ticket}\n${record.base}\n")
+        changes.sortedBy { it.path }.forEach { change ->
+            when (change) {
+                is WrittenFile -> text.append("${change.path}\u0000${change.mode}\u0000${sha(change.content)}\n")
+                is DeletedFile -> text.append("${change.path}\u0000deleted\n")
+            }
+        }
+        return sha(text.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    private fun resultJson(
+        record: Record,
+        digest: String,
+        changes: List<FileChange>,
+        named: List<String>,
+    ): ByteArray {
+        val files =
+            changes.sortedBy { it.path }.map { change ->
+                when (change) {
+                    is WrittenFile ->
+                        mapOf(
+                            "path" to change.path,
+                            "mode" to change.mode,
+                            "content" to Base64.getEncoder().encodeToString(change.content),
+                        )
+                    is DeletedFile -> mapOf("path" to change.path, "deleted" to true)
+                }
+            }
+        return json.writeValueAsBytes(
+            mapOf("ticket" to record.ticket, "base" to record.base, "digest" to digest, "files" to files, "named" to named),
+        )
+    }
+
+    private fun save(
+        dir: Path,
+        record: Record,
+        result: ByteArray?,
+    ) {
+        Files.createDirectories(dir)
+        if (result == null) {
+            Files.deleteIfExists(dir.resolve(RESULT))
+        } else {
+            writeAtomic(dir.resolve(RESULT), result)
+        }
+        writeAtomic(dir.resolve(WORK), json.writeValueAsBytes(record.toMap()))
+    }
+
+    private fun writeAtomic(
+        file: Path,
+        bytes: ByteArray,
+    ) {
+        val temp = Files.createTempFile(file.parent, file.fileName.toString(), ".tmp")
+        Files.write(temp, bytes)
+        Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    private fun readWork(dir: Path): Record? {
+        val file = dir.resolve(WORK)
+        if (!Files.exists(file)) return null
+        return try {
+            parse(json.readTree(Files.readAllBytes(file)))
+        } catch (failure: Exception) {
+            log.warn("The work record is corrupted: file {} class {}", file, failure.javaClass.simpleName)
+            throw WorkRecordUnreadable()
+        }
+    }
+
+    private fun parse(node: JsonNode): Record =
+        Record(
+            ticket = node.get("ticket").asInt(),
+            base = node.get("base").asText(),
+            ticketSha256 = node.get("ticketSha256").asText(),
+            state = WorkState.valueOf(node.get("state").asText().uppercase()),
+            code = node.get("code").takeUnless { it.isNull() }?.asText(),
+            digest = node.get("digest").takeUnless { it.isNull() }?.asText(),
+            confirmed = node.get("confirmed")?.asBoolean() ?: false,
+        )
+
+    private fun dirOf(sandbox: String): Path {
+        require(sandbox.isNotEmpty() && sandbox != "." && sandbox != ".." && '/' !in sandbox && '\\' !in sandbox) {
+            "No sandbox named `$sandbox`. Pass a sandbox name with no slash and no dot segment."
+        }
+        return volume.resolve("work").resolve(sandbox)
+    }
+
+    private fun pathsOf(archive: ByteArray): List<String> {
+        val names =
+            ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
+                generateSequence { zip.nextEntry }.filter { !it.isDirectory }.map { it.name }.toList()
+            }
+        val tops = names.map { it.substringBefore('/', "") }.toSet()
+        when {
+            tops.size != 1 -> {
+                log.warn("The archive has {} top-level directories instead of 1, so the source is unreadable: tops {}", tops.size, tops.map { sanitize(it) })
+                throw SourceUnreadable()
+            }
+            tops.single().isEmpty() -> {
+                log.warn("The archive top-level directory name is empty, so the source is unreadable")
+                throw SourceUnreadable()
+            }
+            names.any { '\n' in it || '\r' in it } -> {
+                val problemNames = names.filter { '\n' in it || '\r' in it }.map { sanitize(it) }
+                log.warn("The archive entry names contain forbidden characters, so the source is unreadable: names {}", problemNames)
+                throw SourceUnreadable()
+            }
+        }
+        return names.map { it.substringAfter('/') }
+    }
+
+    private fun sourcePathsOf(dir: Path): Set<String> {
+        val file = dir.resolve(PATHS)
+        return try {
+            Files.readAllLines(file).toSet()
+        } catch (failure: Exception) {
+            log.warn("The source paths are corrupted: file {} class {}", file, failure.javaClass.simpleName)
+            throw WorkRecordUnreadable()
+        }
+    }
+
+    private fun sha(bytes: ByteArray): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    private fun sanitize(value: String): String {
+        val limited = if (value.length > 200) value.substring(0, 200) else value
+        return limited.map { if (it.isISOControl()) '?' else it }.joinToString("")
+    }
+
+    private data class Record(
+        val ticket: Int,
+        val base: String,
+        val ticketSha256: String,
+        val state: WorkState,
+        val code: String?,
+        val digest: String?,
+        val confirmed: Boolean,
+    ) {
+        val settled: Boolean
+            get() =
+                state == WorkState.CHECKED ||
+                    state == WorkState.REFUSED ||
+                    (state == WorkState.FAILED && code != NOT_STARTED)
+
+        fun become(
+            next: WorkState,
+            nextCode: String?,
+            nextDigest: String? = null,
+        ): Record = copy(state = next, code = nextCode, digest = nextDigest)
+
+        fun status(): WorkStatus = WorkStatus(ticket, state, code, digest)
+
+        fun toMap(): Map<String, Any?> =
+            mapOf(
+                "ticket" to ticket,
+                "base" to base,
+                "ticketSha256" to ticketSha256,
+                "state" to state.name.lowercase(),
+                "code" to code,
+                "digest" to digest,
+                "confirmed" to confirmed,
+            )
+    }
+
+    private companion object {
+        const val SECRET = "RESULT_SECRET"
+        const val NOT_STARTED = "WORK_NOT_STARTED"
+        const val BUSY = 409
+        const val BAD_SOURCE = 400
+        const val TOO_LARGE_SOURCE = 413
+        val UNPLAIN_TYPES =
+            setOf(
+                Character.FORMAT,
+                Character.LINE_SEPARATOR,
+                Character.PARAGRAPH_SEPARATOR,
+                Character.PRIVATE_USE,
+                Character.UNASSIGNED,
+            ).map { it.toInt() }.toSet()
+        val UNPLAIN_CODES = setOf(0x115F, 0x1160, 0x3164, 0xFFA0)
+        val UNPLAIN_RANGE = 0xE0100..0xE01EF
+        const val WORK = "work.json"
+        const val PATHS = "source-paths"
+        const val RESULT = "result.json"
+        const val OWNER = "end the sandbox, then end the session in the account settings"
+        val COMMIT = Regex("[0-9a-f]{40}")
+    }
+}

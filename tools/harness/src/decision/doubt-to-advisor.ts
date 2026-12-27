@@ -1,3 +1,4 @@
+import type { MatchParts } from "./matcher.js";
 import { ownerKeeps } from "./no-default-advisor.js";
 
 export const DOUBT_ADVISOR_REASON =
@@ -8,7 +9,7 @@ export interface DoubtRouting {
   readonly charterOn: boolean;
   readonly readable: boolean;
   readonly category: string;
-  readonly text: string;
+  readonly parts: MatchParts;
   readonly screened: string;
   readonly moneyOnly?: boolean;
   readonly zeroCostOn?: boolean;
@@ -20,7 +21,7 @@ export function advisorTakesDoubt(input: DoubtRouting): boolean {
   }
   return !ownerKeeps({
     category: input.category,
-    text: input.text,
+    parts: input.parts,
     screened: input.screened,
     ...(input.moneyOnly === true ? { moneyOnly: true } : {}),
     zeroCostOn: input.zeroCostOn === true,
