@@ -3,7 +3,11 @@ import {
   firstValueMissing,
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
-import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
+import {
+  isReservedName,
+  reservedServiceRefusal,
+  SECRETS_API_FLAG,
+} from "./secrets-openbao-store.js";
 
 export type SecretRole = "read" | "write";
 
@@ -151,6 +155,9 @@ async function writeSecret(
     return reply(deps, request, 400, {
       error: `The service and name must be lower-case letters, digits and hyphens, such as billing/api-key. Rename ${service}/${name}.`,
     });
+  }
+  if (isReservedName(service)) {
+    return reply(deps, request, 400, { error: reservedServiceRefusal });
   }
   const value = parseValue(request.body);
   if (value === undefined) {

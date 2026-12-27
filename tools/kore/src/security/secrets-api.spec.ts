@@ -146,6 +146,20 @@ test("refuses a service or name that is not lower-case letters, digits and hyphe
   expect(write).not.toHaveBeenCalled();
 });
 
+test("refuses a service that starts with kore- with status 400 and the reserved-name message, before the store is called", async () => {
+  const { deps, write } = dependencies();
+  const request: SecretsRequest = {
+    ...put("token-acme-writer"),
+    path: "/v1/suborgs/acme/secrets/kore-api-tokens/billing-sync",
+  };
+  const response = await handleSecretsRequest(request, deps);
+  expect(response.status).toBe(400);
+  expect(JSON.stringify(response.body)).toMatch(
+    /starts with kore-, which the platform reserves for API tokens/,
+  );
+  expect(write).not.toHaveBeenCalled();
+});
+
 test("the response and the logs never hold the value, on success, on refusal and on a store failure", async () => {
   const { deps, log } = dependencies();
   const failing = {

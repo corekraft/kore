@@ -12,13 +12,25 @@ export interface OpenBaoStoreOptions {
 
 type Send = (
   method: string,
-  route: "data" | "metadata",
+  route: "data" | "metadata" | "subkeys",
   key: string,
   body?: unknown,
   query?: string,
 ) => Promise<Response>;
 
-export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
+export interface TokenKeys {
+  version: number;
+  keys: string[];
+}
+
+export interface TokenStore {
+  readTokenKeys(suborg: string, name: string): Promise<TokenKeys | undefined>;
+  listTokens(suborg: string): Promise<SecretSummary[]>;
+}
+
+export function openBaoSecretStore(
+  options: OpenBaoStoreOptions,
+): SecretStore & TokenStore {
   const base = options.address.replace(/\/+$/, "");
   const mount = options.mount ?? "kore-suborgs";
   const transport: Transport =
@@ -51,6 +63,8 @@ export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
     async write(path, value) {
       checkFlag(options.flagOn);
       checkPath(path);
+      checkSuborg(suborgOf(path));
+      checkReservedService(serviceOf(path));
       const response = await send("POST", "data", path, { data: { value } });
       if (!response.ok) {
         throw refusal("write", path, response.status, mount);
@@ -61,9 +75,75 @@ export function openBaoSecretStore(options: OpenBaoStoreOptions): SecretStore {
     async list(suborg) {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
-      return walk(send, mount, suborg, "");
+      const all = await walk(send, mount, suborg, "");
+      return all.filter(
+        (summary) => !isReservedName(summary.name.split("/")[0] ?? ""),
+      );
+    },
+    async readTokenKeys(suborg, name) {
+      checkFlag(options.flagOn);
+      checkSuborg(suborg);
+      checkTokenName(name);
+      return readKeys(send, mount, tokenPath(suborg, name));
+    },
+    async listTokens(suborg) {
+      checkFlag(options.flagOn);
+      checkSuborg(suborg);
+      return walk(send, mount, `${suborg}/${TOKEN_SERVICE}`, "");
     },
   };
+}
+
+export const TOKEN_SERVICE = "kore-api-tokens";
+
+export const RESERVED_PREFIX = "kore-";
+
+export const reservedServiceRefusal = `That service name starts with ${RESERVED_PREFIX}, which the platform reserves for API tokens. Write the secret under another service name, such as billing, then retry.`;
+
+export function isReservedName(name: string): boolean {
+  return name.startsWith(RESERVED_PREFIX);
+}
+
+function tokenPath(suborg: string, name: string): string {
+  return `${suborg}/${TOKEN_SERVICE}/${name}`;
+}
+
+function suborgOf(path: string): string {
+  return path.split("/")[0] ?? "";
+}
+
+function serviceOf(path: string): string {
+  return path.split("/")[1] ?? "";
+}
+
+function checkReservedService(service: string): void {
+  if (isReservedName(service)) {
+    throw new Error(reservedServiceRefusal);
+  }
+}
+
+async function readKeys(
+  send: Send,
+  mount: string,
+  path: string,
+): Promise<TokenKeys | undefined> {
+  const response = await send("GET", "subkeys", path);
+  if (response.status === 404) {
+    return undefined;
+  }
+  if (!response.ok) {
+    throw refusal("read", path, response.status, mount);
+  }
+  const { data } = await readJson<{
+    data: { metadata?: { version?: number }; subkeys: Record<string, unknown> };
+  }>(response);
+  const version = data.metadata?.version;
+  if (typeof version !== "number") {
+    throw new Error(
+      `OpenBao answered the read of ${path} without its version. Check that the address reaches the KV v2 API of OpenBao, then try again.`,
+    );
+  }
+  return { version, keys: Object.keys(data.subkeys).sort() };
 }
 
 async function walk(
@@ -153,6 +233,19 @@ function checkSuborg(suborg: string): void {
   if (!isSegment(suborg) || suborg.includes("/")) {
     throw new Error(
       `The suborg must be one name, such as acme. Rename "${suborg}".`,
+    );
+  }
+  if (isReservedName(suborg)) {
+    throw new Error(
+      `The suborg ${suborg} starts with ${RESERVED_PREFIX}, which the platform reserves. Rename the suborg, then retry.`,
+    );
+  }
+}
+
+function checkTokenName(name: string): void {
+  if (!isSegment(name) || name.includes("/")) {
+    throw new Error(
+      "The API token name must be one name, such as billing-sync. Rename the token, then retry.",
     );
   }
 }
