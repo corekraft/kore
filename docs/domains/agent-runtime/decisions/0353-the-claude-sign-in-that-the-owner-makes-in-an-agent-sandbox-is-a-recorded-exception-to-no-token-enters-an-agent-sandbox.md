@@ -91,7 +91,38 @@ These can read it:
    owner to end that session in the account settings. Before the first sign-in,
    the owner checks that they can find that place.
 7. A proof with no real account covers the whole path up to the sign-in prompt.
-   Only the owner signs in. No agent types, reads or prints the sign-in.
+   Only the owner signs in. A [helper session](#the-helper-session) can do the browser part. No agent types, reads or prints the sign-in.
+
+### The helper session
+
+On 2026-12-27 the owner said: "yes helper does it for claude logins.. and yes keycloak.. helper does it too". The words of the owner came through a session on the Mac.
+
+A helper session is a Claude session on the computer of the owner. It works in the browser of the owner, on the browser part of a Claude sign-in only.
+
+The owner gives a yes to each sign-in, in the chat of the helper session. A yes from another agent does not count. One yes permits one sign-in in one sandbox.
+
+What the helper does:
+
+- It opens the sign-in page of Claude from the address that Claude Code shows in that one sandbox.
+- It approves the sign-in on that page.
+
+The owner moves the one-time code from the page into the terminal.
+
+What the helper must never do:
+
+- It reads, copies or types no one-time code.
+- It types no password and no code of a second factor. If a page asks for one, the helper stops and calls the owner.
+- It opens no other page and no other tab.
+- It saves no screen picture. It writes the address and the sign-in into no file, chat or log.
+- It reads no token, no cookie and no file of the sandbox.
+
+Four things end it: a no of the owner, an unexpected page, the end of the sitting, and a step that fails. After a failure the owner does the sign-in.
+
+The sign-out stays with the owner. The helper cannot open the settings of the Claude account. Each sandbox that the helper signed in adds one entry that the owner ends by hand.
+
+The rules above are rules for the helper, not a technical limit. The service records the sign-in as the sign-in of the owner.
+
+The approval by the helper is not tested. The first use is the test, with the owner present.
 
 ### Limits on what leaves a marked agent sandbox
 
