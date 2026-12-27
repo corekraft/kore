@@ -210,12 +210,17 @@ test only, this record permits that copy.
 - The script closes the object store for writes before the sign-in. So the
   snapshot stays on the disk of that one node until the deletion. The script
   opens the object store again only when the node holds no snapshot file.
+- The scratch cluster holds Substrate keys. The limit "no real account, token or
+  sign-in" of [the local proof cluster](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-local-proof-cluster)
+  does not apply to this one test. The other limits of that part apply.
 
 #### Who can read the sign-in
 
 The agent in the sandbox and the owner can read it. Root on kore-agent-runner,
 and each identity that controls the containers of that host, can read the
-sandbox and the snapshot. No technical limit stops them.
+sandbox and the snapshot. A cluster administrator of the scratch cluster can read
+them too. So can each identity that can call its Substrate API or open a shell
+there. No technical limit stops them.
 
 #### The end, in the same sitting
 
@@ -238,7 +243,10 @@ sandbox still answers. Then the run deletes. No second try runs on the same day.
   owner for the exact plan.
 - A sha256 sum names the plan that the owner says yes to. The
   permission of owner-main names the run script by its sha256 sum. Only that
-  script runs, and a changed plan needs a new yes.
+  script runs, and a changed plan needs a new yes. The pull request that brings
+  this section to `main` states that sum and the yes of the owner.
+- The yes of the owner also names the delete of this one sandbox. Owner-main
+  records it before the test.
 - The owner checks that they can find the place in the account settings that
   ends the entry.
 - The same path ran with a made-up secret and passed.
@@ -425,5 +433,6 @@ stays on hold. Kore buys no API key.
 - Each other agent sandbox keeps the rule: no token enters it.
 - Git holds no copy of the sign-in, not even encrypted.
 - Another credential in a sandbox is a violation of this record. A copy of the
-  sign-in outside its sandbox is also a violation. Then the lane stops, and the
-  owner ends the session at once.
+  sign-in outside its sandbox is also a violation. The snapshot of the one test
+  of a move is the only exception. Then the lane stops, and the owner ends the
+  session at once.
