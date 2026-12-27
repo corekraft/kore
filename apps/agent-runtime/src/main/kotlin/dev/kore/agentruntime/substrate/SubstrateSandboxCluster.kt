@@ -83,6 +83,8 @@ private const val SUSPENDING = "ACTOR_STATE_SUSPENDING"
 private const val SUSPENDED = "ACTOR_STATE_SUSPENDED"
 private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgument", "FailedPrecondition", "NotFound")
 
+internal fun actorOf(id: String): String = "$ACTOR_PREFIX$id"
+
 class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
@@ -425,8 +427,6 @@ class SubstrateSandboxCluster(
             )
         }
     }
-
-    private fun actorOf(id: String): String = "sandbox-$id"
 
     private fun actor(id: String): JsonNode? {
         val name = actorOf(id)
