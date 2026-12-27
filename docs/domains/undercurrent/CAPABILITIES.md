@@ -89,6 +89,17 @@ capabilities:
       decided-by: [306],
       environments: {},
     },
+    {
+      id: lane-drill-in,
+      title: "A person opens the lane of a product and sees the capabilities worked on now, with their agents, states and spend",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag undercurrent.cockpit-lane-capabilities is not declared yet. The ticket on the lane view declares it.",
+      products: [undercurrent],
+      items: [],
+      decided-by: [315],
+      environments: {},
+    },
   ]
 ---
 
