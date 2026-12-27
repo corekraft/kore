@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import examples from "../../../../apps/undercurrent/schema/text-examples.json" with { type: "json" };
 import list from "../../../../apps/undercurrent/schema/text-rules.json" with { type: "json" };
 import held from "./text-rules.json" with { type: "json" };
+import snapshot from "./snapshot.schema.json" with { type: "json" };
 import {
   brokenRulesOf,
   fixOfRule,
@@ -63,6 +64,18 @@ describe("the one rule list on the one example set", () => {
 describe("the list that the harness holds", () => {
   it("is the list of the schema, so that a harness build needs no other folder", () => {
     expect(held).toEqual(list);
+  });
+
+  it("names as commit fields each field of the snapshot layout that holds a commit", () => {
+    const fields: string[] = [];
+    JSON.stringify(snapshot, (key, value) => {
+      if (value?.$ref === "#/$defs/commit") {
+        fields.push(key);
+      }
+      return value;
+    });
+
+    expect(fields.sort()).toEqual([...list.commitFields].sort());
   });
 });
 

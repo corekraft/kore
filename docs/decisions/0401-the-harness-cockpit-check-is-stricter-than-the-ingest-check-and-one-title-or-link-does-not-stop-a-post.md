@@ -46,7 +46,11 @@ data for every lane and every plan.
   ingest reports the field, the rule and a count, and takes the record. Its
   answers do not change. While the flag is on, the ingest refuses the record. It
   then gives only the place of a key that the layout does not name.
-- **The harness refusal starts at the merge, with no observe stage.** A check
+- **The harness and two post workflows refuse at the merge, with no observe
+  stage.** The workflow [`cockpit-lane-post.yml`](../../.github/workflows/cockpit-lane-post.yml)
+  refuses a lane record through `check-cli.mjs` before it posts. The workflow
+  [`cockpit-factory-post.yml`](../../.github/workflows/cockpit-factory-post.yml)
+  refuses a factory record through the factory schema before it posts. A check
   that only reports would let the text leave the host.
 
 ## Reason

@@ -168,7 +168,7 @@ describe("the rules that refuse a free text", () => {
     ]);
   });
 
-  it("holds the one rule list beside the script", async () => {
+  it("refuses a network address, a local host name and a long run, and takes an allowed link", async () => {
     const input = {
       fs: { writeFile: async () => {}, remove: async () => {} },
       runner: {

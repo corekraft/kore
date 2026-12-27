@@ -59,19 +59,13 @@ test('gives both parts of a capability the slug rule of the list', () => {
 });
 
 test('names as commit fields each field of a layout that holds a commit', () => {
-  for (const name of ['./snapshot.schema.json', '../../../tools/harness/src/cockpit/snapshot.schema.json']) {
-    const fields = [];
-    JSON.stringify(json(name), (key, value) => {
-      if (value?.$ref === '#/$defs/commit') fields.push(key);
-      return value;
-    });
+  const fields = [];
+  JSON.stringify(json('./snapshot.schema.json'), (key, value) => {
+    if (value?.$ref === '#/$defs/commit') fields.push(key);
+    return value;
+  });
 
-    assert.deepEqual(fields.sort(), [...list.commitFields].sort(), name);
-  }
-});
-
-test('gives the harness the same list as its own copy', () => {
-  assert.deepEqual(json('../../../tools/harness/src/cockpit/text-rules.json'), list);
+  assert.deepEqual(fields.sort(), [...list.commitFields].sort());
 });
 
 test('takes and refuses the example slugs', () => {
