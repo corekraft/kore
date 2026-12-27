@@ -627,22 +627,6 @@
               }
             }
           },
-          "401": {
-            "description": "The call has no valid bearer token.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller may not issue worker identities.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
           "409": {
             "description": "The same sandboxId was used before with a different body, or the sandbox of the sandboxId has ended.",
             "content": {
@@ -682,22 +666,6 @@
               }
             }
           },
-          "401": {
-            "description": "The call has no valid bearer token.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller may not read this worker identity.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
           "404": {
             "description": "No worker identity has this id.",
             "content": {
@@ -721,22 +689,6 @@
         "responses": {
           "204": {
             "description": "The worker identity and its grants are revoked. A repeat of the call, and a call for an unknown id, also answer 204."
-          },
-          "401": {
-            "description": "The call has no valid bearer token.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller may not revoke this worker identity.",
-            "content": {
-              "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
-              }
-            }
           }
         }
       }

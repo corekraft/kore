@@ -1632,4 +1632,9 @@
       "home": "platform-releases",
       "why": "Sets who decides a change to the live site, by a merge or a release, and which gates it needs; the owner is not asked.",
     },
+  "0439":
+    {
+      "home": "images",
+      "why": "Makes the image of apps/lanes a public package, because its sources are public and a public package cannot become private again.",
+    },
 }
