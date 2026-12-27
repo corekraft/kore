@@ -6,6 +6,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import {
+  componentRefusal,
   readAppImageLock,
   readServiceSourceRepository,
   verifyAppImageService,
@@ -38,17 +39,12 @@ export async function applyGoldenPathAppImages(
   const subjects = trustedAppSubjects(repository);
   const verified: AppImageLock["services"] = {};
   for (const [service, entry] of services) {
-    const source = await readServiceSourceRepository(
-      repository.root,
-      environment,
-      service,
-    );
-    const verdict = await verifyAppImageService(
+    const verdict = await verdictOf(
+      repository,
       runner,
+      subjects,
       service,
       entry,
-      source.signingRepository,
-      subjects,
     );
     if (verdict === "ready") {
       if (entry.components.frontend === undefined) {
@@ -59,9 +55,7 @@ export async function applyGoldenPathAppImages(
       }
       verified[service] = entry;
     } else {
-      process.stderr.write(
-        `warning: app image service ${service} is absent from its registry, so the delivery keeps the template image for it. To fix: publish the service from its platform workflow, run kore images lock --environment ${environment} --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> with the new commit and digests, then run the command again.\n`,
-      );
+      process.stderr.write(absentWarning(environment, service, entry));
     }
   }
   const appImages = lockedAppImages(verified);
@@ -69,6 +63,41 @@ export async function applyGoldenPathAppImages(
     repository,
     Object.keys(appImages).length === 0 ? undefined : appImages,
   );
+}
+
+async function verdictOf(
+  repository: Repository,
+  runner: Runner,
+  subjects: string[],
+  service: string,
+  entry: AppImageLock["services"][string],
+): Promise<"ready" | "absent"> {
+  const source = await readServiceSourceRepository(
+    repository.root,
+    repository.environment.name,
+    service,
+  );
+  const refusal = componentRefusal(service, source, entry);
+  if (refusal !== undefined) {
+    throw new Error(refusal);
+  }
+  return verifyAppImageService(
+    runner,
+    service,
+    entry,
+    source.signingRepository,
+    subjects,
+  );
+}
+
+function absentWarning(
+  environment: string,
+  service: string,
+  entry: AppImageLock["services"][string],
+): string {
+  const frontendFlag =
+    entry.components.frontend === undefined ? "" : " --frontend sha256:<hex>";
+  return `warning: app image service ${service} is absent from its registry, so the delivery keeps the template image for it. To fix: publish the service from its platform workflow, run kore images lock --environment ${environment} --service ${service} --commit <40 hex>${frontendFlag} --bff sha256:<hex> with the new commit and digests, then run the command again.\n`;
 }
 
 function lockedAppImages(

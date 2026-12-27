@@ -5,6 +5,7 @@ import {
   trustedAppSubjects,
   type Repository,
 } from "../config/index.js";
+import { componentRefusal } from "./app-image-components.js";
 import { readAppImageLock, type AppImageService } from "./app-image-lock.js";
 import { appImageReference } from "./app-image-reference.js";
 import { tailnetForwardApplies } from "./registry.js";
@@ -53,14 +54,18 @@ export async function prepareAppImageCopy(
       `The app image lock of ${name} has no entry for the service ${service}. To fix: run kore images lock for the service, then copy again`,
     );
   }
-  const { signingRepository: source } = await readServiceSourceRepository(
+  const record = await readServiceSourceRepository(
     repository.root,
     name,
     service,
   );
+  const refusal = componentRefusal(service, record, entry);
+  if (refusal !== undefined) {
+    throw new Error(refusal);
+  }
   return {
     entry,
-    source,
+    source: record.signingRepository,
     subjects,
     references: {
       ...(entry.components.frontend === undefined

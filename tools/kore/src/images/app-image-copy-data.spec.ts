@@ -158,6 +158,22 @@ test("refuses a copy when the app image lock is missing", async () => {
   expect(readServiceSourceRepository).not.toHaveBeenCalled();
 });
 
+test("refuses a copy of a stale entry with no frontend when its record declares a frontend, naming the record file", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      board: {
+        commit: entry.commit,
+        components: { bff: entry.components.bff },
+      },
+    },
+  });
+
+  await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
+    "its Service record record.yaml needs a frontend",
+  );
+});
+
 test("refuses a copy when the lock has no entry for the service", async () => {
   vi.mocked(readAppImageLock).mockResolvedValue({
     version: 1,

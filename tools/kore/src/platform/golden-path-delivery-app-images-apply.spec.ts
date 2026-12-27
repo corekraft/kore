@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi, type MockInstance } from "vitest";
 import { trustedAppSubjects, type Repository } from "../config/index.js";
 import {
+  componentRefusal,
   readAppImageLock,
   readServiceSourceRepository,
   verifyAppImageService,
@@ -74,7 +75,12 @@ const run = vi.fn();
 const runner = { run } as unknown as Runner;
 let stderr: MockInstance<typeof process.stderr.write>;
 
-beforeEach(() => {
+beforeEach(async () => {
+  const actual =
+    await vi.importActual<typeof import("../images/index.js")>(
+      "../images/index.js",
+    );
+  vi.mocked(componentRefusal).mockImplementation(actual.componentRefusal);
   vi.mocked(readAppImageLock).mockResolvedValue(lock);
   vi.mocked(trustedAppSubjects).mockReturnValue([subject]);
   vi.mocked(readServiceSourceRepository).mockImplementation(
@@ -87,6 +93,74 @@ beforeEach(() => {
   );
   vi.mocked(verifyAppImageService).mockResolvedValue("ready");
   stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+});
+
+function absentWarningFor(service: string): string {
+  const warning = vi
+    .mocked(stderr)
+    .mock.calls.map(([chunk]) => String(chunk))
+    .find((chunk) => chunk.includes(`app image service ${service} is absent`));
+  if (warning === undefined) {
+    throw new Error(`no absent warning was written for ${service}`);
+  }
+  return warning;
+}
+
+test("refuses a stale entry with no frontend when its record declares a frontend, before it verifies the entry, naming the record file", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      ledger: {
+        commit: sha,
+        components: { bff: lockService("ledger").components.bff },
+      },
+    },
+  });
+
+  await expect(
+    applyGoldenPathAppImages(repositoryWith(flagsOn), runner),
+  ).rejects.toThrow("/repo/services/ledger.yaml needs a frontend");
+  expect(verifyAppImageService).not.toHaveBeenCalled();
+});
+
+test("the absent warning for a bff-only entry names only --bff, because the entry has no frontend", async () => {
+  vi.mocked(readServiceSourceRepository).mockImplementation(
+    async (_root, _environment, service) => ({
+      file: `/repo/services/${service}.yaml`,
+      repository: `github.com/corekraft/${service}`,
+      signingRepository: "github.com/corekraft/kore",
+      declaresFrontend: service !== "ledger",
+    }),
+  );
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      undercurrent: lockService("undercurrent"),
+      ledger: {
+        commit: sha,
+        components: { bff: lockService("ledger").components.bff },
+      },
+    },
+  });
+  vi.mocked(verifyAppImageService).mockImplementation(
+    async (_runner, service) => (service === "ledger" ? "absent" : "ready"),
+  );
+
+  await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
+
+  const warning = absentWarningFor("ledger");
+  expect(warning).toContain("--bff sha256:<hex>");
+  expect(warning).not.toContain("--frontend");
+});
+
+test("the absent warning for an entry with a frontend names --frontend with its digest", async () => {
+  vi.mocked(verifyAppImageService).mockImplementation(
+    async (_runner, service) => (service === "ledger" ? "absent" : "ready"),
+  );
+
+  await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
+
+  expect(absentWarningFor("ledger")).toContain("--frontend sha256:<hex>");
 });
 
 test("with golden-path-app-images off, returns the same repository, reads no lock and runs nothing", async () => {
@@ -174,6 +248,14 @@ test("removes the appImages key when every service is absent, and warns naming e
 });
 
 test("a service whose lock has only a bff image keeps the template images for it, and warns naming it", async () => {
+  vi.mocked(readServiceSourceRepository).mockImplementation(
+    async (_root, _environment, service) => ({
+      file: `/repo/services/${service}.yaml`,
+      repository: `github.com/corekraft/${service}`,
+      signingRepository: "github.com/corekraft/kore",
+      declaresFrontend: service !== "ledger",
+    }),
+  );
   vi.mocked(readAppImageLock).mockResolvedValue({
     version: 1,
     services: {
