@@ -51,12 +51,13 @@ class GitHubAdapter(
             val pullRequests = mutableListOf<PullRequestView>()
             var cursor: String? = null
             var hasMore = true
+            var previousCursor: String? = null
             while (hasMore) {
                 val query =
                     """
-                    query(${'$'}after: String) {
-                      repository(owner: "${repository.substringBefore("/")}", name: "${repository.substringAfter("/")}") {
-                        pullRequests(states: OPEN, first: 100, after: ${'$'}after) {
+                    query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}after: String) {
+                      repository(owner: ${'$'}owner, name: ${'$'}name) {
+                        pullRequests(states: OPEN, first: 50, after: ${'$'}after) {
                           pageInfo {
                             hasNextPage
                             endCursor
@@ -65,7 +66,7 @@ class GitHubAdapter(
                             number
                             title
                             url
-                            closingIssuesReferences(first: 100) {
+                            closingIssuesReferences(first: 20) {
                               pageInfo {
                                 hasNextPage
                                 endCursor
@@ -74,7 +75,7 @@ class GitHubAdapter(
                                 number
                                 title
                                 url
-                                labels(first: 100) {
+                                labels(first: 50) {
                                   pageInfo {
                                     hasNextPage
                                     endCursor
@@ -90,15 +91,24 @@ class GitHubAdapter(
                       }
                     }
                     """.trimIndent()
-                val variables = mapOf("after" to cursor)
+                val variables = mapOf(
+                    "owner" to repository.substringBefore("/"),
+                    "name" to repository.substringAfter("/"),
+                    "after" to cursor
+                )
                 val response = rest.graphql(query, variables)
                 val repository = response.path("data").path("repository")
                 if (repository.isNull) return unavailable(GitHubRequestFailed("/graphql", null))
                 val prsNode = repository.path("pullRequests")
                 val pageInfo = prsNode.path("pageInfo")
-                hasMore = pageInfo.path("hasNextPage").asBoolean(false)
-                cursor = pageInfo.path("endCursor").asText(null)
                 val nodesArray = prsNode.path("nodes")
+                if (!nodesArray.isArray) return unavailable(GitHubRequestFailed("/graphql", null))
+                hasMore = pageInfo.path("hasNextPage").asBoolean(false)
+                val newCursor = pageInfo.path("endCursor").asText(null)
+                if (hasMore && newCursor == null) return unavailable(GitHubRequestFailed("/graphql", null))
+                if (hasMore && newCursor == previousCursor) return unavailable(GitHubRequestFailed("/graphql", null))
+                previousCursor = cursor
+                cursor = newCursor
                 for (prNode in nodesArray) {
                     if (hasIssueListCut(prNode) || hasLabelListCut(prNode)) {
                         return unavailable(GitHubRequestFailed("/graphql", null))

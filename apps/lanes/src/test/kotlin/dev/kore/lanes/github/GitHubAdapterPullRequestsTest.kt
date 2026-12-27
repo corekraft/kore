@@ -107,4 +107,62 @@ class GitHubAdapterPullRequestsTest {
             stub.close()
         }
     }
+
+    @Test
+    fun `respects node limit and uses 50 PRs, 20 issues, 50 labels`() {
+        GitHubStubForPullRequests().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            val testRequests = stub.testRequests()
+            val graphqlRequest = testRequests.first { it.path == "/graphql" }
+            assertThat(graphqlRequest.body).contains("first: 50").contains("pullRequests")
+            assertThat(graphqlRequest.body).contains("first: 20").contains("closingIssuesReferences")
+            assertThat(graphqlRequest.body).contains("first: 50").contains("labels")
+            assertThat(result is GitHubResult.Done).isTrue()
+        }
+    }
+
+    @Test
+    fun `refuses with github-unavailable when node limit is exceeded`() {
+        GitHubStubWithNodeLimitExceeded().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses when data_repository_pullRequests_nodes is not an array`() {
+        GitHubStubWithInvalidNodesType().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses when hasNextPage is true but cursor is absent`() {
+        GitHubStubWithMissingCursor().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `sends owner and name as GraphQL variables`() {
+        val stub = GitHubStubForPullRequests()
+        try {
+            adapter(stub).openPullRequests()
+
+            val testRequests = stub.testRequests()
+            val graphqlRequest = testRequests.first { it.path == "/graphql" }
+            assertThat(graphqlRequest.body).contains("\"owner\"")
+            assertThat(graphqlRequest.body).contains("\"name\"")
+            assertThat(graphqlRequest.body).contains("corekraft")
+            assertThat(graphqlRequest.body).contains("kore")
+        } finally {
+            stub.close()
+        }
+    }
 }
