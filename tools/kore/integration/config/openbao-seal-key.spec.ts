@@ -1,36 +1,22 @@
-import assert from "node:assert/strict";
 import { expect, test } from "vitest";
 import {
   loadOpenBaoSealKeyId,
   loadRepository,
-  type Component,
-  type Repository,
 } from "../../src/config/index.js";
 
 const memorySeal = "infra/environments/common/values/openbao-memory-seal.yaml";
 
-function openbaoOf(repository: Repository): Component {
-  const component = repository.catalog.components.find(
-    ({ name }) => name === "openbao",
-  );
-  assert.ok(component, "openbao is a catalog component");
-  return component;
-}
-
-test("vps: the seal key id is the current_key_id of the last layer that sets the OpenBao config", async () => {
-  const repository = await loadRepository("vps");
-  expect(repository.openbaoSealKeyId).toBe("kore-vps-static-seal-1");
-});
-
-test("nonprod: no layer the render gives OpenBao sets a seal key id", async () => {
-  const repository = await loadRepository("nonprod");
-  expect(repository.openbaoSealKeyId).toBeUndefined();
-});
-
-test("local: no layer the render gives OpenBao sets a seal key id", async () => {
-  const repository = await loadRepository("local");
-  expect(repository.openbaoSealKeyId).toBeUndefined();
-});
+test.each([
+  ["vps", "kore-vps-static-seal-1"],
+  ["nonprod", undefined],
+  ["local", undefined],
+])(
+  "%s: the seal key id is the one the OpenBao layers the render gives it set",
+  async (name, keyId) => {
+    const repository = await loadRepository(name);
+    expect(repository.openbaoSealKeyId).toBe(keyId);
+  },
+);
 
 test("the last listed layer that sets the config wins, so a memory-only seal listed after the vps file names its own key", async () => {
   const repository = await loadRepository("vps");
@@ -42,7 +28,10 @@ test("the last listed layer that sets the config wins, so a memory-only seal lis
       openbao: ["infra/environments/vps/values/openbao.yaml", memorySeal],
     },
   };
+  const openbao = repository.catalog.components.find(
+    ({ name }) => name === "openbao",
+  );
   await expect(
-    loadOpenBaoSealKeyId(repository.root, environment, openbaoOf(repository)),
+    loadOpenBaoSealKeyId(repository.root, environment, openbao),
   ).resolves.toBe("kore-memory-static-seal-1");
 });
