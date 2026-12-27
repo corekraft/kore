@@ -30,7 +30,7 @@ export function checkRequestId(requestId: string): void {
 export class CheckAndSetRefused extends Error {
   constructor() {
     super(
-      "OpenBao refused the check-and-set, because the current version is not the expected version. Nothing was written.",
+      "OpenBao refused the check-and-set, because the current version is not the expected version. Nothing was written. Read the current version of the token, then retry at that version.",
     );
     this.name = "CheckAndSetRefused";
   }

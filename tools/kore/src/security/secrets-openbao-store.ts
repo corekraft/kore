@@ -133,8 +133,15 @@ async function putToken(
     }
     throw refusal("write", path, response.status, mount);
   }
-  const { data } = await readJson<{ data: { version: number } }>(response);
-  return { version: data.version };
+  const version = (
+    await readJson<{ data?: { version?: unknown } } | null>(response)
+  )?.data?.version;
+  if (typeof version !== "number") {
+    throw new Error(
+      `OpenBao answered the write of ${path} without a numeric version. Check that the address reaches the KV v2 API of OpenBao, then read the current version of the token before a retry.`,
+    );
+  }
+  return { version };
 }
 
 function checkWritePath(path: string): void {
