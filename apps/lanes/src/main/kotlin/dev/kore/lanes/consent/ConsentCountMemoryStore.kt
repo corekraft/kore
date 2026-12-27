@@ -1,30 +1,34 @@
 package dev.kore.lanes.consent
 
-import java.util.concurrent.ConcurrentHashMap
-
 class ConsentCountMemoryStore : ConsentCountStore {
-    private val counts = ConcurrentHashMap<String, Int>()
-    private val stoppedConsents = ConcurrentHashMap<String, Boolean>()
-    private val requestIds = ConcurrentHashMap<String, MutableSet<String>>()
+    private val lock = Any()
+    private val counts = mutableMapOf<String, Int>()
+    private val stoppedConsents = mutableSetOf<String>()
+    private val requestIds = mutableMapOf<String, MutableSet<String>>()
 
-    override fun getCount(consentNumber: String): Int = counts.getOrDefault(consentNumber, 0)
+    override fun checkAndIncrement(consentNumber: String, requestId: String, highest: Int): StoreCheckResult = synchronized(lock) {
+        if (stoppedConsents.contains(consentNumber)) {
+            return StoreCheckResult.Stopped
+        }
 
-    override fun incrementCount(consentNumber: String) {
-        counts[consentNumber] = getCount(consentNumber) + 1
+        val consentRequestIds = requestIds.getOrPut(consentNumber) { mutableSetOf() }
+        if (consentRequestIds.contains(requestId)) {
+            return StoreCheckResult.Allowed
+        }
+
+        val currentCount = counts.getOrDefault(consentNumber, 0)
+        if (currentCount >= highest) {
+            return StoreCheckResult.Full
+        }
+
+        consentRequestIds.add(requestId)
+        counts[consentNumber] = currentCount + 1
+        return StoreCheckResult.Allowed
     }
-
-    override fun isStopped(consentNumber: String): Boolean = stoppedConsents.getOrDefault(consentNumber, false)
 
     override fun stop(consentNumber: String) {
-        stoppedConsents[consentNumber] = true
-    }
-
-    override fun recordRequestId(consentNumber: String, requestId: String): Boolean {
-        val set = requestIds.computeIfAbsent(consentNumber) { ConcurrentHashMap.newKeySet<String>() }
-        return set.add(requestId)
-    }
-
-    override fun hasRequestId(consentNumber: String, requestId: String): Boolean {
-        return requestIds[consentNumber]?.contains(requestId) ?: false
+        synchronized(lock) {
+            stoppedConsents.add(consentNumber)
+        }
     }
 }

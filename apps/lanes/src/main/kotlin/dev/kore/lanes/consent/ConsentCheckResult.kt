@@ -9,4 +9,5 @@ sealed class ConsentCheckResult {
     object EndTimePassed : ConsentCheckResult()
     object NotStarted : ConsentCheckResult()
     object HighestNumberTooLarge : ConsentCheckResult()
+    object NoDurableStore : ConsentCheckResult()
 }

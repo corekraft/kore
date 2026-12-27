@@ -3,8 +3,37 @@ package dev.kore.lanes.consent
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import java.io.File
+import com.fasterxml.jackson.databind.ObjectMapper
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 
 class ConsentCountTest {
+    @Test
+    fun `service store refuses with no durable store`() {
+        val store = ConsentCountServiceStore()
+        val config = mapOf(
+            "1" to ConsentConfig(
+                consentNumber = "1",
+                clientIds = listOf("client-a"),
+                highest = 10,
+                endTime = Instant.parse("2026-12-28T00:00:00Z"),
+                startTime = Instant.parse("2026-12-27T00:00:00Z")
+            )
+        )
+        val count = ConsentCount(store, config)
+
+        val time = Instant.parse("2026-12-27T12:00:00Z")
+
+        val result = count.checkAllowed(
+            consentNumber = "1",
+            clientId = "client-a",
+            requestId = "req-1",
+            time = time
+        )
+        assertThat(result).isInstanceOf(ConsentCheckResult.NoDurableStore::class.java)
+    }
+
     @Test
     fun `two clients under one consent share one count`() {
         val store = ConsentCountMemoryStore()
@@ -150,13 +179,13 @@ class ConsentCountTest {
     }
 
     @Test
-    fun `two calls at the same time must not pass the highest number`() {
+    fun `100 threads with highest 25 get exactly 25 allowed`() {
         val store = ConsentCountMemoryStore()
         val config = mapOf(
             "5" to ConsentConfig(
                 consentNumber = "5",
-                clientIds = listOf("client-a", "client-b"),
-                highest = 2,
+                clientIds = listOf("client-a", "client-b", "client-c"),
+                highest = 25,
                 endTime = Instant.parse("2026-12-28T00:00:00Z"),
                 startTime = Instant.parse("2026-12-27T00:00:00Z")
             )
@@ -164,50 +193,29 @@ class ConsentCountTest {
         val count = ConsentCount(store, config)
 
         val time = Instant.parse("2026-12-27T12:00:00Z")
+        val allowedCount = AtomicInteger(0)
+        val threadCount = 100
+        val latch = CountDownLatch(threadCount)
 
-        val results = mutableListOf<ConsentCheckResult>()
-
-        val threads = listOf(
+        val threads = (1..threadCount).map { i ->
             Thread {
                 val result = count.checkAllowed(
                     consentNumber = "5",
-                    clientId = "client-a",
-                    requestId = "req-1",
+                    clientId = "client-${i % 3}",
+                    requestId = "req-$i",
                     time = time
                 )
-                synchronized(results) {
-                    results.add(result)
+                if (result is ConsentCheckResult.Allowed) {
+                    allowedCount.incrementAndGet()
                 }
-            },
-            Thread {
-                val result = count.checkAllowed(
-                    consentNumber = "5",
-                    clientId = "client-b",
-                    requestId = "req-2",
-                    time = time
-                )
-                synchronized(results) {
-                    results.add(result)
-                }
-            },
-            Thread {
-                val result = count.checkAllowed(
-                    consentNumber = "5",
-                    clientId = "client-a",
-                    requestId = "req-3",
-                    time = time
-                )
-                synchronized(results) {
-                    results.add(result)
-                }
+                latch.countDown()
             }
-        )
+        }
 
         threads.forEach { it.start() }
-        threads.forEach { it.join() }
+        latch.await()
 
-        val allowedCount = results.count { it is ConsentCheckResult.Allowed }
-        assertThat(allowedCount).isEqualTo(2)
+        assertThat(allowedCount.get()).isEqualTo(25)
     }
 
     @Test
@@ -349,5 +357,83 @@ class ConsentCountTest {
             time = time
         )
         assertThat(result).isInstanceOf(ConsentCheckResult.HighestNumberTooLarge::class.java)
+    }
+
+    @Test
+    fun `config reader returns empty map for missing file`() {
+        val config = ConsentConfigReader.read("/nonexistent/path/config.json")
+        assertThat(config).isEmpty()
+    }
+
+    @Test
+    fun `config reader returns empty map for unreadable file`() {
+        val file = File.createTempFile("test", ".json")
+        file.deleteOnExit()
+        file.delete()
+        file.mkdir()
+
+        val config = ConsentConfigReader.read(file.absolutePath)
+        assertThat(config).isEmpty()
+        file.delete()
+    }
+
+    @Test
+    fun `config reader rejects highest number above 25`() {
+        val file = File.createTempFile("test", ".json")
+        file.deleteOnExit()
+
+        val objectMapper = ObjectMapper()
+        val data = mapOf(
+            "1" to mapOf(
+                "clientIds" to listOf("client-a"),
+                "highest" to 26,
+                "startTime" to "2026-12-27T00:00:00Z",
+                "endTime" to "2026-12-28T00:00:00Z"
+            )
+        )
+        objectMapper.writeValue(file, data)
+
+        val config = ConsentConfigReader.read(file.absolutePath)
+        assertThat(config).isEmpty()
+    }
+
+    @Test
+    fun `config reader rejects missing fields`() {
+        val file = File.createTempFile("test", ".json")
+        file.deleteOnExit()
+
+        val objectMapper = ObjectMapper()
+        val data = mapOf(
+            "1" to mapOf(
+                "clientIds" to listOf("client-a"),
+                "startTime" to "2026-12-27T00:00:00Z"
+            )
+        )
+        objectMapper.writeValue(file, data)
+
+        val config = ConsentConfigReader.read(file.absolutePath)
+        assertThat(config).isEmpty()
+    }
+
+    @Test
+    fun `config reader accepts valid consent`() {
+        val file = File.createTempFile("test", ".json")
+        file.deleteOnExit()
+
+        val objectMapper = ObjectMapper()
+        val data = mapOf(
+            "1" to mapOf(
+                "clientIds" to listOf("client-a", "client-b"),
+                "highest" to 10,
+                "startTime" to "2026-12-27T00:00:00Z",
+                "endTime" to "2026-12-28T00:00:00Z"
+            )
+        )
+        objectMapper.writeValue(file, data)
+
+        val config = ConsentConfigReader.read(file.absolutePath)
+        assertThat(config).containsKey("1")
+        assertThat(config["1"]?.highest).isEqualTo(10)
+        assertThat(config["1"]?.clientIds).containsExactly("client-a", "client-b")
     }
 }
