@@ -11,6 +11,8 @@ Refines:
 
 - [Agents have their own identity for each role and act for a person only by token exchange](0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md), agents have their own identity and act for a person only by token exchange
 - [An agent client with the audience agent-runtime has standard token exchange off](0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md), an agent client with the audience agent-runtime has standard token exchange off
+- [One named person opens the terminal of a marked agent sandbox](../../agent-runtime/decisions/0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md). Lanes gives tickets while the person is away.
+- [The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files](../../agent-runtime/decisions/0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md). Lanes gives tickets while the person is away.
 
 Source: [docs(identity): record the consent under which Lanes gives tickets](https://github.com/corekraft/kore/issues/9495)
 
@@ -38,7 +40,7 @@ The consent is a standing permit for one queue. It also covers tickets that ente
 
 The person of the consent is the one named person of [One named person opens the terminal of a marked agent sandbox](../../agent-runtime/decisions/0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md). The consent names no other person.
 
-A consent normally runs for 24 hours and 10 tickets. The end time is never more than 7 days ahead, and never later than the sign-in in the sandbox. The number is at most 25. agent-runtime refuses a higher value.
+A consent normally runs for 24 hours and 10 tickets. The end time is at most 7 days after the start time, and not after the end of the sign-in in the sandbox. The number is at most 25. agent-runtime refuses a higher value.
 
 At the end time, or at the highest number, Lanes stops. It gives more tickets only after a new consent.
 
@@ -64,7 +66,7 @@ It covers nothing else. Lanes can take the result of an accepted ticket after th
 
 agent-runtime accepts a ticket from the Lanes client only when all of these are true:
 
-1. A consent exists, and its end time is not past.
+1. A consent exists, its start time is past and its end time is not past.
 2. The ticket has the label of the queue. Only named accounts may set that label.
    The check of who set the label is a later step.
 3. The text of the ticket did not change after the pick. The pick is the moment when Lanes chooses the ticket. Lanes keeps the sum of that text. It sends the sum with the give. agent-runtime refuses the give when the text differs then.
@@ -88,9 +90,9 @@ A repeated request id does not count twice. A new give of the same ticket, for e
 
 ### Revoke and stop
 
-The person can revoke the consent at any time. The fast stop is the Keycloak client of Lanes: a person with admin rights turns it off in the console. This takes about a minute. An old token works for 5 minutes at most. Git must follow, or the platform turns the client on again. Then the consent leaves the configuration.
+The person can revoke the consent at any time. The fast stop is the Keycloak client of Lanes: a person with admin rights turns it off in the console. This takes about a minute. An old token works for 5 minutes at most. This is a recorded exception to one owner for each resource. The reason: the console stops faster than git. The git change that turns the client off must follow. Then the consent leaves the configuration.
 
-A flag controls the whole function and is the second way to stop. It is off. owner-main lets it on in the test system, on the yes of the owner of 2026-12-27. Each other environment needs a new yes of the owner.
+A flag controls the whole function and is the second way to stop. It is off. owner-main lets it on in kore-nonprod, on the yes of the owner of 2026-12-27. Each other environment needs a new yes of the owner.
 
 After a revoke, agent-runtime refuses each call of Lanes. A ticket that already runs goes to its end. The person can read its state and take its result with their own call. This frees the sandbox. A call that ends the sandbox at once is a later step.
 
@@ -108,7 +110,7 @@ In [The first ticket of a marked agent sandbox is given by its owner and leaves 
 
 - "No agent client can give the work": the Lanes client can give it under a consent.
 - The owner takes the result. The Lanes client can also take it, for tickets that it gave.
-- No refusal of a ticket of another product comes back before an agent client gives work. The answer here: one queue is one product.
+- That record says that a refusal of a ticket of another product comes back before an agent client gives work. The answer here: one queue is one product.
 - A ticket that waits on a question ends as not done, with the question text. Nobody built this yet, and it must work before a ticket runs without the person.
 
 In [One named person opens the terminal of a marked agent sandbox](../../agent-runtime/decisions/0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md): the person has no other right. The first form adds no call of the person. The later call to give or revoke a consent, and the call that ends a sandbox, each need a change of that record.
@@ -116,7 +118,7 @@ In [One named person opens the terminal of a marked agent sandbox](../../agent-r
 ## Consequences
 
 - There is a second way to act for a person, beside token exchange. It holds for three calls of one service, and the service checks it. No token shows the person.
-- [An agent client with the audience agent-runtime has standard token exchange off](0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md) stays: the exchange stays off.
+- [An agent client with the audience agent-runtime has standard token exchange off](0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md) stays: the exchange stays off. That record says that such a client acts for no person, and asks a new decision for one that does. This record is that decision, for the Lanes client only.
 - The view sign-in of Lanes is not needed.
 
 ## Risks and limits
