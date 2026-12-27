@@ -124,8 +124,8 @@ dryrun and keeps its evidence. `kore validate` applies the same checks
   [A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)
   (accepted): "One constraint is promoted from dryrun to deny, or rolled back, by
   `kore policy record|promote|rollback`".
-- **Flag:** none. It is older than flags. The commands edit repository files, and
-  `kore platform up` applies the change. No committed constraint is promoted yet,
+- **Flag:** none. It is older than flags. The commands edit repository files. Where Argo CD owns the constraint, a new
+  platform chart lock lets `kore platform up` move its digest, and Argo CD applies the change. No committed constraint is promoted yet,
   and the opt-in live round trip (`test:live:policy`) has not run
   ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#consequences)).
 - **Products:** Admission policy itself; Evidence and activation, whose evidence a

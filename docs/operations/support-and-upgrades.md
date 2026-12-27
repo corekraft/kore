@@ -65,7 +65,7 @@ status` reports CRDs with no owner or several ([Own runtime-installed CRDs by AP
    **Gap:** CRD conversion and rollback before a controller upgrade is not
    validated (plan Step 15); read the controller's own upgrade notes first.
 7. **Policy bundles.** Gatekeeper templates and constraints and the OPA bundle
-   are catalog components, so step 6 applies them. See
+   are catalog components. Step 6 applies them where kore owns them, and Argo CD applies them where Argo CD owns them. See
    [policy changes](policy-changes.md).
 8. **Applications.** `kore app up <name> --environment local` again; the
    application contract (resources and workload charts, signed digest) does

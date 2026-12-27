@@ -57,7 +57,7 @@ repository only; they never touch a cluster
    must comply.
 3. **Review and apply.** Commit the two changed files in a pull request;
    `kore validate --environment local` applies the same evidence checks. Then
-   `kore platform up --environment local`.
+   merge it and apply it as in [Where Argo CD owns the constraint](#where-argo-cd-owns-the-constraint).
 4. **Verify.** `kore platform status --environment local` must stay ready;
    then `kore app up <name> --environment local` for each application.
 
@@ -82,6 +82,22 @@ committed constraint is promoted.
 **Gap:** no live proof yet that every constraint audits clean; the OPA
 authorizer has no audit mode.
 
+## Where Argo CD owns the constraint
+
+Argo CD owns each constraint where `platform-argocd-delivery` is on. Local, nonprod, prod and vps have that flag on. When Helm shows `kore-config-delivery` as deployed, `kore platform up` does not apply the constraint file. The change reaches the cluster in five steps:
+
+1. Merge the promotion or rollback pull request to `main`.
+2. The chart publish on `main` packages the constraint as a new chart. Its version holds a hash of the files, so each edit makes a new version.
+3. A new platform chart lock names the new chart digest.
+4. `kore platform up` with that lock moves the chart digest in the Argo CD Application.
+5. Argo CD syncs the Application and applies the constraint. Prune is off.
+
+Local takes the lock of `main`, from `kore local fetch-lock --newest-on-main`. Nonprod, prod and vps take only a lock that release automation signs at a version tag, `vX.Y.Z`. They refuse a lock of `main`.
+
+Without a new lock, `kore platform up` changes nothing for the constraint, because the chart digest does not move. Where `platform-argocd-delivery` is off, `kore platform up` applies the constraint file itself.
+
+No run has shown this path yet. The repository has no promotion record yet. The live round trip has not run.
+
 ## Rollback
 
 A policy change that blocks legitimate work is reverted, not bypassed:
@@ -89,8 +105,7 @@ A policy change that blocks legitimate work is reverted, not bypassed:
 1. `kore policy rollback <constraint> --environment local` sets one constraint
    back to `dryrun` and keeps its evidence (or `git revert` the promotion pull
    request, or set `trust.mode: warn` for image admission).
-2. `kore platform up --environment local` applies it (the release hash changes,
-   so the release or manifest is reconciled).
+2. Merge the revert, then apply it as in [Where Argo CD owns the constraint](#where-argo-cd-owns-the-constraint).
 3. `kore platform status --environment local` confirms readiness.
 
 **Nonprod and prod.** Today a rollback reaches kore-nonprod and kore-prod in two hops. The first hop is `kore platform up`, which carries the digest pin on both environments. The second hop is Argo CD, which syncs the Application after it. Prune is false, so an object that Argo CD already created stays after a revert. No git path removes one constraint object today. Track the gap in [A git path removes one constraint object on kore-nonprod and kore-prod while Argo CD prune stays off](https://github.com/corekraft/kore/issues/6746).
