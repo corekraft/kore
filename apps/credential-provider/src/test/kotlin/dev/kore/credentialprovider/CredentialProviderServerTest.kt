@@ -533,14 +533,13 @@ class CredentialProviderServerTest {
         val right = pki.clientCredentials(CLIENT_IDENTITY)
         val secret = freshSecret()
         val lines = mutableListOf<String>()
-        val holdUntil = System.nanoTime() + Duration.ofMillis(4000).toNanos()
         val running = startIfEnabled(
             settingsOf(serverEnv(pki)),
             FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))),
             storeHolding(secret),
         ) { line ->
             if (line.contains("credential decision")) {
-                while (System.nanoTime() < holdUntil) Thread.sleep(50)
+                Thread.sleep(4000)
             }
             lines.add(line)
         }!!
