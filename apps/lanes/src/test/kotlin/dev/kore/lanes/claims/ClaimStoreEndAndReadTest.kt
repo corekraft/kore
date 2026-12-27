@@ -46,10 +46,12 @@ class ClaimStoreEndAndReadTest {
         val old = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
         store.end(old.key, EndReason.GIVEN_BACK)
         val new = (store.open(11, "sbx-2", Role.WORKER, "req-2") as ClaimOutcome.Done).claim
+        val newClaimBefore = store.byKey(new.key)!!
 
         store.end(old.key, EndReason.GIVEN_BACK)
 
-        assertThat(store.byKey(new.key)!!.endedAt).isNull()
+        val newClaimAfter = store.byKey(new.key)!!
+        assertThat(newClaimAfter).isEqualTo(newClaimBefore)
         assertThat(store.list(ClaimFilter(open = true, leaf = 11)).map { it.key }).containsExactly(new.key)
     }
 
@@ -58,9 +60,12 @@ class ClaimStoreEndAndReadTest {
         val jdbc = ClaimsDatabase.migratedJdbc()
         val store = ClaimStore(jdbc, flagOn)
         val claim = (store.open(11, "sbx-1", Role.WORKER, "req-1") as ClaimOutcome.Done).claim
+        val openRowBefore = store.byKey(claim.key)!!
 
         store.end(claim.key, EndReason.SANDBOX_GONE)
 
+        val openRowAfter = store.byKey(claim.key)!!
+        assertThat(openRowAfter).isEqualTo(openRowBefore)
         assertThat(jdbc.queryForObject("SELECT count(*) FROM claims", Int::class.java)).isEqualTo(2)
         assertThat(jdbc.queryForObject("SELECT count(*) FROM claims WHERE kind = 'open'", Int::class.java)).isEqualTo(1)
     }
