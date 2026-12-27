@@ -21,7 +21,7 @@ The caller file `lanes-images.yml` is named in [Two named caller files sign with
 
 ## Decision
 
-The image of apps/lanes is published as a public package on GHCR. This refines the origin rule of 0170 for that image.
+The image of apps/lanes is published as a public package on GHCR. This refines the origin rule of [App images are trusted by the platform workflow's identity and three attestations](0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md) for that image.
 
 ## Reasons
 
