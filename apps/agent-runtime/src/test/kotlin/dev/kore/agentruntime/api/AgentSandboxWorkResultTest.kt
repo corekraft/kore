@@ -184,7 +184,7 @@ class AgentSandboxWorkResultTest {
             getResult(personToken(), id)
                 .andExpect(status().isConflict)
                 .andExpect(jsonPath("$.code").value("WORK_NO_RESULT"))
-                .andExpect(jsonPath("$.message").value("The work of this agent sandbox has no checked result. While it runs, send the start call for the same ticket again to read its state; after refused or failed there is no result to fetch."))
+                .andExpect(jsonPath("$.message").value("The work of this agent sandbox has no checked result. Send the start call for the same ticket again: it gives the state and a code. Working or waiting: send it again later. Failed with the code WORK_NOT_STARTED: the call starts the work again. Refused, or failed with another code: the code says why; use a new agent sandbox. Checked: the result file is missing; ask the owner of agent-runtime."))
         }
     }
 

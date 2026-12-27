@@ -112,7 +112,11 @@ private const val WORK_OWNER_NEXT = "No owner login is set, so the service refus
     "Put the GitHub login of the owner in the file owner-login of the ConfigMap agent-runtime-person, " +
     "then restart the service."
 private const val WORK_NO_RESULT_NEXT = "The work of this agent sandbox has no checked result. " +
-    "While it runs, send the start call for the same ticket again to read its state; after refused or failed there is no result to fetch."
+    "Send the start call for the same ticket again: it gives the state and a code. " +
+    "Working or waiting: send it again later. " +
+    "Failed with the code WORK_NOT_STARTED: the call starts the work again. " +
+    "Refused, or failed with another code: the code says why; use a new agent sandbox. " +
+    "Checked: the result file is missing; ask the owner of agent-runtime."
 private const val WORK_NOT_STARTED_NEXT = "No ticket was started in this agent sandbox. " +
     "Send the start call with the ticket number."
 
