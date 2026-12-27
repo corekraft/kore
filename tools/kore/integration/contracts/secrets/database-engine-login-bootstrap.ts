@@ -149,6 +149,26 @@ export const adminGrantsBindToLogin = (
     .every((grant) => logins.includes(grant.grantee));
 };
 
+const createdNameOf = (statement: string): string | undefined =>
+  createRoleStatement.exec(statement)?.[1];
+
+export const grantsFollowTheirCreates = (
+  documents: RenderedDocument[],
+): boolean => {
+  const owner = initdbOwnerOf(documents);
+  const statements = bootstrapStatements(documents);
+  return statements.every((statement, index) => {
+    const match = grantStatement.exec(statement);
+    if (match === null) {
+      return true;
+    }
+    const createdBefore = statements.slice(0, index).map(createdNameOf);
+    return [match[1], match[2]].every(
+      (role) => role === owner || createdBefore.includes(role),
+    );
+  });
+};
+
 export const initdbOwnerOf = (
   documents: RenderedDocument[],
 ): string | undefined => {

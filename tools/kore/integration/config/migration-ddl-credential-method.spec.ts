@@ -50,6 +50,17 @@ test("the contract states the four engine-login statements word for word, and sa
   }
 });
 
+test("the contract states that an earlier entry creates each role a GRANT names, the owner role excepted, and reads postInitSQL before postInitApplicationSQL", async () => {
+  const text = await document(contractPath);
+  for (const line of [
+    "An earlier entry creates each role that a GRANT names.",
+    "The owner role, `bootstrap.initdb.owner`, is the one exception.",
+    "The contract reads the entries in this order: all of `postInitSQL`, then all of `postInitApplicationSQL`.",
+  ]) {
+    assert.ok(text.includes(line), `the contract states: ${line}`);
+  }
+});
+
 test("the contract states that spec.managed.roles does not name the login, and names app_ddl with inRoles app", async () => {
   const text = await document(contractPath);
   assert.ok(

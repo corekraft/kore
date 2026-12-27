@@ -37,7 +37,11 @@ export const brokenBootstrapRenders: ReadonlyArray<{
         `GRANT ${engineLoginDdlRole} TO app_dml WITH ADMIN OPTION`,
       ],
     })),
-    violations: [rules.adminGrantToLogin, rules.onlyKnownBootstrapStatements],
+    violations: [
+      rules.adminGrantToLogin,
+      rules.onlyKnownBootstrapStatements,
+      rules.createBeforeGrant,
+    ],
   },
   {
     description:
@@ -74,6 +78,57 @@ export const brokenBootstrapRenders: ReadonlyArray<{
       rules.noPassword,
       rules.adminGrantToLogin,
       rules.onlyKnownBootstrapStatements,
+      rules.createBeforeGrant,
     ],
+  },
+  {
+    description:
+      "grants the owner role to app_ddl and app_ddl to the login, with no entry that creates app_ddl",
+    render: async (claim) => {
+      const documents = await renderDocuments(claim);
+      const login = loginNameOf(claim);
+      return claim.flagOn
+        ? withInitdbStatements(documents, [
+            `GRANT ${ownerOf(documents)} TO ${engineLoginDdlRole}`,
+            `CREATE ROLE ${login} LOGIN CREATEROLE NOSUPERUSER`,
+            `GRANT ${engineLoginDdlRole} TO ${login} WITH ADMIN OPTION`,
+          ])
+        : documents;
+    },
+    violations: [rules.createBeforeGrant],
+  },
+  {
+    description:
+      "grants the owner role to app_ddl before the entry that creates app_ddl",
+    render: async (claim) => {
+      const documents = await renderDocuments(claim);
+      const login = loginNameOf(claim);
+      return claim.flagOn
+        ? withInitdbStatements(documents, [
+            `GRANT ${ownerOf(documents)} TO ${engineLoginDdlRole}`,
+            `CREATE ROLE ${engineLoginDdlRole}`,
+            `CREATE ROLE ${login} LOGIN CREATEROLE NOSUPERUSER`,
+            `GRANT ${engineLoginDdlRole} TO ${login} WITH ADMIN OPTION`,
+          ])
+        : documents;
+    },
+    violations: [rules.createBeforeGrant],
+  },
+  {
+    description:
+      "grants app_ddl to the login WITH ADMIN OPTION before the entry that creates the login",
+    render: async (claim) => {
+      const documents = await renderDocuments(claim);
+      const login = loginNameOf(claim);
+      return claim.flagOn
+        ? withInitdbStatements(documents, [
+            `CREATE ROLE ${engineLoginDdlRole}`,
+            `GRANT ${ownerOf(documents)} TO ${engineLoginDdlRole}`,
+            `GRANT ${engineLoginDdlRole} TO ${login} WITH ADMIN OPTION`,
+            `CREATE ROLE ${login} LOGIN CREATEROLE NOSUPERUSER`,
+          ])
+        : documents;
+    },
+    violations: [rules.createBeforeGrant],
   },
 ];

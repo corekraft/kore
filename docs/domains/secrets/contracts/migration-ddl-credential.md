@@ -71,11 +71,12 @@ After `LOGIN`, the create of the login may name the words `CREATEROLE`, `NOCREAT
 
 The contract fails each other bootstrap statement. It also fails an entry with two statements. It fails `spec.bootstrap.initdb.postInitTemplateSQL`, any key that ends in `Refs`, and `spec.bootstrap.initdb.import`, because it cannot read them.
 
-The contract states three rules. They apply to `postInitSQL` and `postInitApplicationSQL` together:
+The contract states four rules. They apply to `postInitSQL` and `postInitApplicationSQL` together:
 
 1. At most one entry creates a login. A second `CREATE ROLE` of a login fails, even when it names the same login.
 2. No entry stands two times. The same statement is not an entry twice, in one key or in both keys.
 3. Each `GRANT app_ddl TO <grantee> WITH ADMIN OPTION` names as its grantee the login that the create entry names. Without a create entry, each such grant fails.
+4. An earlier entry creates each role that a GRANT names. The owner role, `bootstrap.initdb.owner`, is the one exception. The contract reads the entries in this order: all of `postInitSQL`, then all of `postInitApplicationSQL`.
 
 The method below comes from [Decision (credentials): the method for the engine login, an addition of 2026-12-27](https://github.com/corekraft/kore/issues/3454#issuecomment-8123500680). The login can create and remove short-lived logins that have the rights of the database owner.
 

@@ -208,7 +208,11 @@ const declaredLoginRenders: ReadonlyArray<{
         `GRANT ${engineLoginDdlRole} TO ${login} WITH ADMIN OPTION`,
       ]);
     },
-    violations: [rules.ddlRoleInOwner, rules.onlyKnownBootstrapStatements],
+    violations: [
+      rules.ddlRoleInOwner,
+      rules.onlyKnownBootstrapStatements,
+      rules.createBeforeGrant,
+    ],
   },
   {
     description: "runs a statement that is none of the four forms",

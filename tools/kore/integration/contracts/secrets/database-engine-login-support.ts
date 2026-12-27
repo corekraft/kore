@@ -6,6 +6,7 @@ import {
   engineLoginDdlRole,
   entriesStandTwice,
   everyBootstrapEntryIsKnown,
+  grantsFollowTheirCreates,
   grantsOf,
   initdbOwnerOf,
 } from "./database-engine-login-bootstrap.js";
@@ -53,6 +54,8 @@ export const engineLoginContractRules = {
     "each GRANT of app_ddl WITH ADMIN OPTION names the login that a create entry names, and fails with no create entry",
   onlyKnownBootstrapStatements:
     "each entry of postInitSQL and postInitApplicationSQL is one of the four engine-login statements, and no other text",
+  createBeforeGrant:
+    "an earlier entry creates each role that a GRANT names, except the owner role, and the entries are read in order: postInitSQL, then postInitApplicationSQL",
   onlyReadBootstrapKeys:
     "the bootstrap runs SQL only from postInitSQL and postInitApplicationSQL, with no postInitTemplateSQL, no key ending in Refs and no initdb.import",
 } as const;
@@ -206,6 +209,10 @@ export async function checkEngineLoginContract(
     [
       engineLoginContractRules.onlyReadBootstrapKeys,
       bootstrapRunsOnlyReadKeys(declared),
+    ],
+    [
+      engineLoginContractRules.createBeforeGrant,
+      grantsFollowTheirCreates(declared),
     ],
   ];
   return holds.filter(([, ok]) => !ok).map(([rule]) => rule);
