@@ -11,7 +11,7 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { deployedImage } from "./admission-probe.js";
 import { live, namespace, read, setup } from "./identity-live.js";
-import { platformUp } from "./index.js";
+import { platformUpLive } from "./live-locks.js";
 import { workloadVerdict } from "./workload-probe.js";
 
 const name = "kore-workload-identity";
@@ -93,7 +93,7 @@ test(
 
       await recordLiveAudit(repository, runner);
       await promoteConstraint(repository, name);
-      await platformUp(repository, runner);
+      await platformUpLive(repository, runner);
       await until("the constraint to enforce deny", async () =>
         (await action()) === "deny" ? true : undefined,
       );
@@ -107,7 +107,7 @@ test(
       assert.match(rejected.detail, /default ServiceAccount is forbidden/);
 
       await rollbackConstraint(repository, name);
-      await platformUp(repository, runner);
+      await platformUpLive(repository, runner);
       await until("the constraint to return to dryrun", async () =>
         (await action()) === "dryrun" ? true : undefined,
       );
@@ -123,7 +123,7 @@ test(
         await writeFile(recordPath, originalRecord);
       }
       if ((await action()) !== "dryrun") {
-        await platformUp(repository, runner);
+        await platformUpLive(repository, runner);
       }
     }
   },
