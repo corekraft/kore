@@ -12,7 +12,7 @@ class WorkConfiguration {
     @Bean
     fun agentRuntimePort(flags: FlagSource): AgentRuntimePort =
         FlagGatedAgentRuntimePort(flags) {
-            FakeAgentRuntimePort()
+            DefaultAgentRuntimePort()
         }
 
     @Bean

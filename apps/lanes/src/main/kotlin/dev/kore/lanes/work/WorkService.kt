@@ -4,13 +4,13 @@ class WorkService(
     private val allowancePort: AllowancePort,
     private val agentRuntimePort: AgentRuntimePort,
 ) {
-    fun give(sandboxId: String, ticketNumber: Int, ticketDigest: String): GiveResult {
+    fun give(sandboxId: String, ticketNumber: Int): GiveResult {
         when (val allowanceResult = allowancePort.allowGive(sandboxId, ticketNumber)) {
             is AllowanceResult.Allowed ->
-                return agentRuntimePort.give(sandboxId, ticketNumber, ticketDigest)
+                return agentRuntimePort.give(sandboxId, ticketNumber)
 
             is AllowanceResult.Refused ->
-                return GiveResult.Refused(allowanceResult.code)
+                return GiveResult.Refused(allowanceResult.code, false)
         }
     }
 

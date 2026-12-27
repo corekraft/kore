@@ -10,7 +10,7 @@ class WorkServiceTest {
 
     @Test
     fun `refuses a give when the default allowance refuses`() {
-        val result = service.give("sandbox-id", 123, "digest-abc")
+        val result = service.give("sandbox-id", 123)
 
         assertThat(result).isInstanceOf(GiveResult.Refused::class.java)
         val refused = result as GiveResult.Refused
@@ -20,9 +20,8 @@ class WorkServiceTest {
     @Test
     fun `gives a ticket when allowance allows and agent-runtime accepts`() {
         allowance.allow("sandbox-id", 123)
-        agentRuntime.holdWork("sandbox-id", 123, "digest-abc", state = "working")
 
-        val result = service.give("sandbox-id", 123, "digest-abc")
+        val result = service.give("sandbox-id", 123)
 
         assertThat(result).isInstanceOf(GiveResult.Started::class.java)
         val started = result as GiveResult.Started
@@ -33,24 +32,30 @@ class WorkServiceTest {
     @Test
     fun `returns the agent-runtime refusal code when it refuses`() {
         allowance.allow("sandbox-id", 123)
+        allowance.allow("sandbox-id", 124)
 
-        val result = service.give("sandbox-id", 123, "digest-abc")
+        service.give("sandbox-id", 123)
+        val result = service.give("sandbox-id", 124)
 
         assertThat(result).isInstanceOf(GiveResult.Refused::class.java)
         val refused = result as GiveResult.Refused
-        assertThat(refused.code).isEqualTo("work-not-held")
+        assertThat(refused.code).isEqualTo("WORK_BUSY")
     }
 
     @Test
     fun `takes a result from agent-runtime`() {
-        agentRuntime.holdWork("sandbox-id", 123, "digest-abc", state = "checked", code = "result-code", digest = "result-digest")
+        allowance.allow("sandbox-id", 123)
+        service.give("sandbox-id", 123)
+        agentRuntime.setWorkState("sandbox-id", "checked", digest = "result-digest", base = "result-base", files = listOf("file1.txt"))
 
         val result = service.take("sandbox-id")
 
         assertThat(result).isInstanceOf(TakeResult.Done::class.java)
         val done = result as TakeResult.Done
-        assertThat(done.code).isEqualTo("result-code")
+        assertThat(done.ticket).isEqualTo(123)
+        assertThat(done.base).isEqualTo("result-base")
         assertThat(done.digest).isEqualTo("result-digest")
+        assertThat(done.files).containsExactly("file1.txt")
     }
 
     @Test
@@ -59,6 +64,6 @@ class WorkServiceTest {
 
         assertThat(result).isInstanceOf(TakeResult.Refused::class.java)
         val refused = result as TakeResult.Refused
-        assertThat(refused.code).isEqualTo("work-not-found")
+        assertThat(refused.code).isEqualTo("WORK_NO_RESULT")
     }
 }

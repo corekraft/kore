@@ -14,7 +14,7 @@ class FlagGatedAgentRuntimePortTest {
     fun `refuses a give with work-off code when the flag is off`() {
         flagState["lanes-work"] = false
 
-        val result = port.give("sandbox-id", 123, "digest-abc")
+        val result = port.give("sandbox-id", 123)
 
         assertThat(result).isInstanceOf(GiveResult.Refused::class.java)
         val refused = result as GiveResult.Refused
@@ -35,9 +35,8 @@ class FlagGatedAgentRuntimePortTest {
     @Test
     fun `delegates to real port when the flag is on`() {
         flagState["lanes-work"] = true
-        realPort.holdWork("sandbox-id", 123, "digest-abc", state = "working")
 
-        val result = port.give("sandbox-id", 123, "digest-abc")
+        val result = port.give("sandbox-id", 123)
 
         assertThat(result).isInstanceOf(GiveResult.Started::class.java)
     }

@@ -7,10 +7,9 @@ class FlagGatedAgentRuntimePort(
     private val flags: FlagSource,
     private val selectPort: () -> AgentRuntimePort,
 ) : AgentRuntimePort {
-    private val offPort = FakeAgentRuntimePort()
     private var chosen: AgentRuntimePort? = null
 
-    override fun give(sandboxId: String, ticketNumber: Int, ticketDigest: String): GiveResult = current().give(sandboxId, ticketNumber, ticketDigest)
+    override fun give(sandboxId: String, ticketNumber: Int): GiveResult = current().give(sandboxId, ticketNumber)
 
     override fun take(sandboxId: String): TakeResult = current().take(sandboxId)
 
@@ -18,10 +17,10 @@ class FlagGatedAgentRuntimePort(
     private fun current(): AgentRuntimePort {
         if (!isOn(FLAG, flags)) {
             return object : AgentRuntimePort {
-                override fun give(sandboxId: String, ticketNumber: Int, ticketDigest: String): GiveResult =
-                    GiveResult.Refused("work-off")
+                override fun give(sandboxId: String, ticketNumber: Int): GiveResult =
+                    GiveResult.Refused("work-off", false)
 
-                override fun take(sandboxId: String): TakeResult = TakeResult.Refused("work-off")
+                override fun take(sandboxId: String): TakeResult = TakeResult.Refused("work-off", false)
             }
         }
         return chosen ?: selectPort().also { chosen = it }
