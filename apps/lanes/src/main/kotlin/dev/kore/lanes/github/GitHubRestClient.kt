@@ -21,7 +21,7 @@ internal class GitHubRestClient(
         return when (response.statusCode()) {
             404 -> null
             in 200..299 -> parse(path, response.body())
-            else -> throw GitHubRequestFailed(fullPath(path), response.statusCode(), response.headers())
+            else -> throw GitHubRequestFailed(fullPath(path), response.statusCode(), response.headers(), response.body())
         }
     }
 
@@ -55,7 +55,7 @@ internal class GitHubRestClient(
                     }
                     result
                 }
-                else -> throw GitHubRequestFailed("/graphql", response.statusCode(), response.headers(), method = "POST")
+                else -> throw GitHubRequestFailed("/graphql", response.statusCode(), response.headers(), response.body(), method = "POST")
             }
         } catch (failure: IOException) {
             throw GitHubRequestFailed("/graphql", null, method = "POST")
