@@ -8,7 +8,7 @@ fun main() {
     }
     val grants = settings.grants!!.workerGrants()
     val store = openBaoStoreOf(settings.openBao!!)
-    val server = checkNotNull(startIfEnabled(settings, grants, store, ::println))
+    val server = checkNotNull(startIfEnabled(settings, grants, store, writeLine = ::println))
     server.awaitTermination()
 }
 
