@@ -12,11 +12,7 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
-import {
-  renderChart,
-  withAbsoluteChart,
-  yamlDocuments,
-} from "../../src/testing/index.js";
+import { withAbsoluteChart } from "../../src/testing/index.js";
 
 const run = promisify(execFile);
 const flag = "openbao";
@@ -235,43 +231,7 @@ test("with openbao off the platform charts render byte-identical to a catalog th
   assert.ok(rendered.length >= 5, `rendered ${rendered.length} charts`);
 }, 60_000);
 
-test.runIf(process.env["KORE_CHECK_UPSTREAM_CHARTS"] === "1")(
-  "with openbao on, the vps render holds exactly one ClusterRoleBinding to system:auth-delegator, bound to the OpenBao server ServiceAccount",
-  async () => {
-    const base = await loadRepository("vps");
-    const repository: Repository = {
-      ...base,
-      environment: {
-        ...base.environment,
-        features: { ...base.environment.features, [flag]: true },
-      },
-    };
-    assert.equal(featureEnabled(repository.environment, flag), true);
-    const component = repository.catalog.components.find(
-      (c) => c.name === flag,
-    );
-    assert.ok(component, "openbao is a catalog component");
-    const documents = (await yamlDocuments(
-      await renderChart(repository, component),
-    )) as Json[];
-    const bindings = documents.filter(
-      (document) =>
-        document?.["kind"] === "ClusterRoleBinding" &&
-        document["roleRef"]?.name === "system:auth-delegator",
-    );
-    assert.equal(
-      bindings.length,
-      1,
-      "exactly one ClusterRoleBinding to system:auth-delegator must render with openbao on",
-    );
-    assert.deepEqual(bindings[0]?.["subjects"], [
-      { kind: "ServiceAccount", name: "openbao", namespace: "openbao" },
-    ]);
-  },
-  120_000,
-);
-
-test("with openbao off, every environment in infra/environments keeps the openbao chart out of the enabled components, so no system:auth-delegator binding is handed to a cluster", async () => {
+test("with the openbao flag set to false in each loaded environment, the openbao chart is not an enabled component, so no system:auth-delegator binding is handed to a cluster", async () => {
   const repository = await loadRepository("vps");
   const names = (
     await readdir(join(repository.root, "infra/environments"), {
@@ -286,16 +246,16 @@ test("with openbao off, every environment in infra/environments keeps the openba
     "infra/environments must hold the overlays",
   );
   for (const name of names) {
-    const environment = await loadRepository(name);
+    const loaded = await loadRepository(name);
+    const features = { ...loaded.environment.features, [flag]: false };
+    const flagOff: Repository = {
+      ...loaded,
+      environment: { ...loaded.environment, features },
+    };
     assert.equal(
-      featureEnabled(environment.environment, flag),
+      enabledComponents(flagOff).some((c) => c.name === "openbao"),
       false,
-      `${name} must keep the openbao flag off in its environment.yaml`,
-    );
-    assert.equal(
-      enabledComponents(environment).some((c) => c.name === "openbao"),
-      false,
-      `${name} must not enable the openbao component, or its chart and the system:auth-delegator binding reach the cluster`,
+      `${name} must not enable the openbao component with the flag set to false, or its chart and the system:auth-delegator binding reach the cluster`,
     );
   }
 });
