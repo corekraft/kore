@@ -13,7 +13,7 @@ Refines: [Application secrets come from OpenBao behind the platform-secrets cont
 
 ## Status
 
-Proposed for [Capability request (Secrets): OpenBao issues the migration DDL credential on demand, behind its own flag](https://github.com/corekraft/kore/issues/2725). Five choices are decided by the [credential decision](https://github.com/corekraft/kore/issues/3454#issuecomment-7452809834), and the root rotation by the [rotation decision](https://github.com/corekraft/kore/issues/2725#issuecomment-8083618722). This record stays proposed: the Data services login and the live proof are not built yet.
+Proposed for [Capability request (Secrets): OpenBao issues the migration DDL credential on demand, behind its own flag](https://github.com/corekraft/kore/issues/2725). Five choices are decided by the [credential decision](https://github.com/corekraft/kore/issues/3454#issuecomment-7452809834), and the root rotation by the [rotation decision](https://github.com/corekraft/kore/issues/2725#issuecomment-8083618722). The method of the engine login is set by [Decision (credentials): the method for the engine login, an addition of 2026-12-27](https://github.com/corekraft/kore/issues/3454#issuecomment-8123500680). This record stays proposed: the Data services login and the live proof are not built yet.
 
 ## Context
 
@@ -24,7 +24,7 @@ Proposed for [Capability request (Secrets): OpenBao issues the migration DDL cre
 ## Decision
 
 - **One engine per database claim.** Each database claim gets its own OpenBao database secrets engine (PostgreSQL). The engine holds one connection to that claim's cluster. On request, it creates a short-lived login that is a member of the owner role, as the DDL role is today. Each credential is a lease: it expires, and OpenBao drops the login when it does. PostgreSQL refuses to drop a role that still owns objects, so a migration that creates tables under the login would leave it in place. The creation statements must therefore hand ownership to the owner role (for example with `SET ROLE` before the migration's DDL). [Contract (Secrets): how a migration asks OpenBao for a short-lived DDL credential (for #2725 and #2726)](https://github.com/corekraft/kore/issues/3222) settles how, and the live proof checks that an expired login is dropped.
-- **The engine's root login.** The engine connects with a dedicated login. It has `CREATEROLE` and is not a superuser. Only OpenBao holds its password. No person and no repository holds it. The person who runs the apply ceremony supplies the first value once through stdin. OpenBao then rotates it at once. The cluster bootstrap step grants the login `ADMIN OPTION` on each database owner role. A statement in `spec.bootstrap.initdb.postInitSQL` or `spec.bootstrap.initdb.postInitApplicationSQL` of the Cluster grants a role to the login `WITH ADMIN OPTION`, in the form `GRANT <owner role> TO <login> WITH ADMIN OPTION`. The cluster superuser runs that grant once, at cluster creation, and the login keeps it for the cluster's life. Data services owns the code of that grant, so its request goes to Data services before the build. Repair after a restore repeats the first-value step: the cluster superuser resets the login, the person supplies a new first value, and OpenBao rotates it.
+- **The engine's root login.** The engine connects with a dedicated login. It has `CREATEROLE` and is not a superuser. Only OpenBao holds its password. No person and no repository holds it. The person who runs the apply ceremony supplies the first value once through stdin. OpenBao then rotates it at once. The cluster bootstrap step creates the login and grants it `ADMIN OPTION` on `app_ddl`, the DDL role. A statement in `spec.bootstrap.initdb.postInitSQL` or `spec.bootstrap.initdb.postInitApplicationSQL` of the Cluster grants `app_ddl` to the login `WITH ADMIN OPTION`, in the form `GRANT app_ddl TO <login> WITH ADMIN OPTION`. The cluster superuser runs that grant once, at cluster creation, and the login keeps it for the cluster's life. Data services owns the code of that grant, so its request goes to Data services before the build. Repair after a restore repeats the first-value step: the cluster superuser resets the login, the person supplies a new first value, and OpenBao rotates it.
 - **The root login's rotation.** OpenBao rotates the root login's password once at the setup, straight after the first value is supplied. It rotates again after each restore. There is no periodic rotation: no schedule and no rotation at each apply. The team reopens this when OpenBao can schedule that rotation itself.
 - **The engine's configuration.** The pinned OpenTofu vault provider owns the engine's connection and its roles. It does so beside the KV mount and the Kubernetes auth method ([The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md)).
 - **The apply's identity.** Each apply that configures the engine is an OpenTofu apply, and it uses the short-lived operator token. [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) sets the token. `generate-root` makes it from the recovery shares. Stream it through stdin to the apply, never write it to disk, and revoke it after the run.
@@ -32,6 +32,31 @@ Proposed for [Capability request (Secrets): OpenBao issues the migration DDL cre
 - **A sealed or refused OpenBao fails closed.** A sealed OpenBao answers 503 and issues nothing, so the request exits nonzero before any migration statement. The failure names the cause and the fix (unseal OpenBao through the static seal, [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)). A refused login fails the same way, naming the authentication. The PreSync hook then fails the sync, and the old pods keep serving ([App migrations run before the rollout, expand first and contract after the soak](../../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)). Running applications keep their static DML credential and are not stopped.
 - **One flag, false where declared.** `dynamic-ddl-credential` is false in the local, managed-example and vps overlays. Only `harness flag activate` turns it on, after a recorded live-run outcome (AGENTS.md). It requires `openbao` and `database-role-split`, applies to vps, and is not applicable to local or managed-example, as `openbao-snapshots` is. With the flag off, the composition, the chart and the render stay as they are today.
 - **Not changed here.** The DML role stays static ([Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)). The composition (`infra/apis/postgresql`, Data services) and the migration hook (`infra/charts/golden-path-workload`, Golden-path app kit) are other domains' code. With the flag on, the composition already drops the generated DDL password. It declares no login for the engine yet. Data services receives that login's request in [request(data-services): a database claim makes a login for the OpenBao database engine behind dynamic-ddl-credential](https://github.com/corekraft/kore/issues/9268). The hook's side is tracked in [Capability request (Database change safety): the migration hook reads a short-lived DDL credential, behind its own flag](https://github.com/corekraft/kore/issues/2726). The migration hook still takes its login, `PGUSER` and `PGPASSWORD`, from the `<service>-db-app` Secret. The flag does not change that Secret.
+
+## The engine login's method
+
+The login can create and remove short-lived logins that have the rights of the database owner. The method comes from [Decision (credentials): the method for the engine login, an addition of 2026-12-27](https://github.com/corekraft/kore/issues/3454#issuecomment-8123500680). The contract page names the statements of each step.
+
+### A new database
+
+- The cluster bootstrap step is `spec.bootstrap.initdb.postInitSQL`. It runs as the cluster superuser.
+- It creates the DDL role `app_ddl` and makes it a member of the owner role, `bootstrap.initdb.owner`.
+- It creates the engine login with `CREATEROLE`, without superuser rights and without a password.
+- It grants `app_ddl` to the login `WITH ADMIN OPTION`, in the form `GRANT app_ddl TO <login> WITH ADMIN OPTION`.
+- `spec.managed.roles` does not name the login. It names `app_ddl` with `inRoles: [app]`, as it does now, and the operator adopts the role that the bootstrap made.
+- The engine makes each short-lived login a member of `app_ddl`. The migration hook runs `SET ROLE app`.
+
+### A database that stands
+
+The bootstrap SQL does not run on it. The turn-on ticket of each environment holds its own step. The cluster superuser runs the step's statements once. They create the login and make the grant. A read-back then shows that the login has `CREATEROLE`, has no superuser rights and holds `ADMIN OPTION` on `app_ddl`. The way back ends each live short-lived login first, then removes the grant and the login. It does not use `CASCADE`. On nonprod, owner-main says yes. On production, the owner says yes. No code does this step by itself.
+
+The turn-on work holds this watch: the members of `app_ddl` are only the engine login and the logins of live leases.
+
+## Live proof
+
+1. The bootstrap succeeds.
+2. The grant still stands after the role step of the operator and after a restart.
+3. The short-lived login drops at the end of the lease, also when the role step of the operator ran during the lease. The engine roles revoke with an explicit `DROP ROLE` statement, and an open session of the login does not stop the drop.
 
 ## Open decisions
 
@@ -45,5 +70,5 @@ These choices are not settled by this record.
 - With the flag on, no long-lived DDL password sits in an application namespace.
 - Migrations need OpenBao unsealed. A sealed OpenBao stops migrations, not running applications.
 - One engine per database claim, so one apply configures the engines of several claims.
-- The live proof, after the consumers merge, checks that the DDL lease expires, that the DML role cannot change the schema, and that a sealed OpenBao issues no credential. It also checks that the `ADMIN OPTION` grant holds on the PostgreSQL major version in use.
+- The live proof, after the consumers merge, checks the three lines under Live proof.
 - With the flag off the render is byte-identical to main.
