@@ -82,7 +82,7 @@ describe("the sign-in test user proof Job: the sign-in, part two", () => {
     const script = read("templates/user-config.yaml");
     expect(script).toMatch(/kquiet -X POST "\$SECRETS"/);
     expect(script).toMatch(/kquiet -X POST "\$USERS"/);
-    expect(read("templates/proof-job.yaml")).toMatch(/medium: Memory/);
+    expect(read("templates/_signin-check-pod.tpl")).toMatch(/medium: Memory/);
   });
 
   it("traps TERM and INT, so the deadline's kill still runs the clean-up", () => {
@@ -152,7 +152,7 @@ describe("the sign-in test user proof Job: what it prints and runs with", () => 
 
 describe("the sign-in test user proof Job: its containers", () => {
   it("runs the sign-in as the init container from the curl image, and the lane check as the one main container from the Node image, both pinned by digest", () => {
-    const job = read("templates/proof-job.yaml");
+    const job = read("templates/_signin-check-pod.tpl");
     expect(read("values.yaml")).toMatch(
       /^image: docker\.io\/curlimages\/curl@sha256:[0-9a-f]{64}$/m,
     );
@@ -160,23 +160,23 @@ describe("the sign-in test user proof Job: its containers", () => {
       /^nodeImage: gcr\.io\/distroless\/nodejs26-debian13:nonroot@sha256:[0-9a-f]{64}$/m,
     );
     expect(job).toMatch(
-      /initContainers:\n {8}- name: sign-in\n {10}image: \{\{ \.Values\.image \| quote \}\}/,
+      /initContainers:\n {2}- name: sign-in\n {4}image: \{\{ \.Values\.image \| quote \}\}/,
     );
     expect(job).toMatch(
-      /containers:\n {8}- name: check-lanes\n {10}image: \{\{ \.Values\.nodeImage \| quote \}\}/,
+      /containers:\n {2}- name: check-lanes\n {4}image: \{\{ \.Values\.nodeImage \| quote \}\}/,
     );
   });
 
   it("gives the lane check no service account token, and mounts the work volume read-only", () => {
-    const job = read("templates/proof-job.yaml");
+    const job = read("templates/_signin-check-pod.tpl");
     expect(job).toMatch(/automountServiceAccountToken: false/);
     const lanes = job.slice(job.indexOf("- name: check-lanes"));
-    expect(lanes).toMatch(/mountPath: \/work\n {14}readOnly: true/);
+    expect(lanes).toMatch(/mountPath: \/work\n {8}readOnly: true/);
     expect(lanes).not.toMatch(/serviceaccount/);
   });
 
   it("gives the sign-in its service account token through a projected volume, and writes only the cockpit snapshot to the work volume", () => {
-    const job = read("templates/proof-job.yaml");
+    const job = read("templates/_signin-check-pod.tpl");
     expect(job).toMatch(/serviceAccountToken:/);
     expect(job).toMatch(
       /mountPath: \/var\/run\/secrets\/kubernetes\.io\/serviceaccount/,
@@ -205,11 +205,11 @@ describe("the sign-in test user proof Job: the six lanes", () => {
     expect(read("values.yaml")).toMatch(
       /^lanes:\n {2}- agent-runtime\n {2}- identity\n {2}- lanes\n {2}- prod-path\n {2}- secrets\n {2}- undercurrent$/m,
     );
-    expect(read("templates/proof-job.yaml")).toMatch(
+    expect(read("templates/_signin-check-pod.tpl")).toMatch(
       /fail "lanes must name the six lanes/,
     );
-    expect(read("templates/proof-job.yaml")).toMatch(
-      /name: SIGNIN_LANES\n {14}value: \{\{ join "," \.Values\.lanes \| quote \}\}/,
+    expect(read("templates/_signin-check-pod.tpl")).toMatch(
+      /name: SIGNIN_LANES\n {8}value: \{\{ join "," \.Values\.lanes \| quote \}\}/,
     );
   });
 
@@ -220,8 +220,10 @@ describe("the sign-in test user proof Job: the six lanes", () => {
   });
 
   it("runs as its own service account, as an Argo CD hook after the admission guard", () => {
+    expect(read("templates/_signin-check-pod.tpl")).toMatch(
+      /serviceAccountName: signin-test-job/,
+    );
     const job = read("templates/proof-job.yaml");
-    expect(job).toMatch(/serviceAccountName: signin-test-job/);
     expect(job).toMatch(/"argocd\.argoproj\.io\/hook": "Sync"/);
     expect(waveOfDocument("proof-job.yaml", "Job")).toBeGreaterThan(
       waveOfDocument("guard.yaml", "KoreSigninUserGuard"),
