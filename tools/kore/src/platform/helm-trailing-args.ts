@@ -68,12 +68,23 @@ function alertAndServiceArgs(
   ];
 }
 
+const heldServiceFlags = new Map([
+  ["undercurrent", "undercurrent-delivery"],
+  ["flag-service", "flag-service"],
+]);
+
+function isDelivered(
+  environment: Repository["environment"],
+  name: string,
+): boolean {
+  const flag = heldServiceFlags.get(name);
+  return flag === undefined || environment.features?.[flag] === true;
+}
+
 function deliveredServiceRecords(repository: Repository): ServiceRecord[] {
-  const records = repository.serviceRecords ?? [];
-  const delivered =
-    repository.environment.features?.["undercurrent-delivery"] === true
-      ? [...records]
-      : records.filter(({ name }) => name !== "undercurrent");
+  const delivered = (repository.serviceRecords ?? []).filter(({ name }) =>
+    isDelivered(repository.environment, name),
+  );
   const recordFilterOn =
     featureEnabled(repository.environment, appEnvRecordFilterFlag) &&
     featureEnabled(repository.environment, observabilityRecordFilterFlag);

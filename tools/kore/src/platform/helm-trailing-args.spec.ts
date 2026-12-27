@@ -167,6 +167,43 @@ test("with undercurrent-delivery on, the observability chart keeps the undercurr
   ]);
 });
 
+function withFlagService(environment: string, flagOn: boolean): Repository {
+  const repo = withUndercurrentFlag(true, ["checkout", "flag-service"]);
+  const features = { "flag-service": flagOn };
+  return {
+    ...repo,
+    environment: { ...repo.environment, name: environment, features },
+  } as Repository;
+}
+
+test.each(["local", "vps"])(
+  "with flag-service off in %s, the observability chart is handed no flag-service name, so the held record gets no dashboard, probe or alert",
+  (environment) => {
+    markers();
+    const repo = withFlagService(environment, false);
+    trailingArgs(repo, component);
+    const checkout = [{ name: "checkout", organization: "platform" }];
+    expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+      [repo.environment, "kore-platform-apis", ["checkout"]],
+    ]);
+    expect(vi.mocked(probeTargetHelmArgs).mock.calls).toStrictEqual([
+      [repo.environment, "kore-platform-apis", checkout],
+    ]);
+    expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
+      [repo.environment, "kore-platform-apis", checkout],
+    ]);
+  },
+);
+
+test("with flag-service on, the observability chart keeps the flag-service name with the others", () => {
+  markers();
+  const repo = withFlagService("local", true);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout", "flag-service"]],
+  ]);
+});
+
 function withServices(environment: string, records: ServiceRecord[]) {
   const repo = withUndercurrentFlag(true, []);
   return {
