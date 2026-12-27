@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Lanes gives tickets to agent-runtime and takes their results as itself, under a consent of the person for one queue, until an end time and for a set number of tickets; the first form of the consent is configuration, and no token of the person is kept.
+summary: Lanes gives tickets to agent-runtime and takes their results as itself, under a consent of the person for one queue and one sandbox, until an end time and for a set number of tickets; the first form of the consent is configuration, and no token of the person is kept.
 date: 2026-12-27
 last-verified: 2026-12-27
 ---
@@ -27,13 +27,21 @@ The owner decided on 2026-12-27 that Lanes gives several tickets in a row, for u
 
 ### Lanes calls as itself
 
-The Lanes service has its own client. It proves who it is with the ServiceAccount token of its pod. Its access token lives 5 minutes and has the audience agent-runtime. The token carries no person. Token exchange stays off.
+The Lanes service has its own client. It proves who it is with the ServiceAccount token of its pod. See [The Lanes service signs in with its ServiceAccount token and no stored secret, through one client of the realm platform behind a flag that is off](0434-the-lanes-service-signs-in-with-its-serviceaccount-token-and-no-stored-secret-through-one-client-of-the-realm-platform-behind-a-flag-that-is-off.md).
+
+Before the service runs in the cluster, a program on the agent runner host gives the work. It calls with the lane client of [feat(identity): nonprod declares the lane client of agent-runtime, off by default](https://github.com/corekraft/kore/issues/9351). That client has a secret on that host.
+
+A consent names each client that may give under it, by its exact client id. Today that is `agent-nonprod-lane`, the client of the program on the host. A consent names the client of the Lanes service only when the service itself gives work.
+
+This record calls each client that the consent names a Lanes client. agent-runtime refuses a client that the consent does not name. The access token of each lives 5 minutes and has the audience agent-runtime. The token carries no person. Token exchange stays off.
 
 ### The consent
 
 The consent is a standing permit for one queue. It also covers tickets that enter the queue later. It holds these fields:
 
 - a consent number
+- each client that may give, by its exact client id
+- one sandbox
 - one queue
 - a start time
 - an end time
@@ -55,24 +63,26 @@ The first form has one call of the person: the call that stops a consent. A late
 
 ### What the consent covers
 
-The consent covers three calls of the Lanes client:
+The consent covers three calls of a Lanes client:
 
 1. Give a ticket.
 2. Read the state of a ticket that Lanes gave under this consent.
 3. Take its result.
 
-It covers nothing else. Lanes can take the result of an accepted ticket after the end time of the consent.
+It covers nothing else.
+
+With no consent, neither client reaches a sandbox of a person. With a consent, a Lanes client reaches only the one sandbox that the consent names. It can give tickets there only up to the highest number, and only until the end time. Each ticket is an issue of the repository corekraft/kore. Lanes can take the result of an accepted ticket after the end time of the consent.
 
 ### agent-runtime checks each give
 
-agent-runtime accepts a ticket from the Lanes client only when all of these are true:
+agent-runtime accepts a ticket from a client only when all of these are true:
 
-1. A consent exists, its start time is past and its end time is not past.
-2. The ticket has the label of the queue. Only named accounts may set that label.
+1. A consent exists that names this client, its start time is past and its end time is not past.
+2. The ticket is an issue of corekraft/kore and has the label of the queue. Only named accounts may set that label.
    The check of who set the label is a later step.
 3. The text of the ticket did not change after the pick. The pick is the moment when Lanes chooses the ticket. Lanes keeps the sum of that text. It sends the sum with the give. agent-runtime refuses the give when the text differs then.
 4. The number of accepted gives is below the highest number.
-5. The sandbox belongs to the person of the consent, and that person signed in there.
+5. The sandbox is the one that the consent names. It belongs to the person of the consent, and that person signed in there.
 6. Each check of a ticket of today passes, also the check of the ticket author and the refusals on files.
 
 One failed check refuses the call with its own code, and no work starts.
@@ -83,7 +93,9 @@ The sum is SHA-256, written as lower-case hexadecimal. Its input is the title, o
 
 ### The count
 
-agent-runtime keeps the one count that decides: the accepted gives of the Lanes client under one consent number. It keeps the count in a file on its volume, and writes it in one locked step with the work record. It runs as one replica. Lanes keeps a second count of its own.
+agent-runtime keeps the one count that decides: all accepted gives under one consent number, whichever Lanes client calls. It keeps the count in a file on its volume, and writes it in one locked step with the work record. It runs as one replica. The Lanes service keeps a second count of its own. The program on the host keeps none.
+
+The count, the end time and the stop belong to the consent, not to a client. All named clients share the one count. A change from one client to another makes no new count. A new consent number needs a new yes of the owner.
 
 The service makes the count file for a new consent number only within 60 minutes after the start time of the consent. After that, a missing file refuses each give under that number, for ever.
 
@@ -93,11 +105,11 @@ A repeated request id does not count twice. A new give of the same ticket, for e
 
 The person can revoke a consent at any time.
 
-The stop is a call to agent-runtime with the consent number. The person makes it with their own sign-in, with a token of the client kore-terminal. No agent client can make it, and the Lanes client cannot make it.
+The stop is a call to agent-runtime with the consent number. The person makes it with their own sign-in, with a token of the client kore-terminal. No agent client can make it, and so no Lanes client can make it.
 
 The call can only stop. No call makes, widens, extends or restarts a consent. A new consent has a new number, and it enters through a change of the file.
 
-The stop takes effect at the next call. From then on agent-runtime refuses every call of the Lanes client under that number, also with a token that is still valid.
+The stop takes effect at the next call. From then on agent-runtime refuses every call of each Lanes client under that number, also with a token that is still valid.
 
 The service keeps the stop in the same file as the count of that number. A stop makes the file when it does not exist. The service writes and syncs the stop before it answers stopped. An unreadable file refuses. A restart keeps the stop.
 
@@ -108,7 +120,7 @@ A ticket that already runs goes to its end. The stop does not cut it, and Lanes 
 A full stop has this order:
 
 1. The person makes the stop call. This step alone holds, and the person needs no other step.
-2. A person with admin rights turns the Keycloak client of Lanes off in the console, and tells owner-main.
+2. A person with admin rights turns the Keycloak client of each Lanes client off in the console, and tells owner-main.
 3. owner-main has the program that gives work for Lanes stopped at once.
 4. A change in git turns the flag off, or sets `disabled: true` on the client.
 5. owner-main looks at the console state again until that change is live.
@@ -125,7 +137,7 @@ For each accepted ticket, agent-runtime records the Lanes client, the consent nu
 
 ### What is not kept
 
-Kore keeps no token and no refresh token of the person. The consent is a record, not a credential. It gives nothing to a caller without the identity of Lanes. This record says nothing about the Claude sign-in. [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](../../agent-runtime/decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md) covers it.
+Kore keeps no token and no refresh token of the person. The consent is a record, not a credential. It gives nothing to a caller without the identity of a Lanes client. This record says nothing about the Claude sign-in. [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](../../agent-runtime/decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md) covers it.
 
 ## What three records change
 
@@ -137,11 +149,13 @@ In [agent-runtime does all of GitHub for a marked agent sandbox, and a result re
 
 In [The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files](../../agent-runtime/decisions/0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md):
 
-- "No agent client can give the work": the Lanes client can give it under a consent.
+- "No agent client can give the work": a Lanes client can give it under a consent.
 - "One ticket for each sandbox": a consent allows up to 25 tickets. That record names the condition: a new sign-in for each ticket costs the person too much time.
-- The owner takes the result. The Lanes client can also take it, for tickets that it gave.
-- A holding repository and a GitHub App: that record asks for them before a result leaves the service without a copy by a person. This record replaces that line for the Lanes client. Lanes takes the result with no copy by a person. The service writes nothing to GitHub, and a reader reads the result before anything is public.
-- No key exception and no new token before an agent client gives work: the Lanes client has no stored secret. So it needs no key exception.
+- The owner takes the result. A Lanes client can also take it, for tickets that it gave.
+- A holding repository and a GitHub App: that record asks for them before a result leaves the service without a copy by a person. This record replaces that line for a Lanes client. Lanes takes the result with no copy by a person. The service writes nothing to GitHub, and a reader reads the result before anything is public.
+- No key exception and no new token before an agent client gives work: the Lanes service has no stored secret. The lane client has one. The program on the host starts only after these two are on main:
+  - [docs(identity): record that the lane client secret may sit on the agent runner host until 2027-01-31](https://github.com/corekraft/kore/pull/9394)
+  - [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514)
 - The files of a result: a ticket of Lanes brings out the same files as a ticket of the person. Today these are Markdown files below `docs/`. With the flag `ticket-work-paths` on, they are the files that the ticket names, in the narrow allowed forms.
 - That record says that a refusal of a ticket of another product comes back before an agent client gives work. The answer here: one queue is one product.
 - A ticket that waits on a question ends as not done, with the question text. Nobody built this yet, and it must work before a ticket runs without the person.
@@ -151,7 +165,7 @@ In [One named person opens the terminal of a marked agent sandbox](../../agent-r
 ## Consequences
 
 - There is a second way to act for a person, beside token exchange. It holds for three calls of one service, and the service checks it. No token shows the person.
-- [An agent client with the audience agent-runtime has standard token exchange off](0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md) stays: the exchange stays off. That record says that such a client acts for no person, and asks a new decision for one that does. This record is that decision, for the Lanes client only.
+- [An agent client with the audience agent-runtime has standard token exchange off](0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md) stays: the exchange stays off. That record says that such a client acts for no person, and asks a new decision for one that does. This record is that decision, for a client that a consent names, and only under that consent.
 - The person has one new call: the stop of a consent.
 - The view sign-in of Lanes is not needed.
 
@@ -164,6 +178,7 @@ In [One named person opens the terminal of a marked agent sandbox](../../agent-r
 - If an administrator disables the person in the realm, agent-runtime does not see it. The end time limits this, and it can now be 7 days.
 - A running ticket goes on after a revoke.
 - With Keycloak down, the person cannot get a new token for the stop call.
+- The lane client has a stored secret. A person who gets it can give tickets to the named sandbox and read the results, while the consent runs.
 
 ## Conditions of the turn-on
 
@@ -171,6 +186,10 @@ The flag goes on only when each of these holds:
 
 - agent-runtime refuses a code ticket that changes the consent file, and a test shows it.
 - A ticket that waits on a question ends as not done, with the question text.
+- A test shows that agent-runtime refuses a give with no consent, and a give to another sandbox than the named one.
+- A test gives with two clients under one number, and agent-runtime refuses the 26th give, whichever client calls.
+- A test shows that agent-runtime refuses a client that the consent does not name.
+- A test shows that after the stop agent-runtime refuses both clients.
 - A live run on kore-local shows that agent-runtime refuses the 26th give.
 - A live run on kore-local shows the stop: after it, agent-runtime refuses a give with a token from before the stop.
-- One test turned the Keycloak client of Lanes off.
+- One test turned the Keycloak client of each Lanes client off.
