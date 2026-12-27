@@ -1,4 +1,15 @@
 import type { SecretStore, SecretSummary } from "./secrets-api.js";
+import {
+  CheckAndSetRefused,
+  checkExpectedVersion,
+  checkRequestId,
+  isCheckAndSetRefusal,
+  isReservedName,
+  RESERVED_PREFIX,
+  requestKeyOf,
+  reservedServiceRefusal,
+  TOKEN_SERVICE,
+} from "./secrets-token-request.js";
 
 export type Transport = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -24,6 +35,13 @@ export interface TokenKeys {
 }
 
 export interface TokenStore {
+  writeToken(
+    suborg: string,
+    name: string,
+    value: string,
+    requestId: string,
+    expectedVersion: number,
+  ): Promise<{ version: number }>;
   readTokenKeys(suborg: string, name: string): Promise<TokenKeys | undefined>;
   listTokens(suborg: string): Promise<SecretSummary[]>;
 }
@@ -62,9 +80,7 @@ export function openBaoSecretStore(
   return {
     async write(path, value) {
       checkFlag(options.flagOn);
-      checkPath(path);
-      checkSuborg(suborgOf(path));
-      checkReservedService(serviceOf(path));
+      checkWritePath(path);
       const response = await send("POST", "data", path, { data: { value } });
       if (!response.ok) {
         throw refusal("write", path, response.status, mount);
@@ -76,15 +92,20 @@ export function openBaoSecretStore(
       checkFlag(options.flagOn);
       checkSuborg(suborg);
       const all = await walk(send, mount, suborg, "");
-      return all.filter(
-        (summary) => !isReservedName(summary.name.split("/")[0] ?? ""),
-      );
+      return all.filter((s) => !isReservedName(s.name.split("/")[0] ?? ""));
+    },
+    async writeToken(suborg, name, value, requestId, expectedVersion) {
+      checkFlag(options.flagOn);
+      checkSuborg(suborg);
+      checkTokenName(name);
+      const write = { value, requestId, expectedVersion };
+      return putToken(send, mount, `${suborg}/${TOKEN_SERVICE}/${name}`, write);
     },
     async readTokenKeys(suborg, name) {
       checkFlag(options.flagOn);
       checkSuborg(suborg);
       checkTokenName(name);
-      return readKeys(send, mount, tokenPath(suborg, name));
+      return readKeys(send, mount, `${suborg}/${TOKEN_SERVICE}/${name}`);
     },
     async listTokens(suborg) {
       checkFlag(options.flagOn);
@@ -94,30 +115,32 @@ export function openBaoSecretStore(
   };
 }
 
-export const TOKEN_SERVICE = "kore-api-tokens";
-
-export const RESERVED_PREFIX = "kore-";
-
-export const reservedServiceRefusal = `That service name starts with ${RESERVED_PREFIX}, which the platform reserves for API tokens. Write the secret under another service name, such as billing, then retry.`;
-
-export function isReservedName(name: string): boolean {
-  return name.startsWith(RESERVED_PREFIX);
+async function putToken(
+  send: Send,
+  mount: string,
+  path: string,
+  write: { value: string; requestId: string; expectedVersion: number },
+): Promise<{ version: number }> {
+  checkRequestId(write.requestId);
+  checkExpectedVersion(write.expectedVersion);
+  const response = await send("POST", "data", path, {
+    data: { value: write.value, [requestKeyOf(write.requestId)]: "" },
+    options: { cas: write.expectedVersion },
+  });
+  if (!response.ok) {
+    if (await isCheckAndSetRefusal(response)) {
+      throw new CheckAndSetRefused();
+    }
+    throw refusal("write", path, response.status, mount);
+  }
+  const { data } = await readJson<{ data: { version: number } }>(response);
+  return { version: data.version };
 }
 
-function tokenPath(suborg: string, name: string): string {
-  return `${suborg}/${TOKEN_SERVICE}/${name}`;
-}
-
-function suborgOf(path: string): string {
-  return path.split("/")[0] ?? "";
-}
-
-function serviceOf(path: string): string {
-  return path.split("/")[1] ?? "";
-}
-
-function checkReservedService(service: string): void {
-  if (isReservedName(service)) {
+function checkWritePath(path: string): void {
+  checkPath(path);
+  checkSuborg(path.split("/")[0] ?? "");
+  if (isReservedName(path.split("/")[1] ?? "")) {
     throw new Error(reservedServiceRefusal);
   }
 }

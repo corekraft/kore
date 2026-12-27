@@ -3,11 +3,11 @@ import {
   firstValueMissing,
   type FirstValueFactsPort,
 } from "./secrets-first-value-gate.js";
+import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
 import {
   isReservedName,
   reservedServiceRefusal,
-  SECRETS_API_FLAG,
-} from "./secrets-openbao-store.js";
+} from "./secrets-token-request.js";
 
 export type SecretRole = "read" | "write";
 
