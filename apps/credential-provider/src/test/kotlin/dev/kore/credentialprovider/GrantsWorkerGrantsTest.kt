@@ -93,7 +93,7 @@ class GrantsWorkerGrantsTest {
         }
     }
 
-    private fun grants(bearerToken: () -> String? = { null }, limit: Duration = Duration.ofMillis(3500)) =
+    private fun grants(limit: Duration = Duration.ofMillis(3500), bearerToken: () -> String? = { null }) =
         GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:${server.address.port}/"), bearerToken, limit = limit)
 
     private fun activeBody(state: String = "active") =
