@@ -54,7 +54,7 @@ export async function report(
   } catch (error) {
     deps.stderr(
       oneLine(
-        `${PREFIX} the report could not be written to ${path}: ${(error as Error).message}`,
+        `${PREFIX} the report could not be written to ${path}: ${(error as Error).message}. Make that file writable by this user, then rerun the command.`,
       ),
     );
   }

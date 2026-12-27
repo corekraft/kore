@@ -57,7 +57,7 @@ export async function mainCheckoutOf(
     const { code = "", message } = error as NodeJS.ErrnoException;
     const next = BROKEN_POINTER.has(code)
       ? "Run the command and the harness bundle from a whole git checkout, then rerun."
-      : "Remove that cause, then run again.";
+      : `Check that ${bundle ?? cwd} exists and is readable (${code || message}), then rerun.`;
     throw new JudgeError(
       `The role of this session cannot be checked: the main checkout cannot be found from ${bundle ?? cwd} or ${cwd} (${message}). ${next}`,
     );

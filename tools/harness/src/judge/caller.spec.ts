@@ -327,7 +327,7 @@ describe("the launch record the role check matches", () => {
   it.each([
     ["EACCES", access],
     ["EPERM", access],
-    ["EIO", "Remove that cause, then run again."],
+    ["EIO", `Check that ${LEDGER} exists and is readable (EIO), then rerun.`],
   ])("says what to do when the ledger fails with %s", async (code, fix) => {
     const deps = await depsOf();
     deps.fs.readLines = () => {

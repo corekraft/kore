@@ -57,13 +57,14 @@ describe("the main checkout the role check reads", () => {
 
   const whole =
     "Run the command and the harness bundle from a whole git checkout, then rerun.";
-  const remove = "Remove that cause, then run again.";
+  const readable = (code: string) =>
+    `Check that /tree exists and is readable (${code}), then rerun.`;
 
   it.each([
     ["ENOENT", whole],
     ["ENOTDIR", whole],
-    ["EACCES", remove],
-    ["EIO", remove],
+    ["EACCES", readable("EACCES")],
+    ["EIO", readable("EIO")],
   ])("says what to do when the lookup fails with %s", async (code, next) => {
     const pointer = { "/tree/.git": "gitdir: /gone\n" };
     const deps = { fs: files(pointer, failure(code)), cwd: "/tree" };

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  JUDGE_START,
+  LEAD_START,
   LEDGER,
   claude,
   depsOf,
@@ -160,6 +162,59 @@ describe("the causes the report names while the flag is off", () => {
       expect.stringMatching(/could not be written to .*ledger\.jsonl.*\n$/),
     ]);
     expect(LEDGER).toContain("ledger.jsonl");
+  });
+});
+
+describe("the fix the report names for each fault that has none of its own", () => {
+  it.each([
+    ["wrong-role", "merge", { processes: table(shell, writer) }, JUDGE_START],
+    [
+      "record-differs",
+      "merge",
+      { launches: [["judge-a", "writer"]] },
+      JUDGE_START,
+    ],
+    ["no-launch-record", "merge", { launches: [] }, JUDGE_START],
+    ["no-claude", "merge", { processes: table(shell) }, JUDGE_START],
+    [
+      "no-role",
+      "merge",
+      { processes: table(claude(undefined, "judge-a")) },
+      JUDGE_START,
+    ],
+    ["no-name", "merge", { processes: table(claude("judge")) }, JUDGE_START],
+    [
+      "sessions-differ",
+      "merge",
+      { processes: table(judge, writer) },
+      JUDGE_START,
+    ],
+    ["wrong-role", "land", { processes: table(judge) }, LEAD_START],
+  ] as [string, JudgeAct, Setup, string][])(
+    "names the fix of %s on %s",
+    async (cause, act, setup, fix) => {
+      const { lines, reports } = await observed(setup, act);
+      const [line = ""] = lines;
+
+      expect(reports).toEqual([expect.objectContaining({ cause })]);
+      expect(lines).toHaveLength(1);
+      expect(line).toContain(`${act}: would refuse: yes: `);
+      expect(line.endsWith(` ${fix}\n`)).toBe(true);
+    },
+  );
+
+  it("names the fix when the report cannot be written", async () => {
+    const deps = await depsOf({ on: false });
+    const stderr = vi.fn<(text: string) => void>();
+    deps.stderr = stderr;
+    deps.fs.appendFile = () => Promise.reject(new Error("EACCES: append"));
+
+    await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
+
+    expect(stderr.mock.calls.map(([text]) => text)).toEqual([
+      "judge-role-check reports only: merge: would refuse: no, role judge.\n",
+      `judge-role-check reports only: the report could not be written to ${LEDGER}: EACCES: append. Make that file writable by this user, then rerun the command.\n`,
+    ]);
   });
 });
 

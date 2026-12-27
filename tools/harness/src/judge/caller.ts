@@ -67,7 +67,7 @@ async function unrecorded(
       cause: `the launch records cannot be read (${message}).`,
       fix: DENIED.has(code)
         ? `Give this user read access to \`${path}\`, then rerun the command.`
-        : "Remove that cause, then run again.",
+        : `Check that ${path} exists and is readable (${code || message}), then rerun.`,
     };
   }
   if (recorded === undefined) {
@@ -81,7 +81,22 @@ async function unrecorded(
       };
 }
 
+function withFix(act: JudgeAct, fault: Fault): Fault {
+  return { ...fault, fix: fault.fix ?? RULES[act].start };
+}
+
 async function findingOf(
+  deps: Deps,
+  main: string,
+  act: JudgeAct,
+): Promise<Finding> {
+  const finding = await checkOf(deps, main, act);
+  return finding.fault === undefined
+    ? finding
+    : { ...finding, fault: withFix(act, finding.fault) };
+}
+
+async function checkOf(
   deps: Deps,
   main: string,
   act: JudgeAct,
