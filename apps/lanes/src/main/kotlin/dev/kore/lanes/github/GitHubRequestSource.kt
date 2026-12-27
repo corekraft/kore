@@ -143,15 +143,7 @@ class GitHubRequestSource(
     }
 
     private fun deduplicateIssues(open: List<ListedIssue>, closed: List<ListedIssue>): List<ListedIssue> {
-        val closedByNumber = closed.associateBy { it.record.number }
-        val result = mutableListOf<ListedIssue>()
-        for (issue in open) {
-            if (issue.record.number !in closedByNumber) {
-                result.add(issue)
-            }
-        }
-        result.addAll(closed)
-        return result
+        return (open + closed).associateBy { it.record.number }.values.toList()
     }
 
     private fun placed(issues: List<ListedIssue>, current: Instant): List<SourceRequest> {

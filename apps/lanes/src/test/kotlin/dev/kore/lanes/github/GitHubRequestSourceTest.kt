@@ -285,7 +285,11 @@ class GitHubRequestSourceTest {
         RequestListingStub { target ->
             when {
                 "state=closed" in target -> StubAnswer(200, "[]")
-                pageOf(target) <= 48 -> StubAnswer(200, issues(100))
+                pageOf(target) <= 48 -> {
+                    val page = pageOf(target)
+                    val from = (page - 1) * 100 + 1
+                    StubAnswer(200, issues(100, from = from))
+                }
                 else -> StubAnswer(200, issues(1, from = 4801))
             }
         }.use { stub ->
@@ -543,6 +547,21 @@ class GitHubRequestSourceTest {
             clock = resetTime.plusSeconds(1)
             assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
             assertThat(stub.hits).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `keeps one entry when the open answer holds issue 8 two times`() {
+        RequestListingStub { target ->
+            when {
+                "state=open" in target -> StubAnswer(200, "[${issueJson(8)},${issueJson(8)}]")
+                "state=closed" in target -> StubAnswer(200, "[]")
+                else -> StubAnswer(200, "[]")
+            }
+        }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Done::class.java) { done ->
+                assertThat(done.requests).hasSize(1)
+            }
         }
     }
 
