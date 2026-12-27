@@ -577,4 +577,28 @@ class BuildSubjectTest {
         assertThat(itemTitle).isEqualTo("Title not shown")
         assertThat(subject.toJson()).doesNotContain("AKIA")
     }
+
+    @Test
+    fun `refuses a list item with a token in its title and an invalid link, without echoing the title or the token`() {
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val title = "Fix $token"
+        val refusal = refusedWith(SourceFields(asks = listOf(item(title = title, link = "https://example.com/issues/8")), fieldsReadAt = readAt))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message)
+            .doesNotContain(title)
+            .doesNotContain(token)
+    }
+
+    @Test
+    fun `refuses a blocker with a token in its title and an invalid link, without echoing the title or the token`() {
+        val token = listOf("ghr", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val title = "Blocked by $token"
+        val refusal = refusedWith(SourceFields(blockers = listOf(blockerOf(title = title, blockerLink = "https://example.com/issues/8")), fieldsReadAt = readAt))
+
+        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(refusal.message)
+            .doesNotContain(title)
+            .doesNotContain(token)
+    }
 }
