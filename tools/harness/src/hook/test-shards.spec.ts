@@ -138,7 +138,7 @@ describe("harness hook test-shards: each spec file runs in one shard", () => {
     });
     expect(result.code).toBe(1);
     expect(result.stderr).toBe(
-      "test-shards: the shards ran 3 spec files, and the unsharded list has 2; the two counts must be equal\n" +
+      "test-shards: the shards ran 3 spec files, and the unsharded list has 2; the two counts must be equal. Run mise run harness-test-sharded, then check again\n" +
         "test-shards: tools/harness/src/a.spec.ts runs 2 times across the shards; each spec file must run in exactly one shard. Run mise run harness-test-sharded, then check again\n",
     );
   });
@@ -151,7 +151,7 @@ describe("harness hook test-shards: each spec file runs in one shard", () => {
     });
     expect(result.code).toBe(1);
     expect(result.stderr).toBe(
-      "test-shards: the shards ran 2 spec files, and the unsharded list has 3; the two counts must be equal\n" +
+      "test-shards: the shards ran 2 spec files, and the unsharded list has 3; the two counts must be equal. Run mise run harness-test-sharded, then check again\n" +
         "test-shards: tools/harness/src/b.spec.ts runs in no shard, but the unsharded list has it; each spec file must run in exactly one shard. Run mise run harness-test-sharded, then check again\n",
     );
   });
@@ -165,7 +165,7 @@ describe("harness hook test-shards: each spec file runs in one shard", () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toBe(
       "test-shards: tools/harness/src/b.spec.ts runs in no shard, but the unsharded list has it; each spec file must run in exactly one shard. Run mise run harness-test-sharded, then check again\n" +
-        "test-shards: tools/harness/src/x.spec.ts ran in a shard, but the unsharded list does not have it. The unsharded list is what vitest list --filesOnly --json prints\n",
+        "test-shards: tools/harness/src/x.spec.ts ran in a shard, but the unsharded list does not have it. The unsharded list is what vitest list --filesOnly --json prints. Run mise run harness-test-sharded to write new reports and to check again. If the message stays, compare the include globs in tools/harness/vitest.config.ts\n",
     );
   });
 });

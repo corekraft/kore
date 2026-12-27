@@ -83,7 +83,7 @@ function compareFiles(ran: string[], unsharded: string[]): string[] {
   const problems: string[] = [];
   if (ran.length !== unsharded.length) {
     problems.push(
-      `${PREFIX}the shards ran ${ran.length} spec files, and the unsharded list has ${unsharded.length}; the two counts must be equal`,
+      `${PREFIX}the shards ran ${ran.length} spec files, and the unsharded list has ${unsharded.length}; the two counts must be equal. Run mise run harness-test-sharded, then check again`,
     );
   }
   const times = new Map<string, number>();
@@ -106,7 +106,7 @@ function compareFiles(ran: string[], unsharded: string[]): string[] {
     }
     if (!listed.has(file)) {
       problems.push(
-        `${PREFIX}${file} ran in a shard, but the unsharded list does not have it. The unsharded list is what vitest list --filesOnly --json prints`,
+        `${PREFIX}${file} ran in a shard, but the unsharded list does not have it. The unsharded list is what vitest list --filesOnly --json prints. Run mise run harness-test-sharded to write new reports and to check again. If the message stays, compare the include globs in tools/harness/vitest.config.ts`,
       );
     }
   }

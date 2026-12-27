@@ -1276,6 +1276,14 @@ test("each unit-harness shard job runs its own shard, budget-checks it, and keep
       new RegExp(`^ {10}name: unit-harness-shard-${index}$`, "m"),
     );
     assert.match(job, /^ {12}tools\/harness\/test-results\/blob\/$/m);
+    const upload = job
+      .split(/^      - /m)
+      .find((step) => step.includes("uses: actions/upload-artifact@"));
+    assert.match(
+      upload ?? "",
+      /^ {10}overwrite: true$/m,
+      `unit-harness-shard-${index} sets overwrite: true on its upload step, so a rerun of the failed job can replace the artifact`,
+    );
   }
 });
 
