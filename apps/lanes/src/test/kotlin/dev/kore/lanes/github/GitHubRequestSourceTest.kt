@@ -337,7 +337,79 @@ class GitHubRequestSourceTest {
 
             clock = resetTime.plusSeconds(1)
             assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
-            assertThat(stub.hits).hasSize(2)
+            assertThat(stub.hits).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `refuses a 403 with retry-after as a rate limit and makes no second call before the reset time`() {
+        val resetTime = start.plusSeconds(3600)
+        var callCount = 0
+        RequestListingStub { target ->
+            callCount++
+            when {
+                callCount == 1 -> StubAnswer(403, """{"message":"rate limit"}""", mapOf("retry-after" to "3600"))
+                else -> StubAnswer(200, "[]")
+            }
+        }.use { stub ->
+            val source = reader(stub)
+
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.plusSeconds(1)
+            assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
+            assertThat(stub.hits).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `refuses a 429 with x-ratelimit-remaining 0 as a rate limit and makes no second call before the reset time`() {
+        val resetTime = start.plusSeconds(3600)
+        var callCount = 0
+        RequestListingStub { target ->
+            callCount++
+            when {
+                callCount == 1 -> StubAnswer(429, """{"message":"rate limit"}""", mapOf("x-ratelimit-remaining" to "0", "x-ratelimit-reset" to "${resetTime.epochSecond}"))
+                else -> StubAnswer(200, "[]")
+            }
+        }.use { stub ->
+            val source = reader(stub)
+
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.plusSeconds(1)
+            assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
+            assertThat(stub.hits).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `refuses a 429 with no headers as a rate limit with 60 second default and makes no second call before the reset time`() {
+        val resetTime = start.plusSeconds(60)
+        var callCount = 0
+        RequestListingStub { target ->
+            callCount++
+            when {
+                callCount == 1 -> StubAnswer(429, """{"message":"rate limit"}""")
+                else -> StubAnswer(200, "[]")
+            }
+        }.use { stub ->
+            val source = reader(stub)
+
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.plusSeconds(1)
+            assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
+            assertThat(stub.hits).hasSize(3)
         }
     }
 

@@ -11,6 +11,7 @@ import dev.kore.lanes.line.RequestSource
 import dev.kore.lanes.line.SourceRequest
 import dev.kore.lanes.line.stationOf
 import java.net.http.HttpClient
+import java.net.http.HttpHeaders
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -25,6 +26,7 @@ class GitHubRequestSource(
     private val now: () -> Instant,
     private val client: HttpClient = HttpClient.newHttpClient(),
 ) : RequestSource {
+    @Volatile
     private var rateLimitResetTime: Instant? = null
 
     override fun read(): RequestRead {
@@ -93,11 +95,27 @@ class GitHubRequestSource(
     private fun refusalFor(failure: GitHubRequestFailed, credential: String?): RequestRead.Refused {
         val status = failure.status
         val remaining = failure.headers?.firstValue(RATE_LIMIT_REMAINING)?.orElse(null)
+        val retryAfter = failure.headers?.firstValue(RETRY_AFTER)?.orElse(null)
         return when {
-            status == 403 && remaining == "0" -> {
+            retryAfter != null && (status == 403 || status == 429) -> {
+                val seconds = retryAfter.toLongOrNull() ?: 60L
+                rateLimitResetTime = now().plusSeconds(seconds)
+                RequestRead.Refused(
+                    code = "rate-limited",
+                    message = "GitHub's rate limit is spent. Wait until GitHub resets the limit, then read again.",
+                )
+            }
+            remaining == "0" && (status == 403 || status == 429) -> {
                 failure.headers?.firstValue(RATE_LIMIT_RESET)?.orElse(null)?.toLongOrNull()?.let {
                     rateLimitResetTime = Instant.ofEpochSecond(it)
                 }
+                RequestRead.Refused(
+                    code = "rate-limited",
+                    message = "GitHub's rate limit is spent. Wait until GitHub resets the limit, then read again.",
+                )
+            }
+            status == 429 -> {
+                rateLimitResetTime = now().plusSeconds(60)
                 RequestRead.Refused(
                     code = "rate-limited",
                     message = "GitHub's rate limit is spent. Wait until GitHub resets the limit, then read again.",
@@ -165,6 +183,7 @@ class GitHubRequestSource(
         const val PAGE_LIMIT = 50
         const val RATE_LIMIT_REMAINING = "x-ratelimit-remaining"
         const val RATE_LIMIT_RESET = "x-ratelimit-reset"
+        const val RETRY_AFTER = "retry-after"
         val LIVE_WINDOW: Duration = Duration.ofDays(7)
     }
 }
