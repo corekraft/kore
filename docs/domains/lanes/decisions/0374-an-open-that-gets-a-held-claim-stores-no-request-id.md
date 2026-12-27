@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: An open that returns a held claim, or is refused on a held leaf, stores no request ID, so a late retry after that claim ends opens a new claim, until the change of the ticket "store each completed claim request" is on main.
+summary: An open that returns a held claim, or is refused on a held leaf, stores no request ID, so a late retry after that claim ends opens a new claim, until the change of the ticket [feat(lanes): store each completed claim request, so a late repeat gets the stored result](https://github.com/corekraft/kore/issues/8601) is on main.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
