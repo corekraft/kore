@@ -662,6 +662,7 @@ private class ResumingStandIn(client: Pair<PrivateKey, Array<X509Certificate>>) 
     val port: Int = server.localPort
 
     init {
+        server.sslParameters = server.sslParameters.apply { applicationProtocols = arrayOf("h2") }
         Thread {
             repeat(2) {
                 (server.accept() as SSLSocket).use { socket ->
