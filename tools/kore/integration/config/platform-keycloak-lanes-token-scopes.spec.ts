@@ -89,8 +89,10 @@ test("with the flag off the render holds none of the eight Lanes scopes", async 
 test("with the flag on the render holds one ClientScope in the platform realm for each of the eight Lanes scopes", async () => {
   const scopes = objectsOf(await render(laneFlagOn), "ClientScope");
   assert.deepEqual(
-    scopes.map((scope) => scope.spec.forProvider.name).sort(),
-    [...laneScopes].sort(),
+    scopes
+      .map((scope) => String(scope.spec.forProvider.name))
+      .sort((a, b) => a.localeCompare(b)),
+    [...laneScopes].sort((a, b) => a.localeCompare(b)),
   );
   for (const scope of scopes) {
     assert.equal(scope.spec.forProvider.realmId, "platform");
