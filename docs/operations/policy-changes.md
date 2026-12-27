@@ -104,6 +104,8 @@ No run has shown this path yet. The repository has no promotion record yet.
 
 ## Rollback
 
+For nonprod, prod and vps, an Argo CD constraint rollback needs a merge and a release, so it takes as long as a release takes.
+
 A policy change that blocks legitimate work is reverted, not bypassed:
 
 1. `kore policy rollback <constraint> --environment local` sets one constraint
