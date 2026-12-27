@@ -135,17 +135,16 @@ async function observePair(
       await renderIdentityRule(cluster.runner, root, names),
     ]);
   }
-  const allowed = await settle(
-    () => attempt(cluster, names, PROBE_PODS.allowed),
-    "connected",
-  );
+  const allowedAttempt = () => attempt(cluster, names, PROBE_PODS.allowed);
   if (pair === "unenrolled") {
+    const allowed = await settle(allowedAttempt, "connected");
     return { baseline, denied, allowed };
   }
   const stranger = await settle(
     () => attempt(cluster, names, PROBE_PODS.stranger),
     "blocked",
   );
+  const allowed = await settle(allowedAttempt, "connected");
   return { baseline, denied, allowed, stranger };
 }
 

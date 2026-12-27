@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { createServer } from "node:net";
+import type { AddressInfo, Socket } from "node:net";
+import { runInNewContext } from "node:vm";
 import { test, vi } from "vitest";
 import {
   allowPolicy,
@@ -226,10 +230,45 @@ test("the connect probe dials the target's Service by its cluster name", () => {
   );
 });
 
-test("the connect probe sends a request and reads the answer of the target", () => {
-  const script = connectCommand(enrolled.target).join(" ");
-  assert.ok(script.includes("GET / HTTP/1.1"));
-  assert.ok(script.includes('reply.endsWith("ok")'));
+const PROBE_TARGET = "probe";
+const PROBE_PORT = 8080;
+
+async function probeAgainst(serve: (socket: Socket) => void): Promise<string> {
+  const server = createServer(serve);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const { port } = server.address() as AddressInfo;
+    const script = connectCommand(PROBE_TARGET)[2]!;
+    const local = script
+      .split(JSON.stringify(`netpol-target.${PROBE_TARGET}.svc.cluster.local`))
+      .join(JSON.stringify("127.0.0.1"))
+      .split(`port: ${PROBE_PORT}`)
+      .join(`port: ${port}`);
+    return await new Promise<string>((resolve) => {
+      runInNewContext(local, {
+        require: createRequire(import.meta.url),
+        console: { log: (word: unknown) => resolve(String(word)) },
+      });
+    });
+  } finally {
+    server.close();
+  }
+}
+
+test("the connect probe sends a request and reads the answer of the target", async () => {
+  const word = await probeAgainst((socket) =>
+    socket.once("data", () =>
+      socket.end("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"),
+    ),
+  );
+  assert.equal(word, "connected");
+});
+
+test("the connect probe reads a close with no answer as blocked", async () => {
+  const word = await probeAgainst((socket) =>
+    socket.once("data", () => socket.end()),
+  );
+  assert.equal(word, "blocked");
 });
 
 test("a connected socket reads as connected, a dropped, refused or reset one as blocked, and anything else as an error", () => {
