@@ -108,6 +108,8 @@ spec:
                 - {{ $openbaoCluster | quote }}
                 - --seal-key-id
                 - {{ $sealKeyId | quote }}
+                - --openbao-snapshots
+                - "on"
                 {{- range $recipient := $job.recipients }}
                 - --recipient
                 - {{ $recipient | quote }}

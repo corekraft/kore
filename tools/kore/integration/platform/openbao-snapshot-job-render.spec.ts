@@ -180,6 +180,10 @@ test("the job runs the snapshot mode for the OpenBao namespace and cluster, with
   expect(args.filter((arg) => arg === "--recipient")).toHaveLength(2);
 });
 
+test("the job is handed the openbao-snapshots flag state as on, since the chart renders it only while the flag is on", async () => {
+  expect(argOf(await snapshotJob(), "--openbao-snapshots")).toBe("on");
+});
+
 test("the job reads OpenBao at the address its values name over http, and logs in with a projected token for the openbao audience", async () => {
   const job = await snapshotJob();
   expect(job.containers![0]!.env).toEqual(
