@@ -1,3 +1,10 @@
+import {
+  describeMissingFacts,
+  firstValueMissing,
+  type FirstValueFactsPort,
+} from "./secrets-first-value-gate.js";
+import { SECRETS_API_FLAG } from "./secrets-openbao-store.js";
+
 export type SecretRole = "read" | "write";
 
 export interface Caller {
@@ -23,6 +30,8 @@ export interface SecretsDependencies {
   verifier: TokenVerifier;
   store: SecretStore;
   log: (line: string) => void;
+  flagOn: () => boolean;
+  firstValue: FirstValueFactsPort;
 }
 
 export interface SecretsRequest {
@@ -150,6 +159,16 @@ async function writeSecret(
         'The body must be JSON with a non-empty `value` string, such as {"value":"..."}. Send the value in the request body, never in the URL.',
     });
   }
+  const missing = await firstValueMissing(deps.firstValue);
+  if (missing.length > 0) {
+    return reply(
+      deps,
+      request,
+      409,
+      { error: describeMissingFacts(missing) },
+      value,
+    );
+  }
   try {
     const { version } = await deps.store.write(
       `${suborg}/${service}/${name}`,
@@ -174,6 +193,11 @@ export async function handleSecretsRequest(
   request: SecretsRequest,
   deps: SecretsDependencies,
 ): Promise<SecretsResponse> {
+  if (!deps.flagOn()) {
+    return reply(deps, request, 404, {
+      error: `No route for ${request.method} ${request.path}. The secrets API is behind the flag \`${SECRETS_API_FLAG}\`, which is off in this environment, so it writes nothing. Activate \`${SECRETS_API_FLAG}\` with \`harness flag activate\` after its live proof is recorded, then retry.`,
+    });
+  }
   const route = matchRoute(request);
   if (route === undefined) {
     return reply(deps, request, 404, {

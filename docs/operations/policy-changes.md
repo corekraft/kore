@@ -67,8 +67,14 @@ warn` admits with a warning, `enforce` denies
 Local is on `enforce`; a new policy starts on `warn`.
 
 The offline tests prove refusal with violations, with stale or missing
-evidence, and the rollback. The live round trip is opt-in:
-`npm --prefix tools/kore run test:live:policy` promotes
+evidence, and the rollback. The live round trip is opt-in, and it needs the two platform locks that
+`kore local up` takes, each in its own variable. `KORE_PLATFORM_CHART_LOCK`
+names the `platform-charts.lock.json`, fetched with
+`kore local fetch-lock --output <platform-charts.lock.json> --newest-on-main`.
+`KORE_PLATFORM_TEMPLATE_LOCK` names the `template-images.lock.json`, fetched
+with `gh release download --pattern template-images.lock.json --dir <directory>`.
+Run it as `KORE_PLATFORM_CHART_LOCK=<path> KORE_PLATFORM_TEMPLATE_LOCK=<path>
+npm --prefix tools/kore run test:live:policy`. It promotes
 `kore-workload-identity`, proves a default-ServiceAccount workload is rejected,
 rolls back, and proves it is admitted again. It has not run live yet, and no
 committed constraint is promoted.
@@ -86,6 +92,8 @@ A policy change that blocks legitimate work is reverted, not bypassed:
 2. `kore platform up --environment local` applies it (the release hash changes,
    so the release or manifest is reconciled).
 3. `kore platform status --environment local` confirms readiness.
+
+**Nonprod and prod.** Today a rollback reaches kore-nonprod and kore-prod in two hops. The first hop is `kore platform up`, which carries the digest pin on both environments. The second hop is Argo CD, which syncs the Application after it. Prune is false, so an object that Argo CD already created stays after a revert. No git path removes one constraint object today. Track the gap in [A git path removes one constraint object on kore-nonprod and kore-prod while Argo CD prune stays off](https://github.com/corekraft/kore/issues/6746).
 
 The offline suites above must pass on the reverted tree. The OPA authorizer
 fails closed when unavailable, so a broken bundle denies traffic until the

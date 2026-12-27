@@ -265,6 +265,57 @@ test("with database-backups on, validate refuses a kore-backup image that is not
   expect(errors.join("\n")).toContain("pinned by digest");
 });
 
+const OWN_ENTRY = {
+  database: "flag-service-db",
+  bucket: "kore-flagger-backups",
+  credentials: { secret: "flagger-backup-write" },
+  servicePath: {
+    organization: "corekraft",
+    suborganization: "platform",
+    service: "flagger",
+  },
+};
+
+const SECOND_OWN_ENTRY = {
+  ...OWN_ENTRY,
+  database: "other-service-db",
+  credentials: { secret: "other-service-db-backup-write" },
+};
+
+test("with database-backups on, validate refuses each backup.databaseTargets entry, naming the database and the ticket that refuses it", () => {
+  const errors = backupTargetErrors(
+    vpsRepository(
+      malformed<BackupDeclaration>({
+        ...declaration,
+        databaseTargets: [OWN_ENTRY, SECOND_OWN_ENTRY],
+      }),
+      { "database-backups": true },
+    ),
+  ).join("\n");
+  expect(errors).toContain(
+    "backup.databaseTargets[0] names flag-service-db, which database-backups refuses",
+  );
+  expect(errors).toContain(
+    "backup.databaseTargets[1] names other-service-db, which database-backups refuses",
+  );
+  expect(errors).toContain(
+    "A database with its own backup target has no allowed key source",
+  );
+});
+
+test("with database-backups off, validate accepts a backup.databaseTargets entry, as on main, since the flag keeps it dark", () => {
+  const errors = backupTargetErrors(
+    vpsRepository(
+      malformed<BackupDeclaration>({
+        ...declaration,
+        databaseTargets: [OWN_ENTRY, SECOND_OWN_ENTRY],
+      }),
+      { "database-backups": false },
+    ),
+  ).join("\n");
+  expect(errors).not.toContain("databaseTargets");
+});
+
 test("with database-backups off, one recipient and no approved kore-backup image are not refused by the job's rule", () => {
   const repository = vpsRepository(declaration, {}, [RECIPIENT]);
   expect(

@@ -47,6 +47,8 @@ describe("loginsOf: the owner login and the reviewer logins of the harness confi
     [[7]],
     [["app/"]],
     [["app/-a"]],
+    [[""]],
+    [["junners", ""]],
   ])("refuses reviewer logins %j, naming the key", (logins) => {
     expect(loginsOf(FILE, { reviewerLogins: logins })).toEqual({
       error: expect.stringMatching(/^bad reviewerLogins: must be a non-empty/),

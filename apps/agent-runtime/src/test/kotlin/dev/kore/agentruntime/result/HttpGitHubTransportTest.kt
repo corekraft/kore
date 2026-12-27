@@ -3,6 +3,7 @@ package dev.kore.agentruntime.result
 import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -14,6 +15,7 @@ import java.net.ServerSocket
 import java.net.URI
 import java.nio.file.Path
 import java.security.KeyStore
+import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
@@ -21,7 +23,9 @@ import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 
 private const val STORE_PASSWORD = "changeit"
-private const val RANGES = "140.82.112.0/20, 192.30.252.0/22, 185.199.108.0/22 and 143.55.64.0/20"
+private const val STALL_MILLIS = 3_000L
+private val STALL_LIMIT: Duration = Duration.ofSeconds(1)
+private val ANSWER_LIMIT: Duration = Duration.ofSeconds(60)
 
 class HttpGitHubTransportTest {
     @TempDir
@@ -48,6 +52,14 @@ class HttpGitHubTransportTest {
             if (path == "/moved") {
                 exchange.responseHeaders.add("Location", "${originOf(elsewhere)}/there")
                 exchange.sendResponseHeaders(302, -1)
+            } else if (path == "/large") {
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.write(ByteArray(GITHUB_ANSWER_BYTES + 1))
+            } else if (path == "/stall") {
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.write("partial".toByteArray())
+                exchange.responseBody.flush()
+                Thread.sleep(STALL_MILLIS)
             } else {
                 val body = "answer".toByteArray()
                 exchange.sendResponseHeaders(if (path == "/absent") 404 else 200, body.size.toLong())
@@ -70,7 +82,7 @@ class HttpGitHubTransportTest {
     private fun reaching(
         target: URI,
         bearer: () -> String? = { null },
-    ) = HttpGitHubTransport(target, GitHubHosts(target, target), bearer)
+    ) = HttpGitHubTransport(target, GitHubHosts(target, target), ANSWER_LIMIT, bearer)
 
     @AfterEach
     fun stop() {
@@ -119,6 +131,34 @@ class HttpGitHubTransportTest {
     }
 
     @Test
+    fun `stops reading an answer over the size limit and gives no body`() {
+        val answer = reaching(origin).send("GET", "/large", null)
+
+        assertEquals(0 to 0, answer.status to answer.body.size)
+        assertNotNull(answer.failure)
+    }
+
+    @Test
+    fun `when an answer exceeds the byte limit, the response has retry false`() {
+        val answer = reaching(origin).send("GET", "/large", null)
+
+        assertEquals(false, answer.retry)
+    }
+
+    @Test
+    fun `ends an answer whose body stalls past the time limit with a failure that names the host`() {
+        val started = System.nanoTime()
+
+        val answer = HttpGitHubTransport(origin, GitHubHosts(origin, origin), STALL_LIMIT).send("GET", "/stall", null)
+
+        val seconds = (System.nanoTime() - started) / 1_000_000_000.0
+        val message = answer.failure?.message.orEmpty()
+        assertNotNull(answer.failure)
+        assertTrue("${origin.host} port ${origin.port}" in message, message)
+        assertTrue(seconds < STALL_MILLIS / 1_000.0, "the send returned after $seconds seconds")
+    }
+
+    @Test
     fun `refuses an origin that is not on the list, and sends no request`() {
         val github = HttpGitHubTransport(origin) { "made-up" }
 
@@ -153,7 +193,7 @@ class HttpGitHubTransportTest {
     }
 
     @Test
-    fun `a failed connect names the host, its address and the four ranges`() {
+    fun `a failed connect names the host, the port and the address, and no range of GitHub`() {
         val port = server.address.port
         server.stop(0)
         val github = reaching(URI.create("http://localhost:$port"))
@@ -162,10 +202,9 @@ class HttpGitHubTransportTest {
 
         val message = failed.message.orEmpty()
         assertTrue("localhost port $port at 127.0.0.1" in message, message)
-        assertTrue(RANGES in message, message)
-        assertTrue("egressAllow in apps/agent-runtime/charts/workload/values.yaml" in message, message)
         assertTrue("A possible cause is the network policy" in message, message)
         assertTrue("Report that address" in message, message)
+        assertFalse("/" in message, message)
         assertNotNull(failed.cause)
     }
 
@@ -211,8 +250,19 @@ class HttpGitHubTransportTest {
             val answer = github.send("POST", "/x", "{}".toByteArray())
 
             assertEquals(0, answer.status)
-            assertNotNull(answer.failure)
+            val message = answer.failure?.message.orEmpty()
+            assertTrue("127.0.0.1 port ${listening.localPort}" in message, message)
+            assertTrue("may or may not have been done" in message, message)
         }
+    }
+
+    @Test
+    fun `refuses a call to a third host, and sends it nothing`() {
+        val third = HttpGitHubTransport(originOf(elsewhere), GitHubHosts(origin, origin)) { "made-up" }
+
+        assertThrows(IllegalArgumentException::class.java) { third.send("GET", "/x", null) }
+
+        assertEquals(emptyList<String>(), askedElsewhere)
     }
 
     private fun selfSigned(): SSLContext {

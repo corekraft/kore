@@ -23,6 +23,7 @@ export {
   type ServiceRecord,
 } from "./service-registrations.js";
 export { parseRecord } from "./yaml-record.js";
+export { loadYaml } from "./yaml-package.js";
 export { probeTargetHelmArgs } from "./probe-targets.js";
 export { probeAlertHelmArgs } from "./alert-probe-rule.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
@@ -147,6 +148,7 @@ export {
   databaseBackupsFlag,
   openbaoSnapshotsFlag,
   componentGatedOff,
+  namespacedEntry,
   readinessGatedOff,
   driftListingMappingsFlag,
   k3dSecretsEncryptionFlag,
@@ -163,6 +165,7 @@ export {
   gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
+  backstageStartupProbeFlag,
   localImageReuseFlag,
   localUpSkipWithoutIdentityFlag,
   managedEmptyTargetCheckFlag,
@@ -183,6 +186,7 @@ export {
   registryPruneFlag,
   registryTailnetForwardFlag,
   externalGatewaySuborgRoutesFlag,
+  argocdRegistryTrustFlag,
   revertKeepFlag,
   serviceListenerSetsFlag,
   signinAwaitsPortal,
@@ -242,6 +246,8 @@ export {
 export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
 export { serviceSloFieldFlag } from "./service-slo.js";
+export { databasePodLabel } from "./database-composition.js";
+export { meshProbeCIDR } from "./mesh-probe.js";
 export {
   checkAppRecords,
   servicesDirectory,
@@ -256,6 +262,10 @@ export {
 } from "./database-backup.js";
 export { loadUnprotectedDatabases } from "./backup-facts-load.js";
 export { databaseTargetErrors } from "./backup-database-targets.js";
+export {
+  OWN_TARGET_DOCUMENT,
+  OWN_TARGET_TICKET,
+} from "./own-target-refusal.js";
 export {
   platformOwnedClaims,
   type PlatformOwnedClaim,

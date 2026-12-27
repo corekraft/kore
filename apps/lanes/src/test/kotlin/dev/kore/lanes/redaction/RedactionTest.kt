@@ -38,6 +38,34 @@ class RedactionTest {
     }
 
     @Test
+    fun `refuses a text with an oauth, user-to-server, server-to-server or refresh token and names token-shape`() {
+        for (prefix in listOf("gho_", "ghu_", "ghs_", "ghr_")) {
+            val token = prefix + "0123456789abcdefABCDwxyz"
+
+            assertThat(refusal("token $token")).describedAs(prefix).isEqualTo("token-shape")
+        }
+    }
+
+    @Test
+    fun `refuses a text with an AWS access key id and names token-shape`() {
+        val keyId = listOf("AKIA", "IOSFODNN7EXAMPLE").joinToString("")
+
+        assertThat(refusal("key $keyId")).isEqualTo("token-shape")
+    }
+
+    @Test
+    fun `refuses a text with a JSON web token and names token-shape`() {
+        val jwt =
+            listOf(
+                listOf("ey", "JhbGciOiJIUzI1NiJ9"),
+                listOf("ey", "JzdWIiOiIxMjM0In0"),
+                listOf("abcdefghij", "0123456789"),
+            ).joinToString(".") { it.joinToString("") }
+
+        assertThat(refusal("bearer $jwt")).isEqualTo("token-shape")
+    }
+
+    @Test
     fun `passes a ghp prefix followed by fewer than 20 letters or digits`() {
         val almost = "ghp_" + "0123456789abcdef"
 

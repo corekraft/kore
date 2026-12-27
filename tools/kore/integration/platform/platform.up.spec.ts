@@ -1,6 +1,7 @@
 vi.mock("../../src/platform/enrollment.js", () => ({
   enrollPlatformNamespaces: async () => undefined,
   enrollSharedGatewayRoute: async () => undefined,
+  enrollBeforeRelease: async () => undefined,
 }));
 vi.mock("../../src/platform/handover.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/platform/handover.js")>()),

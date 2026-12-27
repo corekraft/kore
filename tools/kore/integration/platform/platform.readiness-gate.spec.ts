@@ -13,6 +13,9 @@ vi.mock("../../src/cluster/index.js", async (importOriginal) => {
   return {
     ACCESS_KEY_ID: actual.ACCESS_KEY_ID,
     SECRET_ACCESS_KEY: actual.SECRET_ACCESS_KEY,
+    backupJobNamespace: actual.backupJobNamespace,
+    databaseBackupsFlag: actual.databaseBackupsFlag,
+    freshnessNamespace: actual.freshnessNamespace,
     assertExpectedCluster: async () => undefined,
     ClusterUnavailableError: class extends Error {},
     clusterUp: async () => undefined,

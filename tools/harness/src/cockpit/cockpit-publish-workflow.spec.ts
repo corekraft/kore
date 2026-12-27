@@ -80,14 +80,12 @@ describe("the cockpit publish workflow gates on its variable and runs the comman
 });
 
 describe("the cockpit publish workflow posts one snapshot that carries the tiles check", () => {
-  it("sets COCKPIT_INGEST_URL on the job, so the publish step gets the ingest address", () => {
+  it("sets COCKPIT_TARGET to nonprod on the job, so the publish step posts to nonprod", () => {
     const jobEnv = JOB.slice(
       JOB.indexOf("    env:"),
       JOB.indexOf("    steps:"),
     );
-    expect(jobEnv).toMatch(
-      /^ {6}COCKPIT_INGEST_URL: "https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/cockpit\/snapshots"$/m,
-    );
+    expect(jobEnv).toMatch(/^ {6}COCKPIT_TARGET: "nonprod"$/m);
   });
 
   it("runs the publish command with the kore-nonprod environment and its tiles route", () => {

@@ -34,6 +34,9 @@ data class SandboxRecord(
     val telemetryUrl: String? = null,
     val earlyArchive: ArchiveResult.Confirmed? = null,
     val unfinished: Boolean = false,
+    val runState: RunState = RunState.RUNNING,
+    val runVersion: Long = 0,
+    val runRequestId: String? = null,
 )
 
 data class SandboxRequest(
@@ -56,6 +59,11 @@ open class RequestKeyRefused(message: String) : RuntimeException(message)
 
 class SignInChanged : RequestKeyRefused(
     "blocked: an earlier start with this Idempotency-Key has another value of signIn; send a new Idempotency-Key",
+)
+
+class RequestKeyChanged(val field: String) : RequestKeyRefused(
+    "blocked: an earlier start with this Idempotency-Key has another $field; " +
+        "send the first request again unchanged, or send a new Idempotency-Key",
 )
 
 class StartEnded : RequestKeyRefused(
@@ -86,6 +94,8 @@ data class SandboxView(
     val takesNewTickets: Boolean = true,
     val signInEnd: String? = null,
     val archiveNote: String? = null,
+    val runState: RunState = RunState.RUNNING,
+    val runVersion: Long = 0,
 )
 
 private const val OVERHEAD_MIB = 1224
