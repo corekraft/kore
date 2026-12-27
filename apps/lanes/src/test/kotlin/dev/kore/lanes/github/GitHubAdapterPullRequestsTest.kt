@@ -4,18 +4,55 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class GitHubAdapterPullRequestsTest {
+    private val credential = FakeCredential.value
+    private val flagOn = { flagName: String -> flagName == "lanes-claims" }
+
+    private fun adapter(stub: GitHubTestServer, flagSource: (String) -> Boolean = flagOn) =
+        GitHubAdapter(stub.baseUrl, "corekraft/kore", credential, flagSource)
+
     @Test
-    fun `refuses openPullRequests with the code not-enabled while the adapter does not read pull requests`() {
-        val adapter =
-            GitHubAdapter(
-                baseUrl = "http://127.0.0.1:9",
-                repository = "corekraft/kore",
-                credential = FakeCredential.value,
-                flagSource = { flagName -> flagName == "lanes-claims" },
-            )
+    fun `reads open pull requests with their linked issues from GitHub`() {
+        GitHubStubForPullRequests().use { stub ->
+            val result = adapter(stub).openPullRequests()
 
-        val result = adapter.openPullRequests()
+            val pullRequests = (result as GitHubResult.Done).value
+            assertThat(pullRequests).hasSize(2)
+            assertThat(pullRequests.first { it.number == 30 })
+                .isEqualTo(
+                    PullRequestView(
+                        number = 30,
+                        title = "Link the issues",
+                        link = "https://github.com/corekraft/kore/pull/30",
+                        issues =
+                            listOf(
+                                LinkedIssue(11, "Make the claim", "https://github.com/corekraft/kore/issues/11", listOf("product-alpha")),
+                                LinkedIssue(12, "Show the weights", "https://github.com/corekraft/kore/issues/12", listOf("product-beta")),
+                            ),
+                    ),
+                )
+            assertThat(pullRequests.first { it.number == 31 }.issues).isEmpty()
+        }
+    }
 
-        assertThat((result as GitHubResult.Refused).code).isEqualTo("not-enabled")
+    @Test
+    fun `reads multiple pages of pull requests`() {
+        GitHubStubForPullRequestsWithPagination().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            val pullRequests = (result as GitHubResult.Done).value
+            assertThat(pullRequests).hasSize(3)
+            assertThat(pullRequests.map { it.number }).containsExactlyInAnyOrder(30, 31, 32)
+        }
+    }
+
+    @Test
+    fun `makes no request to GitHub while lanes-claims is off`() {
+        GitHubStubForPullRequests().use { stub ->
+            val flagOff = { _: String -> false }
+            val result = adapter(stub, flagOff).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("not-enabled")
+            assertThat(stub.requests).isEmpty()
+        }
     }
 }
