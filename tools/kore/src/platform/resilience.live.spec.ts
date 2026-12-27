@@ -15,6 +15,7 @@ import {
 import { scaleDeployment } from "./admission-probe.js";
 import {
   applicationExists,
+  applicationNames,
   type ApplicationTarget,
   deploymentStatus,
   describeReplicas,
@@ -26,7 +27,7 @@ import {
   restoreDeclaredPolicy,
   withSelfHealPaused,
 } from "./resilience-outage-support.js";
-import { platformStatus } from "./status.js";
+import { type ComponentStatus, platformStatus } from "./status.js";
 
 const restartable = ["cert-manager", "gatekeeper", "crossplane"];
 
@@ -145,7 +146,7 @@ async function awaitOutage(
   application: ApplicationTarget,
   workload: { namespace: string; deployment: string },
   expected: readonly string[],
-): Promise<string[]> {
+): Promise<ComponentStatus[]> {
   try {
     return await until("status to report the outage", async () => {
       const rows = await platformStatus(repository, application.runner, names);
@@ -158,8 +159,7 @@ async function awaitOutage(
         application.log(`${new Date().toISOString()} ${line}`);
       }
       application.log(`${new Date().toISOString()} ${replicas}`);
-      const broken = notReadyNames(rows);
-      return outageSettled(broken, expected) ? broken : undefined;
+      return outageSettled(notReadyNames(rows), expected) ? rows : undefined;
     });
   } catch (error) {
     await printApplication(application).catch((printError: unknown) =>
@@ -168,6 +168,19 @@ async function awaitOutage(
       ),
     );
     throw error;
+  }
+}
+
+function assertOutageRows(
+  rows: readonly ComponentStatus[],
+  expected: readonly string[],
+): void {
+  assert.deepEqual(notReadyNames(rows), expected);
+  if (expected.includes("kore-config-delivery")) {
+    const delivery = rows.find(({ name }) => name === "kore-config-delivery");
+    assert.deepEqual(applicationNames(delivery?.detail ?? ""), [
+      "opa-authorizer",
+    ]);
   }
 }
 
@@ -229,14 +242,14 @@ test(
         );
         try {
           await scale(0);
-          const broken = await awaitOutage(
+          const rows = await awaitOutage(
             repository,
             names,
             application,
             { namespace, deployment },
             expected,
           );
-          assert.deepEqual(broken, expected);
+          assertOutageRows(rows, expected);
         } finally {
           await scale(original);
         }

@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 import { parseAllDocuments } from "yaml";
-import type { Repository } from "../config/index.js";
 import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
-import { argocdApplicationsCheck } from "./readiness-argocd.js";
 import {
   applicationExists,
   declaredPolicy,
@@ -242,76 +240,4 @@ test("lists the names of the rows that are not ready, in name order", () => {
     "kore-config-delivery",
     "opa-authorizer",
   ]);
-});
-
-const repository = {
-  environment: { kubeContext: "k3d-kore-local" },
-} as unknown as Repository;
-const BASE = ["--context", "kore-local", "--namespace", "argocd"];
-const RESOURCE = "applications.argoproj.io";
-
-function applicationsRunner(...items: unknown[]): Runner {
-  return {
-    run: async () => ({
-      stdout: JSON.stringify({ items }),
-      stderr: "",
-      code: 0,
-    }),
-  };
-}
-
-const outagedAuthorizer = {
-  metadata: { name: "opa-authorizer" },
-  status: {
-    sync: { status: "OutOfSync" },
-    health: {
-      status: "Degraded",
-      message: "Deployment has no ready replicas",
-    },
-  },
-};
-
-function healthyApplication(name: string) {
-  return {
-    metadata: { name },
-    status: {
-      sync: { status: "Synced" },
-      health: { status: "Healthy" },
-    },
-  };
-}
-
-test("the config delivery check names the opa-authorizer Application and no other Application", async () => {
-  const check = argocdApplicationsCheck(
-    {
-      repository,
-      runner: applicationsRunner(
-        healthyApplication("kore-policy-templates"),
-        outagedAuthorizer,
-        healthyApplication("argocd-core"),
-      ),
-      base: BASE,
-    },
-    RESOURCE,
-  );
-  assert.ok(check);
-
-  await assert.rejects(check.run("0s"), {
-    message:
-      "Application opa-authorizer is OutOfSync and Degraded: Deployment has no ready replicas; run kubectl --context k3d-kore-local -n argocd describe application opa-authorizer",
-  });
-});
-
-test("the config delivery check passes when every listed Application is healthy and opa-authorizer is not among them", async () => {
-  const check = argocdApplicationsCheck(
-    {
-      repository,
-      runner: applicationsRunner(healthyApplication("kore-policy-templates")),
-      base: BASE,
-    },
-    RESOURCE,
-  );
-  assert.ok(check);
-
-  await assert.doesNotReject(check.run("0s"));
 });

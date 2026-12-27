@@ -199,6 +199,14 @@ export function notReadyNames(rows: readonly ReadinessRow[]): string[] {
     .sort();
 }
 
+const namedApplication = /Application ([^\s;]+) is \S+ and /g;
+
+export function applicationNames(detail: string): string[] {
+  return [...detail.matchAll(namedApplication)].flatMap(([, name]) =>
+    name === undefined ? [] : [name],
+  );
+}
+
 export async function applicationExists(
   target: ApplicationTarget,
 ): Promise<boolean> {
