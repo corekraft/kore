@@ -37,6 +37,19 @@ test("the contract states the method for a new database: the bootstrap makes app
   }
 });
 
+test("the contract states the four engine-login statements word for word, and says it fails each other bootstrap statement", async () => {
+  const text = await document(contractPath);
+  for (const line of [
+    "- `CREATE ROLE app_ddl`",
+    "- `GRANT <owner> TO app_ddl`",
+    "- `CREATE ROLE <login> LOGIN CREATEROLE NOSUPERUSER`",
+    "- `GRANT app_ddl TO <login> WITH ADMIN OPTION`",
+    "The contract fails each other bootstrap statement.",
+  ]) {
+    assert.ok(text.includes(line), `the contract states: ${line}`);
+  }
+});
+
 test("the contract states that spec.managed.roles does not name the login, and names app_ddl with inRoles app", async () => {
   const text = await document(contractPath);
   assert.ok(

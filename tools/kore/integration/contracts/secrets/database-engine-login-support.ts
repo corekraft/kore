@@ -1,6 +1,7 @@
 import {
   at,
   type EngineLoginClaim,
+  isRecord,
   type RenderedDocument,
   managedRolesOf,
 } from "./database-engine-login-render.js";
@@ -34,6 +35,10 @@ export const engineLoginContractRules = {
   noPassword: "the composition gives the login no password",
   flagOff: "with the flag off, the composition renders no login",
   oneLogin: "with the flag on, the composition declares one login, not two",
+  onlyKnownBootstrapStatements:
+    "each entry of postInitSQL and postInitApplicationSQL is one of the four engine-login statements, and no other text",
+  onlyReadBootstrapKeys:
+    "the bootstrap runs SQL only from postInitSQL and postInitApplicationSQL, with no postInitTemplateSQL, no key ending in Refs and no initdb.import",
 } as const;
 
 export const flagOnClaim: EngineLoginClaim = {
@@ -50,9 +55,22 @@ const compositionRoles: ReadonlySet<string> = new Set([
   "app_backup",
 ]);
 
-const createRoleStatement = /^CREATE\s+ROLE\s+(\S+)\s*(.*)$/i;
-const grantStatement =
-  /^GRANT\s+(\S+)\s+TO\s+(\S+)(\s+WITH\s+ADMIN\s+OPTION)?\s*;?$/i;
+const identifier = "[A-Za-z0-9_]+";
+const createRoleStatement = new RegExp(
+  `^CREATE ROLE (${identifier})(?: ([^;]*))?$`,
+);
+const grantStatement = new RegExp(
+  `^GRANT (${identifier}) TO (${identifier})( WITH ADMIN OPTION)?$`,
+);
+const loginAttribute =
+  "(?:CREATEROLE|NOCREATEROLE|SUPERUSER|NOSUPERUSER|PASSWORD NULL|PASSWORD [A-Za-z0-9_]+)";
+const loginCreateStatement = new RegExp(
+  `^CREATE ROLE (${identifier}) LOGIN((?: ${loginAttribute})*)$`,
+);
+const adminGrantStatement = new RegExp(
+  `^GRANT ${engineLoginDdlRole} TO (${identifier}) WITH ADMIN OPTION$`,
+);
+const readBootstrapKeys = ["postInitSQL", "postInitApplicationSQL"];
 
 interface Grant {
   role: string;
@@ -64,7 +82,7 @@ const bootstrapStatements = (documents: RenderedDocument[]): string[] =>
   documents
     .filter((doc) => doc.kind === "Cluster")
     .flatMap((cluster) =>
-      ["postInitSQL", "postInitApplicationSQL"].flatMap((key) => {
+      readBootstrapKeys.flatMap((key) => {
         const statements = at(cluster, "spec", "bootstrap", "initdb", key);
         return Array.isArray(statements)
           ? statements
@@ -73,6 +91,63 @@ const bootstrapStatements = (documents: RenderedDocument[]): string[] =>
           : [];
       }),
     );
+
+const isKnownStatement = (
+  statement: string,
+  owner: string | undefined,
+): boolean => {
+  if (statement === `CREATE ROLE ${engineLoginDdlRole}`) {
+    return true;
+  }
+  if (
+    owner !== undefined &&
+    statement === `GRANT ${owner} TO ${engineLoginDdlRole}`
+  ) {
+    return true;
+  }
+  const login = loginCreateStatement.exec(statement)?.[1];
+  if (login !== undefined) {
+    return login !== engineLoginDdlRole;
+  }
+  const grantee = adminGrantStatement.exec(statement)?.[1];
+  return grantee !== undefined && grantee !== engineLoginDdlRole;
+};
+
+const everyBootstrapEntryIsKnown = (documents: RenderedDocument[]): boolean => {
+  const owner = initdbOwnerOf(documents);
+  return documents
+    .filter((doc) => doc.kind === "Cluster")
+    .every((cluster) =>
+      readBootstrapKeys.every((key) => {
+        const entries = at(cluster, "spec", "bootstrap", "initdb", key);
+        return (
+          entries === undefined ||
+          (Array.isArray(entries) &&
+            entries.every(
+              (entry) =>
+                typeof entry === "string" &&
+                isKnownStatement(entry.trim(), owner),
+            ))
+        );
+      }),
+    );
+};
+
+const bootstrapRunsOnlyReadKeys = (documents: RenderedDocument[]): boolean =>
+  documents
+    .filter((doc) => doc.kind === "Cluster")
+    .every((cluster) => {
+      const initdb = at(cluster, "spec", "bootstrap", "initdb");
+      return (
+        !isRecord(initdb) ||
+        Object.keys(initdb).every(
+          (key) =>
+            key !== "postInitTemplateSQL" &&
+            key !== "import" &&
+            !key.endsWith("Refs"),
+        )
+      );
+    });
 
 const grantsOf = (documents: RenderedDocument[]): Grant[] =>
   bootstrapStatements(documents).flatMap((statement) => {
@@ -94,7 +169,7 @@ const createdRolesOf = (
   bootstrapStatements(documents).flatMap((statement) => {
     const match = createRoleStatement.exec(statement);
     return match?.[1] !== undefined
-      ? [{ name: match[1], attributes: (match[2] ?? "").replace(/;\s*$/, "") }]
+      ? [{ name: match[1], attributes: match[2] ?? "" }]
       : [];
   });
 
@@ -133,14 +208,16 @@ export function engineLoginOf(
 }
 
 const loginNamesOf = (documents: RenderedDocument[]): Set<string> => {
-  const login = engineLoginOf(documents);
+  const created = createdRolesOf(documents)
+    .map((role) => role.name)
+    .filter((name) => name !== engineLoginDdlRole);
   const managed = managedRolesOf(documents)
     .map((role) => role.name)
     .filter(
       (name): name is string =>
         typeof name === "string" && !compositionRoles.has(name),
     );
-  return new Set([...(login ? [login.name] : []), ...managed]);
+  return new Set([...created, ...managed]);
 };
 
 const managedRoleNames = (documents: RenderedDocument[]): string[] =>
@@ -228,6 +305,14 @@ export async function checkEngineLoginContract(
     ],
     [engineLoginContractRules.flagOff, engineLoginOf(undeclared) === undefined],
     [engineLoginContractRules.oneLogin, loginNamesOf(declared).size <= 1],
+    [
+      engineLoginContractRules.onlyKnownBootstrapStatements,
+      everyBootstrapEntryIsKnown(declared),
+    ],
+    [
+      engineLoginContractRules.onlyReadBootstrapKeys,
+      bootstrapRunsOnlyReadKeys(declared),
+    ],
   ];
   return holds.filter(([, ok]) => !ok).map(([rule]) => rule);
 }

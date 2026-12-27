@@ -21,6 +21,7 @@ export interface LoginStatementOptions {
   attributes?: string;
   grants?: string[];
   ddlInOwner?: boolean;
+  later?: string[];
 }
 
 export const loginNameOf = (claim: EngineLoginClaim): string =>
@@ -48,12 +49,14 @@ export const engineLoginStatements = (
     attributes = "LOGIN CREATEROLE NOSUPERUSER",
     grants = [`GRANT ${engineLoginDdlRole} TO ${login} WITH ADMIN OPTION`],
     ddlInOwner = true,
+    later = [],
   } = options;
   return [
     `CREATE ROLE ${engineLoginDdlRole}`,
     ...(ddlInOwner ? [`GRANT ${owner} TO ${engineLoginDdlRole}`] : []),
     `CREATE ROLE ${login} ${attributes}`,
     ...grants,
+    ...later,
   ];
 };
 
@@ -101,6 +104,25 @@ export function withInitdbStatements(
             postInitSQL: [...postInitSQL, ...statements],
           },
         },
+      },
+    };
+  });
+}
+
+export function withInitdbField(
+  documents: RenderedDocument[],
+  field: string,
+  value: unknown,
+): RenderedDocument[] {
+  return withCluster(documents, (cluster) => {
+    const spec = isRecord(cluster.spec) ? cluster.spec : {};
+    const bootstrap = isRecord(spec.bootstrap) ? spec.bootstrap : {};
+    const initdb = isRecord(bootstrap.initdb) ? bootstrap.initdb : {};
+    return {
+      ...cluster,
+      spec: {
+        ...spec,
+        bootstrap: { ...bootstrap, initdb: { ...initdb, [field]: value } },
       },
     };
   });

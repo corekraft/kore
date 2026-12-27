@@ -5,6 +5,8 @@ import {
   loginNameOf,
   loginRender,
   managedRoleNamingLogin,
+  ownerOf,
+  withInitdbField,
   withManagedRole,
 } from "./database-engine-login-fixtures.js";
 import {
@@ -87,14 +89,18 @@ export const brokenEngineLoginRenders: ReadonlyArray<{
     render: loginRender((login, owner) => ({
       grants: [`GRANT ${owner} TO ${login} WITH ADMIN OPTION`],
     })),
-    violations: [rules.adminOption, rules.onlyDdlRoleGranted],
+    violations: [
+      rules.adminOption,
+      rules.onlyDdlRoleGranted,
+      rules.onlyKnownBootstrapStatements,
+    ],
   },
   {
     description: "grants app_ddl to the login without WITH ADMIN OPTION",
     render: loginRender((login) => ({
       grants: [`GRANT ${engineLoginDdlRole} TO ${login}`],
     })),
-    violations: [rules.adminOption],
+    violations: [rules.adminOption, rules.onlyKnownBootstrapStatements],
   },
   {
     description: "does not make app_ddl a member of the owner role",
@@ -142,5 +148,108 @@ export const brokenEngineLoginRenders: ReadonlyArray<{
         : documents;
     },
     violations: [rules.oneLogin],
+  },
+  {
+    description:
+      "grants the owner role to the login WITH INHERIT TRUE, beside the grant of app_ddl",
+    render: loginRender((login, owner) => ({
+      grants: [
+        `GRANT ${engineLoginDdlRole} TO ${login} WITH ADMIN OPTION`,
+        `GRANT ${owner} TO ${login} WITH INHERIT TRUE`,
+      ],
+    })),
+    violations: [rules.onlyKnownBootstrapStatements],
+  },
+  {
+    description:
+      "grants the owner role and app_ddl to the login in one GRANT statement",
+    render: loginRender((login, owner) => ({
+      grants: [
+        `GRANT ${engineLoginDdlRole} TO ${login} WITH ADMIN OPTION`,
+        `GRANT ${owner}, ${engineLoginDdlRole} TO ${login}`,
+      ],
+    })),
+    violations: [rules.onlyKnownBootstrapStatements],
+  },
+  {
+    description: "creates the login IN ROLE of the owner role",
+    render: loginRender(() => ({
+      attributes: "LOGIN CREATEROLE NOSUPERUSER IN ROLE app",
+    })),
+    violations: [rules.onlyKnownBootstrapStatements],
+  },
+  {
+    description: "alters the login to SUPERUSER after the login's create",
+    render: loginRender((login) => ({
+      later: [`ALTER ROLE ${login} SUPERUSER`],
+    })),
+    violations: [rules.onlyKnownBootstrapStatements],
+  },
+  {
+    description: "creates a second login with SUPERUSER rights",
+    render: loginRender(() => ({
+      later: ["CREATE ROLE other LOGIN SUPERUSER"],
+    })),
+    violations: [rules.oneLogin],
+  },
+  {
+    description:
+      "puts the create of app_ddl and the owner grant in one entry, as two statements",
+    render: async (claim) => {
+      const documents = await grantingEngineLoginRender(claim);
+      if (!claim.flagOn) {
+        return documents;
+      }
+      const login = loginNameOf(claim);
+      return withInitdbField(documents, "postInitSQL", [
+        `CREATE ROLE ${engineLoginDdlRole}; GRANT ${ownerOf(documents)} TO ${engineLoginDdlRole}`,
+        `CREATE ROLE ${login} LOGIN CREATEROLE NOSUPERUSER`,
+        `GRANT ${engineLoginDdlRole} TO ${login} WITH ADMIN OPTION`,
+      ]);
+    },
+    violations: [rules.ddlRoleInOwner, rules.onlyKnownBootstrapStatements],
+  },
+  {
+    description: "runs a statement that is none of the four forms",
+    render: loginRender(() => ({ later: ["SELECT 1"] })),
+    violations: [rules.onlyKnownBootstrapStatements],
+  },
+  {
+    description: "runs the login's ALTER in postInitTemplateSQL",
+    render: async (claim) => {
+      const documents = await grantingEngineLoginRender(claim);
+      return claim.flagOn
+        ? withInitdbField(documents, "postInitTemplateSQL", [
+            `ALTER ROLE ${loginNameOf(claim)} SUPERUSER`,
+          ])
+        : documents;
+    },
+    violations: [rules.onlyReadBootstrapKeys],
+  },
+  {
+    description: "names a Refs key of the bootstrap SQL",
+    render: async (claim) => {
+      const documents = await grantingEngineLoginRender(claim);
+      return claim.flagOn
+        ? withInitdbField(documents, "postInitApplicationSQLRefs", {
+            configMapRefs: [{ name: "engine-bootstrap", key: "sql" }],
+          })
+        : documents;
+    },
+    violations: [rules.onlyReadBootstrapKeys],
+  },
+  {
+    description: "imports a database into the cluster at bootstrap",
+    render: async (claim) => {
+      const documents = await grantingEngineLoginRender(claim);
+      return claim.flagOn
+        ? withInitdbField(documents, "import", {
+            type: "microservice",
+            databases: [claim.database],
+            source: { externalCluster: "previous-cluster" },
+          })
+        : documents;
+    },
+    violations: [rules.onlyReadBootstrapKeys],
   },
 ];

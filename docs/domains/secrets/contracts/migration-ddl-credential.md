@@ -60,6 +60,17 @@ The login is a member of the DDL role `app_ddl`, and `app_ddl` is a member of th
 
 A statement in `spec.bootstrap.initdb.postInitSQL` or `spec.bootstrap.initdb.postInitApplicationSQL` of the Cluster grants `app_ddl` to the login `WITH ADMIN OPTION`, in the form `GRANT app_ddl TO <login> WITH ADMIN OPTION`.
 
+Each entry of `spec.bootstrap.initdb.postInitSQL` and `spec.bootstrap.initdb.postInitApplicationSQL` is exactly one of these four statements:
+
+- `CREATE ROLE app_ddl`
+- `GRANT <owner> TO app_ddl`, where `<owner>` is `bootstrap.initdb.owner`
+- `CREATE ROLE <login> LOGIN CREATEROLE NOSUPERUSER`
+- `GRANT app_ddl TO <login> WITH ADMIN OPTION`
+
+After `LOGIN`, the create of the login may name the words `CREATEROLE`, `NOCREATEROLE`, `SUPERUSER`, `NOSUPERUSER`, `PASSWORD NULL` and `PASSWORD <value>`. The contract fails a login that lacks `CREATEROLE`, a login with `SUPERUSER` and a login with a password. It fails any other word.
+
+The contract fails each other bootstrap statement. It also fails an entry with two statements and a second entry that creates a login. It fails `spec.bootstrap.initdb.postInitTemplateSQL`, any key that ends in `Refs`, and `spec.bootstrap.initdb.import`, because it cannot read them.
+
 The method below comes from [Decision (credentials): the method for the engine login, an addition of 2026-12-27](https://github.com/corekraft/kore/issues/3454#issuecomment-8123500680). The login can create and remove short-lived logins that have the rights of the database owner.
 
 ### A new database
