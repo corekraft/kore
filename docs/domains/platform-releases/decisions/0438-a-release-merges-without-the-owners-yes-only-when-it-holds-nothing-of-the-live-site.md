@@ -46,7 +46,7 @@ A line in the prod overlay has no such exception, also when its flag is false.
 
 ### Switches of the test system
 
-Switches of the test system may be in a release. The owner's approval for each one comes alone, after its proof on kore-local. Then an update of the test system can use the release. The way back is ready before that update.
+Switches of the test system may be in a release. owner-main allows each one alone, after its proof on kore-local. Then an update of the test system can use the release, with the way back ready.
 
 ## What a release does on prod by itself
 
