@@ -408,7 +408,7 @@ class CredentialProviderServerTest {
         "KORE_CREDENTIAL_PROVIDER_TLS_BUNDLE" to pki.bundle.toString(),
         "KORE_CREDENTIAL_PROVIDER_CLIENT_CA" to pki.caFile.toString(),
         "KORE_CREDENTIAL_PROVIDER_ATESPACE" to ATESPACE,
-        "KORE_CREDENTIAL_PROVIDER_GRANTS_URL" to "http://127.0.0.1:9",
+        "KORE_CREDENTIAL_PROVIDER_GRANTS_URL" to "https://127.0.0.1:9",
         "KORE_CREDENTIAL_PROVIDER_OPENBAO_ADDRESS" to "https://127.0.0.1:9",
         "KORE_CREDENTIAL_PROVIDER_OPENBAO_TOKEN_FILE" to Files.createTempFile("token", "").toString(),
     )

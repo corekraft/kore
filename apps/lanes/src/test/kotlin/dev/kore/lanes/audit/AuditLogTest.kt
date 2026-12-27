@@ -131,6 +131,7 @@ class AuditLogTest {
         ))
     }
 
+
     private fun entryFor(subject: String, key: String, before: String = "0", after: String = "3"): AuditEntry = AuditEntry(
         caller = "set-weight",
         subject = subject,
