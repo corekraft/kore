@@ -220,6 +220,17 @@ test("with cosign verify failing for the bff only, the error names bff and does 
   expect(message).not.toContain(`${service} frontend (`);
 });
 
+test("with cosign verify failing for a bff-only entry, the fix names --bff and does not give --frontend", async () => {
+  const bffOnly = { commit, components: { bff: components.bff } };
+  const { runner } = fakeRunner(rejectSignature("bff"));
+  const message = await failureOf(
+    verifyAppImageService(runner, service, bffOnly, source, [subject]),
+  );
+
+  expect(message).toContain("--bff sha256:<hex>");
+  expect(message).not.toContain("--frontend");
+});
+
 test("a present component that misses one of the three attestations fails, and the error names that attestation", async () => {
   const flags = "urn:kore:flags-manifest:v1";
   const { runner } = fakeRunner(rejectAttestation("bff", flags));

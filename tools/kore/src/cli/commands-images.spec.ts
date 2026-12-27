@@ -196,6 +196,19 @@ test("images refuses any action other than lock, copy-app or verify-release, nam
   expect(context.mutate).not.toHaveBeenCalled();
 });
 
+test("images names the lock command with --frontend as optional when it refuses an unknown action", async () => {
+  flagsOn(goldenPathAppImagesFlag, appImageTrustFlag);
+  const context = fakeContext({
+    command: "images",
+    action: "build",
+    parsed: parsedArgs(),
+  });
+
+  await expect(imagesCommand(context)).rejects.toThrow(
+    "[--frontend sha256:<hex>] --bff sha256:<hex>",
+  );
+});
+
 test("images copy-app refuses while registry-tailnet-forward is off, names the flag and the command, and copies nothing", async () => {
   flagsOn(appImageTrustFlag);
   const context = fakeContext({

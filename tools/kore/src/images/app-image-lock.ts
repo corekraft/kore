@@ -35,7 +35,7 @@ const servicePattern = /^[a-z0-9-]+$/;
 const migrationDigestPattern = /^[a-f0-9]{64}$/;
 
 function buildCommand(environment: string, service: string): string {
-  return `kore images lock --environment ${environment} --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>`;
+  return `kore images lock --environment ${environment} --service ${service} --commit <40 hex> [--frontend sha256:<hex>] --bff sha256:<hex>`;
 }
 
 function refusal(
