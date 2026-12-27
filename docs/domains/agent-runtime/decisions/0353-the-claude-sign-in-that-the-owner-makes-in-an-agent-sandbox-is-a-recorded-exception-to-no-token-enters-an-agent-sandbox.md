@@ -178,14 +178,18 @@ ruled its limits on 2026-12-27. The owner wants to see that Claude Code, after a
 sign-in, writes an answer, moves to another worker and goes on. This section
 permits that test one time.
 
-For this test, this section stands in place of these three parts of this
+For this test, this section stands in place of these four parts of this
 record:
 
 - the conditions before the first real sign-in
 - the conditions under "Snapshots that Substrate can still make"
-- the limit "kore-nonprod only".
+- the limit "kore-nonprod only"
+- the limit "One sandbox first".
 
-It keeps conditions 4, 5 and 7 of the first of these parts.
+The test sandbox is not the second sandbox of that limit. The owner signs in
+there only when no other agent sandbox holds a sign-in.
+
+This section keeps conditions 4, 5 and 7 of the first of these parts.
 
 The snapshot of this test is a copy of the sign-in outside its sandbox. For this
 test only, this record permits that copy.
