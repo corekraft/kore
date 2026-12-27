@@ -49,7 +49,7 @@ export async function preflight(
   ]);
   if (probe.code === 0) {
     throw new Error(
-      `The namespace ${names.namespace} already exists in kore-local. The proof makes that namespace and deletes it, so it refuses to use one that is there. Check what it holds with kubectl get all -n ${names.namespace}, delete it by name if a stopped run left it, then run the proof again.`,
+      `The namespace ${names.namespace} already exists in kore-local. The proof makes that namespace and deletes it, so it refuses to use one that is there. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}, delete it by name if a stopped run left it, then run the proof again.`,
     );
   }
   if (!/NotFound/.test(probe.stderr)) {
@@ -156,7 +156,7 @@ export async function configureOpenBao(
     });
     if (answer.status < 200 || answer.status > 299) {
       throw new Error(
-        `OpenBao answered ${answer.status} to ${request.method} ${request.path}. Check its logs with kubectl logs deployment/openbao, then run the proof again.`,
+        `OpenBao answered ${answer.status} to ${request.method} ${request.path}. Check its logs with kubectl --context ${proofContext} -n ${names.namespace} logs deployment/openbao, then run the proof again.`,
       );
     }
   }

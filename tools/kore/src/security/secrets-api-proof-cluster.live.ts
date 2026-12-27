@@ -22,7 +22,7 @@ export interface InPodRequest {
 export function expectOk(result: RunResult, what: string): string {
   if (result.code !== 0) {
     throw new Error(
-      `${what} failed (${result.code}): ${result.stderr.trim() || result.stdout.trim()}. Check that the kube context ${proofContext} answers (kubectl cluster-info), fix the cause above, then run the proof again.`,
+      `${what} failed (${result.code}): ${result.stderr.trim() || result.stdout.trim()}. Check that the kube context ${proofContext} answers (kubectl --context ${proofContext} cluster-info), fix the cause above, then run the proof again.`,
     );
   }
   return result.stdout;
@@ -32,7 +32,7 @@ export function parseAnswer(stdout: string): ServerAnswer {
   const parsed = JSON.parse(stdout) as { status?: unknown; body?: unknown };
   if (typeof parsed.status !== "number" || typeof parsed.body !== "string") {
     throw new Error(
-      "The proof client answered with no status and body. Check its logs with kubectl logs deployment/proof-client, then run the proof again.",
+      `The proof client answered with no status and body. Check its logs with kubectl --context ${proofContext} -n ${proofNamespace} logs deployment/proof-client, then run the proof again.`,
     );
   }
   return { status: parsed.status, body: parsed.body };
