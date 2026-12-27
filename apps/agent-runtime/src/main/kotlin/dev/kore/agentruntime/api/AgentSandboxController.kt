@@ -9,6 +9,7 @@ import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
+import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
 import dev.kore.agentruntime.work.SandboxRefusesWork
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.CommandResult
@@ -290,7 +291,7 @@ class AgentSandboxController(
         val ticket = ticketOf(body)
         val source = tickets ?: throw WorkOff()
         service.countAsWork(id)
-        val status = source.call(id, ticket, ticketPathsOn(sandbox.suborg))
+        val status = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
         return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest, status.path)
     }
 
@@ -321,6 +322,9 @@ class AgentSandboxController(
 
     private fun ticketPathsOn(suborg: String): Boolean =
         runCatching { flags.isOn(TICKET_WORK_PATHS, suborg) }.getOrDefault(false)
+
+    private fun ticketRepeatOn(suborg: String): Boolean =
+        runCatching { flags.isOn(TICKET_WORK_REPEAT, suborg) }.getOrDefault(false)
 
     private fun ticketOf(body: Map<String, Any?>?): Int {
         if (body == null) {
