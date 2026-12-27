@@ -5,6 +5,7 @@ import {
   type SecretsRequest,
 } from "./secrets-api.js";
 import type { RestorableBackupAnswer } from "./secrets-restorable-backup.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
 
 const tokens: Record<string, Caller> = {
   "token-acme-writer": { suborg: "acme", roles: ["write"] },
@@ -213,6 +214,45 @@ test("answers 502 with the same fixed message when the delete fails, and no stor
   expect(JSON.stringify(response.body)).toContain("not confirmed");
   expect(JSON.stringify(response.body)).not.toContain("store-internal-detail");
 });
+
+const failingSteps = ["currentVersion", "deleteSecret"] as const;
+
+test.each(failingSteps)(
+  "logs the text of a store failure before the 502 when %s fails",
+  async (failing) => {
+    const detail = `OpenBao refused the ${failing} of acme/billing/api-key.`;
+    const { deps, log } = dependencies({
+      [failing]: async () => {
+        throw new SecretsServerFailure(detail);
+      },
+    });
+    const response = await handleSecretsRequest(
+      remove("token-acme-writer", "3"),
+      deps,
+    );
+    expect(response.status).toBe(502);
+    const lines = log.mock.calls.map((call) => String(call[0]));
+    const cause = lines.findIndex((line) => line.includes(detail));
+    expect(cause).toBeGreaterThanOrEqual(0);
+    expect(cause).toBeLessThan(lines.indexOf(`DELETE ${deletePath} 502`));
+  },
+);
+
+test.each(failingSteps)(
+  "logs only the error name, never its text, when %s fails with another error",
+  async (failing) => {
+    const { deps, log } = dependencies({
+      [failing]: async () => {
+        throw new Error("store-internal-detail-4b1e");
+      },
+    });
+    await handleSecretsRequest(remove("token-acme-writer", "3"), deps);
+    expect(JSON.stringify(log.mock.calls)).toContain("with Error");
+    expect(JSON.stringify(log.mock.calls)).not.toContain(
+      "store-internal-detail",
+    );
+  },
+);
 
 test("refuses a delete of a name that is not a valid segment, with 400", async () => {
   const { deps, deleteSecret } = dependencies();

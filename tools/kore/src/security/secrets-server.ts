@@ -15,7 +15,10 @@ import {
   type Transport,
 } from "./secrets-openbao-store.js";
 import type { RestorableBackupPort } from "./secrets-restorable-backup.js";
-import { SecretsServerFailure } from "./secrets-server-failure.js";
+import {
+  failureDetail,
+  SecretsServerFailure,
+} from "./secrets-server-failure.js";
 
 export interface ServerOptions {
   verifier: TokenVerifier;
@@ -94,13 +97,6 @@ const noSuborgStore: SecretDeleteStore = {
     throw new SecretsServerFailure(noSuborgMessage);
   },
 };
-
-function failureDetail(error: unknown): string {
-  if (error instanceof SecretsServerFailure) {
-    return error.message;
-  }
-  return error instanceof Error ? error.name : "a value that is not an error";
-}
 
 function isMethod(method: string): method is (typeof methods)[number] {
   return (methods as readonly string[]).includes(method);

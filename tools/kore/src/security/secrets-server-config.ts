@@ -1,6 +1,7 @@
 import type { SecretRole } from "./secrets-api.js";
 import { noFirstValueFacts } from "./secrets-first-value-gate.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
 import type { ServerOptions } from "./secrets-server.js";
 import {
   keycloakTokenVerifier,
@@ -124,19 +125,33 @@ export function signingKeysFor(
     ) {
       return cached.keys;
     }
-    const response = await deps.fetch(url);
+    let response: Response;
+    try {
+      response = await deps.fetch(url);
+    } catch {
+      throw new SecretsServerFailure(
+        `The key set at ${url} cannot be reached. Check SECRETS_API_KEYCLOAK_JWKS_URL and that Keycloak answers, then retry.`,
+      );
+    }
     if (!response.ok) {
-      throw new Error(
+      throw new SecretsServerFailure(
         `The key set at ${url} answered ${response.status}. Check SECRETS_API_KEYCLOAK_JWKS_URL, then restart the server.`,
       );
     }
-    const body: unknown = await response.json();
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      throw new SecretsServerFailure(
+        `The key set at ${url} is not JSON. Check that SECRETS_API_KEYCLOAK_JWKS_URL names the realm's certs endpoint, then retry.`,
+      );
+    }
     const keys =
       typeof body === "object" && body !== null && "keys" in body
         ? body.keys
         : undefined;
     if (!Array.isArray(keys)) {
-      throw new Error(
+      throw new SecretsServerFailure(
         `The key set at ${url} holds no key list. Check that SECRETS_API_KEYCLOAK_JWKS_URL names the realm's certs endpoint, then retry.`,
       );
     }

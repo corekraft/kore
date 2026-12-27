@@ -1,4 +1,5 @@
 import type { SecretDeleteStore, SecretSummary } from "./secrets-api.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
 
 export type Transport = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -29,7 +30,7 @@ export function openBaoSecretStore(
 
   const send: Send = async (method, route, key, body, query = "") => {
     const token = await Promise.resolve(options.token()).catch(() => {
-      throw new Error(
+      throw new SecretsServerFailure(
         "The token source gave no OpenBao token. Check the token source of the secrets API, then try again.",
       );
     });
@@ -44,7 +45,7 @@ export function openBaoSecretStore(
     try {
       return await transport(url, init);
     } catch {
-      throw new Error(
+      throw new SecretsServerFailure(
         `OpenBao cannot be reached at ${base}. Check the address and that OpenBao is running and unsealed, then try again.`,
       );
     }
@@ -154,7 +155,7 @@ export const SECRETS_API_FLAG = "secrets-api";
 
 function checkFlag(flagOn: () => boolean): void {
   if (!flagOn()) {
-    throw new Error(
+    throw new SecretsServerFailure(
       `The ${SECRETS_API_FLAG} flag is off, so the OpenBao store refuses every call. Ask the owner to activate ${SECRETS_API_FLAG} after its live proof is recorded, then retry.`,
     );
   }
@@ -167,7 +168,7 @@ function isSegment(part: string): boolean {
 function checkPath(path: string): void {
   const parts = path.split("/");
   if (parts.length !== 3 || !parts.every(isSegment)) {
-    throw new Error(
+    throw new SecretsServerFailure(
       `The secret path must be <suborg>/<service>/<name>, such as acme/billing/api-key. Rename "${path}".`,
     );
   }
@@ -175,7 +176,7 @@ function checkPath(path: string): void {
 
 function checkSuborg(suborg: string): void {
   if (!isSegment(suborg) || suborg.includes("/")) {
-    throw new Error(
+    throw new SecretsServerFailure(
       `The suborg must be one name, such as acme. Rename "${suborg}".`,
     );
   }
@@ -190,7 +191,7 @@ function guardPath(options: OpenBaoStoreOptions, path: string): void {
 function checkScope(scope: string | undefined, target: string): void {
   const suborg = target.split("/")[0]!;
   if (scope !== undefined && suborg !== scope) {
-    throw new Error(
+    throw new SecretsServerFailure(
       `This store serves the suborg ${scope}, so it refuses ${target}. Use the store of the suborg of ${target}, then try again.`,
     );
   }
@@ -202,7 +203,7 @@ function refusal(
   status: number,
   mount: string,
 ): Error {
-  return new Error(
+  return new SecretsServerFailure(
     `OpenBao refused the ${action} of ${path} with status ${status}. Check that the token holds the capability for ${path} under the ${mount} mount, then try again.`,
   );
 }
@@ -211,7 +212,7 @@ async function readJson<T>(response: Response): Promise<T> {
   try {
     return (await response.json()) as T;
   } catch {
-    throw new Error(
+    throw new SecretsServerFailure(
       `OpenBao answered ${response.status} with a body that is not JSON. Check that the address reaches the KV v2 API of OpenBao, then try again.`,
     );
   }

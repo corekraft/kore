@@ -13,6 +13,7 @@ import {
   type WriteRoute,
 } from "./secrets-api-route.js";
 import { parseVersion, versionRefusal } from "./secrets-api-version.js";
+import { failureDetail } from "./secrets-server-failure.js";
 
 export type SecretRole = "read" | "write";
 
@@ -252,7 +253,10 @@ async function deleteSecret(
   let current: number | undefined;
   try {
     current = await deps.store.currentVersion(path);
-  } catch {
+  } catch (error: unknown) {
+    deps.log(
+      `the delete of ${request.path} stopped at the version read with ${failureDetail(error)}`,
+    );
     return reply(deps, request, 502, { error: deleteNotConfirmed });
   }
   const refused = await refuseUnlessRestorable(
@@ -267,7 +271,10 @@ async function deleteSecret(
   }
   try {
     await deps.store.delete(path);
-  } catch {
+  } catch (error: unknown) {
+    deps.log(
+      `the delete of ${request.path} stopped at the delete with ${failureDetail(error)}`,
+    );
     return reply(deps, request, 502, { error: deleteNotConfirmed });
   }
   return reply(deps, request, 200, { suborg, service, name, deleted: true });

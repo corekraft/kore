@@ -4,6 +4,7 @@ import {
   signingKeysFor,
   type SecretsServerDeps,
 } from "./secrets-server-config.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
 import { serviceToken } from "./secrets-server-support.js";
 
 const mappingPath = "/etc/secrets-api/mapping.json";
@@ -77,7 +78,7 @@ describe("secretsServerSettings", () => {
     expect(await settings.options.firstValue.read()).toEqual({});
   });
 
-  test("names no restorable backup yet, so the server refuses every delete and names ticket 6369", async () => {
+  test("names no restorable backup yet, so the server refuses every delete and names the issue that builds the secrets API", async () => {
     const settings = secretsServerSettings(variables, depsWith());
     const answer = await settings.options.restorableBackup.holdsVersion(
       "acme/billing/api-key",
@@ -191,5 +192,39 @@ describe("signingKeysFor", () => {
     await expect(signingKeysFor(jwksUrl, deps)()).rejects.toThrow(
       /holds no key list.*SECRETS_API_KEYCLOAK_JWKS_URL/,
     );
+    await expect(signingKeysFor(jwksUrl, deps)()).rejects.toBeInstanceOf(
+      SecretsServerFailure,
+    );
+  });
+
+  test("refuses a JWKS answer that is not ok, as a server failure that names the status", async () => {
+    const deps = depsWith({
+      fetch: vi.fn(async () => new Response("unavailable", { status: 503 })),
+    });
+    const failure = signingKeysFor(jwksUrl, deps)();
+    await expect(failure).rejects.toBeInstanceOf(SecretsServerFailure);
+    await expect(failure).rejects.toThrow(/answered 503/);
+  });
+
+  test("refuses a JWKS URL that cannot be fetched, as a server failure that names the URL to check", async () => {
+    const deps = depsWith({
+      fetch: vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    });
+    const failure = signingKeysFor(jwksUrl, deps)();
+    await expect(failure).rejects.toBeInstanceOf(SecretsServerFailure);
+    await expect(failure).rejects.toThrow(/cannot be reached.*JWKS_URL/);
+  });
+
+  test("refuses a JWKS answer that is not JSON, as a server failure that holds no part of the answer", async () => {
+    const deps = depsWith({
+      fetch: vi.fn(
+        async () => new Response("<html>answer-body-marker-5c7e</html>"),
+      ),
+    });
+    const failure = signingKeysFor(jwksUrl, deps)();
+    await expect(failure).rejects.toBeInstanceOf(SecretsServerFailure);
+    await expect(failure).rejects.not.toThrow("answer-body-marker");
   });
 });
