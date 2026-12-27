@@ -7,8 +7,10 @@ class RunNumberRelay : WorkRelay {
     val starts = mutableListOf<Pair<Int, String>>()
     private var current = 0
     private var endedChanges: List<FileChange> = emptyList()
+    var failure: RuntimeException? = null
 
     override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState {
+        failure?.let { failure = null; throw it }
         if (run == current) return RelayState.Working
         if (run < current) throw RelayRefused(409)
         current = run

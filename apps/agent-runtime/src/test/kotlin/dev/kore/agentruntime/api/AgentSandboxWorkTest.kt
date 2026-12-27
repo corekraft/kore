@@ -20,6 +20,7 @@ import dev.kore.agentruntime.work.WorkBusy
 import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRefused
+import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkState
 import dev.kore.agentruntime.work.WorkStatus
 import jakarta.servlet.http.HttpServletRequest
@@ -199,6 +200,7 @@ class AgentSandboxWorkTest {
     @CsvSource(
         "WORK_SANDBOX,409",
         "WORK_BUSY,409",
+        "WORK_TAKEN,409",
         "WORK_REFUSED,409",
         "WORK_TICKET,422",
         "WORK_SOURCE,502",
@@ -210,6 +212,7 @@ class AgentSandboxWorkTest {
     fun `each refusal of the work has its code and a message that says what to do next`(code: String, status: Int) {
         val failure: RuntimeException = when (code) {
             "WORK_BUSY" -> WorkBusy()
+            "WORK_TAKEN" -> WorkTicketTaken()
             "WORK_REFUSED" -> WorkRefused(WorkRefusal.CLAUDE_NOT_WAITING)
             "WORK_OWNER" -> OwnerLoginNotSet()
             "WORK_TICKET" -> TicketNotUsable()

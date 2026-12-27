@@ -111,7 +111,7 @@ class StoredTicketWork(
         resultBefore: ByteArray?,
         reason: WorkRefusal,
     ): Nothing {
-        if (previous != null && previous.confirmed && pathsBefore != null) {
+        if (previous != null && (previous.confirmed || previous.takenTickets.isNotEmpty()) && pathsBefore != null) {
             save(dir, previous, resultBefore)
             writeAtomic(dir.resolve(PATHS), pathsBefore)
         } else {

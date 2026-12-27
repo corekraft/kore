@@ -555,15 +555,6 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `a ticket after the take is refused with WorkBusy that is not a further ticket, when the call asks for none`() {
-        relay.startState = RelayState.Ended(listOf(doc()))
-        work().call("sb", 1234)
-        work().resultBytes("sb")
-        assertFalse(assertThrows<WorkBusy> { work().call("sb", 5678) }.furtherTicket)
-        assertEquals(1, relay.starts.size)
-    }
-
-    @Test
     fun `a further ticket after a refused ticket is refused with WorkBusy, since no result was taken`() {
         relay.startState = RelayState.Ended(listOf(doc("AGENTS.md")))
         assertEquals(WorkState.REFUSED, work().call("sb", 1234).state)
@@ -609,11 +600,17 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `resultBytes records the take in the work file`() {
-        relay.startState = RelayState.Ended(listOf(doc()))
-        work().call("sb", 1234)
-        assertEquals(0, json.readTree(Files.readAllBytes(file("work.json"))).get("takenTickets").size())
-        work().resultBytes("sb")
-        assertEquals(1234, json.readTree(Files.readAllBytes(file("work.json"))).get("takenTickets").get(0).asInt())
+    fun `a refused retry of a further start keeps the taken tickets, so a late repeat is refused and the next start is run two`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        furtherWork().resultBytes("sb")
+        runs.changes = listOf(doc("docs/next.md", "second"))
+        runs.failure = RelayFailed()
+        assertThrows<RelayFailed> { furtherWork().call("sb", 5678, furtherTickets = true) }
+        runs.failure = RelayRefused(409)
+        assertThrows<WorkRefused> { furtherWork().call("sb", 5678) }
+        assertThrows<WorkTicketTaken> { furtherWork().call("sb", 1234, furtherTickets = true) }
+        assertEquals(WorkState.CHECKED, furtherWork().call("sb", 5678).state)
+        assertEquals(listOf(1, 2), runs.starts.map { it.first })
     }
 }

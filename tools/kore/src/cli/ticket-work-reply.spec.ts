@@ -45,7 +45,7 @@ describe("refusalFor", () => {
     ["WORK_OFF", "turn its flag on"],
     ["WORK_SANDBOX", "Check its id"],
     ["WORK_TICKET", "Check the number"],
-    ["WORK_BUSY", "takes no further ticket yet"],
+    ["WORK_BUSY", "does not take this ticket"],
     ["WORK_TAKEN", "new ticket number"],
     ["WORK_SOURCE", "could not read the source"],
     ["WORK_SOURCE_SIZE", "too large"],
@@ -66,10 +66,10 @@ describe("refusalFor", () => {
     );
   });
 
-  test("says that a busy sandbox takes no further ticket yet, and sends the person to the message of the service", () => {
+  test("says that a busy sandbox does not take this ticket, and never tells the person to run the command again", () => {
     const text = refusalFor(409, { code: "WORK_BUSY" });
-    expect(text).toContain("Read the message of the service");
-    expect(text).not.toContain("new sandbox");
+    expect(text).toContain("Do what the message of the service says");
+    expect(text).not.toContain("run the command again");
     expect(text).not.toContain("Wait");
     expect(text).not.toContain("until it is free");
   });
