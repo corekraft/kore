@@ -37,3 +37,22 @@ The alternatives were these. Undercurrent stays a tenant app. Undercurrent scans
 - The tenant record `infra/services/undercurrent.yaml` and the repository `corekraft/undercurrent` retire after the move.
 - Raw telemetry has the retention of the telemetry stack, so the detail behind an old state change can expire while the state change stays.
 - A spend line stays unset until the owner names it.
+
+## Refinement, 2026-12-27: the Service record delivers Undercurrent, not a catalog entry
+
+The first bullet of the Decision says that Undercurrent lives in the platform catalog. This is not correct. Undercurrent has no catalog entry. Its Service record delivers it to local, nonprod and prod. The step [Undercurrent Is A Platform Service](../../infra/plans/24-undercurrent-cockpit.md#step-12-undercurrent-is-a-platform-service) of the Undercurrent cockpit plan says the same. This record refines it too.
+
+The facts on 2026-12-27:
+
+- The Service record [`infra/services/undercurrent.yaml`](../../infra/services/undercurrent.yaml) names the environments `local`, `nonprod` and `prod`.
+- The feature `undercurrent-delivery` is on in those three environments and off in `vps`. Its [delivery module](../../tools/kore/src/platform/golden-path-delivery-undercurrent.ts) stops with an error when the environment is not in the record's list.
+- The records Application syncs the record in each of the three environments. When the feature is on, the ApplicationSet creates the Undercurrent workload from the record.
+- No file in the [catalog](../../infra/catalog/) names Undercurrent as a service.
+
+The reason: the Service record already gives local, nonprod and prod what Undercurrent needs. A catalog entry adds no delivery. We closed the request for one, [a catalog entry so that `platform up` installs Undercurrent](https://github.com/corekraft/kore/issues/6777).
+
+kore-local runs template images for Undercurrent today. An image lock gives kore-local the Undercurrent images. That work is in [kore-local runs the Undercurrent images of one commit and shows the screen after a sign-in](https://github.com/corekraft/kore/issues/9442). The lock does not accept the signer of those images today. That change is in [the image lock on kore-local accepts the platform app image signer](https://github.com/corekraft/kore/issues/9443).
+
+The Consequences say that the record `infra/services/undercurrent.yaml` retires after the move. This does not hold for the record. It delivers Undercurrent, so it stays. Do not remove it. The part of that line about the repository `corekraft/undercurrent` stays.
+
+The rest of the Decision stands: the subject kinds, the registration, the telemetry rule, the observe-only rule and the sign-in rule for reads.
