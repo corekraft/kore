@@ -243,4 +243,19 @@ class TicketFilesTest {
     fun `refuses at the start a named folder above an allowed root`() {
         assertThrows<WorkFilesRefused> { TicketFiles.checkedBy("## Files\n\n- `apps/web/`\n") }
     }
+
+    @Test
+    fun `refuses the file auth spec ts, whose name without its extension is auth`() = assertRefused("apps/web/src/auth.spec.ts")
+
+    @Test
+    fun `refuses the file gate live spec ts, whose name without its extension is gate`() = assertRefused("apps/web/src/gate.live.spec.ts")
+
+    @Test
+    fun `refuses the file AuthFilter kt, because its segment contains auth`() = assertRefused("apps/web/src/AuthFilter.kt")
+
+    @Test
+    fun `refuses the file oauth ts, because its segment contains auth`() = assertRefused("apps/web/src/oauth.ts")
+
+    @Test
+    fun `permits the file author-list ts, because each auth in it reads author`() = assertPermitted("apps/web/src/author-list.ts")
 }

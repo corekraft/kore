@@ -102,13 +102,19 @@ internal object TicketFiles {
     }
 
     private fun refusedSegment(segment: String): Boolean {
-        val stem = segment.substringBeforeLast('.', segment)
+        val stem = segment.trimStart('.').substringBefore('.')
         return refusedWords.any { segment.contains(it) } ||
+            authNotAuthor(segment) ||
             segment in refusedNames ||
             stem in refusedNames ||
             segment.startsWith("gate-") ||
             segment.contains("-gate")
     }
+
+    private fun authNotAuthor(segment: String): Boolean =
+        Regex("auth").findAll(segment).any { match ->
+            !segment.startsWith("author", match.range.first) || segment.startsWith("authoriz", match.range.first)
+        }
 
     private fun startsWithSegments(
         parts: List<String>,
