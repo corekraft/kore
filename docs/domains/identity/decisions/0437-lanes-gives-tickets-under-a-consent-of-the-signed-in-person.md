@@ -27,7 +27,7 @@ The owner decided on 2026-12-27 that Lanes gives several tickets in a row, for u
 
 ### Lanes calls as itself
 
-The Lanes service has its own client. It proves who it is with the ServiceAccount token of its pod. See [The Lanes service signs in with its ServiceAccount token and no stored secret, through one client of the realm platform behind a flag that is off](0434-the-lanes-service-signs-in-with-its-serviceaccount-token-and-no-stored-secret-through-one-client-of-the-realm-platform-behind-a-flag-that-is-off.md).
+The Lanes service has its own client. It proves who it is with the ServiceAccount token of its pod. See [feat(identity): the platform realm gives the Lanes service a client for agent-runtime, off](https://github.com/corekraft/kore/issues/9393).
 
 Before the service runs in the cluster, a program on the agent runner host gives the work. It calls with the lane client of [feat(identity): nonprod declares the lane client of agent-runtime, off by default](https://github.com/corekraft/kore/issues/9351). That client has a secret on that host.
 
