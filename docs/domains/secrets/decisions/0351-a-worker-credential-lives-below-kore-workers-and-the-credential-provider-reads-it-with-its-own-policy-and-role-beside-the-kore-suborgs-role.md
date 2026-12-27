@@ -61,7 +61,8 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
   - a wrong name read through the writing client;
   - a saved plan applied to another target;
   - an apply with `-refresh=false` to another target.
-    Each refusal writes nothing. A destroy deletes neither resource.
+
+  Each refusal writes nothing. A destroy deletes neither resource.
 - The guard does not check the TLS identity of the target. It does not stop an edit of the stack.
 - The guard of decision 7 and the revoke of decision 8 are proven on a scratch OpenBao. The stack refused a target that reported another name, and it wrote no policy. A token that read a suborg got permission denied after a person removed that suborg from the list.
 - This record gives no consent to apply the stack to a cluster, and no flag turns on.
