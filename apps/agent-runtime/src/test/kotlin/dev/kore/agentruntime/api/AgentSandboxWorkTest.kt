@@ -213,11 +213,12 @@ class AgentSandboxWorkTest {
     }
 
     @Test
-    fun `the size refusal names the limits of docs of main and the owner who raises them`() {
+    fun `the size refusal counts the files of the section Files with docs of main, and lets the caller name fewer or smaller files`() {
         withRealm(person = person, tickets = Stand { throw SourceTooLarge() }) {
             sendTicket(personToken(), sandboxOf())
                 .refusedWith(422, "WORK_SOURCE_SIZE")
-                .andExpect(jsonPath("$.message").value(containsString("docs/ of main is over a limit")))
+                .andExpect(jsonPath("$.message").value(containsString("The docs of main and the files of the section Files count together")))
+                .andExpect(jsonPath("$.message").value(containsString("Name fewer or smaller files in the section Files, then send the ticket again")))
                 .andExpect(jsonPath("$.message").value(containsString("The owner of agent-runtime raises the limit")))
         }
     }

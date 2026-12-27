@@ -614,4 +614,12 @@ class StoredTicketWorkTest {
         assertThrows<WorkFilesRefused> { namedWork("## Files\n\n- `apps/grants/src/`\n").call("sb", 1, files = true) }
         assertEquals(0, relay.starts.size)
     }
+
+    @Test
+    fun `a work that started with the flag on takes the document rule when the flag is off at its end`() {
+        relay.startState = RelayState.Working
+        namedWork(namedBody).call("sb", 1, files = true)
+        relay.readState = RelayState.Ended(listOf(WrittenFile("apps/web/src/x.kt", "100644", "text".toByteArray())))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null), namedWork(namedBody).call("sb", 1, files = false))
+    }
 }

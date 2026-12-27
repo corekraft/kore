@@ -54,11 +54,11 @@ class StoredTicketWork(
         if (record.code == NOT_STARTED) {
             val notStarted = relay.read(sandbox)
             if (notStarted == null || notStarted == RelayState.NotStarted) return startWork(sandbox, dir, ticket, record, files)
-            return settle(sandbox, dir, record, notStarted).status()
+            return settle(sandbox, dir, record, notStarted, files).status()
         }
         val state = relay.read(sandbox)
         if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record, files)
-        return settle(sandbox, dir, record, state).status()
+        return settle(sandbox, dir, record, state, files).status()
     }
 
     private fun startWork(
@@ -95,7 +95,7 @@ class StoredTicketWork(
             } catch (errored: RelayErrored) {
                 relay.read(sandbox) ?: refuse(dir, previous, pathsBefore, WorkRefusal.RELAY_NOT_STARTED)
             }
-        return settle(sandbox, dir, record, state).status()
+        return settle(sandbox, dir, record, state, files).status()
     }
 
     private fun refuse(
@@ -119,6 +119,7 @@ class StoredTicketWork(
         dir: Path,
         record: Record,
         state: RelayState?,
+        files: Boolean,
     ): Record {
         if (state == null) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_LOST"), null)
         val known = record.copy(confirmed = true)
@@ -128,7 +129,7 @@ class StoredTicketWork(
             RelayState.NotStarted -> finish(sandbox, dir, known.become(WorkState.FAILED, NOT_STARTED), null)
             RelayState.Unreadable -> finish(sandbox, dir, known.become(WorkState.REFUSED, "RESULT_UNREADABLE"), null)
             RelayState.TooLarge -> finish(sandbox, dir, known.become(WorkState.REFUSED, "RESULT_TOO_LARGE"), null)
-            is RelayState.Ended -> ended(sandbox, dir, known, state.changes)
+            is RelayState.Ended -> ended(sandbox, dir, known, state.changes, files)
         }
     }
 
@@ -137,9 +138,10 @@ class StoredTicketWork(
         dir: Path,
         record: Record,
         changes: List<FileChange>,
+        files: Boolean,
     ): Record {
         if (changes.isEmpty()) return finish(sandbox, dir, record.become(WorkState.FAILED, "WORK_EMPTY"), null)
-        refusalOf(record, changes, sourcePathsOf(dir))?.let {
+        refusalOf(if (files) record else record.copy(files = null), changes, sourcePathsOf(dir))?.let {
             return finish(sandbox, dir, record.become(WorkState.REFUSED, it.code, nextPath = it.path), null)
         }
         return when (val verdict = check.check(changes)) {

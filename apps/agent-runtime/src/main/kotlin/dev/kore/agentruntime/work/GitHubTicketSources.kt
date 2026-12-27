@@ -183,7 +183,7 @@ class GitHubTicketSources(
                                 reader.copy(OutputStream.nullOutputStream(), ARCHIVE_BYTES - unpacked)
                             }
                         if (kept && size > DOC_BYTES) {
-                            log.warn("The file {} is {} bytes over the limit of {}, so the source is too large", sanitize(name), size, DOC_BYTES)
+                            log.warn("The file {} is {} bytes over the limit of {}, so the source is too large. A file of docs or of the section Files counts", sanitize(name), size, DOC_BYTES)
                             throw SourceTooLarge()
                         }
                         unpacked += size
@@ -196,11 +196,11 @@ class GitHubTicketSources(
                         keptBytes += size
                         when {
                             keptFiles > DOCS_FILES -> {
-                                log.warn("The docs have {} files over the limit of {}, so the source is too large", keptFiles, DOCS_FILES)
+                                log.warn("The docs and the files of the section Files have {} files over the limit of {}, so the source is too large", keptFiles, DOCS_FILES)
                                 throw SourceTooLarge()
                             }
                             keptBytes > DOCS_BYTES -> {
-                                log.warn("The docs have {} bytes over the limit of {}, so the source is too large", keptBytes, DOCS_BYTES)
+                                log.warn("The docs and the files of the section Files have {} bytes over the limit of {}, so the source is too large", keptBytes, DOCS_BYTES)
                                 throw SourceTooLarge()
                             }
                         }
