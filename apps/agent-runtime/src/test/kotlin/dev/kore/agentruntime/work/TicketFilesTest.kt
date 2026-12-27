@@ -245,6 +245,12 @@ class TicketFilesTest {
     }
 
     @Test
+    fun `permits no path that the section Files does not name`() {
+        assertFalse(TicketFiles.permits(listOf("docs/note.md"), "docs/other.md"))
+        assertFalse(TicketFiles.permits(listOf("apps/web/src/"), "apps/other/src/Main.kt"))
+    }
+
+    @Test
     fun `refuses the file auth spec ts, whose name without its extension is auth`() = assertRefused("apps/web/src/auth.spec.ts")
 
     @Test
