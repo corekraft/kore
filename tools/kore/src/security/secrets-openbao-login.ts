@@ -18,6 +18,7 @@ function checkSuborg(suborg: string): void {
   if (!isOneName) {
     throw new SecretsServerFailure(
       `The suborg must be one name, such as acme. Rename "${suborg}".`,
+      "other",
     );
   }
 }
@@ -28,6 +29,7 @@ async function readToken(options: LoginOptions, role: string): Promise<string> {
   } catch {
     throw new SecretsServerFailure(
       `The server could not read its ServiceAccount token, so it cannot log in as ${role}. Check that the projected token file is mounted, then try again.`,
+      "no-token",
     );
   }
 }
@@ -50,6 +52,7 @@ async function postLogin(
   } catch {
     throw new SecretsServerFailure(
       `OpenBao cannot be reached at ${base}, so the login as ${role} failed. Check the address and that OpenBao is running and unsealed, then try again.`,
+      "unreachable",
     );
   }
 }
@@ -67,6 +70,7 @@ export function kubernetesLoginFor(
     if (!response.ok) {
       throw new SecretsServerFailure(
         `OpenBao refused the Kubernetes login as ${role} with status ${response.status}. Check that the role exists and binds the ServiceAccount of the server, then try again.`,
+        "refused",
       );
     }
     const { auth } = (await response.json()) as {
@@ -76,6 +80,7 @@ export function kubernetesLoginFor(
     if (clientToken === undefined || clientToken === "") {
       throw new SecretsServerFailure(
         `OpenBao answered the login as ${role} with no client token. Check the role and its bound ServiceAccount, then try again.`,
+        "no-token",
       );
     }
     return clientToken;

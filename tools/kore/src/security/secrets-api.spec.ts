@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { noFirstValueFacts } from "./secrets-first-value-gate.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
 import {
   assertNoValueInLogLine,
   handleSecretsRequest,
@@ -179,6 +180,57 @@ test("the response and the logs never hold the value, on success, on refusal and
   for (const line of lines) {
     expect(String(line)).not.toContain(value);
   }
+});
+
+test("logs the cause word of a store failure before the 502, and neither the value nor the text of the store", async () => {
+  const { deps } = dependencies();
+  const failing = {
+    ...deps,
+    log: vi.fn(),
+    store: {
+      ...deps.store,
+      write: vi.fn(async () => {
+        throw new SecretsServerFailure(
+          `OpenBao refused the write of ${value} with status 403.`,
+          "refused",
+        );
+      }),
+    },
+  };
+  const response = await handleSecretsRequest(
+    put("token-acme-writer"),
+    failing,
+  );
+  expect(response.status).toBe(502);
+  expect(failing.log.mock.calls).toEqual([
+    [
+      "the write of /v1/suborgs/acme/secrets/billing/api-key stopped with refused",
+    ],
+    ["PUT /v1/suborgs/acme/secrets/billing/api-key 502"],
+  ]);
+  expect(JSON.stringify(failing.log.mock.calls)).not.toContain(value);
+  expect(JSON.stringify(failing.log.mock.calls)).not.toContain("status 403");
+});
+
+test("logs the cause other when the store fails with an error that is not a store failure", async () => {
+  const { deps } = dependencies();
+  const failing = {
+    ...deps,
+    log: vi.fn(),
+    store: {
+      ...deps.store,
+      write: vi.fn(async () => {
+        throw new Error("store-internal-detail-5e8a");
+      }),
+    },
+  };
+  await handleSecretsRequest(put("token-acme-writer"), failing);
+  expect(failing.log.mock.calls[0]).toEqual([
+    "the write of /v1/suborgs/acme/secrets/billing/api-key stopped with other",
+  ]);
+  expect(JSON.stringify(failing.log.mock.calls)).not.toContain(
+    "store-internal-detail",
+  );
 });
 
 test("a log line that holds the value fails the check, and a line without it passes", () => {

@@ -13,7 +13,7 @@ import {
   type WriteRoute,
 } from "./secrets-api-route.js";
 import { parseVersion, versionRefusal } from "./secrets-api-version.js";
-import { failureDetail } from "./secrets-server-failure.js";
+import { failureCauseOf, failureDetail } from "./secrets-server-failure.js";
 
 export type SecretRole = "read" | "write";
 
@@ -179,7 +179,10 @@ async function writeSecret(
       value,
     );
     return reply(deps, request, 200, { suborg, service, name, version }, value);
-  } catch {
+  } catch (error: unknown) {
+    deps.log(
+      `the write of ${request.path} stopped with ${failureCauseOf(error)}`,
+    );
     return reply(
       deps,
       request,

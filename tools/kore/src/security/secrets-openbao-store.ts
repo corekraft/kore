@@ -1,7 +1,19 @@
 import type { SecretDeleteStore, SecretSummary } from "./secrets-api.js";
-import { SecretsServerFailure } from "./secrets-server-failure.js";
+import {
+  SecretsServerFailure,
+  type FailureCause,
+} from "./secrets-server-failure.js";
 
 export type Transport = (input: string, init: RequestInit) => Promise<Response>;
+
+const noTokenMessage =
+  "The token source gave no OpenBao token. Check the token source of the secrets API, then try again.";
+
+function tokenCauseOf(error: unknown): FailureCause {
+  return error instanceof SecretsServerFailure
+    ? error.failureCause
+    : "no-token";
+}
 
 export interface OpenBaoStoreOptions {
   address: string;
@@ -29,11 +41,11 @@ export function openBaoSecretStore(
     options.transport ?? ((input, init) => fetch(input, init));
 
   const send: Send = async (method, route, key, body, query = "") => {
-    const token = await Promise.resolve(options.token()).catch(() => {
-      throw new SecretsServerFailure(
-        "The token source gave no OpenBao token. Check the token source of the secrets API, then try again.",
-      );
-    });
+    const token = await Promise.resolve(options.token()).catch(
+      (error: unknown) => {
+        throw new SecretsServerFailure(noTokenMessage, tokenCauseOf(error));
+      },
+    );
     const url = `${base}/v1/${mount}/${route}/${key.split("/").map(encodeURIComponent).join("/")}${query}`;
     const init: RequestInit = {
       method,
@@ -47,6 +59,7 @@ export function openBaoSecretStore(
     } catch {
       throw new SecretsServerFailure(
         `OpenBao cannot be reached at ${base}. Check the address and that OpenBao is running and unsealed, then try again.`,
+        "unreachable",
       );
     }
   };
@@ -157,6 +170,7 @@ function checkFlag(flagOn: () => boolean): void {
   if (!flagOn()) {
     throw new SecretsServerFailure(
       `The ${SECRETS_API_FLAG} flag is off, so the OpenBao store refuses every call. Ask the owner to activate ${SECRETS_API_FLAG} after its live proof is recorded, then retry.`,
+      "other",
     );
   }
 }
@@ -170,6 +184,7 @@ function checkPath(path: string): void {
   if (parts.length !== 3 || !parts.every(isSegment)) {
     throw new SecretsServerFailure(
       `The secret path must be <suborg>/<service>/<name>, such as acme/billing/api-key. Rename "${path}".`,
+      "other",
     );
   }
 }
@@ -178,6 +193,7 @@ function checkSuborg(suborg: string): void {
   if (!isSegment(suborg) || suborg.includes("/")) {
     throw new SecretsServerFailure(
       `The suborg must be one name, such as acme. Rename "${suborg}".`,
+      "other",
     );
   }
 }
@@ -193,6 +209,7 @@ function checkScope(scope: string | undefined, target: string): void {
   if (scope !== undefined && suborg !== scope) {
     throw new SecretsServerFailure(
       `This store serves the suborg ${scope}, so it refuses ${target}. Use the store of the suborg of ${target}, then try again.`,
+      "other",
     );
   }
 }
@@ -205,6 +222,7 @@ function refusal(
 ): Error {
   return new SecretsServerFailure(
     `OpenBao refused the ${action} of ${path} with status ${status}. Check that the token holds the capability for ${path} under the ${mount} mount, then try again.`,
+    "refused",
   );
 }
 
@@ -214,6 +232,7 @@ async function readJson<T>(response: Response): Promise<T> {
   } catch {
     throw new SecretsServerFailure(
       `OpenBao answered ${response.status} with a body that is not JSON. Check that the address reaches the KV v2 API of OpenBao, then try again.`,
+      "unreadable-answer",
     );
   }
 }
