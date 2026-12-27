@@ -840,6 +840,11 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
+      {
+        "name": "lanes-token-scopes",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
