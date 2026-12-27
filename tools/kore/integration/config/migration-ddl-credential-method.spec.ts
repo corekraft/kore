@@ -80,7 +80,7 @@ test("the contract states the turn-on watch: the members of app_ddl are only the
   );
 });
 
-test("the decision record stays proposed, states the login's sentence and the three live proof lines, and names no grant of the owner role", async () => {
+test("the decision record stays proposed, states the login's sentence, and holds each live proof check once: the three new lines beside the four earlier ones", async () => {
   const record = await document(recordPath);
   assert.match(record, /^status: proposed$/m, "the record stays proposed");
   assert.ok(
@@ -92,11 +92,16 @@ test("the decision record stays proposed, states the login's sentence and the th
   for (const line of [
     "1. The bootstrap succeeds.",
     "2. The grant still stands after the role step of the operator and after a restart.",
-    "3. The short-lived login drops at the end of the lease, also when the role step of the operator ran during the lease. The engine roles revoke with an explicit `DROP ROLE` statement, and an open session of the login does not stop the drop.",
+    "3. The short-lived login drops at the end of the lease, also when the role step of the operator ran during the lease. The proof checks that the engine roles revoke with an explicit `DROP ROLE` statement, and that an open session of the login does not stop the drop.",
+    "4. The DDL lease expires.",
+    "5. The DML role cannot change the schema.",
+    "6. A sealed OpenBao issues no credential.",
+    "7. The `ADMIN OPTION` grant holds on the PostgreSQL major version in use.",
   ]) {
-    assert.ok(
-      record.includes(line),
-      `the record names the live proof line: ${line}`,
+    assert.equal(
+      record.split(line).length - 1,
+      1,
+      `the record states the live proof check once: ${line}`,
     );
   }
   assert.ok(

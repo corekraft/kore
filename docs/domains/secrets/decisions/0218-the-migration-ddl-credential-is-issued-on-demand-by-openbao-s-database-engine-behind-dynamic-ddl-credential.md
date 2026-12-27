@@ -56,7 +56,11 @@ The turn-on work holds this watch: the members of `app_ddl` are only the engine 
 
 1. The bootstrap succeeds.
 2. The grant still stands after the role step of the operator and after a restart.
-3. The short-lived login drops at the end of the lease, also when the role step of the operator ran during the lease. The engine roles revoke with an explicit `DROP ROLE` statement, and an open session of the login does not stop the drop.
+3. The short-lived login drops at the end of the lease, also when the role step of the operator ran during the lease. The proof checks that the engine roles revoke with an explicit `DROP ROLE` statement, and that an open session of the login does not stop the drop.
+4. The DDL lease expires.
+5. The DML role cannot change the schema.
+6. A sealed OpenBao issues no credential.
+7. The `ADMIN OPTION` grant holds on the PostgreSQL major version in use.
 
 ## Open decisions
 
@@ -70,5 +74,5 @@ These choices are not settled by this record.
 - With the flag on, no long-lived DDL password sits in an application namespace.
 - Migrations need OpenBao unsealed. A sealed OpenBao stops migrations, not running applications.
 - One engine per database claim, so one apply configures the engines of several claims.
-- The live proof, after the consumers merge, checks the three lines under Live proof.
+- The live proof, after the consumers merge, checks each line under Live proof.
 - With the flag off the render is byte-identical to main.
