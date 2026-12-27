@@ -46,7 +46,9 @@ describe("the claude processes above the command", () => {
 
   it("carry the cause of a read that fails", async () => {
     const processes = table(own, claude);
-    processes.startValues.mockRejectedValue(new Error("EMFILE"));
+    processes.startValues.mockRejectedValue(
+      Object.assign(new Error("EMFILE"), { code: "EMFILE" }),
+    );
 
     await expect(claudeStartsAbove(processes)).resolves.toEqual({
       code: "processes-unreadable",
@@ -54,6 +56,27 @@ describe("the claude processes above the command", () => {
       detail: "EMFILE",
       fix: "Rerun the command. If it fails again, run it on the Linux host.",
     });
+  });
+
+  it("carries a read failure that the process table wrapped, by its cause", async () => {
+    const processes = table(own, claude);
+    const wrapped = new Error("Reading /proc/2/environ failed: EMFILE.", {
+      cause: Object.assign(new Error("EMFILE"), { code: "EMFILE" }),
+    });
+    processes.startValues.mockRejectedValue(wrapped);
+
+    await expect(claudeStartsAbove(processes)).resolves.toMatchObject({
+      code: "processes-unreadable",
+      detail: "Reading /proc/2/environ failed: EMFILE.",
+    });
+  });
+
+  it("rethrows a read error that carries no file or process code", async () => {
+    const processes = table(own, claude);
+    const bug = new TypeError("the table has no entry method");
+    processes.startValues.mockRejectedValue(bug);
+
+    await expect(claudeStartsAbove(processes)).rejects.toBe(bug);
   });
 });
 

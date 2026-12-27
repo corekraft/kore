@@ -7,6 +7,7 @@ import {
   LEDGER,
   OVERLAY,
   claude,
+  emfile,
   depsOf,
   judge,
   lead,
@@ -19,7 +20,6 @@ import { requireJudge } from "./caller.js";
 
 vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
-const PROCESS_FIX = "If it fails again, run it on the Linux host.";
 const NO_RECORD =
   "This session has no launch record, so its role cannot be checked. Report to the one who started this session.";
 const OUTSIDE = "/outside";
@@ -231,8 +231,7 @@ describe("the claude processes the role check reads", () => {
 
   it("says the detail of a read that fails, then the fix", async () => {
     const broken = table(shell, judge);
-    broken.startValues = () =>
-      Promise.reject(new Error("Reading /proc/102/environ failed: EMFILE."));
+    broken.startValues = () => Promise.reject(emfile());
 
     const message = await refusal({ processes: broken }, "merge");
 
@@ -252,39 +251,6 @@ describe("the claude processes the role check reads", () => {
       expect(message).toContain(
         "the processes above this command cannot be read",
       );
-    },
-  );
-});
-
-describe("what the role check says when it cannot read", () => {
-  it.each([...ACTS, "land" as const])(
-    "refuses to %s with the cause when a process cannot be read",
-    async (act) => {
-      const broken = table(shell, judge);
-      broken.startValues = () =>
-        Promise.reject(new Error("Reading /proc/102/environ failed: EMFILE."));
-
-      const message = await refusal({ processes: broken }, act);
-
-      expect(message).toContain(`Not allowed to ${act} this pull request`);
-      expect(message).toContain(
-        "the processes above this command cannot be read",
-      );
-      expect(message).toContain("Reading /proc/102/environ failed: EMFILE.");
-      expect(message).not.toContain("no claude process");
-    },
-  );
-
-  it.each([
-    ["a process above", table(shell, undefined)],
-    ["a claude start environment", table({ name: "claude" })],
-  ])(
-    "says how to read %s, not how to start a session",
-    async (_case, processes) => {
-      const message = await refusal({ processes });
-
-      expect(message).toContain(PROCESS_FIX);
-      expect(message).not.toContain("session spawn");
     },
   );
 });

@@ -110,7 +110,10 @@ describe("the causes the report names while the flag is off", () => {
 
   it("goes on when the process table fails", async () => {
     const broken = table(judge);
-    broken.entry = () => Promise.reject(new Error("EMFILE:\ntoo many files"));
+    broken.entry = () =>
+      Promise.reject(
+        Object.assign(new Error("EMFILE:\ntoo many files"), { code: "EMFILE" }),
+      );
 
     const { lines, reports } = await observed({ processes: broken });
 
@@ -239,6 +242,20 @@ describe("the fix the report names with each fault, in its line", () => {
 
     expect(lines).toEqual([
       "judge-role-check reports only: merge: would refuse: yes: the check failed (broken values). Rerun the command. If it fails again, report the message above to the one who started this session.\n",
+    ]);
+  });
+
+  it("reports an error that is no file or process code as the check failing", async () => {
+    const broken = table(judge);
+    broken.entry = () => Promise.reject(new TypeError("no entry"));
+
+    const { lines, reports } = await observed({ processes: broken });
+
+    expect(lines).toEqual([
+      "judge-role-check reports only: merge: would refuse: yes: the check failed (no entry). Rerun the command. If it fails again, report the message above to the one who started this session.\n",
+    ]);
+    expect(reports).toEqual([
+      { act: "merge", cause: "check-failed", wouldRefuse: true },
     ]);
   });
 });

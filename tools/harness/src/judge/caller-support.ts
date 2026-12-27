@@ -13,6 +13,11 @@ export const JUDGE_START =
 export const LEAD_START =
   "Run it in the product-lead session. If you are another session, report to your lead.";
 
+export const emfile = () =>
+  new Error("Reading /proc/102/environ failed: EMFILE.", {
+    cause: Object.assign(new Error("EMFILE"), { code: "EMFILE" }),
+  });
+
 interface Fake {
   name: string;
   program?: string;

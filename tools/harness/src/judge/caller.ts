@@ -5,6 +5,7 @@ import { mainCheckoutOf } from "./caller-checkout.js";
 import { report } from "./caller-report.js";
 import {
   claudeStartsAbove,
+  fileCodeOf,
   sessionAbove,
   type Fault,
   type Finding,
@@ -61,13 +62,17 @@ async function unrecorded(
     const { events } = await ledger.list({ kind: "session.launch" });
     recorded = events.filter((event) => event.agent === name).at(-1)?.role;
   } catch (error) {
-    const { code = "", message } = error as NodeJS.ErrnoException;
+    const code = fileCodeOf(error);
+    if (code === undefined) {
+      throw error;
+    }
+    const { message } = error as Error;
     return {
       code: "ledger-unreadable",
       cause: `the launch records cannot be read (${message}).`,
       fix: DENIED.has(code)
         ? `Give this user read access to \`${path}\`, then rerun the command.`
-        : `Check that ${path} exists and is readable (${code || message}), then rerun.`,
+        : `Check that ${path} exists and is readable (${code}), then rerun.`,
     };
   }
   if (recorded === undefined) {
@@ -132,15 +137,17 @@ async function checkOf(
 const CHECK_FAILED_FIX =
   "Rerun the command. If it fails again, report the message above to the one who started this session.";
 
+function checkFailed(error: unknown): Fault {
+  return {
+    code: "check-failed",
+    cause: `the check failed (${(error as Error).message}).`,
+    fix: CHECK_FAILED_FIX,
+  };
+}
+
 async function observe(deps: Deps, main: string, act: JudgeAct): Promise<void> {
   const finding = await findingOf(deps, main, act).catch(
-    (error: unknown): Finding => ({
-      fault: {
-        code: "check-failed",
-        cause: `the check failed (${(error as Error).message}).`,
-        fix: CHECK_FAILED_FIX,
-      },
-    }),
+    (error: unknown): Finding => ({ fault: checkFailed(error) }),
   );
   await report(deps, main, act, finding);
 }
@@ -162,7 +169,9 @@ export async function requireJudge(deps: Deps, act: JudgeAct): Promise<void> {
     await observe(deps, main, act);
     return;
   }
-  const { fault } = await findingOf(deps, main, act);
+  const { fault } = await findingOf(deps, main, act).catch(
+    (error: unknown): Finding => ({ fault: checkFailed(error) }),
+  );
   if (fault !== undefined) {
     throw new JudgeError(refusal(act, fault));
   }

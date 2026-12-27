@@ -60,12 +60,26 @@ const UNREAD: Fault = {
   fix: REREAD,
 };
 
+export function fileCodeOf(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) {
+    return undefined;
+  }
+  const { code, cause } = error as { code?: unknown; cause?: unknown };
+  if (typeof code === "string") {
+    return code;
+  }
+  return fileCodeOf(cause);
+}
+
 export async function claudeStartsAbove(
   table: ProcessTable | undefined,
 ): Promise<(StartValues | undefined)[] | Fault> {
   try {
     return (table === undefined ? undefined : await walk(table)) ?? UNREAD;
   } catch (error) {
+    if (fileCodeOf(error) === undefined) {
+      throw error;
+    }
     return { ...UNREAD, detail: (error as Error).message };
   }
 }
