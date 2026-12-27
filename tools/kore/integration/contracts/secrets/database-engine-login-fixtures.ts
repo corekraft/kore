@@ -234,6 +234,21 @@ export const renamedOwnerRender: EngineLoginRender = async (claim) => {
   );
 };
 
+export const semicolonLoginRender: EngineLoginRender = async (claim) => {
+  const documents = await renderDocuments(claim);
+  if (!claim.flagOn) {
+    return documents;
+  }
+  const login = loginNameOf(claim);
+  const statements = engineLoginStatements(login, ownerOf(documents)).map(
+    (statement) =>
+      statement.startsWith(`CREATE ROLE ${login} `)
+        ? `${statement};`
+        : statement,
+  );
+  return withInitdbStatements(documents, statements);
+};
+
 export const managedRoleNamingLogin =
   (): EngineLoginRender => async (claim) => {
     const documents = await grantingEngineLoginRender(claim);

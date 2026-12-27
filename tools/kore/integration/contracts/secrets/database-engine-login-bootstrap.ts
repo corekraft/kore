@@ -29,7 +29,7 @@ interface Grant {
   adminOption: boolean;
 }
 
-const bootstrapStatements = (documents: RenderedDocument[]): string[] =>
+export const bootstrapStatements = (documents: RenderedDocument[]): string[] =>
   documents
     .filter((doc) => doc.kind === "Cluster")
     .flatMap((cluster) =>

@@ -1,6 +1,7 @@
 import {
   adminGrantsBindToLogin,
   bootstrapRunsOnlyReadKeys,
+  bootstrapStatements,
   createdLoginsOf,
   createdRolesOf,
   engineLoginDdlRole,
@@ -146,6 +147,36 @@ const generatorsAddedByFlag = (
   const before = new Set(generatorKeys(undeclared));
   return generatorKeys(declared).filter((key) => !before.has(key));
 };
+
+const valuesAddedTo = (declared: string[], undeclared: string[]): string[] => {
+  const remaining = [...undeclared];
+  return declared.filter((value) => {
+    const index = remaining.indexOf(value);
+    if (index === -1) {
+      return true;
+    }
+    remaining.splice(index, 1);
+    return false;
+  });
+};
+
+const roleNameOf = (role: Record<string, unknown>): string =>
+  typeof role.name === "string" ? role.name : JSON.stringify(role);
+
+export function engineLoginContractRuns(
+  declared: RenderedDocument[],
+  undeclared: RenderedDocument[],
+): boolean {
+  const statements = valuesAddedTo(
+    bootstrapStatements(declared),
+    bootstrapStatements(undeclared),
+  );
+  const roles = valuesAddedTo(
+    managedRolesOf(declared).map(roleNameOf),
+    managedRolesOf(undeclared).map(roleNameOf),
+  );
+  return statements.length > 0 || roles.length > 0;
+}
 
 export async function checkEngineLoginContract(
   render: EngineLoginRender,

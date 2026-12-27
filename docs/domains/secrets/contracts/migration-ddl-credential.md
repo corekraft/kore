@@ -92,14 +92,7 @@ The method below comes from [Decision (credentials): the method for the engine l
 
 ### A database that stands
 
-The bootstrap SQL does not run on it. The turn-on ticket of each environment holds its own step for this work.
-
-- `app_ddl` exists before the step, because the flag needs `database-role-split`.
-- The step gives the exact statements, a read-back and a way back.
-- The cluster superuser runs the statements once. They create the login and make the grant.
-- The read-back shows that the login has `CREATEROLE`, has no superuser rights and holds `ADMIN OPTION` on `app_ddl`.
-- The way back ends each live short-lived login first. Then it removes the grant and the login. It does not use `CASCADE`.
-- On nonprod, owner-main says yes. On production, the owner says yes. No code does this step by itself.
+The bootstrap SQL does not run on it. The step is one kore command. It holds the statements that create the login and make the grant, and it holds the read-back and the way back. `app_ddl` exists before the step, because the flag needs `database-role-split`. The cluster superuser runs the statements once. The read-back shows that the login has `CREATEROLE`, has no superuser rights and holds `ADMIN OPTION` on `app_ddl`. The way back ends each live short-lived login first. Then it removes the grant and the login. It does not use `CASCADE`. A person starts the command with the yes that this record names: on nonprod, owner-main says yes; on production, the owner says yes. Nobody types SQL by hand, and no code runs this step by itself. The command does not exist yet. [request(data-services): a database claim makes a login for the OpenBao database engine behind dynamic-ddl-credential](https://github.com/corekraft/kore/issues/9268) builds it.
 
 ### Turn-on watch
 

@@ -4,16 +4,21 @@ import { brokenEngineLoginRenders } from "./database-engine-login-broken.js";
 import {
   grantingEngineLoginRender,
   renamedOwnerRender,
+  semicolonLoginRender,
 } from "./database-engine-login-fixtures.js";
 import {
   checkEngineLoginContract,
+  engineLoginContractRuns,
+  engineLoginContractRules,
   engineLoginOf,
   flagOffClaim,
   flagOnClaim,
 } from "./database-engine-login-support.js";
 
-const flagOnDeclaresLogin =
-  engineLoginOf(await renderDocuments(flagOnClaim)) !== undefined;
+const contractRunsOnChart = engineLoginContractRuns(
+  await renderDocuments(flagOnClaim),
+  await renderDocuments(flagOffClaim),
+);
 
 const createLogin =
   "CREATE ROLE acme_billing_engine LOGIN CREATEROLE NOSUPERUSER";
@@ -169,8 +174,105 @@ test.each(brokenEngineLoginRenders)(
   },
 );
 
-test.skipIf(!flagOnDeclaresLogin)(
-  "the composition's flag-on login passes the contract, skipped while the flag-on render declares no login",
+test("the contract runs when the flag-on render names a role in spec.managed.roles that the flag-off render lacks", () => {
+  const flagOff = [clusterWithInitdb({})];
+  const flagOn = [
+    {
+      kind: "Cluster",
+      spec: {
+        bootstrap: { initdb: { owner: "app" } },
+        managed: {
+          roles: [
+            { name: "acme_billing_engine", ensure: "present", login: true },
+          ],
+        },
+      },
+    },
+  ];
+  expect(engineLoginContractRuns(flagOn, flagOff)).toBe(true);
+});
+
+test("the contract runs when the flag-on render adds a CREATE ROLE entry that ends in a semicolon", () => {
+  expect(
+    engineLoginContractRuns(
+      [clusterWithInitdb({ postInitSQL: [`${createLogin};`] })],
+      [clusterWithInitdb({})],
+    ),
+  ).toBe(true);
+});
+
+test("the contract skips when the flag-on render equals the flag-off render", () => {
+  expect(
+    engineLoginContractRuns(
+      [clusterWithInitdb({ postInitSQL: [createLogin, grant] })],
+      [clusterWithInitdb({ postInitSQL: [createLogin, grant] })],
+    ),
+  ).toBe(false);
+});
+
+test("the contract skips when the flag-on render only changes the entry of a role that the flag-off render already names", () => {
+  const roleEntry = {
+    name: "app_ddl",
+    ensure: "present",
+    login: true,
+    passwordSecret: { name: "acme-ddl" },
+  };
+  expect(
+    engineLoginContractRuns(
+      [
+        {
+          kind: "Cluster",
+          spec: {
+            bootstrap: { initdb: { owner: "app" } },
+            managed: {
+              roles: [
+                {
+                  name: "app_ddl",
+                  ensure: "present",
+                  login: true,
+                  disablePassword: true,
+                },
+              ],
+            },
+          },
+        },
+      ],
+      [
+        {
+          kind: "Cluster",
+          spec: {
+            bootstrap: { initdb: { owner: "app" } },
+            managed: { roles: [roleEntry] },
+          },
+        },
+      ],
+    ),
+  ).toBe(false);
+});
+
+test("the contract runs when the flag-on render repeats a bootstrap entry that the flag-off render has once", () => {
+  expect(
+    engineLoginContractRuns(
+      [clusterWithInitdb({ postInitSQL: [createLogin, createLogin] })],
+      [clusterWithInitdb({ postInitSQL: [createLogin] })],
+    ),
+  ).toBe(true);
+});
+
+test("the contract runs for a chart render that ends its login's CREATE ROLE in a semicolon, and fails that render", async () => {
+  expect(
+    engineLoginContractRuns(
+      await semicolonLoginRender(flagOnClaim),
+      await semicolonLoginRender(flagOffClaim),
+    ),
+  ).toBe(true);
+  expect(await checkEngineLoginContract(semicolonLoginRender)).toContain(
+    engineLoginContractRules.canCreateRoles,
+  );
+});
+
+test.skipIf(!contractRunsOnChart)(
+  "the composition's flag-on login passes the contract, skipped while the flag-on render adds no bootstrap entry or managed role",
   async () => {
     expect(await checkEngineLoginContract(renderDocuments)).toEqual([]);
   },
