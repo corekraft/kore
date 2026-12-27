@@ -26,6 +26,32 @@ class SchemaCheckTest :
                 errors.single() shouldContain "colour"
             }
 
+            it("gives only the place of an unknown field with the text check flag on") {
+                val snapshot = fixture("refused-unknown-field")
+
+                val errors = SchemaCheck.check(snapshot, placesOnly = true)
+
+                errors.single() shouldContain "has an unknown field. Remove each field"
+                errors.single() shouldNotContain "colour"
+            }
+
+            it("names an environment key that is not a slug while the flag is off") {
+                val snapshot = fixture("all-well")
+                (snapshot.get("services").get(0).get("uptime") as ObjectNode).put("Bad Key", "x")
+
+                SchemaCheck.check(snapshot).joinToString() shouldContain ".uptime.Bad Key"
+            }
+
+            it("gives the place of an environment key that is not a slug with the flag on") {
+                val snapshot = fixture("all-well")
+                (snapshot.get("services").get(0).get("uptime") as ObjectNode).put("Bad Key", "x")
+
+                val errors = SchemaCheck.check(snapshot, placesOnly = true).joinToString()
+
+                errors shouldContain ".uptime.<key "
+                errors shouldNotContain "Bad Key"
+            }
+
             it("refuses a snapshot whose idea stage is not allowed and names the value") {
                 val snapshot = fixture("all-well")
                 snapshot.firstIdea().put("stage", "bogus")

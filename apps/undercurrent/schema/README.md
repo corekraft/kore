@@ -2,6 +2,16 @@
 
 `snapshot.schema.json` is the contract between a publisher and the cockpit of Undercurrent. A publisher sends one snapshot per service. The snapshot holds the ideas, the features by environment and the uptime of that service. It never holds a token, a key or a private path.
 
+## Texts and links
+
+`text-rules.json` is the one list of rules for the texts and links of the cockpit records, and `text-examples.json` holds its examples. The harness applies the list, and `text-rules.spec.ts` of the harness tests it on the examples. The ingest of the BFF applies the same list behind the flag `undercurrent.cockpit-text-check`, and `TextRulesTest` tests it on the same examples. A test here, `text-rules.test.mjs`, holds the slug patterns of the schemas equal to the list.
+
+The harness holds its own copy of the list, `tools/harness/src/cockpit/text-rules.json`, so that a build of the harness needs no other folder. A change of the list changes both files, and the tests hold them equal.
+
+A sender does not put a commit into a text. It puts the commit into the link, as an address such as `https://github.com/corekraft/kore/commit/` and the commit. The rules refuse a long run of letters and digits in a text. A field of a layout that holds a commit is not a text: `commitFields` of the list names each one.
+
+A link in a text is an issue, a pull request, an Actions run, a commit or a file on main of `https://github.com/corekraft/kore/`. It has no query. Its only fragment is a comment of an issue.
+
 ## Rules
 
 - A text field holds at most 80 characters (`maxLength` in `$defs`). The exception is the title of a lane subject request, which holds at most 120 characters. Its layout is in `lane-subject.schema.json`.
@@ -96,7 +106,9 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 
 ## Lane subject
 
-`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also refuses an owner name, a token shape or a tailnet address in a title, a key or a link. The schema refuses only its listed fragments (`ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/` and `@`) in `key` and `title`, and none of them in `link`. The BFF check is the stricter one. The route that takes the body is not in this layout yet.
+`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also applies the list of [Texts and links](#texts-and-links) to each title, key and link, and it refuses an owner name. The schema refuses only its listed fragments (`ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/` and `@`) in `key` and `title`. The BFF check is the stricter one.
+
+A link of a lane subject is an issue or a pull request of a repository in `allowedRepositories` of `text-rules.json`. To add a public repository, send a pull request that adds it there and to the link patterns of the schemas; `text-rules.test.mjs` holds them equal. The link of an agent registration follows the same rule. The route that takes the body is not in this layout yet.
 
 - A document is at most 16 KiB (`x-maxFileBytes`). The checker refuses an unknown field, at the root and in each request. The body must hold every field.
 - `product` is a slug of 1 to 40 characters. `observedAt` is a UTC time that ends in `Z`.
