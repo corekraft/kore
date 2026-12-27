@@ -113,7 +113,10 @@ test("no log line holds the value, on a success, on a refusal and on a store fai
     ...stub.dependencies,
     store: failingStore,
   });
-  expect(stub.lines).toHaveLength(3);
+  expect(stub.lines).toHaveLength(4);
+  expect(stub.lines[2]).toBe(
+    `the write of ${secretPath("acme")} stopped with other`,
+  );
   for (const line of stub.lines) {
     expect(() => assertNoValueInLogLine(line, value)).not.toThrow();
   }
