@@ -18,6 +18,8 @@ A refactor declares the pattern no behaviour change, so it is free to merge.
 
 A change that fits no safety pattern proves itself before it merges.
 
+One recorded exception: a release that holds anything of the live site merges only after the owner's yes ([A release merges without the owner's yes only when it holds nothing of the live site](../../domains/platform-releases/decisions/0438-a-release-merges-without-the-owners-yes-only-when-it-holds-nothing-of-the-live-site.md)).
+
 **Activation is safe in stages.** Merge and activation are separate steps. The
 merge needs green checks. Each stage of the activation needs proof.
 

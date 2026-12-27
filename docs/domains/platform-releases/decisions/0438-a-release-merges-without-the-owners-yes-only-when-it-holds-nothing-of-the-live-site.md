@@ -7,7 +7,7 @@ last-verified: 2026-12-27
 
 # ADR 0438: A release merges without the owner's yes only when it holds nothing of the live site
 
-Refines: [A release pull request lands through the judge on a release content proof](../../factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md), which gives no owner or owner-main condition for a release pull request, and [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md), which leaves the owner no non-money decision. This record gives the owner's yes back for one release kind: a release that holds anything of the live site goes to the owner.
+Refines: [A release pull request lands through the judge on a release content proof](../../factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md), which gives no owner or owner-main condition for a release pull request, and [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md), which leaves the owner no non-money decision. This record gives the owner's yes back for one release kind: a release that holds anything of the live site goes to the owner. It also refines [Merging is safe](../../../principles/changes/merging-is-safe.md) and [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md). Both let an agent merge on its own once its checks hold, so this record adds one recorded exception.
 
 ## Status
 
@@ -35,7 +35,12 @@ Points 2 and 3 cover each commit since the last release tag, not only the files 
 
 ### The exception for four paths
 
-A change under `infra/services/`, `infra/environments/prod/services/`, `infra/environments/prod/flags/` or `infra/charts/golden-path-workload/` counts as nothing live only with a proof at the exact head. The proof renders the workload chart with the prod settings before and after: databases, migration, sign-in, shared gateway and release file. The two checksums are equal, byte for byte. Without that proof, the release goes to the owner.
+A change under `infra/services/`, `infra/environments/prod/services/`, `infra/environments/prod/flags/` or `infra/charts/golden-path-workload/` counts as nothing live only with a proof at the exact head. The proof covers each object that prod gets from these four paths. It has two checks, and each sum must be equal before and after the change, byte for byte:
+
+1. The workload chart, rendered with the prod settings, with the flags file of the service as one input. The render covers the databases, the migration, the sign-in, the shared gateway and the release file.
+2. The Service record object that the `service-records` Application applies from `infra/services/`.
+
+A change that fails one of the two checks goes to the owner. A change of a field in a Service record is such a change. Without that proof, the release goes to the owner.
 
 A line in the prod overlay has no such exception, also when its flag is false.
 

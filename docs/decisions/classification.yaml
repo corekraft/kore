@@ -1627,4 +1627,9 @@
       "home": "host-node",
       "why": "Decides the role of the kore-agent-runner VM in the host layout of kore-epyc, and replaces the record that made it a node of kore-nonprod.",
     },
+  "0438":
+    {
+      "home": "platform-releases",
+      "why": "Sets when a release pull request merges without the owner's yes: only when it holds nothing of the live site, under the four points of the record.",
+    },
 }
