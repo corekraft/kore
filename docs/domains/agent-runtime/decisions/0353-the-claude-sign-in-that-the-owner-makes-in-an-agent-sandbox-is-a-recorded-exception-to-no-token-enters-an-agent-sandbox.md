@@ -108,6 +108,12 @@ The filter and the scan work on the form of a value. They never read the
 credential file. On a hit, the lane stops, and the owner ends the session at
 once.
 
+No filter, no store. While an archive adapter or a results adapter is set, the
+service starts a marked agent sandbox only when it has a filter for the records
+of that agent sandbox. Without a filter the start is refused, whatever the flag
+agent-runtime.credential-filter says. A flag can turn a wired filter on, but it
+cannot stand in for the filter.
+
 ### How work goes in and comes out
 
 The sandbox has no GitHub access and holds no GitHub credential. The service is

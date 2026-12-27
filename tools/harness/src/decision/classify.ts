@@ -1,7 +1,7 @@
 import type { DecisionRoute, DecisionRouteSignal } from "../ledger/index.js";
 import { CATEGORY_NAME } from "./decision.js";
 import { namesHardLimit } from "./hard-limits.js";
-import { ADVISOR_FILES, matchedBy } from "./matcher.js";
+import { ADVISOR_FILES, matchedByParts } from "./matcher.js";
 import { RESERVED_CATEGORIES, reservedCategory } from "./reserved.js";
 
 export interface ClassifyInput {
@@ -38,7 +38,10 @@ export function classify(input: ClassifyInput): Classification {
   if (isReserved(input.category, charterOn)) {
     return { route: "owner", signal: "reserved-category" };
   }
-  const matched = matchedBy(`${input.question}\n${input.action}`, charterOn);
+  const matched = matchedByParts(
+    { question: input.question, other: [input.action] },
+    charterOn,
+  );
   if (matched === ADVISOR_FILES) {
     return { route: "owner", signal: "advisor-files" };
   }

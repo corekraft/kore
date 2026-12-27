@@ -97,6 +97,7 @@ describe("the committed inventory", () => {
       "idea-outcome",
       "image-digest",
       "judge-activation-entry",
+      "judge-app-flag-refusals",
       "judge-charter-review",
       "judge-evidence",
       "judge-guardrail-activation",

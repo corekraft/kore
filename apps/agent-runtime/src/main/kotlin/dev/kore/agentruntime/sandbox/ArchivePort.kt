@@ -19,3 +19,7 @@ object NoArchiveAdapter : ArchivePort {
 fun interface ResultsPort {
     fun readLast(sandboxId: String): Boolean
 }
+
+object NoResults : ResultsPort {
+    override fun readLast(sandboxId: String): Boolean = false
+}
