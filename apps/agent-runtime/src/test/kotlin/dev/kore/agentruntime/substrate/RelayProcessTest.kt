@@ -120,7 +120,7 @@ class RelayProcessTest {
                 AgentRuntimeSettings.Substrate(atespace = "trial-space"),
             )
         val sources = TicketSources { TicketSource("Add the note", "Body text", BASE, zipOf("docs/note.md")) }
-        return StoredTicketWork(volume, sources, RouterWorkRelay(channel)) { _, _ -> }
+        return StoredTicketWork(volume, sources, RouterWorkRelay(channel) { _ -> }) { _, _ -> }
     }
 
     private fun zipOf(vararg names: String): ByteArray {
