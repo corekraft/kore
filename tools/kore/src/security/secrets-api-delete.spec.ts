@@ -195,12 +195,13 @@ test("answers 502 with a fixed message when the version read fails, and no store
     deps,
   );
   expect(response.status).toBe(502);
-  expect(JSON.stringify(response.body)).toContain("not confirmed");
+  expect(JSON.stringify(response.body)).toContain("Nothing was deleted");
+  expect(JSON.stringify(response.body)).not.toContain("not confirmed");
   expect(JSON.stringify(response.body)).not.toContain("store-internal-detail");
   expect(deleteSecret).not.toHaveBeenCalled();
 });
 
-test("answers 502 with the same fixed message when the delete fails, and no store message reaches the answer", async () => {
+test("answers 502 with a message that says the store did not confirm the delete, when the delete fails, and no store message reaches the answer", async () => {
   const { deps } = dependencies({
     deleteSecret: async () => {
       throw new Error("store-internal-detail-9c2d");
@@ -211,7 +212,9 @@ test("answers 502 with the same fixed message when the delete fails, and no stor
     deps,
   );
   expect(response.status).toBe(502);
-  expect(JSON.stringify(response.body)).toContain("not confirmed");
+  expect(JSON.stringify(response.body)).toContain(
+    "The store did not confirm the delete",
+  );
   expect(JSON.stringify(response.body)).not.toContain("store-internal-detail");
 });
 

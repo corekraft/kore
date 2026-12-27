@@ -193,8 +193,11 @@ async function writeSecret(
   }
 }
 
+const versionReadFailed =
+  "Nothing was deleted: the store did not answer the read of the current version. Check the store's health, then send the delete again with the current version in If-Match.";
+
 const deleteNotConfirmed =
-  "The delete is not confirmed: the store did not answer, so the secret may or may not be deleted. List the secrets with GET /v1/suborgs/<suborg>/secrets, then send the delete again with the current version in If-Match.";
+  "The store did not confirm the delete, so the secret may or may not be deleted. List the secrets with GET /v1/suborgs/<suborg>/secrets, then send the delete again with the current version in If-Match.";
 
 async function refuseUnlessRestorable(
   request: SecretsRequest,
@@ -257,7 +260,7 @@ async function deleteSecret(
     deps.log(
       `the delete of ${request.path} stopped at the version read with ${failureDetail(error)}`,
     );
-    return reply(deps, request, 502, { error: deleteNotConfirmed });
+    return reply(deps, request, 502, { error: versionReadFailed });
   }
   const refused = await refuseUnlessRestorable(
     request,
