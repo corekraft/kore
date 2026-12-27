@@ -4,15 +4,15 @@ class ConsentCountMemoryStore : ConsentCountStore {
     private val lock = Any()
     private val counts = mutableMapOf<String, Int>()
     private val stoppedConsents = mutableSetOf<String>()
-    private val requestIds = mutableMapOf<String, MutableSet<String>>()
+    private val requestIds = mutableSetOf<Triple<String, String, String>>()
 
-    override fun checkAndIncrement(consentNumber: String, requestId: String, highest: Int): StoreCheckResult = synchronized(lock) {
+    override fun checkAndIncrement(consentNumber: String, clientId: String, requestId: String, highest: Int): StoreCheckResult = synchronized(lock) {
         if (stoppedConsents.contains(consentNumber)) {
             return StoreCheckResult.Stopped
         }
 
-        val consentRequestIds = requestIds.getOrPut(consentNumber) { mutableSetOf() }
-        if (consentRequestIds.contains(requestId)) {
+        val clientRequestKey = Triple(consentNumber, clientId, requestId)
+        if (requestIds.contains(clientRequestKey)) {
             return StoreCheckResult.Allowed
         }
 
@@ -21,7 +21,7 @@ class ConsentCountMemoryStore : ConsentCountStore {
             return StoreCheckResult.Full
         }
 
-        consentRequestIds.add(requestId)
+        requestIds.add(clientRequestKey)
         counts[consentNumber] = currentCount + 1
         return StoreCheckResult.Allowed
     }

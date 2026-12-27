@@ -437,4 +437,62 @@ class ConsentCountTest {
         assertThat(config["1"]?.highest).isEqualTo(10)
         assertThat(config["1"]?.clientIds).containsExactly("client-a", "client-b")
     }
+
+    @Test
+    fun `different client with same request id increments count`() {
+        val store = ConsentCountMemoryStore()
+        val config = mapOf(
+            "7" to ConsentConfig(
+                consentNumber = "7",
+                clientIds = listOf("client-a", "client-b"),
+                highest = 25,
+                endTime = Instant.parse("2026-12-28T00:00:00Z"),
+                startTime = Instant.parse("2026-12-27T00:00:00Z")
+            )
+        )
+        val count = ConsentCount(store, config)
+
+        val time = Instant.parse("2026-12-27T12:00:00Z")
+
+        val result1 = count.checkAllowed(
+            consentNumber = "7",
+            clientId = "client-a",
+            requestId = "req-100",
+            time = time
+        )
+        assertThat(result1).isInstanceOf(ConsentCheckResult.Allowed::class.java)
+
+        val result2 = count.checkAllowed(
+            consentNumber = "7",
+            clientId = "client-b",
+            requestId = "req-100",
+            time = time
+        )
+        assertThat(result2).isInstanceOf(ConsentCheckResult.Allowed::class.java)
+    }
+
+    @Test
+    fun `empty request id is refused`() {
+        val store = ConsentCountMemoryStore()
+        val config = mapOf(
+            "8" to ConsentConfig(
+                consentNumber = "8",
+                clientIds = listOf("client-a"),
+                highest = 25,
+                endTime = Instant.parse("2026-12-28T00:00:00Z"),
+                startTime = Instant.parse("2026-12-27T00:00:00Z")
+            )
+        )
+        val count = ConsentCount(store, config)
+
+        val time = Instant.parse("2026-12-27T12:00:00Z")
+
+        val result = count.checkAllowed(
+            consentNumber = "8",
+            clientId = "client-a",
+            requestId = "",
+            time = time
+        )
+        assertThat(result).isInstanceOf(ConsentCheckResult.ClientNotNamed::class.java)
+    }
 }

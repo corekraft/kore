@@ -23,6 +23,10 @@ class ConsentCount(
             return ConsentCheckResult.ClientNotNamed
         }
 
+        if (requestId.isEmpty()) {
+            return ConsentCheckResult.ClientNotNamed
+        }
+
         if (time < consentConfig.startTime) {
             return ConsentCheckResult.NotStarted
         }
@@ -31,7 +35,7 @@ class ConsentCount(
             return ConsentCheckResult.EndTimePassed
         }
 
-        val storeResult = store.checkAndIncrement(consentNumber, requestId, consentConfig.highest)
+        val storeResult = store.checkAndIncrement(consentNumber, clientId, requestId, consentConfig.highest)
         return when (storeResult) {
             StoreCheckResult.Allowed -> ConsentCheckResult.Allowed
             StoreCheckResult.Full -> ConsentCheckResult.CountExceeded
