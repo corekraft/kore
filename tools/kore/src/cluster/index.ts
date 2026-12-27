@@ -86,6 +86,15 @@ export {
   type OpenBaoSnapshotJob,
   type OpenBaoSnapshotOutcome,
 } from "./backup-openbao.js";
+export { buildOpenBaoSnapshotManifest } from "./backup-openbao-manifest.js";
+export {
+  openBaoRestoreAccess,
+  restoreOpenBaoSnapshot,
+  type OpenBaoRestoreAccess,
+  type OpenBaoRestoreOptions,
+  type OpenBaoRestoreResult,
+  type OpenBaoStatus,
+} from "./restore-openbao-run.js";
 export { ObjectExistsError, s3ObjectStore } from "./backup-s3.js";
 export { encryptDump } from "./backup-tools.js";
 export { exportRecipients } from "./export-recipient.js";

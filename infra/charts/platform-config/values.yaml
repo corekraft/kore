@@ -30,6 +30,7 @@ backupJobs:
   namespace: kore-backup
   dailyCronJob: kore-backup-daily
   openbaoSnapshotCronJob: kore-backup-openbao-snapshot
+  openbaoRestoreServiceAccount: kore-backup-openbao-restore
   weeklyRestoreDrillCronJob: kore-backup-weekly-restore-drill
   freshnessNamespace: kore-backup-freshness
   freshnessConfigMap: kore-backup-freshness

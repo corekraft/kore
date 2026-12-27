@@ -1,6 +1,8 @@
 import {
   exportRetainedData,
+  openBaoRestoreAccess,
   restoreFromTarget,
+  restoreOpenBaoSnapshot,
   restoreRetainedData,
   runOnDemandBackup,
 } from "../cluster/index.js";
@@ -26,7 +28,7 @@ const cloneDatabase: Ticket = {
   url: "https://github.com/corekraft/kore/issues/1657",
 };
 
-const restoreOpenBaoSnapshot: Ticket = {
+const openbaoRestoreTicket: Ticket = {
   title:
     "Restore an OpenBao snapshot from the controller into a fresh instance",
   url: "https://github.com/corekraft/kore/issues/1660",
@@ -65,11 +67,31 @@ export function dataCloneCommand(): never {
   throw notBuilt("kore data clone", databaseBackupsFlag, cloneDatabase);
 }
 
-export function openbaoSnapshotRestoreCommand(): never {
-  throw notBuilt(
-    "the OpenBao snapshot restore",
-    openbaoSnapshotsFlag,
-    restoreOpenBaoSnapshot,
+export async function openbaoSnapshotRestoreCommand(
+  context: CommandContext,
+  runner: Runner,
+): Promise<void> {
+  const { repository, parsed, json } = context;
+  if (!featureEnabled(repository.environment, openbaoSnapshotsFlag)) {
+    throw notBuilt(
+      "the OpenBao snapshot restore",
+      openbaoSnapshotsFlag,
+      openbaoRestoreTicket,
+    );
+  }
+  print(
+    await restoreOpenBaoSnapshot(
+      repository,
+      runner,
+      {
+        identity: stringFlag(parsed, "identity"),
+        overwriteData: boolFlag(parsed, "overwrite-data"),
+        yes: boolFlag(parsed, "yes"),
+        inCluster: process.env["KUBERNETES_SERVICE_HOST"] !== undefined,
+      },
+      openBaoRestoreAccess(),
+    ),
+    json,
   );
 }
 
@@ -122,6 +144,7 @@ export async function dataCommand(context: CommandContext): Promise<number> {
     backup: async (backupContext, runner) =>
       dataBackupCommand(backupContext, runner),
     clone: async () => dataCloneCommand(),
-    "openbao-restore": async () => openbaoSnapshotRestoreCommand(),
+    "openbao-restore": async (openbaoContext, runner) =>
+      openbaoSnapshotRestoreCommand(openbaoContext, runner),
   });
 }

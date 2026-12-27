@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { findRoot, type Repository } from "../../src/config/index.js";
+import { openBaoRestoreServiceAccount } from "../../src/cluster/restore-openbao-run.js";
 import {
   argOf,
   dailyTemplate,
@@ -89,6 +90,37 @@ test("the snapshot job runs under its own ServiceAccount, created in kore-backup
   expect(job.serviceAccountName).not.toBe(
     daily?.spec?.jobTemplate?.spec.template.spec.serviceAccountName,
   );
+});
+
+test("the restore ServiceAccount is declared beside the snapshot job's, in kore-backup, under the same flag, with no token mounted", async () => {
+  const accounts = documentsOf(
+    renderTemplate(await flagOn(), snapshotTemplate, egress),
+  ).filter((document) => document.kind === "ServiceAccount");
+  expect(accounts).toContainEqual(
+    expect.objectContaining({
+      automountServiceAccountToken: false,
+      metadata: expect.objectContaining({
+        name: openBaoRestoreServiceAccount,
+        namespace: jobNamespace,
+      }),
+    }),
+  );
+});
+
+test("no role binding names the restore ServiceAccount, so it can reach nothing in the cluster", async () => {
+  const bound = documentsOf(renderTemplate(await flagOn(), undefined, egress))
+    .filter((document) => document.kind.endsWith("RoleBinding"))
+    .filter((document) =>
+      (document.subjects ?? []).some(
+        (subject) => subject.name === openBaoRestoreServiceAccount,
+      ),
+    );
+  expect(bound).toEqual([]);
+});
+
+test("with openbao-snapshots off, the restore ServiceAccount is not rendered", async () => {
+  const text = renderTemplate(await vpsRepository(true, copyFacts));
+  expect(text).not.toContain(openBaoRestoreServiceAccount);
 });
 
 test("the snapshot job has the daily job's deadline, and two runs never overlap: the CronJob forbids a concurrent run and a failed run is not retried", async () => {

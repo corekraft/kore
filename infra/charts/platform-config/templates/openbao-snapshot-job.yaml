@@ -15,6 +15,7 @@
 {{- $memory := required "backupJobs.resources.memory must be set in the platform-config values while openbao-snapshots is on, for example 384Mi, or turn openbao-snapshots off" .Values.backupJobs.resources.memory }}
 {{- $namespace := .Values.backupJobs.namespace }}
 {{- $name := .Values.backupJobs.openbaoSnapshotCronJob }}
+{{- $restoreName := required "backupJobs.openbaoRestoreServiceAccount must be set in the platform-config values while openbao-snapshots is on, for example kore-backup-openbao-restore, or turn openbao-snapshots off" .Values.backupJobs.openbaoRestoreServiceAccount }}
 {{- $openbaoNamespace := .Values.backupJobs.openbaoNamespace }}
 {{- $openbaoCluster := .Values.backupJobs.openbaoCluster }}
 {{- $tls := index (.Values.features | default dict) "openbao-listener-tls" }}
@@ -28,6 +29,14 @@ metadata:
   name: {{ $name }}
   namespace: {{ $namespace }}
   labels: {app.kubernetes.io/managed-by: Helm}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $restoreName }}
+  namespace: {{ $namespace }}
+  labels: {app.kubernetes.io/managed-by: Helm}
+automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
