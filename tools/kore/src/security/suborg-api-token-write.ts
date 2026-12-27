@@ -21,7 +21,7 @@ const neutralRefusal =
 
 type WriteStore = Pick<
   TokenStore,
-  "writeToken" | "readTokenKeys" | "listTokens"
+  "writeToken" | "listTokens" | "readTokenKeys"
 >;
 type Operation = "keep" | "rotate";
 
