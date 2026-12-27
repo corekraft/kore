@@ -262,6 +262,8 @@ test("stops the delivery with the refusal componentRefusal gives when a locked s
   ).rejects.toThrow(
     "/repo/services/ledger.yaml names bff and no frontend, refused by the record",
   );
+  expect(verifyAppImageService).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
 });
 
 test("a bff-only service with no lock entry gets no appImages entry, so it keeps the template bff image, and nothing fails", async () => {
