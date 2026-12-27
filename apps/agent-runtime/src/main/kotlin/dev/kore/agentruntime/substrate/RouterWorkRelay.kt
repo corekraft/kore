@@ -21,7 +21,10 @@ private const val NOT_FOUND = 404
 private const val SERVER_ERROR = 500
 private val CLIENT_ERRORS = 400..499
 
-class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
+class RouterWorkRelay(
+    private val channel: RouterChannel,
+    private val requirePolicy: (String) -> Unit,
+) : WorkRelay {
     private val json = JsonMapper.builder().build()
     private val log = LoggerFactory.getLogger(RouterWorkRelay::class.java)
 
@@ -64,13 +67,15 @@ class RouterWorkRelay(private val channel: RouterChannel) : WorkRelay {
             }
         }
 
-    private fun <T> route(sandbox: String, line: String, headers: List<String>, body: ByteArray, read: (Answer) -> T): T =
-        try {
-            channel.exchange(sandbox, line, headers, body, read)
+    private fun <T> route(sandbox: String, line: String, headers: List<String>, body: ByteArray, read: (Answer) -> T): T {
+        requirePolicy(sandbox)
+        return try {
+            channel.exchange(actorOf(sandbox), line, headers, body, read)
         } catch (error: SubstrateFailed) {
             log.warn("The relay could not be reached, so the call failed: cause {}", error.withoutOutput)
             throw RelayFailed()
         }
+    }
 
     private fun failed(reason: String): RelayFailed {
         log.warn("The relay answer is unusable, so the call failed: {}", reason)

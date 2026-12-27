@@ -9,6 +9,8 @@ STARTED = ("working", "blocked")
 BLOCKED_EXIT = 9
 HC_SECONDS = 30
 SEND_SECONDS = 90
+RESTART = "The owner ends it, types cd ~/work and claude, and leaves it open. Then call again."
+OPEN_AGAIN = "Run hc server status in the sandbox, open terminal main, then call again."
 BOX_RULE = re.compile(r"─{20,}")
 EMPTY_LINE = "❯"
 MODE_FOOTER = re.compile(
@@ -34,12 +36,12 @@ def work_folder():
     return os.path.realpath(os.path.expanduser("~/work"))
 
 
-def ensure_waiting(run=subprocess.run):
+def ensure_waiting(run=subprocess.run, proc="/proc"):
     try:
         found = terminal(run)
-        refuse_unless_waiting(found, run)
+        refuse_unless_waiting(found, run, proc)
     except HcFailed as failed:
-        raise NotWaiting("%s. Run hc server status in the sandbox, open terminal main, then call again." % failed) from None
+        raise NotWaiting("%s. %s" % (failed, OPEN_AGAIN)) from None
     return found
 
 
@@ -48,8 +50,8 @@ def is_working(run=subprocess.run):
     return status.get("app") == "claude-code" and status.get("state") == "working"
 
 
-def say(sentence, run=subprocess.run):
-    before = ensure_waiting(run)
+def say(sentence, run=subprocess.run, proc="/proc"):
+    before = ensure_waiting(run, proc)
     try:
         sent = hc(run, SEND_SECONDS, "send", "--json", TERMINAL, sentence, shown=2)
         if not said_started(sent) and not began_after(terminal(run), before):
@@ -86,7 +88,47 @@ def terminal(run):
     return found
 
 
-def refuse_unless_waiting(found, run):
+def folder_unread(cause, then):
+    return NotWaiting("The relay cannot read the folder of Claude Code in terminal main: %s. %s" % (cause, then))
+
+
+def foreground_group(stat):
+    try:
+        with open(stat, "rb") as file:
+            line = file.read()
+    except OSError as failed:
+        raise folder_unread(failed, OPEN_AGAIN) from None
+    _, bracket, fields = line.rpartition(b")")
+    try:
+        group = int(fields.split()[5]) if bracket else None
+    except (IndexError, ValueError):
+        group = None
+    if group is None:
+        raise folder_unread("%s holds no tpgid number" % stat, OPEN_AGAIN)
+    if group <= 0:
+        raise folder_unread("%s names no foreground program: tpgid %d" % (stat, group), RESTART)
+    return group
+
+
+def folder_of_the_foreground(shell, proc):
+    if type(shell) is not int:
+        raise folder_unread("hc get main --json answered no foreground and no pid number", OPEN_AGAIN)
+    stat = os.path.join(proc, str(shell), "stat")
+    group = foreground_group(stat)
+    try:
+        folder = os.readlink(os.path.join(proc, str(group), "cwd"))
+    except OSError as failed:
+        raise folder_unread(failed, RESTART) from None
+    after = foreground_group(stat)
+    if after != group:
+        raise folder_unread(
+            "the program in the foreground changed from group %d to %d during the check" % (group, after),
+            "Leave Claude Code waiting in terminal main, then call again.",
+        )
+    return folder
+
+
+def refuse_unless_waiting(found, run, proc):
     status = found.get("status") or {}
     if (status.get("app"), status.get("state")) == ("claude-code", "working"):
         raise NotWaiting("Claude Code is working in terminal main. Wait until its turn ends, then call again.")
@@ -95,11 +137,10 @@ def refuse_unless_waiting(found, run):
             "No Claude Code waits for input in terminal main. The owner signs in to Claude Code there, answers "
             "each dialog and leaves it open. Then call again."
         )
-    if (found.get("foreground") or {}).get("cwd") != work_folder():
-        raise NotWaiting(
-            "Claude Code in terminal main did not start in the folder ~/work. The owner ends it, types cd ~/work and "
-            "claude, and leaves it open. Then call again."
-        )
+    foreground = found.get("foreground")
+    folder = folder_of_the_foreground(found.get("pid"), proc) if foreground is None else (foreground or {}).get("cwd")
+    if folder != work_folder():
+        raise NotWaiting("Claude Code in terminal main did not start in the folder ~/work. " + RESTART)
     if not shows_an_empty_input_line(hc(run, HC_SECONDS, "read", TERMINAL, "--lines", "0")):
         raise NotWaiting(
             "The screen of terminal main does not show an empty input line. The owner closes each menu and "
