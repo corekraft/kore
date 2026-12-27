@@ -17,7 +17,7 @@ Accepted on 2026-12-27 by the owner, on [Decision: does apps/lanes publish its i
 
 The file `apps/lanes/images.json` already declares that image with `"visibility": "public"`. The build of the Lanes image is requested in [request(images, app release, platform releases): build, sign, release and list Lanes in the catalog](https://github.com/corekraft/kore/issues/7731) and planned in [feat(ci): the caller lanes-images.yml builds and signs the Lanes image behind lanes-images](https://github.com/corekraft/kore/issues/8503).
 
-The caller file `lanes-images.yml` is named in [Two named caller files sign with one images job each](0352-two-named-caller-files-sign-with-one-images-job-each.md). It is not on `main` yet, so the turn-on is the step that adds it.
+The caller file `lanes-images.yml` is named in [Two named caller files each sign with one images job at a full commit](0352-two-named-caller-files-sign-with-one-images-job-each.md). It is not on `main` yet, so the turn-on is the step that adds it.
 
 ## Decision
 
@@ -36,6 +36,6 @@ The image of apps/lanes is published as a public package on GHCR. This refines t
 
 Three points hold before the first publish of the image:
 
-1. A clean secret scan of the exact image exists. The scan follows [The image workflow reads each file of an image for secrets before the push](0370-the-image-workflow-reads-each-file-of-an-image-for-secrets-before-the-push.md).
-2. owner-main reads the result of that scan.
+1. This record gives the answer, and the two tickets that say the package stays private point to it: [request(images, app release, platform releases): build, sign, release and list Lanes in the catalog](https://github.com/corekraft/kore/issues/7731) and [feat(ci): the caller lanes-images.yml builds and signs the Lanes image behind lanes-images](https://github.com/corekraft/kore/issues/8503).
+2. A clean secret scan of the exact image exists, and owner-main reads its result. The scan follows [The image workflow reads each file of an image for secrets before the push](0370-the-image-workflow-reads-each-file-of-an-image-for-secrets-before-the-push.md).
 3. owner-main approves the turn-on of `lanes-images` at its exact head.
