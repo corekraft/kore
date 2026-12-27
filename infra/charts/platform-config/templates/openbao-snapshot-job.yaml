@@ -4,11 +4,11 @@
 {{- end }}
 {{- $job := required "backupJob must be handed in by kore while openbao-snapshots is on: declare backup.target and the backed-up databases in the environment overlay, or turn openbao-snapshots off" .Values.backupJob }}
 {{- $credentialSecret := required "backupJob.credentialSecret must be handed in by kore while openbao-snapshots is on: declare backup.target.credentials.secret in the environment overlay, or turn openbao-snapshots off" $job.credentialSecret }}
-{{- $sealKeyId := required "backupJob.openbaoSealKeyId must be handed in by kore while openbao-snapshots is on: set current_key_id in the static seal block of the OpenBao config in the environment's values, or turn openbao-snapshots off" $job.openbaoSealKeyId }}
 {{- $egress := .Values.backupJobs.openbaoSnapshotEgress | default list }}
 {{- if not $egress }}
 {{- fail "backupJobs.openbaoSnapshotEgress must list the backup target and the API server, each as a cidr and a port, while openbao-snapshots is on, for example [{cidr: 192.0.2.0/24, port: 443}]: set it in the platform-config values, or turn openbao-snapshots off" }}
 {{- end }}
+{{- $sealKeyId := required "backupJob.openbaoSealKeyId must be handed in by kore while openbao-snapshots is on: set current_key_id in the static seal block of the OpenBao config in the environment's values, or turn openbao-snapshots off" $job.openbaoSealKeyId }}
 {{- $schedule := regexSplit ":" (required "backupJob.schedule must be handed in by kore while openbao-snapshots is on: set backup.schedule in the environment overlay, for example 03:30, or turn openbao-snapshots off" $job.schedule) -1 }}
 {{- $deadline := required "backupJobs.deadlineSeconds must be set in the platform-config values while openbao-snapshots is on, for example 3600, or turn openbao-snapshots off" .Values.backupJobs.deadlineSeconds }}
 {{- $cpu := required "backupJobs.resources.cpu must be set in the platform-config values while openbao-snapshots is on, for example 250m, or turn openbao-snapshots off" .Values.backupJobs.resources.cpu }}
