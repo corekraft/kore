@@ -28,7 +28,7 @@ class WeightBoard(
     private val audit: AuditLog,
 ) {
     @Synchronized
-    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long): SetWeightOutcome {
+    fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String = CALLER): SetWeightOutcome {
         val entries = store.entries()
         val stored = entries.firstOrNull { it.key == key }
         if (stored != null) {
@@ -44,7 +44,7 @@ class WeightBoard(
             return SetWeightOutcome.Unchanged
         }
         audit.audit(
-            caller = CALLER,
+            caller = caller,
             subject = "weight/$product",
             before = (last?.weight ?: 0L).toString(),
             after = weight.toString(),

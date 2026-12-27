@@ -419,5 +419,19 @@ class WeightBoardTest {
         assertThat(entries).containsExactly(WeightEntry("alpha", 3, "x", key = "key-r", version = 0))
     }
 
+    @Test
+    fun `writes one audit entry with the caller identity of the token that made the change`() {
+        board.setWeight("key-id1", "alpha", 3, "owner sets alpha", 0, caller = "user-123")
+
+        verify(audit).audit(
+            caller = "user-123",
+            subject = "weight/alpha",
+            before = "0",
+            after = "3",
+            reason = "owner sets alpha",
+            key = "key-id1",
+        )
+    }
+
     private fun anyEntry(): WeightEntry = any(WeightEntry::class.java) ?: WeightEntry("", 0, "")
 }
