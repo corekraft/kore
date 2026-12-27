@@ -568,7 +568,7 @@ class BuildSubjectTest {
     @Test
     fun `accepts a list item with an AWS key that crosses the cut position, replaces with neutral, and no key prefix leaks`() {
         val keyId = listOf("AKIA", "IOSFODNN7EXAMPLE").joinToString("")
-        val title = "a".repeat(70) + " " + keyId
+        val title = "x".repeat(70) + " " + keyId
         val fields = SourceFields(currentWork = listOf(item(title = title)), fieldsReadAt = readAt)
 
         val subject = builtWith(fields)
