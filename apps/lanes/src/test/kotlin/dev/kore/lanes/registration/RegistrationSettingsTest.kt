@@ -174,12 +174,39 @@ class RegistrationSettingsTest {
 
     @Test
     fun `refuses a value that is not a base address, naming the variable, the value and the fix`() {
-        for (value in listOf("http://[bad", "ftp://127.0.0.1:8080", "mailto:someone@example.com", "http:///path")) {
+        for (value in listOf("http://[bad", "ftp://127.0.0.1:8080", "http:///path")) {
             assertThatThrownBy { baseAddress(value) }
                 .hasMessageContaining(RegistrationTarget.VARIABLE)
                 .hasMessageContaining(value)
                 .hasMessageContaining("with http or https and a host, such as http://127.0.0.1:8080")
         }
+    }
+
+    @Test
+    fun `refuses a URL with wrong scheme and user info, without printing the password`() {
+        val password = "secret" + "pass"
+        val url = "ftp://user:$password@127.0.0.1"
+        assertThatThrownBy { baseAddress(url) }
+            .hasMessageContaining("user info")
+            .hasMessageNotContaining(password)
+    }
+
+    @Test
+    fun `refuses a URL with unknown host and user info, without printing the password`() {
+        val password = "my" + "secret"
+        val url = "https://user:$password@some_host"
+        assertThatThrownBy { baseAddress(url) }
+            .hasMessageContaining("user info")
+            .hasMessageNotContaining(password)
+    }
+
+    @Test
+    fun `refuses a URL that does not parse and has user info, without printing the password`() {
+        val password = "pass" + "word"
+        val url = "http://user:$password@[invalid"
+        assertThatThrownBy { baseAddress(url) }
+            .hasMessageContaining("user info")
+            .hasMessageNotContaining(password)
     }
 
     @Test

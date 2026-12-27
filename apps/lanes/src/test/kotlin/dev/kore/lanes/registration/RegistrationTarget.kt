@@ -13,6 +13,7 @@ object RegistrationTarget {
 
     fun baseAddressOf(environment: Map<String, String>): String? {
         val value = environment[VARIABLE]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        require(!value.contains("@")) { userInfoRefusal() }
         val uri =
             try {
                 URI(value)
