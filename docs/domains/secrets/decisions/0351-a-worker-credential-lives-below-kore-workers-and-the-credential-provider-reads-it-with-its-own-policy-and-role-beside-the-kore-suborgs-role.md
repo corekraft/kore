@@ -3,7 +3,7 @@ status: proposed
 scope: secrets
 summary: A worker credential lives at secret/data/kore-workers/<suborg>/<grant-name>, not below the suborg's own path. The credential provider reads it with one read-only policy and one Kubernetes-auth role, which OpenTofu declares in a stack of its own, beside the kore-suborgs role.
 date: 2026-12-23
-last-verified: 2026-12-23
+last-verified: 2026-12-27
 ---
 
 # ADR 0351: A worker credential lives below kore-workers, and the credential provider reads it with its own policy and role beside the kore-suborgs role
@@ -38,6 +38,11 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
 9. Only a nonprod server config sets the name `kore-nonprod`. Its wiring is [Wire the OpenBao memory-only seal into the nonprod and prod overlays, behind the openbao flag](https://github.com/corekraft/kore/issues/6645).
 10. The owner of that wiring merges the name before the first start of the nonprod OpenBao. The owner turns on the `openbao` flag before that start. An apply of this stack is too late. An OpenBao that started earlier can keep its old name.
 11. No prod, vps or common values file sets the name. A spec test fails if one does.
+12. Who writes a worker credential:
+    - Only a person writes, removes or lists a worker credential, through the secrets API. No service does it.
+    - Each suborg has a role of its own for these operations, in the API and in OpenBao. The write role of a suborg gives no right below `kore-workers`.
+    - The write stays behind the first-value gate of the API.
+    - The provider stack and the API stack take their suborgs from one list. A test compares the two stacks.
 
 ## Why
 
@@ -56,7 +61,7 @@ If a worker credential sat below the suborg's own path, a reader of that suborg 
   - a wrong name read through the writing client;
   - a saved plan applied to another target;
   - an apply with `-refresh=false` to another target.
-  Each refusal writes nothing. A destroy deletes neither resource.
+    Each refusal writes nothing. A destroy deletes neither resource.
 - The guard does not check the TLS identity of the target. It does not stop an edit of the stack.
 - The guard of decision 7 and the revoke of decision 8 are proven on a scratch OpenBao. The stack refused a target that reported another name, and it wrote no policy. A token that read a suborg got permission denied after a person removed that suborg from the list.
 - This record gives no consent to apply the stack to a cluster, and no flag turns on.
