@@ -10,6 +10,8 @@ import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkNoResult
+import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRecordUnreadable
 import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRefused
@@ -109,6 +111,14 @@ private const val WORK_RELAY_NEXT = "The relay to the agent sandbox failed, and 
 private const val WORK_OWNER_NEXT = "No owner login is set, so the service refuses the ticket of a person. " +
     "Put the GitHub login of the owner in the file owner-login of the ConfigMap agent-runtime-person, " +
     "then restart the service."
+private const val WORK_NO_RESULT_NEXT = "The work of this agent sandbox has no checked result. " +
+    "Send the start call for the same ticket again: it gives the state, and a code when the work failed or was refused. " +
+    "Checked: fetch the result again; if this error comes back, the result file is missing, so ask the owner of agent-runtime. " +
+    "Working or waiting: send the start call again later. " +
+    "Failed with the code WORK_NOT_STARTED: send the start call once more, and the work starts again. " +
+    "Refused, or failed with another code: the code says why; use a new agent sandbox."
+private const val WORK_NOT_STARTED_NEXT = "No ticket was started in this agent sandbox. " +
+    "Send the start call with the ticket number."
 
 private const val OF_THE_PERSON = "dev.kore.agentruntime.api.ofThePerson"
 
@@ -333,6 +343,14 @@ class ApiErrors {
     @ExceptionHandler
     fun workRecordUnreadable(error: WorkRecordUnreadable): ResponseEntity<ApiError> =
         refuse(HttpStatus.INTERNAL_SERVER_ERROR, "WORK_RECORD", error, emptyMap(), retry = false, message = "The work record is corrupted. Ask the owner of agent-runtime to repair or remove it, then send the call again.")
+
+    @ExceptionHandler
+    fun workNoResult(error: WorkNoResult): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_NO_RESULT", error, emptyMap(), message = WORK_NO_RESULT_NEXT)
+
+    @ExceptionHandler
+    fun workNotStarted(error: WorkNotStarted): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "WORK_NOT_STARTED", error, emptyMap(), message = WORK_NOT_STARTED_NEXT)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(
