@@ -107,7 +107,7 @@ test.each([
   ],
   [
     "not named",
-    (git: FakeGit) => {
+    async (git: FakeGit) => {
       git.status = " M docs/keep.md\0";
     },
     /does not name/,
