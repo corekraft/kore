@@ -1,3 +1,5 @@
+export { openBaoSecretStore } from "./secrets-openbao-store.js";
+export { CheckAndSetRefused, TOKEN_SERVICE } from "./secrets-token-request.js";
 export { syncLocalSecrets } from "./secrets.js";
 export {
   ensureGatewayNamespace,

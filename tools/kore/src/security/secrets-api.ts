@@ -13,6 +13,11 @@ import {
 import { deleteSecret } from "./secrets-api-delete.js";
 import { refuseBadName, reply } from "./secrets-api-reply.js";
 import { failureCauseOf } from "./secrets-server-failure.js";
+import {
+  isReservedName,
+  reservedServiceRefusal,
+  reservedSuborgRefusal,
+} from "./secrets-token-request.js";
 
 export { assertNoValueInLogLine } from "./secrets-api-reply.js";
 
@@ -120,6 +125,9 @@ async function writeSecret(
   if (badName !== undefined) {
     return badName;
   }
+  if (isReservedName(service)) {
+    return reply(deps, request, 400, { error: reservedServiceRefusal });
+  }
   const value = parseValue(request.body);
   if (value === undefined) {
     return reply(deps, request, 400, {
@@ -178,6 +186,11 @@ export async function handleSecretsRequest(
   const refused = await checkCaller(request, route, deps);
   if (refused !== undefined) {
     return refused;
+  }
+  if (isReservedName(route.suborg)) {
+    return reply(deps, request, 400, {
+      error: reservedSuborgRefusal(route.suborg),
+    });
   }
   if (route.kind === "list") {
     return reply(deps, request, 200, {

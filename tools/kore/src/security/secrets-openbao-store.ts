@@ -10,8 +10,15 @@ import {
   walk,
   type Send,
 } from "./secrets-openbao-wire.js";
+import {
+  checkWritePath,
+  tokenStoreMethods,
+  type TokenStore,
+} from "./secrets-openbao-token-store.js";
+import { isReservedName } from "./secrets-token-request.js";
 
 export { SECRETS_API_FLAG } from "./secrets-openbao-wire.js";
+export type { TokenKeys, TokenStore } from "./secrets-openbao-token-store.js";
 
 export type Transport = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -26,7 +33,7 @@ export interface OpenBaoStoreOptions {
 
 export function openBaoSecretStore(
   options: OpenBaoStoreOptions,
-): SecretDeleteStore {
+): SecretDeleteStore & TokenStore {
   const base = options.address.replace(/\/+$/, "");
   const mount = options.mount ?? "kore-suborgs";
   const transport: Transport =
@@ -37,6 +44,7 @@ export function openBaoSecretStore(
   return {
     async write(path, value) {
       guardPath(options, path);
+      checkWritePath(path);
       const response = await send("POST", "data", path, { data: { value } });
       if (!response.ok) {
         throw refusal("write", path, response.status, mount);
@@ -48,8 +56,10 @@ export function openBaoSecretStore(
       checkFlag(options.flagOn);
       checkSuborg(suborg);
       checkScope(options.suborg, suborg);
-      return walk(send, mount, suborg, "");
+      const all = await walk(send, mount, suborg, "");
+      return all.filter((s) => !isReservedName(s.name.split("/")[0] ?? ""));
     },
+    ...tokenStoreMethods(options, send, mount),
     async currentVersion(path) {
       guardPath(options, path);
       const response = await send("GET", "metadata", path);

@@ -7,10 +7,14 @@ import {
   SecretsServerFailure,
   type FailureCause,
 } from "./secrets-server-failure.js";
+import {
+  isReservedName,
+  reservedSuborgRefusal,
+} from "./secrets-token-request.js";
 
 export type Send = (
   method: string,
-  route: "data" | "metadata",
+  route: "data" | "metadata" | "subkeys",
   key: string,
   body?: unknown,
   query?: string,
@@ -127,7 +131,7 @@ export function checkFlag(flagOn: () => boolean): void {
   }
 }
 
-function isSegment(part: string): boolean {
+export function isSegment(part: string): boolean {
   return part !== "" && part !== "." && part !== "..";
 }
 
@@ -147,6 +151,9 @@ export function checkSuborg(suborg: string): void {
       `The suborg must be one name, such as acme. Rename "${suborg}".`,
       "other",
     );
+  }
+  if (isReservedName(suborg)) {
+    throw new Error(reservedSuborgRefusal(suborg));
   }
 }
 

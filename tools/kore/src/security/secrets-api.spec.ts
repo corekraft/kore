@@ -12,6 +12,8 @@ const tokens: Record<string, Caller> = {
   "token-acme-writer": { suborg: "acme", roles: ["write"] },
   "token-acme-reader": { suborg: "acme", roles: ["read"] },
   "token-globex-writer": { suborg: "globex", roles: ["write", "read"] },
+  "token-kore-billing-writer": { suborg: "kore-billing", roles: ["write"] },
+  "token-kore-billing-reader": { suborg: "kore-billing", roles: ["read"] },
 };
 const putPath = "/v1/suborgs/acme/secrets/billing/api-key";
 const listPath = "/v1/suborgs/acme/secrets";
@@ -150,6 +152,51 @@ test("refuses a service or name that is not lower-case letters, digits and hyphe
   );
   expect(response.status).toBe(400);
   expect(write).not.toHaveBeenCalled();
+});
+
+test("refuses a service that starts with kore- with status 400 and the reserved-name message, before the store is called", async () => {
+  const { deps, write } = dependencies();
+  const request: SecretsRequest = {
+    ...put("token-acme-writer"),
+    path: "/v1/suborgs/acme/secrets/kore-api-tokens/billing-sync",
+  };
+  const response = await handleSecretsRequest(request, deps);
+  expect(response.status).toBe(400);
+  expect(JSON.stringify(response.body)).toMatch(
+    /starts with kore-, which the platform reserves for API tokens/,
+  );
+  expect(write).not.toHaveBeenCalled();
+});
+
+test("refuses a PUT to a suborg that starts with kore- with status 400 and the reserved-suborg message, and the store is never written", async () => {
+  const { deps, write } = dependencies();
+  const request: SecretsRequest = {
+    method: "PUT",
+    path: "/v1/suborgs/kore-billing/secrets/billing/api-key",
+    authorization: "Bearer token-kore-billing-writer",
+    body: JSON.stringify({ value }),
+  };
+  const response = await handleSecretsRequest(request, deps);
+  expect(response.status).toBe(400);
+  expect(JSON.stringify(response.body)).toMatch(
+    /The suborg kore-billing starts with kore-, which the platform reserves/,
+  );
+  expect(write).not.toHaveBeenCalled();
+});
+
+test("refuses a list of a suborg that starts with kore- with status 400 and the reserved-suborg message, and the store is never listed", async () => {
+  const { deps, listed } = dependencies();
+  const request: SecretsRequest = {
+    method: "GET",
+    path: "/v1/suborgs/kore-billing/secrets",
+    authorization: "Bearer token-kore-billing-reader",
+  };
+  const response = await handleSecretsRequest(request, deps);
+  expect(response.status).toBe(400);
+  expect(JSON.stringify(response.body)).toMatch(
+    /The suborg kore-billing starts with kore-, which the platform reserves/,
+  );
+  expect(listed).not.toHaveBeenCalled();
 });
 
 test("answers no route while the secrets-api flag is off, names the flag, and never reaches the store", async () => {
