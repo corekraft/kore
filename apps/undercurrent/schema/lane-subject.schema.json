@@ -22,7 +22,7 @@
   "$defs": {
     "product": {
       "type": "string",
-      "pattern": "^[a-z0-9-]{1,40}$"
+      "pattern": "^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$"
     },
     "utcDateTime": {
       "type": "string",
@@ -61,7 +61,7 @@
     "link": {
       "type": "string",
       "maxLength": 80,
-      "pattern": "^https://github\\.com/corekraft/[^/\\s]+/(issues|pull)/[0-9]+$"
+      "pattern": "^https://github\\.com/(corekraft/kore)/(issues|pull)/[0-9]+$"
     },
     "request": {
       "type": "object",

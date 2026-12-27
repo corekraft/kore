@@ -32,6 +32,7 @@ data class ProviderSettings(
         const val OPENBAO_TIMEOUT_SECONDS = "KORE_CREDENTIAL_PROVIDER_OPENBAO_TIMEOUT_SECONDS"
 
         private const val OPENBAO_EXAMPLE = "https://openbao.kore-credential-provider.svc:8200"
+        private const val MAX_OPENBAO_TIMEOUT_SECONDS = 3L
         private const val DEFAULT_PORT = 8443
         private const val DEFAULT_CLIENT_SPIFFE_ID = "spiffe://cluster.local/ns/ate-system/sa/atenet-egress"
 
@@ -80,8 +81,9 @@ data class ProviderSettings(
 
         private fun timeoutSecondsOf(text: String): Long {
             val seconds = text.toLongOrNull()
-            require(seconds != null && seconds > 0) {
-                "$OPENBAO_TIMEOUT_SECONDS is \"$text\". Set it to a whole number of seconds above 0."
+            require(seconds != null && seconds in 1L..MAX_OPENBAO_TIMEOUT_SECONDS) {
+                "$OPENBAO_TIMEOUT_SECONDS is \"$text\". Set it to a whole number of seconds from 1 to $MAX_OPENBAO_TIMEOUT_SECONDS, " +
+                    "which is below the 3.5-second limit of one fetch."
             }
             return seconds
         }
