@@ -1,0 +1,42 @@
+---
+status: accepted
+summary: The lane client of kore-nonprod has a recorded exception for its secret on the agent runner host until 2027-01-31 at the latest, and the review of record 0366 chooses what replaces it.
+date: 2026-12-27
+last-verified: 2026-12-27
+---
+
+# ADR 0431: The secret of the lane client may sit on the agent runner host until 2027-01-31
+
+Refines: [ADR 0366](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md).
+
+## Context
+
+[ADR 0366](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) permits one temporary client secret for one caller outside the cluster. It keeps the secret in no file, unless owner-main accepts a recorded exception first. The record 0355, in [pull request 8514](https://github.com/corekraft/kore/pull/8514), states how the host holds the secret.
+
+The owner permitted this exception on 2026-12-27.
+
+## Decision
+
+- **What.** The client secret of one Keycloak client, `agent-nonprod-lane`, for kore-nonprod only. It is never for prod. This record declares that client.
+- **Where.** Two places outside the secrets store. One is the agent runner host, in one systemd encrypted credential with file mode 600, as the record 0355 states. The other is the Secret `agent-nonprod-lane-oidc` in the cluster.
+- **Until when.** Until 2027-01-31, or until the review before the second lane moves to a sandbox. The earlier one counts.
+- **Who ends it.** The identity lead ends it: it sets `disabled: true` on the client. A person deletes the credential on the host. The declaration and the Secret in the cluster go too.
+- **What replaces it.** An identity that needs no stored secret. The review in ADR 0366 chooses between a SPIRE server and a caller inside the cluster.
+
+The record 0355 states who can read the secret. It also states the rotation and the revoke.
+
+The secret goes onto the host only when these limits work:
+
+- agent-runtime admits it on three calls only, and refuses each other call.
+- A token lives 5 minutes. The only audience is `agent-runtime`.
+- An alarm reports a misuse of the client.
+- Its tests use a second user.
+- The declaration of the client names no secret, and a spec test checks that.
+
+A person puts the secret on the host, and only after a go of owner-main. The secret is in no git file, log or message. Nothing changes on kore-nonprod before 2027-01-03.
+
+## Consequences
+
+- After 2027-01-31, this secret needs a new decision of the owner.
+- A ticket reminds the identity lead on 2027-01-24.
+- This record changes one limit of ADR 0366: the secret does not go through the Secrets API. Each other limit stays.
