@@ -401,6 +401,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 description = "Run the integration spec of the secrets-api flag alone: its catalog entry, and its off value in each overlay it applies to. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/secrets-api-flag.spec.ts"
 
+[tasks.test-integration-secrets-database-engine-login]
+description = "Run the specs of the database claim's login from OpenBao's database engine: the render of the postgresql chart with helm, with the flag on and off, in the local and the database routes compositions, and the contract of the login. The flag gives the DDL role a disabled password and stops its generated password. The contract reads the login from the Cluster's managed roles, its ADMIN OPTION grant from the Cluster's initdb SQL and the Secrets of each render, and fails each broken render, including one that writes a real Secret. The flag-on contract is skipped while the flag-on render declares no login"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/secrets/database-engine-login-render.spec.ts integration/contracts/secrets/database-engine-login.spec.ts"
+
 [tasks.test-integration-cockpit-publish]
 description = "Run the integration spec of the agents role's cockpit publish timer alone: the flag gate, the ten-minute timer, the dispatch command and the refused-dispatch line. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-cockpit-publish.spec.ts"
