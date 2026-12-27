@@ -32,6 +32,9 @@ const logged = (h: Harness) =>
 const events = (h: Harness) =>
   logged(h).filter((e) => e["kind"] !== "judge.role-check");
 
+const roleChecks = (h: Harness) =>
+  logged(h).filter((e) => e["kind"] === "judge.role-check");
+
 describe("judge send-back posts the reason on the queue and the ledger", () => {
   it("comments the reason on the named repository's PR and records it", async () => {
     const h = scenario();
@@ -141,6 +144,7 @@ describe("judge send-back is safe to rerun", () => {
     expect(await sendBack(again, "--reason", "no pattern")).toBe(0);
     expect(comments(again)).toEqual([]);
     expect(events(again)).toHaveLength(1);
+    expect(roleChecks(again)).toHaveLength(2);
   });
 
   it("finishes the ledger without a second comment after a rejected ledger write", async () => {

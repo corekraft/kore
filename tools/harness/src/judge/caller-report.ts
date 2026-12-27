@@ -21,14 +21,26 @@ const RECORD_FIX =
 const UNEXPECTED_FIX =
   "Report the message above to the one who started this session.";
 
+const DENIED = new Set(["EACCES", "EPERM"]);
+
 class RecordRefused extends Error {}
+
+function fixOf(path: string, error: unknown): string {
+  const code = fileCodeOf(error);
+  if (code === undefined) {
+    return UNEXPECTED_FIX;
+  }
+  return DENIED.has(code)
+    ? WRITABLE_FIX
+    : `Check that ${path} exists, has room and is writable (${code}), then rerun.`;
+}
 
 function unwritten(path: string, error: unknown): string {
   const head = `${PREFIX} the report could not be written to ${path}: ${(error as Error).message}.`;
   if (error instanceof RecordRefused) {
     return `${head} ${RECORD_FIX}`;
   }
-  return `${head} ${fileCodeOf(error) === undefined ? UNEXPECTED_FIX : WRITABLE_FIX}`;
+  return `${head} ${fixOf(path, error)}`;
 }
 
 function lineOf(act: RoleCheckAct, { role, fault }: Finding): string {

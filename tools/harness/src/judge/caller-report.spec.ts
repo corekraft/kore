@@ -285,6 +285,27 @@ describe("the fix the report names for each way the record fails", () => {
     ]);
   });
 
+  it.each([
+    ["EACCES", "Make that file writable by this user, then rerun the command."],
+    ["EPERM", "Make that file writable by this user, then rerun the command."],
+    [
+      "ENOSPC",
+      `Check that ${LEDGER} exists, has room and is writable (ENOSPC), then rerun.`,
+    ],
+  ])("names the fix of a write that fails with %s", async (code, fix) => {
+    const deps = await depsOf({ on: false });
+    const stderr = vi.fn<(text: string) => void>();
+    deps.stderr = stderr;
+    deps.fs.appendFile = () =>
+      Promise.reject(Object.assign(new Error(`${code}: append`), { code }));
+
+    await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
+
+    expect(stderr.mock.calls.at(-1)).toEqual([
+      `judge-role-check reports only: the report could not be written to ${LEDGER}: ${code}: append. ${fix}\n`,
+    ]);
+  });
+
   it("names the fix of an unexpected error and does not stop", async () => {
     const deps = await depsOf({ on: false });
     const stderr = vi.fn<(text: string) => void>();
