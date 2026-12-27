@@ -89,70 +89,63 @@ class BuildSubjectTest {
     }
 
     @Test
-    fun `refuses the whole subject when a request title holds a joined token, naming the key`() {
-        val refusal = refusedOf(listOf(request("7", Station.LIVE, title = "Fix ghp_abcdefghijklmnopqrstuvwxyz0123")))
+    fun `includes a request with title holding a token, using the number from the link`() {
+        val subject = builtOf(listOf(request("7", Station.LIVE, title = "Fix ghp_abcdefghijklmnopqrstuvwxyz0123")))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message)
-            .contains("`7`")
-            .contains("https://github.com/corekraft/kore/issues/8291")
-            .doesNotContain("ghp_abcdefghijklmnopqrstuvwxyz0123")
+        assertThat(subject.requests).hasSize(1)
+        assertThat(subject.requests[0].title).isEqualTo("#8291")
     }
 
     @Test
-    fun `refuses the whole subject when a request title holds an at sign, as the subject schema does`() {
-        val refusal = refusedOf(listOf(request("9", Station.LIVE, title = "Bump @types/node")))
+    fun `includes a request with title holding an at sign, using the number from the link`() {
+        val subject = builtOf(listOf(request("9", Station.LIVE, title = "Bump @types/node")))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).contains("`9`")
+        assertThat(subject.requests).hasSize(1)
+        assertThat(subject.requests[0].title).isEqualTo("#8291")
     }
 
     @Test
-    fun `refuses the whole subject when a request title holds a PEM begin marker`() {
-        val refusal = refusedOf(listOf(request("10", Station.LIVE, title = "Paste -----BEGIN KEY----- here")))
+    fun `includes a request with title holding a PEM begin marker, using the number from the link`() {
+        val subject = builtOf(listOf(request("10", Station.LIVE, title = "Paste -----BEGIN KEY----- here")))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
+        assertThat(subject.requests).hasSize(1)
+        assertThat(subject.requests[0].title).isEqualTo("#8291")
     }
 
     @Test
-    fun `refuses the whole subject when a request key is longer than 60 characters, without echoing the key`() {
+    fun `refuses a request with key longer than 60 characters, skipping it from the subject`() {
         val longKey = "k".repeat(61)
-        val refusal = refusedOf(listOf(request(longKey, Station.LIVE, title = "Show the run age")))
+        val subject = builtOf(listOf(
+            request(longKey, Station.LIVE, title = "Show the run age"),
+            request("9", Station.LIVE),
+        ))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message)
-            .doesNotContain(longKey)
-            .contains("\"Show the run age\"")
-            .contains("https://github.com/corekraft/kore/issues/8291")
-            .contains("1 to 60 characters")
+        assertThat(subject.requests).hasSize(1)
+        assertThat(subject.requests[0].key).isEqualTo("9")
     }
 
     @Test
-    fun `refuses the whole subject when a request title holds a gho, ghu, ghs or ghr token, and builds no subject`() {
+    fun `includes requests with titles holding gho, ghu, ghs or ghr tokens, using numbers from links`() {
         for (prefix in listOf("gho_", "ghu_", "ghs_", "ghr_")) {
             val token = prefix + "0123456789abcdefABCDwxyz"
-            val outcome = buildSubject("undercurrent", listOf(request("14", Station.LIVE, title = "Fix $token")), now)
+            val subject = builtOf(listOf(request("14", Station.LIVE, title = "Fix $token")))
 
-            assertThat(outcome).describedAs(prefix).isInstanceOf(SubjectBuild.Refused::class.java)
-            assertThat((outcome as SubjectBuild.Refused).message).describedAs(prefix).doesNotContain(token)
+            assertThat(subject.requests).describedAs(prefix).hasSize(1)
+            assertThat(subject.requests[0].title).describedAs(prefix).isEqualTo("#8291")
         }
     }
 
     @Test
-    fun `refuses a title that holds a ghs token with an invalid link, without echoing the title or the token`() {
+    fun `skips a request with title holding a ghs token and invalid link`() {
         val token = listOf("ghs", "0123456789abcdefABCDwxyz").joinToString("_")
         val title = "Fix $token"
-        val refusal = refusedOf(listOf(request("15", Station.LIVE, title = title, link = "https://example.com/issues/8")))
+        val subject = builtOf(listOf(request("15", Station.LIVE, title = title, link = "https://example.com/issues/8")))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message)
-            .contains("`15`")
-            .doesNotContain(title)
-            .doesNotContain(token)
+        assertThat(subject.requests).isEmpty()
     }
 
     @Test
-    fun `refuses the whole subject when a request title holds an AWS key id or a JSON web token`() {
+    fun `includes requests with titles holding AWS keys or JWT tokens, using numbers from links`() {
         val keyId = listOf("AKIA", "IOSFODNN7EXAMPLE").joinToString("")
         val jwt =
             listOf(
@@ -162,62 +155,56 @@ class BuildSubjectTest {
             ).joinToString(".") { it.joinToString("") }
 
         for (secret in listOf(keyId, jwt)) {
-            val refusal = refusedOf(listOf(request("16", Station.LIVE, title = "Paste $secret here")))
+            val subject = builtOf(listOf(request("16", Station.LIVE, title = "Paste $secret here")))
 
-            assertThat(refusal.message).describedAs(secret).doesNotContain(secret)
+            assertThat(subject.requests).describedAs(secret).hasSize(1)
+            assertThat(subject.requests[0].title).describedAs(secret).isEqualTo("#8291")
         }
     }
 
     @Test
-    fun `refuses the whole subject when a request title is empty, naming the key`() {
-        val refusal = refusedOf(listOf(request("11", Station.LIVE, title = "")))
+    fun `includes a request with empty title, using the number from the link`() {
+        val subject = builtOf(listOf(request("11", Station.LIVE, title = "")))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).contains("`11`")
+        assertThat(subject.requests).hasSize(1)
+        assertThat(subject.requests[0].title).isEqualTo("#8291")
     }
 
     @Test
-    fun `refuses the whole subject when a request link is longer than 80 characters, naming the key`() {
+    fun `refuses a request with link longer than 80 characters, skipping it from the subject`() {
         val longLink = "https://github.com/corekraft/kore/issues/" + "1".repeat(60)
-        val refusal = refusedOf(listOf(request("8", Station.LIVE, link = longLink)))
+        val subject = builtOf(listOf(
+            request("8", Station.LIVE, link = longLink),
+            request("9", Station.LIVE),
+        ))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).contains("`8`").contains("80")
+        assertThat(subject.requests).hasSize(1)
+        assertThat(subject.requests[0].key).isEqualTo("9")
     }
 
     @Test
-    fun `names the request by its key and its title when its link is invalid`() {
-        val refusal = refusedOf(listOf(request("8", Station.LIVE, title = "Show the run age", link = "https://example.com/issues/8")))
+    fun `skips a request with invalid link, building an empty subject`() {
+        val subject = builtOf(listOf(request("8", Station.LIVE, title = "Show the run age", link = "https://example.com/issues/8")))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).contains("`8`").contains("Show the run age")
+        assertThat(subject.requests).isEmpty()
     }
 
     @Test
-    fun `names the request by its title when its key and its link are both invalid, without echoing the key`() {
+    fun `skips a request with both invalid key and invalid link`() {
         val longKey = "k".repeat(61)
-        val refusal = refusedOf(listOf(request(longKey, Station.LIVE, title = "Show the run age", link = "https://example.com/issues/8")))
+        val subject = builtOf(listOf(request(longKey, Station.LIVE, title = "Show the run age", link = "https://example.com/issues/8")))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message)
-            .contains("\"Show the run age\"")
-            .doesNotContain("a request with an invalid link")
-            .doesNotContain(longKey)
+        assertThat(subject.requests).isEmpty()
     }
 
     @Test
-    fun `names no title that holds a token when the key is too long and the link is invalid`() {
+    fun `skips a request with token in title, long key, and invalid link`() {
         val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
         val title = "Fix $token"
         val longKey = "k".repeat(61)
-        val refusal = refusedOf(listOf(request(longKey, Station.LIVE, title = title, link = "https://example.com/issues/8")))
+        val subject = builtOf(listOf(request(longKey, Station.LIVE, title = title, link = "https://example.com/issues/8")))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message)
-            .contains("a request with an invalid link")
-            .doesNotContain(title)
-            .doesNotContain(token)
-            .doesNotContain(longKey)
+        assertThat(subject.requests).isEmpty()
     }
 
     @Test
@@ -543,16 +530,6 @@ class BuildSubjectTest {
         assertThat(subject.asks?.total).isEqualTo(2)
         assertThat(subject.asks?.items?.map { it.title })
             .containsExactly("Valid ask", "Title not shown")
-    }
-
-    @Test
-    fun `refuses a request title that holds a token without echoing the token in the error message`() {
-        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
-        val title = "Fix $token"
-        val refusal = refusedOf(listOf(request("7", Station.LIVE, title = title)))
-
-        assertThat(refusal.message).doesNotContain(token)
-        assertThat(refusal.message).doesNotContain(title)
     }
 
     @Test

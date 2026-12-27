@@ -61,11 +61,11 @@ fun buildSubject(
                 )
             }
         }
-    candidates.firstNotNullOfOrNull { refusalOf(it) }?.let { return it }
     fieldsRefusalOf(fields)?.let { return it }
 
+    val validCandidates = candidates.filter { candidateIsValid(it) }
     val ranked =
-        candidates.sortedWith(
+        validCandidates.sortedWith(
             compareBy<Candidate>(
                 { bandRank(it.dot.band) },
                 { abs(it.station.ordinal - Station.DELIVERING.ordinal) },
@@ -85,34 +85,15 @@ fun buildSubject(
     return SubjectBuild.Built(subject)
 }
 
-private fun refusalOf(candidate: Candidate): SubjectBuild.Refused? {
+private fun candidateIsValid(candidate: Candidate): Boolean {
     val source = candidate.line.request
-    val named = nameOf(source)
     if (source.key.isEmpty() || source.key.length > MAX_KEY_CHARACTERS || problemIn(source.key) != null) {
-        return refused(
-            "$named has a key that is empty, longer than $MAX_KEY_CHARACTERS characters, or holds text that the subject refuses. " +
-                "Give that request a key of 1 to $MAX_KEY_CHARACTERS characters with no token, path or @ sign, then push again. " +
-                "The key is not shown, because it may hold a secret.",
-        )
-    }
-    if (source.title.isEmpty()) {
-        return refused(
-            "The title of ${ownerOf(source)} is empty. Give it a title of 1 to $MAX_TITLE_CHARACTERS characters, then push again.",
-        )
-    }
-    problemIn(source.title)?.let { problem ->
-        return refused(
-            "The title of ${ownerOf(source)} holds text that Lanes refuses ($problem). Remove it from the title, then push again.",
-        )
+        return false
     }
     if (!isValidLink(source.link)) {
-        return refused(
-            "The link of the request `${source.key}` titled ${quoted(source.title)} must be at most " +
-                "$MAX_LINK_CHARACTERS characters and match " +
-                "https://github.com/corekraft/<repo>/issues/<number> or .../pull/<number>. Link the issue by that address, then push again.",
-        )
+        return false
     }
-    return null
+    return true
 }
 
 private fun nameOf(source: SourceRequest): String {
@@ -278,9 +259,15 @@ private fun subjectOf(
 
 private fun laneRequestOf(candidate: Candidate): LaneRequest {
     val source = candidate.line.request
+    val title =
+        if (shouldReplaceTitle(source.title)) {
+            numberFromLink(source.link)
+        } else {
+            takeAtCharacter(source.title, MAX_TITLE_CHARACTERS)
+        }
     return LaneRequest(
         key = source.key,
-        title = takeAtCharacter(source.title, MAX_TITLE_CHARACTERS),
+        title = title,
         link = source.link,
         station = candidate.station.name.lowercase(),
         spendCents = candidate.line.spendCents,
@@ -288,4 +275,9 @@ private fun laneRequestOf(candidate: Candidate): LaneRequest {
         band = candidate.dot.band.name.lowercase(),
         sign = candidate.dot.sign,
     )
+}
+
+private fun numberFromLink(link: String): String {
+    val parts = link.split("/")
+    return if (parts.isNotEmpty()) "#${parts.last()}" else "Title not shown"
 }
