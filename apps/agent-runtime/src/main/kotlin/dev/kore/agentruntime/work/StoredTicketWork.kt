@@ -73,7 +73,7 @@ class StoredTicketWork(
             log.warn("The source base commit does not match the commit ID pattern, so the ticket is not usable: base {}", sanitize(source.base))
             throw TicketNotUsable()
         }
-        val named = if (files) TicketFiles.checkedBy(source.body) else null
+        val named = if (files) TicketFiles.checkedBy(source.body).ifEmpty { null } else null
         val paths = pathsOf(source.archive)
         val ticketText = "${source.title}\n${source.body}"
         val record = Record(ticket, source.base, sha(ticketText.toByteArray()), WorkState.WORKING, null, null, confirmed = false, files = named)
@@ -166,7 +166,7 @@ class StoredTicketWork(
             }
         return when {
             changes.any(SecretForms::foundIn) -> Refusal(SECRET)
-            outside != null -> Refusal("RESULT_PATH", outside.path.takeIf { record.files != null })
+            outside != null -> Refusal("RESULT_PATH", outside.path.takeIf { record.files != null && TicketFiles.nameable(outside.path) })
             written.any { !textAllowed(it.content) } -> Refusal("RESULT_TEXT")
             written.any { it.mode != "100644" } -> Refusal("RESULT_MODE")
             else -> null

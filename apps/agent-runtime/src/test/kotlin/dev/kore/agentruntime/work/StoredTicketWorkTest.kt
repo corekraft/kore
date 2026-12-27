@@ -536,18 +536,18 @@ class StoredTicketWorkTest {
         assertThrows<WorkRecordUnreadable> { work().resultBytes("sb") }
     }
 
-    private val namedBody = "Change the file.\n\n## Files\n\n- `apps/agent-runtime/src/x.kt`\n"
+    private val namedBody = "Change the file.\n\n## Files\n\n- `apps/web/src/x.kt`\n"
 
     private fun namedWork(body: String) =
         StoredTicketWork(
             volume,
-            TicketSources { TicketSource("Change the file", body, base, zip("docs/note.md", "apps/agent-runtime/src/x.kt", "apps/agent-runtime/src/y.kt")) },
+            TicketSources { TicketSource("Change the file", body, base, zip("docs/note.md", "apps/web/src/x.kt", "apps/web/src/y.kt")) },
             relay,
         ) { sandbox, text -> warnings += sandbox to text }
 
     @Test
     fun `a change of a file that the section Files names comes out as a checked result`() {
-        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/agent-runtime/src/x.kt", "100644", "text".toByteArray())))
+        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/web/src/x.kt", "100644", "text".toByteArray())))
         assertEquals(WorkState.CHECKED, namedWork(namedBody).call("sb", 1, files = true).state)
         assertTrue(Files.exists(file("result.json")))
     }
@@ -557,11 +557,11 @@ class StoredTicketWorkTest {
         relay.startState =
             RelayState.Ended(
                 listOf(
-                    WrittenFile("apps/agent-runtime/src/x.kt", "100644", "a".toByteArray()),
-                    WrittenFile("apps/agent-runtime/src/y.kt", "100644", "b".toByteArray()),
+                    WrittenFile("apps/web/src/x.kt", "100644", "a".toByteArray()),
+                    WrittenFile("apps/web/src/y.kt", "100644", "b".toByteArray()),
                 ),
             )
-        val refused = WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/agent-runtime/src/y.kt")
+        val refused = WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/web/src/y.kt")
         assertEquals(refused, namedWork(namedBody).call("sb", 1, files = true))
         assertEquals(refused, namedWork(namedBody).call("sb", 1, files = true))
         assertFalse(Files.exists(file("result.json")))
@@ -578,20 +578,25 @@ class StoredTicketWorkTest {
 
     @Test
     fun `with the flag off the section Files is ignored, so a file outside docs is refused without a path`() {
-        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/agent-runtime/src/x.kt", "100644", "text".toByteArray())))
+        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/web/src/x.kt", "100644", "text".toByteArray())))
         assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null), namedWork(namedBody).call("sb", 1))
     }
 
     @Test
-    fun `a change outside the allowed forms, though the section names it, refuses the whole result and names that path`() {
-        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/agent-runtime/flags.yaml", "100644", "a".toByteArray())))
-        val body = "## Files\n\n- `apps/agent-runtime/flags.yaml`\n"
-        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/agent-runtime/flags.yaml"), namedWork(body).call("sb", 1, files = true))
+    fun `a named file that no allowed form permits is refused at the start, and no relay starts`() {
+        assertThrows<WorkFilesRefused> { namedWork("## Files\n\n- `apps/agent-runtime/flags.yaml`\n").call("sb", 1, files = true) }
+        assertEquals(0, relay.starts.size)
+    }
+
+    @Test
+    fun `with the flag on and no section Files, a document below docs comes out as it does with the flag off`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        assertEquals(WorkState.CHECKED, namedWork("No section here.").call("sb", 1, files = true).state)
     }
 
     @Test
     fun `a deletion of a named file that the source holds comes out`() {
-        relay.startState = RelayState.Ended(listOf(DeletedFile("apps/agent-runtime/src/x.kt")))
+        relay.startState = RelayState.Ended(listOf(DeletedFile("apps/web/src/x.kt")))
         assertEquals(WorkState.CHECKED, namedWork(namedBody).call("sb", 1, files = true).state)
     }
 
@@ -599,9 +604,9 @@ class StoredTicketWorkTest {
     fun `a rename counts for both names, so an old name the section does not name refuses the whole result`() {
         relay.startState =
             RelayState.Ended(
-                listOf(DeletedFile("apps/agent-runtime/src/y.kt"), WrittenFile("apps/agent-runtime/src/x.kt", "100644", "a".toByteArray())),
+                listOf(DeletedFile("apps/web/src/y.kt"), WrittenFile("apps/web/src/x.kt", "100644", "a".toByteArray())),
             )
-        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/agent-runtime/src/y.kt"), namedWork(namedBody).call("sb", 1, files = true))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/web/src/y.kt"), namedWork(namedBody).call("sb", 1, files = true))
     }
 
     @Test
