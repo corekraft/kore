@@ -37,12 +37,12 @@ const job: OpenBaoSnapshotJob = {
   now: NOW,
 };
 
-function scriptedOpenBao(): OpenBaoClient {
-  return {
-    login: vi.fn(async () => TOKEN),
-    snapshot: vi.fn(async () => SNAPSHOT),
-    version: vi.fn(async () => "2.7.3"),
-  };
+function scriptedOpenBao() {
+  const login = vi.fn(async () => TOKEN);
+  const snapshot = vi.fn(async () => SNAPSHOT);
+  const version = vi.fn(async () => "2.7.3");
+  const client: OpenBaoClient = { login, snapshot, version };
+  return { client, login, snapshot };
 }
 
 function scriptedDeps() {
@@ -54,21 +54,29 @@ function scriptedDeps() {
     list: vi.fn(async () => []),
   };
   const record = vi.fn(async () => undefined);
+  const scripted = scriptedOpenBao();
   const deps: OpenBaoSnapshotDeps = {
-    openbao: scriptedOpenBao(),
+    openbao: scripted.client,
     readJwt: vi.fn(async () => JWT),
     runner: runner as unknown as Runner,
     store,
     record,
   };
-  return { deps, runner, store, record };
+  return {
+    deps,
+    runner,
+    store,
+    record,
+    login: scripted.login,
+    snapshot: scripted.snapshot,
+  };
 }
 
 test("the job logs in with its token as the snapshot role, then reads the snapshot with the token that login returns", async () => {
-  const { deps } = scriptedDeps();
+  const { deps, login, snapshot } = scriptedDeps();
   await runOpenBaoSnapshot(deps, job);
-  expect(deps.openbao.login).toHaveBeenCalledWith(JWT, "kore-openbao-snapshot");
-  expect(deps.openbao.snapshot).toHaveBeenCalledWith(TOKEN);
+  expect(login).toHaveBeenCalledWith(JWT, "kore-openbao-snapshot");
+  expect(snapshot).toHaveBeenCalledWith(TOKEN);
 });
 
 test("the snapshot reaches age as bytes for both recipients, and only the armored text is stored", async () => {
@@ -165,23 +173,23 @@ test("age output that is not an armored file is refused before anything is store
 });
 
 test("a refused login stops the run before the snapshot is read, and nothing is stored", async () => {
-  const { deps, store } = scriptedDeps();
+  const { deps, store, snapshot } = scriptedDeps();
   deps.openbao.login = vi.fn(async () => {
     throw new Error("OpenBao refused the login");
   });
   await expect(runOpenBaoSnapshot(deps, job)).rejects.toThrow(
     "OpenBao refused the login",
   );
-  expect(deps.openbao.snapshot).not.toHaveBeenCalled();
+  expect(snapshot).not.toHaveBeenCalled();
   expect(store.put).not.toHaveBeenCalled();
 });
 
 test("a job with a recipient that is not a public age key is refused before anything is read", async () => {
-  const { deps } = scriptedDeps();
+  const { deps, login } = scriptedDeps();
   await expect(
     runOpenBaoSnapshot(deps, { ...job, recipients: [VPS, "age1short"] }),
   ).rejects.toThrow('"age1short" is not a valid age recipient');
-  expect(deps.openbao.login).not.toHaveBeenCalled();
+  expect(login).not.toHaveBeenCalled();
 });
 
 test("login posts the job's token and the role, and returns the client token that OpenBao issues", async () => {

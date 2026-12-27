@@ -27,7 +27,7 @@ export function trustingFetch(caFile: string): Fetch {
       const ca = readFileSync(caFile, "utf8");
       const headers = init?.headers as Record<string, string> | undefined;
       const req = request(
-        new URL(String(input)),
+        new URL(input instanceof Request ? input.url : String(input)),
         {
           method: init?.method ?? "GET",
           headers,
