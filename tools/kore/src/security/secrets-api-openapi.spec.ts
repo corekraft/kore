@@ -15,7 +15,7 @@ interface Response {
 interface Operation {
   operationId?: string;
   security?: Array<Record<string, string[]>>;
-  parameters?: Array<{ name: string; in: string }>;
+  parameters?: Array<{ name: string; in: string; description?: string }>;
   requestBody?: unknown;
   responses: Record<string, Response>;
 }
@@ -131,6 +131,16 @@ test("no response schema of the secrets API has a field named value", async () =
   const fields = fieldNamesOf(responses, document);
   expect(fields).toContain("version");
   expect(fields).not.toContain("value");
+});
+
+test("states the reserved kore- prefix in the service parameter and in the 400 text of the write route", async () => {
+  const document = await loadDocument();
+  const put = operationOf(document, writePath, "put");
+  const service = (put.parameters ?? []).find(
+    (parameter) => parameter.name === "service",
+  );
+  expect(service?.description).toContain("starts with kore-");
+  expect(put.responses["400"]?.description).toContain("starts with kore-");
 });
 
 test("gives each operation an operationId and states the bearer security", async () => {
