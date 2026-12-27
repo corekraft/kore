@@ -69,7 +69,7 @@ class InMemoryEventStoreTest {
         store.append(event("alpha"))
 
         assertThat(output.all).contains(
-            "Fix the listener that threw. The event stays stored, and a stream that resumes with Last-Event-ID below its id sends it again.",
+            "Fix the listener that threw. A stream that resumes with Last-Event-ID below its id sends it again.",
         )
     }
 

@@ -1,6 +1,7 @@
 package dev.kore.lanes.stream
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class EventFeedTest {
@@ -72,7 +73,7 @@ class EventFeedTest {
     }
 
     @Test
-    fun `closes the feed when a send throws something other than an IOException, and the failure does not escape`() {
+    fun `closes the feed when a send throws an IllegalStateException, because the response has completed`() {
         store.add(event())
         store.add(event())
         val sent = mutableListOf<Long>()
@@ -88,6 +89,23 @@ class EventFeedTest {
         assertThat(sent).containsExactly(1L)
         assertThat(store.listenerCount()).isZero()
     }
+
+    @Test
+    fun `leaves the feed open when a send throws something other than an IOException or an IllegalStateException, so the store logs it`() {
+        val sent = mutableListOf<Long>()
+        val feed = EventFeed(store, "alpha", afterId = 0L) {
+            sent += it.id
+            throw IllegalArgumentException("the event cannot be encoded")
+        }
+        feed.start()
+
+        store.add(event())
+        assertThatThrownBy { store.notifyWith(1L) }.isInstanceOf(IllegalArgumentException::class.java)
+
+        assertThat(sent).containsExactly(1L)
+        assertThat(store.listenerCount()).isEqualTo(1)
+    }
+
 }
 
 private class ListEventStore : EventStore {

@@ -34,8 +34,9 @@ lands. That ticket must land before the flag `lanes-weights` is activated.
   tests.
 - A listener that throws does not stop the other listeners, and does not fail
   the append. The store logs the event id and the cause.
-- A feed closes when a send fails, whatever the exception, and the failure does
-  not escape.
+- A feed closes when a send fails with an IOException or an
+  IllegalStateException, and that failure does not escape. Any other exception
+  from a send reaches the store, which logs it, and the feed stays open.
 
 ## Reason
 
