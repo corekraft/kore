@@ -46,6 +46,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-glance-stages",
                         "undercurrent.cockpit-product-card",
                         "undercurrent.cockpit-lane-publish",
+                        "undercurrent.cockpit-text-check",
                         "undercurrent.tile-probe-rate-limit",
                         "undercurrent.cockpit-mandate-values",
                         "undercurrent.cockpit-feature-cells",
