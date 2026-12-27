@@ -527,6 +527,38 @@ class CredentialProviderServerTest {
     }
 
     @Test
+    @Timeout(15)
+    fun `answers the value when its decision line is written after the fetch limit, and writes no timeout line`() {
+        val pki = TestPki(dir)
+        val right = pki.clientCredentials(CLIENT_IDENTITY)
+        val secret = freshSecret()
+        val lines = mutableListOf<String>()
+        val holdUntil = System.nanoTime() + Duration.ofMillis(4000).toNanos()
+        val running = startIfEnabled(
+            settingsOf(serverEnv(pki)),
+            FakeGrants("alpha" to identity("alpha", endsAt = Instant.now().plusSeconds(3600))),
+            storeHolding(secret),
+        ) { line ->
+            if (line.contains("credential decision")) {
+                while (System.nanoTime() < holdUntil) Thread.sleep(50)
+            }
+            lines.add(line)
+        }!!
+        val channel = channel(running.port, pki, right)
+
+        try {
+            val response = CredentialProviderGrpc.newBlockingStub(channel).fetchSecret(request("alpha"))
+
+            assertEquals(secret, response.opaqueBytes.toStringUtf8())
+            assertTrue(lines.any { it.contains("credential decision") }, lines.toString())
+            assertFalse(lines.any { it.contains("did not finish") }, lines.toString())
+        } finally {
+            channel.shutdownNow()
+            running.close()
+        }
+    }
+
+    @Test
     fun `escapes each line break in the URI and the actor of a timed-out fetch, so the log keeps one line`() {
         val line = limitLine("ate-secret://kore/acme/pay\nments", "spiffe://substrate-actor.local/actor/a\r\nb")
 

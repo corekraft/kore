@@ -95,7 +95,7 @@ internal fun limitLine(uri: String, actorSpiffeId: String): String =
 internal fun finishLimitLine(uri: String, actorSpiffeId: String): String =
     "credential fetch of ${escaped(uri)} for ${escaped(actorSpiffeId)} wrote its decision line before the limit, " +
         "but did not finish within $FINISH_LIMIT_MILLIS milliseconds after it. The decision line stands, " +
-        "but the caller got no value. Check that the store answers in time."
+        "but the caller got no value. Check the CPU, the memory and the log output of the provider, then retry the fetch."
 
 private fun checkTlsFile(variable: String, path: Path, whatItHolds: String, load: () -> Unit) {
     try {
