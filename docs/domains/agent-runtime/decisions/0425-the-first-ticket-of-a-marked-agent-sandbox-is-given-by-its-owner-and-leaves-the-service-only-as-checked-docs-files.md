@@ -98,6 +98,13 @@ A confirmation by the helper is not the same proof as a confirmation by the pers
 
 - Before a second sandbox, or a ticket that changes more than these files, this
   decision is made again.
+- A new sandbox after the one before has ended is not a second sandbox. The form of this record also holds for the text tickets:
+  - [docs(agent-runtime): add the capability proof-check to the capabilities file of the agent runtime](https://github.com/corekraft/kore/issues/7597)
+  - [docs(images): state the rule of the local image lock so it matches the entry reference](https://github.com/corekraft/kore/issues/7992)
+  - [Decide how an environment refuses kore platform up from an older version or a second machine](https://github.com/corekraft/kore/issues/5831)
+
+  One sandbox for each, one after the other.
+  Sandbox end: [The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
 
 ## Consequences
 

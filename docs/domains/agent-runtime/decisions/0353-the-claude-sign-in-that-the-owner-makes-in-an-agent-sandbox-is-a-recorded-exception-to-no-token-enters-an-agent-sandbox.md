@@ -195,6 +195,12 @@ No automatic copy does this.
     [`feat(agent-runtime): a filter before the Substrate API passes agent-runtime only its actor calls, off`](https://github.com/corekraft/kore/issues/8585)
   - a trial of a separate Unix user inside the sandbox
   - a report on the first sandbox.
+
+  A second sandbox is a sandbox that exists at the same time as the first one.
+  A new sandbox after the one before has ended is not a second one.
+  A sandbox has ended when the service has deleted it and its disk.
+  Before the next sign-in, the owner has ended the entry of the sandbox before in the Claude account.
+  Decided by: owner, 2026-12-27.
 - One marked agent sandbox can take many tickets of one lane, each from a
   clean worktree. It never serves two lanes.
 - The sandbox ends after 7 days at most.
