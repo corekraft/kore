@@ -14,7 +14,7 @@ One recorded exception is stricter: a person or an agent deletes an agent
 sandbox with a sign-in or work, or in doubt, only after the owner's yes. See
 [Kore installs Agent Substrate from unchanged copies of its upstream files](../../domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md).
 
-One more recorded exception: a release that holds anything of the live site merges only after the owner's yes ([A release merges without the owner's yes only when it holds nothing of the live site](../../domains/platform-releases/decisions/0438-a-release-merges-without-the-owners-yes-only-when-it-holds-nothing-of-the-live-site.md)). The reason: a change to the live site can change what every user sees, and the money limit does not cover that.
+One more recorded exception: a release that holds anything of the live site merges only after the owner's yes ([A release merges without the owner's yes only when it holds nothing of the live site](../../domains/platform-releases/decisions/0438-a-release-merges-without-the-owners-yes-only-when-it-holds-nothing-of-the-live-site.md)). The reason: a change to the live site can change what every user sees, and the money limit does not cover that. This holds for a release and for each other merge that changes the live site, but not for a product activation through its recorded gates.
 
 **The limit is money.** The owner is the person or the organization that pays.
 An agent asks the owner before an action that adds cost:

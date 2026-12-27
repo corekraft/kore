@@ -71,7 +71,7 @@ These statements were checked in the source on 2026-12-27:
 - `infra/charts/golden-path-delivery/templates/service-records.yaml` reads `recordsPath`, which `values.yaml` sets to `infra/services` (line 5), at the same revision (line 23).
 - The ApplicationSet syncs by itself: `automated` with `prune` and `selfHeal` (lines 225 to 227).
 
-So prod reads the four paths of the exception from `main` at each merge, and a merge that changes one of them changes prod. owner-main reads it first. When the proof above does not show that nothing changes on prod, the owner decides before the merge.
+So prod reads the four paths of the exception from `main` at each merge, and a merge that changes one of them changes prod. A product activation through its recorded gates is not such a merge: the factory decides it ([The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md)). owner-main reads it first. When the proof above does not show that nothing changes on prod, the owner decides before the merge. This does not apply to a product activation through its recorded gates.
 
 ## Open
 
