@@ -1,6 +1,7 @@
 package dev.kore.grants.worker
 
 import org.slf4j.LoggerFactory
+import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.OAuth2TokenValidator
@@ -12,9 +13,13 @@ import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.security.oauth2.jwt.JwtValidationException
 import org.springframework.security.oauth2.jwt.JwtValidators
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
+import org.springframework.web.client.RestTemplate
+import java.time.Duration
 
 private const val AUDIENCE = "grants"
 private const val BEARER = "Bearer "
+private val KEY_SET_CONNECT_LIMIT: Duration = Duration.ofSeconds(2)
+private val KEY_SET_READ_LIMIT: Duration = Duration.ofSeconds(3)
 
 data class WorkerCaller(val azp: String, val suborg: String)
 
@@ -58,7 +63,11 @@ class WorkerCallers(
         private val logger = LoggerFactory.getLogger(WorkerCallers::class.java)
 
         fun of(issuer: String, jwkSetUri: String): WorkerCallers {
-            val decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build()
+            val fetch = SimpleClientHttpRequestFactory().apply {
+                setConnectTimeout(KEY_SET_CONNECT_LIMIT)
+                setReadTimeout(KEY_SET_READ_LIMIT)
+            }
+            val decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).restOperations(RestTemplate(fetch)).build()
             decoder.setJwtValidator(workerTokenValidator(issuer))
             return WorkerCallers(decoder)
         }

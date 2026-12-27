@@ -7,6 +7,9 @@ import java.time.temporal.ChronoUnit
 
 private val MAX_LIFETIME: Duration = Duration.ofHours(24)
 
+private val WORKER_IDENTITY_ID_FORM =
+    Regex("wid-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
 enum class WorkerIdentityState { ACTIVE, REVOKED, EXPIRED }
 
 enum class RefusalCode(val status: Int, val retryable: Boolean = false) {
@@ -165,7 +168,7 @@ class WorkerIdentityService(
         if (caller.azp !in issuingClients) {
             refuse(
                 caller,
-                "workerIdentityId=$workerIdentityId",
+                "workerIdentityId=${shownId(workerIdentityId)}",
                 RefusalCode.CALLER_NOT_LISTED,
                 "The client `${caller.azp}` is not on the list of clients that may revoke a worker identity.",
             )
@@ -227,6 +230,8 @@ class WorkerIdentityService(
         log("worker identity refused code=${RefusalCode.INVALID_SANDBOX_ID.name} azp=${caller.azp}")
         throw WorkerIdentityRefused(RefusalCode.INVALID_SANDBOX_ID, problem)
     }
+
+    private fun shownId(sent: String): String = if (WORKER_IDENTITY_ID_FORM.matches(sent)) sent else "unrecognized"
 
     private fun refuse(caller: WorkerCaller?, subject: String, code: RefusalCode, message: String): Nothing {
         log("worker identity refused $subject code=${code.name}${caller.logTail()}")
