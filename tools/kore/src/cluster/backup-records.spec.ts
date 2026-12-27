@@ -9,6 +9,7 @@ import {
   lastSuccessSizeMetric,
   lastSuccessTimestampMetric,
   openbaoSnapshotCronJob,
+  openbaoSnapshotRole,
   openbaoSnapshotsFlag,
   restorable,
   weeklyRestoreDrillCronJob,
@@ -53,6 +54,7 @@ test("the flags, job names, ConfigMap and metric names are the names the request
   expect(backupJobNamespace).toBe("kore-backup");
   expect(dailyBackupCronJob).toBe("kore-backup-daily");
   expect(openbaoSnapshotCronJob).toBe("kore-backup-openbao-snapshot");
+  expect(openbaoSnapshotRole).toBe("kore-openbao-snapshot");
   expect(weeklyRestoreDrillCronJob).toBe("kore-backup-weekly-restore-drill");
   expect(freshnessConfigMap).toBe("kore-backup-freshness");
   expect(freshnessNamespace).toBe("kore-backup-freshness");

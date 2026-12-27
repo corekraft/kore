@@ -1,0 +1,114 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { loadRepository } from "../config/index.js";
+import { backupConfigFromEnv } from "./backup-config.js";
+import { openbaoClient, runOpenBaoSnapshot } from "./backup-openbao.js";
+import {
+  openbaoSnapshotWiringOf,
+  runOpenBaoSnapshotFromFlags,
+} from "./backup-openbao-wiring.js";
+import { fakeRunner } from "./cluster-support.js";
+
+vi.mock("../config/index.js");
+vi.mock("./backup-config.js");
+vi.mock("./backup-openbao.js");
+vi.mock("./backup-s3.js");
+vi.mock("./backup-freshness-api.js");
+
+const NOW = new Date("2026-11-23T04:05:06.000Z");
+const RECIPIENTS = ["age1vps", "age1recovery"];
+const ADDRESS = "http://openbao.example:8200";
+const FLAGS = {
+  mode: "openbao-snapshot",
+  environment: "vps",
+  namespace: "openbao",
+  cluster: "openbao",
+  "seal-key-id": "kore-vps-static-seal-1",
+  recipient: RECIPIENTS,
+};
+
+beforeEach(() => {
+  vi.mocked(backupConfigFromEnv).mockReturnValue({
+    target: {
+      endpoint: "https://s3.example.com",
+      bucket: "backups",
+      region: "eu-west-1",
+      pathStyle: true,
+    },
+    credentials: { accessKeyId: "AK", secretAccessKey: "SK" },
+    kind: "off-host",
+  });
+  vi.mocked(runOpenBaoSnapshot).mockResolvedValue({
+    object: "vps/openbao/openbao/raft/x.snap.age",
+    manifest: "vps/openbao/openbao/raft/x.snap.age.manifest.json",
+  });
+});
+
+test("the snapshot job runs with the names, seal key id and recipients it is given, and the kind of the configured target", async () => {
+  await runOpenBaoSnapshotFromFlags(
+    {
+      env: { KORE_OPENBAO_ADDR: ADDRESS },
+      runner: fakeRunner().runner,
+      now: NOW,
+    },
+    FLAGS,
+  );
+  expect(openbaoClient).toHaveBeenCalledWith(ADDRESS);
+  expect(runOpenBaoSnapshot).toHaveBeenCalledWith(expect.anything(), {
+    environment: "vps",
+    namespace: "openbao",
+    cluster: "openbao",
+    kind: "off-host",
+    recipients: RECIPIENTS,
+    sealKeyId: "kore-vps-static-seal-1",
+    now: NOW,
+  });
+});
+
+test("a run with no seal key id refuses before anything is read, and names the flag", async () => {
+  const { "seal-key-id": _sealKeyId, ...withoutSealKey } = FLAGS;
+  await expect(
+    runOpenBaoSnapshotFromFlags(
+      {
+        env: { KORE_OPENBAO_ADDR: ADDRESS },
+        runner: fakeRunner().runner,
+        now: NOW,
+      },
+      withoutSealKey,
+    ),
+  ).rejects.toThrow("--seal-key-id is required");
+  expect(runOpenBaoSnapshot).not.toHaveBeenCalled();
+});
+
+test("no OpenBao address refuses before anything is read, and names the variable to set", async () => {
+  await expect(
+    runOpenBaoSnapshotFromFlags(
+      { env: {}, runner: fakeRunner().runner, now: NOW },
+      FLAGS,
+    ),
+  ).rejects.toThrow(
+    "KORE_OPENBAO_ADDR is not set: set it to the address of the OpenBao server the snapshot reads, then run the snapshot again; nothing was read",
+  );
+  expect(runOpenBaoSnapshot).not.toHaveBeenCalled();
+});
+
+test("the features of an environment are the ones its overlay declares, and an overlay that declares none has an empty map", async () => {
+  vi.mocked(loadRepository).mockResolvedValueOnce({
+    environment: { features: { "openbao-snapshots": true } },
+  } as unknown as Awaited<ReturnType<typeof loadRepository>>);
+  await expect(openbaoSnapshotWiringOf(FLAGS)).resolves.toEqual({
+    features: { "openbao-snapshots": true },
+  });
+  vi.mocked(loadRepository).mockResolvedValueOnce({
+    environment: {},
+  } as unknown as Awaited<ReturnType<typeof loadRepository>>);
+  await expect(openbaoSnapshotWiringOf(FLAGS)).resolves.toEqual({
+    features: {},
+  });
+});
+
+test("a command that is not the openbao-snapshot mode reads no features", async () => {
+  await expect(
+    openbaoSnapshotWiringOf({ ...FLAGS, mode: "backup" }),
+  ).resolves.toBeUndefined();
+  expect(loadRepository).not.toHaveBeenCalled();
+});

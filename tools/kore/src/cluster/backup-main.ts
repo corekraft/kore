@@ -33,6 +33,7 @@ export interface BackupProgramInput {
   now: Date;
   clock?: () => Date;
   weeklyDrill?: WeeklyDrillDeps | undefined;
+  openbaoSnapshot?: { features: Record<string, boolean> } | undefined;
 }
 
 const passwordDirWithoutDatabases =
@@ -82,6 +83,7 @@ function parseBackupArgs(argv: readonly string[]) {
       "drill-recipient": { type: "string" },
       canary: { type: "boolean" },
       mode: { type: "string" },
+      "seal-key-id": { type: "string" },
       databases: { type: "string" },
       "password-dir": { type: "string" },
       "credentials-dir": { type: "string" },
@@ -195,6 +197,13 @@ export async function backupProgram(
   ) {
     return await weeklyRestoreDrill(input, input.weeklyDrill, values);
   }
+  if (
+    values.mode === "openbao-snapshot" &&
+    input.openbaoSnapshot?.features[openbaoSnapshotsFlag] === true
+  ) {
+    const wiring = await import("./backup-openbao-wiring.js");
+    return await wiring.runOpenBaoSnapshotFromFlags(input, values);
+  }
   refuseUnbuiltMode(values.mode);
   if (values.databases !== undefined) {
     return await backupDatabases(input, values, values.databases);
@@ -256,7 +265,9 @@ export async function backupMain(
     values.mode === "weekly-restore-drill"
       ? await loadWeeklyDrill(input, values)
       : undefined;
-  return await backupProgram({ ...input, weeklyDrill });
+  const wiring = await import("./backup-openbao-wiring.js");
+  const openbaoSnapshot = await wiring.openbaoSnapshotWiringOf(values);
+  return await backupProgram({ ...input, weeklyDrill, openbaoSnapshot });
 }
 
 export function reportBackup(
