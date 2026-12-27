@@ -470,6 +470,82 @@ class GitHubRequestSourceTest {
         }
     }
 
+    @Test
+    fun `keeps one entry when an issue closes between the open and closed queries`() {
+        RequestListingStub { target ->
+            when {
+                "state=open" in target -> StubAnswer(200, "[${issueJson(8)}]")
+                "state=closed" in target -> StubAnswer(200, "[${closedIssue(without = "none")}]")
+                else -> StubAnswer(200, "[]")
+            }
+        }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Done::class.java) { done ->
+                assertThat(done.requests).hasSize(1)
+                assertThat(done.requests.single().key).isEqualTo("lanes-8")
+            }
+        }
+    }
+
+    @Test
+    fun `waits 60 seconds when a 403 has x-ratelimit-remaining 0 with no x-ratelimit-reset, then makes a call after the wait`() {
+        val resetTime = start.plusSeconds(60)
+        var callCount = 0
+        RequestListingStub { target ->
+            callCount++
+            when {
+                callCount == 1 -> StubAnswer(403, """{"message":"rate limit"}""", mapOf("x-ratelimit-remaining" to "0"))
+                else -> StubAnswer(200, "[]")
+            }
+        }.use { stub ->
+            val source = reader(stub)
+
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.minusSeconds(1)
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.plusSeconds(1)
+            assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
+            assertThat(stub.hits).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `waits 60 seconds when a 429 has x-ratelimit-remaining 0 with no x-ratelimit-reset, then makes a call after the wait`() {
+        val resetTime = start.plusSeconds(60)
+        var callCount = 0
+        RequestListingStub { target ->
+            callCount++
+            when {
+                callCount == 1 -> StubAnswer(429, """{"message":"rate limit"}""", mapOf("x-ratelimit-remaining" to "0"))
+                else -> StubAnswer(200, "[]")
+            }
+        }.use { stub ->
+            val source = reader(stub)
+
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.minusSeconds(1)
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.plusSeconds(1)
+            assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
+            assertThat(stub.hits).hasSize(3)
+        }
+    }
+
     private val mapper = JsonMapper.builder().build()
 
     private fun pageOf(target: String): Int = target.substringAfterLast("page=").toInt()

@@ -54,7 +54,8 @@ class GitHubRequestSource(
             val pages = PageBudget(PAGE_LIMIT)
             val open = listing(rest, pages, "state=open")
             val closed = listing(rest, pages, "state=closed&since=${since(readAt)}")
-            RequestRead.Done(placed(open + closed, readAt), readAt)
+            val deduplicated = deduplicateIssues(open, closed)
+            RequestRead.Done(placed(deduplicated, readAt), readAt)
         } catch (failure: GitHubRequestFailed) {
             refusalFor(failure, credential)
         } catch (exhausted: PageLimitReached) {
@@ -106,8 +107,11 @@ class GitHubRequestSource(
                 )
             }
             remaining == "0" && (status == 403 || status == 429) -> {
-                failure.headers?.firstValue(RATE_LIMIT_RESET)?.orElse(null)?.toLongOrNull()?.let {
-                    rateLimitResetTime = Instant.ofEpochSecond(it)
+                val reset = failure.headers?.firstValue(RATE_LIMIT_RESET)?.orElse(null)?.toLongOrNull()
+                rateLimitResetTime = if (reset != null) {
+                    Instant.ofEpochSecond(reset)
+                } else {
+                    now().plusSeconds(60)
                 }
                 RequestRead.Refused(
                     code = "rate-limited",
@@ -136,6 +140,18 @@ class GitHubRequestSource(
                 )
             else -> RequestRead.Refused(code = "github-unavailable", message = failure.message.orEmpty())
         }
+    }
+
+    private fun deduplicateIssues(open: List<ListedIssue>, closed: List<ListedIssue>): List<ListedIssue> {
+        val closedByNumber = closed.associateBy { it.record.number }
+        val result = mutableListOf<ListedIssue>()
+        for (issue in open) {
+            if (issue.record.number !in closedByNumber) {
+                result.add(issue)
+            }
+        }
+        result.addAll(closed)
+        return result
     }
 
     private fun placed(issues: List<ListedIssue>, current: Instant): List<SourceRequest> {
