@@ -292,3 +292,4 @@ export {
   agentClientRequests,
 } from "./identity-agent-clients.js";
 export { koreCliClientRequests } from "./identity-cli-client.js";
+export { sealKeyRefusals } from "./openbao-seal-key.js";

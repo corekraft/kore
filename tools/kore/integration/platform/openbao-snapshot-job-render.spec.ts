@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test } from "vitest";
-import type { Repository } from "../../src/config/index.js";
+import { findRoot, type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import {
@@ -17,8 +19,6 @@ const jobName = "kore-backup-openbao-snapshot";
 const egress = [
   "--set-json",
   'backupJobs.openbaoSnapshotEgress=[{"cidr":"192.0.2.0/24","port":443}]',
-  "--set-string",
-  "backupJob.openbaoSealKeyId=kore-vps-static-seal-1",
 ];
 
 interface Document {
@@ -102,6 +102,26 @@ function argOf(job: Container, flag: string): string {
   const args = job.containers![0]!.args;
   return args[args.indexOf(flag) + 1]!;
 }
+
+async function openbaoSealKeyId(): Promise<string> {
+  const values = JSON.parse(
+    await readFile(
+      join(await findRoot(), "infra/environments/vps/values/openbao.yaml"),
+      "utf8",
+    ),
+  ) as { server: { ha: { raft: { config: string } } } };
+  const match = /seal "static" \{[^}]*current_key_id = "([^"]+)"/.exec(
+    values.server.ha.raft.config,
+  );
+  assert.ok(match, "the vps OpenBao config names a current_key_id");
+  return match[1]!;
+}
+
+test("the seal key id the job is given is the current_key_id of the OpenBao config the environment gives to OpenBao", async () => {
+  expect(argOf(await snapshotJob(), "--seal-key-id")).toBe(
+    await openbaoSealKeyId(),
+  );
+});
 
 test("with openbao-snapshots off, the whole chart renders the same bytes as before this change", async () => {
   const text = renderTemplate(await vpsRepository(true, copyFacts));
