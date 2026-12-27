@@ -11,6 +11,7 @@ import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
 import dev.kore.agentruntime.work.WorkNoResult
+import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRecordUnreadable
 import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRefused
@@ -338,6 +339,10 @@ class ApiErrors {
     @ExceptionHandler
     fun workNoResult(error: WorkNoResult): ResponseEntity<ApiError> =
         refuse(HttpStatus.CONFLICT, "WORK_NO_RESULT", error, emptyMap())
+
+    @ExceptionHandler
+    fun workNotStarted(error: WorkNotStarted): ResponseEntity<ApiError> =
+        refuse(HttpStatus.NOT_FOUND, "WORK_NOT_STARTED", error, emptyMap())
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(request: HttpServletRequest): ResponseEntity<ApiError> = fieldInvalid(

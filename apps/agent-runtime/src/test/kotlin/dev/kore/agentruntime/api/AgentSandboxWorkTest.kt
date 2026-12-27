@@ -17,6 +17,7 @@ import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRefused
 import dev.kore.agentruntime.work.WorkState
@@ -56,7 +57,7 @@ private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
         return answer(ticket)
     }
 
-    override fun resultBytes(sandbox: String): ByteArray? = null
+    override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
 }
 
 private class MovingClock(var now: Instant) : Clock() {

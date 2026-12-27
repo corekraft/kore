@@ -412,11 +412,11 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "404": {
-            "description": "WORK_OFF: the flag agent-runtime.ticket-work is off or cannot be read. SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "description": "WORK_OFF: the flag agent-runtime.ticket-work is off or cannot be read. WORK_NOT_STARTED: no work record exists for the sandbox. SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "WORK_NO_RESULT: no checked result is ready. The work does not exist, is running, or is refused.",
+            "description": "WORK_NO_RESULT: the work is running or the result is refused, so no checked result is ready.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {

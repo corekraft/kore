@@ -7,6 +7,7 @@ import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.work.WorkNoResult
+import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkState
 import dev.kore.agentruntime.work.WorkStatus
 import org.junit.jupiter.api.Test
@@ -30,7 +31,8 @@ private class StandWithResult(
     override fun call(sandbox: String, ticket: Int): WorkStatus =
         WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
 
-    override fun resultBytes(sandbox: String): ByteArray? = results[sandbox]
+    override fun resultBytes(sandbox: String): ByteArray =
+        results[sandbox] ?: throw WorkNotStarted()
 
     fun storeResult(sandbox: String, result: ByteArray) {
         results[sandbox] = result
@@ -133,12 +135,29 @@ class AgentSandboxWorkResultTest {
     }
 
     @Test
+    fun `when no work exists, the route answers WORK_NOT_STARTED`() {
+        val stand = object : TicketWork {
+            override fun call(sandbox: String, ticket: Int): WorkStatus =
+                WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
+
+            override fun resultBytes(sandbox: String): ByteArray = throw WorkNotStarted()
+        }
+        withRealm(person = person, tickets = stand) {
+            val id = sandboxOf()
+
+            getResult(personToken(), id)
+                .andExpect(status().isNotFound)
+                .andExpect(jsonPath("$.code").value("WORK_NOT_STARTED"))
+        }
+    }
+
+    @Test
     fun `when no result file exists, the route answers WORK_NO_RESULT`() {
         val stand = object : TicketWork {
             override fun call(sandbox: String, ticket: Int): WorkStatus =
                 WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
 
-            override fun resultBytes(sandbox: String): ByteArray? = throw WorkNoResult()
+            override fun resultBytes(sandbox: String): ByteArray = throw WorkNoResult()
         }
         withRealm(person = person, tickets = stand) {
             val id = sandboxOf()

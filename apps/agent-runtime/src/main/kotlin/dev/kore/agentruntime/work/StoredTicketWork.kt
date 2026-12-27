@@ -31,9 +31,9 @@ class StoredTicketWork(
     private val log = LoggerFactory.getLogger(StoredTicketWork::class.java)
 
     @Synchronized
-    override fun resultBytes(sandbox: String): ByteArray? {
+    override fun resultBytes(sandbox: String): ByteArray {
         val dir = dirOf(sandbox)
-        val record = readWork(dir) ?: throw WorkNoResult()
+        val record = readWork(dir) ?: throw WorkNotStarted()
         if (record.state != WorkState.CHECKED) throw WorkNoResult()
         val resultFile = dir.resolve(RESULT)
         if (!Files.exists(resultFile)) throw WorkNoResult()
