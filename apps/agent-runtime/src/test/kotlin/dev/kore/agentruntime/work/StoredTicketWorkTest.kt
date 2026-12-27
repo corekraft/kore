@@ -535,4 +535,68 @@ class StoredTicketWorkTest {
         Files.writeString(file("work.json"), "{not json")
         assertThrows<WorkRecordUnreadable> { work().resultBytes("sb") }
     }
+
+    @Test
+    fun `a further ticket is refused with WorkBusy while the ticket before runs`() {
+        work().call("sb", 1234)
+        assertThrows<WorkBusy> { work().call("sb", 5678, furtherTickets = true) }
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `a further ticket is refused while the checked result of the ticket before waits for its take`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+        assertThrows<WorkBusy> { work().call("sb", 5678, furtherTickets = true) }
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `with the flag off, a further ticket after the take is refused with WorkBusy that is not a further ticket`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+        work().resultBytes("sb")
+        assertFalse(assertThrows<WorkBusy> { work().call("sb", 5678) }.furtherTicket)
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `a further ticket after a refused ticket is refused with WorkBusy, since no result was taken`() {
+        relay.startState = RelayState.Ended(listOf(doc("AGENTS.md")))
+        assertEquals(WorkState.REFUSED, work().call("sb", 1234).state)
+        assertThrows<WorkBusy> { work().call("sb", 5678, furtherTickets = true) }
+        assertEquals(1, relay.starts.size)
+    }
+
+    @Test
+    fun `a further ticket starts once the checked result of the ticket before was taken, and holds no change of that ticket`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+        work().resultBytes("sb")
+        relay.startState = RelayState.Ended(listOf(doc("docs/next.md", "second")))
+        assertEquals(WorkState.CHECKED, work().call("sb", 5678, furtherTickets = true).state)
+        assertEquals(2, relay.starts.size)
+        val result = json.readTree(work().resultBytes("sb"))
+        assertEquals(5678, result.get("ticket").asInt())
+        assertEquals(listOf("docs/next.md"), result.get("files").map { it.get("path").asText() })
+    }
+
+    @Test
+    fun `a refused further ticket keeps the taken result of the ticket before`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+        val taken = work().resultBytes("sb")
+        relay.startFailure = RelayRefused(409)
+        assertThrows<WorkRefused> { work().call("sb", 5678, furtherTickets = true) }
+        assertArrayEquals(taken, work().resultBytes("sb"))
+    }
+
+    @Test
+    fun `resultBytes records the take in the work file`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+        assertFalse(json.readTree(Files.readAllBytes(file("work.json"))).get("taken").asBoolean())
+        work().resultBytes("sb")
+        assertTrue(json.readTree(Files.readAllBytes(file("work.json"))).get("taken").asBoolean())
+    }
 }

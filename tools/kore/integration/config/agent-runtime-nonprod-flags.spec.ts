@@ -31,6 +31,7 @@ test("the nonprod flag file of agent-runtime turns sandbox-api, substrate and ca
       "agent-runtime.start-waits": false,
       "agent-runtime.credential-filter": false,
       "agent-runtime.ticket-work": false,
+      "agent-runtime.ticket-work-repeat": false,
     },
   });
 });
