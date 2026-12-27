@@ -340,4 +340,4 @@ Owner-main answered each open point and each conflict on 2026-12-20. Each answer
 ### Points still open
 
 - **The stop time.** No measured number exists yet. The measurement in [The stop time](#the-stop-time) sets it.
-- **The lease.** How agent-runtime leases capacity on kore-agent-runner is open. The record in [The join is dropped](#the-join-is-dropped) lists the points.
+- **The lease.** How agent-runtime leases capacity on kore-agent-runner is open. [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](../../docs/domains/host-node/decisions/0429-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md) lists the points.
