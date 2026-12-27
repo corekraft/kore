@@ -39,7 +39,7 @@ test("with openbao-snapshots on and no seal key id, the refusal names the value,
       undefined,
     ),
   ).toEqual([
-    "the OpenBao seal key id is not set for vps: set current_key_id in the static seal block of infra/environments/vps/values/openbao.yaml or in infra/environments/common/values/openbao.yaml, or turn openbao-snapshots off",
+    "the OpenBao seal key id is not set for vps: set current_key_id in the static seal block of a values file the OpenBao render reads for vps, or turn openbao-snapshots off",
   ]);
 });
 

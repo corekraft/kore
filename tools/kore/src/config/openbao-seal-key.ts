@@ -1,8 +1,9 @@
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { componentValues } from "./component-values.js";
+import type { Component, Environment } from "./types.js";
 
 const openbaoSnapshotsFlag = "openbao-snapshots";
-const commonValues = "infra/environments/common/values/openbao.yaml";
 const currentKeyId = /seal\s+"static"\s*\{[^}]*?current_key_id\s*=\s*"([^"]+)"/;
 
 interface OpenBaoValues {
@@ -24,27 +25,34 @@ export function sealKeyRefusals(
     return [];
   }
   return [
-    `the OpenBao seal key id is not set for ${environment.name}: set current_key_id in the static seal block of infra/environments/${environment.name}/values/openbao.yaml or in ${commonValues}, or turn openbao-snapshots off`,
+    `the OpenBao seal key id is not set for ${environment.name}: set current_key_id in the static seal block of a values file the OpenBao render reads for ${environment.name}, or turn openbao-snapshots off`,
   ];
 }
 
-async function configOf(path: string): Promise<string | undefined> {
+async function configLayer(path: string): Promise<string | undefined> {
+  let text: string;
   try {
-    await access(path);
-  } catch {
-    return undefined;
+    text = await readFile(path, "utf8");
+  } catch (error) {
+    throw new Error(
+      `${path} is unreadable: ${String(error)}; restore it, since the OpenBao render reads it too`,
+    );
   }
-  const values = JSON.parse(await readFile(path, "utf8")) as OpenBaoValues;
-  const config = values.server?.ha?.raft?.config;
+  const config = (JSON.parse(text) as OpenBaoValues).server?.ha?.raft?.config;
   return typeof config === "string" ? config : undefined;
 }
 
 export async function loadOpenBaoSealKeyId(
   root: string,
-  environmentName: string,
+  environment: Environment,
+  component: Component | undefined,
 ): Promise<string | undefined> {
-  const overlay = await configOf(
-    join(root, "infra/environments", environmentName, "values/openbao.yaml"),
-  );
-  return sealKeyIdOf(overlay ?? (await configOf(join(root, commonValues))));
+  if (component === undefined) {
+    return undefined;
+  }
+  let config: string | undefined;
+  for (const path of componentValues({ environment }, component)) {
+    config = (await configLayer(join(root, path))) ?? config;
+  }
+  return sealKeyIdOf(config);
 }
