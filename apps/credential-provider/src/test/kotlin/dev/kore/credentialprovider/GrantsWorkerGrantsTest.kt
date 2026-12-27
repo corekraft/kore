@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test
 import java.net.Authenticator
 import java.net.CookieHandler
 import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.ProxySelector
 import java.net.ServerSocket
 import java.net.http.HttpClient
@@ -108,7 +109,7 @@ class GrantsWorkerGrantsTest {
         assertEquals("acme", identity.suborg)
         assertEquals(setOf("payments"), identity.secretNames)
         assertEquals(Instant.parse("2026-12-22T11:00:00Z"), identity.endsAt)
-        assertFalse(identity.revoked)
+        assertEquals(IdentityState.ACTIVE, identity.state)
     }
 
     @Test
@@ -130,18 +131,18 @@ class GrantsWorkerGrantsTest {
     }
 
     @Test
-    fun `maps a revoked identity to revoked with no live secret names`() {
+    fun `maps a revoked identity to REVOKED with no live secret names`() {
         answer(200, activeBody("revoked"))
 
         val identity = grants().findBySandbox("alpha")!!
 
-        assertTrue(identity.revoked)
+        assertEquals(IdentityState.REVOKED, identity.state)
         assertEquals("worker-alpha", identity.workerIdentityId)
         assertEquals(emptySet<String>(), identity.secretNames)
     }
 
     @Test
-    fun `maps an expired identity to revoked with no live secret names`() {
+    fun `maps an expired identity to EXPIRED with no live secret names`() {
         answer(
             200,
             """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
@@ -150,18 +151,27 @@ class GrantsWorkerGrantsTest {
 
         val identity = grants().findBySandbox("alpha")!!
 
-        assertTrue(identity.revoked)
+        assertEquals(IdentityState.EXPIRED, identity.state)
         assertEquals(emptySet<String>(), identity.secretNames)
     }
 
     @Test
-    fun `maps a state it does not know to revoked with no live secret names`() {
+    fun `maps a state it does not know to UNKNOWN with no live secret names`() {
         answer(200, activeBody("suspended"))
 
         val identity = grants().findBySandbox("alpha")!!
 
-        assertTrue(identity.revoked)
+        assertEquals(IdentityState.UNKNOWN, identity.state)
         assertEquals(emptySet<String>(), identity.secretNames)
+    }
+
+    @Test
+    fun `maps a state word of free text to UNKNOWN, so no part of the word is kept`() {
+        answer(200, activeBody("Revoked; forged log line"))
+
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertEquals(IdentityState.UNKNOWN, identity.state)
     }
 
     @Test
@@ -205,6 +215,25 @@ class GrantsWorkerGrantsTest {
         val failure = assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
 
         assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(8))
+        assertTrue(failure.message!!.contains("did not finish answering"))
+    }
+
+    @Test
+    fun `gives up at the caller's deadline when the answer stalls, before its own limit`() {
+        server.createContext("/api/v1/worker-identities") { exchange ->
+            exchange.sendResponseHeaders(200, 1000)
+            exchange.responseBody.write("{".toByteArray())
+            exchange.responseBody.flush()
+            release.await(10, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        val grants = grants()
+        val deadline = Deadline.afterMillis(500)
+        val started = System.nanoTime()
+
+        val failure = assertThrows(GrantsFailure::class.java) { grants.findBySandbox("alpha", deadline) }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(2))
         assertTrue(failure.message!!.contains("did not finish answering"))
     }
 
@@ -305,5 +334,14 @@ class GrantsWorkerGrantsTest {
         )
 
         assertThrows(GrantsFailure::class.java) { grants().findBySandbox("alpha") }
+    }
+
+    @Test
+    fun `sends no read to Grants through a proxy`() {
+        val selector = grantsHttpClient().proxy().orElseThrow()
+
+        val route = selector.select(java.net.URI.create("http://credential-grants.kore-credential-provider.svc:8080"))
+
+        assertEquals(listOf(Proxy.NO_PROXY), route)
     }
 }

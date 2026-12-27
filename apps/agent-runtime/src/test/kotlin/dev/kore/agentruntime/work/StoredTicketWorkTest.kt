@@ -476,4 +476,63 @@ class StoredTicketWorkTest {
         assertThrows<IllegalArgumentException> { work().call("a/b", 1) }
         assertEquals(0, relay.starts.size)
     }
+
+    @Test
+    fun `resultBytes of a checked record answers exactly the bytes of result json`() {
+        relay.startState = RelayState.Ended(listOf(doc()))
+        work().call("sb", 1234)
+        val result = work().resultBytes("sb")
+        assertArrayEquals(Files.readAllBytes(file("result.json")), result)
+    }
+
+    @Test
+    fun `resultBytes of a working state throws WorkNoResult`() {
+        relay.startState = RelayState.Working
+        work().call("sb", 1234)
+        assertThrows<WorkNoResult> { work().resultBytes("sb") }
+    }
+
+    @Test
+    fun `resultBytes of a waiting state throws WorkNoResult`() {
+        relay.startState = RelayState.Waiting
+        work().call("sb", 1234)
+        assertThrows<WorkNoResult> { work().resultBytes("sb") }
+    }
+
+    @Test
+    fun `resultBytes of a refused state throws WorkNoResult`() {
+        relay.startState = RelayState.Ended(listOf(doc("README.md")))
+        work().call("sb", 1234)
+        assertThrows<WorkNoResult> { work().resultBytes("sb") }
+    }
+
+    @Test
+    fun `resultBytes of a failed state throws WorkNoResult`() {
+        relay.startState = RelayState.Ended(emptyList())
+        work().call("sb", 1234)
+        assertThrows<WorkNoResult> { work().resultBytes("sb") }
+    }
+
+    @Test
+    fun `resultBytes with no record throws WorkNotStarted`() {
+        assertThrows<WorkNotStarted> { work().resultBytes("sb") }
+    }
+
+    @Test
+    fun `resultBytes with a missing result file throws WorkNoResult`() {
+        relay.startState = RelayState.Waiting
+        work().call("sb", 1234)
+        Files.writeString(
+            file("work.json"),
+            """{"ticket":1234,"base":"$base","ticketSha256":"x","state":"checked","code":null,"digest":"y","confirmed":true}""",
+        )
+        assertThrows<WorkNoResult> { work().resultBytes("sb") }
+    }
+
+    @Test
+    fun `resultBytes with an unreadable record throws WorkRecordUnreadable`() {
+        Files.createDirectories(volume.resolve("work/sb"))
+        Files.writeString(file("work.json"), "{not json")
+        assertThrows<WorkRecordUnreadable> { work().resultBytes("sb") }
+    }
 }
