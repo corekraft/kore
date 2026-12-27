@@ -36,8 +36,25 @@ export function trustingFetch(caFile: string): Fetch {
         },
         (response) => {
           const chunks: Buffer[] = [];
+          const cut = (reason: string) =>
+            reject(
+              new Error(
+                `OpenBao's answer was cut (${reason}), so nothing was read; check the network path to OpenBao and run the snapshot again`,
+              ),
+            );
           response.on("data", (chunk: Buffer) => chunks.push(chunk));
+          response.on("error", (error) => cut(error.message));
+          response.on("aborted", () => cut("the connection was aborted"));
+          response.on("close", () => {
+            if (!response.complete) {
+              cut("the body ended before its end");
+            }
+          });
           response.on("end", () => {
+            if (!response.complete) {
+              cut("the body ended before its end");
+              return;
+            }
             const status = response.statusCode ?? 0;
             if (init?.redirect === "error" && status >= 300 && status < 400) {
               reject(

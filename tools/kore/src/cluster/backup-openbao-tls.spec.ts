@@ -16,6 +16,7 @@ function answerWith(status: number, body: string): void {
   https.request.mockImplementation((_url, _options, callback) => {
     const response = Object.assign(Readable.from([Buffer.from(body)]), {
       statusCode: status,
+      complete: true,
     });
     queueMicrotask(() => callback(response));
     return { on: vi.fn(), end: vi.fn() };
@@ -31,6 +32,41 @@ test("the request trusts the CA file it is given, and never turns the certificat
     new globalThis.URL(URL),
     expect.objectContaining({ ca: CA, rejectUnauthorized: true }),
     expect.any(Function),
+  );
+});
+
+function answerWithBrokenBody(make: () => Readable): void {
+  https.request.mockImplementation((_url, _options, callback) => {
+    const response = Object.assign(make(), {
+      statusCode: 200,
+      complete: false,
+    });
+    queueMicrotask(() => callback(response));
+    return { on: vi.fn(), end: vi.fn() };
+  });
+}
+
+test("a connection that breaks in the middle of the body rejects, and never resolves with the cut body", async () => {
+  files.readFileSync.mockReturnValue(CA);
+  answerWithBrokenBody(
+    () =>
+      new Readable({
+        read() {
+          this.push(Buffer.from('{"vers'));
+          this.destroy(new Error("socket hang up"));
+        },
+      }),
+  );
+  await expect(trustingFetch(CA_FILE)(URL)).rejects.toThrow(
+    "OpenBao's answer was cut",
+  );
+});
+
+test("a body that ends before the response is complete rejects, and never resolves with the cut body", async () => {
+  files.readFileSync.mockReturnValue(CA);
+  answerWithBrokenBody(() => Readable.from([Buffer.from('{"vers')]));
+  await expect(trustingFetch(CA_FILE)(URL)).rejects.toThrow(
+    "OpenBao's answer was cut",
   );
 });
 
