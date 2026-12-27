@@ -1,0 +1,97 @@
+import { CommandError, type RunResult, type Runner } from "../runtime/index.js";
+import {
+  proofContext,
+  proofNamespace,
+  type ServerAnswer,
+} from "./secrets-api-proof.js";
+import { clientScript } from "./secrets-api-proof-objects.js";
+
+export interface ProofFiles {
+  write(path: string, text: string): Promise<void>;
+  read(path: string): Promise<string>;
+  removeDir(path: string): Promise<void>;
+}
+
+export interface InPodRequest {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string | null;
+}
+
+export function expectOk(result: RunResult, what: string): string {
+  if (result.code !== 0) {
+    throw new Error(
+      `${what} failed (${result.code}): ${result.stderr.trim() || result.stdout.trim()}. Check that the kube context ${proofContext} answers (kubectl cluster-info), fix the cause above, then run the proof again.`,
+    );
+  }
+  return result.stdout;
+}
+
+export function parseAnswer(stdout: string): ServerAnswer {
+  const parsed = JSON.parse(stdout) as { status?: unknown; body?: unknown };
+  if (typeof parsed.status !== "number" || typeof parsed.body !== "string") {
+    throw new Error(
+      "The proof client answered with no status and body. Check its logs with kubectl logs deployment/proof-client, then run the proof again.",
+    );
+  }
+  return { status: parsed.status, body: parsed.body };
+}
+
+export class ProofCluster {
+  constructor(
+    private readonly runner: Runner,
+    private readonly signal?: AbortSignal,
+  ) {}
+
+  async run(
+    command: string,
+    args: readonly string[],
+    options: { input?: string; cwd?: string } = {},
+  ): Promise<RunResult> {
+    try {
+      return await this.runner.run(command, args, {
+        capture: true,
+        ...(options.input === undefined ? {} : { input: options.input }),
+        ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+        ...(this.signal === undefined ? {} : { signal: this.signal }),
+      });
+    } catch (error) {
+      if (error instanceof CommandError) {
+        return error.result;
+      }
+      throw error;
+    }
+  }
+
+  kubectl(args: readonly string[], input?: string): Promise<RunResult> {
+    return this.run(
+      "kubectl",
+      ["--context", proofContext, ...args],
+      input === undefined ? {} : { input },
+    );
+  }
+
+  async inPod(request: InPodRequest): Promise<ServerAnswer> {
+    const result = await this.kubectl(
+      [
+        "exec",
+        "-i",
+        "-n",
+        proofNamespace,
+        "deployment/proof-client",
+        "--",
+        "/nodejs/bin/node",
+        "-e",
+        clientScript,
+      ],
+      JSON.stringify(request),
+    );
+    return parseAnswer(
+      expectOk(
+        result,
+        `the call ${request.method} ${request.url} from the proof client`,
+      ),
+    );
+  }
+}
