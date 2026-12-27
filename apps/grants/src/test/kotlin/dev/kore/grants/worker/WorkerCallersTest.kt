@@ -19,7 +19,7 @@ class WorkerCallersTest {
         value: String = "token-agent-7",
         issuer: String = REALM_ISSUER,
         audience: List<String> = listOf("grants"),
-        expiresAt: Instant = now.plusSeconds(300),
+        expiresAt: Instant? = now.plusSeconds(300),
         claims: Map<String, String> = mapOf("azp" to "agent-7", "kore_suborg" to "acme"),
     ): Jwt {
         val builder = Jwt.withTokenValue(value)
@@ -28,7 +28,7 @@ class WorkerCallersTest {
             .issuer(issuer)
             .audience(audience)
             .issuedAt(now.minusSeconds(10))
-            .expiresAt(expiresAt)
+        expiresAt?.let { builder.expiresAt(it) }
         claims.forEach { (name, claim) -> builder.claim(name, claim) }
         return builder.build()
     }
@@ -53,6 +53,11 @@ class WorkerCallersTest {
         assertTrue(
             workerTokenValidator(REALM_ISSUER).validate(token(issuer = "https://elsewhere.example/realms/other")).hasErrors(),
         )
+    }
+
+    @Test
+    fun `the validator refuses a token that has no expiry`() {
+        assertTrue(workerTokenValidator(REALM_ISSUER).validate(token(expiresAt = null)).hasErrors())
     }
 
     @Test
