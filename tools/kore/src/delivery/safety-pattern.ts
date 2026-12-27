@@ -1,4 +1,4 @@
-import { ACCEPTED_PATTERNS } from "./safety-patterns.js";
+import { ACCEPTED_PATTERNS, ACTIVATION } from "./safety-patterns.js";
 import { MIGRATIONS_PATH } from "./migration-paths.js";
 
 const STRENGTH: readonly string[] = [
@@ -45,6 +45,10 @@ export function identityTrailer(message: string): string | undefined {
   return IDENTITY_TRAILER.exec(message)?.[1];
 }
 
+export function refusedPattern(pattern: string): string {
+  return `Safety-pattern must be one of ${ACCEPTED_PATTERNS.join(", ")}; got "${pattern}"`;
+}
+
 export function patternFailures(input: PatternInput): string[] {
   const { pattern, changedPaths, newFlags, identity } = input;
   const owner = input.owner ?? HEAD_COMMIT;
@@ -53,10 +57,11 @@ export function patternFailures(input: PatternInput): string[] {
       `${owner} has no Safety-pattern trailer; add one of ${ACCEPTED_PATTERNS.join(", ")}`,
     ];
   }
+  if (pattern === ACTIVATION) {
+    return activationFailures(changedPaths, owner);
+  }
   if (!ACCEPTED_PATTERNS.includes(pattern)) {
-    return [
-      `Safety-pattern must be one of ${ACCEPTED_PATTERNS.join(", ")}; got "${pattern}"`,
-    ];
+    return [refusedPattern(pattern)];
   }
   const failures: string[] = [];
   const migrates = changedPaths.some((path) =>
@@ -81,6 +86,15 @@ export function patternFailures(input: PatternInput): string[] {
     failures.push(...noBehaviourChangeFailures(changedPaths, identity, owner));
   }
   return failures;
+}
+
+function activationFailures(changedPaths: string[], owner: string): string[] {
+  const others = changedPaths.filter((path) => !isTestOrDoc(path));
+  return others.length === 0
+    ? []
+    : [
+        `${ACTIVATION} only turns a flag on, and ${owner} also changes ${others.join(", ")}; put the change in its own pull request with the safety pattern that fits it`,
+      ];
 }
 
 function noBehaviourChangeFailures(
