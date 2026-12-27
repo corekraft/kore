@@ -885,3 +885,22 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/nonp
 [tasks.test-integration-platform-readiness-image-policy]
 description = "Run the platform spec of the image policy component: it waits on each ClusterImagePolicy by its fully qualified kind, and the enforce rule of the service image in the platform mirror waits with the flag agent-runtime-service. Renders with no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/platform.readiness-image-policy.spec.ts"
+
+[tasks.install-packages]
+description = "Install the packages of tools/harness and tools/kore in this checkout, as the CI jobs do, so a command run after it finds tsc, vitest and yaml. Used by the evidence commands, which run in a fresh checkout with no node_modules"
+run = ["npm ci --prefix tools/harness", "npm ci --prefix tools/kore --ignore-scripts"]
+
+[tasks.evidence-validate]
+description = "Install the packages, then run validate: the form of validate that pr evidence runs in a fresh checkout"
+depends = ["install-packages"]
+run = "mise run validate"
+
+[tasks.evidence-lanes-flags]
+description = "Install the packages, then run the lanes-images and lanes-delivery flag spec: the form that pr evidence runs in a fresh checkout"
+depends = ["install-packages"]
+run = "mise run test-integration-lanes-flags"
+
+[tasks.evidence-integration-harness]
+description = "Install the packages, then run the integration tier of tools/harness: the form that pr evidence runs in a fresh checkout"
+depends = ["install-packages"]
+run = "mise run test-integration-harness"
