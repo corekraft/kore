@@ -499,8 +499,7 @@ class CredentialProviderServerTest {
     fun `escapes each line break in the URI and the actor of a timed-out fetch, so the log keeps one line`() {
         val line = limitLine("ate-secret://kore/acme/pay\nments", "spiffe://substrate-actor.local/actor/a\r\nb")
 
-        assertFalse(line.contains('\n'), line)
-        assertFalse(line.contains('\r'), line)
+        assertFalse(line.contains('\n') || line.contains('\r'), line)
         assertTrue(line.contains("pay\\nments"), line)
         assertTrue(line.contains("actor/a\\r\\nb"), line)
     }
@@ -522,7 +521,6 @@ class CredentialProviderServerTest {
 
         val second = connect(context, port)
         val secondSession = second.session
-        drain(second, Duration.ofMillis(500))
         second.close()
         return firstSession to secondSession
     }
@@ -660,10 +658,7 @@ private class ResumingStandIn(client: Pair<PrivateKey, Array<X509Certificate>>) 
                     }
                 }
             }
-        }.apply {
-            isDaemon = true
-            start()
-        }
+        }.apply { isDaemon = true; start() }
     }
 
     override fun close() {
