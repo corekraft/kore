@@ -8,11 +8,8 @@ import {
   startLedger,
 } from "./storage-run-support.js";
 
-const FLAG_ON = { features: { "database-routes": true } };
-const FLAG_OFF = { features: { "database-routes": false } };
-
 test("with database-routes on, the connection Secret of a storage claim has the nine keys the composition writes", () => {
-  assert.deepEqual(connectionSecretKeys(FLAG_ON), [
+  assert.deepEqual(connectionSecretKeys(true), [
     "database",
     "externalHost",
     "externalPort",
@@ -26,18 +23,7 @@ test("with database-routes on, the connection Secret of a storage claim has the 
 });
 
 test("with database-routes off, the connection Secret of a storage claim has the six keys it had before the flag", () => {
-  assert.deepEqual(connectionSecretKeys(FLAG_OFF), [
-    "database",
-    "host",
-    "passwordSecretRef",
-    "port",
-    "sslmode",
-    "username",
-  ]);
-});
-
-test("with no database-routes entry in the features, the connection Secret has the six keys", () => {
-  assert.deepEqual(connectionSecretKeys({}), [
+  assert.deepEqual(connectionSecretKeys(false), [
     "database",
     "host",
     "passwordSecretRef",

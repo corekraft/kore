@@ -1,5 +1,3 @@
-import { featureEnabled, type Environment } from "../config/index.js";
-
 const SIX_CONNECTION_KEYS = [
   "database",
   "host",
@@ -21,10 +19,8 @@ const NINE_CONNECTION_KEYS = [
   "username",
 ];
 
-export function connectionSecretKeys(
-  environment: Pick<Environment, "features">,
-): string[] {
-  return featureEnabled(environment, "database-routes")
+export function connectionSecretKeys(databaseRoutesOn: boolean): string[] {
+  return databaseRoutesOn
     ? [...NINE_CONNECTION_KEYS]
     : [...SIX_CONNECTION_KEYS];
 }

@@ -105,7 +105,9 @@ async function assertSecretKeys(
   );
   assert.deepEqual(
     keys.split("\n").sort(),
-    connectionSecretKeys(repository.environment),
+    connectionSecretKeys(
+      featureEnabled(repository.environment, "database-routes"),
+    ),
     name,
   );
 }
