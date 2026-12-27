@@ -1,4 +1,4 @@
-import type { Caller, SecretRole } from "./secrets-api.js";
+import type { Caller, SecretRole, SecretSummary } from "./secrets-api.js";
 import type { TokenKeys, TokenStore } from "./secrets-openbao-store.js";
 import {
   CheckAndSetRefused,
@@ -14,7 +14,10 @@ const permittedName = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
 const neutralRefusal =
   "The API token request was refused. Send a token of the suborg that the request names, then retry.";
 
-type WriteStore = Pick<TokenStore, "writeToken" | "readTokenKeys">;
+type WriteStore = Pick<
+  TokenStore,
+  "writeToken" | "readTokenKeys" | "listTokens"
+>;
 
 export interface SuborgApiTokenWriteOptions {
   store: WriteStore;
@@ -34,6 +37,16 @@ export function suborgApiTokenWriter({
 }: SuborgApiTokenWriteOptions) {
   const gate: Gate = { flagOn, log };
 
+  async function find(
+    caller: Caller,
+    suborg: string,
+    name: string,
+  ): Promise<SecretSummary | undefined> {
+    guardRequest(gate, caller, suborg, name, "read");
+    const summaries = await store.listTokens(suborg);
+    return summaries.find((summary) => summary.name === name);
+  }
+
   async function keep(
     caller: Caller,
     token: SuborgApiToken,
@@ -48,7 +61,7 @@ export function suborgApiTokenWriter({
     return { version };
   }
 
-  return { keep };
+  return { find, keep };
 }
 
 async function writeOnce(

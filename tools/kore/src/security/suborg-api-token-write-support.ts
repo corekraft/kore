@@ -38,11 +38,11 @@ export interface Write {
 }
 
 export interface Fake {
-  store: Pick<TokenStore, "writeToken" | "readTokenKeys">;
+  store: Pick<TokenStore, "writeToken" | "readTokenKeys" | "listTokens">;
   writes: Write[];
   calls: string[];
   logs: string[];
-  failure: { write?: string };
+  failure: { write?: string; list?: string };
   held: Map<string, Held>;
   deleteNewest: (suborg: string, name: string) => void;
 }
@@ -53,34 +53,47 @@ export function fakeStore(): Fake {
   const writes: Write[] = [];
   const calls: string[] = [];
   const logs: string[] = [];
-  const failure: { write?: string } = {};
-  const store: Pick<TokenStore, "writeToken" | "readTokenKeys"> = {
-    async readTokenKeys(suborg, name) {
-      const key = `${suborg}/${name}`;
-      const current = held.get(key);
-      if (current === undefined || deleted.has(key)) {
-        return undefined;
-      }
-      return {
-        version: current.version,
-        keys: [`request-${current.requestId}`, "value"],
-      };
-    },
-    async writeToken(suborg, name, value, requestId, expectedVersion) {
-      calls.push(`writeToken ${suborg} ${name} expected ${expectedVersion}`);
-      if (failure.write !== undefined) {
-        throw new Error(failure.write);
-      }
-      const key = `${suborg}/${name}`;
-      const current = held.get(key)?.version ?? 0;
-      if (expectedVersion !== current) {
-        throw new CheckAndSetRefused();
-      }
-      held.set(key, { version: current + 1, value, requestId });
-      writes.push({ suborg, name, value, requestId });
-      return { version: current + 1 };
-    },
-  };
+  const failure: { write?: string; list?: string } = {};
+  const store: Pick<TokenStore, "writeToken" | "readTokenKeys" | "listTokens"> =
+    {
+      async readTokenKeys(suborg, name) {
+        const key = `${suborg}/${name}`;
+        const current = held.get(key);
+        if (current === undefined || deleted.has(key)) {
+          return undefined;
+        }
+        return {
+          version: current.version,
+          keys: [`request-${current.requestId}`, "value"],
+        };
+      },
+      async listTokens(suborg) {
+        calls.push(`listTokens ${suborg}`);
+        if (failure.list !== undefined) {
+          throw new Error(failure.list);
+        }
+        return [...held.entries()]
+          .filter(([key]) => key.startsWith(`${suborg}/`))
+          .map(([key, item]) => ({
+            name: key.slice(suborg.length + 1),
+            versions: [item.version],
+          }));
+      },
+      async writeToken(suborg, name, value, requestId, expectedVersion) {
+        calls.push(`writeToken ${suborg} ${name} expected ${expectedVersion}`);
+        if (failure.write !== undefined) {
+          throw new Error(failure.write);
+        }
+        const key = `${suborg}/${name}`;
+        const current = held.get(key)?.version ?? 0;
+        if (expectedVersion !== current) {
+          throw new CheckAndSetRefused();
+        }
+        held.set(key, { version: current + 1, value, requestId });
+        writes.push({ suborg, name, value, requestId });
+        return { version: current + 1 };
+      },
+    };
   const deleteNewest = (suborg: string, name: string) => {
     deleted.add(`${suborg}/${name}`);
   };
