@@ -5,7 +5,11 @@ import java.time.Instant
 import java.time.ZoneOffset
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 
+@ExtendWith(OutputCaptureExtension::class)
 class InMemoryEventStoreTest {
     private val store = InMemoryEventStore()
 
@@ -56,6 +60,17 @@ class InMemoryEventStoreTest {
 
         assertThat(seen).containsExactly(stored.id)
         assertThat(store.after("alpha", afterId = 0L).map { it.id }).containsExactly(stored.id)
+    }
+
+    @Test
+    fun `logs the fix of a listener that throws, and that a resume sends the event again`(output: CapturedOutput) {
+        store.subscribe { throw IllegalStateException("the listener is broken") }
+
+        store.append(event("alpha"))
+
+        assertThat(output.all).contains(
+            "Fix the listener that threw. The event stays stored, and a stream that resumes with Last-Event-ID below its id sends it again.",
+        )
     }
 
     @Test

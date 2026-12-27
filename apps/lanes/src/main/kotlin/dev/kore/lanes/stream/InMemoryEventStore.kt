@@ -28,7 +28,7 @@ class InMemoryEventStore(clock: Clock = Clock.systemUTC()) : EventStore {
             listener(stored)
         } catch (failure: Exception) {
             log.error(
-                "A listener of the event store failed on event {}. The event stays stored, and the other listeners still hear it. The cause follows.",
+                "A listener of the event store failed on event {}. The event stays stored, and the other listeners still hear it. Fix the listener that threw. The event stays stored, and a stream that resumes with Last-Event-ID below its id sends it again. The cause follows.",
                 stored.id,
                 failure,
             )
