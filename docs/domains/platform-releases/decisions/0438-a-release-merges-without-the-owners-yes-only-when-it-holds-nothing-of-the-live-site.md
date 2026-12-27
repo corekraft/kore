@@ -7,6 +7,8 @@ last-verified: 2026-12-27
 
 # ADR 0438: A release merges without the owner's yes only when it holds nothing of the live site
 
+Refines: [A release pull request lands through the judge on a release content proof](../../factory/decisions/0235-a-release-pull-request-lands-through-the-judge-on-a-release-content-proof.md). That record gives no owner or owner-main condition for a release pull request. This record adds the condition: a release that holds anything of the live site goes to the owner.
+
 ## Status
 
 Accepted on 2026-12-27 by the owner.
