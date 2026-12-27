@@ -13,6 +13,7 @@ import {
   component,
   digest,
   rendered,
+  withoutService,
   withService,
 } from "./agent-runtime-component-support.js";
 
@@ -57,16 +58,17 @@ async function environments(): Promise<string[]> {
 }
 
 test.each(await environments())(
-  "the flag is off in %s, which then installs no service and renders no signature policy for it",
+  "with agent-runtime-service off, %s installs no service and renders no signature policy for it",
   async (environment) => {
-    const repository = await loadRepository(environment);
-    const { [flag]: value, ...others } = repository.environment.features!;
+    const loaded = await loadRepository(environment);
+    const { [flag]: value, ...others } = loaded.environment.features!;
     const absent = {
-      ...repository,
-      environment: { ...repository.environment, features: others },
+      ...loaded,
+      environment: { ...loaded.environment, features: others },
     };
+    const repository = withoutService(loaded);
 
-    expect(value).toBe(false);
+    expect(value).toBe(environment === "nonprod");
     expect(enabledComponents(repository).map(({ name }) => name)).not.toContain(
       release,
     );
@@ -84,7 +86,7 @@ test("with the flag on, nonprod installs the chart into its own namespace, with 
     repository,
     release,
     "--set-string",
-    `image.digest=${digest}`,
+    `service.image=${image}@${digest}`,
   );
   const deployment = manifests.find(({ kind }) => kind === "Deployment") as {
     spec: { template: { spec: { containers: { image: string }[] } } };
@@ -107,7 +109,14 @@ test.each(["", "latest", "sha256:abc"])(
     const repository = withService(await loadRepository("nonprod"));
 
     await expect(
-      rendered(repository, release, "--set-string", `image.digest=${value}`),
+      rendered(
+        repository,
+        release,
+        "--set-string",
+        "service.image=",
+        "--set-string",
+        `image.digest=${value}`,
+      ),
     ).rejects.toThrow(
       /Set image\.digest to .* in the values file that componentValues lists for kore-agent-runtime .* keep the flag agent-runtime-service off/,
     );

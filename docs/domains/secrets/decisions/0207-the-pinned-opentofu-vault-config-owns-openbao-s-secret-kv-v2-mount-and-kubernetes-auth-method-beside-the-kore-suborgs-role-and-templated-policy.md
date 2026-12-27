@@ -44,3 +44,5 @@ No `vault` provider stack exists yet: `infra/tofu/stacks` holds `cloudflare`, `m
 - The 2026-12-07 default in #2624 is withdrawn. The owner's explicit answer replaces it.
 - A plan that deletes or replaces the mount deletes every application secret stored under it, and a replaced auth method breaks every suborg's store until the plan finishes. The guards above stop a normal converge from doing either.
 - The `openbao-secret-provider` capability in [`CAPABILITIES.md`](../CAPABILITIES.md) records this ADR in its decided-by list.
+
+Refined by: [Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it](0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md). That record adds the mount `kore-suborgs`, so the stack owns six objects, not five.

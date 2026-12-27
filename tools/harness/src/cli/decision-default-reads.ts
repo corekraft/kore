@@ -2,8 +2,8 @@ import {
   BRIEF_LABEL,
   type CarriedOf,
   type DecisionBrief,
-  matchedBy,
-  matchedText,
+  matchedByParts,
+  matchedParts,
   ONE_WAY_WAIT_LABEL,
   PAUSED_DECISION_LABEL,
   parseBrief,
@@ -282,8 +282,8 @@ function dueOf({
           at: comment.at,
           issue: decision.number,
         })),
-      matched: matchedBy(
-        matchedText(decision.body, parsed.brief, charterOn),
+      matched: matchedByParts(
+        matchedParts(decision.body, parsed.brief, charterOn),
         charterOn,
       ),
       ...(charterOn ? { charterOn } : {}),

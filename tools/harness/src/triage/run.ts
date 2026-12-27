@@ -133,7 +133,7 @@ async function triageOne(
 ): Promise<TriageResult> {
   const charterOn = options.charterOn;
   const comments = await ports.comments(issue.number);
-  const reserved = matchedBy(`${issue.title}\n${issue.body}`, charterOn);
+  const reserved = matchedBy(`${issue.title}\n${issue.body}`, false, charterOn);
   const rejected = comments.some(isRejectNotice);
   const kinds = missingKinds(issue, reserved, rejected);
   const answer = kinds.length === 0 ? undefined : await ports.proposal(issue);

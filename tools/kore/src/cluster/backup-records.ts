@@ -35,6 +35,19 @@ export interface FreshnessRecord {
   drillStatus?: DrillStatus;
 }
 
+export function isBackupRecord(value: unknown): value is FreshnessRecord {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const fields = value as Record<string, unknown>;
+  return (
+    typeof fields["database"] === "string" &&
+    typeof fields["manifestDigest"] === "string" &&
+    typeof fields["sizeBytes"] === "number" &&
+    typeof fields["time"] === "string"
+  );
+}
+
 export type RestorableVerdict =
   | { restorable: true; database: string }
   | { restorable: false; database: string; reason: string };

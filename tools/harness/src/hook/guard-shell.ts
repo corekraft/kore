@@ -1,4 +1,5 @@
 import { basename } from "node:path";
+import { charAfter, charBefore, isLineJoin } from "./guard-shell-words.js";
 
 const OPERATORS = new Set([";", "&&", "||", "|", "&", "\n"]);
 const OPEN_CHARS = /[$`*?[\]{}]/;
@@ -70,6 +71,8 @@ class Splitter {
     if (char === "'" || char === '"') {
       this.quote = char;
       this.inWord = true;
+    } else if (isLineJoin(this.command, i)) {
+      return i + 1;
     } else if (char === "\\" && next !== undefined) {
       this.append(next);
       return i + 1;
@@ -99,14 +102,16 @@ class Splitter {
     return (
       (char === "|" && !(this.inWord && this.word.endsWith(">"))) ||
       (char === "&" &&
-        this.command[i + 1] !== ">" &&
-        this.command[i - 1] !== ">")
+        charAfter(this.command, i) !== ">" &&
+        charBefore(this.command, i) !== ">")
     );
   }
 
   private quoted(i: number, char: string): number {
     if (char === this.quote) {
       this.quote = null;
+    } else if (this.quote === '"' && isLineJoin(this.command, i)) {
+      return i + 1;
     } else if (
       char === "\\" &&
       this.quote === '"' &&
@@ -175,12 +180,15 @@ export const firstPositional = (args: readonly string[]): string | undefined =>
   args.find((arg) => !arg.startsWith("-"));
 
 export function shellText(command: string): string {
-  const start = command.indexOf("<<");
-  if (start < 0) {
+  const heredoc = command.indexOf("<<");
+  if (heredoc < 0) {
     return command;
   }
-  const newline = command.indexOf("\n", start);
-  return newline < 0 ? command : command.slice(0, newline);
+  let i = heredoc;
+  while (i < command.length && command[i] !== "\n") {
+    i += command[i] === "\\" ? 2 : 1;
+  }
+  return command.slice(0, i);
 }
 
 export {

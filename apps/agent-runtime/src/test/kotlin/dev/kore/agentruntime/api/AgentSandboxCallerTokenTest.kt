@@ -12,7 +12,11 @@ import com.sun.net.httpserver.HttpServer
 import dev.kore.agentruntime.access.PersonValues
 import dev.kore.agentruntime.config.AgentRuntimeConfiguration
 import dev.kore.agentruntime.flags.CALLER_TOKENS
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
+import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
@@ -70,6 +74,9 @@ internal fun withRealm(
     keysStatus: Int = 200,
     person: PersonValues = PersonValues(),
     cluster: SandboxCluster = FakeSandboxCluster(),
+    archive: ArchivePort = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") },
+    ticketFlags: FlagSource = FlagSource { flag, _ -> flag == SANDBOX_API || flag == CREDENTIAL_FILTER || flag == TICKET_WORK },
+    tickets: TicketWork? = null,
     check: Api.() -> Unit,
 ) {
     val keys = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -83,8 +90,14 @@ internal fun withRealm(
         val flags = FlagSource { flag, subject -> flag == CALLER_TOKENS && (onlyFor == null || subject == onlyFor) }
         val url = "http://127.0.0.1:${keys.address.port}/certs"
         val callers = AgentRuntimeConfiguration().callerResolver(flags, ISSUER, url, person)
-        val archive = ArchivePort { ArchiveResult.Confirmed("https://t.invalid/a", "https://t.invalid/b") }
-        withApi(callers = callers, cluster = cluster, archive = archive, check = check)
+        withApi(
+            callers = callers,
+            cluster = cluster,
+            archive = archive,
+            flags = ticketFlags,
+            tickets = tickets,
+            check = check,
+        )
     } finally {
         keys.stop(0)
     }
@@ -97,12 +110,14 @@ private fun Api.send(token: String?, request: MockHttpServletRequestBuilder): Re
 
 private fun list() = get(SANDBOXES).param("suborg", "factory")
 
+private const val RUN_CALL = """{"requestId": "req-1", "runVersion": 0}"""
+
 private fun route(action: String, one: String) = when (action) {
     "read" -> get(one)
     "list" -> list()
     "stop" -> delete(one)
-    "suspend" -> post("$one/suspend")
-    "resume" -> post("$one/resume")
+    "suspend" -> post("$one/suspend").contentType(MediaType.APPLICATION_JSON).content(RUN_CALL)
+    "resume" -> post("$one/resume").contentType(MediaType.APPLICATION_JSON).content(RUN_CALL)
     "open a terminal in" -> get("$one/terminal").upgrading()
     else -> post("$one/commands").contentType(MediaType.APPLICATION_JSON).content("""{"command": "id"}""")
 }

@@ -31,6 +31,7 @@ private val OPEN_TO_AN_AGENT_CLIENT = setOf(
 
 private val REFUSED_TO_AN_AGENT_CLIENT = mapOf(
     "post $ONE/commands" to """{"command": "id"}""",
+    "post $ONE/work" to """{"ticket": 1234}""",
     "get $ONE/terminal" to "",
 )
 
