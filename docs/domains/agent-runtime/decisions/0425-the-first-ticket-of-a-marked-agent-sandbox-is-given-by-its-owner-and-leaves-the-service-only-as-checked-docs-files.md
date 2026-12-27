@@ -48,6 +48,28 @@ tickets.
 - The one call that gives the work is the call of
   [feat(agent-runtime): a marked agent sandbox gets its work by ticket number only](https://github.com/corekraft/kore/issues/8519).
 
+#### A bridge: a helper session confirms a sign-in
+
+As a bridge, a helper session on the computer of the owner may confirm a sign-in of kore-terminal. It needs a yes of the owner to that one sign-in. The owner gave the yes to this bridge on 2026-12-27, through a session on the Mac. The bridge ends in an environment when the Lanes client gives the work there.
+
+The service still refuses an agent client. With the bridge, an agent session holds the token of the person and gives the work with it.
+
+Conditions of the bridge:
+
+- The calling session shows its code and the client name first.
+- The helper opens only the device page of the platform realm of that environment. It opens no other page.
+- The helper shows the owner the code and the client name that the page shows. Then the owner says yes or no.
+- The code on the page is equal to the code of the calling session.
+- The helper confirms no other client than kore-terminal.
+- The helper types no password and no code of a second factor. If a page asks for one, the helper stops.
+- The calling session gets the token of the person. It writes the token into no file, log or message.
+- The calling session uses the sign-in for that one call. Then it ends the sign-in and keeps no refresh token.
+- The calling session records the time and the ticket of each such sign-in, without the code.
+
+The rules above are rules for the two sessions, not a technical limit. To the service, the token looks like the token of the person.
+
+A confirmation by the helper is not the same proof as a confirmation by the person. The bridge does not count as proof for [the real sign-in proof](https://github.com/corekraft/kore/issues/8563), and no person gives a consent to a service through it.
+
 ### What the sandbox gets
 
 - The service gives the sandbox only the folder `docs/` of `main`, and the title
