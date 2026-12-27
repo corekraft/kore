@@ -19,13 +19,16 @@ The owner permitted this exception on 2026-12-27.
 
 ## Decision
 
-- **What.** The client secret of one Keycloak client, `agent-nonprod-lane`, for kore-nonprod only. It is never for prod. This record declares that client.
+- **What.** The client secret of one Keycloak client, `agent-nonprod-lane`, for kore-nonprod. It is never for prod. This record declares that client.
 - **Where.** Two places outside the secrets store. One is the agent runner host, in one systemd encrypted credential with file mode 600, as the record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) states. The other is the Secret `agent-nonprod-lane-oidc` in the cluster.
+- **The test on kore-local.** The exception also covers one throwaway secret of this client in the Secret `agent-nonprod-lane-oidc` on kore-local. It works only on that local cluster. A test uses it. The one who runs the test deletes the Secret at its end.
 - **Until when.** Until 2027-01-31, or until the review before the second lane moves to a sandbox. The earlier one counts.
 - **Who ends it.** The identity lead ends it: it sets `disabled: true` on the client. A person deletes the credential on the host. The declaration and the Secret in the cluster go too.
 - **What replaces it.** An identity that needs no stored secret. The review in [No SPIRE server now, and one temporary client secret for a caller on kore-agent-runner](0366-no-spire-server-now-and-one-temporary-client-secret-for-a-caller-on-kore-agent-runner.md) chooses between a SPIRE server and a caller inside the cluster.
 
-The record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) states who can read the secret. It also states the rotation and the revoke.
+**Who can read it.** The record of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) states the readers of the host copy: root on the host, and each process that can get root. In the cluster, each identity that Kubernetes lets read Secrets in the namespace `keycloak` can read the Secret, on kore-nonprod and on kore-local.
+
+**Rotation and revoke.** This client has no rotation route yet. The rotation steps of [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514) use the Secrets API, and this secret does not use it. A leak has one answer: revoke. Set `disabled: true` on the client. A person then deletes the credential on the host. Delete the Secret in the cluster too. A token from before stays valid for 5 minutes at most.
 
 The secret goes onto the host only when these limits work:
 
