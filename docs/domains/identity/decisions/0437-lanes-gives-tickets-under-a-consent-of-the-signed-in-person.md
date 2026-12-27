@@ -50,7 +50,7 @@ The consent is a file in the configuration of agent-runtime. With no consent in 
 
 The yes of the owner of 2026-12-27 is the basis of the first consent. It is not the consent itself. The first consent enters the file only when Lanes really starts.
 
-A later step lets the person give and revoke the consent by a call, with their own token of the client kore-terminal. No page of Lanes is part of it, and no agent client can make that call.
+The first form has one call of the person: the call that stops a consent. A later step lets the person give a consent by a call, with their own token of the client kore-terminal. No page of Lanes is part of either call, and no agent client can make them.
 
 ### What the consent covers
 
@@ -90,11 +90,33 @@ A repeated request id does not count twice. A new give of the same ticket, for e
 
 ### Revoke and stop
 
-The person can revoke the consent at any time. The fast stop is the Keycloak client of Lanes: a person with admin rights turns it off in the console. This takes about a minute. An old token works for 5 minutes at most. This is a recorded exception to one owner for each resource. The reason: the console stops faster than git. The git change that turns the client off must follow. Then the consent leaves the configuration.
+The person can revoke a consent at any time.
 
-A flag controls the whole function and is the second way to stop. It is off. owner-main lets it on in kore-nonprod, on the yes of the owner of 2026-12-27. Each other environment needs a new yes of the owner.
+The stop is a call to agent-runtime with the consent number. The person makes it with their own sign-in, with a token of the client kore-terminal. No agent client can make it, and the Lanes client cannot make it.
 
-After a revoke, agent-runtime refuses each call of Lanes. A ticket that already runs goes to its end. The person can read its state and take its result with their own call. This frees the sandbox. A call that ends the sandbox at once is a later step.
+The call can only stop. No call makes, widens, extends or restarts a consent. A new consent has a new number, and it enters through a change of the file.
+
+The stop takes effect at the next call. From then on agent-runtime refuses every call of the Lanes client under that number, also with a token that is still valid.
+
+The service keeps the stop in the same file as the count of that number. A stop makes the file when it does not exist. The service writes and syncs the stop before it answers stopped. An unreadable file refuses. A restart keeps the stop.
+
+The call needs no merge. It needs a token of the person. With Keycloak down, the person gets no new token. Then only a token that the person still holds works, for at most 5 minutes, and only while the service can check it.
+
+A ticket that already runs goes to its end. The stop does not cut it, and Lanes can no longer read or take it. The person has the terminal of that sandbox and ends the work there: they interrupt Claude Code or sign out. The person can also read the state and take the result with their own call, which frees the sandbox. The person gets no call that deletes a sandbox.
+
+A full stop has this order:
+
+1. The person makes the stop call. This step alone holds, and the person needs no other step.
+2. A person with admin rights turns the Keycloak client of Lanes off in the console, and tells owner-main.
+3. owner-main has the program that gives work for Lanes stopped at once.
+4. A change in git turns the flag off, or sets `disabled: true` on the client.
+5. owner-main looks at the console state again until that change is live.
+
+The console step alone does not hold. The provider of the platform checks each client every 10 minutes by default. So the next check can turn the client on again right after the click. We read this in the source of provider-keycloak v3.2.3, not on a cluster.
+
+Keycloak gives no new token while the client is off, and an old token lives 5 minutes at most. The console step is a recorded exception to one owner for each resource. The reason: it works in about a minute and needs no merge.
+
+The flag `agent-runtime.ticket-work-lanes` controls the calls of Lanes. It is off. With this flag off, agent-runtime refuses each call of Lanes. The flag `agent-runtime.ticket-work` stops all ticket work. owner-main lets the flag on in kore-nonprod, on the yes of the owner of 2026-12-27. Each other environment needs a new yes of the owner.
 
 ### What the service writes
 
@@ -109,16 +131,21 @@ Kore keeps no token and no refresh token of the person. The consent is a record,
 In [The first ticket of a marked agent sandbox is given by its owner and leaves the service only as checked docs files](../../agent-runtime/decisions/0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md):
 
 - "No agent client can give the work": the Lanes client can give it under a consent.
+- "One ticket for each sandbox": a consent allows up to 25 tickets. That record names the condition: a new sign-in for each ticket costs the person too much time.
 - The owner takes the result. The Lanes client can also take it, for tickets that it gave.
+- A holding repository and a GitHub App: that record asks for them before a result leaves the service without a copy by a person. This record replaces that line for the Lanes client. Lanes takes the result with no copy by a person. The service writes nothing to GitHub, and a reader reads the result before anything is public.
+- No key exception and no new token before an agent client gives work: the Lanes client has no stored secret. So it needs no key exception.
+- The files of a result: a ticket of Lanes brings out the same files as a ticket of the person. Today these are Markdown files below `docs/`. With the flag `ticket-work-paths` on, they are the files that the ticket names, in the narrow allowed forms.
 - That record says that a refusal of a ticket of another product comes back before an agent client gives work. The answer here: one queue is one product.
 - A ticket that waits on a question ends as not done, with the question text. Nobody built this yet, and it must work before a ticket runs without the person.
 
-In [One named person opens the terminal of a marked agent sandbox](../../agent-runtime/decisions/0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md): the person has no other right. The first form adds no call of the person. The later call to give or revoke a consent, and the call that ends a sandbox, each need a change of that record.
+In [One named person opens the terminal of a marked agent sandbox](../../agent-runtime/decisions/0403-one-named-person-opens-the-terminal-of-a-marked-agent-sandbox.md): the person has no other right. This record gives one more right: a call that only stops a consent. The later call to give a consent needs a further change of that record.
 
 ## Consequences
 
 - There is a second way to act for a person, beside token exchange. It holds for three calls of one service, and the service checks it. No token shows the person.
 - [An agent client with the audience agent-runtime has standard token exchange off](0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md) stays: the exchange stays off. That record says that such a client acts for no person, and asks a new decision for one that does. This record is that decision, for the Lanes client only.
+- The person has one new call: the stop of a consent.
 - The view sign-in of Lanes is not needed.
 
 ## Risks and limits
@@ -129,6 +156,7 @@ In [One named person opens the terminal of a marked agent sandbox](../../agent-r
 - The check of who set the label is a later step.
 - If an administrator disables the person in the realm, agent-runtime does not see it. The end time limits this, and it can now be 7 days.
 - A running ticket goes on after a revoke.
+- With Keycloak down, the person cannot get a new token for the stop call.
 
 ## Conditions of the turn-on
 
@@ -136,5 +164,6 @@ The flag goes on only when each of these holds:
 
 - agent-runtime refuses a code ticket that changes the consent file, and a test shows it.
 - A ticket that waits on a question ends as not done, with the question text.
-- A live run shows that agent-runtime refuses the 26th give.
+- A live run on kore-local shows that agent-runtime refuses the 26th give.
+- A live run on kore-local shows the stop: after it, agent-runtime refuses a give with a token from before the stop.
 - One test turned the Keycloak client of Lanes off.
