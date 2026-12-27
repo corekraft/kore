@@ -153,27 +153,23 @@ test("the snapshot job runs under its own ServiceAccount, created in kore-backup
   );
 });
 
-test("the snapshot job has the same deadline as the daily job", async () => {
-  const [daily] = documentsOf(
-    renderTemplate(await flagOn(), dailyTemplate, egress),
+test("the snapshot job has the daily job's deadline, and two runs never overlap: the CronJob forbids a concurrent run and a failed run is not retried", async () => {
+  const cronJobs = documentsOf(
+    renderTemplate(await flagOn(), undefined, egress),
   ).filter((document) => document.kind === "CronJob");
-  const [snapshot] = documentsOf(
-    renderTemplate(await flagOn(), snapshotTemplate, egress),
-  ).filter((document) => document.kind === "CronJob");
-  expect(snapshot?.spec?.jobTemplate?.spec.activeDeadlineSeconds).toBe(3600);
-  expect(snapshot?.spec?.jobTemplate?.spec.activeDeadlineSeconds).toBe(
-    daily?.spec?.jobTemplate?.spec.activeDeadlineSeconds,
-  );
-});
-
-test("two snapshot runs never overlap: the CronJob forbids a concurrent run, and a failed run is not retried", async () => {
-  const [cronJob] = documentsOf(
-    renderTemplate(await flagOn(), snapshotTemplate, egress),
-  ).filter((document) => document.kind === "CronJob");
-  expect(cronJob?.spec).toMatchObject({ concurrencyPolicy: "Forbid" });
-  expect(cronJob?.spec?.jobTemplate).toMatchObject({
-    spec: { backoffLimit: 0 },
+  const snapshot = cronJobs.find(
+    (document) => document.metadata.name === jobName,
+  )?.spec;
+  const daily = cronJobs.find(
+    (document) => document.metadata.name === "kore-backup-daily",
+  )?.spec;
+  expect(snapshot).toMatchObject({
+    concurrencyPolicy: "Forbid",
+    jobTemplate: { spec: { backoffLimit: 0, activeDeadlineSeconds: 3600 } },
   });
+  expect(snapshot?.jobTemplate?.spec.activeDeadlineSeconds).toBe(
+    daily?.jobTemplate?.spec.activeDeadlineSeconds,
+  );
 });
 
 test("the job's network rule reaches only OpenBao on 8200 and the listed address on its port, and nothing else", async () => {
