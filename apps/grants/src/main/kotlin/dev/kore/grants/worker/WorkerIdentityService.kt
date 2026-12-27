@@ -10,6 +10,10 @@ private val MAX_LIFETIME: Duration = Duration.ofHours(24)
 enum class WorkerIdentityState { ACTIVE, REVOKED, EXPIRED }
 
 enum class RefusalCode(val status: Int) {
+    NO_VALID_TOKEN(401),
+    CALLER_NOT_LISTED(403),
+    BODY_NOT_THE_CALLER(403),
+    OTHER_SUBORG(403),
     INVALID_SANDBOX_ID(400),
     INVALID_EXPIRY(400),
     SANDBOX_ENDED(409),
@@ -47,22 +51,51 @@ data class IssueOutcome(val identity: WorkerIdentity, val created: Boolean)
 
 class WorkerIdentityService(
     private val clock: Clock,
-    private val approvals: Map<String, SuborgApprovals>,
+    private val approvals: () -> Map<String, SuborgApprovals>,
+    private val issuingClients: Set<String>,
     private val newId: () -> String,
     private val log: (String) -> Unit,
     private val store: WorkerIdentityStore = InMemoryWorkerIdentityStore(),
 ) {
     @Synchronized
-    fun issue(submitted: WorkerIdentityRequest): IssueOutcome {
-        refuseBadSandboxId(submitted.sandboxId)
+    fun issue(caller: WorkerCaller, submitted: WorkerIdentityRequest): IssueOutcome {
+        refuseBadSandboxId(caller, submitted.sandboxId)
+        if (caller.azp !in issuingClients) {
+            refuse(
+                caller,
+                "sandboxId=${submitted.sandboxId}",
+                RefusalCode.CALLER_NOT_LISTED,
+                "The client `${caller.azp}` is not on the list of clients that may issue a worker identity. " +
+                    "Grants answers no call from a client that is not on that list.",
+            )
+        }
+        if (submitted.requestedBy != caller.azp || submitted.suborg != caller.suborg) {
+            refuse(
+                caller,
+                "sandboxId=${submitted.sandboxId}",
+                RefusalCode.BODY_NOT_THE_CALLER,
+                "The body names the requester `${submitted.requestedBy}` in the suborg `${submitted.suborg}`, " +
+                    "but the token of this call is the client `${caller.azp}` in the suborg `${caller.suborg}`.",
+            )
+        }
         val request = submitted.copy(expiresAt = submitted.expiresAt.truncatedTo(ChronoUnit.MICROS))
         val now = clock.instant().truncatedTo(ChronoUnit.MICROS)
-        store.findBySandbox(request.sandboxId)?.let { existing ->
+        store.findBySandbox(request.sandboxId)?.let { found ->
+            if (found.request.suborg != request.suborg) {
+                refuse(
+                    caller,
+                    "sandboxId=${request.sandboxId}",
+                    RefusalCode.SANDBOX_CONFLICT,
+                    "Sandbox `${request.sandboxId}` is already held by another worker identity. Use a new sandbox id.",
+                )
+            }
+            val existing = settle(caller, found, now)
             val id = existing.workerIdentityId
             val state = stateOf(existing, now)
             if (state != WorkerIdentityState.ACTIVE) {
                 refuse(
-                    request.sandboxId,
+                    caller,
+                    "sandboxId=${request.sandboxId}",
                     RefusalCode.SANDBOX_ENDED,
                     "Sandbox `${request.sandboxId}` has a worker identity that is ${state.name.lowercase()}. " +
                         "An ended sandbox gets no new identity. Start a sandbox with a new sandbox id.",
@@ -70,19 +103,21 @@ class WorkerIdentityService(
             }
             if (existing.request != request) {
                 refuse(
-                    request.sandboxId,
+                    caller,
+                    "sandboxId=${request.sandboxId}",
                     RefusalCode.SANDBOX_CONFLICT,
                     "Sandbox `${request.sandboxId}` already has a worker identity for a different body. " +
                         "Send the same body as the first request, or use a new sandbox id.",
                 )
             }
-            log("worker identity repeated workerIdentityId=$id sandboxId=${request.sandboxId}")
+            log("worker identity repeated workerIdentityId=$id sandboxId=${request.sandboxId} azp=${caller.azp}")
             return IssueOutcome(existing, created = false)
         }
 
         if (!request.expiresAt.isAfter(now) || request.expiresAt.isAfter(now.plus(MAX_LIFETIME))) {
             refuse(
-                request.sandboxId,
+                caller,
+                "sandboxId=${request.sandboxId}",
                 RefusalCode.INVALID_EXPIRY,
                 "The end time `${request.expiresAt}` is outside the allowed window. It must be after now (`$now`) " +
                     "and at most 24 hours after now. Send an `expiresAt` inside that window.",
@@ -91,7 +126,8 @@ class WorkerIdentityService(
 
         unapprovedName(request)?.let { (kind, name) ->
             refuse(
-                request.sandboxId,
+                caller,
+                "sandboxId=${request.sandboxId}",
                 RefusalCode.GRANT_NOT_APPROVED,
                 "The $kind name `$name` is not approved for the suborg `${request.suborg}`. The whole request " +
                     "was refused, so no name was granted. Ask a person to approve it in the setting " +
@@ -100,15 +136,18 @@ class WorkerIdentityService(
         }
 
         val identity = WorkerIdentity(newId(), request, issuedAt = now)
-        if (!store.insertIfNoSandbox(identity)) return issue(submitted)
-        log("worker identity issued workerIdentityId=${identity.workerIdentityId} sandboxId=${request.sandboxId}")
+        if (!store.insertIfNoSandbox(identity)) return issue(caller, submitted)
+        log("worker identity issued workerIdentityId=${identity.workerIdentityId} sandboxId=${request.sandboxId} azp=${caller.azp}")
         return IssueOutcome(identity, created = true)
     }
 
     @Synchronized
-    fun read(workerIdentityId: String): WorkerIdentityView? {
-        val identity = store.findById(workerIdentityId) ?: return null
-        return WorkerIdentityView(identity, stateOf(identity, clock.instant()))
+    fun read(caller: WorkerCaller, workerIdentityId: String): WorkerIdentityView? {
+        val found = store.findById(workerIdentityId) ?: return null
+        refuseOtherSuborg(caller, found)
+        val now = clock.instant()
+        val identity = settle(caller, found, now)
+        return WorkerIdentityView(identity, stateOf(identity, now))
     }
 
     @Synchronized
@@ -118,10 +157,38 @@ class WorkerIdentityService(
     }
 
     @Synchronized
-    fun revoke(workerIdentityId: String) {
+    fun revoke(caller: WorkerCaller, workerIdentityId: String) {
+        if (caller.azp !in issuingClients) {
+            refuse(
+                caller,
+                "workerIdentityId=$workerIdentityId",
+                RefusalCode.CALLER_NOT_LISTED,
+                "The client `${caller.azp}` is not on the list of clients that may revoke a worker identity. " +
+                    "Grants answers no call from a client that is not on that list.",
+            )
+        }
         val identity = store.findById(workerIdentityId) ?: return
+        refuseOtherSuborg(caller, identity)
         store.revoke(workerIdentityId, clock.instant().truncatedTo(ChronoUnit.MICROS))
-        log("worker identity revoked workerIdentityId=$workerIdentityId sandboxId=${identity.request.sandboxId}")
+        log("worker identity revoked workerIdentityId=$workerIdentityId sandboxId=${identity.request.sandboxId} azp=${caller.azp}")
+    }
+
+    private fun settle(caller: WorkerCaller, identity: WorkerIdentity, now: Instant): WorkerIdentity {
+        if (identity.revokedAt != null || unapprovedName(identity.request) == null) return identity
+        store.revoke(identity.workerIdentityId, now)
+        log("worker identity revoked by a withdrawn approval workerIdentityId=${identity.workerIdentityId} sandboxId=${identity.request.sandboxId} azp=${caller.azp}")
+        return identity.copy(revokedAt = now)
+    }
+
+    private fun refuseOtherSuborg(caller: WorkerCaller, identity: WorkerIdentity) {
+        if (identity.request.suborg == caller.suborg) return
+        refuse(
+            caller,
+            "workerIdentityId=${identity.workerIdentityId}",
+            RefusalCode.OTHER_SUBORG,
+            "The worker identity `${identity.workerIdentityId}` belongs to another suborg. A call reads and revokes " +
+                "only the worker identities of its own suborg, the suborg `${caller.suborg}`.",
+        )
     }
 
     private fun stateOf(identity: WorkerIdentity, now: Instant): WorkerIdentityState =
@@ -132,13 +199,13 @@ class WorkerIdentityService(
         }
 
     private fun unapprovedName(request: WorkerIdentityRequest): Pair<String, String>? {
-        val approval = approvals[request.suborg] ?: SuborgApprovals()
+        val approval = approvals()[request.suborg] ?: SuborgApprovals()
         request.egress.sorted().firstOrNull { it !in approval.egress }?.let { return "egress" to it }
         request.secrets.sorted().firstOrNull { it !in approval.secrets }?.let { return "secrets" to it }
         return null
     }
 
-    private fun refuseBadSandboxId(sandboxId: String) {
+    private fun refuseBadSandboxId(caller: WorkerCaller, sandboxId: String) {
         val problem = when {
             sandboxId.isBlank() -> "The sandbox id is blank. Send a sandbox id that is not blank."
             sandboxId.any { it.isISOControl() } ->
@@ -146,12 +213,12 @@ class WorkerIdentityService(
                     "Send a sandbox id with no control character."
             else -> return
         }
-        log("worker identity refused code=${RefusalCode.INVALID_SANDBOX_ID.name}")
+        log("worker identity refused code=${RefusalCode.INVALID_SANDBOX_ID.name} azp=${caller.azp}")
         throw WorkerIdentityRefused(RefusalCode.INVALID_SANDBOX_ID, problem)
     }
 
-    private fun refuse(sandboxId: String, code: RefusalCode, message: String): Nothing {
-        log("worker identity refused sandboxId=$sandboxId code=${code.name}")
+    private fun refuse(caller: WorkerCaller, subject: String, code: RefusalCode, message: String): Nothing {
+        log("worker identity refused $subject code=${code.name} azp=${caller.azp}")
         throw WorkerIdentityRefused(code, message)
     }
 }

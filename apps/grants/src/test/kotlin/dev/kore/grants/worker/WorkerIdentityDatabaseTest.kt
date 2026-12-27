@@ -24,6 +24,7 @@ private class FixedClock(private val now: Instant) : Clock() {
 
 class WorkerIdentityDatabaseTest {
     private val approved = mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token")))
+    private val agent7 = WorkerCaller(azp = "agent-7", suborg = "acme")
 
     @BeforeEach
     fun emptyTable() {
@@ -33,10 +34,11 @@ class WorkerIdentityDatabaseTest {
         }
     }
 
-    private fun service(now: Instant = START): WorkerIdentityService =
+    private fun service(now: Instant = START, current: Map<String, SuborgApprovals> = approved): WorkerIdentityService =
         WorkerIdentityService(
             clock = FixedClock(now),
-            approvals = approved,
+            approvals = { current },
+            issuingClients = setOf("agent-7"),
             newId = { "wid-${UUID.randomUUID()}" },
             log = {},
             store = JdbiWorkerIdentityStore(TestDatabase.jdbi()),
@@ -45,9 +47,10 @@ class WorkerIdentityDatabaseTest {
     private fun request(
         sandboxId: String = "sandbox-1",
         expiresAt: Instant = START.plus(Duration.ofHours(2)),
+        suborg: String = "acme",
     ) = WorkerIdentityRequest(
         sandboxId = sandboxId,
-        suborg = "acme",
+        suborg = suborg,
         product = "kore",
         lane = "lane-a",
         idea = "idea-1",
@@ -60,10 +63,10 @@ class WorkerIdentityDatabaseTest {
     @Test
     fun `a new service on the same database refuses a sandbox id that the first service revoked`() {
         val first = service()
-        val identity = first.issue(request()).identity
-        first.revoke(identity.workerIdentityId)
+        val identity = first.issue(agent7, request()).identity
+        first.revoke(agent7, identity.workerIdentityId)
 
-        val refused = assertThrows(WorkerIdentityRefused::class.java) { service().issue(request()) }
+        val refused = assertThrows(WorkerIdentityRefused::class.java) { service().issue(agent7, request()) }
 
         assertEquals(RefusalCode.SANDBOX_ENDED, refused.code)
         assertEquals(WorkerIdentityState.REVOKED, service().readBySandbox("sandbox-1")?.state)
@@ -71,18 +74,11 @@ class WorkerIdentityDatabaseTest {
 
     @Test
     fun `refuses a sandbox id that another suborg holds and keeps the first identity`() {
-        val beta = approved.getValue("acme")
-        val service = WorkerIdentityService(
-            clock = FixedClock(START),
-            approvals = approved + ("beta" to beta),
-            newId = { "wid-${UUID.randomUUID()}" },
-            log = {},
-            store = JdbiWorkerIdentityStore(TestDatabase.jdbi()),
-        )
-        val first = service.issue(request()).identity
+        val service = service(current = approved + ("beta" to approved.getValue("acme")))
+        val first = service.issue(agent7, request()).identity
 
         val refusal = assertThrows(WorkerIdentityRefused::class.java) {
-            service.issue(request().copy(suborg = "beta"))
+            service.issue(WorkerCaller(azp = "agent-7", suborg = "beta"), request(suborg = "beta"))
         }
 
         assertEquals(RefusalCode.SANDBOX_CONFLICT, refusal.code)
@@ -90,11 +86,19 @@ class WorkerIdentityDatabaseTest {
     }
 
     @Test
+    fun `a withdrawn approval revokes the identity in the database, and a new service reads it as revoked`() {
+        val identity = service().issue(agent7, request()).identity.workerIdentityId
+
+        assertEquals(WorkerIdentityState.REVOKED, service(current = emptyMap()).read(agent7, identity)?.state)
+        assertEquals(WorkerIdentityState.REVOKED, service().readBySandbox("sandbox-1")?.state)
+    }
+
+    @Test
     fun `a repeat after a database round trip returns the same identity, though the end time has nanoseconds`() {
         val withNanos = request(expiresAt = START.plus(Duration.ofHours(2)).plusNanos(789))
-        val first = service().issue(withNanos)
+        val first = service().issue(agent7, withNanos)
 
-        val repeat = service().issue(withNanos)
+        val repeat = service().issue(agent7, withNanos)
 
         assertEquals(first.identity.workerIdentityId, repeat.identity.workerIdentityId)
         assertEquals(false, repeat.created)

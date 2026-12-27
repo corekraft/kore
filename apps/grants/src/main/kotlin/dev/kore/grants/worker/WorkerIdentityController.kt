@@ -2,6 +2,7 @@ package dev.kore.grants.worker
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.core.JacksonException
 import java.net.URI
@@ -76,18 +78,25 @@ data class WorkerIdentityJson(
 
 @RestController
 @ConditionalOnProperty(name = ["grants.worker-identity.enabled"], havingValue = "true")
-class WorkerIdentityController(private val service: WorkerIdentityService) {
+class WorkerIdentityController(private val service: WorkerIdentityService, private val callers: WorkerCallers) {
     @PostMapping("/api/v1/worker-identities")
-    fun issue(@RequestBody body: WorkerIdentityBody): ResponseEntity<WorkerIdentityJson> {
+    fun issue(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @RequestBody body: WorkerIdentityBody,
+    ): ResponseEntity<WorkerIdentityJson> {
+        val caller = callers.resolve(authorization)
         checkBody(body)
-        val outcome = service.issue(body.toRequest())
+        val outcome = service.issue(caller, body.toRequest())
         val status = if (outcome.created) HttpStatus.CREATED else HttpStatus.OK
         return ResponseEntity.status(status).body(WorkerIdentityJson.of(WorkerIdentityView(outcome.identity, WorkerIdentityState.ACTIVE)))
     }
 
     @GetMapping("/api/v1/worker-identities/{workerIdentityId}")
-    fun read(@PathVariable workerIdentityId: String): ResponseEntity<*> {
-        val view = service.read(workerIdentityId)
+    fun read(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @PathVariable workerIdentityId: String,
+    ): ResponseEntity<*> {
+        val view = service.read(callers.resolve(authorization), workerIdentityId)
             ?: return problem(
                 HttpStatus.NOT_FOUND,
                 "No worker identity has the id `$workerIdentityId`.",
@@ -97,8 +106,11 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
     }
 
     @DeleteMapping("/api/v1/worker-identities/{workerIdentityId}")
-    fun revoke(@PathVariable workerIdentityId: String): ResponseEntity<Void> {
-        service.revoke(workerIdentityId)
+    fun revoke(
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        @PathVariable workerIdentityId: String,
+    ): ResponseEntity<Void> {
+        service.revoke(callers.resolve(authorization), workerIdentityId)
         return ResponseEntity.noContent().build()
     }
 
@@ -201,6 +213,10 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
 
     private fun fixFor(code: RefusalCode): String =
         when (code) {
+            RefusalCode.NO_VALID_TOKEN -> "Send the header `Authorization: Bearer <token>`, with a token of the realm platform for the audience `grants` whose client carries the claims `azp` and `kore_suborg`."
+            RefusalCode.CALLER_NOT_LISTED -> "Send the call from a client on the list `grants.worker-identity.issuing-clients`, or ask the owner of Grants to add the client to that list."
+            RefusalCode.BODY_NOT_THE_CALLER -> "Send `requestedBy` as the `azp` of your token and `suborg` as its `kore_suborg` claim."
+            RefusalCode.OTHER_SUBORG -> "Send the id of a worker identity of your own suborg. Grants answers no call across suborgs."
             RefusalCode.INVALID_SANDBOX_ID -> "Send a sandbox id that is not blank and has no control character."
             RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours after now."
             RefusalCode.SANDBOX_ENDED -> "Start a sandbox with a new sandbox id."
