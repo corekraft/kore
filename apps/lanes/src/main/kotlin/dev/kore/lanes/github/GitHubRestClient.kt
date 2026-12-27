@@ -41,16 +41,24 @@ internal class GitHubRestClient(
             when (response.statusCode()) {
                 in 200..299 -> {
                     val result = parse("/graphql", response.body())
-                    if (result.has("errors")) throw GitHubRequestFailed("/graphql", null)
+                    if (result.has("errors")) {
+                        val errors = result.path("errors")
+                        val errorType = if (errors.isArray && errors.size() > 0) {
+                            errors[0].path("type").asText("unknown")
+                        } else {
+                            "unknown"
+                        }
+                        throw GitHubRequestFailed("POST /graphql", null, reason = "GraphQL error $errorType")
+                    }
                     result
                 }
-                else -> throw GitHubRequestFailed("/graphql", response.statusCode(), response.headers())
+                else -> throw GitHubRequestFailed("POST /graphql", response.statusCode(), response.headers())
             }
         } catch (failure: IOException) {
-            throw GitHubRequestFailed("/graphql", null)
+            throw GitHubRequestFailed("POST /graphql", null)
         } catch (failure: InterruptedException) {
             Thread.currentThread().interrupt()
-            throw GitHubRequestFailed("/graphql", null)
+            throw GitHubRequestFailed("POST /graphql", null)
         }
     }
 
@@ -84,11 +92,11 @@ internal class GitHubRestClient(
     }
 }
 
-internal class GitHubRequestFailed(val path: String, val status: Int?, val headers: HttpHeaders? = null) :
+internal class GitHubRequestFailed(val path: String, val status: Int?, val headers: HttpHeaders? = null, val reason: String? = null) :
     RuntimeException(
-        if (status == null) {
-            "GitHub did not answer GET $path. Check that the base address is reachable, then read again."
-        } else {
-            "GitHub answered status $status to GET $path. Read again later. A 401 or 403 means the credential lacks read access."
+        when {
+            reason != null -> "GitHub $path $reason. Read again later."
+            status == null -> "GitHub did not answer GET $path. Check that the base address is reachable, then read again."
+            else -> "GitHub answered status $status to GET $path. Read again later. A 401 or 403 means the credential lacks read access."
         }
     )

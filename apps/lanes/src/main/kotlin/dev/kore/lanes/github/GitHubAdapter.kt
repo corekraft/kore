@@ -97,34 +97,52 @@ class GitHubAdapter(
                     "after" to cursor
                 )
                 val response = rest.graphql(query, variables)
-                val repository = response.path("data").path("repository")
-                if (repository.isNull) return unavailable(GitHubRequestFailed("/graphql", null))
+                val dataNode = response.path("data")
+                if (dataNode.isNull) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "absent data"))
+                val repository = dataNode.path("repository")
+                if (repository.isNull) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "absent data"))
                 val prsNode = repository.path("pullRequests")
                 val pageInfo = prsNode.path("pageInfo")
-                val nodesArray = prsNode.path("nodes")
-                if (!nodesArray.isArray) return unavailable(GitHubRequestFailed("/graphql", null))
+                if (pageInfo.isNull) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "absent pageInfo"))
+                val prNodesArray = prsNode.path("nodes")
+                if (!prNodesArray.isArray) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "nodes not array"))
+                if (!pageInfo.path("hasNextPage").isBoolean) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "hasNextPage not boolean"))
                 hasMore = pageInfo.path("hasNextPage").asBoolean(false)
                 val newCursor = pageInfo.path("endCursor").asText(null)
-                if (hasMore && newCursor == null) return unavailable(GitHubRequestFailed("/graphql", null))
-                if (hasMore && newCursor == previousCursor) return unavailable(GitHubRequestFailed("/graphql", null))
+                if (hasMore && newCursor == null) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "bad cursor"))
+                if (hasMore && newCursor == previousCursor) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "bad cursor"))
                 previousCursor = cursor
                 cursor = newCursor
-                for (prNode in nodesArray) {
-                    if (hasIssueListCut(prNode) || hasLabelListCut(prNode)) {
-                        return unavailable(GitHubRequestFailed("/graphql", null))
-                    }
+                for (prNode in prNodesArray) {
                     val prNumber = prNode.path("number").asInt()
+                    val issuesRef = prNode.path("closingIssuesReferences")
+                    val issuesPageInfo = issuesRef.path("pageInfo")
+                    if (issuesPageInfo.isNull) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "absent pageInfo"))
+                    if (!issuesPageInfo.path("hasNextPage").isBoolean) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "hasNextPage not boolean"))
+                    if (issuesPageInfo.path("hasNextPage").asBoolean(false)) {
+                        return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "cut list closingIssuesReferences PR $prNumber"))
+                    }
+                    val issuesArray = issuesRef.path("nodes")
+                    if (!issuesArray.isArray) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "nodes not array"))
                     val prTitle = prNode.path("title").asText()
                     val prUrl = prNode.path("url").asText()
                     val issues = mutableListOf<LinkedIssue>()
-                    val issuesNode = prNode.path("closingIssuesReferences").path("nodes")
-                    for (issueNode in issuesNode) {
+                    for (issueNode in issuesArray) {
                         val issueNumber = issueNode.path("number").asInt()
+                        val labelsRef = issueNode.path("labels")
+                        if (labelsRef.isNull) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "absent labels"))
+                        val labelsPageInfo = labelsRef.path("pageInfo")
+                        if (labelsPageInfo.isNull) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "absent pageInfo"))
+                        if (!labelsPageInfo.path("hasNextPage").isBoolean) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "hasNextPage not boolean"))
+                        if (labelsPageInfo.path("hasNextPage").asBoolean(false)) {
+                            return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "cut list labels PR $prNumber"))
+                        }
+                        val labelsArray = labelsRef.path("nodes")
+                        if (!labelsArray.isArray) return unavailable(GitHubRequestFailed("POST /graphql", null, reason = "nodes not array"))
                         val issueTitle = issueNode.path("title").asText()
                         val issueUrl = issueNode.path("url").asText()
                         val labels = mutableListOf<String>()
-                        val labelsNode = issueNode.path("labels").path("nodes")
-                        for (labelNode in labelsNode) {
+                        for (labelNode in labelsArray) {
                             labels += labelNode.path("name").asText()
                         }
                         issues += LinkedIssue(issueNumber, issueTitle, issueUrl, labels)
@@ -136,22 +154,6 @@ class GitHubAdapter(
         } catch (failure: GitHubRequestFailed) {
             unavailable(failure)
         }
-    }
-
-    private fun hasIssueListCut(prNode: JsonNode): Boolean {
-        val issuesPageInfo = prNode.path("closingIssuesReferences").path("pageInfo")
-        return issuesPageInfo.path("hasNextPage").asBoolean(false)
-    }
-
-    private fun hasLabelListCut(prNode: JsonNode): Boolean {
-        val issuesNode = prNode.path("closingIssuesReferences").path("nodes")
-        for (issueNode in issuesNode) {
-            val labelsPageInfo = issueNode.path("labels").path("pageInfo")
-            if (labelsPageInfo.path("hasNextPage").asBoolean(false)) {
-                return true
-            }
-        }
-        return false
     }
 
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =

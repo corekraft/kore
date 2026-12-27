@@ -165,4 +165,49 @@ class GitHubAdapterPullRequestsTest {
             stub.close()
         }
     }
+
+    @Test
+    fun `refuses when pageInfo is absent`() {
+        GitHubStubWithAbsentPageInfo().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses when labels is absent`() {
+        GitHubStubWithAbsentLabels().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses when labels first exceeds reasonable limit`() {
+        GitHubStubWithTooManyLabels().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses with github-unavailable on GraphQL error with type`() {
+        GitHubStubWithTypedGraphQLError().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
+
+    @Test
+    fun `refuses when hasNextPage is not a boolean`() {
+        GitHubStubWithNonBooleanHasNextPage().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            assertThat((result as GitHubResult.Refused).code).isEqualTo("github-unavailable")
+        }
+    }
 }
