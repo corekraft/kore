@@ -1,9 +1,164 @@
 import { expect, test, vi } from "vitest";
-import { openbaoClient } from "./backup-openbao.js";
+import type { Runner } from "../runtime/index.js";
+import {
+  openbaoClient,
+  runOpenBaoSnapshot,
+  type OpenBaoClient,
+  type OpenBaoSnapshotDeps,
+  type OpenBaoSnapshotJob,
+} from "./backup-openbao.js";
+import { sha256 } from "./export-manifest.js";
 
+function fakeRecipient(fill: string): string {
+  return ["age1", fill.repeat(58)].join("");
+}
+
+const NOW = new Date("2026-11-23T04:05:06.000Z");
+const VPS = fakeRecipient("q");
+const RECOVERY = fakeRecipient("p");
+const RECIPIENTS = [VPS, RECOVERY];
+const SNAPSHOT = Buffer.from([0, 255, 1, 2, 3]);
+const ARMORED =
+  "-----BEGIN AGE ENCRYPTED FILE-----\nFAKE\n-----END AGE ENCRYPTED FILE-----\n";
+const SEAL_KEY_ID = "kore-vps-static-seal-1";
 const TOKEN = ["hvs", "fake-client-token"].join(".");
 const JWT = ["fake", "service-account-jwt"].join(".");
-const SNAPSHOT = Buffer.from([0, 255, 1, 2, 3]);
+const OBJECT = "vps/openbao/openbao/raft/2026-11-23T04-05-06Z.snap.age";
+const MANIFEST = `${OBJECT}.manifest.json`;
+
+const job: OpenBaoSnapshotJob = {
+  environment: "vps",
+  namespace: "openbao",
+  cluster: "openbao",
+  kind: "off-host",
+  recipients: RECIPIENTS,
+  sealKeyId: SEAL_KEY_ID,
+  now: NOW,
+};
+
+function scriptedOpenBao(): OpenBaoClient {
+  return {
+    login: vi.fn(async () => TOKEN),
+    snapshot: vi.fn(async () => SNAPSHOT),
+    version: vi.fn(async () => "2.7.3"),
+  };
+}
+
+function scriptedDeps() {
+  const runner = {
+    run: vi.fn(async () => ({ stdout: ARMORED, stderr: "", code: 0 })),
+  };
+  const store = {
+    put: vi.fn(async () => undefined),
+    list: vi.fn(async () => []),
+  };
+  const record = vi.fn(async () => undefined);
+  const deps: OpenBaoSnapshotDeps = {
+    openbao: scriptedOpenBao(),
+    readJwt: vi.fn(async () => JWT),
+    runner: runner as unknown as Runner,
+    store,
+    record,
+  };
+  return { deps, runner, store, record };
+}
+
+test("the job logs in with its token as the snapshot role, then reads the snapshot with the token that login returns", async () => {
+  const { deps } = scriptedDeps();
+  await runOpenBaoSnapshot(deps, job);
+  expect(deps.openbao.login).toHaveBeenCalledWith(JWT, "kore-openbao-snapshot");
+  expect(deps.openbao.snapshot).toHaveBeenCalledWith(TOKEN);
+});
+
+test("the snapshot reaches age as bytes for both recipients, and only the armored text is stored", async () => {
+  const { deps, runner, store } = scriptedDeps();
+  await runOpenBaoSnapshot(deps, job);
+  expect(runner.run).toHaveBeenCalledWith(
+    "age",
+    ["--armor", "--recipient", VPS, "--recipient", RECOVERY],
+    { capture: true, inputBytes: SNAPSHOT },
+  );
+  expect(store.put).toHaveBeenNthCalledWith(
+    1,
+    OBJECT,
+    Buffer.from(ARMORED),
+    "application/octet-stream",
+  );
+});
+
+test("the manifest follows its object, and names the server version, the seal key id and the digest of the stored text", async () => {
+  const { deps, store } = scriptedDeps();
+  await runOpenBaoSnapshot(deps, job);
+  const manifest = {
+    version: 1,
+    environment: "vps",
+    createdAt: "2026-11-23T04:05:06.000Z",
+    recipient: RECIPIENTS.join(","),
+    contents: {
+      kind: "openbao-raft-snapshot",
+      namespace: "openbao",
+      cluster: "openbao",
+      database: "raft",
+      format: "raft-snapshot",
+    },
+    artifact: {
+      file: "2026-11-23T04-05-06Z.snap.age",
+      sha256: sha256(ARMORED),
+      bytes: Buffer.byteLength(ARMORED),
+    },
+    target: { kind: "off-host" },
+    recipients: RECIPIENTS,
+    dump: { tool: "bao", version: "2.7.3" },
+    sealKeyId: SEAL_KEY_ID,
+  };
+  expect(store.put).toHaveBeenNthCalledWith(
+    2,
+    MANIFEST,
+    Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`),
+    "application/json",
+  );
+});
+
+test("the freshness record is written after the object and its manifest, and the run names both", async () => {
+  const { deps, store, record } = scriptedDeps();
+  await expect(runOpenBaoSnapshot(deps, job)).resolves.toEqual({
+    object: OBJECT,
+    manifest: MANIFEST,
+  });
+  expect(record.mock.invocationCallOrder[0]).toBeGreaterThan(
+    store.put.mock.invocationCallOrder[1]!,
+  );
+});
+
+test("an empty snapshot is refused before anything is encrypted or stored, and the message names the role's read path", async () => {
+  const { deps, runner, store } = scriptedDeps();
+  deps.openbao.snapshot = vi.fn(async () => Buffer.alloc(0));
+  await expect(runOpenBaoSnapshot(deps, job)).rejects.toThrow(
+    "OpenBao returned an empty snapshot, so nothing was encrypted or stored; check that the snapshot role may read sys/storage/raft/snapshot",
+  );
+  expect(runner.run).not.toHaveBeenCalled();
+  expect(store.put).not.toHaveBeenCalled();
+});
+
+test("a refused login stops the run before the snapshot is read, and nothing is stored", async () => {
+  const { deps, store } = scriptedDeps();
+  deps.openbao.login = vi.fn(async () => {
+    throw new Error("OpenBao refused the login");
+  });
+  await expect(runOpenBaoSnapshot(deps, job)).rejects.toThrow(
+    "OpenBao refused the login",
+  );
+  expect(deps.openbao.snapshot).not.toHaveBeenCalled();
+  expect(store.put).not.toHaveBeenCalled();
+});
+
+test("a job with a recipient that is not a public age key is refused before anything is read", async () => {
+  const { deps } = scriptedDeps();
+  await expect(
+    runOpenBaoSnapshot(deps, { ...job, recipients: [VPS, "age1short"] }),
+  ).rejects.toThrow('"age1short" is not a valid age recipient');
+  expect(deps.openbao.login).not.toHaveBeenCalled();
+});
 
 test("login posts the job's token and the role, and returns the client token that OpenBao issues", async () => {
   const fetch = vi.fn(
