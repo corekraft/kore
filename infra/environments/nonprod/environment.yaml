@@ -75,6 +75,7 @@
       "agent-sandbox-runtime-classes": false,
       "agent-substrate": true,
       "agent-runtime-operator-client": true,
+      "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": true,
       "database-backups": false,
       "backup-request-hook": false,
