@@ -83,6 +83,13 @@ function snapshotOn(day: number): string {
   return `${SNAPSHOT_PREFIX}/2026-11-${dd}T02-00-00Z.snap.age`;
 }
 
+test("the prune keeps the 14 newest snapshots and removes the older ones", () => {
+  const snapshots = Array.from({ length: 16 }, (_, index) =>
+    snapshotOn(index + 1),
+  );
+  expect(prunableBackups(snapshots)).toEqual([snapshotOn(1), snapshotOn(2)]);
+});
+
 test("the retention keeps the newest 14 OpenBao snapshots, and counts them apart from the databases", () => {
   const snapshots = Array.from({ length: 16 }, (_, index) =>
     snapshotOn(index + 1),

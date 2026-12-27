@@ -6,9 +6,9 @@ import {
   type OpenBaoSnapshotManifest,
 } from "./backup-openbao-manifest.js";
 import { openbaoSnapshotRole } from "./backup-records.js";
+import { encryptSnapshot } from "./backup-openbao-encrypt.js";
 import { backupRecipients } from "./backup-recipients.js";
 import type { ObjectStore } from "./backup-s3.js";
-import { ageArguments } from "./export.js";
 
 export const openbaoSnapshotDatabase = "raft";
 
@@ -42,18 +42,6 @@ export interface OpenBaoSnapshotOutcome {
 }
 
 type Fetch = typeof globalThis.fetch;
-
-async function encryptSnapshot(
-  runner: Runner,
-  recipients: readonly string[],
-  snapshot: Buffer,
-): Promise<string> {
-  const result = await runner.run("age", ageArguments(recipients), {
-    capture: true,
-    inputBytes: snapshot,
-  });
-  return result.stdout;
-}
 
 export async function runOpenBaoSnapshot(
   deps: OpenBaoSnapshotDeps,

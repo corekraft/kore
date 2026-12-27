@@ -8,6 +8,7 @@ import {
   type OpenBaoSnapshotJob,
 } from "./backup-openbao.js";
 import { sha256 } from "./export-manifest.js";
+import { snapshotOf } from "../testing/index.js";
 
 function fakeRecipient(fill: string): string {
   return ["age1", fill.repeat(58)].join("");
@@ -17,7 +18,7 @@ const NOW = new Date("2026-11-23T04:05:06.000Z");
 const VPS = fakeRecipient("q");
 const RECOVERY = fakeRecipient("p");
 const RECIPIENTS = [VPS, RECOVERY];
-const SNAPSHOT = Buffer.from([0, 255, 1, 2, 3]);
+const SNAPSHOT = snapshotOf();
 const ARMORED =
   "-----BEGIN AGE ENCRYPTED FILE-----\nFAKE\n-----END AGE ENCRYPTED FILE-----\n";
 const SEAL_KEY_ID = "kore-vps-static-seal-1";
@@ -140,6 +141,29 @@ test("an empty snapshot is refused before anything is encrypted or stored, and t
   expect(store.put).not.toHaveBeenCalled();
 });
 
+test("a snapshot that is not a complete archive is refused before anything is encrypted or stored", async () => {
+  const { deps, runner, store } = scriptedDeps();
+  deps.openbao.snapshot = vi.fn(async () => Buffer.from("cut short"));
+  await expect(runOpenBaoSnapshot(deps, job)).rejects.toThrow(
+    "OpenBao returned a snapshot that is not a complete gzip stream, so nothing was encrypted or stored",
+  );
+  expect(runner.run).not.toHaveBeenCalled();
+  expect(store.put).not.toHaveBeenCalled();
+});
+
+test("age output that is not an armored file is refused before anything is stored", async () => {
+  const { deps, runner, store } = scriptedDeps();
+  vi.mocked(runner.run).mockResolvedValueOnce({
+    stdout: "not armored",
+    stderr: "",
+    code: 0,
+  });
+  await expect(runOpenBaoSnapshot(deps, job)).rejects.toThrow(
+    "age did not return an armored age file, so nothing was stored",
+  );
+  expect(store.put).not.toHaveBeenCalled();
+});
+
 test("a refused login stops the run before the snapshot is read, and nothing is stored", async () => {
   const { deps, store } = scriptedDeps();
   deps.openbao.login = vi.fn(async () => {
@@ -201,7 +225,9 @@ test("a refused login names the role and the HTTP status, and never the response
 });
 
 test("the snapshot is read as the bytes OpenBao sends, with the token in its header", async () => {
-  const fetch = vi.fn(async () => new Response(SNAPSHOT, { status: 200 }));
+  const fetch = vi.fn(
+    async () => new Response(new Uint8Array(SNAPSHOT), { status: 200 }),
+  );
   const client = openbaoClient(
     "http://openbao.example:8200",
     fetch as unknown as typeof globalThis.fetch,

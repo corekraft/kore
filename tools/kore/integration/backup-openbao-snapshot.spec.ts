@@ -1,15 +1,16 @@
 import { expect, test } from "vitest";
 import {
   runOpenBaoSnapshot,
+  type ObjectStore,
   type OpenBaoClient,
-} from "../src/cluster/backup-openbao.js";
-import type { ObjectStore } from "../src/cluster/backup-s3.js";
+} from "../src/cluster/index.js";
+import { snapshotOf } from "../src/testing/index.js";
 import type { Runner, RunResult } from "../src/runtime/index.js";
 
 const NOW = new Date("2026-11-23T04:05:06.000Z");
 const VPS = ["age1", "q".repeat(58)].join("");
 const RECOVERY = ["age1", "p".repeat(58)].join("");
-const SNAPSHOT = Buffer.from([0, 255, 1, 2, 3]);
+const SNAPSHOT = snapshotOf();
 const ARMORED =
   "-----BEGIN AGE ENCRYPTED FILE-----\nFAKE\n-----END AGE ENCRYPTED FILE-----\n";
 const OBJECT = "vps/openbao/openbao/raft/2026-11-23T04-05-06Z.snap.age";
