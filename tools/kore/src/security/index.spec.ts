@@ -23,7 +23,7 @@ vi.mock("./smtp-secret.js");
 vi.mock("./trust.js");
 vi.mock("./cloudflare-token.js");
 
-test("the security barrel exposes exactly the local secret sync, local trust, local CA distribution and local CA read entry points, the SMTP credential entry points, the Cloudflare token entry points, the backup copy stub, the OpenBao secret store, and the token request names", () => {
+test("the security barrel exposes exactly the entry points that this spec lists", () => {
   expect(Object.keys(security).sort()).toEqual([
     "CheckAndSetRefused",
     "TOKEN_SERVICE",
