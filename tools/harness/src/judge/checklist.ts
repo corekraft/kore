@@ -10,6 +10,9 @@ export const ITEMS = [
   "principles-review",
   "expand-step",
   "pattern-match",
+  "production-turn-on",
+  "proof-run",
+  "activation-entry",
   "guardrail-activation",
   "evidence",
   "charter-review",
@@ -30,6 +33,9 @@ export type Findings = Readonly<
         Item,
         | "scan"
         | "expand-step"
+        | "production-turn-on"
+        | "proof-run"
+        | "activation-entry"
         | "guardrail-activation"
         | "evidence"
         | "charter-review"
@@ -41,6 +47,9 @@ export type Findings = Readonly<
   } & {
     scan?: Check;
     "expand-step"?: Check;
+    "production-turn-on"?: Check;
+    "proof-run"?: Check;
+    "activation-entry"?: Check;
     "guardrail-activation"?: Check;
     evidence?: Check;
     "charter-review"?: Check;
@@ -83,6 +92,9 @@ export function evaluateChecklist(
 }
 
 const AUDIT_WHEN_UNLISTED: readonly Item[] = [
+  "production-turn-on",
+  "proof-run",
+  "activation-entry",
   "evidence",
   "charter-review",
   "live-run",
@@ -132,6 +144,19 @@ function evidenceCheck(findings: readonly AuditFinding[]): Check {
       };
 }
 
+function activationAuditOf(
+  report: Report,
+  key: "runAudits" | "entryAudits",
+): Check | undefined {
+  const audits = (
+    report.hints?.["activation"] as
+      Partial<Record<"runAudits" | "entryAudits", string[]>> | undefined
+  )?.[key];
+  return audits === undefined
+    ? undefined
+    : { result: "fail", detail: audits.join("; ") };
+}
+
 export function applyChecklist(
   report: Report,
   modes: ItemModes,
@@ -141,6 +166,8 @@ export function applyChecklist(
   if (checks === undefined) {
     return report;
   }
+  const proofRun = activationAuditOf(report, "runAudits");
+  const entryRun = activationAuditOf(report, "entryAudits");
   const checklist = evaluateChecklist(
     {
       ci: checks.ci,
@@ -154,6 +181,13 @@ export function applyChecklist(
         report.patternMatches === true
           ? { result: "pass" }
           : { result: "fail", detail: report.patternMismatch ?? "" },
+      ...(report.hints?.["productionTurnOn"] === undefined
+        ? {}
+        : {
+            "production-turn-on": report.hints["productionTurnOn"] as Check,
+          }),
+      ...(proofRun === undefined ? {} : { "proof-run": proofRun }),
+      ...(entryRun === undefined ? {} : { "activation-entry": entryRun }),
       ...(report.guardrailChanges === undefined
         ? {}
         : {
