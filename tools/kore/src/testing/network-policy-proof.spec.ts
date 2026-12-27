@@ -5,6 +5,7 @@ import {
   connectCommand,
   deleteNamespaceArgs,
   denyPolicy,
+  grantOf,
   pairNamespaces,
   parseConnection,
   probePods,
@@ -13,7 +14,7 @@ import {
 } from "./network-policy-proof.js";
 import { pairEnforces } from "./network-policy-pair.js";
 import type { PairObservation } from "./network-policy-pair.js";
-import type { Json } from "./network-policy-proof.js";
+import type { Json, Pair } from "./network-policy-proof.js";
 
 vi.mock("./network-policy-pair.js", () => ({ pairEnforces: vi.fn() }));
 
@@ -37,8 +38,14 @@ function get(value: unknown, path: string): unknown {
     );
 }
 
-const podsOf = (names: typeof enrolled): Json[] =>
-  probePods(names, options).filter((doc) => doc.kind === "Pod");
+const podsOf = (names: typeof enrolled, pair: Pair): Json[] =>
+  probePods(names, options, pair).filter((doc) => doc.kind === "Pod");
+
+const podNamed = (pods: Json[], name: string): Json | undefined =>
+  pods.find((pod) => get(pod, "metadata.name") === name);
+
+const labelsOf = (pod: Json | undefined): Record<string, unknown> =>
+  (get(pod, "metadata.labels") ?? {}) as Record<string, unknown>;
 
 const observed = (
   baseline: PairObservation["baseline"],
@@ -83,7 +90,7 @@ test("the default-deny policy selects every pod of the target namespace and admi
 });
 
 test("the allow policy admits only the client-labelled pod of the source namespace on the server port", () => {
-  assert.deepEqual(get(allowPolicy(enrolled), "spec.ingress"), [
+  assert.deepEqual(get(allowPolicy(enrolled, "unenrolled"), "spec.ingress"), [
     {
       from: [
         {
@@ -98,8 +105,27 @@ test("the allow policy admits only the client-labelled pod of the source namespa
   ]);
 });
 
-test("the server and both client pods run the pinned image without root and without privilege escalation", () => {
-  const pods = podsOf(enrolled);
+test("the enrolled allow policy admits the HBONE port 15008 from the same source as the server port", () => {
+  const ingress = get(allowPolicy(enrolled, "enrolled"), "spec.ingress") as {
+    from: unknown;
+    ports: unknown;
+  }[];
+  assert.deepEqual(ingress[0]!.from, [
+    {
+      namespaceSelector: {
+        matchLabels: { "kubernetes.io/metadata.name": enrolled.source },
+      },
+      podSelector: { matchLabels: { "netpol-role": "client" } },
+    },
+  ]);
+  assert.deepEqual(ingress[0]!.ports, [
+    { protocol: "TCP", port: 8080 },
+    { protocol: "TCP", port: 15008 },
+  ]);
+});
+
+test("the server and both client pods of an unenrolled pair run the pinned image without root and without privilege escalation", () => {
+  const pods = podsOf(enrolled, "unenrolled");
   assert.equal(pods.length, 3);
   for (const pod of pods) {
     assert.equal(get(pod, "spec.containers.0.image"), options.image);
@@ -111,8 +137,17 @@ test("the server and both client pods run the pinned image without root and with
   }
 });
 
-test("only the allowed client carries the role label, so the denied client matches no allow rule", () => {
-  const labelled = podsOf(enrolled).filter(
+test("an enrolled pair adds a third client, and every one of its pods runs the pinned image without root", () => {
+  const pods = podsOf(enrolled, "enrolled");
+  assert.equal(pods.length, 4);
+  for (const pod of pods) {
+    assert.equal(get(pod, "spec.containers.0.image"), options.image);
+    assert.equal(get(pod, "spec.securityContext.runAsNonRoot"), true);
+  }
+});
+
+test("only the allowed client of an unenrolled pair carries the role label, so the denied client matches no allow rule", () => {
+  const labelled = podsOf(enrolled, "unenrolled").filter(
     (pod) => get(pod, "metadata.labels.netpol-role") === "client",
   );
   assert.deepEqual(
@@ -120,6 +155,65 @@ test("only the allowed client carries the role label, so the denied client match
     ["client-allowed"],
   );
   assert.equal(get(labelled[0], "metadata.namespace"), enrolled.source);
+});
+
+test("in an enrolled pair the allowed and the third client carry the role label, and the denied client carries none", () => {
+  const labelled = podsOf(enrolled, "enrolled").filter(
+    (pod) => get(pod, "metadata.labels.netpol-role") === "client",
+  );
+  assert.deepEqual(
+    labelled.map((pod) => get(pod, "metadata.name")),
+    ["client-allowed", "client-stranger"],
+  );
+});
+
+test("the identity rule grants the allowed client's account, and the third client and the denied client hold no granted account", () => {
+  const pods = podsOf(enrolled, "enrolled");
+  assert.equal(grantOf(enrolled), `${enrolled.source}/netpol-allowed`);
+  assert.equal(
+    get(podNamed(pods, "client-allowed"), "spec.serviceAccountName"),
+    "netpol-allowed",
+  );
+  assert.equal(
+    get(podNamed(pods, "client-stranger"), "spec.serviceAccountName"),
+    "netpol-stranger",
+  );
+  assert.equal(
+    get(podNamed(pods, "client-denied"), "spec.serviceAccountName"),
+    undefined,
+  );
+});
+
+test("the server pod of an enrolled pair carries the part-of label that the identity rule selects, and an unenrolled one carries none", () => {
+  assert.equal(
+    labelsOf(podNamed(podsOf(enrolled, "enrolled"), "netpol-target"))[
+      "app.kubernetes.io/part-of"
+    ],
+    "netpol-target",
+  );
+  assert.equal(
+    labelsOf(podNamed(podsOf(enrolled, "unenrolled"), "netpol-target"))[
+      "app.kubernetes.io/part-of"
+    ],
+    undefined,
+  );
+});
+
+test("an enrolled pair creates its two service accounts in the source namespace before its pods", () => {
+  const docs = probePods(enrolled, options, "enrolled");
+  assert.deepEqual(
+    docs
+      .slice(0, 2)
+      .map((doc) => [
+        get(doc, "kind"),
+        get(doc, "metadata.name"),
+        get(doc, "metadata.namespace"),
+      ]),
+    [
+      ["ServiceAccount", "netpol-allowed", enrolled.source],
+      ["ServiceAccount", "netpol-stranger", enrolled.source],
+    ],
+  );
 });
 
 test("the connect probe dials the target's Service by its cluster name", () => {
@@ -132,10 +226,18 @@ test("the connect probe dials the target's Service by its cluster name", () => {
   );
 });
 
-test("a connected socket reads as connected, a dropped or refused one as blocked, and anything else as an error", () => {
+test("the connect probe sends a request and reads the target's answer, so a bare TCP connect does not count", () => {
+  const script = connectCommand(enrolled.target).join(" ");
+  assert.ok(script.includes("GET / HTTP/1.1"));
+  assert.ok(script.includes('reply.endsWith("ok")'));
+});
+
+test("a connected socket reads as connected, a dropped, refused or reset one as blocked, and anything else as an error", () => {
   assert.equal(parseConnection("connected\n"), "connected");
   assert.equal(parseConnection("timeout\n"), "blocked");
   assert.equal(parseConnection("ECONNREFUSED\n"), "blocked");
+  assert.equal(parseConnection("ECONNRESET\n"), "blocked");
+  assert.equal(parseConnection("blocked\n"), "blocked");
   assert.equal(parseConnection("ENOTFOUND\n"), "error");
 });
 
