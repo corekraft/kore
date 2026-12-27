@@ -4,6 +4,7 @@ import {
   CheckAndSetRefused,
   checkRequestId,
   isReservedName,
+  requestKeyOf,
   reservedSuborgRefusal,
 } from "./secrets-token-request.js";
 import type { SuborgApiToken } from "./suborg-api-token-store.js";
@@ -11,6 +12,8 @@ import type { SuborgApiToken } from "./suborg-api-token-store.js";
 export const SUBORG_API_TOKEN_FLAG = "suborg-api-token-store";
 
 const permittedName = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
+const absentVersion = 0;
+const firstVersion = absentVersion + 1;
 const neutralRefusal =
   "The API token request was refused. Send a token of the suborg that the request names, then retry.";
 
@@ -18,6 +21,11 @@ type WriteStore = Pick<
   TokenStore,
   "writeToken" | "readTokenKeys" | "listTokens"
 >;
+
+export interface Written {
+  version: number;
+  resumed: boolean;
+}
 
 export interface SuborgApiTokenWriteOptions {
   store: WriteStore;
@@ -51,14 +59,17 @@ export function suborgApiTokenWriter({
     caller: Caller,
     token: SuborgApiToken,
     requestId: string,
-  ): Promise<{ readonly version: number }> {
+  ): Promise<Written> {
     guardRequest(gate, caller, token.suborg, token.name, "write");
     checkRequestId(requestId);
-    const { version } = await writeOnce(store, token, requestId, 0, "keep");
+    const before = await readCurrent(store, token);
+    const written = await writeOnce(store, token, requestId, before);
     log(
-      `Kept API token ${token.name} of suborg ${token.suborg} at version ${version}.`,
+      written.resumed
+        ? `Keep of API token ${token.name} of suborg ${token.suborg} wrote nothing. The version of request ID ${requestId} stands at version ${written.version}.`
+        : `Kept API token ${token.name} of suborg ${token.suborg} at version ${written.version}.`,
     );
-    return { version };
+    return written;
   }
 
   return { find, keep };
@@ -68,28 +79,42 @@ async function writeOnce(
   store: WriteStore,
   token: SuborgApiToken,
   requestId: string,
-  expectedVersion: number,
-  operation: "keep",
-): Promise<{ version: number }> {
+  before: TokenKeys | undefined,
+): Promise<Written> {
+  const key = requestKeyOf(requestId);
+  if (before !== undefined && before.keys.includes(key)) {
+    return resumeAt(before, token);
+  }
   try {
-    return await store.writeToken(
+    const { version } = await store.writeToken(
       token.suborg,
       token.name,
       token.value,
       requestId,
-      expectedVersion,
+      absentVersion,
     );
+    return { version, resumed: false };
   } catch (error) {
-    if (error instanceof CheckAndSetRefused) {
-      const current = await readCurrent(store, token);
-      throw new Error(
-        current === undefined
-          ? deletedNewestRefusal(token, operation)
-          : newerVersionRefusal(token, operation),
-      );
+    if (!(error instanceof CheckAndSetRefused)) {
+      throw new Error(scrubbed(error, [token.value]));
     }
-    throw new Error(scrubbed(error, [token.value]));
+    const after = await readCurrent(store, token);
+    if (after !== undefined && after.keys.includes(key)) {
+      return resumeAt(after, token);
+    }
+    throw new Error(
+      after === undefined
+        ? deletedNewestRefusal(token, "keep")
+        : newerVersionRefusal(token, "keep"),
+    );
   }
+}
+
+function resumeAt(current: TokenKeys, token: SuborgApiToken): Written {
+  if (current.version !== firstVersion) {
+    throw new Error(newerVersionRefusal(token, "keep"));
+  }
+  return { version: current.version, resumed: true };
 }
 
 async function readCurrent(

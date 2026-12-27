@@ -32,6 +32,28 @@ test("keeps the API token under its request ID in one write, with the value out 
   expect(fake.logs.join("\n")).not.toContain(acmeBilling.value);
 });
 
+test("a keep sent again with the same request ID resumes at its version and writes nothing", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  await writer.keep(acmeCaller, acmeBilling, requestA);
+  const again = await writer.keep(acmeCaller, acmeBilling, requestA);
+  expect(again).toEqual({ version: 1, resumed: true });
+  expect(fake.writes).toHaveLength(1);
+});
+
+test("a keep sent again with the same request ID and another value writes nothing, and its log says that the version of the request ID stands", async () => {
+  const fake = fakeStore();
+  const writer = writerFor(fake);
+  await writer.keep(acmeCaller, acmeBilling, requestA);
+  const other = { ...acmeBilling, value: `${acmeBilling.value}-other` };
+  await writer.keep(acmeCaller, other, requestA);
+  expect(fake.writes).toHaveLength(1);
+  expect(fake.logs).toContain(
+    `Keep of API token billing-sync of suborg acme wrote nothing. The version of request ID ${requestA} stands at version 1.`,
+  );
+  expect(fake.logs.join("\n")).not.toContain(other.value);
+});
+
 test("keep writes only a token that does not exist yet, so a second keep with a new request ID is refused with the find-then-rotate text", async () => {
   const fake = fakeStore();
   const writer = writerFor(fake);
@@ -123,7 +145,10 @@ test("a caller of the right suborg who lacks the role gets an error that names t
     );
   expect(refusal).toMatch(/write role/);
   expect(refusal).not.toMatch(/was refused/);
-  expect(fake.calls).toEqual(["writeToken acme billing-sync expected 0"]);
+  expect(fake.calls).toEqual([
+    "readTokenKeys acme billing-sync",
+    "writeToken acme billing-sync expected 0",
+  ]);
 });
 
 test("refuses a suborg or name outside the permitted form before the store is called, and never echoes a value", async () => {
