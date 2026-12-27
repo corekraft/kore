@@ -67,4 +67,16 @@ describe("what the role check says when it cannot read", () => {
     expect(message).toContain("the check failed (bad ledger line).");
     expect(message).not.toContain("launch records cannot be read");
   });
+  it("refuses with the check failing when the main checkout cannot be looked up", async () => {
+    const deps = await depsOf();
+    deps.fs.isDirectory = () => Promise.reject(new TypeError("no directory"));
+
+    const error = await requireJudge(deps, "merge").catch(
+      (thrown: unknown) => thrown,
+    );
+
+    expect((error as Error).message).toBe(
+      "Not allowed to merge this pull request: the check failed (no directory). Only a session with the role judge may. Rerun the command. If it fails again, report the message above to the one who started this session.",
+    );
+  });
 });

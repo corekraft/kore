@@ -13,6 +13,7 @@ import {
   writer,
   type Setup,
 } from "./caller-support.js";
+import { report } from "./caller-report.js";
 import { requireJudge, type JudgeAct } from "./caller.js";
 
 vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
@@ -156,7 +157,10 @@ describe("the causes the report names while the flag is off", () => {
     deps.fs.readLines = () => {
       throw new Error("EACCES: ledger");
     };
-    deps.fs.appendFile = () => Promise.reject(new Error("EACCES: append"));
+    deps.fs.appendFile = () =>
+      Promise.reject(
+        Object.assign(new Error("EACCES: append"), { code: "EACCES" }),
+      );
 
     await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
 
@@ -210,7 +214,10 @@ describe("the fix the report names for each fault that has none of its own", () 
     const deps = await depsOf({ on: false });
     const stderr = vi.fn<(text: string) => void>();
     deps.stderr = stderr;
-    deps.fs.appendFile = () => Promise.reject(new Error("EACCES: append"));
+    deps.fs.appendFile = () =>
+      Promise.reject(
+        Object.assign(new Error("EACCES: append"), { code: "EACCES" }),
+      );
 
     await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
 
@@ -256,6 +263,39 @@ describe("the fix the report names with each fault, in its line", () => {
     ]);
     expect(reports).toEqual([
       { act: "merge", cause: "check-failed", wouldRefuse: true },
+    ]);
+  });
+});
+
+describe("the fix the report names for each way the record fails", () => {
+  it("names the fix of a record that the ledger refuses", async () => {
+    const deps = await depsOf({ on: false });
+    const stderr = vi.fn<(text: string) => void>();
+    deps.stderr = stderr;
+
+    await report(deps, "/repo", "bogus" as JudgeAct, { role: "judge" });
+
+    expect(stderr.mock.calls.map(([text]) => text)).toEqual([
+      "judge-role-check reports only: bogus: would refuse: no, role judge.\n",
+      expect.stringMatching(
+        new RegExp(
+          `^judge-role-check reports only: the report could not be written to ${LEDGER}: .+\\. Correct the record as the message above says, then rerun the command\\.\\n$`,
+        ),
+      ),
+    ]);
+  });
+
+  it("names the fix of an unexpected error and does not stop", async () => {
+    const deps = await depsOf({ on: false });
+    const stderr = vi.fn<(text: string) => void>();
+    deps.stderr = stderr;
+    deps.fs.appendFile = () => Promise.reject(new TypeError("no append"));
+
+    await expect(requireJudge(deps, "merge")).resolves.toBeUndefined();
+
+    expect(stderr.mock.calls.map(([text]) => text)).toEqual([
+      "judge-role-check reports only: merge: would refuse: no, role judge.\n",
+      `judge-role-check reports only: the report could not be written to ${LEDGER}: no append. Report the message above to the one who started this session.\n`,
     ]);
   });
 });

@@ -10,7 +10,7 @@ const failure = (code: string) =>
 
 function files(
   entries: Record<string, string>,
-  missing = failure("ENOENT"),
+  missing: unknown = failure("ENOENT"),
 ): FileSystem {
   return {
     isDirectory: (path: string) =>
@@ -59,6 +59,16 @@ describe("the main checkout the role check reads", () => {
     "Run the command and the harness bundle from a whole git checkout, then rerun.";
   const readable = (code: string) =>
     `Check that /tree exists and is readable (${code}), then rerun.`;
+
+  it("rethrows a lookup error that carries no code", async () => {
+    const bug = new TypeError("the pointer is not text");
+    const deps = {
+      fs: files({ "/tree/.git": "gitdir: /gone\n" }, bug),
+      cwd: "/tree",
+    };
+
+    await expect(mainCheckoutOf(deps, "merge")).rejects.toBe(bug);
+  });
 
   it.each([
     ["ENOENT", whole],

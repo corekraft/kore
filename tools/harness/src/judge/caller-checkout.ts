@@ -54,10 +54,13 @@ export async function mainCheckoutOf(
       (bundle === undefined ? undefined : await commonCheckout(fs, bundle)) ??
       (await checkoutHolding(fs, cwd));
   } catch (error) {
-    const { code = "", message } = error as NodeJS.ErrnoException;
+    const { code, message } = error as NodeJS.ErrnoException;
+    if (typeof code !== "string") {
+      throw error;
+    }
     const next = BROKEN_POINTER.has(code)
       ? "Run the command and the harness bundle from a whole git checkout, then rerun."
-      : `Check that ${bundle ?? cwd} exists and is readable (${code || message}), then rerun.`;
+      : `Check that ${bundle ?? cwd} exists and is readable (${code}), then rerun.`;
     throw new JudgeError(
       `The role of this session cannot be checked: the main checkout cannot be found from ${bundle ?? cwd} or ${cwd} (${message}). ${next}`,
     );

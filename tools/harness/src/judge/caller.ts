@@ -163,9 +163,21 @@ function refusal(act: JudgeAct, fault: Fault): string {
   return `${head}: ${fault.cause}${detail} Only a session with the role ${roles.join(" or ")} may. ${next}`;
 }
 
+const refuseUnexpected =
+  (act: JudgeAct) =>
+  (error: unknown): never => {
+    if (error instanceof JudgeError) {
+      throw error;
+    }
+    throw new JudgeError(refusal(act, checkFailed(error)));
+  };
+
 export async function requireJudge(deps: Deps, act: JudgeAct): Promise<void> {
-  const main = await mainCheckoutOf(deps, act);
-  if (!(await localFlagOn(deps.fs, main, JUDGE_ROLE_FLAG))) {
+  const main = await mainCheckoutOf(deps, act).catch(refuseUnexpected(act));
+  const flagOn = await localFlagOn(deps.fs, main, JUDGE_ROLE_FLAG).catch(
+    refuseUnexpected(act),
+  );
+  if (!flagOn) {
     await observe(deps, main, act);
     return;
   }
