@@ -455,6 +455,21 @@ class CredentialProviderServerTest {
     }
 
     @Test
+    fun `keeps a connection open under the default maximum age, so the age test above can fail`() {
+        val pki = TestPki(dir)
+        val client = pki.clientCredentials(CLIENT_IDENTITY)
+        val running = startIfEnabled(settingsOf(serverEnv(pki)), FakeGrants(), FakeStore()) {}!!
+        val socket = connect(clientContext(pki, client), running.port)
+
+        try {
+            assertFalse(drain(socket, Duration.ofSeconds(2)), "the connection closed under the default maximum age")
+        } finally {
+            socket.close()
+            running.close()
+        }
+    }
+
+    @Test
     fun `refuses a client certificate with a second URI name, even when the SPIFFE ID is one of them`() {
         val pki = TestPki(dir)
         val double = pki.clientCredentials(CLIENT_IDENTITY, "spiffe://cluster.local/ns/other/sa/other")
@@ -527,7 +542,9 @@ class CredentialProviderServerTest {
 
     private fun connect(context: SSLContext, port: Int): SSLSocket {
         val socket = context.socketFactory.createSocket("localhost", port) as SSLSocket
+        socket.sslParameters = socket.sslParameters.apply { applicationProtocols = arrayOf("h2") }
         socket.startHandshake()
+        assertEquals("h2", socket.applicationProtocol, "the server did not agree to HTTP/2")
         socket.outputStream.write(HTTP2_PREFACE)
         socket.outputStream.flush()
         return socket
