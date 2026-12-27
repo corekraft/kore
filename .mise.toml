@@ -638,6 +638,10 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 description = "Render the golden-path delivery chart with real helm and check that revision accepts proof/<flag> on nonprod, refuses it on prod, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-proof-chart.spec.ts"
 
+[tasks.test-golden-path-ingress-limit-chart]
+description = "Render the golden-path workload and delivery charts with real helm and check the two NetworkPolicies that golden-path-ingress-limit renders in the release namespace. The release-namespace policy admits the app's own pods, the shared gateways named by the ingress values, the database operator namespace in the values, and the mesh probe address. The database policy admits only the kore-backup namespace on TCP 5432, to the pods that carry the database pod label. The chart spec checks both policies. The refusal spec checks that a render with no shared gateway, no internal gateway, or no database operator values is refused. The delivery chart spec checks what the ApplicationSet passes to each workload. With the flag off, no render changes. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-ingress-limit-chart.spec.ts integration/config/golden-path-delivery-ingress-limit-chart.spec.ts integration/config/golden-path-ingress-limit-refusal.spec.ts"
+
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
 run = ["mise run test-integration-kore", "mise run test-integration-harness"]
