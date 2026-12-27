@@ -4,7 +4,9 @@ import {
   backupObject,
   backupStamp,
   ledgerObject,
+  openbaoSnapshotObject,
   parseBackupObject,
+  parseOpenBaoSnapshotObject,
   serviceBackupObject,
 } from "./backup-layout.js";
 
@@ -93,6 +95,43 @@ test("a key that backupObject could not have written is refused before anything 
       `"${key}" is not an object the vps backup target holds; use the key the backup printed, <environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.sql.age`,
     );
   }
+});
+
+const snapshotTarget = {
+  environment: "vps",
+  namespace: "openbao",
+  cluster: "openbao",
+  database: "raft",
+};
+const snapshotKey = "vps/openbao/openbao/raft/2026-11-23T04-05-06Z.snap.age";
+
+test("an OpenBao snapshot lives under the raft database of its cluster and ends in .snap.age", () => {
+  expect(openbaoSnapshotObject(snapshotTarget, "2026-11-23T04-05-06Z")).toEqual(
+    {
+      object: snapshotKey,
+      file: "2026-11-23T04-05-06Z.snap.age",
+      manifest: `${snapshotKey}${MANIFEST_SUFFIX}`,
+    },
+  );
+});
+
+test("a database restore refuses a key that names an OpenBao snapshot, and says what the snapshot is", () => {
+  expect(() => parseBackupObject(snapshotKey, "vps")).toThrow(
+    `"${snapshotKey}" is an OpenBao snapshot, not a database backup: no database is restored from it, and nothing was read or decrypted. The OpenBao snapshot restore is kore data openbao-restore, built by [Restore an OpenBao snapshot from the controller into a fresh instance](https://github.com/corekraft/kore/issues/1660)`,
+  );
+});
+
+test("an OpenBao snapshot key reads back into its parts, and a database key is refused by the snapshot parser", () => {
+  expect(parseOpenBaoSnapshotObject(snapshotKey, "vps")).toEqual({
+    ...snapshotTarget,
+    file: "2026-11-23T04-05-06Z.snap.age",
+    object: snapshotKey,
+    manifest: `${snapshotKey}${MANIFEST_SUFFIX}`,
+  });
+  const database = "vps/golden-path/pg-main/app/2026-11-23T04-05-06Z.sql.age";
+  expect(() => parseOpenBaoSnapshotObject(database, "vps")).toThrow(
+    `"${database}" is not an OpenBao snapshot the vps backup target holds; use the key the snapshot job printed, <environment>/<namespace>/<cluster>/raft/<UTC timestamp>.snap.age`,
+  );
 });
 
 const serviceTarget = {

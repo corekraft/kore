@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import type { DrillEvidenceRecord } from "./backup-evidence.js";
 import type { BackupManifest } from "./backup-manifest.js";
+import type { OpenBaoSnapshotManifest } from "./backup-openbao-manifest.js";
 import {
   drillEvidenceOf,
   drillStatusOf,
@@ -8,6 +9,7 @@ import {
   ledgerCopyWarning,
   ledgerListPrefix,
   newestListedLedgerCopy,
+  openbaoSnapshotRecordOf,
 } from "./backup-freshness.js";
 
 vi.mock("./export-manifest.js", () => ({
@@ -213,4 +215,37 @@ test("a newest listed copy more than 48 hours old warns, naming its time, this r
   expect(ledgerCopyWarning(newest, NOW)).toBe(
     "the newest listed stage ledger copy was made at 2026-11-21T04:05:05.000Z, more than 48 hours before this run at 2026-11-23T04:05:06.000Z; a daily copy has been missed, so check the run log of kore-ledger-copy.timer with journalctl -u kore-ledger-copy.service on kore-agents",
   );
+});
+
+test("the freshness record of an OpenBao snapshot names its cluster, takes the digest and size of the stored text, and carries no drill status", () => {
+  const snapshot: OpenBaoSnapshotManifest = {
+    version: 1,
+    environment: "vps",
+    createdAt: "2026-11-23T04:05:06.000Z",
+    recipient: "age1vps,age1recovery",
+    contents: {
+      kind: "openbao-raft-snapshot",
+      namespace: "openbao",
+      cluster: "openbao",
+      database: "raft",
+      format: "raft-snapshot",
+    },
+    artifact: {
+      file: "2026-11-23T04-05-06Z.snap.age",
+      sha256: "digest-of-the-armored-text",
+      bytes: 7,
+    },
+    target: { kind: "off-host" },
+    recipients: ["age1vps", "age1recovery"],
+    dump: { tool: "bao", version: "2.7.3" },
+    sealKeyId: "kore-vps-static-seal-1",
+  };
+  expect(openbaoSnapshotRecordOf(snapshot, Buffer.from("ARMORED"))).toEqual({
+    database: "openbao",
+    manifestDigest: "digest-of-the-armored-text",
+    sizeBytes: 7,
+    time: "2026-11-23T04:05:06.000Z",
+    uploadDigest: "sha256:ARMORED",
+    uploadSizeBytes: 7,
+  });
 });
