@@ -21,10 +21,6 @@ const UNUSED_UNTIL_DEPLOYED: Record<string, string> = {
     "nothing deploys the backup image until the scheduled backup job is built (ADR 0155)",
   "canary-prober": "no file hands the digest to the chart yet",
   keycloak: "no file hands the digest to the Identity chart yet",
-  "agent-runtime-service":
-    "no file hands the digest to the chart yet; the workload pulls the image only while the agent-runtime-service flag is on",
-  "agent-runtime-agent-sandbox":
-    "no file hands the digest to the chart yet; agent substrate pulls the sandbox only once sandbox.image names it",
 };
 
 test("every platform image in the version catalog is pinned tag@sha256 digest", async () => {

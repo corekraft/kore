@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import {
+  featureEnabled,
   gatewayEntryPort,
   loadRepository,
   platformPlan,
@@ -97,6 +98,10 @@ async function proofOptions(
     storeName: secrets.storeName,
     source: { key: "reference-app", property: "API_TOKEN" },
     target: { secret: "proof-target", key: "PROOF_KEY" },
+    sharedGateway: featureEnabled(
+      cluster.repository.environment,
+      "platform-shared-gateway",
+    ),
   };
 }
 

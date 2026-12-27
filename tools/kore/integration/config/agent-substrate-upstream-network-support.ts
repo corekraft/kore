@@ -139,7 +139,11 @@ function installedPolicyTests() {
 
   test("changes no other network policy of upstream, and leaves out the two that it must not install", async () => {
     const changed = ["ate-api-server", "atenet-router", "atenet-egress"];
-    const added = ["ate-golden-store", "atenet-egress-outbound"];
+    const added = [
+      "ate-golden-store",
+      "atenet-egress-outbound",
+      "golden-digest",
+    ];
     const others = (all: Record<string, Manifest>) =>
       Object.entries(all).filter(([name]) => !changed.includes(name));
     const installed = await installedPolicies();

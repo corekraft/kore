@@ -2,9 +2,11 @@ import { basename } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   commandOf,
+  execGlobQualifier,
   firstPositional,
   hasFlag,
   isKore,
+  rawWords,
   scriptOf,
   splitOpenSegments,
   shellText,
@@ -99,11 +101,113 @@ describe("shellText", () => {
     expect(shellText("ls -la")).toBe("ls -la");
     expect(shellText("cat <<EOF")).toBe("cat <<EOF");
   });
+
+  it("cuts a command at a newline that is not a line join", () => {
+    expect(shellText("cat <<EOF \\\n&& gh pr merge 1\nbody\nEOF")).toBe(
+      "cat <<EOF \\\n&& gh pr merge 1",
+    );
+  });
+
+  it("keeps the heredoc line whole when its body ends a line with a backslash", () => {
+    expect(shellText("cat <<EOF\nbody \\\nrm -rf /\nEOF")).toBe("cat <<EOF");
+  });
 });
 
 describe("shell escapes and edge cases", () => {
   it("keeps an escaped quote inside double quotes as one word", () => {
     expect(splitSegments('echo "a\\"b"')).toEqual([["echo", 'a"b']]);
+  });
+
+  it("finds a glob qualifier whose parenthesis follows a line join", () => {
+    expect(execGlobQualifier("ls *\\\n(e:'rm -rf /':)")).toBe(
+      "*(e:'rm -rf /':)",
+    );
+  });
+});
+
+describe("a line that continues on the next line", () => {
+  it("judges a continued line as the same command on one line", () => {
+    expect(splitSegments("git \\\npush origin main")).toEqual(
+      splitSegments("git push origin main"),
+    );
+  });
+
+  it("joins a word that is broken inside it, as the shell does", () => {
+    expect(splitSegments("git pu\\\nsh origin main")).toEqual([
+      ["git", "push", "origin", "main"],
+    ]);
+  });
+
+  it("judges gh pr merge broken between its words and inside a word", () => {
+    expect(splitSegments("gh pr \\\nmerge 1 --squash")).toEqual([
+      ["gh", "pr", "merge", "1", "--squash"],
+    ]);
+    expect(splitSegments("gh pr me\\\nrge 1 --squash")).toEqual([
+      ["gh", "pr", "merge", "1", "--squash"],
+    ]);
+  });
+
+  it("judges a harness judge command broken between its words and inside a word", () => {
+    expect(
+      splitSegments("node skills/bin/harness.mjs judge \\\nmerge 1"),
+    ).toEqual([["node", "skills/bin/harness.mjs", "judge", "merge", "1"]]);
+    expect(
+      splitSegments("node skills/bin/harness.mjs jud\\\nge approve 1"),
+    ).toEqual([["node", "skills/bin/harness.mjs", "judge", "approve", "1"]]);
+  });
+
+  it("joins a break inside double quotes, and reads a glob broken across lines as a glob", () => {
+    expect(splitSegments('git "pu\\\nsh" origin main')).toEqual([
+      ["git", "push", "origin", "main"],
+    ]);
+    expect(rawWords('"pu\\\nsh"')).toEqual([
+      { text: "push", glob: false, equals: false },
+    ]);
+    expect(rawWords("ls *\\\n.ts")).toEqual([
+      { text: "ls", glob: false, equals: false },
+      { text: "*.ts", glob: true, equals: false },
+    ]);
+  });
+
+  it("keeps the backslash and the newline inside single quotes", () => {
+    expect(splitSegments("echo 'a\\\nb'")).toEqual([["echo", "a\\\nb"]]);
+    expect(rawWords("echo 'a\\\nb'")).toEqual([
+      { text: "echo", glob: false, equals: false },
+      { text: "a\\\nb", glob: false, equals: false },
+    ]);
+  });
+
+  it("keeps the backslash and the newline inside an ANSI-C $'...' word", () => {
+    expect(rawWords("echo $'a\\\nb'")).toEqual([
+      { text: "echo", glob: false, equals: false },
+      { text: "a\\\nb", glob: false, equals: false },
+    ]);
+  });
+});
+
+describe("a line that continues: commands and redirects", () => {
+  it("judges a break right after a word as the word ending at the separator", () => {
+    expect(splitSegments("git push\\\n; rm x")).toEqual([
+      ["git", "push"],
+      ["rm", "x"],
+    ]);
+  });
+
+  it("judges a normal long read command over two lines as one command", () => {
+    expect(
+      splitSegments("git log --oneline \\\n  --max-count=5 -- docs/index.md"),
+    ).toEqual([
+      ["git", "log", "--oneline", "--max-count=5", "--", "docs/index.md"],
+    ]);
+  });
+
+  it("judges a redirect that a break splits from its target as the one-line redirect", () => {
+    expect(splitSegments("echo x\\\n>file")).toEqual(
+      splitSegments("echo x>file"),
+    );
+    expect(splitSegments("echo 2>\\\n&1 | cat")).toEqual(
+      splitSegments("echo 2>&1 | cat"),
+    );
   });
 });
 

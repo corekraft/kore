@@ -6,6 +6,7 @@ import {
   recordSendBackEvent,
   sendBackBody,
   sendBackLabel,
+  trustOf,
 } from "../judge/index.js";
 import { signedBody } from "../sender/index.js";
 import { FAILED } from "./output.js";
@@ -19,8 +20,12 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   sendBackBody: vi.fn(),
   sendBackLabel: vi.fn(() => "LABEL @abc1234"),
   sendBackLedgerOf: vi.fn(() => Promise.resolve(LEDGER)),
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
 }));
-vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
+  signedBody: vi.fn(),
+}));
 
 const HEAD = "abc1234def5678";
 const LEDGER = { ledger: true };
@@ -201,6 +206,39 @@ describe("session spawn records the conflict and checks its origin", () => {
   });
 });
 
+describe("session spawn reads the comments with their author type when the trust is on", () => {
+  it("hands hasSentBack the REST comments, with the author type, and the owner trust", async () => {
+    const d = deps(viewOf("CONFLICTING"));
+    const rows = [
+      {
+        body: "too slow",
+        created_at: "2026-12-24T00:00:00Z",
+        user: { login: "someone", type: "User" },
+      },
+    ];
+    d.runner.run.mockImplementation(async (_command, args) => ({
+      code: 0,
+      stdout:
+        args[0] === "api" ? JSON.stringify([rows]) : viewOf("CONFLICTING"),
+      stderr: "",
+    }));
+    vi.mocked(trustOf).mockResolvedValueOnce({ owner: "junners" });
+
+    await judgeConflictRefusal(d, "judge", "42");
+
+    expect(hasSentBack).toHaveBeenCalledWith(
+      {
+        comments: [
+          expect.objectContaining({ author: "someone", type: "User" }),
+        ],
+        headSha: HEAD,
+      },
+      CONFLICT_TEXT,
+      { owner: "junners" },
+    );
+  });
+});
+
 describe("session spawn does not repost a conflict send-back on a rerun", () => {
   it("posts nothing on a rerun when the same send-back is already on the head, still records it, and still refuses", async () => {
     vi.mocked(hasSentBack).mockReturnValueOnce(true);
@@ -212,6 +250,7 @@ describe("session spawn does not repost a conflict send-back on a rerun", () => 
     expect(hasSentBack).toHaveBeenCalledExactlyOnceWith(
       { comments: [{ body: "earlier comment" }], headSha: HEAD },
       CONFLICT_TEXT,
+      undefined,
     );
     expect(postsOf(d)).toEqual([]);
     expect(recordSendBackEvent).toHaveBeenCalledOnce();

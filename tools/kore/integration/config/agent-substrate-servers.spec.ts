@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { findRoot, loadRepository } from "../../src/config/index.js";
+import { testedElsewhere } from "./agent-substrate-upstream-render-support.js";
 
 const run = promisify(execFile);
 const store = "ate-golden-store";
@@ -252,7 +253,6 @@ test("renders each service account, service and disruption budget of the servers
     ...(await upstream("atelet.yaml")),
   ]);
   expect(expected.length).toBeGreaterThan(0);
-  const testedElsewhere = [store, "atenet-router", "atenet-egress", "postgres"];
   const installed = (await rendered()).filter(
     (m) => !testedElsewhere.includes(m.metadata.name),
   );
