@@ -29,7 +29,7 @@ private val PRODUCT_PATTERN = Regex("[a-z0-9-]{1,40}")
 private val SCHEMA_MARKERS = listOf("ghp_", "github_pat_", "-----BEGIN", "/home/", "/Users/", "~/", "@")
 
 sealed interface SubjectBuild {
-    data class Built(val subject: LaneSubject) : SubjectBuild
+    data class Built(val subject: LaneSubject, val notices: List<String> = emptyList()) : SubjectBuild
 
     data class Refused(val code: String, val message: String) : SubjectBuild
 }
@@ -82,7 +82,14 @@ fun buildSubject(
         }
         subject = subjectOf(product, now, counts, chosen, lists)
     }
-    return SubjectBuild.Built(subject)
+    val notices = chosen.mapNotNull { candidate ->
+        if (shouldReplaceTitle(candidate.line.request.title)) {
+            "refused title for request at ${candidate.line.request.link}"
+        } else {
+            null
+        }
+    }
+    return SubjectBuild.Built(subject, notices)
 }
 
 private fun candidateIsValid(candidate: Candidate): Boolean {
@@ -259,8 +266,9 @@ private fun subjectOf(
 
 private fun laneRequestOf(candidate: Candidate): LaneRequest {
     val source = candidate.line.request
+    val titleRefused = shouldReplaceTitle(source.title)
     val title =
-        if (shouldReplaceTitle(source.title)) {
+        if (titleRefused) {
             numberFromLink(source.link)
         } else {
             takeAtCharacter(source.title, MAX_TITLE_CHARACTERS)
