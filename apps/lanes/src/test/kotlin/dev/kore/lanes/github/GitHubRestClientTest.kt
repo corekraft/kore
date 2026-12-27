@@ -227,7 +227,7 @@ class GitHubRestClientTest {
     }
 
     @Test
-    fun `a GraphQL answer 403 with a secondary rate limit message gets rate-limited`() {
+    fun `the failure keeps the body of the GitHub answer`() {
         @Suppress("UNCHECKED_CAST")
         val response = mock(HttpResponse::class.java) as HttpResponse<String>
         given(response.statusCode()).willReturn(403)
@@ -236,7 +236,8 @@ class GitHubRestClientTest {
 
         assertThatThrownBy { client(null).graphql("query { }") }
             .isInstanceOfSatisfying(GitHubRequestFailed::class.java) { failure ->
-                assertThat(failure.message).contains("403")
+                assertThat(failure.status).isEqualTo(403)
+                assertThat(failure.body).contains("secondary rate limit")
             }
     }
 }
