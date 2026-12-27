@@ -80,4 +80,4 @@ For a flip that has an entry in `infra/activations.yaml`, the judge precheck pic
 
 This replaces the judge bullet in "What the gate does not change" for a flip with an entry. A flip with no entry is not refused by the gate. The judge lists it as an audit item.
 
-On `origin/main`, the judge did not compare an entry's proof with the proof on the head, so this refusal is new in the judge. The run gate in `flag activate` is the same code as on `origin/main`.
+On `origin/main`, the judge precheck of the activation pattern refused each change of `infra/activations.yaml`. Thus, this gate refuses no change that `origin/main` accepted. The run gate in `flag activate` is the same code as on `origin/main`.
