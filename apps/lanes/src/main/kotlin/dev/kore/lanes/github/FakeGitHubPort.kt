@@ -57,7 +57,12 @@ class FakeGitHubPort : GitHubPort {
         held[number]?.let { LinkedIssue(number, it.title, "https://github.com/corekraft/kore/issues/$number", it.view.labels) }
 
     override fun issue(number: Int): GitHubResult<IssueView> =
-        held[number]?.let { GitHubResult.Done(it.view) } ?: notHeld(number)
+        held[number]?.let { entry ->
+            val filteredBlockers = entry.view.openBlockers.filter { blocker ->
+                held[blocker]?.view?.state != IssueState.CLOSED
+            }
+            GitHubResult.Done(entry.view.copy(openBlockers = filteredBlockers))
+        } ?: notHeld(number)
 
     override fun parent(number: Int): GitHubResult<Int?> =
         held[number]?.let { GitHubResult.Done(it.parent) } ?: notHeld(number)

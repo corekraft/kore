@@ -154,7 +154,7 @@ class EligibilityTest {
     }
 
     @Test
-    fun `returns has-open-blocker when blocker number is a closed local issue`() {
+    fun `a closed blocker does not count`() {
         port.hold(
             number = 17,
             state = IssueState.OPEN,
@@ -165,6 +165,6 @@ class EligibilityTest {
         port.hold(number = 18, state = IssueState.CLOSED)
 
         val result = eligibility(17, port)
-        assertEquals(GitHubResult.Done("has-open-blocker"), result)
+        assertEquals(GitHubResult.Done("eligible"), result)
     }
 }
