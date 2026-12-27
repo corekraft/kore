@@ -10,6 +10,7 @@ import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkTicketTaken
 import dev.kore.agentruntime.work.WorkNoResult
 import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRecordUnreadable
@@ -94,6 +95,8 @@ private const val WORK_BUSY_NEXT = "Each agent sandbox takes one ticket, and thi
 private const val WORK_BUSY_FURTHER_NEXT = "The ticket before this one in this agent sandbox is not finished, or its checked " +
     "result is not taken yet. Wait until its work ends, take its result with GET .../work/result, then send this ticket again. " +
     "A refused or failed ticket has no result to take, so start a new agent sandbox for this ticket."
+private const val WORK_TAKEN_NEXT = "The result of this ticket was already taken in this agent sandbox, so the service starts no work for it again. " +
+    "Send the call with a new ticket number, then send the call again."
 private const val WORK_REFUSED_CLAUDE_NEXT = "Nothing runs. Claude Code must wait at an empty input line in ~/work. " +
     "Attach, bring it there, then send the same call again."
 private const val WORK_REFUSED_SOURCE_NEXT = "Nothing runs. The relay refuses the source of the ticket, " +
@@ -307,13 +310,11 @@ class ApiErrors {
 
     @ExceptionHandler
     fun workBusy(error: WorkBusy): ResponseEntity<ApiError> =
-        refuse(
-            HttpStatus.CONFLICT,
-            "WORK_BUSY",
-            error,
-            emptyMap(),
-            message = if (error.furtherTicket) WORK_BUSY_FURTHER_NEXT else WORK_BUSY_NEXT,
-        )
+        refuse(HttpStatus.CONFLICT, "WORK_BUSY", error, emptyMap(), message = if (error.furtherTicket) WORK_BUSY_FURTHER_NEXT else WORK_BUSY_NEXT)
+
+    @ExceptionHandler
+    fun workTicketTaken(error: WorkTicketTaken): ResponseEntity<ApiError> =
+        refuse(HttpStatus.CONFLICT, "WORK_TAKEN", error, emptyMap(), message = WORK_TAKEN_NEXT)
 
     @ExceptionHandler
     fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =

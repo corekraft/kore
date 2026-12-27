@@ -367,7 +367,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "WORK_SANDBOX: the agent sandbox is not marked, not held or refuses work. WORK_BUSY: a ticket already works in the agent sandbox, or, with the flag agent-runtime.ticket-work-repeat on, the checked result of the ticket before is not taken yet. WORK_REFUSED: the relay did not start the ticket, and nothing runs; the message says what to do next. WORK_SECRET: a secret is in the result of an earlier ticket.",
+            "description": "WORK_SANDBOX: the agent sandbox is not marked, not held or refuses work. WORK_BUSY: a ticket already works in the agent sandbox, or, with the flag agent-runtime.ticket-work-repeat on, the checked result of the ticket before is not taken yet. WORK_TAKEN: the result of this ticket was already taken in the agent sandbox, so the ticket starts no work again. WORK_REFUSED: the relay did not start the ticket, and nothing runs; the message says what to do next. WORK_SECRET: a secret is in the result of an earlier ticket.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {

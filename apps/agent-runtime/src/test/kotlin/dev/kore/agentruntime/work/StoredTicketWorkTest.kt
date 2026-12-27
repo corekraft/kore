@@ -30,6 +30,8 @@ class StoredTicketWorkTest {
     private val owner = "end the sandbox, then end the session in the account settings"
     private val warnings = mutableListOf<Pair<String, String>>()
     private val relay = FakeRelay()
+    private val runs = RunNumberRelay()
+    private fun furtherWork() = StoredTicketWork(volume, sources, runs) { sandbox, text -> warnings += sandbox to text }
     private val json = JsonMapper.builder().build()
     private var sourceReads = 0
     private val sources =
@@ -83,13 +85,14 @@ class StoredTicketWorkTest {
             sandbox: String,
             ticket: String,
             archive: ByteArray,
+            run: Int,
         ): RelayState {
             startFailure?.let { throw it }
             starts += Triple(sandbox, ticket, archive)
             return startState
         }
 
-        override fun read(sandbox: String): RelayState? {
+        override fun read(sandbox: String, run: Int): RelayState? {
             reads += 1
             readFailure?.let { throw it }
             return readState
@@ -569,17 +572,30 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `a further ticket starts once the checked result of the ticket before was taken, and holds no change of that ticket`() {
-        relay.startState = RelayState.Ended(listOf(doc()))
-        work().call("sb", 1234)
-        work().resultBytes("sb")
-        relay.startState = RelayState.Ended(listOf(doc("docs/next.md", "second")))
-        assertEquals(WorkState.CHECKED, work().call("sb", 5678, furtherTickets = true).state)
-        assertEquals(2, relay.starts.size)
-        val result = json.readTree(work().resultBytes("sb"))
+    fun `a further ticket starts run two once the checked result of the ticket before was taken, and holds no change of that ticket`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        furtherWork().resultBytes("sb")
+        runs.changes = listOf(doc("docs/next.md", "second"))
+        assertEquals(WorkState.CHECKED, furtherWork().call("sb", 5678, furtherTickets = true).state)
+        assertEquals(listOf(1, 2), runs.starts.map { it.first })
+        val result = json.readTree(furtherWork().resultBytes("sb"))
         assertEquals(5678, result.get("ticket").asInt())
         assertEquals(1, result.get("files").size())
         assertEquals("docs/next.md", result.get("files").get(0).get("path").asText())
+    }
+
+    @Test
+    fun `a late repeat of a ticket whose result was taken is refused with WorkTicketTaken and starts no work`() {
+        runs.changes = listOf(doc())
+        furtherWork().call("sb", 1234)
+        furtherWork().resultBytes("sb")
+        runs.changes = listOf(doc("docs/next.md", "second"))
+        furtherWork().call("sb", 5678, furtherTickets = true)
+        furtherWork().resultBytes("sb")
+        assertThrows<WorkTicketTaken> { furtherWork().call("sb", 1234, furtherTickets = true) }
+        assertEquals(2, runs.starts.size)
+        assertEquals(5678, json.readTree(furtherWork().resultBytes("sb")).get("ticket").asInt())
     }
 
     @Test
@@ -596,8 +612,8 @@ class StoredTicketWorkTest {
     fun `resultBytes records the take in the work file`() {
         relay.startState = RelayState.Ended(listOf(doc()))
         work().call("sb", 1234)
-        assertFalse(json.readTree(Files.readAllBytes(file("work.json"))).get("taken").asBoolean())
+        assertEquals(0, json.readTree(Files.readAllBytes(file("work.json"))).get("takenTickets").size())
         work().resultBytes("sb")
-        assertTrue(json.readTree(Files.readAllBytes(file("work.json"))).get("taken").asBoolean())
+        assertEquals(1234, json.readTree(Files.readAllBytes(file("work.json"))).get("takenTickets").get(0).asInt())
     }
 }

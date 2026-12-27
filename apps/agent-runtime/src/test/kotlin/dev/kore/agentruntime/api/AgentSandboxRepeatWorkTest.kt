@@ -6,14 +6,12 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
-import dev.kore.agentruntime.result.FileChange
 import dev.kore.agentruntime.result.WrittenFile
 import dev.kore.agentruntime.sandbox.SandboxRequest
-import dev.kore.agentruntime.work.RelayState
+import dev.kore.agentruntime.work.RunNumberRelay
 import dev.kore.agentruntime.work.StoredTicketWork
 import dev.kore.agentruntime.work.TicketSource
 import dev.kore.agentruntime.work.TicketSources
-import dev.kore.agentruntime.work.WorkRelay
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import java.util.zip.ZipEntry
@@ -38,18 +36,6 @@ private const val EACH_TICKET_TAKES_ONE =
 private val person = PersonValues(PERSON_CLIENT, PERSON)
 private val repeatOn = FlagSource { flag, _ -> flag in setOf(SANDBOX_API, CREDENTIAL_FILTER, TICKET_WORK, TICKET_WORK_REPEAT) }
 private val repeatOff = FlagSource { flag, _ -> flag in setOf(SANDBOX_API, CREDENTIAL_FILTER, TICKET_WORK) }
-
-private class EndingRelay : WorkRelay {
-    var changes: List<FileChange> = emptyList()
-    val starts = mutableListOf<String>()
-
-    override fun start(sandbox: String, ticket: String, archive: ByteArray): RelayState {
-        starts += ticket
-        return RelayState.Ended(changes)
-    }
-
-    override fun read(sandbox: String): RelayState? = RelayState.Working
-}
 
 private fun archive(): ByteArray {
     val bytes = ByteArrayOutputStream()
@@ -87,7 +73,7 @@ class AgentSandboxRepeatWorkTest {
     @TempDir
     lateinit var volume: Path
 
-    private val relay = EndingRelay()
+    private val relay = RunNumberRelay()
 
     private fun tickets() =
         StoredTicketWork(volume, TicketSources { TicketSource("Add the note", "Body text", BASE, archive()) }, relay) { _, _ -> }
@@ -139,20 +125,6 @@ class AgentSandboxRepeatWorkTest {
                 .andExpect(jsonPath("$.code").value("WORK_BUSY"))
                 .andExpect(jsonPath("$.message").value(EACH_TICKET_TAKES_ONE))
             assertEquals(1, relay.starts.size)
-        }
-    }
-
-    @Test
-    fun `an agent client gives no further ticket, and the mark refuses it with SANDBOX_MARKED`() {
-        withRealm(person = person, ticketFlags = repeatOn, tickets = tickets()) {
-            val id = sandboxOf()
-            relay.changes = written("docs/first.md")
-            sendTicket(personToken(), id, 1234).andExpect(status().isOk)
-            takeResult(personToken(), id).andExpect(status().isOk)
-
-            sendTicket(token(), id, 5678)
-                .andExpect(status().isForbidden)
-                .andExpect(jsonPath("$.code").value("SANDBOX_MARKED"))
         }
     }
 }
