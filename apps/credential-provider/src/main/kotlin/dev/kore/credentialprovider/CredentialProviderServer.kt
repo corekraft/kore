@@ -28,6 +28,7 @@ import java.util.concurrent.TimeoutException
 import javax.net.ssl.SSLPeerUnverifiedException
 
 private const val FETCH_LIMIT_MILLIS = 3500L
+private const val FINISH_LIMIT_MILLIS = 500L
 private const val URI_NAME_TYPE = 6
 private val CONNECTION_MAX_AGE: Duration = Duration.ofMinutes(10)
 private val CONNECTION_GRACE: Duration = Duration.ofSeconds(5)
@@ -91,6 +92,11 @@ internal fun limitLine(uri: String, actorSpiffeId: String): String =
         "$FETCH_LIMIT_MILLIS milliseconds, so the caller got no value. No decision line of this fetch " +
         "is written after this line. Check that Grants and OpenBao answer in time."
 
+internal fun finishLimitLine(uri: String, actorSpiffeId: String): String =
+    "credential fetch of ${escaped(uri)} for ${escaped(actorSpiffeId)} wrote its decision line before the limit, " +
+        "but did not finish within $FINISH_LIMIT_MILLIS milliseconds after it. The decision line stands, " +
+        "but the caller got no value. Check that the store answers in time."
+
 private fun checkTlsFile(variable: String, path: Path, whatItHolds: String, load: () -> Unit) {
     try {
         load()
@@ -137,7 +143,7 @@ internal class CredentialProviderService(
         } catch (limit: TimeoutException) {
             deadline.expire()
             if (ticket.close()) {
-                finishedAnswer(fetch)
+                finishedAnswer(fetch, request)
             } else {
                 fetch.cancel(true)
                 writeLine(limitLine(request.uri, request.actorSpiffeId))
@@ -147,9 +153,13 @@ internal class CredentialProviderService(
             faultAnswer(failed)
         }
 
-    private fun finishedAnswer(fetch: Future<FetchResult>): FetchResult? =
+    internal fun finishedAnswer(fetch: Future<FetchResult>, request: FetchSecretRequest): FetchResult? =
         try {
-            fetch.get()
+            fetch.get(FINISH_LIMIT_MILLIS, TimeUnit.MILLISECONDS)
+        } catch (limit: TimeoutException) {
+            fetch.cancel(true)
+            writeLine(finishLimitLine(request.uri, request.actorSpiffeId))
+            null
         } catch (failed: ExecutionException) {
             faultAnswer(failed)
         }

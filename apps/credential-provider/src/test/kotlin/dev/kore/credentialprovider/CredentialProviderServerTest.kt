@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import substrate.credprovider.v1.CredentialProviderGrpc
 import substrate.credprovider.v1.FetchSecretRequest
@@ -30,6 +31,7 @@ import java.security.cert.X509Certificate
 import java.time.Duration
 import java.time.Instant
 import java.util.Base64
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.KeyManager
@@ -508,6 +510,20 @@ class CredentialProviderServerTest {
         } finally {
             release.countDown()
         }
+    }
+
+    @Test
+    @Timeout(5)
+    fun `gives up on a fetch that never finishes after its decision line, and writes that the caller got no value`() {
+        val lines = mutableListOf<String>()
+        val service = CredentialProviderService(providerOver(FakeGrants(), FakeStore(), lines)) { lines.add(it) }
+        val neverFinishes = CompletableFuture<FetchResult>()
+
+        val answer = service.finishedAnswer(neverFinishes, request("alpha"))
+
+        assertNull(answer)
+        assertTrue(neverFinishes.isCancelled, "the fetch kept running after its limit")
+        assertTrue(lines.any { it.contains("the caller got no value") }, lines.toString())
     }
 
     @Test
