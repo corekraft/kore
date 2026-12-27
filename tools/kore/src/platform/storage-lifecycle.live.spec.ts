@@ -7,6 +7,14 @@ import { retainedResources } from "../cluster/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import { timeoutDiagnostics } from "./storage-lifecycle-diagnostics.js";
 import { storageNamespaceManifest } from "./storage-namespace-support.js";
+import {
+  connectionSecretKeys,
+  madeByRun,
+  noteRunVolumes,
+  noteVolumes,
+  startLedger,
+  type VolumeLedger,
+} from "./storage-run-support.js";
 
 type Repository = Awaited<ReturnType<typeof loadRepository>>;
 type Kubectl = (args: string[], input?: string) => Promise<string>;
@@ -22,14 +30,6 @@ const CLAIMS = "postgresqlinstances.platform.kore.dev";
 const NAMESPACE = "kore-storage-it";
 const RETAINED = "storage-it-retained";
 const DISPOSABLE = "storage-it-disposable";
-const CONTRACT_KEYS = [
-  "database",
-  "host",
-  "passwordSecretRef",
-  "port",
-  "sslmode",
-  "username",
-];
 
 function claim(name: string, retention: "Delete" | "Retain"): string {
   return JSON.stringify({
@@ -92,7 +92,7 @@ async function assertReady({ kubectl }: Session, name: string): Promise<void> {
 }
 
 async function assertSecretKeys(
-  { kubectl }: Session,
+  { kubectl, repository }: Session,
   name: string,
 ): Promise<void> {
   const keys = await kubectl(
@@ -103,7 +103,11 @@ async function assertSecretKeys(
       '--output=go-template={{range $key, $value := .data}}{{$key}}{{"\\n"}}{{end}}',
     ]),
   );
-  assert.deepEqual(keys.split("\n").sort(), CONTRACT_KEYS, name);
+  assert.deepEqual(
+    keys.split("\n").sort(),
+    connectionSecretKeys(repository.environment),
+    name,
+  );
 }
 
 async function storageClassOf(
@@ -135,30 +139,42 @@ async function assertWorkloadDeletionKeepsClaims(
   );
 }
 
+async function persistentVolumesOf(session: Session): Promise<string[]> {
+  const found = await retainedResources(
+    session.repository,
+    session.runner,
+    NAMESPACE,
+  );
+  return found.filter((resource) => resource.startsWith("persistentvolume/"));
+}
+
 async function assertRetainedDeletionKeepsData(
   session: Session,
-  volumes: Set<string>,
+  ledger: VolumeLedger,
 ): Promise<void> {
-  const { repository, runner, kubectl } = session;
-  const persistent = (found: string[]) =>
-    found.filter((resource) => resource.startsWith("persistentvolume/"));
-  const bound = persistent(
-    await retainedResources(repository, runner, NAMESPACE),
-  );
-  bound.forEach((volume) => volumes.add(volume));
+  const { kubectl } = session;
+  const bound = await persistentVolumesOf(session);
+  noteVolumes(ledger, bound);
   await kubectl(
     inNamespace(["delete", `${CLAIMS}/${RETAINED}`, "--wait", "--timeout=10m"]),
   );
-  const kept = persistent(
-    await retainedResources(repository, runner, NAMESPACE),
-  );
-  kept.forEach((volume) => volumes.add(volume));
+  const kept = await persistentVolumesOf(session);
+  noteVolumes(ledger, kept);
   assert.ok(kept.length > 0, "retained volume survives claim deletion");
   assert.deepEqual(kept, bound, "discovery reports the volume bound before");
 }
 
-async function cleanUp({ kubectl }: Session, volumes: Set<string>) {
+async function cleanUp(session: Session, ledger?: VolumeLedger) {
+  const { kubectl } = session;
   const quietly = (args: string[]) => kubectl(args).catch(() => undefined);
+  if (ledger) {
+    const problem = await noteRunVolumes(ledger, () =>
+      persistentVolumesOf(session),
+    );
+    if (problem) {
+      console.error(problem);
+    }
+  }
   for (const name of [RETAINED, DISPOSABLE]) {
     await quietly(
       inNamespace([
@@ -178,7 +194,8 @@ async function cleanUp({ kubectl }: Session, volumes: Set<string>) {
     "--wait",
     "--timeout=10m",
   ]);
-  for (const volume of volumes) {
+  const made = ledger ? madeByRun(ledger) : [];
+  for (const volume of made) {
     await quietly(["delete", volume, "--ignore-not-found", "--wait=false"]);
   }
 }
@@ -197,7 +214,7 @@ test(
     const session = newSession(
       await loadRepository(liveEnvironment(), await findRoot()),
     );
-    const volumes = new Set<string>();
+    let ledger: VolumeLedger | undefined;
     try {
       await session.kubectl(
         ["create", "-f", "-"],
@@ -211,6 +228,7 @@ test(
           }),
         ),
       );
+      ledger = startLedger(await persistentVolumesOf(session));
       await session.kubectl(["apply", "-f", "-"], claim(RETAINED, "Retain"));
       await session.kubectl(["apply", "-f", "-"], claim(DISPOSABLE, "Delete"));
       for (const name of [RETAINED, DISPOSABLE]) {
@@ -220,9 +238,9 @@ test(
       assert.equal(await storageClassOf(session, RETAINED), "kore-retained");
       assert.equal(await storageClassOf(session, DISPOSABLE), "kore-standard");
       await assertWorkloadDeletionKeepsClaims(session);
-      await assertRetainedDeletionKeepsData(session, volumes);
+      await assertRetainedDeletionKeepsData(session, ledger);
     } finally {
-      await cleanUp(session, volumes);
+      await cleanUp(session, ledger);
     }
   },
 );
