@@ -149,15 +149,37 @@ The route is `GET /api/v1/agent-sandboxes/{id}/work/result`. It answers only the
 
 Decided by: owner, 2026-12-27.
 
-This amendment replaces the line "One ticket for each sandbox" and the line on `docs/` as the only source.
 It holds only while its flags are on. Both flags are off.
+
+### Why
+
+A new sign-in for each ticket now costs the person too much time.
+Most tickets of a product change code, so a code ticket must be able to bring code out of the sandbox.
+
+### What this amendment replaces
+
+In this record:
+
+- "Each later ticket keeps the design of that record until a later record decides it." This amendment decides for further tickets and for code tickets. They keep the smaller form of this record, with no holding repository and no GitHub App.
+- The line "One ticket for each sandbox".
+- The line "Only `docs/` as source", for a ticket with a section "Files".
+- "Only files with the suffix `.md` below `docs/` may leave", for a ticket with a section "Files".
+
+In [One ticket of a marked agent sandbox may bring out two image files of the relay, and no other code](0428-one-ticket-of-a-marked-agent-sandbox-may-bring-out-two-image-files-of-the-relay-and-no-other-code.md), for a ticket with a section "Files":
+
+- Every other ticket gets only `docs/`, the title and the body. Such a ticket also gets its named files.
+- Every other ticket keeps the rule that only Markdown files below `docs/` may leave.
+- "The list in code is the only way for code to leave."
+- "Before a second ticket with a code way, or a change of its list, write a new record." This amendment is that record.
+
+The sentences that change for an agent client are named in [Lanes gives tickets under a consent of the signed-in person](https://github.com/corekraft/kore/pull/9501).
 
 ### Many tickets on one sign-in
 
 - One marked agent sandbox takes further tickets of one product, for 7 days at most.
 - It takes one ticket at a time.
 - The next ticket starts only after one of two takes the checked result of the ticket before.
-- The two are the person, and the Lanes client under the record of the consent of the Lanes client.
+- The two are the person, and the Lanes client under [Lanes gives tickets under a consent of the signed-in person](https://github.com/corekraft/kore/pull/9501).
 - After 7 days the service deletes the sandbox. A result that nobody took is lost. Then the owner signs in to a new one.
 - Each new ticket starts from a clean work folder.
 - One sign-in of the owner covers these tickets. The sign-in stays in the sandbox the whole time.
