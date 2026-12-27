@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { findRoot } from "../config/index.js";
-import { loadRepository } from "../config/index.js";
+import { featureEnabled, loadRepository } from "../config/index.js";
 import { appDown } from "../app/index.js";
 import { retainedResources } from "../cluster/index.js";
 import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import { timeoutDiagnostics } from "./storage-lifecycle-diagnostics.js";
+import { storageNamespaceManifest } from "./storage-namespace.js";
 
 type Repository = Awaited<ReturnType<typeof loadRepository>>;
 type Kubectl = (args: string[], input?: string) => Promise<string>;
@@ -198,7 +199,18 @@ test(
     );
     const volumes = new Set<string>();
     try {
-      await session.kubectl(["create", "namespace", NAMESPACE]);
+      await session.kubectl(
+        ["create", "-f", "-"],
+        JSON.stringify(
+          storageNamespaceManifest({
+            name: NAMESPACE,
+            sharedGateway: featureEnabled(
+              session.repository.environment,
+              "platform-shared-gateway",
+            ),
+          }),
+        ),
+      );
       await session.kubectl(["apply", "-f", "-"], claim(RETAINED, "Retain"));
       await session.kubectl(["apply", "-f", "-"], claim(DISPOSABLE, "Delete"));
       for (const name of [RETAINED, DISPOSABLE]) {
