@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import type { Repository } from "../../src/config/index.js";
+import {
+  loadOpenBaoSealKeyId,
+  type Repository,
+} from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import {
@@ -75,15 +78,21 @@ export function documentsOf(text: string): Document[] {
 
 export async function flagOn(): Promise<Repository> {
   const repository = await vpsRepository(true, copyFacts);
+  const environment = {
+    ...repository.environment,
+    features: {
+      ...repository.environment.features,
+      "openbao-snapshots": true,
+    },
+  };
   return {
     ...repository,
-    environment: {
-      ...repository.environment,
-      features: {
-        ...repository.environment.features,
-        "openbao-snapshots": true,
-      },
-    },
+    environment,
+    openbaoSealKeyId: await loadOpenBaoSealKeyId(
+      repository.root,
+      environment,
+      repository.catalog.components.find(({ name }) => name === "openbao"),
+    ),
   };
 }
 

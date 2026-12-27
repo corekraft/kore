@@ -1,5 +1,13 @@
-import { expect, test } from "vitest";
-import { sealKeyIdOf, sealKeyRefusals } from "./openbao-seal-key.js";
+import { readFile } from "node:fs/promises";
+import { expect, test, vi } from "vitest";
+import {
+  loadOpenBaoSealKeyId,
+  sealKeyIdOf,
+  sealKeyRefusals,
+} from "./openbao-seal-key.js";
+import type { Component, Environment } from "./types.js";
+
+vi.mock("node:fs/promises");
 
 const CONFIG = [
   "ui = false",
@@ -41,6 +49,23 @@ test("with openbao-snapshots on and no seal key id, the refusal names the value,
   ).toEqual([
     "the OpenBao seal key id is not set for vps: set current_key_id in the static seal block of a values file the OpenBao render reads for vps, or turn openbao-snapshots off",
   ]);
+});
+
+test("with openbao-snapshots off, the loader reads no OpenBao layer, so a repository loads without them", async () => {
+  vi.mocked(readFile).mockRejectedValue(new Error("must not be read"));
+  const environment = {
+    name: "nonprod",
+    features: { "openbao-snapshots": false },
+    componentValues: {},
+  } as unknown as Environment;
+  const openbao = {
+    name: "openbao",
+    values: ["infra/environments/common/values/openbao.yaml"],
+  } as unknown as Component;
+  await expect(
+    loadOpenBaoSealKeyId("/repo", environment, openbao),
+  ).resolves.toBeUndefined();
+  expect(readFile).not.toHaveBeenCalled();
 });
 
 test("with openbao-snapshots off, no seal key id is required", () => {

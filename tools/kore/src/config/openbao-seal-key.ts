@@ -47,7 +47,10 @@ export async function loadOpenBaoSealKeyId(
   environment: Environment,
   component: Component | undefined,
 ): Promise<string | undefined> {
-  if (component === undefined) {
+  if (
+    component === undefined ||
+    environment.features?.[openbaoSnapshotsFlag] !== true
+  ) {
     return undefined;
   }
   let config: string | undefined;
