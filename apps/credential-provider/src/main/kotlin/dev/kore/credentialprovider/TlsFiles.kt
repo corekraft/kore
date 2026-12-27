@@ -29,16 +29,27 @@ import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509ExtendedTrustManager
 
 private const val SERVER_ALIAS = "credential-provider"
+private const val SESSION_TICKETS = "jdk.tls.server.enableSessionTicketExtension"
 
 internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext =
-    GrpcSslContexts.configure(
-        SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle, writeLine)))
-            .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa, writeLine)))
-            .clientAuth(ClientAuth.REQUIRE)
-            .sessionCacheSize(0)
-            .sessionTimeout(0)
-            .protocols("TLSv1.3"),
-    ).build()
+    withoutSessionTickets {
+        GrpcSslContexts.configure(
+            SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle, writeLine)))
+                .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa, writeLine)))
+                .clientAuth(ClientAuth.REQUIRE)
+                .protocols("TLSv1.3"),
+        ).build()
+    }
+
+private inline fun <T> withoutSessionTickets(build: () -> T): T {
+    val previous = System.getProperty(SESSION_TICKETS)
+    System.setProperty(SESSION_TICKETS, "false")
+    try {
+        return build()
+    } finally {
+        if (previous == null) System.clearProperty(SESSION_TICKETS) else System.setProperty(SESSION_TICKETS, previous)
+    }
+}
 
 internal class CurrentFile<T>(
     private val path: Path,
