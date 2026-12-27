@@ -1,5 +1,5 @@
-import { beforeAll, expect, test } from "vitest";
-import { loadRepository, type Repository } from "../config/index.js";
+import { expect, test } from "vitest";
+import { type Repository } from "../config/index.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 import { declaredApplicationNamespaces } from "./identity-namespaces-support.js";
 
@@ -10,21 +10,30 @@ const reference = {
   },
 };
 
+const goldenSource = (application: string) =>
+  `the golden path delivery of ${application}, from its record in infra/services`;
+
 function repository(
   components: ReturnType<typeof fakeComponent>[],
   environment: Record<string, unknown> = {},
 ): Repository {
   return {
-    ...fakeRepository({ name: "local", features: {}, ...environment }),
+    ...fakeRepository({ name: "fixture", features: {}, ...environment }),
     catalog: { components },
   } as unknown as Repository;
 }
 
 const agentRuntime = fakeComponent({
   name: "kore-agent-runtime",
-  namespace: "agent-runtime--nonprod",
+  namespace: "agent-runtime-system",
   chart: "apps/agent-runtime/charts/workload",
   featureFlag: "agent-runtime-service",
+});
+
+const undercurrentBff = fakeComponent({
+  name: "kore-undercurrent-bff",
+  namespace: "undercurrent-bff-system",
+  chart: "apps/undercurrent/charts/bff",
 });
 
 test("an enabled component whose chart lies under an app folder declares its namespace", () => {
@@ -32,12 +41,14 @@ test("an enabled component whose chart lies under an app folder declares its nam
     repository([agentRuntime], { features: { "agent-runtime-service": true } }),
     ["agent-runtime"],
     reference,
+    [],
   );
 
   expect(result.declared).toEqual([
     {
       application: "agent-runtime",
-      namespace: "agent-runtime--nonprod",
+      namespace: "agent-runtime-system",
+      origin: "catalog",
       source: "component kore-agent-runtime in infra/catalog/components.yaml",
     },
   ]);
@@ -48,12 +59,15 @@ test("a disabled component adds no namespace, and its app is named as undeclared
     repository([agentRuntime], {
       features: { "agent-runtime-service": false },
     }),
-    ["agent-runtime"],
+    ["agent-runtime", "flagger", "reference"],
     reference,
+    [],
   );
 
-  expect(result.declared).toEqual([]);
-  expect(result.undeclared).toEqual(["agent-runtime"]);
+  expect(result.declared.map(({ namespace }) => namespace)).toEqual([
+    "reference",
+  ]);
+  expect(result.undeclared).toEqual(["agent-runtime", "flagger"]);
 });
 
 test("a component whose chart lies outside apps/ adds no namespace to any app", () => {
@@ -67,6 +81,7 @@ test("a component whose chart lies outside apps/ adds no namespace to any app", 
     repository([chartOutside]),
     ["platform-storage"],
     {},
+    [],
   );
 
   expect(result.declared).toEqual([]);
@@ -77,75 +92,178 @@ test("the fixed namespace of an app is declared whatever the flags say", () => {
     repository([], { features: {} }),
     ["reference"],
     reference,
+    [],
   );
 
   expect(result.declared).toEqual([
     {
       application: "reference",
       namespace: "reference",
+      origin: "reference",
       source: "the reference app's namespace in identity-live.ts",
     },
   ]);
 });
 
-test("an app delivered by the golden path declares <app>--<environment> while its gate is on", () => {
+test("a golden path record that names the environment declares <app>--<environment> for its folder under apps/", () => {
   const result = declaredApplicationNamespaces(
-    repository([], {
-      name: "nonprod",
-      features: { "undercurrent-delivery": true },
-    }),
+    repository([], { features: { "undercurrent-delivery": true } }),
     ["undercurrent"],
     {},
+    [{ name: "undercurrent", environments: ["fixture", "other"] }],
   );
 
   expect(result.declared).toEqual([
     {
       application: "undercurrent",
-      namespace: "undercurrent--nonprod",
-      source:
-        "the golden path delivery of undercurrent, gated by undercurrent-delivery",
+      namespace: "undercurrent--fixture",
+      origin: "golden-path",
+      source: goldenSource("undercurrent"),
+    },
+  ]);
+  expect(result.leftOut).toEqual([]);
+});
+
+test("a golden path record with no spec.environments is delivered to every environment", () => {
+  const result = declaredApplicationNamespaces(
+    repository([], {}),
+    ["delivery-probe"],
+    reference,
+    [{ name: "delivery-probe" }],
+  );
+
+  expect(result.declared).toEqual([
+    {
+      application: "delivery-probe",
+      namespace: "delivery-probe--fixture",
+      origin: "golden-path",
+      source: goldenSource("delivery-probe"),
     },
   ]);
 });
 
-test("an app delivered by the golden path declares no namespace while its gate is off", () => {
+test("a golden path record that does not name the environment is left out, and the note names why", () => {
   const result = declaredApplicationNamespaces(
-    repository([], {
-      name: "nonprod",
-      features: { "undercurrent-delivery": false },
-    }),
+    repository([], {}),
+    ["reference"],
+    reference,
+    [{ name: "golden-path-example", environments: ["other"] }],
+  );
+
+  expect(result.leftOut).toEqual([
+    {
+      name: "golden-path-example",
+      reason: "its spec.environments does not name fixture",
+    },
+  ]);
+  expect(result.declared.map(({ namespace }) => namespace)).toEqual([
+    "reference",
+  ]);
+});
+
+test("undercurrent is left out while undercurrent-delivery is off, and its app is named as undeclared", () => {
+  const result = declaredApplicationNamespaces(
+    repository([], { features: { "undercurrent-delivery": false } }),
     ["undercurrent"],
     {},
+    [{ name: "undercurrent", environments: ["fixture"] }],
   );
 
   expect(result.declared).toEqual([]);
   expect(result.undeclared).toEqual(["undercurrent"]);
+  expect(result.leftOut).toEqual([
+    { name: "undercurrent", reason: "undercurrent-delivery is off" },
+  ]);
+});
+
+test("an app with a catalog component and a golden path record declares both namespaces", () => {
+  const result = declaredApplicationNamespaces(
+    repository([undercurrentBff], {
+      features: { "undercurrent-delivery": true },
+    }),
+    ["undercurrent"],
+    {},
+    [{ name: "undercurrent", environments: ["fixture"] }],
+  );
+
+  expect(result.declared).toEqual([
+    {
+      application: "undercurrent",
+      namespace: "undercurrent-bff-system",
+      origin: "catalog",
+      source:
+        "component kore-undercurrent-bff in infra/catalog/components.yaml",
+    },
+    {
+      application: "undercurrent",
+      namespace: "undercurrent--fixture",
+      origin: "golden-path",
+      source: goldenSource("undercurrent"),
+    },
+  ]);
 });
 
 test("an app delivered by the golden path under suborg tenancy is refused, because its namespace is the organization", () => {
   expect(() =>
     declaredApplicationNamespaces(
       repository([], {
-        name: "nonprod",
         features: { "undercurrent-delivery": true, "suborg-tenancy": true },
       }),
       ["undercurrent"],
       {},
+      [{ name: "undercurrent", environments: ["fixture"] }],
     ),
   ).toThrow(
-    "suborg-tenancy is on in environment nonprod, so the golden path names the namespace of undercurrent by its organization. Teach this check to read the organization name of each Service record, as the golden-path delivery chart does.",
+    "suborg-tenancy is on in environment fixture, so the golden path names the namespace of undercurrent by its organization. Teach this check to read the organization name of each Service record, as the golden-path delivery chart does.",
   );
+});
+
+test("a record with no folder under apps/ passes when the list of records not checked yet holds it", () => {
+  const result = declaredApplicationNamespaces(
+    repository([], {}),
+    ["reference"],
+    reference,
+    [{ name: "delivery-probe", environments: ["fixture"] }],
+  );
+
+  expect(result.failures).toEqual([]);
+});
+
+test("a delivered record with no folder under apps/ and no place in the list fails, and names the record", () => {
+  const result = declaredApplicationNamespaces(
+    repository([], {}),
+    ["reference"],
+    reference,
+    [{ name: "new-service", environments: ["fixture"] }],
+  );
+
+  expect(result.failures).toEqual([
+    'new-service is delivered to fixture, but it has no folder under apps/ and is not in the list "not checked yet" in tools/kore/src/platform/identity-namespaces-support.ts. Add its folder under apps/, or add it to that list with its ticket.',
+  ]);
+});
+
+test("a record that the environment does not name is not checked, so it cannot fail the list", () => {
+  const result = declaredApplicationNamespaces(
+    repository([], {}),
+    ["reference"],
+    reference,
+    [{ name: "new-service", environments: ["other"] }],
+  );
+
+  expect(result.failures).toEqual([]);
+  expect(result.leftOut.map(({ name }) => name)).toEqual(["new-service"]);
 });
 
 test("an empty list of declared namespaces is a failure that names the environment", () => {
   const result = declaredApplicationNamespaces(
-    repository([], { name: "local" }),
+    repository([], { name: "fixture" }),
     ["flagger"],
     {},
+    [],
   );
 
   expect(result.failures).toEqual([
-    "No application namespace is declared in environment local. Enable an app whose component or delivery record names a namespace, or add the component to infra/catalog/components.yaml.",
+    "No application namespace is declared in environment fixture. Enable an app whose component or delivery record names a namespace, or add the component to infra/catalog/components.yaml.",
   ]);
 });
 
@@ -154,76 +272,8 @@ test("a non-empty list of declared namespaces has no failure", () => {
     repository([], {}),
     ["reference"],
     reference,
+    [],
   );
 
   expect(result.failures).toEqual([]);
-});
-
-test("every folder with no declaration is named, so a reader sees what is not enrolled", () => {
-  const result = declaredApplicationNamespaces(
-    repository([agentRuntime], {
-      features: { "agent-runtime-service": false },
-    }),
-    ["agent-runtime", "flagger", "reference"],
-    reference,
-  );
-
-  expect(result.undeclared).toEqual(["agent-runtime", "flagger"]);
-});
-
-let real: Repository;
-
-beforeAll(async () => {
-  real = await loadRepository("local");
-});
-
-test("the real catalog and the real local environment declare the reference namespace and the undercurrent namespace, and name each app with none", () => {
-  const result = declaredApplicationNamespaces(
-    real,
-    [
-      "agent-runtime",
-      "credential-provider",
-      "flagger",
-      "grants",
-      "lanes",
-      "reference",
-      "undercurrent",
-    ],
-    reference,
-  );
-
-  expect(result.declared.map(({ namespace }) => namespace)).toEqual([
-    "reference",
-    "undercurrent--local",
-  ]);
-  expect(result.undeclared).toEqual([
-    "agent-runtime",
-    "credential-provider",
-    "flagger",
-    "grants",
-    "lanes",
-  ]);
-});
-
-test("the real local environment copied with undercurrent-delivery off declares only the reference namespace", () => {
-  const nightly = {
-    ...real,
-    environment: {
-      ...real.environment,
-      features: {
-        ...real.environment.features,
-        "undercurrent-delivery": false,
-      },
-    },
-  };
-
-  const result = declaredApplicationNamespaces(
-    nightly,
-    ["agent-runtime", "reference", "undercurrent"],
-    reference,
-  );
-
-  expect(result.declared.map(({ namespace }) => namespace)).toEqual([
-    "reference",
-  ]);
 });

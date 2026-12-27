@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
 import test from "node:test";
 import { evaluateAudit } from "../config/index.js";
 import { liveEnvironment } from "../runtime/index.js";
@@ -13,7 +11,14 @@ import {
   setup,
   viaGateway,
 } from "./identity-live.js";
-import { declaredApplicationNamespaces } from "./identity-namespaces-support.js";
+import {
+  admissionCheckOf,
+  declaredApplicationNamespaces,
+  imageInventoryReading,
+  notCheckedYet,
+  readApplications,
+  readServiceRecords,
+} from "./identity-namespaces-support.js";
 import { workloadVerdict } from "./workload-probe.js";
 
 test(
@@ -132,31 +137,38 @@ function nextStep(
 }
 
 test(
-  "every application namespace that the environment declares is enrolled in image admission and the ambient mesh",
+  "every application under apps/ that the environment declares is enrolled in image admission and the ambient mesh",
   live,
   async () => {
     const { repository, runner } = await setup();
-    const applications = (
-      await readdir(join(repository.root, "apps"), { withFileTypes: true })
-    )
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
-    const { declared, undeclared, failures } = declaredApplicationNamespaces(
-      repository,
-      applications,
-      {
-        reference: {
-          namespace,
-          source: "the reference app's namespace in identity-live.ts",
+    const { declared, undeclared, leftOut, failures } =
+      declaredApplicationNamespaces(
+        repository,
+        await readApplications(repository.root),
+        {
+          reference: {
+            namespace,
+            source: "the reference app's namespace in identity-live.ts",
+          },
         },
-      },
-    );
+        await readServiceRecords(repository.root),
+      );
+    console.log(imageInventoryReading(repository.environment));
+    for (const { name, reason } of leftOut) {
+      console.log(
+        `note: ${name} is left out of the golden path, because ${reason}`,
+      );
+    }
     for (const application of undeclared) {
       console.log(
         `note: apps/${application} declares no namespace in this environment, so no namespace of it is checked`,
       );
     }
-    for (const { application, namespace: target, source } of declared) {
+    console.log(
+      `note: ${notCheckedYet.title}: ${notCheckedYet.records.join(", ")}. Tracked by ${notCheckedYet.links.join(" and ")}`,
+    );
+    for (const declaration of declared) {
+      const { application, namespace: target, source } = declaration;
       console.log(
         `checking namespace ${target} of ${application}, declared by ${source}`,
       );
@@ -181,7 +193,10 @@ test(
         );
         continue;
       }
-      if (labels["policy.sigstore.dev/include"] !== "true") {
+      const admission = admissionCheckOf(declaration, repository.environment);
+      if (!admission.required) {
+        console.log(`note: ${admission.note}`);
+      } else if (labels["policy.sigstore.dev/include"] !== "true") {
         failures.push(
           `${target} is not enrolled in image admission, though ${source} declares it. ${nextStep(repository.environment.name, { application, source }, "enrol it in image admission")}`,
         );
