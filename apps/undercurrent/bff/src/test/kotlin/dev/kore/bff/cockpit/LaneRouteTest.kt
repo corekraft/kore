@@ -459,7 +459,9 @@ class LaneRouteTest :
                 route.post(record) shouldBe IngestResult.Invalid(listOf("/<unknown-field>"))
             }
 
-            it("refuses an over-long now by its length before the text rules run, with the flag on and off") {
+            it(
+                "refuses an over-long now by its length before the text rules run, with the flag on and off"
+            ) {
                 val reported = mutableListOf<String>()
                 val recorder = LaneRecorder()
                 val long = "read /invented " + "x".repeat(70)
