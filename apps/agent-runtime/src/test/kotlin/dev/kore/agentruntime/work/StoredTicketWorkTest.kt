@@ -535,4 +535,50 @@ class StoredTicketWorkTest {
         Files.writeString(file("work.json"), "{not json")
         assertThrows<WorkRecordUnreadable> { work().resultBytes("sb") }
     }
+
+    private val namedBody = "Change the file.\n\n## Files\n\n- `apps/agent-runtime/x.kt`\n"
+
+    private fun namedWork(body: String) =
+        StoredTicketWork(
+            volume,
+            TicketSources { TicketSource("Change the file", body, base, zip("docs/note.md", "apps/agent-runtime/x.kt", "apps/agent-runtime/y.kt")) },
+            relay,
+        ) { sandbox, text -> warnings += sandbox to text }
+
+    @Test
+    fun `a change of a file that the section Files names comes out as a checked result`() {
+        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/agent-runtime/x.kt", "100644", "text".toByteArray())))
+        assertEquals(WorkState.CHECKED, namedWork(namedBody).call("sb", 1, files = true).state)
+        assertTrue(Files.exists(file("result.json")))
+    }
+
+    @Test
+    fun `a change of a file that the section Files does not name refuses the whole result and names that path, also on a later call`() {
+        relay.startState =
+            RelayState.Ended(
+                listOf(
+                    WrittenFile("apps/agent-runtime/x.kt", "100644", "a".toByteArray()),
+                    WrittenFile("apps/agent-runtime/y.kt", "100644", "b".toByteArray()),
+                ),
+            )
+        val refused = WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null, "apps/agent-runtime/y.kt")
+        assertEquals(refused, namedWork(namedBody).call("sb", 1, files = true))
+        assertEquals(refused, namedWork(namedBody).call("sb", 1, files = true))
+        assertFalse(Files.exists(file("result.json")))
+        assertThrows<WorkNoResult> { namedWork(namedBody).resultBytes("sb") }
+    }
+
+    @Test
+    fun `a section Files that names a guard is refused at the start, names the entry and starts no relay`() {
+        val failure = assertThrows<WorkFilesRefused> { namedWork("## Files\n\n- `.github/workflows/ci.yml`\n").call("sb", 1, files = true) }
+        assertTrue(failure.message.orEmpty().contains(".github/workflows/ci.yml"))
+        assertEquals(0, relay.starts.size)
+        assertFalse(Files.exists(volume.resolve("work")))
+    }
+
+    @Test
+    fun `with the flag off the section Files is ignored, so a file outside docs is refused without a path`() {
+        relay.startState = RelayState.Ended(listOf(WrittenFile("apps/agent-runtime/x.kt", "100644", "text".toByteArray())))
+        assertEquals(WorkStatus(1, WorkState.REFUSED, "RESULT_PATH", null), namedWork(namedBody).call("sb", 1))
+    }
 }

@@ -2,8 +2,11 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.PersonValues
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
+import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
@@ -17,6 +20,7 @@ import dev.kore.agentruntime.work.SourceUnreadable
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.work.WorkBusy
+import dev.kore.agentruntime.work.WorkFilesRefused
 import dev.kore.agentruntime.work.WorkNotStarted
 import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRefused
@@ -48,12 +52,15 @@ private const val PERSON = "made-up-person"
 private const val TICKET_BODY = """{"ticket": 1234}"""
 private val person = PersonValues(PERSON_CLIENT, PERSON)
 private val ticketOn = FlagSource { flag, _ -> flag == TICKET_WORK }
+private val ticketAndFiles = FlagSource { flag, _ -> flag == SANDBOX_API || flag == CREDENTIAL_FILTER || flag == TICKET_WORK || flag == TICKET_WORK_PATHS }
 
 private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
     val calls = mutableListOf<Pair<String, Int>>()
+    val filesFlags = mutableListOf<Boolean>()
 
-    override fun call(sandbox: String, ticket: Int): WorkStatus {
+    override fun call(sandbox: String, ticket: Int, files: Boolean): WorkStatus {
         calls += sandbox to ticket
+        filesFlags += files
         return answer(ticket)
     }
 
@@ -104,6 +111,26 @@ class AgentSandboxWorkTest {
             assertTrue(body.path("code").isNull())
             assertTrue(body.path("digest").isNull())
             assertEquals(listOf(id to 1234), stand.calls)
+        }
+    }
+
+    @Test
+    fun `with the flag of the files of a ticket on, the answer names the path that a refused result changes`() {
+        val stand = Stand { WorkStatus(it, WorkState.REFUSED, "RESULT_PATH", null, "apps/agent-runtime/y.kt") }
+        withRealm(person = person, tickets = stand, ticketFlags = ticketAndFiles) {
+            sendTicket(personToken(), sandboxOf())
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.path").value("apps/agent-runtime/y.kt"))
+            assertEquals(listOf(true), stand.filesFlags)
+        }
+    }
+
+    @Test
+    fun `a section Files that a fixed rule refuses answers WORK_FILES with the entry named`() {
+        val stand = Stand { throw WorkFilesRefused(".github/workflows/ci.yml") }
+        withRealm(person = person, tickets = stand, ticketFlags = ticketAndFiles) {
+            sendTicket(personToken(), sandboxOf()).refusedWith(422, "WORK_FILES")
+                .andExpect(jsonPath("$.message").value(containsString(".github/workflows/ci.yml")))
         }
     }
 
