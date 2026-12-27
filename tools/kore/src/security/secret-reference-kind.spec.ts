@@ -20,7 +20,7 @@ function requestOf(
 }
 
 describe("secretReferenceKind", () => {
-  test("accepts a secret reference in the namespace of its service and holds the namespace and the secret names only", () => {
+  test("accepts a secret reference in the namespace of its service, and the accepted reference names that namespace and the secret names", () => {
     const decision = secretReferenceKind(requestOf());
 
     expect(decision).toEqual({
