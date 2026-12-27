@@ -92,11 +92,15 @@ Argo CD owns each constraint where `platform-argocd-delivery` is on. Local, nonp
 4. `kore platform up --environment <name> --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>` moves the chart digest in the Argo CD Application.
 5. Argo CD syncs the Application and applies the constraint. Prune is off.
 
-Local takes the chart lock of `main`, from `kore local fetch-lock --output <platform-charts.lock.json> --newest-on-main`. Nonprod, prod and vps refuse a chart lock that is not signed at a version tag, `vX.Y.Z`. For these environments, cut a release after the merge, then download its lock: `gh release download <vX.Y.Z> --pattern platform-charts.lock.json --dir <directory>`. Each environment needs both locks while `platform-argocd-delivery` is on. The template lock comes from the release: `gh release download --pattern template-images.lock.json --dir <directory>`.
+As the last check, read the live `enforcementAction` of the constraint. Run `kubectl --context <context> get <kind>.constraints.gatekeeper.sh <name> --output json`, and read `spec.enforcementAction` in the output. The context is `k3d-kore-local` for local, `kore-nonprod` for nonprod and `kore-prod` for prod.
+
+Local takes the chart lock of `main`. Wait until the charts-main job of the merge commit has finished. Then run `kore local fetch-lock --output <platform-charts.lock.json> --commit <merge-sha>`. Check that the printed `commit` is the merge commit or a later one.
+
+Nonprod, prod and vps refuse a chart lock that is not signed at a version tag, `vX.Y.Z`. For these environments, cut a release after the merge. Then download the chart lock and the template lock of that tag: `gh release download <vX.Y.Z> --pattern platform-charts.lock.json --dir <directory>` and `gh release download <vX.Y.Z> --pattern template-images.lock.json --dir <directory>`. Each environment needs both locks while `platform-argocd-delivery` is on.
 
 Without a new lock, `kore platform up` changes nothing for the constraint, because the chart digest does not move. Where `platform-argocd-delivery` is off, `kore platform up` applies the constraint file itself.
 
-No run has shown this path yet. The repository has no promotion record yet. The live round trip has not run.
+No run has shown this path yet. The repository has no promotion record yet.
 
 ## Rollback
 

@@ -57,7 +57,7 @@ local` reconciles in catalog order: CRD-owning controllers first
    (Gateway API, cert-manager, Gatekeeper, Policy Controller, Istio,
    Crossplane, External Secrets, CloudNativePG, OpenTelemetry), then the
    configuration phase. A release whose chart or values hash is unchanged is
-   skipped; a changed one is upgraded with `helm upgrade --install`. Helm does
+   skipped; a changed one is upgraded with `helm upgrade --install`. For a release that Argo CD owns, Argo CD applies the change from the chart lock, not Helm. Helm does
    not upgrade CRDs shipped in a chart's `crds/` directory; the catalog's
    `ownsCRDs` and `ownsCRDGroups` name who owns each, and `kore platform
 status` reports CRDs with no owner or several ([Own runtime-installed CRDs by API group, and audit them in status](../domains/catalog-engine/decisions/0057-runtime-crd-ownership.md)); CRDs in an
