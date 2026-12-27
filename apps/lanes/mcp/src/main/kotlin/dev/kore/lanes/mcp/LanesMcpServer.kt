@@ -1,7 +1,49 @@
 package dev.kore.lanes.mcp
 
-class LanesMcpServer(val lanesMcpEnabled: Boolean = false) {
-    private val registeredTools: List<String> = emptyList()
+class LanesMcpServer(
+    val lanesMcpEnabled: Boolean = false,
+    val lanesApiBase: String = "",
+    private val tools: List<LanesMcpTool> = emptyList(),
+    private val api: LanesApi = HttpLanesApi(lanesApiBase),
+    private val log: McpLog = McpLog.Stderr,
+) {
+    private val registeredTools: List<LanesMcpTool>
+        get() = if (lanesMcpEnabled) tools else emptyList()
 
-    fun toolList(): List<String> = if (lanesMcpEnabled) registeredTools else emptyList()
+    fun toolList(): List<String> = registeredTools.map { it.name }
+
+    fun callTool(name: String, arguments: Map<String, String>, session: McpSession): ApiAnswer {
+        val tool = registeredTools.firstOrNull { it.name == name } ?: throw unknownTool(name)
+        val answer = api.send(tool.routeFor(arguments), authorizationHeaders(session.token))
+        log.write("lanes MCP tool `$name` answered ${answer.status}")
+        return answer
+    }
+
+    private fun unknownTool(name: String): LanesMcpException =
+        if (lanesMcpEnabled) {
+            LanesMcpException("No tool named `$name` exists. Call `toolList()` to see the tools.")
+        } else {
+            LanesMcpException(
+                "No tool named `$name` is registered, because the setting `lanesMcpEnabled` is false. " +
+                    "Set `lanesMcpEnabled` to true to register the tools.",
+            )
+        }
+}
+
+class McpSession(val token: String?)
+
+interface LanesMcpTool {
+    val name: String
+
+    fun routeFor(arguments: Map<String, String>): ApiRoute
+}
+
+class LanesMcpException(message: String) : RuntimeException(message)
+
+fun interface McpLog {
+    fun write(line: String)
+
+    companion object {
+        val Stderr: McpLog = McpLog { System.err.println(it) }
+    }
 }

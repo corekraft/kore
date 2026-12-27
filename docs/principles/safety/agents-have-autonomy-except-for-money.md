@@ -10,6 +10,9 @@ behind feature flags, and stages limit the blast radius
 ([A change activates in stages, each on proof](../platform/change-activates-in-stages.md)).
 Each gate applies to each agent. When a gate needs consent, the advisor or a
 challenged brief gives it.
+One recorded exception is stricter: a person or an agent deletes an agent
+sandbox with a sign-in or work, or in doubt, only after the owner's yes. See
+[Kore installs Agent Substrate from unchanged copies of its upstream files](../../domains/agent-runtime/decisions/0368-kore-installs-agent-substrate-from-unchanged-copies-of-its-upstream-files.md).
 
 **The limit is money.** The owner is the person or the organization that pays.
 An agent asks the owner before an action that adds cost:

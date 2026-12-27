@@ -136,17 +136,82 @@ function ghMerges(line: readonly string[]): boolean {
 export const mergesPr = (segment: readonly string[]): boolean =>
   expand(segment).some(ghMerges);
 
-export const runsJudgeTool = (
-  segment: readonly string[],
-  harness: RegExp,
-): boolean =>
-  expand(segment).some((line) => {
-    const { name, args } = commandOf(line);
+const JUDGE_SCRIPTS = new Set(["harness.mjs", "harness.sh"]);
+const NODE_VALUED =
+  /^(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions)$/;
+const TIMEOUT_VALUED = /^(?:-s|-k|--signal|--kill-after)$/;
+const NICE_VALUED = /^(?:-n|--adjustment)$/;
+const MISE_RUNS = new Set(["exec", "x"]);
+const LAUNCHERS = new Set(["node", "bash", "sh", "zsh", "dash", "ksh"]);
+
+function afterOptions(
+  words: readonly string[],
+  valued: RegExp,
+): readonly string[] {
+  let at = 0;
+  while (isDash(words[at])) {
+    at += valued.test(words[at] ?? "") ? 2 : 1;
+  }
+  return words.slice(at);
+}
+
+function afterMiseExec(words: readonly string[]): readonly string[] {
+  const dashes = words.indexOf("--");
+  if (dashes >= 0) {
+    return words.slice(dashes + 1);
+  }
+  let at = 0;
+  while (isDash(words[at]) || (words[at] ?? "").includes("@")) {
+    at++;
+  }
+  return words.slice(at);
+}
+
+function behindWrapper(words: readonly string[]): readonly string[] {
+  const name = basename(words[0] ?? "");
+  if (name === "mise") {
+    return MISE_RUNS.has(words[1] ?? "")
+      ? afterMiseExec(words.slice(2))
+      : words;
+  }
+  if (name === "timeout" || name === "nice") {
+    const rest = afterOptions(
+      words.slice(1),
+      name === "timeout" ? TIMEOUT_VALUED : NICE_VALUED,
+    );
+    return name === "timeout" ? rest.slice(1) : rest;
+  }
+  return words;
+}
+
+function judgeLines(segment: readonly string[]): string[][] {
+  return expand(segment).flatMap((line) => {
+    const rest = behindWrapper(line);
+    return rest === line ? [line] : judgeLines(rest);
+  });
+}
+
+function judgeArgs(command: readonly string[]): readonly string[] | undefined {
+  const name = basename(command[0] ?? "");
+  if (name === "harness") {
+    return command.slice(1);
+  }
+  if (LAUNCHERS.has(name)) {
+    const rest = afterOptions(command.slice(1), NODE_VALUED);
+    return JUDGE_SCRIPTS.has(basename(rest[0] ?? ""))
+      ? rest.slice(1)
+      : undefined;
+  }
+  return JUDGE_SCRIPTS.has(name) ? command.slice(1) : undefined;
+}
+
+export const runsJudgeTool = (segment: readonly string[]): boolean =>
+  judgeLines(segment).some((line) => {
+    const judge = judgeArgs(line);
     return (
-      name === "node" &&
-      harness.test(args[0] ?? "") &&
-      args[1] === "judge" &&
-      ["merge", "send-back", "approve"].includes(args[2] ?? "") &&
-      !harnessHelp(name, args)
+      judge !== undefined &&
+      judge[0] === "judge" &&
+      ["merge", "send-back", "approve"].includes(judge[1] ?? "") &&
+      !harnessHelp("node", ["skills/bin/harness.mjs", ...judge])
     );
   });

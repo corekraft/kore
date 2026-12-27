@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { noTestsIn } from "../evidence/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { evidenceInCiOn } from "./evidence-in-ci-flag.js";
@@ -7,6 +8,10 @@ import { onActionsWhenOn } from "./pr-evidence-route.js";
 import { evidenceAfterOpen } from "./pr-open-evidence.js";
 import { fixture } from "./pr-open-support.js";
 
+vi.mock("../evidence/index.js", () => ({
+  noTestLine: vi.fn((why: string) => `Ran no test (report only): ${why}`),
+  noTestsIn: vi.fn(),
+}));
 vi.mock("./evidence-in-ci-flag.js", () => ({
   evidenceInCiOn: vi.fn<(context: CommandContext) => Promise<boolean>>(),
 }));
@@ -28,6 +33,8 @@ const PROFILE = {
 const context = {} as CommandContext;
 
 beforeEach(() => {
+  vi.mocked(noTestsIn).mockReset();
+  vi.mocked(noTestsIn).mockReturnValue([]);
   vi.mocked(writeEvidenceFor).mockReset();
   vi.mocked(refuseBlocked).mockReset();
   vi.mocked(onActionsWhenOn).mockReset();
@@ -60,6 +67,20 @@ describe("pr open keeps its evidence on this host while evidence-in-ci is off, a
       "1 of 1 command(s) exited non-zero, so the kore/evidence status is failure. Fix them, then rerun harness pr evidence 2203 --run <command>... --diagram <file> --test '<command>'... with the --diagram and --test its profile needs.",
     ]);
     expect(onActionsWhenOn).not.toHaveBeenCalled();
+  });
+});
+
+describe("pr open warns about a command that ran no test", () => {
+  it("names it, although it exits 0", async () => {
+    vi.mocked(noTestsIn).mockReturnValue(["`npm test` ran no test."]);
+    vi.mocked(writeEvidenceFor).mockResolvedValue({
+      head: "abc",
+      profile: PROFILE,
+      runs: [{ command: "npm test", code: 0, output: "none\n" }],
+    });
+    expect(await evidenceAfterOpen(context, URL, ["npm test"])).toEqual([
+      "Ran no test (report only): `npm test` ran no test.",
+    ]);
   });
 });
 

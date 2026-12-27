@@ -6,8 +6,10 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.Executor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ExpirySweeperTest {
@@ -37,7 +39,8 @@ class ExpirySweeperTest {
     }
 
     private val cluster = FakeSandboxCluster()
-    private val service = SandboxService(cluster, settings, clock, CountingIds())
+    private val inline = Executor(Runnable::run)
+    private val service = SandboxService(cluster, settings, clock, CountingIds(), refills = inline)
     private val sweeper = ExpirySweeper(service, settings, clock)
 
     private fun sandbox(age: Duration, holder: String? = "session-1", id: String = "sbx-1") {
@@ -54,6 +57,50 @@ class ExpirySweeperTest {
         sweeper.sweep()
 
         assertEquals(SandboxState.ARCHIVING, state())
+    }
+
+    private fun sweepWithFirstFailing(failure: RuntimeException) {
+        val failing = object : SandboxCluster by cluster {
+            override fun runEnded(id: String): Boolean = if (id == "sbx-1") throw failure else false
+        }
+        sandbox(Duration.ofHours(2), id = "sbx-1")
+        sandbox(Duration.ofHours(2), id = "sbx-2")
+
+        val overFailing = SandboxService(failing, settings, clock, CountingIds(), refills = inline)
+        ExpirySweeper(overFailing, settings, clock).sweep()
+    }
+
+    @Test
+    fun `sweep ends the other agent sandboxes when the cluster fails for one of them`() {
+        sweepWithFirstFailing(SandboxActionFailed("no answer"))
+
+        assertEquals(SandboxState.HELD, state("sbx-1"))
+        assertEquals(SandboxState.ARCHIVING, state("sbx-2"))
+    }
+
+    @Test
+    fun `sweep throws an error that it does not expect, after it ended the other agent sandboxes`() {
+        val refused = assertThrows(RuntimeException::class.java) {
+            sweepWithFirstFailing(IllegalStateException("a defect"))
+        }
+
+        assertEquals("java.lang.IllegalStateException", refused.message)
+        assertEquals(SandboxState.ARCHIVING, state("sbx-2"))
+    }
+
+    @Test
+    fun `what the sweep throws keeps each class and stack, also of a cause and a suppressed one, and no message`() {
+        val defect = IllegalStateException("made-up text", IllegalArgumentException("made-up cause"))
+        defect.addSuppressed(UnsupportedOperationException("made-up other"))
+
+        val thrown = assertThrows(RuntimeException::class.java) { sweepWithFirstFailing(defect) }
+
+        val printed = thrown.stackTraceToString()
+        assertTrue("made-up" !in printed, printed)
+        assertTrue("java.lang.IllegalStateException" in printed, printed)
+        assertTrue("Caused by: " in printed && "java.lang.IllegalArgumentException" in printed, printed)
+        assertTrue("Suppressed: " in printed && "java.lang.UnsupportedOperationException" in printed, printed)
+        assertTrue("at dev.kore.agentruntime" in printed, printed)
     }
 
     @Test
@@ -98,10 +145,11 @@ class ExpirySweeperTest {
     fun `touch moves the last-active time and so keeps the agent sandbox alive`() {
         listOf("sbx-1", "sbx-2", "sbx-3").forEach { sandbox(Duration.ofHours(3), id = it) }
         lateinit var touched: SandboxService
-        touched = SandboxService(cluster, settings, clock, CountingIds(), {
+        val archive = ArchivePort {
             touched.touch("sbx-3")
             ArchiveResult.Failed("the archive store is down")
-        })
+        }
+        touched = SandboxService(cluster, settings, clock, CountingIds(), archive, refills = inline)
 
         touched.touch("sbx-1")
         ExpirySweeper(touched, settings, clock).sweep()

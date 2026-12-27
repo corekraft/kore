@@ -17,8 +17,18 @@ function value(args: string[], key: string): string | undefined {
   return index < 0 ? undefined : args[index]!.slice(key.length + 1);
 }
 
+const loaded = new Map<string, ReturnType<typeof loadRepository>>();
+function repositoryNamed(name: string): ReturnType<typeof loadRepository> {
+  let repository = loaded.get(name);
+  if (repository === undefined) {
+    repository = loadRepository(name);
+    loaded.set(name, repository);
+  }
+  return repository;
+}
+
 async function withAddress(name: string, address: string) {
-  const base = await loadRepository(name);
+  const base = await repositoryNamed(name);
   return {
     ...base,
     environment: { ...base.environment, registry: { address } },
@@ -26,7 +36,7 @@ async function withAddress(name: string, address: string) {
 }
 
 test("oci-registry receives the address and the Service pin derived from it", async () => {
-  const repository = await loadRepository("local");
+  const repository = await repositoryNamed("local");
   for (const args of [
     helmUpgradeArgs(repository, component(repository, "oci-registry")),
     helmTemplateArgs(repository, component(repository, "oci-registry")),
@@ -38,7 +48,7 @@ test("oci-registry receives the address and the Service pin derived from it", as
 });
 
 test("image-policy receives the address and never a Service pin", async () => {
-  const repository = await loadRepository("local");
+  const repository = await repositoryNamed("local");
   const args = helmUpgradeArgs(
     repository,
     component(repository, "kore-image-policy"),
@@ -48,7 +58,7 @@ test("image-policy receives the address and never a Service pin", async () => {
 });
 
 test("components that do not consume the registry get no registry value", async () => {
-  const repository = await loadRepository("local");
+  const repository = await repositoryNamed("local");
   const args = helmUpgradeArgs(
     repository,
     component(repository, "kore-storage"),
@@ -57,7 +67,7 @@ test("components that do not consume the registry get no registry value", async 
 });
 
 test("a remote hostname registry is passed as an address and pins no Service", async () => {
-  const repository = await loadRepository("managed-example");
+  const repository = await repositoryNamed("managed-example");
   const args = helmUpgradeArgs(
     repository,
     component(repository, "kore-image-policy"),
@@ -74,13 +84,13 @@ test("a remote hostname registry is passed as an address and pins no Service", a
 });
 
 test("application releases receive the same platform registry address", async () => {
-  const repository = await loadRepository("local");
+  const repository = await repositoryNamed("local");
   const args = releaseArgs(repository, "reference", "reference", "/chart");
   assert.equal(value(args, "platform.registry.address"), "10.96.0.50:5000");
 });
 
 test("the image-policy chart renders its glob from the platform address", async () => {
-  const repository = await loadRepository("local");
+  const repository = await repositoryNamed("local");
   const template = await readFile(
     join(
       repository.root,
@@ -93,7 +103,7 @@ test("the image-policy chart renders its glob from the platform address", async 
 });
 
 test("the registry chart takes the Service port from a value", async () => {
-  const repository = await loadRepository("local");
+  const repository = await repositoryNamed("local");
   const template = await readFile(
     join(repository.root, "infra/charts/oci-registry/templates/all.yaml"),
     "utf8",
@@ -102,7 +112,7 @@ test("the registry chart takes the Service port from a value", async () => {
 });
 
 test("changing only registry.address moves every derived consumer", async () => {
-  const before = await loadRepository("local");
+  const before = await repositoryNamed("local");
   const after = await withAddress("local", "10.97.1.9:5000");
   const outputs = (repository: Repository) => ({
     registry: helmUpgradeArgs(

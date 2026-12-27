@@ -29,7 +29,8 @@ An input that cannot have an exact version needs a decision record. The
 decision says why, how to find the version that ran, and when to examine the
 exception again.
 
-Recorded exception:
+Recorded exceptions:
 [The VM roles of kore-vps take the floating Debian 13 cloud image](../../domains/host-node/decisions/0251-the-vm-roles-of-kore-vps-take-the-floating-debian-13-cloud-image.md).
+[The release job blocks an image with a fixable Critical or High finding after a clean audit window](../../domains/images/decisions/0389-the-release-job-blocks-an-image-with-a-fixable-critical-or-high-finding-after-a-clean-audit-window.md).
 
 Part of the [Platform principles](README.md).

@@ -159,13 +159,13 @@ describe("classifyWorktrees keeps a worktree only for a live terminal at it", ()
     ]);
   });
 
-  it("keeps the worktree, naming the terminal, when a live terminal's cwd fails with EACCES, and never says would remove", async () => {
+  it("marks the worktree unchecked, naming the terminal, when a live terminal's cwd fails with EACCES, and never says would remove", async () => {
     const terminals = new FakeTerminals();
     const id = await startAt(terminals, "/denied/x");
     const links = linksWith({}, { "/denied/x": "EACCES" });
     expect(await classify(mergeable(), [IN_FOLDER], terminals, links)).toEqual([
       {
-        verdict: "kept",
+        verdict: "unchecked",
         reason: `${X} cannot be checked for a live hc terminal: could not resolve the cwd of hc terminal ${id}: EACCES: realpath '/denied/x'. Fix that terminal's cwd or its permissions.`,
       },
     ]);
@@ -204,8 +204,38 @@ describe("classifyWorktrees rethrows a rejection that is not a filesystem error"
   });
 });
 
-describe("classifyWorktrees keeps every in-folder worktree when hc cannot list its terminals", () => {
-  it("keeps the worktree, names the listing's failure, and asks gh nothing", async () => {
+describe("classifyWorktrees keeps a worktree that no hc check applies to, even when hc cannot list its terminals", () => {
+  const unlistable: Pick<Terminals, "list"> = {
+    list: () =>
+      Promise.resolve(terminalError("unavailable", "hc is not installed")),
+  };
+
+  it("keeps the main checkout as kept, not unchecked, since no hc check applies to it", async () => {
+    expect(
+      await classify(mergeable(), [entry(MAIN_ROOT, "main")], unlistable),
+    ).toEqual([
+      {
+        verdict: "kept",
+        reason: `${MAIN_ROOT} is the main checkout, which a prune never removes.`,
+      },
+    ]);
+  });
+
+  it("keeps a worktree outside the agent folder as kept, not unchecked, since no hc check applies to it", async () => {
+    expect(
+      await classify(mergeable(), [entry("/elsewhere/y")], unlistable),
+    ).toEqual([
+      {
+        verdict: "kept",
+        reason:
+          "/elsewhere/y is outside /main/.claude/worktrees/, so it is not an agent worktree.",
+      },
+    ]);
+  });
+});
+
+describe("classifyWorktrees marks every in-folder worktree unchecked when hc cannot list its terminals", () => {
+  it("marks the worktree unchecked, names the listing's failure, and asks gh nothing", async () => {
     const unlistable: Pick<Terminals, "list"> = {
       list: () =>
         Promise.resolve(terminalError("unavailable", "hc is not installed")),
@@ -213,7 +243,7 @@ describe("classifyWorktrees keeps every in-folder worktree when hc cannot list i
     const fake = mergeable();
     expect(await classify(fake, [IN_FOLDER], unlistable)).toEqual([
       {
-        verdict: "kept",
+        verdict: "unchecked",
         reason: `${X} cannot be checked for a live hc terminal: could not list the hc terminals: hc is not installed. Fix hc (for example with \`hc --version\`).`,
       },
     ]);
@@ -233,7 +263,7 @@ describe("classifyWorktrees keeps every in-folder worktree when hc cannot list i
     };
     expect(await classify(mergeable(), [IN_FOLDER], unlistable)).toEqual([
       {
-        verdict: "kept",
+        verdict: "unchecked",
         reason: `${X} cannot be checked for a live hc terminal: could not list the hc terminals: hc is not installed. install hc, then rerun.`,
       },
     ]);

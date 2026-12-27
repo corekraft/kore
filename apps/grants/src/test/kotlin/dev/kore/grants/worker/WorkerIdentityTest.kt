@@ -94,6 +94,19 @@ class WorkerIdentityTest {
     }
 
     @Test
+    fun `refuses a sandbox id that another suborg holds and keeps the first identity`() {
+        val service = service(approved + ("beta" to approved.getValue("acme")))
+        val first = service.issue(request()).identity
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request().copy(suborg = "beta"))
+        }
+
+        assertEquals(RefusalCode.SANDBOX_CONFLICT, refusal.code)
+        assertEquals(first, service.readBySandbox("sandbox-1")!!.identity)
+    }
+
+    @Test
     fun `a revoked sandbox id gets no new identity and revoke is safe to repeat`() {
         val service = service()
         val identity = service.issue(request()).identity.workerIdentityId
@@ -167,7 +180,30 @@ class WorkerIdentityTest {
     }
 
     @Test
-    fun `each issue, refusal and revoke writes one log line with its sandbox id`() {
+    fun `refuses a blank sandbox id without repeating it`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service().issue(request(sandboxId = "   "))
+        }
+
+        assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
+        assertFalse(refusal.message.orEmpty().contains("   "), refusal.message)
+    }
+
+    @Test
+    fun `refuses a sandbox id with a control character and keeps it out of the message and the log`() {
+        val service = service()
+
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request(sandboxId = "sandbox-1\nworker identity issued forged"))
+        }
+
+        assertEquals(RefusalCode.INVALID_SANDBOX_ID, refusal.code)
+        assertFalse(refusal.message.orEmpty().any { it.isISOControl() }, refusal.message)
+        assertEquals(listOf("worker identity refused code=INVALID_SANDBOX_ID"), logLines)
+    }
+
+    @Test
+    fun `each issue, refusal and revoke of a valid sandbox id writes one log line with its sandbox id`() {
         val service = service()
         val identity = service.issue(request()).identity.workerIdentityId
         assertThrows(WorkerIdentityRefused::class.java) {
@@ -197,7 +233,7 @@ class WorkerIdentityTest {
     }
 
     @Test
-    fun `grants refuses to start while the flag is on and names the issue that lifts the refusal`() {
+    fun `grants refuses to start while the flag is on and names the ticket that lifts the refusal`() {
         val runner = ApplicationContextRunner()
             .withUserConfiguration(WorkerIdentityConfig::class.java)
             .withBean(Clock::class.java, { clock })
@@ -210,9 +246,67 @@ class WorkerIdentityTest {
                 .joinToString("\n")
             assertTrue(messages.contains("grants.worker-identity.enabled"), messages)
             assertTrue(
+                messages.contains("https://github.com/corekraft/kore/issues/8504"),
+                messages,
+            )
+            assertTrue(
                 messages.contains("https://github.com/corekraft/kore/issues/8376"),
                 messages,
             )
         }
     }
+
+    @Test
+    fun `a repeat that loses the insert race to another replica returns the winner's identity`() {
+        val winner = WorkerIdentity("wid-winner", request(), issuedAt = START)
+        val service = WorkerIdentityService(
+            clock = clock,
+            approvals = approved,
+            newId = { "wid-loser" },
+            log = { logLines += it },
+            store = RacingStore(winner),
+        )
+
+        val outcome = service.issue(request())
+
+        assertEquals("wid-winner", outcome.identity.workerIdentityId)
+        assertFalse(outcome.created)
+    }
+
+    @Test
+    fun `a different body that loses the insert race to another replica is refused with the sandbox conflict`() {
+        val winner = WorkerIdentity("wid-winner", request(), issuedAt = START)
+        val service = WorkerIdentityService(
+            clock = clock,
+            approvals = approved,
+            newId = { "wid-loser" },
+            log = { logLines += it },
+            store = RacingStore(winner),
+        )
+
+        val refused = assertThrows(WorkerIdentityRefused::class.java) {
+            service.issue(request(egress = setOf("cdn-example")))
+        }
+
+        assertEquals(RefusalCode.SANDBOX_CONFLICT, refused.code)
+    }
+}
+
+private class RacingStore(winner: WorkerIdentity) : WorkerIdentityStore {
+    private val inner = InMemoryWorkerIdentityStore().apply { insertIfNoSandbox(winner) }
+    private var firstLookupMisses = true
+
+    override fun insertIfNoSandbox(identity: WorkerIdentity): Boolean = inner.insertIfNoSandbox(identity)
+
+    override fun findBySandbox(sandboxId: String): WorkerIdentity? {
+        if (firstLookupMisses) {
+            firstLookupMisses = false
+            return null
+        }
+        return inner.findBySandbox(sandboxId)
+    }
+
+    override fun findById(workerIdentityId: String): WorkerIdentity? = inner.findById(workerIdentityId)
+
+    override fun revoke(workerIdentityId: String, at: Instant) = inner.revoke(workerIdentityId, at)
 }

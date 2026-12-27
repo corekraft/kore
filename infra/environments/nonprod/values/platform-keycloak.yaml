@@ -1,0 +1,2 @@
+agentRuntimeOperatorClient:
+  clientId: spiffe://cluster.local/ns/agents--nonprod/sa/agent-runtime-operator

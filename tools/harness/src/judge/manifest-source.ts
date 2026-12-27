@@ -143,12 +143,17 @@ export async function baseOverlays(
   );
   const paths = listed.filter((p) => OVERLAY.test(p));
   return Promise.all(
-    paths.map(async (path) => ({
-      environment: path.split("/")[2] ?? "",
-      features: featuresOf(
-        await api([...RAW, `repos/${repo}/contents/${path}?ref=${mergeBase}`]),
-      ),
-    })),
+    paths.map(async (path) => {
+      const text = await api([
+        ...RAW,
+        `repos/${repo}/contents/${path}?ref=${mergeBase}`,
+      ]);
+      return {
+        environment: path.split("/")[2] ?? "",
+        features: featuresOf(text),
+        production: /"production"\s*:\s*true\b/.test(text),
+      };
+    }),
   );
 }
 

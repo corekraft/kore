@@ -5,11 +5,31 @@ import type { Runner } from "../runtime/index.js";
 import { cluster, local } from "./agentgateway-fixtures.js";
 import { enrollPlatformNamespaces } from "./enrollment.js";
 
+const overlays = new Map<boolean, ReturnType<typeof local>>();
+function overlayOf(on: boolean): ReturnType<typeof local> {
+  let repository = overlays.get(on);
+  if (repository === undefined) {
+    repository = local(on);
+    overlays.set(on, repository);
+  }
+  return repository;
+}
+
+const loaded = new Map<string, ReturnType<typeof loadRepository>>();
+function repositoryNamed(name: string): ReturnType<typeof loadRepository> {
+  let repository = loaded.get(name);
+  if (repository === undefined) {
+    repository = loadRepository(name);
+    loaded.set(name, repository);
+  }
+  return repository;
+}
+
 async function applied(
   on: boolean,
   mode: "enforce" | "audit",
 ): Promise<string[]> {
-  const repository = await local(on);
+  const repository = await overlayOf(on);
   repository.environment.imageInventory = mode;
   const { runner: base } = cluster(repository, true);
   const labelled: string[] = [];
@@ -64,7 +84,7 @@ test("with the flag off no namespace is labelled ambient and agentgateway-system
 
 test("agentgateway-system is enrolled in image admission by default, with no exemption", async () => {
   for (const name of ["local", "managed-example"]) {
-    const base = await loadRepository(name);
+    const base = await repositoryNamed(name);
     assert.equal(
       base.environment.enrollmentExemptions?.["agentgateway-system"],
       undefined,

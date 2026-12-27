@@ -6,7 +6,7 @@ import java.time.Instant
 plugins {
     id("org.jetbrains.kotlin.jvm") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.spring") version "2.4.21"
-    id("org.springframework.boot") version "4.1.2"
+    id("org.springframework.boot") version "4.1.4"
     id("com.google.cloud.tools.jib") version "3.5.4"
 }
 
@@ -24,6 +24,7 @@ dependencies {
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("dev.openfeature:sdk") {
@@ -36,19 +37,38 @@ dependencies {
             strictly("0.0.2")
         }
     }
-    testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
+    testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.4")
+    constraints {
+        implementation("com.fasterxml.jackson.core:jackson-core:2.22.3")
+        implementation("com.fasterxml.jackson.core:jackson-databind:2.22.3")
+        implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.22.3")
+    }
 }
 
 tasks.processResources {
     from("flags.yaml")
 }
 
+apply(from = "kubectl-ate.gradle.kts")
+val programVersion = extra["kubectlAteVersion"] as String
+val programSource = extra["kubectlAteSource"] as String
+val programSha256 = extra["kubectlAteSha256"] as String
+val programDirectory = extra["kubectlAteDirectory"] as File
+apply(from = "kubectl-ate-licences.gradle.kts")
+val licenceSource = extra["kubectlAteSourceArchive"] as String
+val licenceDirectory = extra["kubectlAteLicenceDirectory"] as File
+val goLicenceDirectory = extra["kubectlAteGoLicenceDirectory"] as File
+val licenceSha256 = extra["kubectlAteLicencesSha256"] as String
+val programGoVersion = extra["kubectlAteGoVersion"] as String
+tasks.named("checkKubectlAteLicences") { mustRunAfter("fetchKubectlAte") }
+
 tasks.test {
     useJUnitPlatform()
+    inputs.dir("charts/workload")
 }
 
 val graalvmBase =
-    "ghcr.io/graalvm/jdk-community:25.0.2-ol9@sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d"
+    "ghcr.io/graalvm/jdk-community:25i6-25.0.5.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49"
 val otelAgentVersion = "2.33.1"
 val otelAgentSha256 =
     "e43a270df53c6f423e0ab157be9c27ccc01d5dc3232e162fe54777573db2f149"
@@ -150,9 +170,14 @@ val aotVerify by tasks.registering(Exec::class) {
     )
 }
 
+val programPath = "/app/bin/kubectl-ate"
+val programCommandVariable = "AGENTRUNTIME_SUBSTRATE_COMMAND"
+val licencePath = "/app/licenses/kubectl-ate"
+
 val extraStage = layout.buildDirectory.dir("extra")
 val stageExtras by tasks.registering(Copy::class) {
-    dependsOn(aotVerify)
+    dependsOn(aotVerify, "fetchKubectlAte", "fetchKubectlAteGoLicence")
+    dependsOn("stageKubectlAteLicences", "checkKubectlAteLicences")
     into(extraStage)
     from(imageStage.map { it.file("app/app.jar") })
     from(imageStage.map { it.dir("app/otel") }) { into("otel") }
@@ -169,6 +194,7 @@ jib {
         user = "65532"
         filesModificationTime = imageFileTime
         ports = listOf("8080")
+        environment = mapOf(programCommandVariable to programPath)
         labels.set(mapOf("org.opencontainers.image.source" to "https://github.com/corekraft/kore"))
         entrypoint = listOf(
             "java",
@@ -184,8 +210,51 @@ jib {
                 setFrom(extraStage.get().asFile)
                 into = "/app"
             }
+            path {
+                setFrom(programDirectory)
+                into = "/app/bin"
+            }
+            path {
+                setFrom(licenceDirectory)
+                into = licencePath
+            }
+            path {
+                setFrom(goLicenceDirectory)
+                into = "$licencePath/go"
+            }
         }
+        permissions.set(mapOf(programPath to "755"))
     }
+}
+
+fun tasksBefore(task: Task): Set<String> =
+    task.taskDependencies.getDependencies(task).flatMap { tasksBefore(it) + it.name }.toSet()
+
+tasks.test {
+    val program = tasks.named("fetchKubectlAte").get().outputs.files.singleFile
+    val layer = jib.extraDirectories.paths.single { it.into == "/app/bin" }.from
+    mapOf(
+        "programVersion" to programVersion,
+        "programSource" to programSource,
+        "programSha256" to programSha256,
+        "programFile" to program.absolutePath,
+        "programLayer" to layer.toString(),
+        "licenceSource" to licenceSource,
+        "licenceDirectory" to licenceDirectory.absolutePath,
+        "licenceLayer" to jib.extraDirectories.paths.single { it.into == licencePath }.from.toString(),
+        "licenceSha256" to licenceSha256,
+        "goLicenceFile" to tasks.named("fetchKubectlAteGoLicence").get().outputs.files.singleFile.absolutePath,
+        "goLicenceLayer" to
+            jib.extraDirectories.paths.singleOrNull { it.into == "$licencePath/go" }?.from?.toString().orEmpty(),
+        "goVersion" to programGoVersion,
+        "programPermissions" to jib.extraDirectories.permissions.get()[programPath],
+        "user" to jib.container.user,
+        "commandVariable" to programCommandVariable,
+        "command" to jib.container.environment[programCommandVariable],
+        "gradleHome" to gradle.gradleHomeDir,
+        "tasksBeforeJib" to tasksBefore(tasks.named("jib").get()).joinToString(" "),
+        "tasksBeforeJibDockerBuild" to tasksBefore(tasks.named("jibDockerBuild").get()).joinToString(" "),
+    ).forEach { (name, value) -> systemProperty("image.$name", "$value") }
 }
 
 tasks.named("jib") { dependsOn(stageExtras) }

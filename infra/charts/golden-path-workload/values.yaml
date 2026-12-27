@@ -52,6 +52,7 @@ migration:
   backup:
     command: []
     activeDeadlineSeconds: 1800
+    image: ""
   shadow:
     enabled: false
     database: ""

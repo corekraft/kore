@@ -1,0 +1,32 @@
+name: prod-answer-check
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+
+permissions: {}
+
+concurrency:
+  group: prod-answer-check
+  cancel-in-progress: false
+
+jobs:
+  answer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      PROD_TILES_URL: "https://undercurrent.platform.corekraft.ca/api/tiles"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node
+          cache: true
+      - name: Ask prod for an answer
+        run: node .github/scripts/prod-answer.mjs

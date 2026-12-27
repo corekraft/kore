@@ -15,6 +15,7 @@ function tree(files: Record<string, string>): AppSource {
     headText: async (path) => files[path] ?? "",
     headMessage: async () =>
       "test: add a fixture\n\nSafety-pattern: no-behaviour-change\n",
+    headSha: async () => "",
     commits: async () => [],
   };
 }

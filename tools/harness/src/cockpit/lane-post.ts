@@ -5,15 +5,18 @@ import {
   type Clock,
   type FileSystem,
 } from "../runtime/index.js";
+import { CALL_LIMIT_MS, TIMED_OUT } from "./call-limit.js";
+import { withNotices } from "./held-titles.js";
 import { checkedLaneRecordOf, type LaneReadInput } from "./lane-publish.js";
 import type { Outcome } from "./publish.js";
 
 const REPO = "corekraft/kore";
-const POST_GAP_MS = 600_000;
+export const POST_GAP_MS = 240_000;
+const MINUTE_MS = 60_000;
 const CALL_GAP_MS = 2000;
-const DISPATCH_LIMIT_MS = 60_000;
 const STALE_LOCK_MS = 1_800_000;
-const TIMED_OUT = 124;
+const minutes = (ms: number) => `${ms / MINUTE_MS} minutes`;
+const RECORD_BYTES = 6144;
 const FLAG_FILE = "infra/environments/nonprod/flags/undercurrent.json";
 
 export interface PostTarget {
@@ -26,7 +29,7 @@ export interface PostTarget {
   stampFile: string;
 }
 
-const LANE_POST: PostTarget = {
+export const LANE_POST: PostTarget = {
   flag: "undercurrent.cockpit-lane-publish",
   workflow: "cockpit-lane-post.yml",
   command: "lane-publish",
@@ -55,9 +58,10 @@ export type PostInput = Pick<LaneReadInput, "runner" | "root"> & {
   env: CliDeps["env"];
 };
 
-export type LanePublishInput = LaneReadInput & PostInput & { dryRun: boolean };
+export type LanePublishInput = LaneReadInput &
+  PostInput & { dryRun: boolean; staleMs?: number };
 
-const refused = (line: string): Outcome => ({
+const refused = (line: string): Extract<Outcome, { ok: false }> => ({
   ok: false,
   stderr: [`${line}\n`],
 });
@@ -84,15 +88,24 @@ async function offRefusal(
     setsFlagOn(await input.fs.readFile(path), flag);
   if (!here) {
     return refused(
-      `Nothing is dispatched: ${path} does not set ${flag} to true, or the file is missing or is not JSON. To turn the post on, first record a proof of the post. Then merge one change that sets the flag to true in that file and adds its entry, with that proof, to infra/activations.yaml. A dry run prints the record while the flag is off.`,
+      `Nothing is dispatched: ${path} does not set ${flag} to true, or the file is missing or is not JSON. Do not post while the flag is off or the file cannot be read. A flag goes on only after its proof is recorded: merge one change that sets it to true in that file and adds its entry, with that proof, to infra/activations.yaml.`,
     );
   }
-  const main = await input.runner.run("gh", [
-    "api",
-    `repos/${REPO}/contents/${FLAG_FILE}?ref=main`,
-    "-H",
-    "Accept: application/vnd.github.raw+json",
-  ]);
+  const main = await input.runner.run(
+    "gh",
+    [
+      "api",
+      `repos/${REPO}/contents/${FLAG_FILE}?ref=main`,
+      "-H",
+      "Accept: application/vnd.github.raw+json",
+    ],
+    { timeoutMs: CALL_LIMIT_MS },
+  );
+  if (main.code === TIMED_OUT) {
+    return refused(
+      `Nothing is dispatched: gh did not answer in 60 seconds, so ${FLAG_FILE} on main is not read. Run \`gh auth status\`, then run the command again.`,
+    );
+  }
   if (main.code !== 0) {
     return refused(
       `Nothing is dispatched: gh could not read ${FLAG_FILE} on main: ${main.stderr.trim()}. Run \`gh auth status\`, then run the command again.`,
@@ -117,13 +130,13 @@ async function posted(
     const at = Date.parse(last);
     if (Number.isNaN(at) || new Date(at).toISOString() !== last) {
       return refused(
-        `Nothing is dispatched: ${stamp} holds no time, so the age of the last ${name} post is not known. If the last post is more than 10 minutes old, delete the file and run the command again.`,
+        `Nothing is dispatched: ${stamp} holds no time, so the age of the last ${name} post is not known. If the last post is more than ${minutes(POST_GAP_MS)} old, delete the file and run the command again.`,
       );
     }
     const next = at + POST_GAP_MS;
     if (now.getTime() < next) {
       return refused(
-        `The last ${name} post was at ${last}. ${subject} posts at most once in 10 minutes. Run the command again after ${new Date(next).toISOString()}.`,
+        `The last ${name} post was at ${last}. ${subject} posts at most once in ${minutes(POST_GAP_MS)}. Run the command again after ${new Date(next).toISOString()}.`,
       );
     }
   }
@@ -141,17 +154,18 @@ async function posted(
       "-f",
       `record=${JSON.stringify(record)}`,
     ],
-    { timeoutMs: DISPATCH_LIMIT_MS },
+    { timeoutMs: CALL_LIMIT_MS },
   );
   if (run.code === TIMED_OUT) {
     await input.fs.writeFile(stamp, now.toISOString());
-    return refused(
+    const refusal = refused(
       `gh did not answer in 60 seconds, so ${workflow} may or may not be dispatched. The time of this try is recorded. Read the runs with \`gh run list --workflow ${workflow}\`. To post again, run the command after ${new Date(now.getTime() + POST_GAP_MS).toISOString()}.`,
     );
+    return { ...refusal, maybeDispatched: true };
   }
   if (run.code !== 0) {
     return refused(
-      `gh did not dispatch ${workflow}: ${run.stderr.trim()}. Run \`gh auth status\`, then run the command again.`,
+      `gh did not dispatch ${workflow}: ${run.stderr.trim()}. Run the command again after you fix that cause. If gh says that it is not signed in, run \`gh auth status\`.`,
     );
   }
   await input.fs.writeFile(stamp, now.toISOString());
@@ -187,7 +201,7 @@ function lockedOut(
   { name, command }: PostTarget,
 ): Outcome {
   return refused(
-    `Nothing is dispatched: the lock file ${lock} exists, so a ${name} post runs or a stopped one left the file. A run after ${new Date(since + STALE_LOCK_MS).toISOString()} takes the lock over by itself. Before that time, it is safe to delete ${lock} when no other ${command} run is active on this host. A stopped run may have posted and not written its time, so after a delete also wait 10 minutes after that run. Then run the command again.`,
+    `Nothing is dispatched: the lock file ${lock} exists, so a ${name} post runs or a stopped one left the file. A run after ${new Date(since + STALE_LOCK_MS).toISOString()} takes the lock over by itself. Before that time, it is safe to delete ${lock} when no other ${command} run and no cockpit watch is active on this host. A stopped run may have posted and not written its time, so after a delete also wait ${minutes(POST_GAP_MS)} after that run. Then run the command again.`,
   );
 }
 
@@ -222,12 +236,40 @@ export async function dispatchedOf(
   }
 }
 
+function staleRefusal(
+  { clock, staleMs }: LanePublishInput,
+  lastActivityAt: string,
+): Outcome | undefined {
+  if (
+    staleMs === undefined ||
+    clock.now().getTime() - Date.parse(lastActivityAt) < staleMs
+  ) {
+    return undefined;
+  }
+  return refused(
+    `Nothing is dispatched: the last activity of the lane, ${lastActivityAt}, is ${minutes(staleMs)} old or older, so the post is withheld and the screen marks the row silent. If the lane is active, update undercurrent-lead.state or handoff/undercurrent-lead.md, then run the command again.`,
+  );
+}
+
+function sizeRefusal(record: object): Outcome | undefined {
+  const bytes = Buffer.byteLength(JSON.stringify(record));
+  if (bytes <= RECORD_BYTES) {
+    return undefined;
+  }
+  return refused(
+    `Nothing is dispatched: the lane record is ${bytes} bytes, and a lane record is at most ${RECORD_BYTES} bytes. Read what is long with \`harness cockpit lane-publish --dry-run\`, shorten the Cockpit lines in handoff/undercurrent-lead.md or the pull request titles, then run the command again.`,
+  );
+}
+
 export async function lanePublishOf(input: LanePublishInput): Promise<Outcome> {
   const checked = await checkedLaneRecordOf(input);
   if (!checked.ok) {
     return checked;
   }
-  return input.dryRun
+  const outcome: Outcome = input.dryRun
     ? { ok: true, stdout: `${JSON.stringify(checked.record, null, 2)}\n` }
-    : dispatchedOf(input, checked.record, LANE_POST);
+    : (staleRefusal(input, checked.record.lastActivityAt) ??
+      sizeRefusal(checked.record) ??
+      (await dispatchedOf(input, checked.record, LANE_POST)));
+  return withNotices(outcome, checked.notices);
 }

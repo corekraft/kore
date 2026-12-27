@@ -32,28 +32,21 @@ function roleNames(play: Play): string[] {
   );
 }
 
-test("epyc.yaml lists the role agent-sandbox-node in the play of kore-agent-runner, after agents-housekeeping", async () => {
-  const names = roleNames(await playOf("kore-agent-runner"));
-  assert.equal(
-    names[names.indexOf("agents-housekeeping") + 1],
-    "agent-sandbox-node",
+test("no play of epyc.yaml lists the role agent-sandbox-node, which the host never applied", async () => {
+  const plays: Play[] = parse(
+    await readFile(join(await findRoot(), hostsPath, "epyc.yaml"), "utf8"),
   );
+  for (const play of plays) {
+    assert.ok(
+      !roleNames(play).includes("agent-sandbox-node"),
+      `remove the role agent-sandbox-node from the play ${play.hosts} in epyc.yaml`,
+    );
+  }
 });
 
-test("the play of kore-agent-runner loads roles/k3s/defaults/main.yaml with vars_files and sets agent_sandbox_node_join to false", async () => {
+test("the play of kore-agent-runner loads roles/k3s/defaults/main.yaml with vars_files", async () => {
   const play = await playOf("kore-agent-runner");
   assert.deepEqual(play.vars_files, ["roles/k3s/defaults/main.yaml"]);
-  assert.deepEqual(
-    play.roles.filter(
-      (role) => typeof role !== "string" && role.role === "agent-sandbox-node",
-    ),
-    [
-      {
-        role: "agent-sandbox-node",
-        vars: { agent_sandbox_node_join: false },
-      },
-    ],
-  );
 });
 
 test("the play of kore-epyc sets epyc_network_agent_node_flag to false", async () => {

@@ -2,7 +2,11 @@ import { expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import { fakeRepository } from "./platform-support.js";
-import { noRecordNote, readRecordedCommit } from "./version-fence-read.js";
+import {
+  noRecordNote,
+  readRecordAtStart,
+  startBaselineOf,
+} from "./version-fence-read.js";
 
 vi.mock("./probe.js", () => ({
   errorMessage: (error: unknown) =>
@@ -92,24 +96,24 @@ const recordWith = (commit: string) =>
 
 test("reads the recorded commit from the version record", async () => {
   const { runner } = clusterRunner({ record: recordWith(COMMIT) });
-  await expect(readRecordedCommit(nonprod, runner)).resolves.toBe(COMMIT);
+  await expect(readRecordAtStart(nonprod, runner)).resolves.toBe(COMMIT);
 });
 
 test("reads no commit when the record is missing", async () => {
   const { runner } = clusterRunner({ recordError: "notFound", releases: "[]" });
-  await expect(readRecordedCommit(nonprod, runner)).resolves.toBeUndefined();
+  await expect(readRecordAtStart(nonprod, runner)).resolves.toBeUndefined();
 });
 
 test("refuses a cluster that does not answer, and names the kubeconfig fix", async () => {
   const { runner } = clusterRunner({ recordError: "error" });
-  const error = await readRecordedCommit(nonprod, runner).catch((e) => e);
+  const error = await readRecordAtStart(nonprod, runner).catch((e) => e);
   expect(error.message).toContain("kore-nonprod did not answer");
   expect(error.message).toContain("Check the kubeconfig context kore-nonprod");
 });
 
 test("refuses a record with no readable commit id, and names the record fix", async () => {
   const { runner } = clusterRunner({ record: recordWith("not-a-commit") });
-  const error = await readRecordedCommit(nonprod, runner).catch((e) => e);
+  const error = await readRecordAtStart(nonprod, runner).catch((e) => e);
   expect(error.message).toContain("has no readable commit id");
   expect(error.message).toContain("Ask the release owner");
 });
@@ -181,7 +185,7 @@ test("writes nothing: kubectl only gets the record and helm only lists releases"
   const { runner, run } = clusterRunner({
     record: recordWith(COMMIT),
   });
-  await readRecordedCommit(nonprod, runner);
+  await readRecordAtStart(nonprod, runner);
   expect(
     run.mock.calls.map(([command, args]) => [command, args.includes("get")]),
   ).toEqual([["kubectl", true]]);
@@ -200,22 +204,44 @@ test("writes nothing when the record is missing: helm only lists releases", asyn
 
 test("refuses a namespace that is not found, and does not read it as a missing record", async () => {
   const { runner } = clusterRunner({ recordError: "namespaceNotFound" });
-  const error = await readRecordedCommit(nonprod, runner).catch((e) => e);
+  const error = await readRecordAtStart(nonprod, runner).catch((e) => e);
   expect(error.message).toContain("kore-nonprod did not answer");
 });
 
 test("reads nothing from the cluster while the flag is off", async () => {
   const { runner, run } = clusterRunner({ record: recordWith(COMMIT) });
   await expect(
-    readRecordedCommit(nonprodFlagOff, runner),
+    readRecordAtStart(nonprodFlagOff, runner),
   ).resolves.toBeUndefined();
   await expect(noRecordNote(nonprodFlagOff, runner)).resolves.toBeUndefined();
   expect(run).not.toHaveBeenCalled();
 });
 
+test("keeps the record's resource version and generation from the same read that gives the commit", async () => {
+  const { runner, run } = clusterRunner({
+    record: JSON.stringify({
+      metadata: { resourceVersion: "7" },
+      data: { commit: COMMIT, generation: "4" },
+    }),
+  });
+  await readRecordAtStart(nonprod, runner);
+  expect(startBaselineOf(runner)).toEqual({
+    state: "present",
+    resourceVersion: "7",
+    generation: "4",
+  });
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+test("keeps the absent state when the record is missing at the start", async () => {
+  const { runner } = clusterRunner({ recordError: "notFound", releases: "[]" });
+  await readRecordAtStart(nonprod, runner);
+  expect(startBaselineOf(runner)).toEqual({ state: "absent" });
+});
+
 test("runs kubectl while the flag is on", async () => {
   const { runner, run } = clusterRunner({ record: recordWith(COMMIT) });
-  await readRecordedCommit(nonprod, runner);
+  await readRecordAtStart(nonprod, runner);
   expect(run).toHaveBeenCalledWith(
     "kubectl",
     expect.any(Array),
