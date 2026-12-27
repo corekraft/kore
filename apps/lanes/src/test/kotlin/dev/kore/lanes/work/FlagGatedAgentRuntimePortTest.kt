@@ -6,13 +6,13 @@ import org.junit.jupiter.api.Test
 
 class FlagGatedAgentRuntimePortTest {
     private val realPort = FakeAgentRuntimePort()
-    private var flagOn = false
-    private val fakeFlags: FlagSource = { _: String -> flagOn }
+    private val flagState = mutableMapOf<String, Boolean>()
+    private val fakeFlags: FlagSource = { flagName: String -> flagState[flagName] ?: false }
     private val port = FlagGatedAgentRuntimePort(fakeFlags) { realPort }
 
     @Test
     fun `refuses a give with work-off code when the flag is off`() {
-        fakeFlags.flagOn = false
+        flagState["lanes-work"] = false
 
         val result = port.give("sandbox-id", 123, "digest-abc")
 
@@ -23,7 +23,7 @@ class FlagGatedAgentRuntimePortTest {
 
     @Test
     fun `refuses a take with work-off code when the flag is off`() {
-        fakeFlags.flagOn = false
+        flagState["lanes-work"] = false
 
         val result = port.take("sandbox-id")
 
@@ -34,7 +34,7 @@ class FlagGatedAgentRuntimePortTest {
 
     @Test
     fun `delegates to real port when the flag is on`() {
-        fakeFlags.flagOn = true
+        flagState["lanes-work"] = true
         realPort.holdWork("sandbox-id", 123, "digest-abc", state = "working")
 
         val result = port.give("sandbox-id", 123, "digest-abc")
