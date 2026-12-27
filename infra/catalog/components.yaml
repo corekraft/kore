@@ -1438,13 +1438,28 @@
             "clusterimagepolicy.policy.sigstore.dev/kore-platform-images",
             "clusterimagepolicy.policy.sigstore.dev/kore-upstream-images",
             "clusterimagepolicy.policy.sigstore.dev/kore-template-images",
-            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime"
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror"
           ],
         "readinessFlags":
           {
             "clusterimagepolicy.policy.sigstore.dev/kore-template-images": "golden-path-template-admission",
-            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime": "agent-runtime-service"
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime": "agent-runtime-service",
+            "clusterimagepolicy.policy.sigstore.dev/kore-app-agent-runtime-mirror": "agent-runtime-service"
           }
+      },
+      {
+        "name": "kore-agent-runtime-certificate",
+        "phase": "configuration",
+        "namespace": "agent-runtime--nonprod",
+        "kind": "local-chart",
+        "chart": "infra/charts/agent-runtime-certificate",
+        "version": "local",
+        "featureFlag": "agent-runtime-service",
+        "ownsCRDs": [],
+        "dependencies": ["kore-agent-substrate", "kore-local-tls"],
+        "timeout": "5m",
+        "readiness": ["certificate/agent-runtime-tls"]
       },
       {
         "name": "kore-agent-runtime",
@@ -1456,13 +1471,15 @@
         "featureFlag": "agent-runtime-service",
         "ownsCRDs": [],
         "dependencies": [
+          "kore-agent-runtime-certificate",
           "kore-agent-substrate",
           "kore-image-policy",
+          "kore-local-tls",
           "kore-storage"
         ],
         "timeout": "5m",
         "values": ["infra/environments/common/values/agent-runtime.yaml"],
-        "readiness": ["deployment/agent-runtime"]
+        "readiness": ["certificate/agent-runtime-tls", "deployment/agent-runtime"]
       },
       {
         "name": "kore-platform-config",

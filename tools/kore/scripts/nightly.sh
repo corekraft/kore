@@ -293,6 +293,7 @@ if ! run_stage "fetch the newest main chart lock" "${kore_cmd[@]}" local fetch-l
   exit 1
 fi
 locks=(--platform-chart-lock "$chart_lock" --platform-template-lock "$template_lock")
+export KORE_PLATFORM_CHART_LOCK="$chart_lock" KORE_PLATFORM_TEMPLATE_LOCK="$template_lock"
 
 run_stage "clean start: purge any old profile" "${kore_cmd[@]}" local down --environment "$environment" --prune --purge-data
 if run_stage "clean local up" "${kore_cmd[@]}" local up --environment "$environment" "${locks[@]}" &&

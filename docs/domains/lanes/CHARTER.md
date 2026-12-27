@@ -2,7 +2,7 @@
 status: active
 summary: Lanes structures the work of each product so it reaches live. It holds the owner's weights, each product's queue, the request states and the claims, moves work by events and declared rules, and serves all of it through one API and an MCP server. Wayfinder, its ticket graph over GitHub Issues, is part of it.
 last-verified: 2026-12-19
-owns: ["docs/domains/lanes/**", "apps/lanes/**"]
+owns: ["docs/domains/lanes/**", "apps/lanes/**", "tools/kore/integration/contracts/lanes/**"]
 ---
 
 # Lanes

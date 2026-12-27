@@ -129,6 +129,9 @@ spec:
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
             - {name: records, mountPath: /var/lib/agent-runtime/records}
+            - name: person
+              mountPath: /etc/agent-runtime/person
+              readOnly: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -140,3 +143,5 @@ spec:
         - {name: tmp, emptyDir: {}}
         - name: records
           persistentVolumeClaim: {claimName: agent-runtime-records}
+        - name: person
+          configMap: {name: agent-runtime-person, optional: true}

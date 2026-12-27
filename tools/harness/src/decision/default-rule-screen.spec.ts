@@ -4,7 +4,7 @@ import { decideDefault, type DefaultInput } from "./default-rule.js";
 import { repliesSince } from "./default-replies.js";
 import { screenedFor, screenHold } from "./default-screen.js";
 import { advisorTakesNoDefault } from "./no-default-advisor.js";
-import { matchedText } from "./matched-text.js";
+import { matchedParts } from "./matched-text.js";
 import { decisionRoute } from "./two-way-route.js";
 
 vi.mock("./default-replies.js", () => ({ repliesSince: vi.fn() }));
@@ -14,7 +14,7 @@ vi.mock("./default-screen.js", () => ({
   screenHold: vi.fn(),
 }));
 vi.mock("./matched-text.js", () => ({
-  matchedText: vi.fn(),
+  matchedParts: vi.fn(),
 }));
 vi.mock("./no-default-advisor.js", () => ({
   advisorTakesNoDefault: vi.fn(),
@@ -34,7 +34,7 @@ const AUTHOR = "decide-3268";
 const POSTED = "2026-12-01T10:00:00.000Z";
 const NOW = "2026-12-06T10:00:00.000Z";
 const BODY = "the brief body";
-const MATCHED = "the question and the options";
+const MATCHED = { question: "", other: ["the question and the options"] };
 const SCREENED = "the question, the recommendation and the reversibility";
 
 function brief(overrides: Partial<DecisionBrief> = {}): BriefResult {
@@ -79,7 +79,7 @@ function input(overrides: Partial<DefaultInput> = {}): DefaultInput {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(matchedText).mockReturnValue(MATCHED);
+  vi.mocked(matchedParts).mockReturnValue(MATCHED);
   vi.mocked(repliesSince).mockReturnValue([]);
   vi.mocked(screenedFor).mockReturnValue(SCREENED);
   vi.mocked(decisionRoute).mockReturnValue({

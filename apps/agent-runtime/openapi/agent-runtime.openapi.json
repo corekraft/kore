@@ -78,7 +78,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, and nothing is created.",
+            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, or signIn is true while an archive or results adapter is set and either no credential filter is wired or the flag agent-runtime.credential-filter is off for the suborg, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -185,11 +185,13 @@
       "post": {
         "operationId": "suspendAgentSandbox",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunCallRequest" } } } },
         "responses": {
           "200": {
-            "description": "The agent sandbox is suspended.",
+            "description": "The agent sandbox is suspended. The fields runState and runVersion give the run state after the call. A repeat of the most recent call with the same requestId answers the same and changes nothing. An older call is refused with RUN_STATE_STALE.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
+          "400": { "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } } },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -203,7 +205,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId is the requestId of the most recent call on this agent sandbox, which was for the other action, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -225,11 +227,13 @@
       "post": {
         "operationId": "resumeAgentSandbox",
         "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RunCallRequest" } } } },
         "responses": {
           "200": {
-            "description": "The agent sandbox runs.",
+            "description": "The agent sandbox runs. The fields runState and runVersion give the run state after the call. A repeat of the most recent call with the same requestId answers the same and changes nothing. An older call is refused with RUN_STATE_STALE.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SandboxRunState" } } }
           },
+          "400": { "description": "FIELD_INVALID: the field requestId or runVersion is missing or not valid.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } } },
           "401": {
             "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
@@ -243,7 +247,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "409": {
-            "description": "SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
+            "description": "RUN_STATE_STALE: the field runVersion is not the current runVersion of the agent sandbox, so the call changed nothing. The fields runState and runVersion of the answer give the current run state. REQUEST_ID_REUSED: the requestId is the requestId of the most recent call on this agent sandbox, which was for the other action, so this call did not run. SANDBOX_NOT_HELD: the agent sandbox is not held by a caller any more.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "410": {
@@ -304,6 +308,127 @@
           },
           "502": {
             "description": "ACTION_FAILED: the sandbox cluster did not do the call. The service log names the cause. The field retry of the answer tells if the call may be sent again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/agent-sandboxes/{id}/work": {
+      "post": {
+        "operationId": "sendTicketToAgentSandbox",
+        "summary": "Send one ticket to a held marked agent sandbox. Only the person to whom the agent sandbox belongs may, with their own sign-in.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["ticket"],
+                "additionalProperties": false,
+                "properties": { "ticket": { "type": "integer", "minimum": 1 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The state of the work, in lower case: working, waiting, checked, refused or failed. code and digest are null while the work runs. The call counts as work of the agent sandbox.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ticket", "state", "code", "digest"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "ticket": { "type": "integer" },
+                    "state": { "type": "string", "enum": ["working", "waiting", "checked", "refused", "failed"] },
+                    "code": { "type": ["string", "null"] },
+                    "digest": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "FIELD_INVALID: the body holds another field, or ticket is not a positive whole number.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the agent sandbox has no mark. NOT_THE_HOLDER: the caller does not hold the agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "WORK_OFF: the flag agent-runtime.ticket-work is off or cannot be read. SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "WORK_SANDBOX: the agent sandbox is not marked, not held or refuses work. WORK_BUSY: a ticket already works in the agent sandbox. WORK_REFUSED: the relay did not start the ticket, and nothing runs; the message says what to do next. WORK_SECRET: a secret is in the result of an earlier ticket.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox ended because it expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "422": {
+            "description": "WORK_TICKET: the ticket is not usable. WORK_SOURCE_SIZE: the source of the ticket is too large.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "500": {
+            "description": "WORK_RECORD: the work record is corrupted, and retry is false. The owner of agent-runtime must repair or remove it.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "WORK_SOURCE: the source of the ticket could not be read. When retry is false, an answer of GitHub is over the limit of the service. When retry is true, send the call again: it reads the state of the work and starts no second work. WORK_RELAY: the relay to the agent sandbox failed. Send the same call again: it reads the state of the work and starts no second work.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "503": {
+            "description": "WORK_OWNER: the service has no owner login, so it refuses the ticket of a person. The file owner-login of the ConfigMap agent-runtime-person names the owner; set it, then restart the service.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/agent-sandboxes/{id}/work/result": {
+      "get": {
+        "operationId": "getTicketResultFromAgentSandbox",
+        "summary": "Fetch the result of a checked ticket work from a marked agent sandbox. Only the person to whom the agent sandbox belongs may.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": {
+            "description": "The checked result bytes, with the ticket, base, digest and files.",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "401": {
+            "description": "CALLER_UNKNOWN: the service cannot tell who calls, because the caller check is off, the token is missing or not valid, a claim is missing, or the key set of the realm cannot be read (retry is true). The message says what to do.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "403": {
+            "description": "PERSON_REFUSED: the token is of a person other than the one named. SANDBOX_MARKED: an agent client calls for a marked agent sandbox. SANDBOX_NOT_MARKED: the person reads only a marked agent sandbox. NOT_THE_HOLDER: the caller does not hold an unmarked agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "404": {
+            "description": "WORK_OFF: the flag agent-runtime.ticket-work is off or cannot be read. WORK_NOT_STARTED: no work record exists for the sandbox. SANDBOX_NOT_FOUND: no agent sandbox with this id that the caller can see.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "409": {
+            "description": "WORK_NO_RESULT: the work has no checked result. WORK_SANDBOX: the agent sandbox takes no ticket work now. It needs the sign-in mark and the state HELD.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "410": {
+            "description": "SANDBOX_EXPIRED: the agent sandbox that the caller can see expired.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "500": {
+            "description": "WORK_RECORD: the service cannot read the work record of the agent sandbox.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
+          },
+          "502": {
+            "description": "ACTION_FAILED: The sandbox cluster did not do the call. The field retry of the answer tells if the call may be sent again.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           }
         }
@@ -378,10 +503,19 @@
     "schemas": {
       "SandboxRunState": {
         "type": "object",
-        "required": ["id", "runState"],
+        "required": ["id", "runState", "runVersion"],
         "properties": {
           "id": { "type": "string" },
-          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] }
+          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"] },
+          "runVersion": { "type": "integer", "description": "The version of the run state. Each successful suspend or resume with a new requestId adds one." }
+        }
+      },
+      "RunCallRequest": {
+        "type": "object",
+        "required": ["requestId", "runVersion"],
+        "properties": {
+          "requestId": { "type": "string", "description": "A new id for each call, such as a UUID. A repeat of the most recent call with the same id answers the same and changes nothing." },
+          "runVersion": { "type": "integer", "description": "The runVersion that get gives, or that the last suspend or resume gave." }
         }
       },
       "CommandRequest": {
@@ -465,6 +599,8 @@
           "idea": { "type": "string" },
           "holder": { "type": ["string", "null"] },
           "signIn": { "type": "boolean", "description": "True when the agent sandbox is marked for sign-in." },
+          "runState": { "type": "string", "enum": ["RUNNING", "SUSPENDED"], "description": "The run state that a suspend or a resume set last. SUSPENDED after a suspend, RUNNING after a resume. The platform can suspend a sandbox on its own; then this field can still read RUNNING until the sweep ends the agent sandbox." },
+          "runVersion": { "type": "integer", "description": "The version of the run state, which a suspend or a resume names." },
           "endWarning": {
             "type": ["string", "null"],
             "description": "Set for a marked agent sandbox 2 hours before it ends: with no work, with no sign-in, or 7 days after its start."
