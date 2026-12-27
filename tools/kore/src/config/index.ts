@@ -55,7 +55,6 @@ export {
   trustedAppSubjects,
   trustedSigners,
 } from "./image-trust.js";
-export { appSubjectsSetting } from "./app-signers.js";
 export { releaseVerifySubjects } from "./release-verify-subjects.js";
 export {
   promoteConstraint,

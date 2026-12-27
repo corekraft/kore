@@ -1,6 +1,5 @@
 import {
   appImageTrustFlag,
-  appSubjectsSetting,
   featureEnabled,
   registryTailnetForwardFlag,
   trustedAppSubjects,
@@ -43,9 +42,8 @@ export async function prepareAppImageCopy(
   }
   const subjects = trustedAppSubjects(repository);
   if (subjects.length === 0) {
-    const setting = appSubjectsSetting(name);
     throw new Error(
-      `The environment ${name} has no subject in ${setting}. To fix: add the platform image workflow at its 40 hex commit to ${setting}`,
+      `The environment ${name} has no subject in trust.appSubjects. To fix: add the platform image workflow at its 40 hex commit to trust.appSubjects`,
     );
   }
   const lock = await readAppImageLock(repository.root, name);

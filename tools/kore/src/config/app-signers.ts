@@ -77,12 +77,6 @@ function appSignerSubjectErrors(subjects: unknown): string[] {
   });
 }
 
-export function appSubjectsSetting(environmentName: string): string {
-  return environmentName === localEnvironment
-    ? `${appSignersSetting}.trust.subjects`
-    : "trust.appSubjects";
-}
-
 export function localAppSubjects(repository: Repository): string[] {
   const signer = signerOf(repository.imageTrustValues?.[appSignersSetting]);
   return signer?.["type"] === "keyless" && Array.isArray(signer["subjects"])
