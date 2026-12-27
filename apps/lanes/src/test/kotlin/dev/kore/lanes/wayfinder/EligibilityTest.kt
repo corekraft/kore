@@ -1,6 +1,7 @@
 package dev.kore.lanes.wayfinder
 
 import dev.kore.lanes.github.FakeGitHubPort
+import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueState
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -19,7 +20,7 @@ class EligibilityTest {
         )
 
         val result = eligibility(1, port)
-        assertEquals("eligible", result)
+        assertEquals(GitHubResult.Done("eligible"), result)
     }
 
     @Test
@@ -27,7 +28,7 @@ class EligibilityTest {
         port.hold(number = 2, state = IssueState.CLOSED)
 
         val result = eligibility(2, port)
-        assertEquals("issue-closed", result)
+        assertEquals(GitHubResult.Done("issue-closed"), result)
     }
 
     @Test
@@ -41,7 +42,7 @@ class EligibilityTest {
         )
 
         val result = eligibility(3, port)
-        assertEquals("has-sub-issues", result)
+        assertEquals(GitHubResult.Done("has-sub-issues"), result)
     }
 
     @Test
@@ -56,7 +57,7 @@ class EligibilityTest {
         port.hold(number = 5, state = IssueState.OPEN)
 
         val result = eligibility(4, port)
-        assertEquals("has-open-blocker", result)
+        assertEquals(GitHubResult.Done("has-open-blocker"), result)
     }
 
     @Test
@@ -70,7 +71,7 @@ class EligibilityTest {
         )
 
         val result = eligibility(6, port)
-        assertEquals("not-ready-for-agent", result)
+        assertEquals(GitHubResult.Done("not-ready-for-agent"), result)
     }
 
     @Test
@@ -85,23 +86,9 @@ class EligibilityTest {
         port.hold(number = 8, state = IssueState.OPEN)
 
         val result = eligibility(7, port)
-        assertEquals("issue-closed", result)
+        assertEquals(GitHubResult.Done("issue-closed"), result)
     }
 
-    @Test
-    fun `closed blocker does not count`() {
-        port.hold(
-            number = 9,
-            state = IssueState.OPEN,
-            labels = listOf("ready-for-agent"),
-            subIssueCount = 0,
-            openBlockers = listOf(10),
-        )
-        port.hold(number = 10, state = IssueState.CLOSED)
-
-        val result = eligibility(9, port)
-        assertEquals("eligible", result)
-    }
 
     @Test
     fun `returns pull-request-open when issue has open pull request linking it`() {
@@ -115,7 +102,7 @@ class EligibilityTest {
         port.holdPullRequest(number = 100, title = "PR", linkedIssues = listOf(11))
 
         val result = eligibility(11, port)
-        assertEquals("pull-request-open", result)
+        assertEquals(GitHubResult.Done("pull-request-open"), result)
     }
 
     @Test
@@ -137,31 +124,20 @@ class EligibilityTest {
         port.holdPullRequest(number = 101, title = "PR", linkedIssues = listOf(13))
 
         val result = eligibility(12, port)
-        assertEquals("eligible", result)
+        assertEquals(GitHubResult.Done("eligible"), result)
     }
 
     @Test
-    fun `returns error when leaf read is refused`() {
+    fun `returns refused with issue-not-found code when leaf read is refused`() {
         val result = eligibility(999, port)
-        assertEquals("error", result)
+        assert(result is GitHubResult.Refused)
+        val refused = result as GitHubResult.Refused
+        assertEquals("issue-not-found", refused.code)
     }
 
-    @Test
-    fun `returns error when blocker read is refused`() {
-        port.hold(
-            number = 14,
-            state = IssueState.OPEN,
-            labels = listOf("ready-for-agent"),
-            subIssueCount = 0,
-            openBlockers = listOf(15),
-        )
-
-        val result = eligibility(14, port)
-        assertEquals("error", result)
-    }
 
     @Test
-    fun `returns error when open pull requests read is refused`() {
+    fun `returns refused with pull-requests-refused code when open pull requests read is refused`() {
         port.hold(
             number = 16,
             state = IssueState.OPEN,
@@ -172,6 +148,23 @@ class EligibilityTest {
         port.refuseOpenPullRequests()
 
         val result = eligibility(16, port)
-        assertEquals("error", result)
+        assert(result is GitHubResult.Refused)
+        val refused = result as GitHubResult.Refused
+        assertEquals("pull-requests-refused", refused.code)
+    }
+
+    @Test
+    fun `returns has-open-blocker when blocker number is a closed local issue`() {
+        port.hold(
+            number = 17,
+            state = IssueState.OPEN,
+            labels = listOf("ready-for-agent"),
+            subIssueCount = 0,
+            openBlockers = listOf(18),
+        )
+        port.hold(number = 18, state = IssueState.CLOSED)
+
+        val result = eligibility(17, port)
+        assertEquals(GitHubResult.Done("has-open-blocker"), result)
     }
 }

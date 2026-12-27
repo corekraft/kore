@@ -38,7 +38,7 @@ class FakeGitHubPort : GitHubPort {
         if (refuseOpenPullRequests) {
             return GitHubResult.Refused(
                 code = "pull-requests-refused",
-                message = "Open pull requests read is refused",
+                message = "The test called refuseOpenPullRequests. Remove that call to read the pull requests.",
             )
         }
         return GitHubResult.Done(
