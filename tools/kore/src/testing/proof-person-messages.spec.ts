@@ -13,7 +13,10 @@ import {
 vi.mock("../config/index.js", () => ({
   gatewayEntryPort: 443,
   keycloakHostname: () => "keycloak.platform.kore.internal",
-  loadRepository: async () => ({ environment: {} }),
+  loadRepository: async () => ({
+    environment: {},
+    catalog: (await import("./proof-person.fixtures.js")).catalog,
+  }),
 }));
 vi.mock("./keycloak-test-user.js", () => ({ defaultRealm: "platform" }));
 

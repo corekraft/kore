@@ -50,6 +50,7 @@ export {
 } from "./data-export.fixtures.js";
 export { registryCaPem, registryTlsSecret } from "./registry-tls-fixtures.js";
 export { readyRows } from "./platform-readiness.fixtures.js";
+export { localSetup } from "./local-profile.js";
 export { checkSignIn } from "./signin-check.js";
 export { checkSessionTokens } from "./signin-token-check.js";
 export { checkBackstageDelivery } from "./backstage-delivery-check.js";

@@ -12,8 +12,9 @@ Run it in a terminal. No option has a default for your environment.
 
 - The service is reached through `kubectl port-forward`. The URL names the service, the address option names the local port, and the CA file names the authority. The certificate and the host name are checked. No option skips the check.
 - The issuer is reached directly, and the trust store of the system checks it. The CA file is not used for it.
-- The token stays in memory. The command writes no file and starts no program.
+- The token stays in memory. The command writes no file and starts no program other than `hc`, which never gets the token.
 - It accepts only an agent sandbox with the mark for sign-in.
+- In an hc terminal (`HC_TERMINAL_ID` is set), with `--label <text>`, it sets the label `where` to `sandbox <first 8 characters of the id> <text>`, so `hc ls --table` shows it, and puts the old value back at the end (not after `kill -9`).
 - When the connection is cut, it asks you to press Enter. Then it connects to the same agent sandbox again. It never connects again without your key press, and keys that you typed before the question do not count. While the service still holds the cut terminal open, it says so and asks again.
 - When nothing comes from the service for 90 seconds, it says that the terminal ended and asks in the same way.
 - A sign-in lasts a few minutes. A connection after that answers 401: run the command again and confirm the sign-in in the browser. The shell in the agent sandbox keeps running while its terminal is closed.

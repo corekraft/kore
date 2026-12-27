@@ -174,6 +174,7 @@ domain's glossary ([Each domain keeps its own charter, capabilities, glossary an
 
 - [Platform workflow](docs/domains/images/GLOSSARY.md#platform-workflow-and-attestations): Images: supply and trust
 - [Attestation](docs/domains/images/GLOSSARY.md#platform-workflow-and-attestations): Images: supply and trust
+- [Next digest](docs/domains/images/GLOSSARY.md): Images: supply and trust
 - [Candidate](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Bump](docs/domains/app-release/GLOSSARY.md#bumps-and-the-delivery-queue): App release pipeline
 

@@ -1,6 +1,7 @@
 import type { Repository } from "../config/index.js";
 import { gatewayEntryPort, keycloakHostname } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { assertLocalProfile } from "./local-profile.js";
 
 const namespace = "keycloak";
 const adminSecretName = "keycloak-admin";
@@ -98,6 +99,7 @@ export class KeycloakTestUsers {
     runner: Runner,
     realm: string = defaultRealm,
   ): Promise<KeycloakTestUsers> {
+    await assertLocalProfile(repository, runner);
     const host = keycloakHostname(repository.environment);
     const renew = () => adminToken(repository, runner, host);
     return new KeycloakTestUsers(runner, host, await renew(), renew, realm);

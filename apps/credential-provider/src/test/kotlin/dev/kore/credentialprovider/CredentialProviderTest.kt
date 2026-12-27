@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.Clock
 
@@ -50,6 +51,113 @@ class CredentialProviderTest {
         val result = provider.fetch(URI, actorOf("alpha"))
 
         assertInstanceOf(FetchResult.Refused::class.java, result)
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IdentityState::class, names = ["REVOKED", "EXPIRED", "UNKNOWN"])
+    fun `refuses a worker identity in any state other than active, and reads no store`(state: IdentityState) {
+        val store = storeHolding(freshSecret())
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha", state = state)), store, mutableListOf())
+
+        assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(URI, actorOf("alpha")))
+        assertTrue(store.reads.isEmpty())
+    }
+
+    @Test
+    fun `logs a revoked worker identity with its state revoked, and no other state word`() {
+        val grants = FakeGrants("alpha" to identity("alpha"))
+        grants.revoke("alpha")
+        val lines = mutableListOf<String>()
+
+        providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
+
+        val line = lines.single()
+        assertTrue(line.contains("its state is revoked"), line)
+        assertFalse(line.contains("expired"), line)
+        assertFalse(line.contains("unknown"), line)
+    }
+
+    @Test
+    fun `logs an identity that Grants reports as expired with its state expired, before its end time`() {
+        val grants = FakeGrants("alpha" to identity("alpha", state = IdentityState.EXPIRED))
+        val lines = mutableListOf<String>()
+
+        providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
+
+        val line = lines.single()
+        assertTrue(line.contains("its state is expired"), line)
+        assertFalse(line.contains("revoked"), line)
+    }
+
+    @Test
+    fun `logs an identity past its end time with its state expired and the end time`() {
+        val grants = FakeGrants("alpha" to identity("alpha", endsAt = NOW.minusSeconds(1)))
+        val lines = mutableListOf<String>()
+
+        providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
+
+        val line = lines.single()
+        assertTrue(line.contains("its state is expired; its end time is ${NOW.minusSeconds(1)}"), line)
+        assertFalse(line.contains("its state is revoked"), line)
+        assertFalse(line.contains("its state is unknown"), line)
+    }
+
+    @Test
+    fun `logs an identity in a state the provider does not know with its state unknown`() {
+        val grants = FakeGrants("alpha" to identity("alpha", state = IdentityState.UNKNOWN))
+        val lines = mutableListOf<String>()
+
+        providerOver(grants, storeHolding(freshSecret()), lines).fetch(URI, actorOf("alpha"))
+
+        val line = lines.single()
+        assertTrue(line.contains("its state is unknown"), line)
+        assertFalse(line.contains("its state is revoked"), line)
+        assertFalse(line.contains("its state is expired"), line)
+    }
+
+    @Test
+    fun `asks no port once the deadline has passed, and writes no value line`() {
+        val store = storeHolding(freshSecret())
+        val grants = FakeGrants("alpha" to identity("alpha"))
+        val lines = mutableListOf<String>()
+        val provider = providerOver(grants, store, lines)
+
+        val result = provider.fetch(URI, actorOf("alpha"), deadline = Deadline.afterMillis(-1))
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertTrue(grants.asked.isEmpty(), grants.asked.toString())
+        assertTrue(store.reads.isEmpty())
+        assertFalse(lines.any { it.contains("result=value") })
+    }
+
+    @Test
+    fun `asks no store once the deadline expires during the grants answer, and writes no value line`() {
+        val store = storeHolding(freshSecret())
+        val lines = mutableListOf<String>()
+        val expiringGrants = object : WorkerGrants {
+            override fun findBySandbox(sandboxId: String, deadline: Deadline): WorkerIdentity {
+                deadline.expire()
+                return identity(sandboxId)
+            }
+        }
+        val provider = providerOver(expiringGrants, store, lines)
+
+        val result = provider.fetch(URI, actorOf("alpha"), deadline = Deadline.afterMillis(60_000))
+
+        assertInstanceOf(FetchResult.Unavailable::class.java, result)
+        assertTrue(store.reads.isEmpty(), store.reads.toString())
+        assertFalse(lines.any { it.contains("result=value") }, lines.toString())
+    }
+
+    @Test
+    fun `writes no decision line once the caller has closed its ticket`() {
+        val lines = mutableListOf<String>()
+        val ticket = FetchTicket().also { it.close() }
+        val provider = providerOver(FakeGrants("alpha" to identity("alpha")), storeHolding(freshSecret()), lines)
+
+        provider.fetch(URI, actorOf("alpha"), ticket = ticket)
+
+        assertTrue(lines.isEmpty(), lines.toString())
     }
 
     @Test
@@ -243,7 +351,9 @@ class CredentialProviderTest {
         val provider = providerOver(FakeGrants("alpha" to identity("alpha")), store, mutableListOf())
         val longUri = "ate-secret://kore/acme/" + "a".repeat(1024)
 
-        assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(longUri, actorOf("alpha")))
+        val refused = assertInstanceOf(FetchResult.Refused::class.java, provider.fetch(longUri, actorOf("alpha")))
+
+        assertTrue(refused.reason.contains("more than 1024"), refused.reason)
         assertTrue(store.reads.isEmpty())
     }
 
@@ -267,9 +377,11 @@ class CredentialProviderTest {
     }
 
     @Test
-    fun `refuses to start with an atespace that is not a valid name`() {
-        assertThrows(IllegalArgumentException::class.java) {
+    fun `refuses to start with an atespace that is not a valid name, and names the setting`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
             CredentialProvider(FakeGrants(), FakeStore(), "Bad_Space", Clock.systemUTC()) {}
         }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.ATESPACE), failure.message)
     }
 }
