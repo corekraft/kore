@@ -75,12 +75,36 @@ class AuditLogTest {
         verify(store).append(entryFor(subject = "weight/alpha", key = "key-1"))
     }
 
-    private fun entryFor(subject: String, key: String): AuditEntry = AuditEntry(
+    @Test
+    fun `appends an entry when the key and subject match but the before or after differ`() {
+        given(store.entries()).willReturn(listOf(entryFor(subject = "weight/alpha", key = "key-1", before = "0", after = "3")))
+
+        audit.audit(
+            caller = "set-weight",
+            subject = "weight/alpha",
+            before = "3",
+            after = "5",
+            reason = "owner sets alpha",
+            key = "key-1",
+        )
+
+        verify(store).append(AuditEntry(
+            caller = "set-weight",
+            subject = "weight/alpha",
+            at = now,
+            before = "3",
+            after = "5",
+            reason = "owner sets alpha",
+            key = "key-1",
+        ))
+    }
+
+    private fun entryFor(subject: String, key: String, before: String = "0", after: String = "3"): AuditEntry = AuditEntry(
         caller = "set-weight",
         subject = subject,
         at = now,
-        before = "0",
-        after = "3",
+        before = before,
+        after = after,
         reason = "owner sets alpha",
         key = key,
     )
