@@ -234,9 +234,10 @@ class BuildSubjectTest {
 
     private fun blockerOf(
         title: String = "Blocked item",
+        link: String = linkOf8291,
         blockerLink: String = "https://github.com/corekraft/kore/issues/8000",
         blockerProduct: String = "undercurrent",
-    ) = SourceBlocker(title = title, link = linkOf8291, blockerLink = blockerLink, blockerProduct = blockerProduct)
+    ) = SourceBlocker(title = title, link = link, blockerLink = blockerLink, blockerProduct = blockerProduct)
 
     private fun builtWith(fields: SourceFields): LaneSubject {
         val outcome = buildSubject("undercurrent", emptyList(), now, fields)
@@ -594,7 +595,7 @@ class BuildSubjectTest {
     fun `refuses a blocker with a token in its title and an invalid link, without echoing the title or the token`() {
         val token = listOf("ghr", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
         val title = "Blocked by $token"
-        val refusal = refusedWith(SourceFields(blockers = listOf(blockerOf(title = title, blockerLink = "https://example.com/issues/8")), fieldsReadAt = readAt))
+        val refusal = refusedWith(SourceFields(blockers = listOf(blockerOf(title = title, link = "https://example.com/issues/8")), fieldsReadAt = readAt))
 
         assertThat(refusal.code).isEqualTo("subject-refused")
         assertThat(refusal.message)
