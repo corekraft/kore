@@ -16,7 +16,7 @@ class ImageBuildTest {
     }
 
     @Test
-    fun `the service declares one public image named service that Jib builds from the app folder`() {
+    fun `the service declares one public image named bff that Jib builds from the app folder`() {
         val image = images().single()
 
         assertEquals("bff", image.path("name").asString())
