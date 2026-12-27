@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.config
 
+import dev.kore.agentruntime.sandbox.ARCHIVE_FAILED
 import dev.kore.agentruntime.sandbox.ArchiveNotConfirmed
 import dev.kore.agentruntime.sandbox.ExpirySweeper
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
@@ -48,6 +49,19 @@ class SweepScheduleTest {
             }
 
         assertTrue(output.all.contains("archive not confirmed for sandbox-7"))
+    }
+
+    @Test
+    fun `the sweep logs an archive that is not confirmed with the cause that the service gives`(output: CapturedOutput) {
+        Mockito.`when`(sweeper.sweep()).thenReturn(listOf(ArchiveNotConfirmed("sandbox-7", ARCHIVE_FAILED)))
+
+        runner()
+            .withPropertyValues("agent-runtime.expiry.sweep-seconds=1")
+            .run {
+                Mockito.verify(sweeper, Mockito.timeout(10_000).atLeast(3)).sweep()
+            }
+
+        assertTrue(output.all.contains("archive not confirmed for sandbox-7, because $ARCHIVE_FAILED"), output.all)
     }
 
     @Test

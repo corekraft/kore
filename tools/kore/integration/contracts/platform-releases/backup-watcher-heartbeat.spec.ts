@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   freePort,
   probeStatus,
+  probeWithin,
   startFakeApi,
   startWatcher,
   statusWithin,
@@ -9,6 +10,7 @@ import {
   type Watcher,
 } from "./backup-watcher-heartbeat-support.js";
 
+const freshTime = "2026-12-24T02:00:00Z";
 const readyAgeLimitSeconds = 120;
 const liveAgeLimitSeconds = 300;
 const startupMilliseconds = 10_000;
@@ -96,6 +98,56 @@ describe.runIf(process.env.KORE_CONTRACT_RUN === "1")(
         await probeStatus(watcher.probePort, "/readyz"),
         missing("/readyz", watcher.probePort),
       ).toBe(200);
+    });
+  },
+);
+
+describe.runIf(process.env.KORE_CONTRACT_RUN === "1")(
+  "backup request watcher metrics",
+  () => {
+    let api: FakeApi;
+    let watcher: Watcher;
+
+    beforeEach(async () => {
+      api = await startFakeApi();
+      watcher = startWatcher(api.port, await freePort());
+    });
+
+    afterEach(async () => {
+      await watcher.stop();
+      await api.close();
+    });
+
+    test("answers 200 on /metrics with the line for leads and the time of its newest success", async () => {
+      api.serveFreshnessRecord({ database: "leads", time: freshTime });
+
+      const answer = await probeWithin(
+        watcher.probePort,
+        "/metrics",
+        200,
+        startupMilliseconds,
+      );
+
+      expect(answer.status).toBe(200);
+      expect(answer.body).toContain('kore_backup_expected{database="leads"} 1');
+      expect(answer.body).toContain(
+        `kore:backup_last_success_timestamp_seconds{database="leads"} ${Date.parse(freshTime) / 1000}`,
+      );
+    });
+
+    test("answers 500 on /metrics with no numbers when the freshness read fails", async () => {
+      api.failFreshnessRead();
+
+      const answer = await probeWithin(
+        watcher.probePort,
+        "/metrics",
+        500,
+        startupMilliseconds,
+      );
+
+      expect(answer.status).toBe(500);
+      expect(answer.body).not.toContain("kore_backup_expected");
+      expect(answer.body).not.toContain("kore:backup_last_success");
     });
   },
 );
