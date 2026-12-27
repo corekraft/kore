@@ -5,9 +5,9 @@ import {
   checkRequestId,
   isCheckAndSetRefusal,
   isReservedName,
-  RESERVED_PREFIX,
   requestKeyOf,
   reservedServiceRefusal,
+  reservedSuborgRefusal,
   TOKEN_SERVICE,
 } from "./secrets-token-request.js";
 
@@ -259,9 +259,7 @@ function checkSuborg(suborg: string): void {
     );
   }
   if (isReservedName(suborg)) {
-    throw new Error(
-      `The suborg ${suborg} starts with ${RESERVED_PREFIX}, which the platform reserves. Rename the suborg, then retry.`,
-    );
+    throw new Error(reservedSuborgRefusal(suborg));
   }
 }
 

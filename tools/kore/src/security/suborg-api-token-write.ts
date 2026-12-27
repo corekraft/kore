@@ -1,0 +1,126 @@
+import type { Caller, SecretRole } from "./secrets-api.js";
+import type { TokenStore } from "./secrets-openbao-store.js";
+import {
+  CheckAndSetRefused,
+  checkRequestId,
+  isReservedName,
+  reservedSuborgRefusal,
+} from "./secrets-token-request.js";
+import type { SuborgApiToken } from "./suborg-api-token-store.js";
+
+export const SUBORG_API_TOKEN_FLAG = "suborg-api-token-store";
+
+const permittedName = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
+const neutralRefusal =
+  "The API token request was refused. Send a token of the suborg that the request names, then retry.";
+
+type WriteStore = Pick<TokenStore, "writeToken">;
+
+export interface SuborgApiTokenWriteOptions {
+  store: WriteStore;
+  flagOn: () => boolean;
+  log: (line: string) => void;
+}
+
+interface Gate {
+  flagOn: () => boolean;
+  log: (line: string) => void;
+}
+
+export function suborgApiTokenWriter({
+  store,
+  flagOn,
+  log,
+}: SuborgApiTokenWriteOptions) {
+  const gate: Gate = { flagOn, log };
+
+  async function keep(
+    caller: Caller,
+    token: SuborgApiToken,
+    requestId: string,
+  ): Promise<{ readonly version: number }> {
+    guardRequest(gate, caller, token.suborg, token.name, "write");
+    checkRequestId(requestId);
+    const { version } = await writeOnce(store, token, requestId, 0, "keep");
+    log(
+      `Kept API token ${token.name} of suborg ${token.suborg} at version ${version}.`,
+    );
+    return { version };
+  }
+
+  return { keep };
+}
+
+async function writeOnce(
+  store: WriteStore,
+  token: SuborgApiToken,
+  requestId: string,
+  expectedVersion: number,
+  operation: "keep",
+): Promise<{ version: number }> {
+  try {
+    return await store.writeToken(
+      token.suborg,
+      token.name,
+      token.value,
+      requestId,
+      expectedVersion,
+    );
+  } catch (error) {
+    if (error instanceof CheckAndSetRefused) {
+      throw new Error(newerVersionRefusal(token, operation));
+    }
+    throw new Error(scrubbed(error, [token.value]));
+  }
+}
+
+function newerVersionRefusal(token: SuborgApiToken, operation: "keep"): string {
+  return `A newer version of API token ${token.name} of suborg ${token.suborg} exists, so ${operation} wrote nothing. Send again only if this value is still the newest token, and read the current version first with find.`;
+}
+
+function guardRequest(
+  gate: Gate,
+  caller: Caller,
+  suborg: string,
+  name: string,
+  need: SecretRole,
+): void {
+  if (!gate.flagOn()) {
+    throw new Error(
+      `The ${SUBORG_API_TOKEN_FLAG} flag is off, so the API token write path refuses every call. Ask the owner to activate ${SUBORG_API_TOKEN_FLAG} after its live proof is recorded, then retry.`,
+    );
+  }
+  if (!permittedName.test(suborg)) {
+    throw new Error(
+      "The suborg must be one name of lowercase letters, digits and hyphens, such as acme. Check the suborg that the request names, then retry.",
+    );
+  }
+  if (!permittedName.test(name)) {
+    throw new Error(
+      "The API token name must be one name of lowercase letters, digits and hyphens, such as billing-sync. Check the name that the request gives, then retry.",
+    );
+  }
+  if (caller.suborg !== suborg) {
+    gate.log(
+      `Refused API token ${name} of suborg ${suborg} to the caller of suborg ${caller.suborg}. No store was read or written.`,
+    );
+    throw new Error(neutralRefusal);
+  }
+  if (isReservedName(suborg)) {
+    throw new Error(reservedSuborgRefusal(suborg));
+  }
+  if (!caller.roles.includes(need)) {
+    throw new Error(
+      `The API token request lacks the ${need} role that it needs. Send a token of suborg ${suborg} that holds the ${need} role, then retry.`,
+    );
+  }
+}
+
+function scrubbed(error: unknown, values: readonly string[]): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return values.reduce(
+    (rest, value) =>
+      value === "" ? rest : rest.split(value).join("[token value removed]"),
+    text,
+  );
+}
