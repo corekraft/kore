@@ -19,6 +19,7 @@ const entryPoints = [
   "appDeliveryFlag",
   "appImageGhcrPullFlag",
   "appImageTrustFlag",
+  "appSubjectsSetting",
   "applicationImageArgs",
   "appliedFlags",
   "approvedImageList",

@@ -12,7 +12,11 @@ import { fakeRepository } from "./images-support.js";
 import { tailnetForwardApplies } from "./registry.js";
 import { readServiceSourceRepository } from "./service-source-repository.js";
 
-vi.mock("../config/index.js");
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  featureEnabled: vi.fn(),
+  trustedAppSubjects: vi.fn(),
+}));
 vi.mock("./registry.js");
 vi.mock("./app-image-lock.js");
 vi.mock("./app-image-reference.js");
@@ -135,12 +139,28 @@ test("refuses a copy while app-image-trust is off", async () => {
   expect(readAppImageLock).not.toHaveBeenCalled();
 });
 
-test("refuses a copy when no subject is trusted for the environment", async () => {
+test("refuses a copy when no subject is trusted for the environment, and names the local signer list on local", async () => {
   vi.mocked(trustedAppSubjects).mockReturnValue([]);
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
     refusal(
-      "The environment local has no subject in trust.appSubjects. To fix: add the platform image workflow at its 40 hex commit to trust.appSubjects",
+      "The environment local has no subject in appSigners.trust.subjects. To fix: add the platform image workflow at its 40 hex commit to appSigners.trust.subjects",
+    ),
+  );
+  expect(readAppImageLock).not.toHaveBeenCalled();
+});
+
+test("names trust.appSubjects, not the local signer list, when no subject is trusted outside local", async () => {
+  vi.mocked(trustedAppSubjects).mockReturnValue([]);
+
+  await expect(
+    prepareAppImageCopy(
+      fakeRepository({ name: "managed-example", provider: "managed" }),
+      service,
+    ),
+  ).rejects.toThrow(
+    refusal(
+      "The environment managed-example has no subject in trust.appSubjects. To fix: add the platform image workflow at its 40 hex commit to trust.appSubjects",
     ),
   );
   expect(readAppImageLock).not.toHaveBeenCalled();

@@ -19,6 +19,7 @@ export {
   writeReleaseLock,
 } from "./app-fixtures.js";
 export type { Call } from "./app-fixtures.js";
+export { fakeSigner, identitiesChecked } from "./app-image-signer.fixtures.js";
 export {
   fakeRunner,
   fast,
