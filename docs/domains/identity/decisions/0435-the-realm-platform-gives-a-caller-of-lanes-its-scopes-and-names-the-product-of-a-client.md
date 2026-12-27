@@ -24,7 +24,7 @@ The advisor decision in [request(identity): the grants for Lanes callers and the
 - A client that speaks for one product names it. Git sets it. The access token then has the claim `kore_product` with that one value. No other place sets it.
 - A client for several products gets no claim. Lanes then refuses a read or a write of a lane record. It never uses `kore_suborg` or the request body instead.
 - The claim is not a grant. A token lives 5 minutes.
-- The flag lanes-token-scopes controls the eight scopes and their attachment to a client. It is off. A declared client with the audience lanes gets that audience and the claim kore_product while the flag is off. No client is declared now.
+- The flag lanes-token-scopes controls the eight scopes and their attachment to a client. It is off. A declared client with the audience `lanes` gets that audience while the flag is off, and a client that names a product also gets the claim `kore_product`. No client is declared now.
 - A client with the audience lanes has standard token exchange off, so it acts for no person. A client that must act for a person needs a new decision.
 - This record declares no client and no secret.
 
