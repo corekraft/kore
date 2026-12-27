@@ -1,3 +1,4 @@
+import { brokenBootstrapRenders } from "./database-engine-login-broken-bootstrap.js";
 import {
   declaringLogin,
   declaringLoginWithGeneratedSecret,
@@ -17,7 +18,7 @@ import {
 
 const rules = engineLoginContractRules;
 
-export const brokenEngineLoginRenders: ReadonlyArray<{
+const declaredLoginRenders: ReadonlyArray<{
   description: string;
   render: EngineLoginRender;
   violations: string[];
@@ -190,7 +191,7 @@ export const brokenEngineLoginRenders: ReadonlyArray<{
     render: loginRender(() => ({
       later: ["CREATE ROLE other LOGIN SUPERUSER"],
     })),
-    violations: [rules.oneLogin],
+    violations: [rules.oneLogin, rules.oneLoginCreate],
   },
   {
     description:
@@ -252,4 +253,9 @@ export const brokenEngineLoginRenders: ReadonlyArray<{
     },
     violations: [rules.onlyReadBootstrapKeys],
   },
+];
+
+export const brokenEngineLoginRenders = [
+  ...declaredLoginRenders,
+  ...brokenBootstrapRenders,
 ];
