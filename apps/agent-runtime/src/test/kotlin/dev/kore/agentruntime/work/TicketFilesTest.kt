@@ -109,6 +109,8 @@ class TicketFilesTest {
 
     private fun assertRefused(path: String) = assertFalse(TicketFiles.permits(listOf(path), path), path)
 
+    private fun listing(entries: List<String>): String = "## Files\n\n" + entries.joinToString("") { "- `$it`\n" }
+
     @Test
     fun `permits a change of the source of an app, of its bff and of its frontend`() {
         listOf("apps/web/src/Main.kt", "apps/web/bff/src/Route.kt", "apps/web/frontend/src/App.tsx").forEach(::assertPermitted)
@@ -243,6 +245,31 @@ class TicketFilesTest {
     fun `refuses at the start a named folder above an allowed root`() {
         assertThrows<WorkFilesRefused> { TicketFiles.checkedBy("## Files\n\n- `apps/web/`\n") }
     }
+
+    @Test
+    fun `the refusal names the permitted forms, and tells the caller to correct the entry or remove it`() {
+        val message = assertThrows<WorkFilesRefused> { TicketFiles.checkedBy(listing(listOf("apps/web/src"))) }.message
+
+        assertEquals(
+            "The section Files of the ticket names `apps/web/src`, which a fixed rule refuses. The permitted forms are: a file in a source folder of an app (apps/<app>/src/<path>, apps/<app>/bff/src/<path> or apps/<app>/frontend/src/<path>); a file in tools/kore/src or tools/kore/integration; a Markdown file below docs/ that is not under decisions, ideas or agents; " +
+                "the relay files apps/agent-runtime/image/relay.py and apps/agent-runtime/image/test_relay.py. A folder entry ends with /, and it is at or below one of the source folders or docs/. No name in the path may be a refused name. " +
+                "Correct `apps/web/src` or remove it from the section Files, then send the ticket again.",
+            message,
+        )
+    }
+
+    @Test
+    fun `accepts each form that the refusal names, both as a file and as a folder`() {
+        val forms = listOf(
+            "apps/web/src/app.kt", "apps/web/bff/src/app.kt", "apps/web/frontend/src/app.kt", "apps/web/src/",
+            "tools/kore/src/cli/a.ts", "tools/kore/integration/a.ts", "tools/kore/integration/",
+            "docs/guides/setup.md", "docs/", "apps/agent-runtime/image/relay.py", "apps/agent-runtime/image/test_relay.py",
+        )
+        assertEquals(forms, TicketFiles.checkedBy(listing(forms)))
+    }
+
+    @Test
+    fun `refuses a Markdown file under the agents folder of docs, which the refusal excludes`() = assertRefused("docs/agents/a.md")
 
     @Test
     fun `refuses the file auth spec ts, whose name without its extension is auth`() = assertRefused("apps/web/src/auth.spec.ts")
