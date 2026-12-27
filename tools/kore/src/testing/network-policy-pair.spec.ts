@@ -27,3 +27,28 @@ test("an enrolled pair also needs the third client refused, so a third client th
   assert.equal(pairEnforces({ ...base, stranger: "connected" }), false);
   assert.equal(pairEnforces({ ...base, stranger: "error" }), false);
 });
+
+test("an enrolled pair does not enforce when the denied client connects after the identity rule, even if the third client is refused", () => {
+  assert.equal(
+    pairEnforces({
+      baseline: "connected",
+      denied: "connected",
+      allowed: "connected",
+      stranger: "blocked",
+    }),
+    false,
+  );
+});
+
+test("the denied client measured under the deny policy alone does not change whether a pair enforces", () => {
+  assert.equal(
+    pairEnforces({
+      baseline: "connected",
+      deniedByPolicyAlone: "connected",
+      denied: "blocked",
+      allowed: "connected",
+      stranger: "blocked",
+    }),
+    true,
+  );
+});

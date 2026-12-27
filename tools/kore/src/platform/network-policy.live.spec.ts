@@ -124,22 +124,19 @@ async function observePair(
         ? undefined
         : `the connection is ${connection}`,
   );
-  await cluster.apply([denyPolicy(names)]);
-  const denied = await settle(
-    () => attempt(cluster, names, PROBE_PODS.denied),
-    "blocked",
-  );
-  await cluster.apply([allowPolicy(names, pair)]);
-  if (pair === "enrolled") {
-    await cluster.apply([
-      await renderIdentityRule(cluster.runner, root, names),
-    ]);
-  }
   const allowedAttempt = () => attempt(cluster, names, PROBE_PODS.allowed);
+  const deniedAttempt = () => attempt(cluster, names, PROBE_PODS.denied);
   if (pair === "unenrolled") {
+    await cluster.apply([denyPolicy(names)]);
+    const denied = await settle(deniedAttempt, "blocked");
+    await cluster.apply([allowPolicy(names, pair)]);
     const allowed = await settle(allowedAttempt, "connected");
     return { baseline, denied, allowed };
   }
+  await cluster.apply([denyPolicy(names)]);
+  const deniedByPolicyAlone = await settle(deniedAttempt, "blocked");
+  await cluster.apply([allowPolicy(names, pair)]);
+  await cluster.apply([await renderIdentityRule(cluster.runner, root, names)]);
   const connectedFirst = await settle(allowedAttempt, "connected");
   const stranger = await settle(
     () => attempt(cluster, names, PROBE_PODS.stranger),
@@ -149,11 +146,12 @@ async function observePair(
     connectedFirst === "connected"
       ? await settle(allowedAttempt, "connected")
       : connectedFirst;
-  return { baseline, denied, allowed, stranger };
+  const denied = await settle(deniedAttempt, "blocked");
+  return { baseline, deniedByPolicyAlone, denied, allowed, stranger };
 }
 
 test(
-  "the local cluster enforces NetworkPolicy for an enrolled pair and an un-enrolled pair: default-deny blocks a connection and an explicit allow lets one through, and for the enrolled pair the identity rule refuses a client with no grant that NetworkPolicy admits",
+  "the local cluster enforces NetworkPolicy for an enrolled pair and an un-enrolled pair: outside the mesh, default-deny blocks the denied client and an explicit allow lets the allowed client through; inside the mesh, NetworkPolicy and the identity rule together refuse the denied client, and the identity rule refuses a client with no grant that NetworkPolicy admits",
   live,
   async (t) => {
     const suffix = randomBytes(3).toString("hex");
@@ -188,7 +186,7 @@ test(
     for (const pair of PAIRS) {
       const expectation =
         pair === "enrolled"
-          ? "must block the denied client, refuse the third client and admit the allowed one. If the third client is admitted, check the AuthorizationPolicy netpol-target--grants and the ambient enrolment of the pair"
+          ? "must have NetworkPolicy and the identity rule together block the denied client, refuse the third client and admit the allowed one. If the third client is admitted, check the AuthorizationPolicy netpol-target--grants and the ambient enrolment of the pair"
           : "must block the denied client and admit the allowed one";
       assert.ok(
         pairEnforces(observations[pair]),

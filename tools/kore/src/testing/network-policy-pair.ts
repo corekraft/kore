@@ -5,6 +5,7 @@ export interface PairObservation {
   denied: Connection;
   allowed: Connection;
   stranger?: Connection;
+  deniedByPolicyAlone?: Connection;
 }
 
 export function pairEnforces(observation: PairObservation): boolean {
