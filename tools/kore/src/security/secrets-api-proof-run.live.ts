@@ -70,7 +70,7 @@ async function prove(
   await provision(cluster, names, keys, rootToken, state);
   await configureOpenBao(cluster, names, rootToken, seeded, policy);
   await installServer(cluster, options.files, options.root, runDir, names);
-  const answers = await askServer(cluster, names, keys, refused);
+  const answers = await askServer(cluster, names, keys, refused, rootToken);
   const checks = checkProofAnswers(answers, [seeded, refused]);
   const ok = failedCheckNames(checks).length === 0;
   for (const check of checks) {

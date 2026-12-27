@@ -5,6 +5,7 @@ import {
   proofIssuer,
   proofNamespace,
   proofOtherGroup,
+  proofReservedPath,
   proofSecretName,
   proofService,
   proofSuborg,
@@ -28,6 +29,10 @@ import {
   type ProofCluster,
   type ProofFiles,
 } from "./secrets-api-proof-cluster.live.js";
+import {
+  askReservedDelete,
+  type ProofCall,
+} from "./secrets-api-proof-reserved.live.js";
 
 export interface ProofState {
   namespace: boolean;
@@ -145,6 +150,7 @@ export async function configureOpenBao(
   const requests = [
     ...openBaoSetupRequests(names, { policy }),
     openBaoSeedRequest(seeded),
+    openBaoSeedRequest(seeded, proofReservedPath),
   ];
   for (const request of requests) {
     const answer = await cluster.inPod({
@@ -193,11 +199,26 @@ export async function installServer(
   );
 }
 
+function serverCall(cluster: ProofCluster, names: ProofNames): ProofCall {
+  return (method, path, bearer, body, ifMatch) =>
+    cluster.inPod({
+      url: names.serverAddress + path,
+      method,
+      headers: {
+        ...(bearer === undefined ? {} : { Authorization: `Bearer ${bearer}` }),
+        ...(ifMatch === undefined ? {} : { "If-Match": ifMatch }),
+        "Content-Type": "application/json",
+      },
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+}
+
 export async function askServer(
   cluster: ProofCluster,
   names: ProofNames,
   keys: ProofKeys,
   refused: string,
+  rootToken: string,
 ): Promise<ProofAnswers> {
   const expiresAt = Math.floor(Date.now() / 1000) + tokenLifetimeSeconds;
   const tokenOf = (group: string) =>
@@ -209,21 +230,7 @@ export async function askServer(
     });
   const writer = tokenOf(proofWriterGroup);
   const other = tokenOf(proofOtherGroup);
-  const call = (
-    method: string,
-    path: string,
-    bearer?: string,
-    body?: unknown,
-  ) =>
-    cluster.inPod({
-      url: names.serverAddress + path,
-      method,
-      headers: {
-        ...(bearer === undefined ? {} : { Authorization: `Bearer ${bearer}` }),
-        "Content-Type": "application/json",
-      },
-      body: body === undefined ? null : JSON.stringify(body),
-    });
+  const call = serverCall(cluster, names);
   const secrets = `/v1/suborgs/${proofSuborg}/secrets`;
   const secret = `${secrets}/${proofService}/${proofSecretName}`;
   const list = await call("GET", secrets, writer);
@@ -236,6 +243,13 @@ export async function askServer(
     { writer, secret, secrets },
     call,
   );
+  const reserved = await askReservedDelete(
+    cluster,
+    names,
+    call,
+    writer,
+    rootToken,
+  );
   const logs = expectOk(
     await cluster.kubectl([
       "-n",
@@ -245,7 +259,15 @@ export async function askServer(
     ]),
     "read the server log",
   );
-  return { list, noToken, wrongSuborg, writeGate, afterBrokenBody, logs };
+  return {
+    list,
+    noToken,
+    wrongSuborg,
+    writeGate,
+    afterBrokenBody,
+    ...reserved,
+    logs,
+  };
 }
 
 async function breakBodyAndList(

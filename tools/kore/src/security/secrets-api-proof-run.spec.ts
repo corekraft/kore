@@ -74,6 +74,12 @@ function serverAnswer(
   if (refused !== undefined) {
     return refused;
   }
+  if (exchange.method === "DELETE" && path.includes("/kore-api-tokens/")) {
+    return answer(400, {
+      error:
+        "That service name starts with kore-, which the platform reserves for API tokens.",
+    });
+  }
   if (exchange.method === "PUT") {
     return answer(409, {
       error:
@@ -133,6 +139,9 @@ function clusterDouble(scenario: Scenario = {}) {
     const exchange = JSON.parse(input ?? "{}") as Exchange;
     if (exchange.url.includes("/v1/suborgs/")) {
       return serverAnswer(exchange, scenario, state.seeded);
+    }
+    if (exchange.url.includes("/v1/kore-suborgs/metadata/")) {
+      return answer(200, { data: { current_version: 1 } });
     }
     if (exchange.url.includes("/v1/kore-suborgs/data/")) {
       const body = JSON.parse(exchange.body ?? "{}") as {
@@ -243,7 +252,7 @@ describe("the secrets API proof on kore-local", () => {
     const double = clusterDouble();
     const result = await run(double);
     expect(result.ok).toBe(true);
-    expect(result.checks).toHaveLength(8);
+    expect(result.checks).toHaveLength(9);
   });
 });
 

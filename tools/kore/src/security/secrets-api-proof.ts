@@ -20,6 +20,9 @@ export const otherSuborg = "other";
 export const proofService = "billing";
 export const proofSecretName = "api-key";
 export const proofSecretPath = `${proofService}/${proofSecretName}`;
+export const proofReservedService = "kore-api-tokens";
+export const proofReservedPath = `${proofReservedService}/proof-token`;
+export const seededVersion = 1;
 export const proofIssuer = "https://keycloak.proof.invalid/realms/kore-proof";
 export const proofAudience = "secrets-api";
 export const proofWriterGroup = "proof-writers";
@@ -158,6 +161,8 @@ export interface ProofAnswers {
   wrongSuborg: ServerAnswer;
   writeGate: ServerAnswer;
   afterBrokenBody: BrokenBodyAnswers;
+  reservedDelete: ServerAnswer;
+  reservedVersionAfterDelete: number | undefined;
   logs: string;
 }
 
@@ -180,6 +185,8 @@ export const proofCheckNames = {
   brokenBodyKeepsServer:
     "a request whose body breaks off leaves the server up: the list call still answers 200 with the secret, and the server pod has no new restart",
   logHoldsNoValue: "no server log line holds a made-up value",
+  refusesReservedDelete:
+    "a delete of a kore- service with the current version is refused with 400, and the entry keeps its version",
 } as const;
 
 export const listCheckName = proofCheckNames.listNamesSecret;
@@ -253,6 +260,13 @@ export function checkProofAnswers(
         answers.afterBrokenBody.restartsAfter ===
           answers.afterBrokenBody.restartsBefore,
       detail: `the list call after the broken body answered ${answers.afterBrokenBody.list.status} without the secret, or the server pod restarted from ${answers.afterBrokenBody.restartsBefore} to ${answers.afterBrokenBody.restartsAfter} times`,
+    },
+    {
+      name: proofCheckNames.refusesReservedDelete,
+      holds:
+        answers.reservedDelete.status === 400 &&
+        answers.reservedVersionAfterDelete === seededVersion,
+      detail: `the delete of ${proofReservedPath} answered ${answers.reservedDelete.status}, or the entry has version ${answers.reservedVersionAfterDelete ?? "none"} after it, not ${seededVersion}`,
     },
     {
       name: proofCheckNames.logHoldsNoValue,

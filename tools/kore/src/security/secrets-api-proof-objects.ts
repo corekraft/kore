@@ -242,10 +242,13 @@ export function openBaoSetupRequests(
   ];
 }
 
-export function openBaoSeedRequest(value: string): OpenBaoRequest {
+export function openBaoSeedRequest(
+  value: string,
+  secretPath: string = proofSecretPath,
+): OpenBaoRequest {
   return {
     method: "POST",
-    path: `/v1/kore-suborgs/data/${proofSuborg}/${proofSecretPath}`,
+    path: `/v1/kore-suborgs/data/${proofSuborg}/${secretPath}`,
     body: { data: { value } },
   };
 }

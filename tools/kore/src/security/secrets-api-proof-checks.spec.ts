@@ -90,3 +90,30 @@ describe("the broken-body check of the proof", () => {
     expect(check?.holds).toBe(true);
   });
 });
+
+describe("the reserved-service delete check of the proof", () => {
+  test("fails when the delete of the reserved service does not answer 400", () => {
+    const checks = checkProofAnswers(
+      answersWith({ reservedDelete: { status: 200, body: "{}" } }),
+      [madeUpValue],
+    );
+    expect(failedCheckNames(checks)).toContain(
+      proofCheckNames.refusesReservedDelete,
+    );
+  });
+
+  test("fails when the entry has no version after the delete", () => {
+    const checks = checkProofAnswers(
+      answersWith({ reservedVersionAfterDelete: undefined }),
+      [madeUpValue],
+    );
+    expect(failedCheckNames(checks)).toContain(
+      proofCheckNames.refusesReservedDelete,
+    );
+  });
+
+  test("holds when the delete answers 400 and the entry keeps its version", () => {
+    const check = checkNamed(proofCheckNames.refusesReservedDelete);
+    expect(check?.holds).toBe(true);
+  });
+});

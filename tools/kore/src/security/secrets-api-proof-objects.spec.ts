@@ -129,6 +129,16 @@ test("openBaoSeedRequest writes the value under the proof suborg's billing api-k
   });
 });
 
+test("openBaoSeedRequest writes the value under the path it is given, in the proof suborg", () => {
+  expect(
+    openBaoSeedRequest("seed-value-under-test", "kore-api-tokens/proof-token"),
+  ).toEqual({
+    method: "POST",
+    path: "/v1/kore-suborgs/data/proof/kore-api-tokens/proof-token",
+    body: { data: { value: "seed-value-under-test" } },
+  });
+});
+
 test.each([
   ["clientScript", clientScript],
   ["brokenBodyScript", brokenBodyScript],

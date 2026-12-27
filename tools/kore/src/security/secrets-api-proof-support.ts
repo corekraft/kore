@@ -1,4 +1,4 @@
-import type { ProofAnswers } from "./secrets-api-proof.js";
+import { seededVersion, type ProofAnswers } from "./secrets-api-proof.js";
 
 export function answersWith(
   overrides: Partial<ProofAnswers> = {},
@@ -35,6 +35,14 @@ export function answersWith(
       restartsBefore: 0,
       restartsAfter: 0,
     },
+    reservedDelete: {
+      status: 400,
+      body: JSON.stringify({
+        error:
+          "That service name starts with kore-, which the platform reserves for API tokens.",
+      }),
+    },
+    reservedVersionAfterDelete: seededVersion,
     logs: "GET /v1/suborgs/proof/secrets 200\nThe secrets API listens on port 8080. The flag secrets-api is on.\n",
     ...overrides,
   };
