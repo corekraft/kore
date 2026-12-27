@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.core.JacksonException
 import java.net.URI
 import java.time.Instant
 
@@ -115,12 +116,26 @@ class WorkerIdentityController(private val service: WorkerIdentityService) {
         problem(HttpStatus.BAD_REQUEST, error.detail, error.fix)
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
-    fun unreadableBody(): ResponseEntity<ProblemDetail> =
-        problem(
+    fun unreadableBody(error: HttpMessageNotReadableException): ResponseEntity<ProblemDetail> {
+        val field = (error.cause as? JacksonException)?.path?.firstOrNull()?.propertyName
+            ?: return problem(
+                HttpStatus.BAD_REQUEST,
+                "The body is not a JSON object.",
+                "Send a JSON object with sandboxId, suborg, product, lane, idea, requestedBy, egress, secrets and expiresAt.",
+            )
+        return problem(
             HttpStatus.BAD_REQUEST,
-            "The body is not a valid worker identity request.",
-            "Send a JSON body with sandboxId, suborg, product, lane, idea, requestedBy, egress, secrets and expiresAt.",
+            "The field `$field` is missing, or it cannot be read as the type that the contract states.",
+            typeFixFor(field),
         )
+    }
+
+    private fun typeFixFor(field: String): String =
+        when (field) {
+            "expiresAt" -> "Send `expiresAt` as an ISO 8601 instant in UTC, such as 2026-12-22T12:00:00Z."
+            "egress", "secrets" -> "Send `$field` as a JSON list of names, each name a JSON string."
+            else -> "Send `$field` as a JSON string."
+        }
 
     private fun checkBody(body: WorkerIdentityBody) {
         val texts = mapOf(
