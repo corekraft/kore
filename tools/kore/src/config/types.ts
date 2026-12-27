@@ -203,11 +203,17 @@ export interface SeedManifest {
   seeds: Seed[];
 }
 
+export interface ApprovedNextImage {
+  image: string;
+  evidence: SeedEvidence;
+}
+
 export interface ApprovedImage {
   image: string;
   name: string;
   component: string;
   evidence: SeedEvidence;
+  next?: ApprovedNextImage;
 }
 
 export interface ApprovedImageManifest {
@@ -248,6 +254,7 @@ export interface GoldenPathDeliveryValues {
   ingress: GoldenPathIngressValues;
   serviceListenerSets?: boolean;
   goldenPathExternalFrontend?: boolean;
+  goldenPathIngressLimit?: boolean;
   goldenPathSessionClaimPruneGuard?: boolean;
   sharedGateway?: boolean;
   templateAdmission?: boolean;

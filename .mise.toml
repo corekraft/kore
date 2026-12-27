@@ -50,6 +50,10 @@ run = "node tools/kore/.husky/test-related.mjs"
 description = "Run the unit spec of the static frontend template's flag reader with node:test: no dependency, no browser, no cluster"
 run = "node --test templates/static-frontend/test/flags.spec.js"
 
+[tasks.test-integration-alpine-pins]
+description = "Run the config spec of the Alpine packages of the static frontend template: the packages at their pinned versions, root for the apk line alone, the base image's user after it, and no apk upgrade. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/static-template.spec.ts"
+
 [tasks.test-kotlin-bff-flags]
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
@@ -75,6 +79,10 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 [tasks.test-agent-runtime]
 description = "Run the tests of the Agent runtime app under pinned Gradle and Java. The app has no database, so the task needs no Docker"
 run = ["mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image", "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/agent-terminal", "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/agent-runtime-notices", "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/agent-runtime test"]
+
+[tasks.test-agent-runtime-work]
+description = "Run the tests of the work of a ticket in the agent sandbox image: the relay takes one ticket at a time, refuses a run number that is not higher than the ones before it, and types nothing for the same run number again. Python only, so it needs no Gradle and no Docker"
+run = "mise exec python@3.13.5 -- python3 -B -m unittest discover -s apps/agent-runtime/image -p test_work.py"
 
 [tasks.test-credential-provider]
 description = "Run the tests of the credential provider in apps/credential-provider under pinned Gradle and Java. It starts no server and needs no Docker or network store"
@@ -108,6 +116,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/grants-image-
 [tasks.test-integration-agent-runtime-managed-settings]
 description = "Run the config spec of the agent sandbox image: the Dockerfile creates the folder of the Claude managed settings for root alone and copies the settings file into it, and the settings file turns off the claude.ai connectors, Artifacts, and the nonessential traffic and telemetry of Claude Code. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/agent-runtime-managed-settings.spec.ts"
+
+[tasks.test-integration-nightly-script]
+description = "Run the nightly script spec with fake kore, gh, sops and sudo commands: the locks it fetches reach each local up and each live suite, and the stages run in order. No cluster, no network"
+run = "npm --prefix tools/kore run test:integration -- integration/runtime/nightly-script.spec.ts"
 
 [tasks.test-integration-agent-substrate]
 description = "Run the config specs of Agent Substrate: the pool Job, a memory limit and a pinned approved image for each part, the copied upstream files, and no environment turns it on. Needs Helm"
@@ -152,6 +164,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 [tasks.test-integration-platform-keycloak-agent-and-cli-clients]
 description = "Run the config specs of the agent clients and of the kore-cli client in the platform Keycloak chart, rendered by helm alone: each Client keeps the orphan rule and is never pruned by a sync, and the mappers of an agent client with an audience keep it too. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-agent-clients.spec.ts integration/config/platform-keycloak-cli-client.spec.ts"
+
+[tasks.test-integration-identity-lanes-platform-token]
+description = "Run the contract spec of the platform token of the Lanes pod, rendered by helm alone: with no value the pod projects no token for the platform realm audience, and the tests that expect the token with its audience, its 600-second life and a read-only mount are skipped until the Lanes chart delivers them. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/contracts/identity/lanes-platform-token.spec.ts"
 
 [tasks.test-integration-agent-runtime-operator-client]
 description = "Run the config spec of the agent-runtime-operator client in the platform Keycloak chart, rendered by helm alone: the flag is off in local and nonprod and in no other overlay, the client takes the client credentials grant with a 300-second token, the audience of agent-runtime and the suborg factory, the default scope basic only, no optional scope, and its secret written to agent-runtime-operator-oidc. No cluster"
@@ -239,7 +255,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/keyclo
 
 [tasks.test-integration-mirror-images]
 description = "Run the integration specs that check the approved image list against each platform mirror: managed-example, nonprod, prod and vps, the agent substrate mirror, and the managed lock. Each image needs a mirror rewrite or an exemption in every mirror environment. Reads the catalog and renders charts with helm; no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/config-mirror.spec.ts integration/config/config-nonprod-prod-mirror.spec.ts integration/config/agent-substrate-nonprod-mirror.spec.ts integration/config/vps-gated-layers-load.spec.ts integration/images/managed-lock.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/config/config-mirror.spec.ts integration/config/config-nonprod-prod-mirror.spec.ts integration/config/agent-substrate-nonprod-mirror.spec.ts integration/config/vps-gated-layers-load.spec.ts integration/images/managed-lock.spec.ts integration/config/agent-runtime-next-digest.spec.ts"
 
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
@@ -630,13 +646,21 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 description = "Render the golden-path delivery chart with real helm and check that revision accepts proof/<flag> on nonprod, refuses it on prod, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-proof-chart.spec.ts"
 
+[tasks.test-golden-path-ingress-limit-chart]
+description = "Render the golden-path workload and delivery charts with real helm and check the two NetworkPolicies that golden-path-ingress-limit renders in the release namespace. The release-namespace policy admits the app's own pods, the shared gateways named by the ingress values, the database operator namespace in the values, and the mesh probe address. The database policy admits only the kore-backup namespace on TCP 5432, to the pods that carry the database pod label. The chart spec checks both policies. The refusal spec checks that a render with no shared gateway, no internal gateway, or no database operator values is refused. The delivery chart spec checks what the ApplicationSet passes to each workload. With the flag off, no render changes. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-ingress-limit-chart.spec.ts integration/config/golden-path-delivery-ingress-limit-chart.spec.ts integration/config/golden-path-ingress-limit-refusal.spec.ts"
+
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
-run = ["npm --prefix tools/kore run test:integration", "mise run test-integration-harness"]
+run = ["mise run test-integration-kore", "mise run test-integration-harness"]
 
 [tasks.test-integration-kore]
 description = "Run the integration tier of tools/kore alone: the integration merge check's integration-kore job"
-run = "npm --prefix tools/kore run test:integration"
+run = "mise install trufflehog && mise exec -- npm --prefix tools/kore run test:integration"
+
+[tasks.test-integration-scanner-options]
+description = "Run the scanner spec alone: the pinned TruffleHog runs each secret scan's options on a scratch folder, a scratch repository and the publish text, and a local listener records that no scan sends a verification request to the control detector's endpoint. The npm script sets KORE_CHECK_SCANNER_OPTIONS=1, so a missing scanner fails. Runs in the scan job of check.yml after npm ci"
+run = "npm --prefix tools/kore run test:scanner-options"
 
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
@@ -776,8 +800,8 @@ description = "Run tofu validate in every infra/tofu/stacks directory that holds
 run = "infra/tofu/validate-stacks.sh"
 
 [tasks.test-integration-credential-provider-stack]
-description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider: no cluster, no apply"
-run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/credential-provider-stack.spec.ts"
+description = "Run the config spec of the credential provider's OpenTofu stack: its one policy reads only kore-workers below each suborg, its one Kubernetes-auth role binds the credential-provider ServiceAccount with 60-second single-use tokens, and it declares no mount or auth method. Its offline tofu test runs against a mock provider. Its apply script runs from scratch git checkouts against a stub OpenBao with made-up values. It refuses each flag, head of main, suborg list, stack change and hidden git bit that it checks. It reads the operator token from stdin, and it applies nothing yet: no cluster, no apply to a real OpenBao"
+run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/credential-provider-stack.spec.ts integration/diagnostics/credential-provider-stack-clean.spec.ts"
 
 [tasks.test-opa]
 description = "Run colocated Rego policy specifications with the OPA CLI; the image-policy chart's rules run as Rego v0, the way Policy Controller parses them"
@@ -799,10 +823,10 @@ description = "Check and unit test Prometheus rule files with promtool"
 run = ["promtool check rules infra/observability/config/files/flagged-rules/collector-health.yaml", "promtool check rules infra/observability/config/files/rules/services.yaml", "promtool check rules infra/observability/config/files/flagged-rules/agentgateway-data-plane.yaml", "promtool test rules infra/observability/config/tests/platform.test.yaml", "promtool test rules infra/observability/config/tests/services.test.yaml", "node --test infra/observability/config/tests/render-service-alert-rules.test.mjs", "node infra/observability/config/tests/render-service-alert-rules.mjs infra/observability/config/tests/rendered/service-alerts.rules.yaml", "promtool check rules infra/observability/config/tests/rendered/service-alerts.rules.yaml", "promtool test rules infra/observability/config/tests/service-alerts.test.yaml"]
 
 [tasks.scan-secrets]
-description = "Scan git history and tracked files for secrets with TruffleHog (verification needs network); .kore/ and SOPS ciphertext are excluded. A pull request's history scan reads only its own commits; any other run reads the history of the checked-out commit, never every branch (tools/kore/scripts/secret-history.sh, ADR 0197)"
+description = "Scan git history and tracked files for secrets with TruffleHog (the scan runs offline and asks no provider about a finding); .kore/ and SOPS ciphertext are excluded. A pull request's history scan reads only its own commits; any other run reads the history of the checked-out commit, never every branch (tools/kore/scripts/secret-history.sh, ADR 0197)"
 run = [
   "tools/kore/scripts/secret-history.sh --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude --no-update --fail --no-color",
-  "git ls-files -z -- ':!CHANGELOG.md' ':!infra/catalog/semconv/model/url/registry.yaml' | xargs -0 trufflehog filesystem --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude-tree --no-update --fail --no-color",
+  "git ls-files -z -- ':!CHANGELOG.md' ':!infra/catalog/semconv/model/url/registry.yaml' | xargs -0 trufflehog filesystem --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude-tree --no-update --no-verification --fail --no-color",
 ]
 
 [tasks.scan-vulns]

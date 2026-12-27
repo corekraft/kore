@@ -6,6 +6,7 @@ import { ProcessRunner, liveEnvironment } from "../runtime/index.js";
 import { Cluster, eventually } from "./gateway-cluster.live.js";
 import {
   allowPolicy,
+  clientPods,
   connectCommand,
   deleteNamespaceArgs,
   denyPolicy,
@@ -14,6 +15,7 @@ import {
   pairNamespaces,
   parseConnection,
   probePods,
+  renderIdentityRule,
   throwawayNames,
   verdict,
 } from "../testing/index.js";
@@ -91,12 +93,13 @@ async function settle(
 
 async function observePair(
   cluster: Cluster,
+  root: string,
   names: Names,
   pair: Pair,
   options: ProbeOptions,
 ): Promise<PairObservation> {
   await cluster.apply(pairNamespaces(names, pair));
-  await cluster.apply(probePods(names, options));
+  await cluster.apply(probePods(names, options, pair));
   await cluster.kubectl([
     "--namespace",
     names.target,
@@ -110,8 +113,7 @@ async function observePair(
     names.source,
     "wait",
     "--for=condition=Ready",
-    `pod/${PROBE_PODS.allowed}`,
-    `pod/${PROBE_PODS.denied}`,
+    ...clientPods(pair).map((pod) => `pod/${pod}`),
     "--timeout=180s",
   ]);
   const baseline = await eventually(
@@ -122,21 +124,34 @@ async function observePair(
         ? undefined
         : `the connection is ${connection}`,
   );
+  const allowedAttempt = () => attempt(cluster, names, PROBE_PODS.allowed);
+  const deniedAttempt = () => attempt(cluster, names, PROBE_PODS.denied);
+  if (pair === "unenrolled") {
+    await cluster.apply([denyPolicy(names)]);
+    const denied = await settle(deniedAttempt, "blocked");
+    await cluster.apply([allowPolicy(names, pair)]);
+    const allowed = await settle(allowedAttempt, "connected");
+    return { baseline, denied, allowed };
+  }
   await cluster.apply([denyPolicy(names)]);
-  const denied = await settle(
-    () => attempt(cluster, names, PROBE_PODS.denied),
+  const deniedByPolicyAlone = await settle(deniedAttempt, "blocked");
+  await cluster.apply([allowPolicy(names, pair)]);
+  await cluster.apply([await renderIdentityRule(cluster.runner, root, names)]);
+  const connectedFirst = await settle(allowedAttempt, "connected");
+  const stranger = await settle(
+    () => attempt(cluster, names, PROBE_PODS.stranger),
     "blocked",
   );
-  await cluster.apply([allowPolicy(names)]);
-  const allowed = await settle(
-    () => attempt(cluster, names, PROBE_PODS.allowed),
-    "connected",
-  );
-  return { baseline, denied, allowed };
+  const denied = await settle(deniedAttempt, "blocked");
+  const allowed =
+    connectedFirst === "connected"
+      ? await settle(allowedAttempt, "connected")
+      : connectedFirst;
+  return { baseline, deniedByPolicyAlone, denied, allowed, stranger };
 }
 
 test(
-  "the local cluster enforces NetworkPolicy for an enrolled pair and an un-enrolled pair: default-deny blocks a connection and an explicit allow lets one through",
+  "the local cluster enforces NetworkPolicy for an enrolled pair and an un-enrolled pair: outside the mesh, default-deny blocks the denied client and an explicit allow lets the allowed client through; inside the mesh, NetworkPolicy and the identity rule together refuse the denied client, and the identity rule refuses a client with no grant that NetworkPolicy admits",
   live,
   async (t) => {
     const suffix = randomBytes(3).toString("hex");
@@ -148,6 +163,7 @@ test(
       for (const pair of PAIRS) {
         observations[pair] = await observePair(
           cluster,
+          repository.root,
           throwawayNames(suffix, pair),
           pair,
           options,
@@ -168,9 +184,13 @@ test(
       `verdict: ${outcome}; observations: ${JSON.stringify(observations)}`,
     );
     for (const pair of PAIRS) {
+      const expectation =
+        pair === "enrolled"
+          ? "must have NetworkPolicy and the identity rule together block the denied client, refuse the third client and admit the allowed one. If the third client is admitted, check the AuthorizationPolicy netpol-target--grants and the ambient enrolment of the pair"
+          : "must block the denied client and admit the allowed one";
       assert.ok(
         pairEnforces(observations[pair]),
-        `the ${pair} pair must block the denied client and admit the allowed one; observed ${JSON.stringify(observations[pair])}`,
+        `the ${pair} pair ${expectation}; observed ${JSON.stringify(observations[pair])}`,
       );
     }
     assert.equal(outcome, "enforced");
