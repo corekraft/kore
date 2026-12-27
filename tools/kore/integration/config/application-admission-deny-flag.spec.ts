@@ -50,8 +50,9 @@ test("Gatekeeper reads the deny values only while application-admission-deny is 
   assert.ok(componentValues(on, gatekeeper).includes(denyValues));
 });
 
-test("the deny values fail the webhook closed and exempt every platform namespace, and only those", async () => {
+test("the deny values fail the webhook closed and exempt every platform namespace of the catalog and the system namespaces, while database-backups is off", async () => {
   const repository = await loadRepository("nonprod");
+  assert.equal(repository.environment.features?.["database-backups"], false);
   const text = await readFile(join(repository.root, denyValues), "utf8");
   const values = JSON.parse(text) as {
     validatingWebhookFailurePolicy: string;

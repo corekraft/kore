@@ -40,6 +40,7 @@ Owner-main decided this on 2026-12-17 (issue 6301); the owner approved this char
 - This decision revises the recorded exception in [Services attach to the platform Gateways through ListenerSets and hostname claims](../../name-serving/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md). That exception kept the Gatekeeper webhook at `Ignore`. The webhook now fails closed for application namespaces, and platform namespaces stay outside it.
 - The webhook fails for every Gatekeeper constraint in application namespaces, including the `dryrun` constraints. During an outage, those namespaces refuse changes that the constraints would only have reported.
 - With more than one Gatekeeper replica, the webhook refuses only when no replica answers. The repository sets no replica count. The live proof for each environment reads the upstream default for the pinned Gatekeeper version first.
+- Before `application-admission-deny` and `database-backups` are both on in one environment, the webhook exemption list must also name `kore-backup` and `kore-backup-freshness`.
 
 ## Related issues
 
