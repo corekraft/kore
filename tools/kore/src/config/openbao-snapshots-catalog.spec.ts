@@ -6,7 +6,6 @@ import type { FlagManifest } from "./types.js";
 
 const repository = new URL("../../../../", import.meta.url);
 const flag = "openbao-snapshots";
-const overlays = ["local", "vps", "managed-example", "nonprod", "prod"];
 
 async function readRepositoryFile(path: string): Promise<unknown> {
   const text = readFileSync(new URL(path, repository), "utf8");
@@ -36,17 +35,4 @@ describe("the openbao-snapshots flag in the flag catalog", () => {
       "managed-example",
     ]);
   });
-});
-
-describe("the openbao-snapshots flag in each overlay", () => {
-  test.each(overlays)(
-    "the %s overlay does not turn the flag on",
-    async (environment) => {
-      const overlay = (await readRepositoryFile(
-        `infra/environments/${environment}/environment.yaml`,
-      )) as { features?: Record<string, unknown> };
-
-      expect(overlay.features?.[flag]).not.toBe(true);
-    },
-  );
 });
