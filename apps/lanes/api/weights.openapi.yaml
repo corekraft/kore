@@ -36,7 +36,7 @@ paths:
         '204':
           description: The server sets the weight and returns no body. A repeat of an Idempotency-Key that completed with the same product, weight, reason and version gets this answer too, and writes nothing.
         '400':
-          description: The weight is not a whole number of zero or more. The code is weight-invalid. A missing or invalid Idempotency-Key header, a missing or invalid version, or any other invalid body has the code bad-request. An Idempotency-Key that completed for another change has the code bad-request too.
+          description: The weight is not a whole number of zero or more. The code is weight-invalid. A reason longer than 200 characters has the code reason-invalid, and a reason that holds a token or a path has the code reason-refused. A missing or invalid Idempotency-Key header, a missing or invalid version, or any other invalid body has the code bad-request. An Idempotency-Key that completed for another change has the code bad-request too.
           content:
             application/json:
               schema:
@@ -150,7 +150,9 @@ components:
           description: The weight of the product. Zero means the product takes no free slot.
         reason:
           type: string
-          description: Why the owner changes the weight. The audit entry keeps it.
+          minLength: 1
+          maxLength: 200
+          description: Why the owner changes the weight. The audit entry keeps it. It passes the redaction check.
         version:
           type: integer
           minimum: 0
@@ -202,6 +204,7 @@ components:
       description: The entry that a change of a weight, a slot or a queue writes.
       required:
         - caller
+        - subject
         - at
         - before
         - after
@@ -210,6 +213,9 @@ components:
         caller:
           type: string
           description: The identity that made the change.
+        subject:
+          type: string
+          description: What changed, such as weight/<product> for a weight. Later changes name a queue or the slots.
         at:
           type: string
           format: date-time
@@ -235,6 +241,8 @@ components:
             - forbidden
             - bad-request
             - weight-invalid
+            - reason-invalid
+            - reason-refused
             - version-stale
         message:
           type: string
