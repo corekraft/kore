@@ -14,7 +14,7 @@ export const hasSentBack = (
     readonly headSha: string;
   },
   reason: string,
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): boolean =>
   trustedPrComments(view.comments, trust).some(
     (c) => withoutSender(c.body) === sendBackBody(reason, view.headSha),
@@ -23,7 +23,7 @@ export const hasSentBack = (
 export const sentBackAt = (
   view: PrView,
   reason: string,
-  trust?: AuthorTrust,
+  trust: AuthorTrust | undefined,
 ): string | undefined =>
   trustedPrComments(view.comments, trust)
     .filter((c) => withoutSender(c.body) === sendBackBody(reason, view.headSha))

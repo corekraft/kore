@@ -2,13 +2,21 @@ package dev.kore.agentruntime.api
 
 import dev.kore.agentruntime.access.Caller
 import dev.kore.agentruntime.access.Visibility
+import dev.kore.agentruntime.flags.CREDENTIAL_FILTER
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.SUBSTRATE
+import dev.kore.agentruntime.flags.TICKET_WORK
+import dev.kore.agentruntime.work.SandboxRefusesWork
+import dev.kore.agentruntime.work.TicketWork
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.NotMarkedForAPerson
 import dev.kore.agentruntime.sandbox.EndedSandbox
 import dev.kore.agentruntime.sandbox.Notice
+import dev.kore.agentruntime.sandbox.RunCall
+import dev.kore.agentruntime.sandbox.RunState
+import dev.kore.agentruntime.sandbox.RunStatus
+import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxRequest
 import dev.kore.agentruntime.sandbox.SandboxService
@@ -64,7 +72,11 @@ data class OwnerNotices(
 
 data class CommandRequest(val command: String)
 
-data class SandboxRunState(val id: String, val runState: String)
+data class SandboxRunState(val id: String, val runState: RunState, val runVersion: Long)
+
+data class WorkAnswer(val ticket: Int, val state: String, val code: String?, val digest: String?)
+
+data class RunCallRequest(val requestId: String? = null, val runVersion: Long? = null)
 
 class PersonNotAllowed : RuntimeException(
     "The token is of a person. A person only reads a marked agent sandbox by its id and opens its terminal. " +
@@ -80,7 +92,16 @@ class NotTheHolder(id: String) :
     )
 
 private const val REQUEST_KEY_HEADER = "Idempotency-Key"
+private const val MISSING_REQUEST_ID = "The field requestId is missing or empty. Send a new requestId for each call, such as a UUID."
 private const val SOCKET_KEY_HEADER = "Sec-WebSocket-Key"
+private const val FLAG_OFF =
+    "blocked: a marked agent sandbox would keep its records unfiltered, because an archive or results adapter is set " +
+        "and the flag agent-runtime.credential-filter is off for this suborg. " +
+        "Ask the owner of agent-runtime to turn the flag on, then send the start again."
+private const val NO_FILTER =
+    "blocked: a marked agent sandbox would keep its records unmasked, because an archive or results adapter is set " +
+        "and this service has no credential filter. No flag opens this start. " +
+        "Ask the owner of agent-runtime to change the service, then send the start again."
 private val SOCKET_KEY = Regex("[A-Za-z0-9+/]{22}==")
 private val TERMINAL_NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
 private val LABEL_VALUE = Regex("[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?")
@@ -110,6 +131,7 @@ class AgentSandboxController(
     private val service: SandboxService,
     private val callers: CallerResolver,
     private val flags: FlagSource,
+    private val tickets: TicketWork? = null,
 ) {
     @GetMapping
     fun list(@RequestParam(required = false) suborg: String?, request: HttpServletRequest): SandboxList {
@@ -149,18 +171,39 @@ class AgentSandboxController(
     }
 
     @PostMapping("/{id}/suspend")
-    fun suspend(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+    fun suspend(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunCallRequest?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         seen(id, request)
-        service.suspend(id)
-        return SandboxRunState(id, "SUSPENDED")
+        val call = body?.toRunCall() ?: run {
+            service.checkSuspend(id)
+            throw FieldInvalid("body", NOT_A_RUN_CALL)
+        }
+        return runStateOf(service.suspend(id, call))
     }
 
     @PostMapping("/{id}/resume")
-    fun resume(@PathVariable id: String, request: HttpServletRequest): SandboxRunState {
+    fun resume(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: RunCallRequest?,
+        request: HttpServletRequest,
+    ): SandboxRunState {
         seen(id, request)
-        service.resume(id)
-        return SandboxRunState(id, "RUNNING")
+        val call = body?.toRunCall() ?: run {
+            service.checkResume(id)
+            throw FieldInvalid("body", NOT_A_RUN_CALL)
+        }
+        return runStateOf(service.resume(id, call))
     }
+
+    private fun runStateOf(status: RunStatus) = SandboxRunState(status.id, status.runState, status.runVersion)
+
+    private fun RunCallRequest.toRunCall(): RunCall = RunCall(
+        requestId?.takeIf { it.isNotBlank() } ?: throw FieldInvalid("requestId", MISSING_REQUEST_ID),
+        runVersion ?: throw FieldInvalid("runVersion", "The field runVersion is missing. Send the runVersion that get gives."),
+    )
 
     @PostMapping("/{id}/commands")
     fun run(
@@ -211,13 +254,83 @@ class AgentSandboxController(
         }.onFailure { terminal.close() }.getOrThrow()
     }
 
-    private fun requireHolder(id: String, request: HttpServletRequest) {
+    private fun requireHolder(id: String, request: HttpServletRequest): SandboxView {
         val caller = callers.resolve(request)
         val sandbox = visible(id, caller)
         if (sandbox.holder != caller.id) {
             service.requireUnmarked(sandbox)
             throw NotTheHolder(id)
         }
+        return sandbox
+    }
+
+    @PostMapping("/{id}/work")
+    fun work(
+        @PathVariable id: String,
+        @RequestBody(required = false) body: Map<String, Any?>?,
+        request: HttpServletRequest,
+    ): WorkAnswer {
+        if (!isThePerson(request)) {
+            val sandbox = requireHolder(id, request)
+            service.requireUnmarked(sandbox)
+            throw NotMarkedForAPerson(id)
+        }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        val sandbox = service.get(id, person = true)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        val ticket = ticketOf(body)
+        val source = tickets ?: throw WorkOff()
+        service.countAsWork(id)
+        val status = source.call(id, ticket)
+        return WorkAnswer(status.ticket, status.state.name.lowercase(), status.code, status.digest)
+    }
+
+    @GetMapping("/{id}/work/result")
+    fun workResult(
+        @PathVariable id: String,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        if (!isThePerson(request)) {
+            val sandbox = requireHolder(id, request)
+            service.requireUnmarked(sandbox)
+            throw NotMarkedForAPerson(id)
+        }
+        if (!LABEL_VALUE.matches(id)) throw SandboxNotFound(id, person = true)
+        val sandbox = service.get(id, person = true)
+        if (!ticketWorkOn(sandbox.suborg)) throw WorkOff()
+        if (!sandbox.signIn || sandbox.state != SandboxState.HELD) throw SandboxRefusesWork()
+        val source = tickets ?: throw WorkOff()
+        val result = source.resultBytes(id)
+        response.contentType = "application/json"
+        response.outputStream.write(result)
+        response.outputStream.flush()
+    }
+
+    private fun ticketWorkOn(suborg: String): Boolean =
+        runCatching { flags.isOn(TICKET_WORK, suborg) }.getOrDefault(false)
+
+    private fun ticketOf(body: Map<String, Any?>?): Int {
+        if (body == null) {
+            throw FieldInvalid("body", "The body is missing. Send a JSON object with the field ticket, such as {\"ticket\": 1234}.")
+        }
+        body.keys.firstOrNull { it != "ticket" }?.let { field ->
+            throw FieldInvalid(
+                field,
+                "The body holds the field $field, which this route does not take. " +
+                    "Send only the field ticket, such as {\"ticket\": 1234}.",
+            )
+        }
+        val ticket = body["ticket"]
+        if (ticket !is Int || ticket < 1) {
+            throw FieldInvalid(
+                "ticket",
+                "The field ticket is missing or not a positive whole number. Send a whole number from 1 up, " +
+                    "such as {\"ticket\": 1234}.",
+            )
+        }
+        return ticket
     }
 
     @PostMapping
@@ -269,6 +382,8 @@ class AgentSandboxController(
                 body.shape,
                 body.signIn,
             ),
+            compareFields = { ticketWorkOn(body.suborg) },
+            canSee = { Visibility.canSee(caller, it) },
         ) {
             if (!flags.isOn(SANDBOX_API, caller.id)) throw StartsOff()
             if (!service.servesStarts) {
@@ -277,6 +392,10 @@ class AgentSandboxController(
                     "The flag $SUBSTRATE was off when the service started, so no agent sandbox starts. " +
                         "Ask the owner of agent-runtime to turn it on and restart the service.",
                 )
+            }
+            if (body.signIn && service.archiveOrResultsSet) {
+                if (!service.filterWired) throw SandboxActionUnavailable(NO_FILTER)
+                if (!flags.isOn(CREDENTIAL_FILTER, body.suborg)) throw SandboxActionUnavailable(FLAG_OFF)
             }
         }
         if (result.replayed && !Visibility.canSee(caller, result.view)) throw RequestKeyHidden()

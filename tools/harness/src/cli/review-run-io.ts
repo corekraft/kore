@@ -1,5 +1,6 @@
 import {
   JudgeError,
+  trustOf,
   type BranchReviewPorts,
   type PrView,
   type ReviewPorts,
@@ -160,6 +161,8 @@ export async function sessionReviewPorts(
   return {
     view: (pr): Promise<PrView> => gh.view(pr),
     deltaOn: async () => ledgered && (await reviewDeltaOn(context)),
+    trust: () => trustOf(deps.fs, root),
+    notice: (line) => deps.stderr(`${line}\n`),
     reviewers: async () => (await gh.identity()).reviewers,
     comment: async (pr, body) =>
       gh.comment(pr, body, (await gh.identity()).env),

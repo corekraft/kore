@@ -53,6 +53,8 @@ function ports() {
   return {
     view: vi.fn<ReviewPorts["view"]>(),
     deltaOn: vi.fn<ReviewPorts["deltaOn"]>(),
+    trust: vi.fn<ReviewPorts["trust"]>(),
+    notice: vi.fn<ReviewPorts["notice"]>(),
     reviewers: vi.fn<ReviewPorts["reviewers"]>(),
     comment: vi.fn<ReviewPorts["comment"]>(),
     spawn: vi.fn<ReviewPorts["spawn"]>(),

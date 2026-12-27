@@ -238,7 +238,7 @@
         "name": "agent-runtime-service",
         "step": 11,
         "capability": "controller",
-        "components": ["kore-agent-runtime"]
+        "components": ["kore-agent-runtime-certificate", "kore-agent-runtime"]
       },
       {
         "name": "agent-substrate",

@@ -51,6 +51,7 @@ const FORWARDS: Record<string, readonly string[]> = {
   "./registry-tls-fixtures.js": ["registryCaPem", "registryTlsSecret"],
   "./platform-readiness.fixtures.js": ["readyRows"],
   "./platform-resilience.fixtures.js": ["healthyClusterOutput"],
+  "./local-profile.js": ["localSetup"],
   "./signin-check.js": ["checkSignIn"],
   "./signin-token-check.js": ["checkSessionTokens"],
   "./backstage-delivery-check.js": ["checkBackstageDelivery"],

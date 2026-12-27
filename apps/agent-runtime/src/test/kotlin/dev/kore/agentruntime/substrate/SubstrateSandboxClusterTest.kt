@@ -12,6 +12,8 @@ import dev.kore.agentruntime.sandbox.SandboxState
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import dev.kore.agentruntime.settings.SandboxSize
+import dev.kore.agentruntime.work.RelayState
+import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Clock
@@ -36,6 +38,7 @@ internal class FakeAte : AteCommand {
     var garbled = false
     var refused = false
     val unanswered = mutableSetOf<String>()
+    val timedOut = mutableSetOf<String>()
     val policies = linkedMapOf<String, String>()
     var livePolicy: String? = null
     var policyAfterResume: String? = null
@@ -50,6 +53,9 @@ internal class FakeAte : AteCommand {
         assertEquals("actor", kind)
         if (garbled && verb == "get") return AteResult(0, "not json", "")
         if (verb == "get" && name in unanswered) return failed("failed to get actor: rpc error: code = Unavailable")
+        if (verb == "get" && name in timedOut) {
+            return AteResult(1, "planted-secret-stdout", "planted-secret-stderr\nError: no answer after 120 seconds", true)
+        }
         if (verb in broken) return failed("failed to $verb actor: rpc error: code = Unavailable desc = no answer")
         if (verb == "create") {
             if (actors.containsKey(name)) {
@@ -261,6 +267,74 @@ class SubstrateSandboxClusterTest {
 
         assertEquals(2, ate.calls.count { it == install })
         assertEquals(install, ate.calls.last())
+    }
+
+    @Test
+    fun `a lost install names none of the router answer in the text that logs carry`() {
+        val lostAnswer = ActorChannel { _, _ ->
+            throw SubstrateFailed("made-up-value", retry = true, withoutOutput = "No answer.")
+        }
+        val leaking = SubstrateSandboxCluster(
+            ate,
+            AgentRuntimeSettings.Substrate(atespace = "trial-space", template = "shell-template", vcpu = 2, memoryGiB = 1),
+            records,
+            lostAnswer,
+        )
+
+        val failed = assertThrows(SubstrateFailed::class.java) { leaking.create(spec("7"), "s-1", started) }
+
+        assertTrue("No answer. Send the start again." in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `an installer that ends with an error names none of its printed text in the text that logs carry`() {
+        installed = CommandResult("", "made-up-value\n", 1)
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+        assertTrue("The installer ended with exit code 1" in failed.withoutOutput, failed.withoutOutput)
+        assertTrue("egress list of agent-runtime" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `an installer that crashes names no download cause in the text that logs carry`() {
+        installed = CommandResult("", "Traceback (most recent call last):\nKeyError: 'pin'\n", 1)
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+        assertTrue("The installer ended with exit code 1" in failed.withoutOutput, failed.withoutOutput)
+        assertTrue("check the installer in the image of the actor template" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("egress list" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("KeyError" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `an installer that refuses the download for good names the pinned release in the text that logs carry`() {
+        installed = CommandResult("", "made-up-value\n", 3)
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+        assertTrue("The installer ended with exit code 3" in failed.withoutOutput, failed.withoutOutput)
+        assertTrue("claude-release.json" in failed.withoutOutput, failed.withoutOutput)
+        assertTrue(
+            "has no release for the version and platform in claude-release.json" in failed.withoutOutput,
+            failed.withoutOutput,
+        )
+        assertFalse(failed.retry, failed.message)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a failed install that also fails to delete its actor names none of the installer text in the text that logs carry`() {
+        installed = CommandResult("", "made-up-value\n", 1)
+        ate.broken += "delete"
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.create(spec("7"), "s-1", started) }
+
+        assertTrue("Substrate did not confirm" in failed.withoutOutput, failed.withoutOutput)
+        assertFalse("made-up-value" in failed.withoutOutput, failed.withoutOutput)
     }
 
     private data class Ending(val exit: Int, val printed: String, val again: Boolean, val wanted: String)
@@ -696,15 +770,230 @@ class SubstrateSandboxClusterTest {
     }
 
     @Test
-    fun `an actor that cannot be asked for is logged with the cause that kubectl-ate gave`(output: CapturedOutput) {
+    fun `a marked actor that cannot be asked for is logged with no answer of kubectl-ate`(output: CapturedOutput) {
         cluster.create(spec("7").copy(signIn = true), "session-1", started)
         ate.actors.clear()
         ate.unanswered += "sandbox-7"
 
         cluster.lost("factory")
 
-        assertTrue("Substrate did not report the actor: " in output.out, output.out)
-        assertTrue("code = Unavailable" in output.out, output.out)
+        assertTrue("Substrate did not report the actor" in output.out, output.out)
+        assertFalse("code = Unavailable" in output.out, output.out)
+    }
+
+    @Test
+    fun `a call that Substrate refuses for a marked agent sandbox names no answer of kubectl-ate`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        ate.unanswered += "sandbox-7"
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.find("7") }
+
+        assertFalse("code = Unavailable" in failed.message.orEmpty(), failed.message)
+        assertFalse("code = Unavailable" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a refused call for a marked agent sandbox names the gRPC code and none of the rest of the error`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        val failing = SubstrateSandboxCluster(
+            AteCommand { AteResult(1, "", "Error: made-up-text rpc error: code = Unavailable desc = made-up-detail\n") },
+            settings,
+            records,
+        )
+
+        val failed = assertThrows(SubstrateFailed::class.java) { failing.find("7") }
+
+        val message = failed.message.orEmpty()
+        assertTrue("gRPC code is Unavailable" in message, message)
+        assertFalse("made-up" in message, message)
+    }
+
+    @Test
+    fun `a call that Substrate refuses for an unmarked agent sandbox names the cause in its error`() {
+        cluster.create(spec("7"), "session-1", started)
+        ate.unanswered += "sandbox-7"
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.find("7") }
+
+        assertTrue("code = Unavailable" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
+    fun `the installer output of a marked agent sandbox is in no error and no log line`(output: CapturedOutput) {
+        installed = CommandResult("made-up-marker\n", "made-up-marker rpc error: code = NoSuchCode\n", 1)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        for (text in listOf(failed.message.orEmpty(), failed.withoutOutput, output.out)) {
+            assertFalse("made-up-marker" in text || "NoSuchCode" in text, text)
+        }
+        assertTrue("installer-failed" in failed.message.orEmpty(), failed.message)
+    }
+
+    @Test
+    fun `a refused call for a marked agent sandbox with a false code word names the code as unknown`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        val failing = SubstrateSandboxCluster(
+            AteCommand { AteResult(1, "made-up-marker", "Error: made-up-marker rpc error: code = NoSuchCode desc = made-up-marker\n") },
+            settings,
+            records,
+        )
+
+        val failed = assertThrows(SubstrateFailed::class.java) { failing.find("7") }
+
+        for (text in listOf(failed.message.orEmpty(), failed.withoutOutput)) {
+            assertTrue("substrate-call-failed" in text && "gRPC code is unknown" in text, text)
+            assertFalse("made-up-marker" in text || "NoSuchCode" in text, text)
+        }
+    }
+
+    @Test
+    fun `a marked actor that cannot be asked for is logged with its name and no output`(output: CapturedOutput) {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        val failing = SubstrateSandboxCluster(
+            AteCommand { arguments ->
+                if (arguments.getOrNull(2) == "-a") AteResult(0, "{\"actors\":[]}", "")
+                else AteResult(1, "made-up-marker", "Error: made-up-marker rpc error: code = NoSuchCode desc = made-up-marker\n")
+            },
+            settings,
+            records,
+        )
+
+        failing.lost("factory")
+
+        assertTrue("substrate-call-failed" in output.out && "gRPC code is unknown" in output.out, output.out)
+        assertFalse("made-up-marker" in output.out || "NoSuchCode" in output.out, output.out)
+    }
+
+    @Test
+    fun `the answer of the API to a refused call for a marked agent sandbox holds no made-up output and no code word`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        val failing = SubstrateSandboxCluster(
+            AteCommand { AteResult(1, "made-up-marker", "Error: made-up-marker rpc error: code = NoSuchCode desc = made-up-marker\n") },
+            settings,
+            records,
+        )
+        val failed = assertThrows(SubstrateFailed::class.java) { failing.find("7") }
+
+        val answer = dev.kore.agentruntime.api.ApiErrors().actionFailed(failed).body?.message.orEmpty()
+
+        assertTrue("did not do the call" in answer, answer)
+        assertFalse("made-up-marker" in answer || "NoSuchCode" in answer, answer)
+    }
+
+    @Test
+    fun `a marked installer that fails without a traceback names the download cause and no output`() {
+        installed = CommandResult("planted-secret-stdout", "planted-secret-stderr\n", 1)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("The download host may answer later" in message, message)
+        assertTrue("installer-failed" in message, message)
+        assertFalse("planted-secret" in message, message)
+        assertFalse("planted-secret" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a marked installer that refuses for good names the pinned release and no output`() {
+        installed = CommandResult("planted-secret-stdout", "planted-secret-stderr\n", 3)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("claude-release.json" in message, message)
+        assertTrue("installer-refused" in message, message)
+        assertFalse("planted-secret" in message, message)
+        assertFalse("planted-secret" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a marked installer that crashes after a traceback keeps the retry and names no download cause`() {
+        installed = CommandResult(
+            "planted-secret-stdout",
+            "Traceback (most recent call last):\nplanted-secret-stderr\n",
+            1,
+        )
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("Try again" in message, message)
+        assertFalse("download host" in message, message)
+        assertFalse("planted-secret" in message, message)
+        assertFalse("planted-secret" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a marked call that kubectl-ate gives no answer to names the timeout and its setting, and no output`() {
+        cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        ate.timedOut += "sandbox-7"
+
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.find("7") }
+
+        val message = failed.message.orEmpty()
+        assertTrue("kubectl-ate gave no answer in 120 seconds" in message, message)
+        assertTrue(
+            "Try again. If it happens again, check that the Substrate API answers, or set " +
+                "agent-runtime.substrate.timeout-seconds to a longer time." in message,
+            message,
+        )
+        assertFalse("code = " in message, message)
+        assertFalse("planted-secret" in message, message)
+        assertFalse("planted-secret" in failed.withoutOutput, failed.withoutOutput)
+    }
+
+    @Test
+    fun `a marked installer that cannot run names the image check and no retry`() {
+        installed = CommandResult("", "made-up-installer-output\n", 2)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("holds /usr/local/lib/kore/install_claude.py and python3" in message, message)
+        assertTrue("installer-cannot-run" in message, message)
+        assertFalse("Try again" in message, message)
+        assertFalse(failed.retry, message)
+    }
+
+    @Test
+    fun `a marked installer that refuses for good asks the owner and says no try again`() {
+        installed = CommandResult("", "made-up-installer-output\n", 3)
+
+        val failed = assertThrows(SubstrateFailed::class.java) {
+            cluster.create(spec("7").copy(signIn = true), "session-1", started)
+        }
+
+        val message = failed.message.orEmpty()
+        assertTrue("ask the owner of agent-runtime" in message, message)
+        assertTrue("installer-refused" in message, message)
+        assertFalse("Try again" in message, message)
+        assertFalse(failed.retry, message)
+    }
+
+    @Test
+    fun `an unreadable record of a marked agent sandbox names no answer and logs the record problem`(output: CapturedOutput) {
+        val dir = Files.createTempDirectory(shared, "unreadable")
+        Files.writeString(dir.resolve("7.json"), "not a record")
+        ate.actors["sandbox-7"] = "ACTOR_STATE_SUSPENDED"
+        ate.broken += "delete"
+        val unreadable = SubstrateSandboxCluster(ate, settings, SandboxRecordFiles(dir))
+
+        val failed = assertThrows(SubstrateFailed::class.java) { unreadable.delete("7") }
+
+        assertFalse("code = Unavailable" in failed.message.orEmpty(), failed.message)
+        assertTrue("is not a record of an agent sandbox" in output.out, output.out)
+        assertTrue("record-unreadable" in output.out, output.out)
     }
 
     @Test
@@ -752,6 +1041,50 @@ class SubstrateSandboxClusterTest {
         assertTrue(ate.calls.none { it.startsWith("delete") })
         assertThrows(SandboxActionUnavailable::class.java) { routeless.create(spec("8"), "session-1", started) }
         assertTrue("sandbox-8" !in ate.actors)
+    }
+
+    @Test
+    fun `the work relay of the cluster starts the work in the actor of a bare sandbox id`() {
+        val installedAnswer = """{"stdout": "", "stderr": "", "exitCode": 0}"""
+        val workingAnswer = """{"state": "working"}"""
+        val router = StrictRouter({ ate.actors.keys }) { request ->
+            val body = if (request.startsWith("POST /commands")) installedAnswer else workingAnswer
+            ByteArrayInputStream("HTTP/1.1 200 OK\r\ncontent-length: ${body.length}\r\n\r\n$body".toByteArray())
+        }
+        val wired = SubstrateSandboxCluster(ate, settings, records, RouterChannel({ router.open() }, "router.invalid", settings))
+        wired.create(spec("7"), "session-1", started)
+
+        val relay = checkNotNull(wired.workRelay())
+
+        assertEquals(RelayState.Working, relay.start("7", "fix the test", byteArrayOf(1)))
+        assertTrue("\r\nate-target-actor: trial-space/sandbox-7\r\n" in router.sent, router.sent)
+    }
+
+    @Test
+    fun `the work relay sends nothing to an agent sandbox whose policy is absent, empty or different`() {
+        val router = StrictRouter({ ate.actors.keys }) { request ->
+            val body = if (request.startsWith("POST /commands")) {
+                """{"stdout": "", "stderr": "", "exitCode": 0}"""
+            } else {
+                """{"state": "working"}"""
+            }
+            ByteArrayInputStream("HTTP/1.1 200 OK\r\ncontent-length: ${body.length}\r\n\r\n$body".toByteArray())
+        }
+        val wired = SubstrateSandboxCluster(ate, settings, records, RouterChannel({ router.open() }, "router.invalid", settings))
+        wired.create(spec("7"), "session-1", started)
+        val relay = checkNotNull(wired.workRelay())
+        val opened = router.opened
+
+        ate.livePolicy = ""
+        val missing = assertThrows(SubstrateFailed::class.java) { relay.start("7", "fix the test", byteArrayOf(1)) }
+        assertTrue("sandbox-7 has no egress policy" in missing.message.orEmpty(), missing.message)
+        for (live in others) {
+            ate.livePolicy = live
+
+            assertThrows(SubstrateFailed::class.java, { relay.start("7", "fix the test", byteArrayOf(1)) }, live)
+            assertThrows(SubstrateFailed::class.java, { relay.read("7") }, live)
+        }
+        assertEquals(opened, router.opened)
     }
 
     companion object {

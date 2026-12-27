@@ -2,7 +2,7 @@
 status: accepted
 summary: A Job in kore-nonprod can make the keys of the two identities of the Agent Substrate object store and keep them in one Kubernetes Secret, until 2027-03-31 at the latest.
 date: 2026-12-23
-last-verified: 2026-12-23
+last-verified: 2026-12-26
 ---
 
 # ADR 0361: The object store keys that a Job makes for Agent Substrate in kore-nonprod are a recorded exception to secrets living only in the store
@@ -128,6 +128,23 @@ So can each of these:
 - each identity that can create a pod in the namespace `ate-system`
 - an identity that can run a command in a pod that reads the Secret
 - an identity that can add a debug container to that pod
+
+### One exception for a workstation, on 2026-12-26
+
+The owner permitted one exception to the rule that no key goes to a runner or
+a workstation. It applied to the checks of the rehearsals and of the first
+sign-in in kore-nonprod. The checks used it, and it ended on 2026-12-26 with
+that sign-in.
+
+- It covered the key pair of `substrate-writer` only.
+- Two checks used it. With writes closed, one check tried a write that the
+  store must refuse. The other check compared the objects in `ate-golden` with
+  the record of the golden snapshot.
+- For each request to the store, a check read the key pair from the Secret
+  `ate-golden-store` and passed it through a pipe. No check showed the key or
+  saved it.
+- The exception permits no later use. A later use needs a new decision of
+  the owner.
 
 ### Copies of a key
 

@@ -1,11 +1,15 @@
 import {
   JudgeError,
   hasSentBack,
+  ignoredSendBackLine,
   originRepoOf,
+  parsePrComments,
   recordSendBackEvent,
   sendBackBody,
   sendBackLabel,
   sendBackLedgerOf,
+  trustOf,
+  type AuthoredBody,
 } from "../judge/index.js";
 import type { CliDeps } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
@@ -108,20 +112,9 @@ export async function judgeConflictRefusal(
   if (state.mergeable !== CONFLICTING) {
     return undefined;
   }
-  const alreadyPosted = hasSentBack(
-    { comments: state.comments, headSha: state.headRefOid },
-    CONFLICT_TEXT,
-  );
-  if (!alreadyPosted) {
-    const posted = await postConflict(deps, {
-      root,
-      repo,
-      pr,
-      head: state.headRefOid,
-    });
-    if (posted !== undefined) {
-      return posted;
-    }
+  const posted = await refusalIfUnposted(deps, { root, repo, pr, state });
+  if (posted !== undefined) {
+    return posted;
   }
   try {
     await recordSendBackEvent(
@@ -138,6 +131,57 @@ export async function judgeConflictRefusal(
     return refusalOf(error);
   }
   return { error: CONFLICT_TEXT, code: FAILED };
+}
+
+async function restCommentsOf(
+  deps: Deps,
+  target: { root: string; repo: string; pr: string },
+): Promise<AuthoredBody[]> {
+  const done = await deps.runner.run(
+    "gh",
+    [
+      "api",
+      `repos/${target.repo}/issues/${target.pr}/comments`,
+      "--paginate",
+      "--slurp",
+    ],
+    { cwd: target.root },
+  );
+  const comments = done.code === 0 ? parsePrComments(done.stdout) : undefined;
+  if (comments === undefined) {
+    const cause =
+      done.code === 0
+        ? "gh printed output that is not a comment list"
+        : done.stderr.trim() || "gh printed no error text";
+    throw new JudgeError(
+      `gh could not read the comments on the pull request given to --pr ${target.pr}: ${cause}. Check \`gh auth status\` and the number given to --pr, then rerun \`${RERUN}\`.`,
+    );
+  }
+  return comments;
+}
+
+async function refusalIfUnposted(
+  deps: Deps,
+  target: { root: string; repo: string; pr: string; state: PrState },
+): Promise<Refusal | undefined> {
+  const { root, repo, pr, state } = target;
+  try {
+    const trust = await trustOf(deps.fs, root);
+    const comments =
+      trust === undefined ? state.comments : await restCommentsOf(deps, target);
+    const left = ignoredSendBackLine(comments, trust, Number(pr));
+    if (left !== undefined) {
+      deps.stderr(`${left}\n`);
+    }
+    if (
+      hasSentBack({ comments, headSha: state.headRefOid }, CONFLICT_TEXT, trust)
+    ) {
+      return undefined;
+    }
+  } catch (error) {
+    return refusalOf(error);
+  }
+  return postConflict(deps, { root, repo, pr, head: state.headRefOid });
 }
 
 async function postConflict(

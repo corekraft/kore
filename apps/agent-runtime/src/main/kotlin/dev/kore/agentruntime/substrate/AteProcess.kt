@@ -38,7 +38,7 @@ class AteProcess(
                 }
             if (!process.waitFor(settings.timeoutSeconds, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
-                return AteResult(1, "", "Error: no answer after ${settings.timeoutSeconds} seconds")
+                return AteResult(1, "", "Error: no answer after ${settings.timeoutSeconds} seconds", timedOut = true)
             }
             return AteResult(process.exitValue(), Files.readString(output), Files.readString(errors))
         } finally {
