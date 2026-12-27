@@ -4,6 +4,7 @@ import {
   type LoginOptions,
 } from "./secrets-openbao-login.js";
 import type { Transport } from "./secrets-openbao-store.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
 
 const word = (...parts: string[]) => parts.join("-");
 const address = "https://openbao.test:8200";
@@ -64,6 +65,30 @@ test("refuses a login that OpenBao refuses, and its error holds neither token", 
   expect(message).toContain("403");
   expect(message).not.toContain(serviceAccountToken);
   expect(message).not.toContain(clientToken);
+});
+
+async function errorOf(promise: Promise<unknown>): Promise<unknown> {
+  return promise.then(
+    () => {
+      throw new Error("expected the login to fail, but it succeeded");
+    },
+    (caught: unknown) => caught,
+  );
+}
+
+test("a refused login raises a SecretsServerFailure, so its fix text can reach the log", async () => {
+  const transport = vi.fn<Transport>(async () => json(403, {}));
+  const error = await errorOf(loginWith(transport)("acme"));
+  expect(error).toBeInstanceOf(SecretsServerFailure);
+});
+
+test("a login answer that is no JSON raises a SyntaxError, which is not a SecretsServerFailure", async () => {
+  const transport = vi.fn<Transport>(
+    async () => new Response("not json", { status: 200 }),
+  );
+  const error = await errorOf(loginWith(transport)("acme"));
+  expect(error).toBeInstanceOf(SyntaxError);
+  expect(error).not.toBeInstanceOf(SecretsServerFailure);
 });
 
 test("refuses an OpenBao answer with no client token, and names the step to take", async () => {

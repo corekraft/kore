@@ -2,12 +2,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { expect, test, vi } from "vitest";
 import type { Transport } from "./secrets-openbao-store.js";
-import { secretsListener, SecretsServerFailure } from "./secrets-server.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
+import { secretsListener } from "./secrets-server.js";
 import {
   fakeOpenBao,
   json,
   optionsWith,
   path,
+  serviceToken,
   value,
   writerToken,
 } from "./secrets-server-support.js";
@@ -129,6 +131,30 @@ test("answers 500 and logs the fix text of a server failure, which holds no valu
   );
   for (const [line] of log.mock.calls) {
     expect(String(line)).not.toContain(value);
+  }
+});
+
+test("a refused login logs its fix text, and no token", async () => {
+  const transport = vi.fn<Transport>(async () =>
+    json(403, { errors: ["permission denied"] }),
+  );
+  const log = vi.fn();
+  const res = listenerResponse();
+  await secretsListener(optionsWith(transport, { log }))(
+    listenerRequest(
+      "PUT",
+      path,
+      [Buffer.from(JSON.stringify({ value }))],
+      writerToken,
+    ),
+    res as unknown as ServerResponse,
+  );
+  const lines = log.mock.calls.map(([line]) => String(line));
+  expect(lines).toContain(
+    "the login failed with OpenBao refused the Kubernetes login as secrets-api-acme with status 403. Check that the role exists and binds the ServiceAccount of the server, then try again.",
+  );
+  for (const line of lines) {
+    expect(line).not.toContain(serviceToken);
   }
 });
 

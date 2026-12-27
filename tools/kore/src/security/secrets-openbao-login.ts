@@ -1,4 +1,5 @@
 import type { Transport } from "./secrets-openbao-store.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
 
 export interface LoginOptions {
   address: string;
@@ -15,7 +16,7 @@ function checkSuborg(suborg: string): void {
   const isOneName =
     suborg !== "" && suborg !== "." && suborg !== ".." && !suborg.includes("/");
   if (!isOneName) {
-    throw new Error(
+    throw new SecretsServerFailure(
       `The suborg must be one name, such as acme. Rename "${suborg}".`,
     );
   }
@@ -25,7 +26,7 @@ async function readToken(options: LoginOptions, role: string): Promise<string> {
   try {
     return await options.readServiceAccountToken();
   } catch {
-    throw new Error(
+    throw new SecretsServerFailure(
       `The server could not read its ServiceAccount token, so it cannot log in as ${role}. Check that the projected token file is mounted, then try again.`,
     );
   }
@@ -47,7 +48,7 @@ async function postLogin(
       body: JSON.stringify({ role, jwt }),
     });
   } catch {
-    throw new Error(
+    throw new SecretsServerFailure(
       `OpenBao cannot be reached at ${base}, so the login as ${role} failed. Check the address and that OpenBao is running and unsealed, then try again.`,
     );
   }
@@ -64,7 +65,7 @@ export function kubernetesLoginFor(
     const jwt = await readToken(options, role);
     const response = await postLogin(options, role, jwt, transport);
     if (!response.ok) {
-      throw new Error(
+      throw new SecretsServerFailure(
         `OpenBao refused the Kubernetes login as ${role} with status ${response.status}. Check that the role exists and binds the ServiceAccount of the server, then try again.`,
       );
     }
@@ -73,7 +74,7 @@ export function kubernetesLoginFor(
     };
     const clientToken = auth?.client_token;
     if (clientToken === undefined || clientToken === "") {
-      throw new Error(
+      throw new SecretsServerFailure(
         `OpenBao answered the login as ${role} with no client token. Check the role and its bound ServiceAccount, then try again.`,
       );
     }

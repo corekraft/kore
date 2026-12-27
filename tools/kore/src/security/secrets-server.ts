@@ -15,6 +15,7 @@ import {
   type Transport,
 } from "./secrets-openbao-store.js";
 import type { RestorableBackupPort } from "./secrets-restorable-backup.js";
+import { SecretsServerFailure } from "./secrets-server-failure.js";
 
 export interface ServerOptions {
   verifier: TokenVerifier;
@@ -77,8 +78,6 @@ function storeFor(suborg: string, options: ServerOptions): SecretDeleteStore {
     suborg,
   });
 }
-
-export class SecretsServerFailure extends Error {}
 
 const noSuborgMessage = "the path names no suborg, so no store serves it";
 const noSuborgStore: SecretDeleteStore = {
