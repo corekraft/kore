@@ -190,7 +190,7 @@ test("a lock with no frontend is refused for a record that declares a frontend, 
   await expect(
     lockAppImage(runner, repository, { ...request, frontend: undefined }),
   ).rejects.toThrow(
-    "/repo/infra/environments/local/services/undercurrent.json needs a frontend, because it has no spec.components block or names frontend in it. To fix: give --frontend with the frontend digest the platform workflow pushed, then rerun images lock",
+    "/repo/infra/environments/local/services/undercurrent.json needs a frontend, because it has no spec.components block or names frontend in it. To fix: if the service has no frontend, name only bff in spec.components in /repo/infra/environments/local/services/undercurrent.json, then rerun images lock; if it has one, rerun images lock with the frontend digest the platform workflow pushed",
   );
 
   expect(writeAppImageService).not.toHaveBeenCalled();

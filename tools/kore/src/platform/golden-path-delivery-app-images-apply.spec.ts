@@ -245,6 +245,67 @@ test("a bff-only service with no lock entry gets no appImages entry, so it keeps
   expect(stderr).not.toHaveBeenCalledWith(expect.stringContaining("ledger"));
 });
 
+function absentWarningFor(service: string): string {
+  const warning = vi
+    .mocked(stderr)
+    .mock.calls.map(([chunk]) => String(chunk))
+    .find((chunk) => chunk.includes(`app image service ${service} is absent`));
+  if (warning === undefined) {
+    throw new Error(`no absent warning was written for ${service}`);
+  }
+  return warning;
+}
+
+test("refuses a stale entry with no frontend when its record declares a frontend, before it verifies the entry, naming the record file", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      ledger: {
+        commit: sha,
+        components: { bff: lockService("ledger").components.bff },
+      },
+    },
+  });
+
+  await expect(
+    applyGoldenPathAppImages(repositoryWith(flagsOn), runner),
+  ).rejects.toThrow("/repo/services/ledger.yaml needs a frontend");
+  expect(verifyAppImageService).not.toHaveBeenCalled();
+});
+
+test("the absent warning for a bff-only entry names only --bff, because the entry has no frontend", async () => {
+  declaringBffOnly("ledger");
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {
+      undercurrent: lockService("undercurrent"),
+      ledger: {
+        commit: sha,
+        components: { bff: lockService("ledger").components.bff },
+      },
+    },
+  });
+  vi.mocked(verifyAppImageService).mockImplementation(
+    async (_runner, service) => (service === "ledger" ? "absent" : "ready"),
+  );
+
+  await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
+
+  const warning = absentWarningFor("ledger");
+  expect(warning).toContain("--bff sha256:<hex>");
+  expect(warning).not.toContain("--frontend");
+});
+
+test("the absent warning for an entry with a frontend names --frontend with its digest", async () => {
+  vi.mocked(verifyAppImageService).mockImplementation(
+    async (_runner, service) => (service === "ledger" ? "absent" : "ready"),
+  );
+
+  await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
+
+  expect(absentWarningFor("ledger")).toContain("--frontend sha256:<hex>");
+});
+
 test("checks each service against its signing repository and the subjects from trustedAppSubjects", async () => {
   await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
 

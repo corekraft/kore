@@ -88,7 +88,7 @@ test("a bff-only lock is refused for a record that has no components block or na
       source: "/work/undercurrent",
     }),
   ).rejects.toThrow(
-    `${recordFile} needs a frontend, because it has no spec.components block or names frontend in it. To fix: give --frontend with the frontend digest the platform workflow pushed, then rerun images lock`,
+    `${recordFile} needs a frontend, because it has no spec.components block or names frontend in it. To fix: if the service has no frontend, name only bff in spec.components in ${recordFile}, then rerun images lock; if it has one, rerun images lock with the frontend digest the platform workflow pushed`,
   );
 
   expect(verifyAppImageService).not.toHaveBeenCalled();

@@ -12,7 +12,7 @@ export function componentRefusal(
 ): string | undefined {
   const hasFrontend = entry.components.frontend !== undefined;
   if (record.declaresFrontend && !hasFrontend) {
-    return `app image lock of ${service} has no frontend digest, but its Service record ${record.file} needs a frontend, because it has no spec.components block or names frontend in it. To fix: give --frontend with the frontend digest the platform workflow pushed, then rerun images lock; or, if the service has no frontend, name only bff in spec.components in ${record.file}`;
+    return `app image lock of ${service} has no frontend digest, but its Service record ${record.file} needs a frontend, because it has no spec.components block or names frontend in it. To fix: if the service has no frontend, name only bff in spec.components in ${record.file}, then rerun images lock; if it has one, rerun images lock with the frontend digest the platform workflow pushed`;
   }
   if (!record.declaresFrontend && hasFrontend) {
     return `app image lock of ${service} has a frontend digest, but its Service record ${record.file} names bff and no frontend. To fix: remove --frontend and rerun images lock; or, if the service has a frontend, add frontend to spec.components in ${record.file} first`;

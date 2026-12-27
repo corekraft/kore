@@ -90,6 +90,17 @@ test("usage describes images copy-app: its two flags, the copy of the locked ima
   expect(line).toContain("--json");
 });
 
+test("usage shows --frontend as optional on images lock, and says when the Service record requires it or refuses it", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain("[--frontend sha256:<hex>]");
+  expect(line).not.toContain(" --frontend sha256:<hex> --bff");
+  expect(line).toContain("the Service record requires it");
+  expect(line).toContain("refuses it");
+});
+
 test("usage describes images verify-release: the file, the trust subjects, the three causes, the exit status and --json", () => {
   const line = usage
     .split("\n")

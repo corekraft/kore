@@ -58,9 +58,7 @@ export async function applyGoldenPathAppImages(
     if (verdict === "ready") {
       verified[service] = entry;
     } else {
-      process.stderr.write(
-        `warning: app image service ${service} is absent from its registry, so the delivery keeps the template image for it. To fix: publish the service from its platform workflow, run kore images lock --environment ${environment} --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> with the new commit and digests, then run the command again.\n`,
-      );
+      process.stderr.write(absentWarning(environment, service, entry));
     }
   }
   const appImages = lockedAppImages(verified);
@@ -87,6 +85,16 @@ function lockedAppImages(
     ]);
   }
   return Object.fromEntries(images);
+}
+
+function absentWarning(
+  environment: string,
+  service: string,
+  entry: AppImageLock["services"][string],
+): string {
+  const frontendFlag =
+    entry.components.frontend === undefined ? "" : " --frontend sha256:<hex>";
+  return `warning: app image service ${service} is absent from its registry, so the delivery keeps the template image for it. To fix: publish the service from its platform workflow, run kore images lock --environment ${environment} --service ${service} --commit <40 hex>${frontendFlag} --bff sha256:<hex> with the new commit and digests, then run the command again.\n`;
 }
 
 function withAppImages(
