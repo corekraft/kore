@@ -53,7 +53,11 @@ test("a write of a service with only a bff component writes no frontend componen
     components: { bff: { repository: bffRepository, digest: digestB } },
   });
 
-  const written = JSON.parse(String(vi.mocked(writeFile).mock.calls[0]?.[1]));
+  const payload = vi.mocked(writeFile).mock.calls[0]?.[1];
+  if (typeof payload !== "string") {
+    throw new Error("the lock write passed no string payload to writeFile");
+  }
+  const written = JSON.parse(payload);
   expect(written.services.lanes.components).toEqual({
     bff: { repository: bffRepository, digest: digestB },
   });

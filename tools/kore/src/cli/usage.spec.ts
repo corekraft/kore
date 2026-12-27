@@ -101,6 +101,17 @@ test("usage shows --frontend as optional on images lock, and says when the Servi
   expect(line).toContain("refuses it");
 });
 
+test("usage says images lock reads the app images at the digests given, bff and frontend when given", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "the app images at the digests given (bff, and frontend when given)",
+  );
+  expect(line).not.toContain("the two app images at those digests");
+});
+
 test("usage describes images verify-release: the file, the trust subjects, the three causes, the exit status and --json", () => {
   const line = usage
     .split("\n")
