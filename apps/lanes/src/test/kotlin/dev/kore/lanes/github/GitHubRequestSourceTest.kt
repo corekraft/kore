@@ -359,6 +359,12 @@ class GitHubRequestSourceTest {
             }
             assertThat(stub.hits).hasSize(1)
 
+            clock = resetTime.minusSeconds(1)
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
             clock = resetTime.plusSeconds(1)
             assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
             assertThat(stub.hits).hasSize(3)
@@ -378,6 +384,12 @@ class GitHubRequestSourceTest {
         }.use { stub ->
             val source = reader(stub)
 
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.minusSeconds(1)
             assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
                 assertThat(refusal.code).isEqualTo("rate-limited")
             }
@@ -407,9 +419,54 @@ class GitHubRequestSourceTest {
             }
             assertThat(stub.hits).hasSize(1)
 
+            clock = resetTime.minusSeconds(1)
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
             clock = resetTime.plusSeconds(1)
             assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
             assertThat(stub.hits).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `refuses a 403 with secondary rate limit message and remaining above 0 as rate-limited with 60 second default`() {
+        val resetTime = start.plusSeconds(60)
+        var callCount = 0
+        RequestListingStub { target ->
+            callCount++
+            when {
+                callCount == 1 -> StubAnswer(403, """{"message":"You have exceeded a secondary rate limit"}""", mapOf("x-ratelimit-remaining" to "100"))
+                else -> StubAnswer(200, "[]")
+            }
+        }.use { stub ->
+            val source = reader(stub)
+
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.minusSeconds(1)
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.plusSeconds(1)
+            assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
+            assertThat(stub.hits).hasSize(3)
+        }
+    }
+
+    @Test
+    fun `refuses a 403 without rate limit text as credential-refused`() {
+        RequestListingStub { StubAnswer(403, """{"message":"Forbidden"}""") }.use { stub ->
+            assertThat(reader(stub).read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("credential-refused")
+            }
         }
     }
 

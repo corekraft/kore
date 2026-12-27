@@ -21,7 +21,7 @@ internal class GitHubRestClient(
         return when (response.statusCode()) {
             404 -> null
             in 200..299 -> parse(path, response.body())
-            else -> throw GitHubRequestFailed(fullPath(path), response.statusCode(), response.headers())
+            else -> throw GitHubRequestFailed(fullPath(path), response.statusCode(), response.headers(), response.body())
         }
     }
 
@@ -57,7 +57,7 @@ internal class GitHubRestClient(
     }
 }
 
-internal class GitHubRequestFailed(val path: String, val status: Int?, val headers: HttpHeaders? = null) :
+internal class GitHubRequestFailed(val path: String, val status: Int?, val headers: HttpHeaders? = null, val body: String? = null) :
     RuntimeException(
         if (status == null) {
             "GitHub did not answer GET $path. Check that the base address is reachable, then read again."

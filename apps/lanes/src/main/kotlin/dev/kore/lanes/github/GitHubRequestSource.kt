@@ -121,6 +121,13 @@ class GitHubRequestSource(
                     message = "GitHub's rate limit is spent. Wait until GitHub resets the limit, then read again.",
                 )
             }
+            status == 403 && failure.body != null && failure.body.contains("rate limit", ignoreCase = true) -> {
+                rateLimitResetTime = now().plusSeconds(60)
+                RequestRead.Refused(
+                    code = "rate-limited",
+                    message = "GitHub's rate limit is spent. Wait until GitHub resets the limit, then read again.",
+                )
+            }
             credential != null && (status == 401 || status == 403) ->
                 RequestRead.Refused(
                     code = "credential-refused",
