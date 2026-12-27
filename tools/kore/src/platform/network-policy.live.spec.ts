@@ -140,11 +140,15 @@ async function observePair(
     const allowed = await settle(allowedAttempt, "connected");
     return { baseline, denied, allowed };
   }
+  const connectedFirst = await settle(allowedAttempt, "connected");
   const stranger = await settle(
     () => attempt(cluster, names, PROBE_PODS.stranger),
     "blocked",
   );
-  const allowed = await settle(allowedAttempt, "connected");
+  const allowed =
+    connectedFirst === "connected"
+      ? await settle(allowedAttempt, "connected")
+      : connectedFirst;
   return { baseline, denied, allowed, stranger };
 }
 
