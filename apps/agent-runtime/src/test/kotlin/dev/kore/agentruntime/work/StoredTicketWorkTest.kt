@@ -552,7 +552,7 @@ class StoredTicketWorkTest {
     }
 
     @Test
-    fun `with the flag off, a further ticket after the take is refused with WorkBusy that is not a further ticket`() {
+    fun `a ticket after the take is refused with WorkBusy that is not a further ticket, when the call asks for none`() {
         relay.startState = RelayState.Ended(listOf(doc()))
         work().call("sb", 1234)
         work().resultBytes("sb")
@@ -578,7 +578,8 @@ class StoredTicketWorkTest {
         assertEquals(2, relay.starts.size)
         val result = json.readTree(work().resultBytes("sb"))
         assertEquals(5678, result.get("ticket").asInt())
-        assertEquals(listOf("docs/next.md"), result.get("files").map { it.get("path").asText() })
+        assertEquals(1, result.get("files").size())
+        assertEquals("docs/next.md", result.get("files").get(0).get("path").asText())
     }
 
     @Test

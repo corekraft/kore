@@ -52,7 +52,7 @@ private val ticketOn = FlagSource { flag, _ -> flag == TICKET_WORK }
 private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
     val calls = mutableListOf<Pair<String, Int>>()
 
-    override fun call(sandbox: String, ticket: Int): WorkStatus {
+    override fun call(sandbox: String, ticket: Int, furtherTickets: Boolean): WorkStatus {
         calls += sandbox to ticket
         return answer(ticket)
     }

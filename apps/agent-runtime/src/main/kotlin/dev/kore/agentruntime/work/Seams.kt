@@ -66,6 +66,7 @@ interface TicketWork {
     fun call(
         sandbox: String,
         ticket: Int,
+        furtherTickets: Boolean = false,
     ): WorkStatus
 
     fun resultBytes(sandbox: String): ByteArray
@@ -75,7 +76,7 @@ class SandboxRefusesWork : RuntimeException()
 
 class SecretInResult : RuntimeException()
 
-class WorkBusy : RuntimeException()
+class WorkBusy(val furtherTicket: Boolean = false) : RuntimeException()
 
 class WorkRecordUnreadable : RuntimeException()
 
