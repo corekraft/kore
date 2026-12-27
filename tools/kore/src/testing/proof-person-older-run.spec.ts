@@ -42,6 +42,23 @@ vi.mock(
 
 const kubeContext = "k3d-kore-local";
 
+function gatedCodes(...codes: string[]) {
+  let reached!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  async function* codesOfRun() {
+    reached();
+    await opened;
+    yield* codes;
+  }
+  return { codes: codesOfRun(), waiting, open };
+}
+
 test("keeps the record of a newer run when an older run ends after that run saved its state", async () => {
   const state = await emptyState();
   const fake = fakeUsers(state);
@@ -52,37 +69,26 @@ test("keeps the record of a newer run when an older run ends after that run save
       replied({ body: donePage }),
     ],
   });
-  let olderIsWaiting!: () => void;
-  const waiting = new Promise<void>((resolve) => {
-    olderIsWaiting = resolve;
-  });
-  let releaseOlder!: () => void;
-  const release = new Promise<void>((resolve) => {
-    releaseOlder = resolve;
-  });
-  async function* codesOfOlderRun() {
-    olderIsWaiting();
-    await release;
-    yield "ABCD-EFGH";
-  }
+  const olderCodes = gatedCodes("ABCD-EFGH");
+  const newerCodes = gatedCodes();
   const olderRun = runProofPerson(
     repository,
     older.runner,
     fake.users,
     state,
-    codesOfOlderRun(),
+    olderCodes.codes,
   );
-  await waiting;
+  await olderCodes.waiting;
+  const newerRun = runProofPerson(
+    repository,
+    recording().runner,
+    fake.users,
+    state,
+    newerCodes.codes,
+  );
+  await newerCodes.waiting;
 
-  await expect(
-    runProofPerson(
-      repository,
-      recording({ failRollout: true }).runner,
-      fake.users,
-      state,
-    ),
-  ).rejects.toThrow("rollout did not finish");
-  releaseOlder();
+  olderCodes.open();
   await olderRun;
 
   expect(
@@ -93,4 +99,8 @@ test("keeps the record of a newer run when an older run ends after that run save
     subject: "subject-2",
   });
   expect([...fake.live]).toEqual(["subject-2"]);
+
+  newerCodes.open();
+  await newerRun;
+  expect(fake.live.size).toBe(0);
 });
