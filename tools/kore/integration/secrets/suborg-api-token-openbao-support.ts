@@ -37,7 +37,7 @@ export async function startBao(): Promise<ScratchBao> {
     const { stdout: published } = await run("docker", ["port", id, "8200"]);
     const port = published.split("\n")[0]?.split(":").pop() ?? "";
     const address = `http://127.0.0.1:${port}`;
-    await waitHealthy(address, id);
+    await waitHealthy(address);
     await mountKeyValue(address);
     return { id, address };
   } catch (error) {
@@ -93,7 +93,7 @@ function textOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function waitHealthy(address: string, id: string): Promise<void> {
+async function waitHealthy(address: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt++) {
     const answer = await fetch(`${address}/v1/sys/health`).catch(() => null);
     if (answer?.status === 200) {
@@ -101,8 +101,12 @@ async function waitHealthy(address: string, id: string): Promise<void> {
     }
     await sleep(1000);
   }
-  throw new Error(
-    `The scratch OpenBao did not answer its health check in 60 seconds. Read docker logs ${id}, then retry.`,
+  throw healthTimeoutError();
+}
+
+export function healthTimeoutError(): Error {
+  return new Error(
+    "The scratch OpenBao did not answer its health check in 60 seconds. Read the container logs in this error, then retry.",
   );
 }
 

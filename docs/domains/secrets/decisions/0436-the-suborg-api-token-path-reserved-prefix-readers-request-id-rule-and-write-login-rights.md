@@ -33,3 +33,4 @@ The key names and the version are enough to decide a resume, so the value never 
 - No OpenTofu stack and no chart change in this record. The write-login rights wait for a later stack change.
 - The flag `suborg-api-token-store` is off in each overlay that names it: local, managed-example and vps. The catalog does not apply it to nonprod or prod. A writer must refuse every call while the flag is off, until its live proof is recorded.
 - Rotation rolls each consumer through a callback. No consumer is wired to a real rollout yet.
+- The integration check against the pinned OpenBao image covers the key names, the request key, and the real server's refusal. It uses a root token, so it does not cover the write-login rights.

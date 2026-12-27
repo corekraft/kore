@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import {
+  healthTimeoutError,
   rootToken,
   stopAfterFailure,
 } from "./suborg-api-token-openbao-support.js";
@@ -42,6 +43,20 @@ test("keeps the root token out of the logs that it puts in the error", async () 
     container,
   );
   expect(error.message).not.toContain(rootToken);
+});
+
+test("the health timeout error tells the reader to read the container logs in that error, and the error holds them", async () => {
+  const container = containerWith("server started on 0.0.0.0:8200");
+  const error = await stopAfterFailure(
+    containerId,
+    healthTimeoutError(),
+    container,
+  );
+  expect(error.message).toContain(
+    "Read the container logs in this error, then retry.",
+  );
+  expect(error.message).toContain("server started on 0.0.0.0:8200");
+  expect(error.message).not.toContain("docker logs");
 });
 
 test("names the container to stop by its id when the stop fails too", async () => {
