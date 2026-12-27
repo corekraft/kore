@@ -1,4 +1,4 @@
-{{- if index ($.Values.features | default dict) "lanes-service-client" }}
+{{- if or (index ($.Values.features | default dict) "lanes-service-client") .Values.lanesServiceClient.disabled }}
 {{- $clientId := .Values.lanesServiceClient.clientId | default "" }}
 {{- if not (regexMatch "^spiffe://[^/]+/ns/[^/]+/sa/[^/]+$" $clientId) }}
 {{- fail "The Lanes service client has no SPIFFE client id. Set lanesServiceClient.clientId to spiffe://cluster.local/ns/<namespace>/sa/<serviceaccount> in the environment's infra/environments/<env>/values/platform-keycloak.yaml, as the local overlay does." }}
@@ -28,7 +28,7 @@ spec:
     realmId: platform
     clientId: {{ $clientId | quote }}
     name: Lanes service
-    enabled: true
+    enabled: {{ not .Values.lanesServiceClient.disabled }}
     accessType: CONFIDENTIAL
     clientAuthenticatorType: federated-jwt
     standardFlowEnabled: false

@@ -27,6 +27,7 @@ agentRuntimeOperatorClient:
   disabled: false
   clientId: ""
 lanesServiceClient:
+  disabled: false
   clientId: ""
   issuer: ""
   suborg: ""
