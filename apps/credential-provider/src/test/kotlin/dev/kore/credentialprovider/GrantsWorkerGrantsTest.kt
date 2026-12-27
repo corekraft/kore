@@ -23,6 +23,7 @@ import java.time.Instant
 import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -92,8 +93,8 @@ class GrantsWorkerGrantsTest {
         }
     }
 
-    private fun grants(bearerToken: () -> String? = { null }) =
-        GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:${server.address.port}/"), bearerToken)
+    private fun grants(limit: Duration = Duration.ofMillis(3500), bearerToken: () -> String? = { null }) =
+        GrantsWorkerGrants(java.net.URI.create("http://127.0.0.1:${server.address.port}/"), bearerToken, limit = limit)
 
     private fun activeBody(state: String = "active") =
         """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
@@ -238,6 +239,23 @@ class GrantsWorkerGrantsTest {
     }
 
     @Test
+    fun `gives up at its own short limit when the answer stalls, with no caller deadline`() {
+        server.createContext("/api/v1/worker-identities") { exchange ->
+            exchange.sendResponseHeaders(200, 1000)
+            exchange.responseBody.write("{".toByteArray())
+            exchange.responseBody.flush()
+            release.await(10, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        val started = System.nanoTime()
+
+        val failure = assertThrows(GrantsFailure::class.java) { grants(limit = Duration.ofMillis(300)).findBySandbox("alpha") }
+
+        assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(2))
+        assertTrue(failure.message!!.contains("did not finish answering"))
+    }
+
+    @Test
     fun `passes a runtime fault of the exchange on, so it never gives an identity`() {
         val client = FaultingClient()
 
@@ -282,7 +300,7 @@ class GrantsWorkerGrantsTest {
         answer(200, activeBody())
         val settings = GrantsSettings.from(
             mapOf(
-                GrantsSettings.URL to "http://127.0.0.1:${server.address.port}/",
+                GrantsSettings.URL to "https://127.0.0.1:${server.address.port}/",
                 GrantsSettings.TOKEN_FILE to "/no/such/directory/token",
             ),
         )
@@ -343,5 +361,31 @@ class GrantsWorkerGrantsTest {
         val route = selector.select(java.net.URI.create("http://credential-grants.kore-credential-provider.svc:8080"))
 
         assertEquals(listOf(Proxy.NO_PROXY), route)
+    }
+
+    @Test
+    fun `sends the read to Grants with no proxy, even when the JVM names one`() {
+        answer(200, activeBody())
+        val proxied = CopyOnWriteArrayList<String>()
+        val proxy = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        proxy.createContext("/") { exchange ->
+            proxied += exchange.requestURI.toString()
+            exchange.sendResponseHeaders(502, -1)
+            exchange.close()
+        }
+        proxy.start()
+        System.setProperty("http.proxyHost", "127.0.0.1")
+        System.setProperty("http.proxyPort", proxy.address.port.toString())
+        System.setProperty("http.nonProxyHosts", "")
+        try {
+            assertEquals("worker-alpha", grants().findBySandbox("alpha")!!.workerIdentityId)
+        } finally {
+            System.clearProperty("http.proxyHost")
+            System.clearProperty("http.proxyPort")
+            System.clearProperty("http.nonProxyHosts")
+            proxy.stop(0)
+        }
+
+        assertTrue(proxied.isEmpty(), proxied.toString())
     }
 }
