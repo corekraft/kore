@@ -178,6 +178,7 @@ test("login posts the job's token and the role, and returns the client token tha
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jwt: JWT, role: "kore-openbao-snapshot" }),
+      redirect: "error",
     },
   );
 });
@@ -208,7 +209,7 @@ test("the snapshot is read as the bytes OpenBao sends, with the token in its hea
   await expect(client.snapshot(TOKEN)).resolves.toEqual(SNAPSHOT);
   expect(fetch).toHaveBeenCalledWith(
     "http://openbao.example:8200/v1/sys/storage/raft/snapshot",
-    { headers: { "X-Vault-Token": TOKEN } },
+    { headers: { "X-Vault-Token": TOKEN }, redirect: "error" },
   );
 });
 
@@ -224,6 +225,7 @@ test("the server version is the one the seal status reports, read without a toke
   await expect(client.version()).resolves.toBe("2.7.3");
   expect(fetch).toHaveBeenCalledWith(
     "http://openbao.example:8200/v1/sys/seal-status",
+    { redirect: "error" },
   );
 });
 

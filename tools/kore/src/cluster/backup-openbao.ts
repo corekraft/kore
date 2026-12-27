@@ -118,6 +118,7 @@ export function openbaoClient(
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ jwt, role }),
+        redirect: "error",
       });
       if (!response.ok) {
         throw new Error(
@@ -138,6 +139,7 @@ export function openbaoClient(
     async snapshot(token) {
       const response = await fetchFn(`${base}/sys/storage/raft/snapshot`, {
         headers: { "X-Vault-Token": token },
+        redirect: "error",
       });
       if (!response.ok) {
         throw new Error(
@@ -147,7 +149,9 @@ export function openbaoClient(
       return Buffer.from(await response.arrayBuffer());
     },
     async version() {
-      const response = await fetchFn(`${base}/sys/seal-status`);
+      const response = await fetchFn(`${base}/sys/seal-status`, {
+        redirect: "error",
+      });
       if (!response.ok) {
         throw new Error(
           `OpenBao did not report its seal status (HTTP ${response.status}), so the snapshot cannot name the server version; nothing was encrypted or stored`,

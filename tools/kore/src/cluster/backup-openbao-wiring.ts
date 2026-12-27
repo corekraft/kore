@@ -15,8 +15,6 @@ import { s3ObjectStore } from "./backup-s3.js";
 export const openbaoSnapshotMode = "openbao-snapshot";
 export const openbaoAddressVariable = "KORE_OPENBAO_ADDR";
 export const openbaoTokenPathVariable = "KORE_OPENBAO_TOKEN_PATH";
-export const defaultServiceAccountTokenPath =
-  "/var/run/secrets/kubernetes.io/serviceaccount/token";
 
 export interface OpenBaoSnapshotRequest {
   env: NodeJS.ProcessEnv;
@@ -54,8 +52,12 @@ function openbaoSnapshotDepsOf(
       `${openbaoAddressVariable} is not set: set it to the address of the OpenBao server the snapshot reads, then run the snapshot again; nothing was read`,
     );
   }
-  const tokenPath =
-    env[openbaoTokenPathVariable] ?? defaultServiceAccountTokenPath;
+  const tokenPath = env[openbaoTokenPathVariable];
+  if (!tokenPath) {
+    throw new Error(
+      `${openbaoTokenPathVariable} is not set: set it to the projected ServiceAccount token with the audience openbao that the snapshot login reads; OpenBao refuses the default token, so nothing was read`,
+    );
+  }
   return {
     openbao: openbaoClient(address),
     readJwt: async () => {
@@ -63,7 +65,7 @@ function openbaoSnapshotDepsOf(
         return (await readFile(tokenPath, "utf8")).trim();
       } catch (error) {
         throw new Error(
-          `cannot read the ServiceAccount token at ${tokenPath}: ${messageOf(error)}; mount the token of the snapshot job's ServiceAccount there, or set ${openbaoTokenPathVariable}`,
+          `cannot read the ServiceAccount token at ${tokenPath}: ${messageOf(error)}; mount the projected ServiceAccount token with the audience openbao there, or set ${openbaoTokenPathVariable}`,
         );
       }
     },

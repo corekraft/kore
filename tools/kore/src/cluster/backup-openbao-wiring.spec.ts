@@ -17,6 +17,7 @@ vi.mock("./backup-freshness-api.js");
 const NOW = new Date("2026-11-23T04:05:06.000Z");
 const RECIPIENTS = ["age1vps", "age1recovery"];
 const ADDRESS = "http://openbao.example:8200";
+const TOKEN_PATH = "/var/run/secrets/openbao-login/token";
 const FLAGS = {
   mode: "openbao-snapshot",
   environment: "vps",
@@ -46,7 +47,7 @@ beforeEach(() => {
 test("the snapshot job runs with the names, seal key id and recipients it is given, and the kind of the configured target", async () => {
   await runOpenBaoSnapshotFromFlags(
     {
-      env: { KORE_OPENBAO_ADDR: ADDRESS },
+      env: { KORE_OPENBAO_ADDR: ADDRESS, KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH },
       runner: fakeRunner().runner,
       now: NOW,
     },
@@ -62,6 +63,22 @@ test("the snapshot job runs with the names, seal key id and recipients it is giv
     sealKeyId: "kore-vps-static-seal-1",
     now: NOW,
   });
+});
+
+test("a run with no token path refuses before anything is read, and names the projected token it needs instead of the default token", async () => {
+  await expect(
+    runOpenBaoSnapshotFromFlags(
+      {
+        env: { KORE_OPENBAO_ADDR: ADDRESS },
+        runner: fakeRunner().runner,
+        now: NOW,
+      },
+      FLAGS,
+    ),
+  ).rejects.toThrow(
+    "KORE_OPENBAO_TOKEN_PATH is not set: set it to the projected ServiceAccount token with the audience openbao that the snapshot login reads; OpenBao refuses the default token, so nothing was read",
+  );
+  expect(runOpenBaoSnapshot).not.toHaveBeenCalled();
 });
 
 test("a run with no seal key id refuses before anything is read, and names the flag", async () => {
