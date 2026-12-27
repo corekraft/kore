@@ -1,11 +1,13 @@
 ---
-status: proposed
+status: accepted
 summary: Kore eval accepts the activation pattern when the commit changes no file of the app except tests and docs, and attests no-behaviour-change, because the pattern in the attestation describes the image. The judge keeps the proof of the turn-on.
 date: 2026-12-27
 last-verified: 2026-12-27
 ---
 
 # ADR 0429: The publish evaluation accepts a flag turn-on that changes no file of the app
+
+Accepted by the owner on 2026-12-27.
 
 Source: [The image eval of an app refuses the pattern value of a flag turn-on](https://github.com/corekraft/kore/issues/9341)
 
