@@ -31,7 +31,7 @@ Option B fails closed for application namespaces only. It keeps platform namespa
 
 Owner-main decided this on 2026-12-17 (issue 6301); the owner approved this charter line the same day.
 
-- The Gatekeeper webhook sets `failurePolicy: Fail` for application namespaces only. A namespace selector sends only application namespaces to the webhook. Platform namespaces never reach the webhook, so the cluster can always create and recreate Gatekeeper.
+- The Gatekeeper webhook sets `failurePolicy: Fail` for application namespaces only. A namespace selector sends only application namespaces to the webhook. While database-backups is off, platform namespaces never reach the webhook, so the cluster can always create and recreate Gatekeeper.
 - During a Gatekeeper outage, Kore refuses application creates, updates and namespace activations. Running pods keep serving. A pod that the cluster evicts or rolls out stays down until Gatekeeper returns.
 - The gate moves to deny in this order: local, then kore-nonprod, then kore-prod. Each environment is its own change, made after its own live proof.
 
