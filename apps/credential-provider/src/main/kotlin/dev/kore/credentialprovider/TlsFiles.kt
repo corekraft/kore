@@ -6,6 +6,7 @@ import io.netty.handler.ssl.ApplicationProtocolNegotiator
 import io.netty.handler.ssl.ClientAuth
 import io.netty.handler.ssl.SslContext
 import io.netty.handler.ssl.SslContextBuilder
+import io.netty.handler.ssl.SslProvider
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
@@ -42,6 +43,7 @@ internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) 
                 .trustManager(trust)
                 .clientAuth(ClientAuth.REQUIRE)
                 .protocols("TLSv1.3"),
+            SslProvider.JDK,
         ).build()
     }
 }
