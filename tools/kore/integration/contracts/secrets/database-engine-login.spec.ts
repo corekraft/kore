@@ -3,6 +3,7 @@ import { at, renderDocuments } from "./database-engine-login-render.js";
 import { brokenEngineLoginRenders } from "./database-engine-login-broken.js";
 import {
   grantingEngineLoginRender,
+  refsLoginRender,
   renamedOwnerRender,
   semicolonLoginRender,
 } from "./database-engine-login-fixtures.js";
@@ -257,6 +258,46 @@ test("the contract runs when the flag-on render repeats a bootstrap entry that t
       [clusterWithInitdb({ postInitSQL: [createLogin] })],
     ),
   ).toBe(true);
+});
+
+test("the contract runs for a chart render that declares its login through postInitApplicationSQLRefs", async () => {
+  expect(
+    engineLoginContractRuns(
+      await refsLoginRender(flagOnClaim),
+      await refsLoginRender(flagOffClaim),
+    ),
+  ).toBe(true);
+});
+
+test("the contract runs when the flag-on render changes spec.bootstrap, even with no statement and no managed role", () => {
+  expect(
+    engineLoginContractRuns(
+      [clusterWithInitdb({ owner: "acme_owner" })],
+      [clusterWithInitdb({ owner: "app" })],
+    ),
+  ).toBe(true);
+});
+
+test.each(["postInitTemplateSQL", "import", "postInitApplicationSQLRefs"])(
+  "the contract runs when both renders use the %s key that the contract cannot read",
+  (key) => {
+    const initdb = { [key]: key === "import" ? { type: "microservice" } : [] };
+    expect(
+      engineLoginContractRuns(
+        [clusterWithInitdb(initdb)],
+        [clusterWithInitdb(initdb)],
+      ),
+    ).toBe(true);
+  },
+);
+
+test("the contract skips when both renders use only the database and owner keys of the chart", () => {
+  expect(
+    engineLoginContractRuns(
+      [clusterWithInitdb({ database: "app" })],
+      [clusterWithInitdb({ database: "app" })],
+    ),
+  ).toBe(false);
 });
 
 test("the contract runs for a chart render that ends its login's CREATE ROLE in a semicolon, and fails that render", async () => {

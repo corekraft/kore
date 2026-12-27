@@ -249,6 +249,16 @@ export const semicolonLoginRender: EngineLoginRender = async (claim) => {
   return withInitdbStatements(documents, statements);
 };
 
+export const refsLoginRender: EngineLoginRender = async (claim) => {
+  const documents = await renderDocuments(claim);
+  if (!claim.flagOn) {
+    return documents;
+  }
+  return withInitdbField(documents, "postInitApplicationSQLRefs", {
+    configMapRefs: [{ name: "engine-bootstrap", key: "sql" }],
+  });
+};
+
 export const managedRoleNamingLogin =
   (): EngineLoginRender => async (claim) => {
     const documents = await grantingEngineLoginRender(claim);

@@ -1,7 +1,7 @@
+import { isDeepStrictEqual } from "node:util";
 import {
   adminGrantsBindToLogin,
   bootstrapRunsOnlyReadKeys,
-  bootstrapStatements,
   createdLoginsOf,
   createdRolesOf,
   engineLoginDdlRole,
@@ -14,6 +14,7 @@ import {
 import {
   at,
   type EngineLoginClaim,
+  isRecord,
   type RenderedDocument,
   managedRolesOf,
 } from "./database-engine-login-render.js";
@@ -163,19 +164,44 @@ const valuesAddedTo = (declared: string[], undeclared: string[]): string[] => {
 const roleNameOf = (role: Record<string, unknown>): string =>
   typeof role.name === "string" ? role.name : JSON.stringify(role);
 
+const bootstrapOf = (documents: RenderedDocument[]): unknown[] =>
+  documents
+    .filter((doc) => doc.kind === "Cluster")
+    .map((cluster) => at(cluster, "spec", "bootstrap"));
+
+const keysThatCarryNoSql = new Set([
+  "owner",
+  "database",
+  "postInitSQL",
+  "postInitApplicationSQL",
+]);
+
+const usesUnreadBootstrapKey = (documents: RenderedDocument[]): boolean =>
+  documents
+    .filter((doc) => doc.kind === "Cluster")
+    .some((cluster) => {
+      const initdb = at(cluster, "spec", "bootstrap", "initdb");
+      return (
+        isRecord(initdb) &&
+        Object.keys(initdb).some((key) => !keysThatCarryNoSql.has(key))
+      );
+    });
+
 export function engineLoginContractRuns(
   declared: RenderedDocument[],
   undeclared: RenderedDocument[],
 ): boolean {
-  const statements = valuesAddedTo(
-    bootstrapStatements(declared),
-    bootstrapStatements(undeclared),
+  const bootstrapChanged = !isDeepStrictEqual(
+    bootstrapOf(declared),
+    bootstrapOf(undeclared),
   );
   const roles = valuesAddedTo(
     managedRolesOf(declared).map(roleNameOf),
     managedRolesOf(undeclared).map(roleNameOf),
   );
-  return statements.length > 0 || roles.length > 0;
+  return (
+    bootstrapChanged || roles.length > 0 || usesUnreadBootstrapKey(declared)
+  );
 }
 
 export async function checkEngineLoginContract(
