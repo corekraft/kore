@@ -6,11 +6,8 @@ import org.junit.jupiter.api.Test
 
 class FlagGatedAgentRuntimePortTest {
     private val realPort = FakeAgentRuntimePort()
-    private val fakeFlags = object : FlagSource {
-        var flagOn = false
-
-        override fun lookup(flag: String): String = if (flagOn) "on" else "off"
-    }
+    private var flagOn = false
+    private val fakeFlags: FlagSource = { _: String -> flagOn }
     private val port = FlagGatedAgentRuntimePort(fakeFlags) { realPort }
 
     @Test

@@ -22,18 +22,14 @@ class WorkConfigurationTest {
 
     @Test
     fun `creates an agent-runtime port`() {
-        val flags = object : FlagSource {
-            override fun lookup(flag: String): String = "off"
-        }
+        val flags: FlagSource = { _: String -> false }
         val port = config.agentRuntimePort(flags)
         assertThat(port).isNotNull
     }
 
     @Test
     fun `creates a work service`() {
-        val flags = object : FlagSource {
-            override fun lookup(flag: String): String = "off"
-        }
+        val flags: FlagSource = { _: String -> false }
         val allowance = config.allowancePort()
         val port = config.agentRuntimePort(flags)
         val service = config.workService(allowance, port)
