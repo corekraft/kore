@@ -215,6 +215,7 @@ const FORWARDS: Record<string, readonly string[]> = {
   "./network-policy-proof.js": [
     "PROBE_PODS",
     "allowPolicy",
+    "clientPods",
     "connectCommand",
     "deleteNamespaceArgs",
     "denyPolicy",
@@ -224,6 +225,7 @@ const FORWARDS: Record<string, readonly string[]> = {
     "throwawayNames",
     "verdict",
   ],
+  "./network-policy-identity.js": ["renderIdentityRule"],
   "./network-policy-pair.js": ["pairEnforces"],
   "./certificate-capture.fixtures.js": [
     "CERT_END_DATE",
