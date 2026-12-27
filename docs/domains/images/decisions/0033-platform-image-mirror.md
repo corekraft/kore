@@ -170,3 +170,37 @@ repository (rather than only linking the tag), that the packages come up public
 as the organization setting intends, and that later pushes into a linked package
 by the same token succeed. Rehearsed locally only against a throwaway registry:
 label present in the config, second run skips, copy digest equals upstream.
+
+## Refinement: a next digest is mirrored before its pin moves
+
+### Context
+
+A pin moves to a new image only when the release mirror holds a signed copy of
+that image. The mirror copied only the approved digest, so a new digest reached
+the mirror in the same change that moved its pin. The `next` field lets the
+mirror copy a new digest first.
+
+### Decision
+
+- **The `next` field.** An approved entry may have one `next` object beside its
+  approved digest. It has `image` and `evidence`, in the shape of the approved
+  entry. An approved entry has one name, so each name has at most one next digest.
+- **The checks.** The approved list refuses a `next` object when:
+  - its image is not pinned as `tag@sha256:<digest>`;
+  - its evidence fails the evidence check that an approved digest gets;
+  - its provenance is not `signed: true`;
+  - its image comes from another repository than the approved image;
+  - its digest repeats a digest that the list already holds, as approved or as next.
+- **The `<tag>-next` tag.** The mirror copies a next digest to
+  `mirror/<name>:<release tag>-next`. No other tag moves to the next digest.
+- **The signature.** The mirror checks the copy against the recorded digest. It
+  then signs the copy with the release identity and verifies it at the exact tag,
+  as it does for an approved digest.
+- **What leaves it out.** Only the mirror reads the `next` field. The pins, the
+  admission check and the platform image lock do not. The lock keeps the approved
+  digests only, because the lock names the images that the cluster may run. A next
+  digest is not run until its pin moves. The pin check refuses a pin to a next
+  digest, because that digest differs from the approved one.
+- **How it becomes the approved digest.** A later change moves the approved digest
+  to the next digest, removes the `next` field, and moves each pin to that digest.
+  The release after that change mirrors the new approved digest under its release tag.

@@ -32,6 +32,11 @@ data class SandboxRecord(
     val endedBy: SandboxEnd? = null,
     val transcriptUrl: String? = null,
     val telemetryUrl: String? = null,
+    val earlyArchive: ArchiveResult.Confirmed? = null,
+    val unfinished: Boolean = false,
+    val runState: RunState = RunState.RUNNING,
+    val runVersion: Long = 0,
+    val runRequestId: String? = null,
 )
 
 data class SandboxRequest(
@@ -50,8 +55,19 @@ data class SandboxRequest(
 
 class SandboxWaiting(val reason: String) : RuntimeException(reason)
 
-class SignInChanged : RuntimeException(
+open class RequestKeyRefused(message: String) : RuntimeException(message)
+
+class SignInChanged : RequestKeyRefused(
     "blocked: an earlier start with this Idempotency-Key has another value of signIn; send a new Idempotency-Key",
+)
+
+class RequestKeyChanged(val field: String) : RequestKeyRefused(
+    "blocked: an earlier start with this Idempotency-Key has another $field; " +
+        "send the first request again unchanged, or send a new Idempotency-Key",
+)
+
+class StartEnded : RequestKeyRefused(
+    "blocked: the agent sandbox of this Idempotency-Key has ended; start a new one with a new key",
 )
 
 class AdmissionRefused(val code: String, message: String) : RuntimeException(message)
@@ -74,6 +90,12 @@ data class SandboxView(
     val startedAt: Instant,
     val links: SandboxLinks,
     val signIn: Boolean = false,
+    val endWarning: String? = null,
+    val takesNewTickets: Boolean = true,
+    val signInEnd: String? = null,
+    val archiveNote: String? = null,
+    val runState: RunState = RunState.RUNNING,
+    val runVersion: Long = 0,
 )
 
 private const val OVERHEAD_MIB = 1224

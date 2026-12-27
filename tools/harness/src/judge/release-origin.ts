@@ -1,7 +1,9 @@
 import type { ReleaseFacts } from "./release-proof.js";
 import { ReleaseRefusal } from "./release-refusal.js";
 
-export const RELEASE_BRANCH = "release-please--branches--main";
+import { RELEASE_BRANCH } from "./release-branch.js";
+
+export { RELEASE_BRANCH };
 const ACTIONS_BOT = "github-actions[bot]";
 const SIGNED_COMMITTER = "web-flow";
 const MANIFEST_FILE = ".release-please-manifest.json";

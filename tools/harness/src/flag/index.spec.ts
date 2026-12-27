@@ -61,6 +61,7 @@ const BARREL_NAMES = [
   "parseCharts",
   "parseManifest",
   "parseReleaseLock",
+  "pickActivationProof",
   "platformWindows",
   "proofAudit",
   "progressOf",

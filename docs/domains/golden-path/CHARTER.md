@@ -39,6 +39,7 @@ owns:
     "tools/kore/integration/config/golden-path-safety-defaults-chart.spec.ts",
     "tools/kore/integration/config/golden-path-image-digest-chart.spec.ts",
     "tools/kore/integration/config/golden-path-service-identity-chart.spec.ts",
+    "tools/kore/integration/config/golden-path-projected-token-chart.spec.ts",
     "tools/kore/integration/config/golden-path-signin-*",
     "tools/kore/integration/config/golden-path-bff-ca-chart.spec.ts",
     "tools/kore/integration/config/golden-path-bff-shared-session-chart.spec.ts",
@@ -106,7 +107,10 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   2026-12-02; they include the PodDisruptionBudget),
   the per-service ServiceAccount behind `golden-path-service-identity` (#1551),
   and the migration hook the chart renders for Database change safety ([App migrations run before the rollout, expand first and contract after the soak](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
-  `proposed`; #2506 adds the shadow hook). See
+  `proposed`; #2506 adds the shadow hook),
+  and the projected ServiceAccount token, an opt-in `projectedToken` value that
+  mounts one audience's token into the BFF ([Golden-path app kit: a projected token with its own audience in the workload chart](https://github.com/corekraft/kore/issues/8547)).
+  No service sets the value, so every render is unchanged. See
   [capabilities](CAPABILITIES.md#not-yet-a-capability).
 
 ## What it does not offer

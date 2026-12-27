@@ -88,16 +88,11 @@ function contextOutput(text: string): HookResult {
       };
 }
 
-export async function guard(
-  payload: unknown,
+export async function guardContext(
   deps: CliDeps,
-): Promise<HookResult> {
-  if (payload === undefined) {
-    return {};
-  }
-  const call = asCall(payload);
-  const { started, noticeReady } = startWaits(deps, call);
-  const root = await launchRoot(deps, callDirectory(call, deps.cwd));
+  root: string,
+  call: GuardCall,
+): Promise<{ context: Parameters<typeof evaluate>[1]; problem: string }> {
   const readFile = (path: string) => deps.fs.readFile(path);
   let inventory: Inventory | undefined;
   let problem = "";
@@ -109,25 +104,40 @@ export async function guard(
     }
     problem = `\n[guard] Every rule is enforcing because ${error.message}`;
   }
+  const context: Parameters<typeof evaluate>[1] = {
+    ...(await terminalRoleFacts(deps)),
+    root,
+    cwd: callDirectory(call, root),
+    ...(await hostFacts(deps.env, deps.fs, root)),
+    helpExempt: await helpExemptOn(deps.fs, root, call),
+    secretNarrow: await secretNarrowOn(deps.fs, root),
+    readFile,
+    globMatches: (pattern, directory) =>
+      deps.fs.hasGlobMatch(directory ?? callDirectory(call, root), pattern),
+    modeOf: modeFrom(inventory),
+    denyRules: inventory ? denyRules(inventory) : [],
+  };
+  return { context, problem };
+}
+
+export async function guard(
+  payload: unknown,
+  deps: CliDeps,
+): Promise<HookResult> {
+  if (payload === undefined) {
+    return {};
+  }
+  const call = asCall(payload);
+  const { started, noticeReady } = startWaits(deps, call);
+  const root = await launchRoot(deps, callDirectory(call, deps.cwd));
+  const { context, problem } = await guardContext(deps, root, call);
   const notice = await noticeReady;
   const verdict = await withWriterBudget(
-    await evaluate(payload, {
-      ...(await terminalRoleFacts(deps)),
-      root,
-      cwd: callDirectory(call, root),
-      ...(await hostFacts(deps.env, deps.fs, root)),
-      helpExempt: await helpExemptOn(deps.fs, root, call),
-      secretNarrow: await secretNarrowOn(deps.fs, root),
-      readFile,
-      globMatches: (pattern, directory) =>
-        deps.fs.hasGlobMatch(directory ?? callDirectory(call, root), pattern),
-      modeOf: modeFrom(inventory),
-      denyRules: inventory ? denyRules(inventory) : [],
-    }),
+    await evaluate(payload, context),
     call,
     deps.fs,
     root,
-    modeFrom(inventory),
+    (rule) => context.modeOf(rule),
   );
   await started;
 

@@ -11,7 +11,8 @@ import { failed, prNumber } from "./judge-shared.js";
 import { reviewCommands, reviewPostRun } from "./review-commands.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
 
-vi.mock("./review-gh.js", () => ({
+vi.mock("./review-gh.js", async (original) => ({
+  ...(await original<typeof import("./review-gh.js")>()),
   ghReviewIo: vi.fn<(context: CommandContext) => Promise<ReviewIo>>(),
 }));
 

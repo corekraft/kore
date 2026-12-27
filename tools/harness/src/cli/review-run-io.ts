@@ -1,6 +1,7 @@
 import {
   JudgeError,
   reviewRunLine,
+  trustOf,
   type BranchReviewPorts,
   type PrView,
   type ReviewPorts,
@@ -20,7 +21,12 @@ import {
   terminalsFor,
 } from "../session/index.js";
 import { reviewDeltaOn } from "./review-delta-flag.js";
-import { openJudgeLedger, type RepositoryMode } from "./judge-shared.js";
+import {
+  openJudgeLedger,
+  repoOf,
+  reviewersOf,
+  type RepositoryMode,
+} from "./judge-shared.js";
 import { ghReviewIo } from "./review-gh.js";
 import { settledReads } from "./review-settled.js";
 
@@ -167,7 +173,10 @@ export async function sessionReviewPorts(
   return {
     view: (pr): Promise<PrView> => gh.view(pr),
     deltaOn: async () => ledgered && (await reviewDeltaOn(context)),
+    trust: () => trustOf(deps.fs, root),
+    notice: (line) => deps.stderr(`${line}\n`),
     reviewers: async () => (await gh.identity()).reviewers,
+    listedReviewers: async () => reviewersOf(context, await repoOf(context)),
     comment: async (pr, body) =>
       gh.comment(pr, body, (await gh.identity()).env),
     spawn: async (name, brief) => {

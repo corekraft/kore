@@ -1,8 +1,8 @@
 import { parseBrief } from "./brief.js";
 import type { Counter, InboxItem } from "./inbox-render.js";
 import { gatesOf, heldByOwner } from "./inbox-route-gates.js";
-import { matchedText } from "./matched-text.js";
-import { matchedBy } from "./matcher.js";
+import { matchedParts } from "./matched-text.js";
+import { matchedByParts } from "./matcher.js";
 import { briefDigest, parseVerdict, parseWriterMarker } from "./markers.js";
 import { RESERVED_CATEGORIES } from "./reserved.js";
 import { decisionRoute, type Carried } from "./two-way-route.js";
@@ -106,8 +106,8 @@ export function inboxItemOf(
   const routed = decisionRoute(
     {
       brief: parsed,
-      matched: matchedBy(
-        matchedText(decision.body, parsed.brief, charterOn),
+      matched: matchedByParts(
+        matchedParts(decision.body, parsed.brief, charterOn),
         charterOn,
       ),
       reserved: RESERVED_CATEGORIES.map((entry) => entry.category),

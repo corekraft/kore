@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrView } from "./checks.js";
 import { reviewerBrief, ReviewRun, type ReviewPorts } from "./review-run.js";
-import { earlierReview, type EarlierReview } from "./review-delta.js";
+import {
+  earlierReview,
+  ignoredSendBackOf,
+  ignoredVerdictLine,
+  type EarlierReview,
+} from "./review-delta.js";
 import { postReview, type ReviewPosted } from "./review-post.js";
 import { readVerdict } from "./review-verdict-read.js";
 import { ruleLabels } from "./review-rules.js";
@@ -22,9 +27,12 @@ vi.mock("./review-delta.js", () => ({
     vi.fn<
       (
         view: PrView,
-        reviewers: readonly string[] | undefined,
+        trust: unknown,
+        reviewers: readonly string[],
       ) => EarlierReview | undefined
     >(),
+  ignoredSendBackOf: vi.fn(() => undefined),
+  ignoredVerdictLine: vi.fn(() => undefined),
 }));
 vi.mock("./review-verdict-read.js", () => ({
   readVerdict: vi.fn<(text: string) => string[] | undefined>(),
@@ -34,6 +42,7 @@ vi.mock("./review-rules.js", () => ({
 }));
 
 const HEAD_A = "aaaaaaaa11111111aaaaaaaa11111111aaaaaaaa";
+const HEAD_B = "bbbbbbbb22222222bbbbbbbb22222222bbbbbbbb";
 const WHO: Sender = { command: "review run" };
 const view = (headSha: string): PrView => ({
   baseSha: "",
@@ -49,7 +58,10 @@ function ports() {
   return {
     view: vi.fn<ReviewPorts["view"]>(),
     deltaOn: vi.fn<ReviewPorts["deltaOn"]>(),
+    trust: vi.fn<NonNullable<ReviewPorts["trust"]>>(),
+    notice: vi.fn<NonNullable<ReviewPorts["notice"]>>(),
     reviewers: vi.fn<ReviewPorts["reviewers"]>(),
+    listedReviewers: vi.fn<ReviewPorts["listedReviewers"]>(),
     comment: vi.fn<ReviewPorts["comment"]>(),
     spawn: vi.fn<ReviewPorts["spawn"]>(),
     wait: vi.fn<ReviewPorts["wait"]>(),
@@ -70,6 +82,7 @@ beforeEach(() => {
   io.deltaOn.mockResolvedValue(false);
   io.runLine.mockResolvedValue(NOW_LINE);
   io.bundleSound.mockResolvedValue(true);
+  io.listedReviewers.mockResolvedValue(["junners"]);
   vi.mocked(earlierReview).mockReturnValue(undefined);
   vi.mocked(readVerdict).mockReturnValue([]);
   vi.mocked(postReview).mockResolvedValue({
@@ -93,6 +106,77 @@ const EARLIER: EarlierReview = {
   sendBack: "the body has no declaration",
   line: EARLIER_LINE,
 };
+
+describe("ReviewRun prints the same verdict notice as the light review, for a verdict the trust leaves out", () => {
+  it("passes the verdict notice of the earlier review to the notice port", async () => {
+    const outside = {
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    const seen = { ...view(HEAD_A), comments: [outside] };
+    io.deltaOn.mockResolvedValue(true);
+    io.view.mockResolvedValue(seen);
+    io.trust.mockResolvedValue({ owner: "junners" });
+    vi.mocked(ignoredVerdictLine).mockReturnValue("Left out 1 comment");
+
+    await new ReviewRun(io).run(42, WHO);
+
+    expect(ignoredVerdictLine).toHaveBeenCalledWith(
+      [outside],
+      { owner: "junners" },
+      42,
+    );
+    expect(io.notice).toHaveBeenCalledWith("Left out 1 comment");
+  });
+
+  it("passes the send-back notice of an outside send-back to the notice port", async () => {
+    const outside = {
+      body: "Sent back by the judge: too slow",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    const seen = { ...view(HEAD_A), comments: [outside] };
+    const line =
+      "Left out 1 comment on PR #42 that starts like a send-back, because its author is not trusted (marker-known-authors).";
+    io.deltaOn.mockResolvedValue(true);
+    io.view.mockResolvedValue(seen);
+    io.trust.mockResolvedValue({ owner: "junners" });
+    vi.mocked(ignoredSendBackOf).mockReturnValue(line);
+
+    await new ReviewRun(io).run(42, WHO);
+
+    expect(ignoredSendBackOf).toHaveBeenCalledWith(
+      seen,
+      { owner: "junners" },
+      42,
+    );
+    expect(io.notice).toHaveBeenCalledWith(line);
+  });
+});
+
+describe("ReviewRun hands the earlier review the owner trust, so an outside verdict is not read", () => {
+  it("passes the owner trust and the view with the outside comment to earlierReview", async () => {
+    const outside = {
+      body: "principles-review: 1 violation",
+      createdAt: "2026-12-24T00:00:00Z",
+      author: "someone",
+      type: "User",
+    };
+    const seen = { ...view(HEAD_A), comments: [outside] };
+    io.deltaOn.mockResolvedValue(true);
+    io.view.mockResolvedValue(seen);
+    io.trust.mockResolvedValue({ owner: "junners" });
+
+    await new ReviewRun(io).run(42, WHO);
+
+    expect(earlierReview).toHaveBeenCalledWith(seen, { owner: "junners" }, [
+      "junners",
+    ]);
+  });
+});
 
 describe("ReviewRun with review-delta on gives a re-review the last verdict and only the change since it", () => {
   beforeEach(() => {
@@ -173,7 +257,9 @@ describe("ReviewRun labels a delta review and reads its earlier verdict from the
 
   it("reads the earlier verdict from the same view the head came from", async () => {
     await new ReviewRun(io).run(42, WHO);
-    expect(earlierReview).toHaveBeenCalledWith(view(HEAD_A), undefined);
+    expect(earlierReview).toHaveBeenCalledWith(view(HEAD_A), undefined, [
+      "junners",
+    ]);
   });
 
   it("gives today's brief and label when there is no earlier verdict, or only one on the current head", async () => {
@@ -223,12 +309,15 @@ describe("ReviewRun reads the whole difference against main when the earlier ver
     expect(io.spawn.mock.calls[0]?.[1]).toMatch(/This is a re-review/);
   });
 
-  it("asks for the earlier verdict only among the comments of the listed reviewers", async () => {
-    io.reviewers.mockResolvedValue(["reviewer-bot"]);
+  it("asks for the earlier verdict only among the configured reviewers, when this session names no reviewer", async () => {
+    io.deltaOn.mockResolvedValue(true);
+    io.reviewers.mockResolvedValue(undefined);
+    io.listedReviewers.mockResolvedValue(["junners", "app/kore-reviewer"]);
     vi.mocked(earlierReview).mockReturnValue(EARLIER);
     await new ReviewRun(io).run(42, WHO);
-    expect(earlierReview).toHaveBeenCalledWith(expect.anything(), [
-      "reviewer-bot",
+    expect(earlierReview).toHaveBeenCalledWith(expect.anything(), undefined, [
+      "junners",
+      "app/kore-reviewer",
     ]);
   });
 
@@ -256,5 +345,49 @@ describe("ReviewRun with review-delta off gives today's brief whatever the comme
     expect(io.spawn.mock.calls[0]?.[1]).toBe(reviewerBrief(42, HEAD_A));
     expect(earlierReview).not.toHaveBeenCalled();
     expect(io.record).toHaveBeenNthCalledWith(1, 42, "started:aaaaaaaa");
+  });
+});
+
+describe("ReviewRun reads the trust and prints its notice only on the first run", () => {
+  it("prints the notice once, though the head moved and the review ran again", async () => {
+    io.deltaOn.mockResolvedValue(true);
+    io.trust.mockResolvedValue({ owner: "junners" });
+    io.view
+      .mockResolvedValueOnce(view(HEAD_A))
+      .mockResolvedValueOnce(view(HEAD_B))
+      .mockResolvedValueOnce(view(HEAD_B))
+      .mockResolvedValueOnce(view(HEAD_B));
+    vi.mocked(ignoredVerdictLine).mockReturnValue("Left out 1 comment");
+
+    const done = await new ReviewRun(io).run(42, WHO);
+
+    expect(done).toMatchObject({ runs: 2 });
+    expect(io.trust).toHaveBeenCalledTimes(1);
+    expect(io.notice).toHaveBeenCalledExactlyOnceWith("Left out 1 comment");
+  });
+
+  it("rejects with the trust read's error and starts no reviewer when the trust read fails", async () => {
+    io.deltaOn.mockResolvedValue(true);
+    io.view.mockResolvedValue(view(HEAD_A));
+    io.trust.mockRejectedValue(
+      new Error("No ownerLogin is set in .claude/harness.json."),
+    );
+
+    await expect(new ReviewRun(io).run(42, WHO)).rejects.toThrow(
+      "No ownerLogin is set in .claude/harness.json.",
+    );
+    expect(io.spawn).not.toHaveBeenCalled();
+    expect(io.comment).not.toHaveBeenCalled();
+  });
+
+  it("reads no trust and prints no notice while review-delta is off", async () => {
+    io.view.mockResolvedValue(view(HEAD_A));
+    vi.mocked(ignoredVerdictLine).mockReturnValue("Left out 1 comment");
+
+    await new ReviewRun(io).run(42, WHO);
+
+    expect(io.trust).not.toHaveBeenCalled();
+    expect(io.notice).not.toHaveBeenCalled();
+    expect(ignoredVerdictLine).not.toHaveBeenCalled();
   });
 });

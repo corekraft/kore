@@ -1,3 +1,4 @@
+import { heavyRunFindings } from "./guard-heavy-form.js";
 import { checkBashSegment } from "./guard-bash-segment.js";
 import { bareGlob } from "./guard-bare-glob.js";
 import { unquotedGlob } from "./guard-unquoted-glob.js";
@@ -65,6 +66,7 @@ export async function evaluateBash(
   for (const segment of splitSegments(command)) {
     found.push(...(await checkBashSegment(segment, ctx)));
   }
+  found.push(...(await heavyRunFindings(command, ctx, evaluateBash)));
   if (zsh) {
     found.push(await bareGlob(command, ctx), equalsWord(command));
   }

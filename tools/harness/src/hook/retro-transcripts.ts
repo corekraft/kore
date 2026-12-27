@@ -8,6 +8,8 @@ import {
   type Span,
 } from "./retro-transcript.js";
 
+export { transcriptSecrets } from "./retro-secrets.js";
+
 const PROBE_BYTES = 256 * 1024;
 const DEFAULT_BRANCHES = new Set(["main", "master", "HEAD"]);
 
