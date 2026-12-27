@@ -14,6 +14,9 @@ import {
   safetyTrailer,
   type PatternInput,
 } from "./safety-pattern.js";
+import { ACTIVATION } from "./safety-patterns.js";
+
+const NOTHING_CHANGED = "no-behaviour-change";
 
 export interface PatternCheck {
   reads: PatternReads;
@@ -32,7 +35,9 @@ export async function checkPattern(
   const refusals = correctionFailures(corrections);
   const reads = await patternReads(source, manifest, base, corrections);
   const commits = await source.commits();
-  if (commits.length > 1) {
+  const turnOnAfterOneCommit =
+    commits.length === 1 && reads.pattern === ACTIVATION;
+  if (commits.length > 1 || turnOnAfterOneCommit) {
     const ranged = rangePattern(
       commits.map(rangeCommit),
       input.identitySource === true,
@@ -40,14 +45,14 @@ export async function checkPattern(
     );
     return {
       reads,
-      ...ranged,
+      pattern: attestedPattern(ranged.pattern),
       failures: [...refusals, ...ranged.failures],
       warnings: commits.flatMap((commit) => rangeWarnings(corrections, commit)),
     };
   }
   return {
     reads,
-    pattern: reads.pattern,
+    pattern: attestedPattern(reads.pattern),
     failures: [
       ...refusals,
       ...patternFailures({
@@ -62,6 +67,10 @@ export async function checkPattern(
         ? []
         : [correctionWarning(reads.correction, subject(reads.message))],
   };
+}
+
+function attestedPattern(pattern: string | undefined): string | undefined {
+  return pattern === ACTIVATION ? NOTHING_CHANGED : pattern;
 }
 
 function rangeWarnings(
