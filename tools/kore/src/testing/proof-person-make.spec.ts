@@ -94,7 +94,7 @@ test("applies the ConfigMap and restarts the service in the namespace that the c
   });
 });
 
-test("restarts the Deployment agent-runtime and waits for it, under the ConfigMap agent-runtime-person", async () => {
+test("restarts the Deployment agent-runtime and waits for it until it is rolled out", async () => {
   const { users } = fakeUsers();
   const { calls, runner } = fakeRunner();
 
