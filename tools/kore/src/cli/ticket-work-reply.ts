@@ -3,6 +3,7 @@ export interface WorkState {
   state: string;
   code: string | null;
   digest: string | null;
+  path?: string;
   next?: string;
 }
 
@@ -26,7 +27,9 @@ const nextSteps: Record<string, string> = {
     "The agent sandbox already has another ticket. One ticket for each sandbox, and a new ticket needs a new sandbox.",
   WORK_SOURCE: `The service could not read the source of the ticket. ${retryStep}`,
   WORK_SOURCE_SIZE:
-    "The source of the ticket is too large for the agent sandbox: docs/ of main is over a limit of 1200 files, 2 MiB in one file or 12 MiB in total. A smaller ticket does not fix it. The owner of agent-runtime raises the limit or docs/ gets smaller.",
+    "Do what the message of the service says. If you cannot, the owner of agent-runtime raises the limit or docs/ gets smaller.",
+  WORK_FILES:
+    "The section Files of the ticket names a path that a fixed rule refuses, so no work started. Remove that path from the section Files, then send the ticket again.",
   WORK_RELAY: `The relay into the agent sandbox failed. ${retryStep}`,
   WORK_OWNER:
     "The service has no owner login, so it refuses the ticket of a person. Ask the owner of agent-runtime to set the file owner-login of the ConfigMap agent-runtime-person, then restart the service.",
@@ -73,9 +76,11 @@ export function readWorkState(body: unknown, ticket: number): WorkState {
   }
   const code = textOf(fieldOf(body, "code"));
   const digest = textOf(fieldOf(body, "digest"));
+  const path = textOf(fieldOf(body, "path"));
+  const named = path === null ? {} : { path };
   return code === null
-    ? { ticket, state, code, digest }
-    : { ticket, state, code, digest, next: nextStepFor(code) };
+    ? { ticket, state, code, digest, ...named }
+    : { ticket, state, code, digest, ...named, next: nextStepFor(code) };
 }
 
 function stepOf(status: number, code: string | null): string {
