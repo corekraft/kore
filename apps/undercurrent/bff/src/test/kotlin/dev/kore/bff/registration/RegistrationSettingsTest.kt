@@ -33,7 +33,9 @@ class RegistrationSettingsTest :
                 settings.allowedSubjects shouldBe emptySet()
             }
 
-            it("refuses every request and logs the key set setting for an address that is not http or https") {
+            it(
+                "refuses every request and logs the key set setting for an address that is not http or https"
+            ) {
                 val settingsLog =
                     LoggerFactory.getLogger("dev.kore.bff.registration.Settings") as Logger
                 val appender = ListAppender<ILoggingEvent>().apply { start() }

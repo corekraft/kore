@@ -41,7 +41,9 @@ class BearerChainPathsTest :
         }
 
         describe("the bearer chain, with sign-in enabled") {
-            it("lets a POST with no session reach the registration path, with no sign-in or CSRF refusal") {
+            it(
+                "lets a POST with no session reach the registration path, with no sign-in or CSRF refusal"
+            ) {
                 val response = mockMvc.perform(post(REGISTRATION_PATH)).andReturn().response
                 response.status shouldNotBe 302
                 response.status shouldNotBe 403
