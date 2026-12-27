@@ -501,29 +501,31 @@ class BuildSubjectTest {
     }
 
     @Test
-    fun `cuts a list item title at a whole character to at most 80 UTF-16 units, not in the middle of a multi-unit character`() {
-        val emoji = "🎉"
-        val titleWithEmoji = "Work " + emoji.repeat(50)
-        val fields = SourceFields(currentWork = listOf(item(title = titleWithEmoji)), fieldsReadAt = readAt)
+    fun `cuts a list item title at a whole character when a high surrogate is at the boundary`() {
+        val before79 = "x".repeat(79)
+        val highSurrogate = '\uD800'
+        val lowSurrogate = '\uDC00'
+        val titleWithSurrogate = before79 + highSurrogate + lowSurrogate
+        val fields = SourceFields(currentWork = listOf(item(title = titleWithSurrogate)), fieldsReadAt = readAt)
 
         val subject = builtWith(fields)
 
         val title = subject.currentWork?.items?.single()?.title ?: ""
-        val utf16Units = title.toCharArray().size
-        assertThat(utf16Units).isLessThanOrEqualTo(80)
-        assertThat(title).doesNotContain("\uD800")
+        assertThat(title).isEqualTo(before79)
+        assertThat(title.toCharArray().size).isEqualTo(79)
     }
 
     @Test
-    fun `cuts a request title at a whole character to at most 120 UTF-16 units, not in the middle of a multi-unit character`() {
-        val emoji = "🎉"
-        val titleWithEmoji = "Show the age of the run. " + emoji.repeat(60)
-        val subject = builtOf(listOf(request("1", Station.LIVE, title = titleWithEmoji)))
+    fun `cuts a request title at a whole character when a high surrogate is at the boundary`() {
+        val before119 = "x".repeat(119)
+        val highSurrogate = '\uD800'
+        val lowSurrogate = '\uDC00'
+        val titleWithSurrogate = before119 + highSurrogate + lowSurrogate
+        val subject = builtOf(listOf(request("1", Station.LIVE, title = titleWithSurrogate)))
 
         val title = subject.requests.single().title
-        val utf16Units = title.toCharArray().size
-        assertThat(utf16Units).isLessThanOrEqualTo(120)
-        assertThat(title).doesNotContain("\uD800")
+        assertThat(title).isEqualTo(before119)
+        assertThat(title.toCharArray().size).isEqualTo(119)
     }
 
     @Test
@@ -540,5 +542,26 @@ class BuildSubjectTest {
         assertThat(subject.asks?.total).isEqualTo(2)
         assertThat(subject.asks?.items?.map { it.title })
             .containsExactly("Valid ask", "Title not shown")
+    }
+
+    @Test
+    fun `refuses a request title that holds a token without echoing the token in the error message`() {
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val title = "Fix $token"
+        val refusal = refusedOf(listOf(request("7", Station.LIVE, title = title)))
+
+        assertThat(refusal.message).doesNotContain(token)
+        assertThat(refusal.message).doesNotContain(title)
+    }
+
+    @Test
+    fun `accepts a list item with a token in its title, replaces it with neutral, and the original token is not in the subject`() {
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val title = "Fix $token"
+        val subject = builtWith(SourceFields(asks = listOf(item(title = title)), fieldsReadAt = readAt))
+
+        assertThat(subject.asks?.items?.single()?.title).isEqualTo("Title not shown")
+        assertThat(subject.toJson()).doesNotContain(token)
+        assertThat(subject.toJson()).doesNotContain(title)
     }
 }

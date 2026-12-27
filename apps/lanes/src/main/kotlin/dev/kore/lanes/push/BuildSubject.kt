@@ -134,7 +134,7 @@ private fun isValidLink(link: String): Boolean =
 
 private fun isNameableByTitle(title: String): Boolean = title.isNotEmpty() && problemIn(title) == null
 
-private fun quoted(title: String): String = "\"${title.take(MAX_TITLE_CHARACTERS)}\""
+private fun quoted(title: String): String = "\"${takeAtCharacter(title, MAX_TITLE_CHARACTERS)}\""
 
 private fun problemIn(text: String): String? =
     refusal(text) ?: SCHEMA_MARKERS.firstOrNull { text.contains(it) }?.let { "the marker `$it`" }
@@ -143,15 +143,12 @@ private fun refused(message: String): SubjectBuild.Refused = SubjectBuild.Refuse
 
 private fun takeAtCharacter(text: String, maxUtf16Units: Int): String {
     if (text.isEmpty()) return text
-    var utf16Count = 0
-    for (i in text.indices) {
-        val char = text[i]
-        utf16Count += if (char.code > 0xFFFF) 2 else 1
-        if (utf16Count > maxUtf16Units) {
-            return text.substring(0, i)
-        }
+    if (text.length <= maxUtf16Units) return text
+    var result = text.substring(0, maxUtf16Units)
+    if (result.isNotEmpty() && Character.isHighSurrogate(result.last())) {
+        result = result.dropLast(1)
     }
-    return text
+    return result
 }
 
 private fun bandRank(band: Band): Int =
@@ -239,12 +236,14 @@ private fun <S, T> capped(source: List<S>?, limit: Int, make: (S) -> T): LaneLis
     source?.let { LaneList(total = it.size, items = it.take(limit).map(make)) }
 
 private fun itemOf(source: SourceItem): LaneItem {
-    val title = if (shouldReplaceTitle(source.title)) "Title not shown" else takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
+    val cutTitle = takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
+    val title = if (shouldReplaceTitle(cutTitle)) "Title not shown" else cutTitle
     return LaneItem(title, source.link)
 }
 
 private fun blockerOf(source: SourceBlocker): LaneBlocker {
-    val title = if (shouldReplaceTitle(source.title)) "Title not shown" else takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
+    val cutTitle = takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
+    val title = if (shouldReplaceTitle(cutTitle)) "Title not shown" else cutTitle
     return LaneBlocker(
         title = title,
         link = source.link,
