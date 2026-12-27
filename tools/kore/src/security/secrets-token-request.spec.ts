@@ -54,19 +54,30 @@ test("requestKeyOf prefixes a request ID with request-", () => {
   expect(requestKeyOf(requestId)).toBe(`request-${requestId}`);
 });
 
-test("checkRequestId passes a lower-case UUID and throws for any other value", () => {
+test("checkRequestId passes a lower-case UUID", () => {
   expect(() => checkRequestId(requestId)).not.toThrow();
+});
+
+test("checkRequestId refuses a value that is not a UUID", () => {
   expect(() => checkRequestId("not-a-request-id")).toThrow(
     "The request ID must be a lower-case UUID, such as 0b7e2c4a-6f1d-4e8b-9a3c-5d2f1e0c9b8a. Make one request ID for each new value, then retry.",
   );
 });
 
-test("a check-and-set refusal is named CheckAndSetRefused, says nothing was written, and says how to retry", () => {
+test("CheckAndSetRefused is an Error that carries its own name", () => {
   const refusal = new CheckAndSetRefused();
   expect(refusal).toBeInstanceOf(Error);
   expect(refusal.name).toBe("CheckAndSetRefused");
-  expect(refusal.message).toContain("Nothing was written.");
-  expect(refusal.message).toContain(
+});
+
+const refusalWritesNothing = "Nothing was written.";
+
+test("the CheckAndSetRefused message says that it wrote nothing", () => {
+  expect(new CheckAndSetRefused().message).toContain(refusalWritesNothing);
+});
+
+test("the CheckAndSetRefused message says how to retry", () => {
+  expect(new CheckAndSetRefused().message).toContain(
     "Read the current version of the token, then retry",
   );
 });
@@ -78,15 +89,21 @@ test("isCheckAndSetRefusal recognises a 400 whose errors name check-and-set", as
   await expect(isCheckAndSetRefusal(refusal)).resolves.toBe(true);
 });
 
-test("isCheckAndSetRefusal refuses a 400 with other errors, a non-400 status, and a body that is not JSON", async () => {
+test("isCheckAndSetRefusal refuses a 400 whose errors name another refusal", async () => {
   await expect(
     isCheckAndSetRefusal(responseWith(400, { errors: ["permission denied"] })),
   ).resolves.toBe(false);
+});
+
+test("isCheckAndSetRefusal refuses a non-400 status", async () => {
   await expect(
     isCheckAndSetRefusal(
       responseWith(403, { errors: ["check-and-set parameter did not match"] }),
     ),
   ).resolves.toBe(false);
+});
+
+test("isCheckAndSetRefusal refuses a body that is not JSON", async () => {
   await expect(
     isCheckAndSetRefusal(new Response("not json", { status: 400 })),
   ).resolves.toBe(false);
@@ -104,10 +121,19 @@ test("checkExpectedVersion accepts a whole number from 0 up", () => {
   expect(() => checkExpectedVersion(2)).not.toThrow();
 });
 
-test("checkExpectedVersion refuses a negative, fractional or non-numeric version, and says what to read", () => {
-  const message =
-    "The expected version must be a whole number from 0 up, such as 2. Read the current version of the token, then retry.";
-  expect(() => checkExpectedVersion(-1)).toThrow(message);
-  expect(() => checkExpectedVersion(1.5)).toThrow(message);
-  expect(() => checkExpectedVersion(Number.NaN)).toThrow(message);
+const expectedVersionMessage =
+  "The expected version must be a whole number from 0 up, such as 2. Read the current version of the token, then retry.";
+
+test("checkExpectedVersion refuses a negative version and says what to read", () => {
+  expect(() => checkExpectedVersion(-1)).toThrow(expectedVersionMessage);
+});
+
+test("checkExpectedVersion refuses a fractional version", () => {
+  expect(() => checkExpectedVersion(1.5)).toThrow(expectedVersionMessage);
+});
+
+test("checkExpectedVersion refuses a version that is not a number", () => {
+  expect(() => checkExpectedVersion(Number.NaN)).toThrow(
+    expectedVersionMessage,
+  );
 });
