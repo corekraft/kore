@@ -1630,6 +1630,6 @@
   "0435":
     {
       "home": "identity",
-      "why": "Decides how the realm platform gives a caller of Lanes its scopes and names the one product of a client in the claim kore_product, behind a flag that is off.",
+      "why": "The realm platform gives an agent client with the audience lanes its Lanes scopes as optional scopes, and it names the one product of a client in the claim kore_product; a client for several products gets no claim, and the flag lanes-token-scopes controls only the scopes and is off.",
     },
 }

@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The realm platform gives an agent client with the audience lanes its Lanes scopes as optional scopes, and it names the one product of a client in the claim kore_product; a client for several products gets no claim, and the flag lanes-token-scopes controls all of this and is off.
+summary: The realm platform gives an agent client with the audience lanes its Lanes scopes as optional scopes, and it names the one product of a client in the claim kore_product; a client for several products gets no claim, and the flag lanes-token-scopes controls only the scopes and is off.
 date: 2026-12-27
 last-verified: 2026-12-27
 ---
@@ -8,6 +8,8 @@ last-verified: 2026-12-27
 # ADR 0435: The realm platform gives a caller of Lanes its scopes and names the product of a client
 
 Source: [request(identity): the grants for Lanes callers and the sign-in for the lanes view (request from Lanes)](https://github.com/corekraft/kore/issues/7730)
+
+Refines: [Standard token exchange goes ahead, and the session claim comes from a custom mapper in nonprod and prod](0320-standard-token-exchange-goes-ahead-and-the-session-claim-comes-from-a-custom-mapper-in-nonprod-and-prod.md) and [An agent client with the audience agent-runtime has standard token exchange off](0365-an-agent-client-with-the-audience-agent-runtime-has-standard-token-exchange-off.md)
 
 ## Context
 
@@ -22,7 +24,8 @@ The advisor decision in [request(identity): the grants for Lanes callers and the
 - A client that speaks for one product names it. Git sets it. The access token then has the claim `kore_product` with that one value. No other place sets it.
 - A client for several products gets no claim. Lanes then refuses a read or a write of a lane record. It never uses `kore_suborg` or the request body instead.
 - The claim is not a grant. A token lives 5 minutes.
-- The flag `lanes-token-scopes` controls all of this and is off.
+- The flag lanes-token-scopes controls the eight scopes and their attachment to a client. It is off. A declared client with the audience lanes gets that audience and the claim kore_product while the flag is off. No client is declared now.
+- A client with the audience lanes has standard token exchange off, so it acts for no person. A client that must act for a person needs a new decision.
 - This record declares no client and no secret.
 
 ### Reasons
