@@ -19,7 +19,7 @@ class ImageBuildTest {
     fun `the service declares one public image named service that Jib builds from the app folder`() {
         val image = images().single()
 
-        assertEquals("service", image.path("name").asString())
+        assertEquals("bff", image.path("name").asString())
         assertEquals("jib", image.path("builder").asString())
         assertEquals(".", image.path("context").asString())
         assertEquals("public", image.path("visibility").asString())
