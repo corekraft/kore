@@ -89,6 +89,22 @@ function optionsOf(args: readonly string[]) {
   }
 }
 
+async function listen(
+  server: Server,
+  deps: RunnerTokenDeps,
+  socket: string,
+): Promise<void> {
+  await deps.fs.remove(socket);
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(socket, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+  await deps.chmod(socket, CALLER_MODE);
+}
+
 export async function runnerTokenCommand(
   args: readonly string[],
   deps: RunnerTokenDeps,
@@ -127,15 +143,7 @@ export async function runnerTokenCommand(
   }
   const server = callerServer(options, deps, credentials);
   try {
-    await deps.fs.remove(options.socket);
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(options.socket, () => {
-        server.off("error", reject);
-        resolve();
-      });
-    });
-    await deps.chmod(options.socket, CALLER_MODE);
+    await listen(server, deps, options.socket);
   } catch (error) {
     server.close();
     return refuse(

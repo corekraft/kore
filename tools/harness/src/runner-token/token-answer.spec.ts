@@ -41,7 +41,7 @@ describe("tokenAnswer", () => {
     const [url, request] = fetcher.mock.calls[0]!;
     expect(url).toBe("https://issuer.test/token");
     expect(request).toMatchObject({ method: "POST", redirect: "error" });
-    expect(String(request?.body)).toBe(
+    expect((request?.body as URLSearchParams | undefined)?.toString()).toBe(
       `grant_type=client_credentials&client_id=lane&client_secret=${SECRET}`,
     );
   });

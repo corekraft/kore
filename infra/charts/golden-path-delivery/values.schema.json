@@ -75,7 +75,7 @@
       "type": "boolean"
     },
     "migrationHook": {
-      "description": "Set by kore only while golden-path-databases, app-delivery and database-backups are all on. The sync then passes each record's spec.migration to its workload as a migration value, and the databases value with it, so the workload chart renders the migration hooks. Off, the sync passes no migration and no features value.",
+      "description": "Set by kore only while golden-path-databases, app-delivery, database-backups and backup-request-hook are all on. The sync then passes each record's spec.migration to its workload as a migration value, and the databases value with it, so the workload chart renders the migration hooks. Off, the sync passes no migration and no features value.",
       "type": "boolean"
     },
     "dynamicDdlCredential": {
@@ -138,6 +138,10 @@
     },
     "goldenPathExternalFrontend": {
       "description": "Set by kore only while golden-path-external-frontend is on. The sync then passes features.golden-path-external-frontend to each workload, which reads its externalFrontend declaration and renders no frontend workload for a declaring service. Off, the sync passes no external-frontend value.",
+      "type": "boolean"
+    },
+    "goldenPathIngressLimit": {
+      "description": "Set by kore only while golden-path-ingress-limit is on. The sync then passes features.golden-path-ingress-limit to each workload, which renders two NetworkPolicies in the release namespace: one admits its own pods, the gateways named in ingress (ingress.sharedGateway and its externalParent while service-listener-sets is off, ingress.internalGateway and ingress.externalGateway while it is on), the database operator namespace in ingress.databaseOperator and the mesh probe address, and the other admits only kore-backup on TCP 5432 to the pods that carry the label in ingress.databaseOperator.podLabel. Off, the sync passes no ingress-limit value.",
       "type": "boolean"
     },
     "goldenPathSessionClaimPruneGuard": {
@@ -256,6 +260,20 @@
           "type": "string",
           "maxLength": 180,
           "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+        },
+        "databaseOperator": {
+          "description": "The database operator's namespace and the label that names the cluster of each database pod, which kore passes only while golden-path-ingress-limit is on. The sync passes both to each workload, which admits the namespace and selects the label in its NetworkPolicies.",
+          "type": "object",
+          "required": ["namespace", "podLabel"],
+          "additionalProperties": false,
+          "properties": {
+            "namespace": { "type": "string" },
+            "podLabel": { "type": "string" }
+          }
+        },
+        "meshProbeCIDR": {
+          "description": "The source address of the health probes of the mesh, as a CIDR, which kore passes only while golden-path-ingress-limit is on. The sync passes it to each workload, which admits it for every pod.",
+          "type": "string"
         },
         "internalGateway": {
           "description": "The internal platform Gateway, with its name and namespace, that each Service's route is parented on. Kore passes it only while service-listener-sets is on.",

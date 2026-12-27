@@ -60,7 +60,7 @@ function sourcesOf() {
   const sources: CaptureSources = {
     recipients: [VPS, RECOVERY],
     otherRealDataRules: [[PROD, RECOVERY]],
-    store: { put },
+    store: { put, list: vi.fn(async () => []) },
     encrypt,
   };
   return { sources, put, encrypt, readSources: vi.fn(async () => sources) };

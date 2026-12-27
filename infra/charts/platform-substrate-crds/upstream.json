@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/agent-substrate/substrate",
+  "tag": "v1.1.0",
+  "commit": "16a64bfcacc70d0c151d3a4be810fe87632f34a5",
+  "files": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "manifests/ate-install/generated/ate.dev_sandboxconfigs.yaml": "70082276075816d09690fdd470b1e7689130cfe7c64f522d284090b126cdac7f",
+    "manifests/ate-install/generated/ate.dev_workerpools.yaml": "eb6e5a52b194d1b9a0eaa103bf24c3c3a00ec114ccb942abb4c4a09d0fed417b"
+  }
+}

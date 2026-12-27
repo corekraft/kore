@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Undercurrent cockpit snapshot",
-  "description": "One redacted snapshot that a publisher sends to Undercurrent for each registered service. Text fields hold at most 80 characters. A document is at most 64 KiB. Unknown fields are refused.",
+  "description": "One redacted snapshot that a publisher sends to Undercurrent for each registered service. Text fields hold at most 80 characters, except the title of a lane subject request, which holds at most 120. A document is at most 64 KiB. Unknown fields are refused.",
   "x-maxFileBytes": 65536,
   "type": "object",
   "additionalProperties": false,
@@ -35,7 +35,11 @@
       "items": { "$ref": "#/$defs/snapshotLane" }
     },
     "factory": { "$ref": "#/$defs/snapshotFactory" },
-    "lanesLeftOut": { "type": "integer", "minimum": 1 }
+    "lanesLeftOut": { "type": "integer", "minimum": 1 },
+    "laneSubjects": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/laneSubject" }
+    }
   },
   "$defs": {
     "laneSlug": {
@@ -687,6 +691,81 @@
       "properties": {
         "count": { "type": "integer", "minimum": 0 },
         "downNear": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "laneSubject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "product", "observedAt", "stations", "requests"],
+      "properties": {
+        "schemaVersion": { "type": "integer", "enum": [1] },
+        "kind": { "type": "string", "enum": ["lane"] },
+        "product": { "$ref": "#/$defs/laneSubjectProduct" },
+        "observedAt": { "$ref": "#/$defs/laneSubjectUtcDateTime" },
+        "stations": { "$ref": "#/$defs/laneSubjectStations" },
+        "requests": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/laneSubjectRequest" }
+        }
+      }
+    },
+    "laneSubjectProduct": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "laneSubjectUtcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "laneSubjectCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "laneSubjectStations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["received", "grilling", "specced", "delivering", "live"],
+      "properties": {
+        "received": { "$ref": "#/$defs/laneSubjectCount" },
+        "grilling": { "$ref": "#/$defs/laneSubjectCount" },
+        "specced": { "$ref": "#/$defs/laneSubjectCount" },
+        "delivering": { "$ref": "#/$defs/laneSubjectCount" },
+        "live": { "$ref": "#/$defs/laneSubjectCount" }
+      }
+    },
+    "laneSubjectKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "laneSubjectTitle": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/|@))"
+    },
+    "laneSubjectLink": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/corekraft/[^/\\s]+/(issues|pull)/[0-9]+$"
+    },
+    "laneSubjectRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "title", "link", "station", "spendCents", "currency", "band", "sign"],
+      "properties": {
+        "key": { "$ref": "#/$defs/laneSubjectKey" },
+        "title": { "$ref": "#/$defs/laneSubjectTitle" },
+        "link": { "$ref": "#/$defs/laneSubjectLink" },
+        "station": { "type": "string", "enum": ["received", "grilling", "specced", "delivering", "live"] },
+        "spendCents": { "type": ["integer", "null"], "minimum": 0 },
+        "currency": { "type": ["string", "null"], "pattern": "^[A-Z]{3}$" },
+        "band": { "type": "string", "enum": ["normal", "late", "old", "unknown"] },
+        "sign": { "type": "string", "enum": ["ok", "late", "old", "?"] }
       }
     }
   }

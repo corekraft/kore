@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProofWithRunGate,
+  pickActivationProof,
   exitAfterCleanupTicket,
   flagRequires,
   parseManifest,
@@ -21,7 +21,7 @@ vi.mock("./flag-activation-records.js", () => ({ recordedLabels: vi.fn() }));
 vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProofWithRunGate: vi.fn(),
+  pickActivationProof: vi.fn(),
   measurementAccepted: vi.fn(() => Promise.resolve(false)),
   exitAfterCleanupTicket: vi.fn(() => Promise.resolve(0)),
   flagRequires: vi.fn(),
@@ -65,7 +65,7 @@ beforeEach(() => {
   vi.mocked(parseManifest).mockReturnValue([]);
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(readOverlay).mockResolvedValue(overlay(false));
-  vi.mocked(activationProofWithRunGate).mockResolvedValue({
+  vi.mocked(pickActivationProof).mockResolvedValue({
     proof: PROOF,
     refused: [],
   });

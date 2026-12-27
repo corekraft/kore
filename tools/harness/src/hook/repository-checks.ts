@@ -51,7 +51,7 @@ export const skillLinks = hookCommand(
 
 const workflowPermissionsHelp: CommandHelp = {
   purpose:
-    "Checks the token permissions of the workflows under .github/workflows. Only the signing jobs of release.yaml may hold id-token or packages write, each signing job runs on its exact ref condition, every job states its permissions, and no pull request trigger may sign. Each problem is one line with its fix.",
+    "Checks the token permissions of the workflows under .github/workflows. Only the signing jobs of release.yaml and the images job of images.yml, agent-runtime-images.yml and lanes-images.yml may hold id-token or packages write, each signing job runs on its exact ref condition, every job states its permissions, and no pull request trigger may sign. Each problem is one line with its fix.",
   when: "mise run test-hooks runs it with --strict. Run it by hand after editing a workflow's permissions or its if: conditions.",
   whenNot:
     "To lint the workflow YAML or scan it for security issues, run the actionlint and zizmor tasks in .mise.toml; this hook checks only token permissions.",

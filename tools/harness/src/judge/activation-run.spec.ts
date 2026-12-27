@@ -6,13 +6,16 @@ import { activationCheck, type ActivationResult } from "./activation.js";
 import {
   catalogRequires,
   commentBody,
+  headOverlayNames,
   readOverlayPair,
+  readRecordsPair,
 } from "./activation-read.js";
 import { activationOf, type ActivationTarget } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { mergeBaseOf, type Api } from "./manifest-source.js";
 
 vi.mock("../flag/index.js", () => ({
+  ACTIVATION_RECORDS: "infra/activations.yaml",
   clearanceAccepted: vi.fn(),
   nonprodClearanceAccepted: vi.fn(),
 }));
@@ -22,7 +25,9 @@ vi.mock("./activation.js", () => ({ activationCheck: vi.fn() }));
 vi.mock("./activation-read.js", () => ({
   catalogRequires: vi.fn(),
   commentBody: vi.fn(),
+  headOverlayNames: vi.fn(),
   readOverlayPair: vi.fn(),
+  readRecordsPair: vi.fn(),
 }));
 vi.mock("./manifest-source.js", () => ({ mergeBaseOf: vi.fn() }));
 
@@ -133,11 +138,51 @@ describe("activationOf reads the overlays of changed environment files", () => {
     expect(readOverlayPair).not.toHaveBeenCalled();
   });
 
+  it("reads the activations file only when the change touches it, and hands the check its pair", async () => {
+    const RECORDS_PAIR = { path: "infra/activations.yaml" };
+    vi.mocked(readRecordsPair).mockResolvedValue(RECORDS_PAIR as never);
+    const touched = await checkedInput({
+      files: [file("infra/activations.yaml")],
+    });
+    expect(readRecordsPair).toHaveBeenCalledWith(API, REPO, MERGE, HEAD);
+    expect(touched.records).toBe(RECORDS_PAIR);
+    vi.clearAllMocks();
+    const untouched = await checkedInput({ files: [file("docs/index.md")] });
+    expect(readRecordsPair).not.toHaveBeenCalled();
+    expect(untouched.records).toBeUndefined();
+  });
+
   it("hands the check the overlay pairs it read", async () => {
     const checked = await checkedInput({
       files: [file("infra/environments/local/environment.yaml")],
     });
     expect(checked.overlays).toEqual([PAIR]);
+  });
+});
+
+describe("activationOf reads every environment overlay at the head for the check", () => {
+  const NAMES = [
+    { environment: "vps", kubeContext: "kore-vps" },
+    { environment: "nonprod" },
+  ];
+
+  it("reads the unchanged overlays at the head, when the change touches none of them", async () => {
+    vi.mocked(headOverlayNames).mockResolvedValue(NAMES);
+    const checked = await checkedInput({ files: [file("docs/index.md")] });
+    expect(readOverlayPair).not.toHaveBeenCalled();
+    expect(await checked.environments()).toBe(NAMES);
+    expect(headOverlayNames).toHaveBeenCalledWith(API, REPO, HEAD);
+  });
+
+  it("reads the overlays only when the check asks, so a change with no flip reads none", async () => {
+    await checkedInput({ files: [file("docs/index.md")] });
+    expect(headOverlayNames).not.toHaveBeenCalled();
+  });
+
+  it("rejects with the reader's cause when the head's overlays cannot be read", async () => {
+    vi.mocked(headOverlayNames).mockRejectedValue(new Error("listing failed"));
+    const checked = await checkedInput();
+    await expect(checked.environments()).rejects.toThrow("listing failed");
   });
 });
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  matchedBy,
-  matchedText,
+  matchedByParts,
+  matchedParts,
   parseBrief,
   parseVerdict,
   parseWriterMarker,
@@ -17,6 +17,8 @@ import {
 import { contextWith } from "./command-support.js";
 import { readDueDecisions, repoOf } from "./decision-default-reads.js";
 
+const MATCHED_PARTS = { question: "", other: ["the matched text"] };
+
 vi.mock("../decision/index.js", () => ({
   ONE_WAY_WAIT_LABEL: "decision:one-way-wait",
   decisionNoDefaultAdvisorOn: vi.fn(),
@@ -29,8 +31,8 @@ vi.mock("../decision/index.js", () => ({
     { category: "destruction" },
     { category: "credentials" },
   ],
-  matchedBy: vi.fn(),
-  matchedText: vi.fn(),
+  matchedByParts: vi.fn(),
+  matchedParts: vi.fn(),
   parseBrief: vi.fn(),
   parseVerdict: vi.fn(),
   parseWriterMarker: vi.fn(),
@@ -103,8 +105,8 @@ beforeEach(() => {
   );
   vi.mocked(parseWriterMarker).mockReturnValue({ session: "pane-7" } as never);
   vi.mocked(unreadableVerdicts).mockReturnValue([]);
-  vi.mocked(matchedText).mockReturnValue("the matched text");
-  vi.mocked(matchedBy).mockReturnValue("secret-path");
+  vi.mocked(matchedParts).mockReturnValue(MATCHED_PARTS);
+  vi.mocked(matchedByParts).mockReturnValue("secret-path");
   vi.mocked(ghJson).mockImplementation(
     async (_runner, _label, args) => VIEWS[args[2] ?? ""] as never,
   );
@@ -144,7 +146,9 @@ describe("readDueDecisions hands the default each readable open decision and lis
       decision(10, { labels: ["ready-for-agent"] }),
     ]);
 
-    const read = await readDueDecisions(context(), REPO, OWNER, NOW);
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
+    });
 
     expect(read).toEqual({
       value: {
@@ -172,7 +176,9 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
     ];
     vi.mocked(readGraphIssues).mockResolvedValue(graph);
 
-    const read = await readDueDecisions(context(), REPO, OWNER, NOW);
+    const read = await readDueDecisions(context(), REPO, OWNER, NOW, {
+      trust: undefined,
+    });
 
     expect(read).toEqual({
       value: {
@@ -204,7 +210,7 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
         skipped: [],
       },
     });
-    expect(matchedBy).toHaveBeenCalledWith("the matched text", false);
+    expect(matchedByParts).toHaveBeenCalledWith(MATCHED_PARTS, false);
   });
 
   it("refuses with the graph's message when the open issues cannot be read", async () => {
@@ -214,7 +220,9 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
       ),
     );
 
-    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toEqual({
+    expect(
+      await readDueDecisions(context(), REPO, OWNER, NOW, { trust: undefined }),
+    ).toEqual({
       error:
         "gh returned an unreadable answer for the open issues; rerun the command.",
     });
@@ -224,7 +232,9 @@ describe("readDueDecisions builds each rule input and refuses a partial read", (
     vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
     vi.mocked(ghJson).mockResolvedValue("gh issue view failed for #7");
 
-    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toEqual({
+    expect(
+      await readDueDecisions(context(), REPO, OWNER, NOW, { trust: undefined }),
+    ).toEqual({
       error: "gh issue view failed for #7",
     });
   });
@@ -239,7 +249,9 @@ describe("readDueDecisions holds a decision under either pause label", () => {
       decision(7, { labels: ["shape:decision", label] }),
     ]);
 
-    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toMatchObject({
+    expect(
+      await readDueDecisions(context(), REPO, OWNER, NOW, { trust: undefined }),
+    ).toMatchObject({
       value: { due: [{ rule: { paused: true } }] },
     });
   });
@@ -247,7 +259,9 @@ describe("readDueDecisions holds a decision under either pause label", () => {
   it("marks a decision with neither label as not paused", async () => {
     vi.mocked(readGraphIssues).mockResolvedValue([decision(7)]);
 
-    expect(await readDueDecisions(context(), REPO, OWNER, NOW)).toMatchObject({
+    expect(
+      await readDueDecisions(context(), REPO, OWNER, NOW, { trust: undefined }),
+    ).toMatchObject({
       value: { due: [{ rule: { paused: false } }] },
     });
   });

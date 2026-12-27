@@ -93,8 +93,6 @@ rules:
         - /tools/harness/src/kb/findings.ts
         - /tools/kore/src/config/image-trust.ts
         - /tools/kore/src/config/schema-subset.ts
-        - /apps/undercurrent/frontend/src/SummaryBar.test.tsx
-        - /apps/undercurrent/frontend/src/availability-marks.test.tsx
         - /apps/undercurrent/schema/check.mjs
     metadata:
       category: security

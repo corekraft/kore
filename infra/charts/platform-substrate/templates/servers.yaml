@@ -1,0 +1,104 @@
+{{- if not .Values.apiServer.bootstrapOwners }}
+{{- fail "apiServer.bootstrapOwners is empty. ate-api-server does not start without an owner. Set it to [kore-no-bootstrap-owner], which names nobody. For a first setup, a rebuild or a new sandbox image only, name the setup ServiceAccount, as system:serviceaccount:<namespace>:<name>, with agent-runtime.sandbox-api off." }}
+{{- end }}
+{{- $config := .Files.Get "patches/server-config.yaml" }}
+{{- $config = tpl $config . }}
+{{- $nodeState := list "/var/lib/ate" "/var/lib/atelet" }}
+{{- range $file := list "ate-api-server.yaml" "ate-controller.yaml" "atelet.yaml" }}
+{{- range $source := splitList "\n---\n" ($.Files.Get (printf "upstream/manifests/ate-install/%s" $file)) }}
+{{- $object := fromYaml $source }}
+{{- if has $object.kind (list "Deployment" "DaemonSet") }}
+{{- $name := $object.metadata.name }}
+{{- $pod := $object.spec.template.spec }}
+{{- $dropped := list }}
+{{- if eq $object.kind "Deployment" }}
+{{- $_ := set $object.spec "replicas" (index $.Values.replicas $name) }}
+{{- else }}
+{{- $_ := unset $pod "priorityClassName" }}
+{{- $volumes := list }}
+{{- range $volume := $pod.volumes }}
+{{- if and (hasKey $volume "hostPath") (not (has (dig "hostPath" "path" "" $volume) $nodeState)) }}
+{{- $dropped = append $dropped $volume.name }}
+{{- else }}
+{{- if eq $volume.name "asset-staging" }}
+{{- $_ := set $volume.emptyDir "sizeLimit" $.Values.assetStaging.sizeLimit }}
+{{- end }}
+{{- $volumes = append $volumes $volume }}
+{{- end }}
+{{- end }}
+{{- $_ := set $pod "volumes" $volumes }}
+{{- end }}
+{{- range $container := concat (default list $pod.initContainers) $pod.containers }}
+{{- $image := index $.Values.images (base $container.image) }}
+{{- $_ := set $container "image" (printf "%s:%s@%s" $image.repository $image.tag $image.digest) }}
+{{- $own := printf "%s-%s" $name $container.name }}
+{{- $memory := index $.Values.memory (ternary $own $container.name (hasKey $.Values.memory $own)) }}
+{{- $requests := dict "memory" $memory }}
+{{- with index $.Values.cpu (ternary $own $container.name (hasKey $.Values.cpu $own)) }}
+{{- $_ := set $requests "cpu" . }}
+{{- end }}
+{{- $_ := set $container "resources" (dict "requests" $requests "limits" (dict "memory" $memory)) }}
+{{- if $dropped }}
+{{- $mounts := list }}
+{{- range $mount := $container.volumeMounts }}
+{{- if not (has $mount.name $dropped) }}
+{{- $mounts = append $mounts $mount }}
+{{- end }}
+{{- end }}
+{{- $_ := set $container "volumeMounts" $mounts }}
+{{- end }}
+{{- if eq $container.name "atelet" }}
+{{- $args := list }}
+{{- range $arg := $container.args }}
+{{- if not (hasPrefix "--image-credential-provider-" $arg) }}
+{{- $args = append $args $arg }}
+{{- end }}
+{{- end }}
+{{- $_ := set $container "args" $args }}
+{{- end }}
+{{- if eq $container.name "ate-api-server" }}
+{{- range $owner := $.Values.apiServer.bootstrapOwners }}
+{{- $_ := set $container "args" (append $container.args (printf "--authz-bootstrap-owners=%s" $owner)) }}
+{{- end }}
+{{- $_ := set $container "args" (append $container.args "--egress-gateway-spiffe-id=") }}
+{{- end }}
+{{- if eq $container.name "objectstore-plugin" }}
+{{- $env := list }}
+{{- range $entry := $container.env }}
+{{- if eq $entry.name "ATE_STORAGE_BACKEND" }}
+{{- $env = append $env (dict "name" "ATE_STORAGE_BACKEND" "value" "s3") }}
+{{- else }}
+{{- $env = append $env $entry }}
+{{- end }}
+{{- end }}
+{{- range $key, $value := dict "AWS_ENDPOINT_URL" $.Values.store.endpoint "AWS_REGION" $.Values.store.region "AWS_S3_USE_PATH_STYLE" "true" }}
+{{- $env = append $env (dict "name" $key "value" $value) }}
+{{- end }}
+{{- range $entry := list (list "AWS_ACCESS_KEY_ID" "writer-access-key-id") (list "AWS_SECRET_ACCESS_KEY" "writer-secret-access-key") }}
+{{- $env = append $env (dict "name" (index $entry 0) "valueFrom" (dict "secretKeyRef" (dict "name" $.Values.store.secretName "key" (index $entry 1)))) }}
+{{- end }}
+{{- $_ := set $container "env" $env }}
+{{- if eq $object.kind "DaemonSet" }}
+{{- $args := list }}
+{{- range $arg := $container.args }}
+{{- if hasPrefix "--asset-staging-capacity=" $arg }}
+{{- $arg = printf "--asset-staging-capacity=%s" $.Values.assetStaging.capacity }}
+{{- end }}
+{{- $args = append $args $arg }}
+{{- end }}
+{{- $_ := set $container "args" (append $args (printf "--upload-memory-budget=%s" $.Values.uploadMemoryBudget)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $metadata := $object.spec.template.metadata }}
+{{- $_ := set $metadata "annotations" (merge (dict "checksum/config" (sha256sum $config)) (default dict $metadata.annotations)) }}
+---
+{{ toYaml $object }}
+{{- else if has $object.kind (list "ServiceAccount" "Service" "PodDisruptionBudget") }}
+---
+{{ toYaml $object }}
+{{- end }}
+{{- end }}
+{{- end }}
+---
+{{ $config }}

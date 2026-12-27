@@ -61,9 +61,9 @@ function secretErrors(
       `${field} is the Secret of backup.target: name a Secret that holds the key of this bucket only`,
     ];
   }
-  if (secret === `${entry.database}-backup`) {
+  if (typeof secret === "string" && secret.endsWith("-backup")) {
     return [
-      `${field} is the name of the password copy of ${entry.database} in the backup namespace, so one would overwrite the other: use another name, for example ${entry.database}-backup-write`,
+      `${field} ends in -backup, the name of the password copy of a database in the backup namespace, so the key could overwrite a password: use another name, for example ${entry.database}-backup-write`,
     ];
   }
   return credentialNameErrors(secret, field);

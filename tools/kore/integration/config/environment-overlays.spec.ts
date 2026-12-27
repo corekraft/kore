@@ -25,22 +25,22 @@ test("the prod overlay passes the repository validation", async () => {
   await assert.doesNotReject(loadRepository("prod"));
 });
 
-test("the nonprod overlay is the kore-nonprod VM with one node, 12 vCPU, 24 GiB and 60 GiB, and is not production", async () => {
+test("the nonprod overlay is the kore-nonprod VM with one node, 12 vCPU, 32 GiB and 60 GiB, and is not production", async () => {
   const { environment } = await loadRepository("nonprod");
   assert.equal(environment.kubeContext, "kore-nonprod");
   assert.equal(environment.nodeCount, 1);
   assert.equal(environment.cluster?.cpus, 12);
-  assert.equal(environment.cluster?.memoryMB, 24576);
+  assert.equal(environment.cluster?.memoryMB, 32768);
   assert.equal(environment.cluster?.diskSize, "60g");
   assert.equal(isProduction(environment), false);
 });
 
-test("the prod overlay is the kore-prod VM with one node, 12 vCPU, 32 GiB and 100 GiB, and is production", async () => {
+test("the prod overlay is the kore-prod VM with one node, 12 vCPU, 24 GiB and 100 GiB, and is production", async () => {
   const { environment } = await loadRepository("prod");
   assert.equal(environment.kubeContext, "kore-prod");
   assert.equal(environment.nodeCount, 1);
   assert.equal(environment.cluster?.cpus, 12);
-  assert.equal(environment.cluster?.memoryMB, 32768);
+  assert.equal(environment.cluster?.memoryMB, 24576);
   assert.equal(environment.cluster?.diskSize, "100g");
   assert.equal(isProduction(environment), true);
 });

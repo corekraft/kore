@@ -11,6 +11,8 @@ Source: [`infra/plans/18-product-lanes.md` § Step 2](../../../../infra/plans/18
 
 Refines: [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), in its section "Open for the owner"; the owner's answer is on [issue #2624](https://github.com/corekraft/kore/issues/2624), 2026-12-02. It reverses [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)'s "self-initialization is the only owner of OpenBao configuration" for the five objects named in the Decision, and nothing else.
 
+Refined by: [The OpenBao vault stack applies only to kore-nonprod, behind an ephemeral read of the cluster name](0384-the-openbao-vault-stack-applies-only-to-kore-nonprod-behind-an-ephemeral-read-of-the-cluster-name.md). That record names the target of the first apply, kore-nonprod, and the read that refuses any other target.
+
 ## Context
 
 [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) runs OpenBao's self-initialization once, and its "Open for the owner" section asks how a new suborg gets its OpenBao role and policy with no human approval. The recommendation there keeps self-initialization the only owner of OpenBao configuration: one Kubernetes-auth role and one templated policy, so that no per-suborg OpenBao object is created.
@@ -42,3 +44,5 @@ No `vault` provider stack exists yet: `infra/tofu/stacks` holds `cloudflare`, `m
 - The 2026-12-07 default in #2624 is withdrawn. The owner's explicit answer replaces it.
 - A plan that deletes or replaces the mount deletes every application secret stored under it, and a replaced auth method breaks every suborg's store until the plan finishes. The guards above stop a normal converge from doing either.
 - The `openbao-secret-provider` capability in [`CAPABILITIES.md`](../CAPABILITIES.md) records this ADR in its decided-by list.
+
+Refined by: [Suborg secrets live in their own KV mount kore-suborgs, and the live proof reads <name>/proof in it](0390-suborg-secrets-live-in-their-own-kv-mount-kore-suborgs-and-the-live-proof-reads-name-proof-in-it.md). That record adds the mount `kore-suborgs`, so the stack owns six objects, not five.

@@ -1,8 +1,8 @@
 ---
 status: accepted
 summary: The client secret of one agent client of kore-nonprod can sit in one systemd encrypted credential on kore-agent-runner, where one unit reads it and gives callers only short access tokens, until the review before the second lane moves or 2027-01-31.
-date: 2026-12-23
-last-verified: 2026-12-23
+date: 2026-12-27
+last-verified: 2026-12-27
 ---
 
 # ADR 0355: The client secret of one agent client on kore-agent-runner is a recorded exception to secrets living only in the store, ending before the second lane moves
@@ -27,11 +27,16 @@ workload there.
 
 Permit one client secret on kore-agent-runner.
 
+Keycloak makes the client secret. The cluster keeps it in the Secret
+`agent-nonprod-lane-oidc`, as record 0431 states. The host holds
+one copy. The declaration of the client names no secret, so it puts no old value back.
+
 ### Scope
 
 - kore-nonprod only.
 - One agent client for one role. Its name is `agent-nonprod-<role>`. The access
-  request to owner-main names the role.
+  request to owner-main names the role. The role is `lane`, so the client is
+  `agent-nonprod-lane`. Record 0431 declares it.
 - Only the audience `agent-runtime`. The client has no other realm role and no
   admin right.
 - The role can act only on its own agent sandboxes.
@@ -43,7 +48,7 @@ Permit one client secret on kore-agent-runner.
 
 - The unit is `kore-runner-token.service` on kore-agent-runner.
 - One unit reads the secret. It reads it from one systemd encrypted credential,
-  `agent-runtime-client-secret`.
+  `agent-runtime-client-secret`. The file of this credential has mode 600.
 - The unit gives a caller only the access token, through a local socket. It
   never gives the client secret.
 - The program of the unit is off by default. The flag `runner-access-token`
@@ -64,24 +69,43 @@ points true before a person enters the value.
 
 root on the host, and each process that can get root, can read it.
 
+So can the administrator of the computer that runs the host.
+
+The administrators of the realm in Keycloak and the administrators of the cluster can also
+read it.
+
+### Who can ask for a token
+
+Each session on the host that can open the socket can ask for a token. All of them act as the
+one client. The client can use three calls only: give a ticket, read the state and read
+the result. So each of them can use these three calls for the sandbox of that client.
+
+The API must
+limit this client to these calls before a person enters the value. This record does not separate the lanes of the host. The review before the second lane
+decides on that.
+
 ### Entry of the value
 
-A person enters the value on the standard input. No agent does this. The
+The person takes the value from Keycloak. A person enters the value on the standard input. No agent does this. The
 command `systemd-creds encrypt` reads the value from the standard input and
 writes the encrypted credential.
 
 ### Rotate
 
-1. A person makes a new secret for the client. The person puts it into the store
-   through the Secrets API, as
-   [`An agent client gets its secret through the Secrets API, and a lane can rotate and delete it`](https://github.com/corekraft/kore/issues/8460)
-   describes.
-2. The person enters the same value on the host again.
-3. The person restarts the unit.
-4. Check that Keycloak refuses the old value.
+No test of these steps ran yet. A test runs before a person puts the secret on the host.
 
-The Secrets API has no route for step 1 now. Until it has one, a leak has one
-answer: Revoke.
+On kore-nonprod, ask owner-main for a line before step 1.
+1. A person makes a new secret for the client in Keycloak.
+2. Check that Keycloak refuses the old secret.
+3. Check that the Secret `agent-nonprod-lane-oidc` holds the new value.
+4. Change one harmless field of the client. Let the provider apply it.
+5. Wait 15 minutes and restart the provider pod. Check again that the old secret fails and
+   that the new one works.
+6. The person enters the new value on the host and restarts the unit.
+7. Check that the unit gives a token.
+
+The lane gets no token between step 1 and step 6. No check prints a value. A token from before step 1 stays valid for 5 minutes at most.
+After a leak, use Revoke first.
 
 ### Revoke
 
@@ -103,6 +127,10 @@ It ends at the review before the second lane moves to an agent sandbox, or on
 2027-01-31, whichever comes first. Then revoke the client. After that date, a
 new decision is necessary.
 
+At the end, the declaration and the Secret in the cluster go too.
+
+A person puts the secret on the host only when the limits of record 0431 work, and only after a go of owner-main. Record 0431 also states the first date for a change on kore-nonprod.
+
 ## Consequences
 
 - No real model credential and no real GitHub credential goes behind the
@@ -111,5 +139,4 @@ new decision is necessary.
   to owner-main. This record makes none of them.
 - Git holds no copy of the secret, not even encrypted. No log, argument list or
   environment variable holds it.
-- A different reader of the value, or a different use of it, is a violation of
-  this record.
+- A reader or a use that neither this record nor record 0431 names is a violation.

@@ -55,5 +55,5 @@ test("the module loads the yaml package only when a record is parsed, so no impo
     "utf8",
   );
   expect(source).not.toMatch(/^import[^\n]*from "yaml"/m);
-  expect(source).toMatch(/await import\("yaml"\)/);
+  expect(source).toMatch(/await loadYaml\(/);
 });

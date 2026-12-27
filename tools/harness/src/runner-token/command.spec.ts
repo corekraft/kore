@@ -28,9 +28,10 @@ function harness(overrides: Partial<RunnerTokenDeps> = {}) {
     once: vi.fn(),
     listen: vi.fn((_path: string, ready: () => void) => ready()),
   };
+  const remove = vi.fn(async () => {});
   const deps = {
     env: ENV,
-    fs: { remove: vi.fn(async () => {}) },
+    fs: { remove },
     fetch: vi.fn<typeof fetch>(),
     createServer: vi.fn((listener: (connection: unknown) => void) => {
       accept = listener;
@@ -47,7 +48,7 @@ function harness(overrides: Partial<RunnerTokenDeps> = {}) {
     await vi.waitFor(() => expect(connection.end).toHaveBeenCalled());
     return connection;
   };
-  return { deps, server, call };
+  return { deps, server, call, remove };
 }
 
 const flag = (on: boolean) =>
@@ -108,8 +109,8 @@ describe("runnerTokenCommand", () => {
   it("starts over a leftover socket file and answers a caller", async () => {
     vi.mocked(tokenAnswer).mockResolvedValue({ error: "No token." });
     let leftover = true;
-    const { deps, server, call } = harness();
-    vi.mocked(deps.fs.remove).mockImplementation(async () => {
+    const { deps, server, call, remove } = harness();
+    vi.mocked(remove).mockImplementation(async () => {
       leftover = false;
     });
     server.listen.mockImplementation((_path, ready) => {
@@ -120,7 +121,7 @@ describe("runnerTokenCommand", () => {
 
     expect(await runnerTokenCommand(ARGS, deps)).toBe(0);
 
-    expect(deps.fs.remove).toHaveBeenCalledWith("/tmp/caller");
+    expect(remove).toHaveBeenCalledWith("/tmp/caller");
     expect((await call()).end).toHaveBeenCalled();
   });
 

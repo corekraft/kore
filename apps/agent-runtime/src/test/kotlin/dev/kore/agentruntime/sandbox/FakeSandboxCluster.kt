@@ -3,6 +3,8 @@ package dev.kore.agentruntime.sandbox
 import java.time.Instant
 
 class FakeSandboxCluster : SandboxCluster {
+    override val keepsRecords = true
+
     private val records = linkedMapOf<String, SandboxRecord>()
 
     private val ended = mutableSetOf<String>()
@@ -33,6 +35,18 @@ class FakeSandboxCluster : SandboxCluster {
         val changed = current.copy(state = state, holder = holder)
         records[id] = changed
         return changed
+    }
+
+    override fun remember(record: SandboxRecord) {
+        val current = records[record.spec.id] ?: return
+        records[record.spec.id] = current.copy(
+            lastActiveAt = record.lastActiveAt,
+            endedBy = record.endedBy,
+            earlyArchive = record.earlyArchive,
+            runState = record.runState,
+            runVersion = record.runVersion,
+            runRequestId = record.runRequestId,
+        )
     }
 
     override fun delete(id: String) {

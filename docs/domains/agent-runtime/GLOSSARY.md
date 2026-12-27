@@ -20,12 +20,22 @@ _Avoid_: Agent substrate, agent host, runner
 **Agent sandbox**:
 One throwaway microVM that runs one agent session, with its own terminals, and
 that no other agent sandbox can see. It belongs to one suborg, and nothing on
-its disk outlives it.
+its disk outlives it. A marked agent sandbox is the one exception to one
+session.
 _Avoid_: Sandbox (alone), session VM, actor, box
+
+**Marked agent sandbox**:
+An agent sandbox with the mark for sign-in, which its start sets. The owner
+signs in to Claude Code in it, and it takes many tickets of one lane. See
+[The Claude sign-in that the owner makes in an agent sandbox is a recorded exception to no token enters an agent sandbox](decisions/0353-the-claude-sign-in-that-the-owner-makes-in-an-agent-sandbox-is-a-recorded-exception-to-no-token-enters-an-agent-sandbox.md).
+_Avoid_: Signed-in sandbox
 
 **Holder**:
 The session or person that uses an agent sandbox at the moment, and so may
-steer it through a grant. An agent sandbox in the warm pool has no holder.
+steer it through a grant. An agent sandbox in the warm pool has no holder. A
+holder that is an agent client does not steer a marked agent sandbox. It gives
+work by ticket number only. See
+[agent-runtime does all of GitHub for a marked agent sandbox, and a result reaches kore only after a reader accepts it](decisions/0360-agent-runtime-does-all-of-github-for-a-marked-agent-sandbox-and-a-result-reaches-kore-only-after-a-reader-accepts-it.md).
 _Avoid_: Owner, tenant, user
 
 **Warm pool**:

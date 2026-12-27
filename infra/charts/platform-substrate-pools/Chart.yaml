@@ -1,0 +1,8 @@
+apiVersion: v2
+name: platform-substrate-pools
+description: The Job that makes the signing key pools of Agent Substrate in the cluster
+type: application
+version: 0.1.0
+appVersion: v1.1.0
+sources:
+  - https://github.com/agent-substrate/substrate/tree/16a64bfcacc70d0c151d3a4be810fe87632f34a5
