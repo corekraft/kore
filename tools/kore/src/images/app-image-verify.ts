@@ -16,7 +16,7 @@ const subjectPattern =
 function lockCommand(service: string, entry: AppImageService): string {
   const frontend =
     entry.components.frontend === undefined ? "" : " --frontend sha256:<hex>";
-  return `kore images lock --environment <name> --service ${service} --commit <40 hex>${frontend} --bff sha256:<hex>`;
+  return `kore images lock --environment <name> --service ${service} --commit <40 hex>${frontend} --bff sha256:<hex> --source <folder>`;
 }
 
 interface PresentComponent {

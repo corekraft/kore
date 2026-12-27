@@ -51,7 +51,7 @@ export async function prepareAppImageCopy(
   const entry: AppImageService | undefined = lock?.services[service];
   if (entry === undefined) {
     throw new Error(
-      `The app image lock of ${name} has no entry for the service ${service}. To fix: run kore images lock for the service, then copy again`,
+      `The app image lock of ${name} has no entry for the service ${service}. To fix: run kore images lock --source <folder> for the service, then copy again`,
     );
   }
   const record = await readServiceSourceRepository(

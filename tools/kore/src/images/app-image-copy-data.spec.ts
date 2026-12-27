@@ -5,6 +5,7 @@ import {
   registryTailnetForwardFlag,
   trustedAppSubjects,
 } from "../config/index.js";
+import { componentRefusal } from "./app-image-components.js";
 import { prepareAppImageCopy } from "./app-image-copy-data.js";
 import { readAppImageLock, type AppImageService } from "./app-image-lock.js";
 import { appImageReference } from "./app-image-reference.js";
@@ -13,6 +14,7 @@ import { tailnetForwardApplies } from "./registry.js";
 import { readServiceSourceRepository } from "./service-source-repository.js";
 
 vi.mock("../config/index.js");
+vi.mock("./app-image-components.js");
 vi.mock("./registry.js");
 vi.mock("./app-image-lock.js");
 vi.mock("./app-image-reference.js");
@@ -152,13 +154,13 @@ test("refuses a copy when the app image lock is missing", async () => {
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
     refusal(
-      "The app image lock of local has no entry for the service board. To fix: run kore images lock for the service, then copy again",
+      "The app image lock of local has no entry for the service board. To fix: run kore images lock --source <folder> for the service, then copy again",
     ),
   );
   expect(readServiceSourceRepository).not.toHaveBeenCalled();
 });
 
-test("refuses a copy of a stale entry with no frontend when its record declares a frontend, naming the record file", async () => {
+test("refuses a copy with the refusal componentRefusal gives for the entry and its record, before it builds any reference", async () => {
   vi.mocked(readAppImageLock).mockResolvedValue({
     version: 1,
     services: {
@@ -168,10 +170,19 @@ test("refuses a copy of a stale entry with no frontend when its record declares 
       },
     },
   });
+  vi.mocked(componentRefusal).mockReturnValue(
+    "app image lock of board has no frontend digest, refused by the record",
+  );
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
-    "its Service record record.yaml needs a frontend",
+    "app image lock of board has no frontend digest, refused by the record",
   );
+  expect(componentRefusal).toHaveBeenCalledWith(
+    service,
+    expect.objectContaining({ file: "record.yaml" }),
+    expect.objectContaining({ commit: entry.commit }),
+  );
+  expect(appImageReference).not.toHaveBeenCalled();
 });
 
 test("refuses a copy when the lock has no entry for the service", async () => {
@@ -182,7 +193,7 @@ test("refuses a copy when the lock has no entry for the service", async () => {
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
     refusal(
-      "The app image lock of local has no entry for the service board. To fix: run kore images lock for the service, then copy again",
+      "The app image lock of local has no entry for the service board. To fix: run kore images lock --source <folder> for the service, then copy again",
     ),
   );
   expect(readServiceSourceRepository).not.toHaveBeenCalled();

@@ -76,11 +76,7 @@ const runner = { run } as unknown as Runner;
 let stderr: MockInstance<typeof process.stderr.write>;
 
 beforeEach(async () => {
-  const actual =
-    await vi.importActual<typeof import("../images/index.js")>(
-      "../images/index.js",
-    );
-  vi.mocked(componentRefusal).mockImplementation(actual.componentRefusal);
+  vi.mocked(componentRefusal).mockReturnValue(undefined);
   vi.mocked(readAppImageLock).mockResolvedValue(lock);
   vi.mocked(trustedAppSubjects).mockReturnValue([subject]);
   vi.mocked(readServiceSourceRepository).mockImplementation(
@@ -106,7 +102,7 @@ function absentWarningFor(service: string): string {
   return warning;
 }
 
-test("refuses a stale entry with no frontend when its record declares a frontend, before it verifies the entry, naming the record file", async () => {
+test("throws the refusal of componentRefusal for a stale entry, before it verifies the entry", async () => {
   vi.mocked(readAppImageLock).mockResolvedValue({
     version: 1,
     services: {
@@ -116,11 +112,27 @@ test("refuses a stale entry with no frontend when its record declares a frontend
       },
     },
   });
+  vi.mocked(componentRefusal).mockReturnValue(
+    "app image lock of ledger has no frontend digest, refused by the record",
+  );
 
   await expect(
     applyGoldenPathAppImages(repositoryWith(flagsOn), runner),
-  ).rejects.toThrow("/repo/services/ledger.yaml needs a frontend");
+  ).rejects.toThrow(
+    "app image lock of ledger has no frontend digest, refused by the record",
+  );
   expect(verifyAppImageService).not.toHaveBeenCalled();
+});
+
+test("the no-lock warning names --frontend as optional and --source, so the command runs for a bff-only service", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue(undefined);
+
+  await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
+
+  const warning = String(vi.mocked(stderr).mock.calls[0]?.[0]);
+  expect(warning).toContain("[--frontend sha256:<hex>]");
+  expect(warning).not.toContain(" --frontend sha256:<hex> --bff");
+  expect(warning).toContain("--source <folder>");
 });
 
 test("the absent warning for a bff-only entry names only --bff, because the entry has no frontend", async () => {
@@ -149,7 +161,7 @@ test("the absent warning for a bff-only entry names only --bff, because the entr
   await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
 
   const warning = absentWarningFor("ledger");
-  expect(warning).toContain("--bff sha256:<hex>");
+  expect(warning).toContain("--bff sha256:<hex> --source <folder>");
   expect(warning).not.toContain("--frontend");
 });
 
@@ -160,7 +172,9 @@ test("the absent warning for an entry with a frontend names --frontend with its 
 
   await applyGoldenPathAppImages(repositoryWith(flagsOn), runner);
 
-  expect(absentWarningFor("ledger")).toContain("--frontend sha256:<hex>");
+  expect(absentWarningFor("ledger")).toContain(
+    "--frontend sha256:<hex> --bff sha256:<hex> --source <folder>",
+  );
 });
 
 test("with golden-path-app-images off, returns the same repository, reads no lock and runs nothing", async () => {
