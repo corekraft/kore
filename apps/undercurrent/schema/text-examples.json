@@ -1,5 +1,5 @@
 {
-  "description": "One set of made-up examples for the rules in text-rules.json. Each text is the joined parts. The harness and the ingest are both tested on this set.",
+  "description": "One set of made-up examples for the rules in text-rules.json. Each text is the joined parts. The harness and the ingest are both tested on this set. An example with isLink is one web address: the harness leaves out each refused one and keeps each allowed one.",
   "refused": [
     { "rule": "at-sign", "parts": ["ask someone", "@", "example.com"] },
     { "rule": "at-sign", "parts": ["ask someone", "%40", "example.com"] },
@@ -57,7 +57,26 @@
     { "rule": "owner-name", "parts": ["see https://github.com/corekraft/kore/blob/main/jun", "ners.md"] },
     { "rule": "name-part", "record": "lane", "parts": ["ask Jo", "se"] },
     { "rule": "relative-path", "record": "lane", "parts": ["read docs/plans/", "one"] },
-    { "rule": "relative-path", "record": "factory", "parts": ["read docs/", "one.md"] }
+    { "rule": "relative-path", "record": "factory", "parts": ["read docs/", "one.md"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/../x.md"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/./x.md"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/docs/.."] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/../../../../other/invented/blob/main/a.md"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/%2E%2E/x.md"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/%2e/x.md"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/docs/%2E%2E"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/%252E%252E/x.md"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/./kore/issues/1"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/%2E/kore/issues/1"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/../corekraft/kore/issues/1"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https://github.com/corekraft/kore/issues/1/.."] },
+    { "rule": "web-address", "isLink": true, "parts": ["https:github.com/corekraft/kore/pull/11"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https:github.com/corekraft/kore/issues/1"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https:/github.com/corekraft/kore/issues/1"] },
+    { "rule": "web-address", "isLink": true, "parts": ["HTTPS:github.com/corekraft/kore/issues/1"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https:github.com/corekraft/other/issues/1"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https:github.com/corekraft/kore/blob/main/docs/x.md"] },
+    { "rule": "web-address", "isLink": true, "parts": ["https:\\\\github.com\\corekraft\\kore\\issues\\1"] }
   ],
   "allowed": [
     { "parts": ["The lead waits on the review of the second step"] },
@@ -70,7 +89,10 @@
     { "parts": ["https://github.com/corekraft/kore/commit/0123456789abcdef0123456789abcdef01234567"] },
     { "parts": ["https://github.com/corekraft/kore/blob/main/docs/decisions/0401-the-harness-cockpit-check.md"] },
     { "record": "snapshot", "parts": ["infra/plans/19-capability-tiers.md"] },
-    { "record": "snapshot", "parts": ["The work that was due in Jun 2026"] }
+    { "record": "snapshot", "parts": ["The work that was due in Jun 2026"] },
+    { "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/.github/workflows/cockpit-lane-post.yml"] },
+    { "isLink": true, "parts": ["https://github.com/corekraft/kore/blob/main/docs/a..b.md"] },
+    { "isLink": true, "parts": ["https://github.com/corekraft/kore/pull/11"] }
   ],
   "allowedSlugs": ["undercurrent", "record-text-check", "a", "0123456789abcdef012"],
   "refusedSlugs": ["0123456789abcdef0123", "lane-0123456789abcdef0123-x", "Upper", "with space", "a-slug-that-is-far-too-long-for-the-layout"]

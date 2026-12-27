@@ -22,14 +22,14 @@ export const RULE_SHAPES: Record<string, RegExp> = {
   "long-run": /[A-Za-z0-9+_=]{32,}/u,
   "long-token": /[A-Za-z0-9+/_=-]{32,}/u,
   "path-start": /(?<![\p{L}\p{Nd}])\/[^\s/]/u,
-  "web-address": /:\/\/|https:[\\/]*github\.com[\\/](?!corekraft[\\/])/iu,
+  "web-address": /:\/\/|https:[\\/]*github\.com[\\/]/iu,
   "owner-name": /jun[\s._-]*jose|junners/iu,
   "name-part": /(?<!\p{L})(?:jun|jose)(?!\p{L})/iu,
   "relative-path": /[\w.-]+\/[\w.-]+\/|[\w-]+\/[\w-]+\.[a-z]{1,5}\b/u,
 };
 
 export const LINK_SHAPE =
-  /https:\/\/github\.com\/(?<repository>[\w.-]+\/[\w.-]+)\/(?:(?:issues|pull|actions\/runs)\/[0-9]+|commit\/[0-9a-f]{7,40}|blob\/main\/(?<path>[\w.-]+(?:\/[\w.-]+)*))(?:#issuecomment-[0-9]+)?(?![\w/\\#?%&=@+~-])(?!\.\w)/gu;
+  /https:\/\/github\.com\/(?<repository>(?!\.{1,2}(?![\w.-]))[\w.-]+\/(?!\.{1,2}(?![\w.-]))[\w.-]+)\/(?:(?:issues|pull|actions\/runs)\/[0-9]+|commit\/[0-9a-f]{7,40}|blob\/main\/(?<path>(?!\.{1,2}(?![\w.-]))[\w.-]+(?:\/(?!\.{1,2}(?![\w.-]))[\w.-]+)*))(?:#issuecomment-[0-9]+)?(?![\w/\\#?%&=@+~-])(?!\.\w)/gu;
 
 export const SLUG_SHAPE = /^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$/u;
 

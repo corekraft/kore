@@ -32,6 +32,13 @@ private val plainTexts =
         "see (https://github.com/corekraft/kore/issues/1), then stop",
     )
 
+private val linkTextsNotAllowed =
+    listOf(
+        "https://github.com/corekraft/kore/blob/main/../x.md",
+        "https://github.com/corekraft/kore/blob/main/%2E%2E/x.md",
+        "https:github.com/corekraft/kore/issues/1",
+    )
+
 private const val HEX_RUN_NAME = "lane-0123456789abcdef0123"
 
 private fun post(json: String) = JsonMapper.builder().build().readTree(json)
@@ -59,6 +66,14 @@ class CockpitTextCheckTest :
                 }
             }
 
+            it("refuses each web address that is not an allowed link, at its pointer") {
+                for (text in linkTextsNotAllowed) {
+                    val record = post("""{"note":"$text"}""")
+
+                    check.refusals("snapshot", record) shouldContainExactly listOf("/note")
+                }
+            }
+
             it("refuses a key that a rule finds and gives its place, not the key") {
                 val record = post("""{"uptime":{"10.20.30.40":1}}""")
 
@@ -82,6 +97,16 @@ class CockpitTextCheckTest :
         }
 
         describe("the stricter text check with its flag off") {
+            it("takes each web address that is not an allowed link") {
+                val check = CockpitTextCheck({ emptySet() }) {}
+
+                for (text in linkTextsNotAllowed) {
+                    val record = post("""{"note":"$text"}""")
+
+                    check.refusals("snapshot", record).shouldBeEmpty()
+                }
+            }
+
             it("refuses nothing and reports the lane, each field and a count, with no text") {
                 val lines = mutableListOf<String>()
                 val check = CockpitTextCheck({ emptySet() }) { lines += it }

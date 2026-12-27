@@ -3,10 +3,11 @@ import { brokenRulesOf, isAllowedLink, isCommitValue } from "./text-rules.js";
 export const REWORD_FIX =
   "Remove a token, an owner name, an email address, a network address or a file path, and reword a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. Then run the command again:";
 
+const WEB_ADDRESS_START = /^https:[\\/]*github\.com[\\/]/iu;
+
 export function isLeftOutLink(url: string): boolean {
   return (
-    !isAllowedLink(url) &&
-    (url.startsWith("https://github.com/") || !URL.canParse(url))
+    !isAllowedLink(url) && (WEB_ADDRESS_START.test(url) || !URL.canParse(url))
   );
 }
 

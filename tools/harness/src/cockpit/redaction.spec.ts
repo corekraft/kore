@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import examples from "../../../../apps/undercurrent/schema/text-examples.json" with { type: "json" };
 import { findSecrets, isLeftOutLink } from "./redaction.js";
 
 const RESOLVES_OUTSIDE_CORE = [
@@ -267,9 +268,9 @@ describe("findSecrets judges each spelling of a web address", () => {
   });
 
   it.each(["https:github.com/corekraft/kore/pull/11"])(
-    "passes a corekraft web address without the double slash, case %#",
+    "refuses a corekraft web address without the double slash, case %#",
     (title) => {
-      expect(findSecrets({ title })).toEqual([]);
+      expect(findSecrets({ title })).toEqual(["$.title"]);
     },
   );
 
@@ -288,4 +289,30 @@ describe("isLeftOutLink leaves out a value that is not a readable web address", 
       expect(isLeftOutLink(url)).toBe(true);
     },
   );
+});
+
+interface LinkExample {
+  isLink?: boolean;
+  parts: string[];
+}
+
+const linkForms: LinkExample[] = examples.refused;
+const allowedLinks: LinkExample[] = examples.allowed;
+
+describe("isLeftOutLink leaves out each web address that is not an allowed link", () => {
+  it.each(
+    linkForms
+      .filter((each) => each.isLink === true)
+      .map((each) => each.parts.join("")),
+  )("leaves out %j", (url) => {
+    expect(isLeftOutLink(url)).toBe(true);
+  });
+
+  it.each(
+    allowedLinks
+      .filter((each) => each.isLink === true)
+      .map((each) => each.parts.join("")),
+  )("keeps the allowed link %j", (url) => {
+    expect(isLeftOutLink(url)).toBe(false);
+  });
 });
