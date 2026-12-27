@@ -1454,7 +1454,7 @@ test("the mirror job verifies the pulled digest, upstream provenance, and the co
     /crane digest "\$ref"/,
     /verify_with_retry "\$name" "\$tuf_root" "\$verify_err" \\\n\s+--certificate-identity "\$upstream_identity"/,
     /link-mirror-package\.sh "\$MIRROR\/\$name"/,
-    /crane copy "\$ref" "\$MIRROR\/\$name:\$TAG"/,
+    /crane copy "\$ref" "\$MIRROR\/\$name:\$tag"/,
     /cosign sign --yes "\$MIRROR\/\$name@\$digest"/,
     /verify_with_retry "\$name" "\$tuf_root" "\$verify_err" \\\n\s+--certificate-identity "\$IDENTITY"/,
   ];
@@ -1516,6 +1516,18 @@ const stubIssuer = "https://token.actions.githubusercontent.com";
 const stubIdentity =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v9.9.9";
 const stubTag = "v9.9.9";
+const stubNextDigest = `sha256:${"b".repeat(64)}`;
+const stubNext = (name) => ({
+  image: `ghcr.io/example/${name}@${stubNextDigest}`,
+  evidence: {
+    provenance: {
+      signed: true,
+      issuer: stubIssuer,
+      identity:
+        "https://github.com/example/kore-stub/release.yaml@refs/tags/v1.0.0",
+    },
+  },
+});
 
 const craneStub = [
   "#!/usr/bin/env bash",
@@ -1576,6 +1588,7 @@ function runMirrorSteps({
   legacy = "false",
   tagDigest = "",
   extra = [],
+  next = [],
   rules = "",
   workflowText = release(),
 }) {
@@ -1619,6 +1632,7 @@ function runMirrorSteps({
       join(work, "infra", "catalog", "approved-images.yaml"),
       JSON.stringify({
         images: extra.map((name) => ({
+          ...(next.includes(name) ? { next: stubNext(name) } : {}),
           image: `ghcr.io/example/${name}@${stubDigest}`,
           name,
           evidence: {
@@ -2034,6 +2048,78 @@ test("a cosign sign that fails fails the image at once, with one sign call and n
   assert.equal(countCalls(run, "sign", "mirror/kore-stub@"), 1, run.calls.join("\n"));
   assert.equal(retryLines(run).length, 0, run.stdout);
   assert.match(run.stderr, /kore-stub: mirror failed with exit 5/);
+});
+
+test("a next digest is copied under the next tag, signed and verified, and no other tag moves to it", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1"],
+    next: ["kore-stub-1"],
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const nextRef = `${stubMirror}/kore-stub-1@${stubNextDigest}`;
+  assert.deepEqual(
+    run.calls.filter(
+      (call) => call.startsWith("crane copy") && call.includes(stubNextDigest),
+    ),
+    [
+      `crane copy ghcr.io/example/kore-stub-1@${stubNextDigest} ${stubMirror}/kore-stub-1:${stubTag}-next`,
+    ],
+  );
+  assertCallsInOrder(
+    run.calls.filter((call) => call.includes(stubNextDigest)),
+    [
+      `crane copy ghcr.io/example/kore-stub-1@${stubNextDigest} ${stubMirror}/kore-stub-1:${stubTag}-next`,
+      `cosign sign --yes ${nextRef}`,
+      `cosign verify --certificate-identity ${stubIdentity} --certificate-oidc-issuer ${stubIssuer} ${nextRef}`,
+    ],
+  );
+});
+
+test("the approved digest of an image with a next digest keeps the release tag and its own signature", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1"],
+    next: ["kore-stub-1"],
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const approvedRef = `${stubMirror}/kore-stub-1@${stubDigest}`;
+  assertCallsInOrder(
+    run.calls.filter((call) => call.includes(stubDigest)),
+    [
+      `crane copy ghcr.io/example/kore-stub-1@${stubDigest} ${stubMirror}/kore-stub-1:${stubTag}`,
+      `cosign sign --yes ${approvedRef}`,
+      `cosign verify --certificate-identity ${stubIdentity} --certificate-oidc-issuer ${stubIssuer} ${approvedRef}`,
+    ],
+  );
+});
+
+test("a next digest stays out of the platform image lock, which holds only the approved digests", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub-1"],
+    next: ["kore-stub-1"],
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.lockStatus, 0);
+  const entries = JSON.parse(run.lock).entries;
+  assert.deepEqual(Object.keys(entries).sort(), ["kore-stub", "kore-stub-1"]);
+  assert.equal(
+    entries["kore-stub-1"].mirror,
+    `${stubMirror}/kore-stub-1@${stubDigest}`,
+  );
+  assert.equal(run.lock.includes(stubNextDigest), false);
+});
+
+test("a repeated mirror name stops the step before any copy, even when the repeated image has a next digest", () => {
+  const run = runMirrorSteps({
+    held: false,
+    extra: ["kore-stub"],
+    next: ["kore-stub"],
+  });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /duplicate mirror name: kore-stub/);
+  assert.deepEqual(run.calls, []);
 });
 
 test("the mirror job emits a versioned platform image lock artifact beside the app lock", () => {

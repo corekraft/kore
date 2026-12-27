@@ -496,6 +496,7 @@ jobs:
           # A repeated name would overwrite a mirrored copy and collapse a lock entry.
           repeated="$(jq -r .name approved.ndjson | sort | uniq -d)"
           [ -z "$repeated" ] || { echo "duplicate mirror name: $repeated" >&2; exit 1; }
+          jq -c '.images[] | select(.next != null) | {ref: .next.image, name: .name, provenance: .next.evidence.provenance, next: true}' infra/catalog/approved-images.yaml >> approved.ndjson
           mkdir entries
           warm_tuf="$(mktemp -d)"
           trap 'rm -rf "$warm_tuf"' EXIT
@@ -513,11 +514,12 @@ jobs:
           }
           mirror_one() {
             local index="$1" seed="$2"
-            local ref name digest upstream pulled upstream_issuer upstream_identity provenance copied tagged tuf_root verify_err
+            local ref name digest upstream pulled upstream_issuer upstream_identity provenance copied tagged tag tuf_root verify_err
             ref="$(jq -r .ref <<< "$seed")"
             name="$(jq -r .name <<< "$seed")"
             digest="${ref##*@}"
             upstream="${ref%@*}"
+            if [ "$(jq -r '.next // false' <<< "$seed")" = true ]; then tag="$TAG-next"; else tag="$TAG"; fi
             job_dir="$(mktemp -d)"
             trap 'rm -rf "$job_dir"' EXIT
             tuf_root="$job_dir/tuf"
@@ -546,15 +548,15 @@ jobs:
             # stays bit-identical.
             CRANE="mise exec -- crane" .github/scripts/link-mirror-package.sh "$MIRROR/$name"
             if mise exec -- crane manifest "$MIRROR/$name@$digest" > /dev/null 2>&1; then
-              mise exec -- crane tag "$MIRROR/$name@$digest" "$TAG"
-              tagged="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
+              mise exec -- crane tag "$MIRROR/$name@$digest" "$tag"
+              tagged="$(mise exec -- crane digest "$MIRROR/$name:$tag")"
               if [ "$tagged" != "$digest" ]; then
                 echo "$name: mirror digest $tagged differs from upstream $digest" >&2
                 exit 1
               fi
             else
-              mise exec -- crane copy "$ref" "$MIRROR/$name:$TAG"
-              copied="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
+              mise exec -- crane copy "$ref" "$MIRROR/$name:$tag"
+              copied="$(mise exec -- crane digest "$MIRROR/$name:$tag")"
               if [ "$copied" != "$digest" ]; then
                 echo "$name: mirror digest $copied differs from upstream $digest" >&2
                 exit 1
@@ -601,7 +603,10 @@ jobs:
           while [ "${#running_pids[@]}" -gt 0 ]; do reap_oldest; done
           [ "$failed_code" -eq 0 ] || exit "$failed_code"
           : > entries.ndjson
-          for index in "${!seeds[@]}"; do cat "entries/$index.ndjson" >> entries.ndjson; done
+          for index in "${!seeds[@]}"; do
+            if [ "$(jq -r '.next // false' <<< "${seeds[$index]}")" = true ]; then continue; fi
+            cat "entries/$index.ndjson" >> entries.ndjson
+          done
       - name: Write the platform image lock
         run: |
           jq -s --arg signer "$IDENTITY" \
