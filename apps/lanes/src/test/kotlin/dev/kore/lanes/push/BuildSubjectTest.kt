@@ -342,13 +342,13 @@ class BuildSubjectTest {
     }
 
     @Test
-    fun `refuses the subject when a list item title holds a joined token, naming the link and not the token`() {
+    fun `accepts an ask with a joined token in its title, replaces the title with a neutral one, and keeps the link and total`() {
         val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
 
-        val refusal = refusedWith(SourceFields(asks = listOf(item(title = "Ask for $token")), fieldsReadAt = readAt))
+        val subject = builtWith(SourceFields(asks = listOf(item(title = "Ask for $token")), fieldsReadAt = readAt))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).contains(linkOf8291).doesNotContain(token)
+        assertThat(subject.asks?.total).isEqualTo(1)
+        assertThat(subject.asks?.items?.single()).isEqualTo(LaneItem(title = "Title not shown", link = linkOf8291))
     }
 
     @Test
@@ -365,31 +365,38 @@ class BuildSubjectTest {
     }
 
     @Test
-    fun `refuses the subject when a list item has an empty title, and names its link`() {
-        val refusal = refusedWith(SourceFields(asks = listOf(item(title = "")), fieldsReadAt = readAt))
+    fun `accepts an ask with an empty title, replaces it with a neutral one, and keeps the link and total`() {
+        val subject = builtWith(SourceFields(asks = listOf(item(title = "")), fieldsReadAt = readAt))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).contains(linkOf8291)
+        assertThat(subject.asks?.total).isEqualTo(1)
+        assertThat(subject.asks?.items?.single()).isEqualTo(LaneItem(title = "Title not shown", link = linkOf8291))
     }
 
     @Test
-    fun `refuses the subject when a current work item title holds a joined token, and the message does not hold it`() {
+    fun `accepts a current work item with a joined token in its title, replaces the title with a neutral one, and keeps the link and total`() {
         val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
 
-        val refusal = refusedWith(SourceFields(currentWork = listOf(item(title = "Work on $token")), fieldsReadAt = readAt))
+        val subject = builtWith(SourceFields(currentWork = listOf(item(title = "Work on $token")), fieldsReadAt = readAt))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).contains(linkOf8291).doesNotContain(token)
+        assertThat(subject.currentWork?.total).isEqualTo(1)
+        assertThat(subject.currentWork?.items?.single()).isEqualTo(LaneItem(title = "Title not shown", link = linkOf8291))
     }
 
     @Test
-    fun `refuses the subject when a blocker title holds a joined token, and the message does not hold it`() {
+    fun `accepts a blocker with a joined token in its title, replaces the title with a neutral one, and keeps the link and total`() {
         val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
 
-        val refusal = refusedWith(SourceFields(blockers = listOf(blockerOf(title = "Blocked by $token")), fieldsReadAt = readAt))
+        val subject = builtWith(SourceFields(blockers = listOf(blockerOf(title = "Blocked by $token")), fieldsReadAt = readAt))
 
-        assertThat(refusal.code).isEqualTo("subject-refused")
-        assertThat(refusal.message).contains("blocker").doesNotContain(token)
+        assertThat(subject.blockers?.total).isEqualTo(1)
+        assertThat(subject.blockers?.items?.single()).isEqualTo(
+            LaneBlocker(
+                title = "Title not shown",
+                link = linkOf8291,
+                blockerLink = "https://github.com/corekraft/kore/issues/8000",
+                blockerProduct = "undercurrent",
+            ),
+        )
     }
 
     @Test
@@ -443,5 +450,95 @@ class BuildSubjectTest {
         assertThat(subject.pullRequests?.total).isEqualTo(10)
         assertThat(subject.blockers?.total).isEqualTo(5)
         assertThat(subject.asks?.total).isEqualTo(5)
+    }
+
+    @Test
+    fun `accepts a current work item with an empty title, replaces it with a fixed title, and keeps the link and total`() {
+        val fields = SourceFields(currentWork = listOf(item(title = "")), fieldsReadAt = readAt)
+
+        val subject = builtWith(fields)
+
+        assertThat(subject.currentWork?.total).isEqualTo(1)
+        assertThat(subject.currentWork?.items?.single()).isEqualTo(LaneItem(title = "Title not shown", link = linkOf8291))
+    }
+
+    @Test
+    fun `accepts an ask with a refused title that holds a token, replaces it with a fixed title, and keeps the link and total`() {
+        val token = listOf("ghp", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val fields = SourceFields(asks = listOf(item(title = "Ask for $token")), fieldsReadAt = readAt)
+
+        val subject = builtWith(fields)
+
+        assertThat(subject.asks?.total).isEqualTo(1)
+        assertThat(subject.asks?.items?.single()).isEqualTo(LaneItem(title = "Title not shown", link = linkOf8291))
+    }
+
+    @Test
+    fun `accepts a pull request with a refused title that holds an at sign, replaces it with a fixed title, and keeps the link and total`() {
+        val fields = SourceFields(pullRequests = listOf(item(title = "Bump @types/node")), fieldsReadAt = readAt)
+
+        val subject = builtWith(fields)
+
+        assertThat(subject.pullRequests?.total).isEqualTo(1)
+        assertThat(subject.pullRequests?.items?.single()).isEqualTo(LaneItem(title = "Title not shown", link = linkOf8291))
+    }
+
+    @Test
+    fun `accepts a blocker with a refused title that holds a PEM marker, replaces it with a fixed title, and keeps the link and total`() {
+        val fields = SourceFields(blockers = listOf(blockerOf(title = "Paste -----BEGIN KEY----- here")), fieldsReadAt = readAt)
+
+        val subject = builtWith(fields)
+
+        assertThat(subject.blockers?.total).isEqualTo(1)
+        assertThat(subject.blockers?.items?.single()).isEqualTo(
+            LaneBlocker(
+                title = "Title not shown",
+                link = linkOf8291,
+                blockerLink = "https://github.com/corekraft/kore/issues/8000",
+                blockerProduct = "undercurrent",
+            ),
+        )
+    }
+
+    @Test
+    fun `cuts a list item title at a whole character to at most 80 UTF-16 units, not in the middle of a multi-unit character`() {
+        val emoji = "🎉"
+        val titleWithEmoji = "Work " + emoji.repeat(50)
+        val fields = SourceFields(currentWork = listOf(item(title = titleWithEmoji)), fieldsReadAt = readAt)
+
+        val subject = builtWith(fields)
+
+        val title = subject.currentWork?.items?.single()?.title ?: ""
+        val utf16Units = title.toCharArray().size
+        assertThat(utf16Units).isLessThanOrEqualTo(80)
+        assertThat(title).doesNotContain("\uD800")
+    }
+
+    @Test
+    fun `cuts a request title at a whole character to at most 120 UTF-16 units, not in the middle of a multi-unit character`() {
+        val emoji = "🎉"
+        val titleWithEmoji = "Show the age of the run. " + emoji.repeat(60)
+        val subject = builtOf(listOf(request("1", Station.LIVE, title = titleWithEmoji)))
+
+        val title = subject.requests.single().title
+        val utf16Units = title.toCharArray().size
+        assertThat(utf16Units).isLessThanOrEqualTo(120)
+        assertThat(title).doesNotContain("\uD800")
+    }
+
+    @Test
+    fun `includes both a valid item and an item with a refused title in the same list`() {
+        val token = listOf("gho", "abcdefghijklmnopqrstuvwxyz0123").joinToString("_")
+        val fields =
+            SourceFields(
+                asks = listOf(item(title = "Valid ask"), item(title = "Invalid ask with $token")),
+                fieldsReadAt = readAt,
+            )
+
+        val subject = builtWith(fields)
+
+        assertThat(subject.asks?.total).isEqualTo(2)
+        assertThat(subject.asks?.items?.map { it.title })
+            .containsExactly("Valid ask", "Title not shown")
     }
 }

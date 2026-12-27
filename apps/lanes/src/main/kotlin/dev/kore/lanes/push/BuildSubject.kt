@@ -141,6 +141,19 @@ private fun problemIn(text: String): String? =
 
 private fun refused(message: String): SubjectBuild.Refused = SubjectBuild.Refused(SUBJECT_REFUSED, message)
 
+private fun takeAtCharacter(text: String, maxUtf16Units: Int): String {
+    if (text.isEmpty()) return text
+    var utf16Count = 0
+    for (i in text.indices) {
+        val char = text[i]
+        utf16Count += if (char.code > 0xFFFF) 2 else 1
+        if (utf16Count > maxUtf16Units) {
+            return text.substring(0, i)
+        }
+    }
+    return text
+}
+
 private fun bandRank(band: Band): Int =
     when (band) {
         Band.OLD -> 0
@@ -157,32 +170,26 @@ private fun fieldsRefusalOf(fields: SourceFields): SubjectBuild.Refused? {
                 "Give fieldsReadAt that time, then push again.",
         )
     }
-    fields.currentWork?.firstNotNullOfOrNull { itemRefusalOf(it, "current work item") }?.let { return it }
-    fields.blockers?.firstNotNullOfOrNull { blockerRefusalOf(it) }?.let { return it }
-    fields.asks?.firstNotNullOfOrNull { itemRefusalOf(it, "ask") }?.let { return it }
-    fields.pullRequests?.firstNotNullOfOrNull { itemRefusalOf(it, "pull request") }?.let { return it }
+    fields.currentWork?.firstNotNullOfOrNull { itemLinkRefusalOf(it, "current work item") }?.let { return it }
+    fields.blockers?.firstNotNullOfOrNull { blockerLinkRefusalOf(it) }?.let { return it }
+    fields.asks?.firstNotNullOfOrNull { itemLinkRefusalOf(it, "ask") }?.let { return it }
+    fields.pullRequests?.firstNotNullOfOrNull { itemLinkRefusalOf(it, "pull request") }?.let { return it }
     return null
 }
 
-private fun itemRefusalOf(item: SourceItem, kind: String): SubjectBuild.Refused? {
-    val named = itemNameOf(kind, item.link)
-    if (item.title.isEmpty()) {
-        return refused("The title of $named is empty. Give it a title of 1 to $MAX_ITEM_TITLE_CHARACTERS characters, then push again.")
-    }
-    problemIn(item.title)?.let { problem ->
-        return refused("The title of $named holds text that Lanes refuses ($problem). Remove it from the title, then push again.")
-    }
+private fun itemLinkRefusalOf(item: SourceItem, kind: String): SubjectBuild.Refused? {
     if (!isValidLink(item.link)) {
+        val titleForMessage = if (isNameableByTitle(item.title)) " titled ${quoted(item.title)}" else ""
         return refused(
-            "The link of the $kind titled ${quoted(item.title)} must be at most $MAX_LINK_CHARACTERS characters and match " +
+            "The link of the $kind$titleForMessage must be at most $MAX_LINK_CHARACTERS characters and match " +
                 "https://github.com/corekraft/<repo>/issues/<number> or .../pull/<number>. Link it by that address, then push again.",
         )
     }
     return null
 }
 
-private fun blockerRefusalOf(blocker: SourceBlocker): SubjectBuild.Refused? {
-    itemRefusalOf(SourceItem(blocker.title, blocker.link), "blocker")?.let { return it }
+private fun blockerLinkRefusalOf(blocker: SourceBlocker): SubjectBuild.Refused? {
+    itemLinkRefusalOf(SourceItem(blocker.title, blocker.link), "blocker")?.let { return it }
     if (!isValidLink(blocker.blockerLink)) {
         return refused(
             "The blocking link of ${itemNameOf("blocker", blocker.link)} must be at most $MAX_LINK_CHARACTERS characters and match " +
@@ -197,6 +204,8 @@ private fun blockerRefusalOf(blocker: SourceBlocker): SubjectBuild.Refused? {
     }
     return null
 }
+
+private fun shouldReplaceTitle(title: String): Boolean = title.isEmpty() || problemIn(title) != null
 
 private fun itemNameOf(kind: String, link: String): String =
     if (isValidLink(link)) "the $kind at $link" else "a $kind with an invalid link"
@@ -229,15 +238,20 @@ private fun listsOf(fields: SourceFields): SubjectLists =
 private fun <S, T> capped(source: List<S>?, limit: Int, make: (S) -> T): LaneList<T>? =
     source?.let { LaneList(total = it.size, items = it.take(limit).map(make)) }
 
-private fun itemOf(source: SourceItem): LaneItem = LaneItem(source.title.take(MAX_ITEM_TITLE_CHARACTERS), source.link)
+private fun itemOf(source: SourceItem): LaneItem {
+    val title = if (shouldReplaceTitle(source.title)) "Title not shown" else takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
+    return LaneItem(title, source.link)
+}
 
-private fun blockerOf(source: SourceBlocker): LaneBlocker =
-    LaneBlocker(
-        title = source.title.take(MAX_ITEM_TITLE_CHARACTERS),
+private fun blockerOf(source: SourceBlocker): LaneBlocker {
+    val title = if (shouldReplaceTitle(source.title)) "Title not shown" else takeAtCharacter(source.title, MAX_ITEM_TITLE_CHARACTERS)
+    return LaneBlocker(
+        title = title,
         link = source.link,
         blockerLink = source.blockerLink,
         blockerProduct = source.blockerProduct,
     )
+}
 
 private fun subjectOf(
     product: String,
@@ -269,7 +283,7 @@ private fun laneRequestOf(candidate: Candidate): LaneRequest {
     val source = candidate.line.request
     return LaneRequest(
         key = source.key,
-        title = source.title.take(MAX_TITLE_CHARACTERS),
+        title = takeAtCharacter(source.title, MAX_TITLE_CHARACTERS),
         link = source.link,
         station = candidate.station.name.lowercase(),
         spendCents = candidate.line.spendCents,
