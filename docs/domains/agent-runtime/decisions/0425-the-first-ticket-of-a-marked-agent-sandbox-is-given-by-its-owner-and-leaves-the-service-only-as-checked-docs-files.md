@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: For the first ticket of a marked agent sandbox, and for the three text tickets that When to decide again names, its owner gives the work with their own sign-in (as a bridge, an agent session can use that sign-in), the service gives only docs/ and the ticket text, and only checked Markdown files below docs/ leave the service, copied by a named operator.
+summary: For the first ticket of a marked agent sandbox, and for the three text tickets that When to decide again names, its owner gives the work with their own sign-in (as a bridge, an agent session can use that sign-in), the service gives only docs/ and the ticket text, and only checked Markdown files below docs/ leave the service, copied by a named operator. Changed by the amendment of 2026-12-27 at the end of this record.
 date: 2026-12-26
 last-verified: 2026-12-26
 ---
@@ -77,11 +77,11 @@ A confirmation by the helper is not the same proof as a confirmation by the pers
 ### What the sandbox gets
 
 - The service gives the sandbox only the folder `docs/` of `main`, and the title
-  and the body of the ticket.
+  and the body of the ticket. Changed by [the amendment of 2026-12-27](#amendment-2026-12-27-many-tickets-in-one-sandbox-and-the-files-of-a-code-ticket).
 
 ### What may leave the sandbox
 
-- Only files with the suffix `.md` below `docs/` may leave.
+- Only files with the suffix `.md` below `docs/` may leave. Changed by [the amendment of 2026-12-27](#amendment-2026-12-27-many-tickets-in-one-sandbox-and-the-files-of-a-code-ticket).
 - A file below `docs/agents/` may not leave.
 - No file named `AGENTS.md` or `CLAUDE.md` may leave, in any folder.
 
@@ -126,11 +126,11 @@ A confirmation by the helper is not the same proof as a confirmation by the pers
   [feat(agent-runtime): the runner holds the client secret under one recorded exception and hands out only short access tokens, off by default](https://github.com/corekraft/kore/pull/8514)
   would add: they come back before an agent client gives work.
 - Only `docs/` as source: the whole tree comes back before a ticket must read or
-  change other files.
+  change other files. Changed by [the amendment of 2026-12-27](#amendment-2026-12-27-many-tickets-in-one-sandbox-and-the-files-of-a-code-ticket).
 - No comments of the ticket: they come back with a rule that says whose comments
   a sandbox can read.
 - One ticket for each sandbox: a second ticket comes back when a new sign-in for
-  each ticket costs the person too much time.
+  each ticket costs the person too much time. Changed by [the amendment of 2026-12-27](#amendment-2026-12-27-many-tickets-in-one-sandbox-and-the-files-of-a-code-ticket).
 - No result that the service takes by itself and no notice of a wait: they come
   back before a ticket runs without the person.
 - No refusal of a ticket of another product: it comes back before a second product
@@ -144,3 +144,64 @@ A confirmation by the helper is not the same proof as a confirmation by the pers
 The owner of the sandbox may fetch the checked result by the API. The person needs the result, and no named operator reads files in the service pod for it, so the owner reads it directly through the route instead of waiting for a manual copy. This refinement replaces the earlier sentences "No API answer holds text of the sandbox" and "A result leaves the service only as a copy that a named operator makes".
 
 The route is `GET /api/v1/agent-sandboxes/{id}/work/result`. It answers only the owner, the same way the start call checks the person. It answers exactly the stored bytes of the result, with the reader, the digest and the pull request unchanged. It gives no other text of the sandbox and answers with a fixed code when no checked result is ready.
+
+## Amendment 2026-12-27: many tickets in one sandbox, and the files of a code ticket
+
+Decided by: owner, 2026-12-27.
+
+This amendment replaces the line "One ticket for each sandbox" and the line on `docs/` as the only source.
+It holds only while its flags are on. Both flags are off.
+
+### Many tickets on one sign-in
+
+- One marked agent sandbox takes further tickets of one product, for 7 days at most.
+- It takes one ticket at a time.
+- The next ticket starts only after one of two takes the checked result of the ticket before.
+- The two are the person, and the Lanes client under the record of the consent of the Lanes client.
+- After 7 days the service deletes the sandbox. A result that nobody took is lost. Then the owner signs in to a new one.
+- Each new ticket starts from a clean work folder.
+- One sign-in of the owner covers these tickets. The sign-in stays in the sandbox the whole time.
+- Each agent in the sandbox can read that sign-in.
+- A red run of the pull request goes back to the same sandbox, for the same ticket. This is not built yet.
+- The flag `agent-runtime.ticket-work-repeat` guards the further tickets.
+
+### What a code ticket may change
+
+The owner decided that a code ticket may change the repository, with five exceptions.
+The five are guards, workflows, rights, passwords and keys, and files of the live site.
+A fixed rule in the service refuses these five, also when a ticket names them.
+
+The first stage is narrower than that. A file leaves only when the section "Files" of the ticket names it.
+It must also have one of these forms:
+
+- a source folder of an app
+- `tools/kore/src/` or `tools/kore/integration/`
+- a Markdown file below `docs/`, but no decision, no idea and no agent document
+- one of the two relay files of the sandbox image
+
+In these forms, the service also refuses:
+
+- `apps/grants/` and `apps/credential-provider/`
+- each resources folder and each migration folder
+- the security, ticket-result and contract folders of the command line tool
+- its own source
+- each path where a folder name or a file name shows guards, rights, passwords or sign-in
+
+The service tests each changed path. When it refuses one path, no part of the result leaves.
+
+The answer names the refused path only when the path is printable ASCII, is short, and holds no secret form.
+That name is the one text of the sandbox that an answer can hold apart from the checked result.
+
+A section Files applies before the two-file list of [One ticket of a marked agent sandbox may bring out two image files of the relay, and no other code](0428-one-ticket-of-a-marked-agent-sandbox-may-bring-out-two-image-files-of-the-relay-and-no-other-code.md). A ticket with no section Files keeps the rules of that record and of the documents.
+
+The sandbox also gets the named files as source.
+The flag `agent-runtime.ticket-work-paths` guards these rules. With the flag off, the rules above for documents hold.
+A later record widens the forms.
+
+### What stays
+
+- A reader who did not write the files reads each change before it is public. This reader can be an agent session.
+- The service takes no result to GitHub by itself.
+- A new decision is necessary before a second sandbox at the same time.
+- A new decision is also necessary before a second product, and before the service writes to GitHub.
+
