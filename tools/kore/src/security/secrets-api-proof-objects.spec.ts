@@ -1,9 +1,11 @@
+import { spawn } from "node:child_process";
 import { Script } from "node:vm";
 import { expect, test } from "vitest";
 import { proofNames } from "./secrets-api-proof.js";
 import {
   brokenBodyScript,
   clientScript,
+  healthScript,
   openBaoSeedRequest,
   openBaoSetupRequests,
   proofManifests,
@@ -151,3 +153,55 @@ test("the serve script answers the JWKS path from the mounted keys", () => {
   expect(serveScript).toContain('request.url === "/jwks.json"');
   expect(serveScript).toContain('fs.readFileSync("/proof/jwks.json")');
 });
+
+const failingFetchWithOpenTimer =
+  'globalThis.fetch = async () => { throw new Error("connect refused under test"); }; setTimeout(() => {}, 15000);';
+const killAfterMs = 20_000;
+
+interface HealthRun {
+  stdout: string;
+  code: number | null;
+  elapsedMs: number;
+}
+
+function runHealthScript(request: {
+  url: string;
+  timeoutMs: number;
+}): Promise<HealthRun> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const child = spawn(
+      process.execPath,
+      ["-e", `${failingFetchWithOpenTimer}\n${healthScript}`],
+      { stdio: ["pipe", "pipe", "ignore"] },
+    );
+    const killer = setTimeout(() => child.kill("SIGKILL"), killAfterMs);
+    let stdout = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.on("error", (error) => {
+      clearTimeout(killer);
+      reject(error);
+    });
+    child.on("close", (code) => {
+      clearTimeout(killer);
+      resolve({ stdout, code, elapsedMs: Date.now() - started });
+    });
+    child.stdin.end(JSON.stringify(request));
+  });
+}
+
+test("the health read exits after it writes its answer, while a timer stays open", async () => {
+  const run = await runHealthScript({
+    url: "http://127.0.0.1:1/v1/sys/health",
+    timeoutMs: 2_000,
+  });
+  expect(run.elapsedMs).toBeLessThan(5_000);
+  expect(run.code).toBe(0);
+  expect(JSON.parse(run.stdout)).toEqual({
+    status: 0,
+    body: expect.stringContaining("connect refused under test"),
+  });
+}, 30_000);
