@@ -2,6 +2,18 @@
 
 `snapshot.schema.json` is the contract between a publisher and the cockpit of Undercurrent. A publisher sends one snapshot per service. The snapshot holds the ideas, the features by environment and the uptime of that service. It never holds a token, a key or a private path.
 
+## Texts and links
+
+`text-rules.json` is the one list of rules for the texts and links of the cockpit records, and `text-examples.json` holds its examples. The harness applies the list, and `text-rules.spec.ts` of the harness tests it on the examples. The ingest of the BFF applies the same list behind the flag `undercurrent.cockpit-text-check`, and `TextRulesTest` tests it on the same examples. A test here, `text-rules.test.mjs`, holds the slug patterns of the schemas equal to the list.
+
+The harness holds its own copy of the list, `tools/harness/src/cockpit/text-rules.json`, so that a build of the harness needs no other folder. A change of the list changes both files, and the tests hold them equal.
+
+A sender does not put a commit into a text. It puts the commit into the link, as an address such as `https://github.com/corekraft/kore/commit/` and the commit. The rules refuse a long run of letters and digits in a text. A field of a layout that holds a commit is not a text: `commitFields` of the list names each one.
+
+A link in a text is an issue, a pull request, an Actions run, a commit or a file on main of `https://github.com/corekraft/kore/`. It has no query. Its only fragment is a comment of an issue.
+
+A slug of a cockpit record holds no run of 20 or more hex characters. Each slug pattern of the schemas refuses such a run, and `slugPattern` of the list gives its form.
+
 ## Rules
 
 - A text field holds at most 80 characters (`maxLength` in `$defs`). The exception is the title of a lane subject request, which holds at most 120 characters. Its layout is in `lane-subject.schema.json`.
@@ -96,13 +108,15 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 
 ## Lane subject
 
-`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also refuses an owner name, a token shape or a tailnet address in a title, a key or a link. The schema refuses only its listed fragments (`ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/` and `@`) in `key` and `title`, and none of them in `link`. The BFF check is the stricter one. The route that takes the body is not in this layout yet.
+`lane-subject.schema.json` is the body that Lanes pushes for one product to the registration API of Undercurrent. The BFF check, `LaneSubjectCheck`, has the same rules. It also applies the list of [Texts and links](#texts-and-links) to each title, key and link, and it refuses an owner name. The schema refuses only its listed fragments (`ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/` and `@`) in `key` and `title`. The BFF check is the stricter one.
+
+A link of a lane subject is an issue or a pull request of a repository in `allowedRepositories` of `text-rules.json`. To add a public repository, send a pull request that adds it there and to the link patterns of the schemas; `text-rules.test.mjs` holds them equal. The link of an agent registration follows the same rule. The route that takes the body is not in this layout yet.
 
 - A document is at most 16 KiB (`x-maxFileBytes`). The checker refuses an unknown field, at the root and in each request. The body must hold every field.
-- `product` is a slug of 1 to 40 characters. `observedAt` is a UTC time that ends in `Z`.
+- `product` is a slug that matches `slugPattern` of `text-rules.json`. `observedAt` is a UTC time that ends in `Z`.
 - `stations` holds the true count of each of the five stations: `received`, `grilling`, `specced`, `delivering` and `live`.
 - `requests` holds at most 50 items. A request's `title` holds at most 120 characters, and its `key` at most 60. Neither holds a path, an email or a token.
-- `link` is an issue or a pull of `https://github.com/corekraft/`, at most 80 characters.
+- A `link` holds at most 80 characters.
 - `station` takes the five stations. `band` takes `normal`, `late`, `old` or `unknown`. `sign` takes `ok`, `late`, `old` or `?`.
 - `spendCents` is a whole number of 0 or more, or `null`. `currency` is three capital letters, or `null`. The two are `null` together. The schema cannot say that, so `LaneSubjectCheck` refuses a spend that is null beside a currency, and the other way round.
 - The snapshot takes the body as the optional list `laneSubjects`. No field of the snapshot holds a station or a request, so the list is new. The body's `schemaVersion` and `observedAt` have the meaning and pattern of the lane record's fields.
@@ -115,7 +129,7 @@ The top-level object `factory` holds the newest factory record. The cockpit adds
 - A document is at most 16 KiB (`x-maxFileBytes`). A text field holds at most 80 characters.
 - A text field holds none of these strings: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/`, `~/`. The pattern of the `text` definition refuses them, and the error names the field.
 - The checker refuses an unknown field, at the root and in each list item. Every field must be present. `sinceHours`, `startMs`, `memoryMb` and `waitingOn` take `null` when there is no value.
-- `name`, an ask's `to`, a pull's `waitingOn` and a writer's `name` are slugs (pattern `^[a-z0-9-]{1,40}$`).
+- `name`, an ask's `to`, a pull's `waitingOn` and a writer's `name` are slugs that match `slugPattern` of `text-rules.json`.
 - A pull `url` is a pull of `https://github.com/corekraft/kore/pull/` and a number.
 - Each list has a cap: `blockers` 5, `asks` 5, `pulls` 10, `writers` 10 and `bench` 20.
 - `checks` takes `passing`, `failing`, `running` or `none`. A writer's `runtime` takes `host` or `sandbox`, its `state` takes `working`, `done`, `failed` or `stopped`, and its `outcome` takes `none`, `merged`, `sent-back` or `failed`.
@@ -134,5 +148,5 @@ Between the check and the post, the workflow reads `/api/tiles` on the public na
 - `fullRun` and `pushRun` hold run ids: digits only (pattern `^[0-9]+$`), at most 20. `headSha` is 8 lowercase hex characters. `observedAt` and `checkedAt` are UTC times that end in `Z`.
 - `fullRunUrl` and `pushRunUrl` are the addresses of those runs: `https://github.com/corekraft/kore/actions/runs/` and a number, at most 80 characters.
 - An owner item `url` is an issue or a pull of `https://github.com/corekraft/kore/` and a number.
-- A `tier` and a terminal `host` are slugs (pattern `^[a-z0-9-]{1,40}$`). The counts are whole numbers of 0 or more.
+- A `tier` and a terminal `host` are slugs that match `slugPattern` of `text-rules.json`. The counts are whole numbers of 0 or more.
 - Each list has a cap: `owner` 10, `ticketsByTier` 20 and `terminals` 4.
