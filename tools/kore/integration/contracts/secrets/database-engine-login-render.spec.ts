@@ -36,15 +36,15 @@ test.each([
 ])(
   "the flag gives the DDL role a disabled password instead of a password Secret, in %s",
   async (_, routes) => {
-    expect(roleNamed(await renderDocuments(flagOff, routes), "app_ddl")).toEqual(
-      {
-        name: "app_ddl",
-        ensure: "present",
-        login: true,
-        inRoles: ["app"],
-        passwordSecret: { name: "acme_billing-ddl" },
-      },
-    );
+    expect(
+      roleNamed(await renderDocuments(flagOff, routes), "app_ddl"),
+    ).toEqual({
+      name: "app_ddl",
+      ensure: "present",
+      login: true,
+      inRoles: ["app"],
+      passwordSecret: { name: "acme_billing-ddl" },
+    });
     expect(roleNamed(await renderDocuments(flagOn, routes), "app_ddl")).toEqual(
       {
         name: "app_ddl",
