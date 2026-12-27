@@ -216,7 +216,7 @@ test("the contract quotes, word for word, the message the hook throws when OpenB
 test("the contract states the form of the engine login's ADMIN OPTION grant, in one sentence", async () => {
   assert.ok(
     (await contract()).includes(
-      "A statement in `spec.bootstrap.initdb.postInitSQL` or `spec.bootstrap.initdb.postInitApplicationSQL` of the Cluster grants a role to the login `WITH ADMIN OPTION`, in the form `GRANT <owner role> TO <login> WITH ADMIN OPTION`.",
+      "A statement in `spec.bootstrap.initdb.postInitSQL` or `spec.bootstrap.initdb.postInitApplicationSQL` of the Cluster grants `app_ddl` to the login `WITH ADMIN OPTION`, in the form `GRANT app_ddl TO <login> WITH ADMIN OPTION`.",
     ),
     "the grant form the engine login's ADMIN OPTION rule reads",
   );
