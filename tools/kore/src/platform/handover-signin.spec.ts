@@ -15,12 +15,12 @@ import {
   fakeRunner,
 } from "./platform-support.js";
 
-vi.mock("../config/index.js");
-vi.mock("./release-prerequisites.js");
-vi.mock("./probe.js");
-vi.mock("./reconcile.js");
-vi.mock("./readiness.js");
-vi.mock("./readiness-argocd.js");
+vi.mock("../config/index.js", () => import("./handover-support.js"));
+vi.mock("./release-prerequisites.js", () => import("./handover-support.js"));
+vi.mock("./probe.js", () => import("./handover-support.js"));
+vi.mock("./reconcile.js", () => import("./handover-support.js"));
+vi.mock("./readiness.js", () => import("./handover-support.js"));
+vi.mock("./readiness-argocd.js", () => import("./handover-support.js"));
 vi.mock("./readiness-poll.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./readiness-poll.js")>()),
   pollUntil: vi.fn(),

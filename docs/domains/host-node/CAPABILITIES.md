@@ -145,13 +145,13 @@ capabilities:
     },
     {
       id: agent-sandbox-node,
-      title: "Removed by refactor(host-node): remove the unused Kata agent sandbox node role: the node role for the join of kore-agent-runner to kore-nonprod with a taint, a kubelet reservation and default-deny networking. The join never ran. No code on main makes this node.",
+      title: "Removed by refactor(host-node): remove the unused Kata agent sandbox node role: the node role for the join of kore-agent-runner to kore-nonprod with a taint, a kubelet reservation and default-deny networking. The join never ran, and the owner dropped it on 2026-12-27. No code on main makes this node.",
       status: decided,
       flag: none,
       flag-reason: "Removed by refactor(host-node): remove the unused Kata agent sandbox node role, which deleted the role, its entry and its specs. The role had two switches, agent_sandbox_node_join and agent_sandbox_node_remove, and both defaulted to false, so it needed no flag.",
       products: [host-node, agent-runtime],
       items: [],
-      decided-by: [317],
+      decided-by: [317, 433],
       environments: {},
     },
     {
@@ -162,7 +162,7 @@ capabilities:
       flag-reason: "The canary only checks the lanes and rolls back a change. The harness refuses a flag name that holds an underscore, so the switch is the Ansible variable agent_runner_spike_snapshot, which defaults to false and so runs no task. The next ticket adds agent_runner_spike_k3s, which does not exist yet.",
       products: [host-node, agent-runtime],
       items: [],
-      decided-by: [317],
+      decided-by: [317, 433],
       environments: {},
     },
     {
@@ -173,7 +173,7 @@ capabilities:
       flag-reason: "The cleanup runs once, after the last lane moves, and carries no switch of its own, so it needs no flag.",
       products: [host-node, agent-runtime],
       items: [],
-      decided-by: [317],
+      decided-by: [317, 433],
       environments: {},
     },
   ]
@@ -189,7 +189,7 @@ Refinements of 2026-11-29). What each one offers and refuses is in the
 
 The sixteen below are decided by accepted ADRs: six host-layer capabilities
 by [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) and [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), and seven windowed and capacity capabilities by [Host and k3s changes follow the same safety patterns and run in a maintenance window](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)
-and 0152, accepted on #2594, and three capabilities of the agent sandbox node by [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md). The change [refactor(host-node): remove the unused Kata agent sandbox node role](https://github.com/corekraft/kore/pull/8452) removed the first of them, agent-sandbox-node, so its entry in the front matter of this file says that it is removed. The canary describes the spike, which stays. The cleanup describes the removal after the last lane moves. The three still waiting rest on neighbours'
+and 0152, accepted on #2594, and three capabilities of the agent sandbox node by [kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod](decisions/0317-kore-agent-runner-becomes-the-tainted-agent-sandbox-node-of-kore-nonprod.md). The change [refactor(host-node): remove the unused Kata agent sandbox node role](https://github.com/corekraft/kore/pull/8452) removed the first of them, agent-sandbox-node, so its entry in the front matter of this file says that it is removed. [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md) replaces that record and drops the join. The canary describes the spike, which stays. The cleanup describes the removal after the last lane moves. The three still waiting rest on neighbours'
 proposed ADRs and are listed under
 [Not yet a capability](#not-yet-a-capability).
 

@@ -1,11 +1,14 @@
 ---
-status: accepted
+status: superseded
+superseded-by: docs/domains/host-node/decisions/0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md
 summary: kore-agent-runner joins kore-nonprod as a worker node that runs only agent sandboxes, keeps its memory and lowest CPU weight, and replaces its VM network fence with default-deny networking for each sandbox.
 date: 2026-12-19
 last-verified: 2026-12-19
 ---
 
 # ADR 0317: kore-agent-runner becomes the tainted agent sandbox node of kore-nonprod
+
+Superseded by: [kore-agent-runner stays separate from kore-nonprod, and agent-runtime leases its agent sandboxes from it](0433-kore-agent-runner-stays-separate-from-kore-nonprod-and-agent-runtime-leases-its-agent-sandboxes-from-it.md)
 
 Source: [Agent runtime charter](../../agent-runtime/CHARTER.md#next-to-other-domains)
 

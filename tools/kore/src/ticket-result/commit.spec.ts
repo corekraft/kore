@@ -107,8 +107,9 @@ test.each([
   ],
   [
     "not named",
-    (git: FakeGit) => {
+    async (git: FakeGit) => {
       git.status = " M docs/keep.md\0";
+      return Promise.resolve();
     },
     /does not name/,
   ],
@@ -117,7 +118,7 @@ test.each([
   async (_label, change, message) => {
     const git = new FakeGit([KEEP]);
     const digest = await unpacked(git);
-    change(git);
+    await change(git);
     await expect(commitFiles(digest, git)).rejects.toThrow(message);
     expect(gitCalls(git, "commit")).toEqual([]);
   },
