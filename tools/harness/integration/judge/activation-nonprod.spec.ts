@@ -72,7 +72,7 @@ describe("activationCheck accepts a flip in prod from a green run on nonprod", (
     ]);
   });
 
-  it("passes one pull request that flips nonprod and prod together", async () => {
+  it("refuses one pull request that flips nonprod and prod together, since a production activation holds one turn-on", async () => {
     const result = await activationCheck(
       input({
         files: [file("nonprod"), file("prod")],
@@ -80,10 +80,9 @@ describe("activationCheck accepts a flip in prod from a green run on nonprod", (
         outcomes: outcomesWith(greenNonprodRun("nonprod")),
       }),
     );
-    expect(result.refusals).toEqual([]);
-    expect(result.flips.map((flip) => flip.environment)).toEqual([
-      "nonprod",
-      "prod",
-    ]);
+    expect(result.flips).toEqual([]);
+    expect(result.refusals.join(" ")).toContain(
+      "a production activation holds one turn-on; this PR turns on 2",
+    );
   });
 });

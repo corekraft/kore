@@ -1,0 +1,180 @@
+{{- $patch := fromYaml (.Files.Get "patches/egress-gateway.yaml") }}
+{{- $hosts := .Values.egress.hosts }}
+{{- range $setting, $_ := .Values.egress }}
+{{- if not (has $setting (list "hosts" "nodeRanges")) }}
+{{- fail (printf "egress.%s is not a setting. Set egress.hosts or egress.nodeRanges. The gateway passes on only port 443." $setting) }}
+{{- end }}
+{{- end }}
+{{- if not (kindIs "slice" $hosts) }}
+{{- fail "egress.hosts is not a list. Write a list of full host names, or [] to let nothing out." }}
+{{- end }}
+{{- range $host := $hosts }}
+{{- if not (regexMatch "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]+$" (toString $host)) }}
+{{- fail (printf "egress.hosts holds %q. Write one full host name in lower case, such as api.example.com: no wildcard, no IP address, no port and no dot at the end." (toString $host)) }}
+{{- end }}
+{{- end }}
+{{- if not (kindIs "slice" .Values.egress.nodeRanges) }}
+{{- fail "egress.nodeRanges is not a list. Write a list of IPv4 ranges, such as [203.0.113.7/32], or []." }}
+{{- end }}
+{{- range $range := .Values.egress.nodeRanges }}
+{{- if not (regexMatch "^([0-9]{1,3}\\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])$" (toString $range)) }}
+{{- fail (printf "egress.nodeRanges holds %q. Write an IPv4 range, such as 203.0.113.7/32." (toString $range)) }}
+{{- end }}
+{{- end }}
+{{- $refused := concat $patch.refusedRanges .Values.egress.nodeRanges }}
+{{- $removed := list "sdsmint-sock" "client-cert-sds" "ca-state" "token-exchange-ca" }}
+{{- $config := "" }}
+{{- range $document := splitList "\n---\n" (.Files.Get "upstream/manifests/ate-install/atenet-egress.yaml") }}
+{{- $object := fromYaml (printf "%s\n" $document) }}
+{{- if eq $object.kind "ConfigMap" }}
+{{- $envoy := fromYaml (index $object.data "envoy.yaml") }}
+{{- $resolver := dict }}
+{{- range $listener := $envoy.static_resources.listeners }}
+{{- if eq $listener.name "egress" }}
+{{- $manager := (index (index $listener.filter_chains 0).filters 0).typed_config }}
+{{- $_ := set $manager "access_log" (list (include "substrate.accessLog" $patch.connectLog | fromJson)) }}
+{{- $route := index (index $manager.route_config.virtual_hosts 0).routes 0 }}
+{{- $_ := set $route.match "headers" (list (dict "name" ":authority" "string_match" (dict "suffix" ":443"))) }}
+{{- range $filter := $manager.http_filters }}
+{{- if eq $filter.name "envoy.filters.http.set_filter_state" }}
+{{- $kept := list }}
+{{- range $value := $filter.typed_config.on_request_headers }}
+{{- if ne $value.object_key "envoy.upstream.dynamic_port" }}{{- $kept = append $kept $value }}{{- end }}
+{{- end }}
+{{- $_ := set $filter.typed_config "on_request_headers" $kept }}
+{{- end }}
+{{- end }}
+{{- else if eq $listener.name "mitm_listener" }}
+{{- $_ := unset $listener "access_log" }}
+{{- $chains := list }}
+{{- range $chain := $listener.filter_chains }}
+{{- if eq $chain.name "egress_passthrough" }}
+{{- $resolver = (index $chain.filters 0).typed_config.dns_cache_config }}
+{{- $ranges := $resolver.resolved_address_filter.ranges }}
+{{- range $range := $refused }}
+{{- $parts := splitList "/" $range }}
+{{- $ranges = append $ranges (dict "address_prefix" (index $parts 0) "prefix_len" (atoi (index $parts 1))) }}
+{{- end }}
+{{- $ranges = append $ranges (dict "address_prefix" "$(NODE_IP)" "prefix_len" 32) }}
+{{- $_ := set $resolver.resolved_address_filter "ranges" $ranges }}
+{{- $_ := set $resolver "dns_lookup_family" "V4_ONLY" }}
+{{- $_ := set (index $chain.filters 1).typed_config "access_log" (list (include "substrate.accessLog" $patch.passthroughLog | fromJson)) }}
+{{- if $hosts }}{{- $chains = append $chains $chain }}{{- end }}
+{{- end }}
+{{- end }}
+{{- range $reason := $patch.refusals }}
+{{- $line := dict "time" "%START_TIME%" "actor" "%FILTER_STATE(dev.ate.actor.identity:PLAIN)%" "reason" $reason }}
+{{- $proxy := dict "@type" "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy" "stat_prefix" $reason "cluster" "refused" "access_log" (list (include "substrate.accessLog" $line | fromJson)) }}
+{{- $chains = append $chains (dict "name" $reason "filters" (list (dict "name" "envoy.filters.network.tcp_proxy" "typed_config" $proxy))) }}
+{{- end }}
+{{- $_ := set $listener "filter_chains" $chains }}
+{{- $_ := set $listener "filter_chain_matcher" (include "substrate.verdicts" $hosts | fromYaml) }}
+{{- end }}
+{{- end }}
+{{- $clusters := list }}
+{{- range $cluster := $envoy.static_resources.clusters }}
+{{- if eq $cluster.name "egress_forward_proxy_passthrough" }}
+{{- $_ := set $cluster.cluster_type.typed_config "dns_cache_config" $resolver }}
+{{- end }}
+{{- if has $cluster.name (list "envoy_admin" "mitm_internal" "ext_proc_server" "egress_forward_proxy_passthrough") }}
+{{- $clusters = append $clusters $cluster }}
+{{- end }}
+{{- end }}
+{{- $clusters = append $clusters (dict "name" "refused" "type" "STATIC" "connect_timeout" "1s" "load_assignment" (dict "cluster_name" "refused" "endpoints" list)) }}
+{{- $_ := set $envoy.static_resources "clusters" $clusters }}
+{{- $config = toJson $envoy }}
+{{- $_ := unset $object.data "envoy.yaml" }}
+---
+{{ toYaml $object }}
+{{- else if eq $object.kind "Deployment" }}
+{{- $name := $object.metadata.name }}
+{{- $pod := $object.spec.template.spec }}
+{{- $_ := set $object.spec "replicas" (index $.Values.replicas $name) }}
+{{- $_ := unset $pod "initContainers" }}
+{{- range $container := $pod.containers }}
+{{- $mounts := list }}
+{{- range $mount := $container.volumeMounts }}
+{{- if not (has $mount.name $removed) }}{{- $mounts = append $mounts $mount }}{{- end }}
+{{- end }}
+{{- $_ := set $container "volumeMounts" $mounts }}
+{{- $_ := set $container.securityContext "runAsNonRoot" true }}
+{{- if eq $container.name "envoy" }}
+{{- $args := list }}
+{{- range $arg := $container.args }}
+{{- if eq $arg "-c" }}{{- $args = append $args "--config-yaml" }}
+{{- else if eq $arg "/etc/envoy/envoy.yaml" }}{{- $args = append $args $config }}
+{{- else }}{{- $args = append $args $arg }}{{- end }}
+{{- end }}
+{{- $_ := set $container "args" $args }}
+{{- $node := dict "name" "NODE_IP" "valueFrom" (dict "fieldRef" (dict "fieldPath" "status.hostIP")) }}
+{{- $_ := set $container "env" (append (default list $container.env) $node) }}
+{{- else if eq $container.name "ext-proc" }}
+{{- $args := list }}
+{{- range $arg := $container.args }}
+{{- if not (regexMatch "^--(client-cert-sds-uds-path|token-exchange-ca-file)=" $arg) }}{{- $args = append $args $arg }}{{- end }}
+{{- end }}
+{{- $_ := set $container "args" (append $args "--log-level=error") }}
+{{- end }}
+{{- end }}
+{{- $volumes := list }}
+{{- range $volume := $pod.volumes }}
+{{- if eq $volume.name "actor-id-ca-certs" }}
+{{- $_ := set $volume "secret" (dict "secretName" "actor-id-ca-pool" "items" (list (dict "key" "ca.crt" "path" "ca.crt"))) }}
+{{- end }}
+{{- if not (has $volume.name $removed) }}{{- $volumes = append $volumes $volume }}{{- end }}
+{{- end }}
+{{- $_ := set $pod "volumes" $volumes }}
+{{- include "substrate.pin" (dict "pod" $pod "workload" $name "values" $.Values) }}
+{{- range $proxy := $pod.containers }}
+{{- if eq $proxy.name "envoy" }}
+{{- $check := dict "name" "node-address" "image" $proxy.image "command" (list "sh" "-c" $patch.nodeAddressCheck) "env" $proxy.env "resources" $proxy.resources "securityContext" $proxy.securityContext }}
+{{- $_ := set $pod "initContainers" (list $check) }}
+{{- end }}
+{{- end }}
+{{- $metadata := $object.spec.template.metadata }}
+{{- $_ := set $metadata "annotations" (merge (dict "checksum/config" (sha256sum $config)) (default dict $metadata.annotations)) }}
+---
+{{ toYaml $object }}
+{{- else }}
+---
+{{ toYaml $object }}
+{{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atenet-egress-outbound
+  namespace: ate-system
+spec:
+  podSelector:
+    matchLabels:
+      app: atenet-egress
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ate-api-server
+      ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: {{ toJson $refused }}
+      ports:
+        - protocol: TCP
+          port: 443

@@ -1,0 +1,41 @@
+export const firstValueFacts = [
+  "restoreDrillPassed",
+  "snapshotJobRan",
+  "offBoxCopiesConfirmed",
+] as const;
+
+export type FirstValueFact = (typeof firstValueFacts)[number];
+
+export type FirstValueFacts = Partial<Record<FirstValueFact, boolean>>;
+
+export interface FirstValueFactsPort {
+  read(): Promise<FirstValueFacts>;
+}
+
+export const noFirstValueFacts: FirstValueFactsPort = {
+  async read() {
+    return {};
+  },
+};
+
+const firstValueFactDescriptions: Record<FirstValueFact, string> = {
+  restoreDrillPassed: "a restore drill of an OpenBao snapshot passed",
+  snapshotJobRan: "the OpenBao snapshot job ran",
+  offBoxCopiesConfirmed: "the owner confirmed the off-box copies",
+};
+
+export async function firstValueMissing(
+  port: FirstValueFactsPort,
+): Promise<FirstValueFact[]> {
+  const facts = await port.read();
+  return firstValueFacts.filter((fact) => facts[fact] !== true);
+}
+
+export function describeMissingFacts(
+  missing: readonly FirstValueFact[],
+): string {
+  const named = missing
+    .map((fact) => `\`${fact}\` (${firstValueFactDescriptions[fact]})`)
+    .join(", ");
+  return `The first application value of this environment waits for facts that the record does not show: ${named}. No source of these facts exists yet, so this API accepts no value until one does. The sources that record these facts into this API are still to be built, and they depend on the open snapshot work: "Snapshot OpenBao daily, encrypted, to the backup target" (https://github.com/corekraft/kore/issues/1659), "Restore an OpenBao snapshot from the controller into a fresh instance" (https://github.com/corekraft/kore/issues/1660), "Capability request: an OpenBao role that only reads the Raft snapshot, for the daily snapshot job" (https://github.com/corekraft/kore/issues/2569), and "Activate database-backups and openbao-snapshots on vps after both backup drills" (https://github.com/corekraft/kore/issues/2536). The owner's confirmation of the off-box copies has no named source yet.`;
+}

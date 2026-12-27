@@ -38,6 +38,7 @@ const settings: Record<
     },
   },
   goldenPathExternalFrontend: { goldenPathExternalFrontend: true },
+  goldenPathIngressLimit: { goldenPathIngressLimit: true },
   goldenPathSessionClaimPruneGuard: { goldenPathSessionClaimPruneGuard: true },
   sharedGateway: { sharedGateway: true },
   templateAdmission: { templateAdmission: true },

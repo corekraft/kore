@@ -14,6 +14,8 @@ import java.time.format.DateTimeParseException
 
 class KubernetesSandboxCluster(private val api: KubernetesApi, private val settings: AgentRuntimeSettings) :
     SandboxCluster {
+    override val servesStarts = false
+
     override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
         val state = if (holder == null) SandboxState.WARM else SandboxState.HELD
         val manifest = PodManifests.forSandbox(spec, settings)

@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { secretLineMessage, secretLines } from "./secret-lines.js";
+import {
+  SecretScanError,
+  secretLineMessage,
+  secretLines,
+} from "./secret-lines.js";
 import { FINDINGS_EXIT } from "./scan.js";
 
 const scannerReplying = (code: number, stdout = "", stderr = "") =>
@@ -38,7 +42,48 @@ describe("secretLines", () => {
     const runner = scannerReplying(2, "", "not installed");
     await expect(
       secretLines("ledger.jsonl", "text", runner, "/repo"),
-    ).rejects.toThrow(/could not scan ledger\.jsonl \(exit 2\).*mise install/);
+    ).rejects.toThrow(
+      /could not scan ledger\.jsonl \(exit 2\): not installed\. Fix the cause the scanner names, then rerun/,
+    );
+  });
+
+  it("names the cause to fix when the scanner exits with error output", async () => {
+    const runner = scannerReplying(2, "", "bad config");
+    await expect(
+      secretLines("ledger.jsonl", "text", runner, "/repo"),
+    ).rejects.toThrow(
+      "The secret scan could not scan ledger.jsonl (exit 2): bad config. Fix the cause the scanner names, then rerun.",
+    );
+  });
+
+  it("names the scanner check and install steps when the scanner exits with no output", async () => {
+    const runner = scannerReplying(2, "", "");
+    await expect(
+      secretLines("ledger.jsonl", "text", runner, "/repo"),
+    ).rejects.toThrow(
+      "The secret scan could not scan ledger.jsonl (exit 2): no output. Run 'trufflehog --version'; if it fails, run 'mise install'; then rerun.",
+    );
+  });
+
+  it("refuses with a SecretScanError that names exit 127 and mise install when the scanner cannot start", async () => {
+    const runner = scannerReplying(127, "", "trufflehog: not found");
+    const failure = secretLines("ledger.jsonl", "text", runner, "/repo");
+    await expect(failure).rejects.toThrow(SecretScanError);
+    await expect(failure).rejects.toThrow(
+      /could not scan ledger\.jsonl \(exit 127\).*mise install/,
+    );
+  });
+
+  it("lets an unexpected rejection of the runner pass through unchanged", async () => {
+    const boom = new Error("boom");
+    const runner = {
+      run: vi.fn(async () => {
+        throw boom;
+      }),
+    } as unknown as Runner;
+    await expect(
+      secretLines("ledger.jsonl", "text", runner, "/repo"),
+    ).rejects.toBe(boom);
   });
 });
 

@@ -6,6 +6,10 @@
 {{- $memory := required "backupJobs.watcherResources.memory must be set in the platform-config values while database-backups and backup-request-hook are on, for example 96Mi, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherResources.memory }}
 {{- $probePort := required "backupJobs.watcherProbePort must be set in the platform-config values while database-backups and `backup-request-hook` are on, for example 8081, or turn them off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.watcherProbePort }}
 {{- $image := required "backupJob.image must be handed in by kore while database-backups is on: approve the kore-backup digest in infra/catalog/approved-images.yaml, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJob.image }}
+{{- $databaseNames := list }}
+{{- range $database := (.Values.backupJob.databases | default list) }}
+{{- $databaseNames = append $databaseNames $database.cluster }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,6 +24,10 @@ spec:
   template:
     metadata:
       labels: {app.kubernetes.io/name: kore-backup-watcher, app.kubernetes.io/managed-by: Helm}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $probePort | quote }}
+        prometheus.io/path: /metrics
     spec:
       serviceAccountName: {{ $account }}
       automountServiceAccountToken: true
@@ -35,6 +43,8 @@ spec:
             - {name: probe, containerPort: {{ $probePort }}}
           env:
             - {name: KORE_WATCH_PROBE_PORT, value: {{ $probePort | quote }}}
+            - {name: KORE_FLAG_BACKUP_REQUEST_HOOK, value: {{ ternary "on" "off" (index (.Values.features | default dict) "backup-request-hook") | quote }}}
+            - {name: KORE_BACKUP_DATABASES, value: {{ $databaseNames | toJson | quote }}}
           readinessProbe:
             httpGet: {path: /readyz, port: probe}
             periodSeconds: 30

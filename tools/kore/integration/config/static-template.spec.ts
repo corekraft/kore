@@ -20,11 +20,29 @@ test("the static frontend template is served from a static-server image pinned b
 test("the static frontend template runs unprivileged on a port above 1024 and copies the build into the image", async () => {
   const dockerfile = await read("templates/static-frontend/Dockerfile");
   assert.match(dockerfile, /^EXPOSE 8080$/m);
-  assert.doesNotMatch(dockerfile, /^USER root/m);
+  assert.match(dockerfile, /^USER 101$/m);
   assert.match(dockerfile, /^COPY src\/ \/usr\/share\/nginx\/html\/$/m);
   assert.match(
     await read("templates/static-frontend/nginx.conf"),
     /listen 8080;/,
+  );
+});
+
+test("the static frontend template installs curl, libcurl, zlib and brotli-libs at their pinned Alpine versions and upgrades no package", async () => {
+  const dockerfile = await read("templates/static-frontend/Dockerfile");
+  assert.match(
+    dockerfile,
+    /^RUN apk add --no-cache curl=8\.23\.0-r0 libcurl=8\.23\.0-r0 zlib=1\.4-r0 brotli-libs=1\.2\.1-r0$/m,
+  );
+  assert.doesNotMatch(dockerfile, /\bapk (upgrade|update)\b/);
+});
+
+test("the static frontend template is root for its one Alpine package line only, then returns to the base image's user 101", async () => {
+  const dockerfile = await read("templates/static-frontend/Dockerfile");
+  assert.deepEqual(dockerfile.match(/^USER .*$/gm), ["USER 0", "USER 101"]);
+  assert.match(
+    dockerfile,
+    /^USER 0\nRUN apk add --no-cache curl=8\.23\.0-r0 libcurl=8\.23\.0-r0 zlib=1\.4-r0 brotli-libs=1\.2\.1-r0\nUSER 101$/m,
   );
 });
 

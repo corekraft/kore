@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { hasSentBack, readPr } from "../judge/index.js";
+import { hasSentBack, JudgeError, readPr, trustOf } from "../judge/index.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { readTextOption } from "./text-option.js";
 import {
@@ -18,6 +18,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   hasSentBack: vi.fn(),
   approvedAfter: vi.fn(() => false),
   readPr: vi.fn(),
+  trustOf: vi.fn(() => Promise.resolve(undefined)),
   sentBackAt: vi.fn(() => undefined),
   sendBackBody: vi.fn(),
 }));
@@ -119,6 +120,22 @@ describe("judge send-back refusals", () => {
       expect.anything(),
       expect.anything(),
     );
+  });
+});
+
+describe("judge send-back refuses with the trust read's error, and posts nothing, when the trust read fails", () => {
+  it("names the read's message and runs no gh command", async () => {
+    const { context, run } = sendBackOf({
+      options: { reason: "why", category: "other" },
+    });
+    vi.mocked(trustOf).mockRejectedValueOnce(
+      new JudgeError("No ownerLogin is set in .claude/harness.json."),
+    );
+    vi.mocked(hasSentBack).mockReturnValue(false);
+
+    expect(await sendBackCommand.run(context)).toBe(1);
+    expect(refusalOf()).toBe("No ownerLogin is set in .claude/harness.json.");
+    expect(run).not.toHaveBeenCalled();
   });
 });
 

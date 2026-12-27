@@ -11,7 +11,6 @@ import { fakeDeps } from "./precheck-support.js";
 import { apiFor, readDiff } from "./pr-read.js";
 import { integrationGateOn } from "./integration-check.js";
 import { serviceFlagBumpCheck } from "./service-flag-bump.js";
-
 vi.mock("./carry-option.js", () => ({ carryOf: vi.fn() }));
 vi.mock("./checks.js");
 vi.mock("./diff.js");
@@ -20,11 +19,8 @@ vi.mock("./precheck-light.js");
 vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
 vi.mock("./service-flag-bump.js");
-vi.mock("./integration-check.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./integration-check.js")>()),
-  integrationGateOn: vi.fn(),
-}));
-
+vi.mock("./trusted-comments.js");
+vi.mock("./integration-check.js", () => ({ integrationGateOn: vi.fn() }));
 const runner = { run: vi.fn() };
 const API = vi.fn<Api>();
 const PR = view();
@@ -69,6 +65,7 @@ describe("gatheredOf gives a light pull request its light review of principles-r
       PR,
       true,
       [PR.headSha],
+      undefined,
     );
   });
 
@@ -90,6 +87,7 @@ describe("gatheredOf gives a light pull request its light review of principles-r
       PR,
       true,
       [PR.headSha, OTHER_HEAD],
+      undefined,
     );
   });
 
@@ -130,6 +128,7 @@ describe("gatheredOf gives a light pull request its light review of principles-r
       PR,
       false,
       [PR.headSha],
+      undefined,
     );
   });
 });
