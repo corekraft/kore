@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 import { ProcessRunner } from "../../src/runtime/index.js";
-import { renderIdentityRule } from "../../src/testing/network-policy-identity.js";
-import { throwawayNames } from "../../src/testing/network-policy-proof.js";
+import { renderIdentityRule, throwawayNames } from "../../src/testing/index.js";
 
 interface Source {
   principals?: string[];

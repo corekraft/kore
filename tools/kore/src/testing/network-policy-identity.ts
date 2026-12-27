@@ -1,11 +1,13 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parse } from "yaml";
+import { loadYaml } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { SERVICE, grantOf } from "./network-policy-proof.js";
 import type { Json, Names } from "./network-policy-proof.js";
 
+const missingPackage =
+  "Cannot render the identity rule of a network policy proof: the package yaml is not installed. Run npm ci in tools/kore, then run the command again.";
 const CHART = "infra/charts/platform-apis";
 const COMPOSITION = "service-local";
 const GRANT_STEP = "compose-grant-policies";
@@ -108,6 +110,7 @@ export async function renderIdentityRule(
   root: string,
   names: Names,
 ): Promise<Json> {
+  const { parse } = await loadYaml(missingPackage);
   const chart = join(root, CHART);
   const composition = compositionOf(
     await helmTemplate(runner, ["kore-platform-apis", chart, ...FLAGS]),
