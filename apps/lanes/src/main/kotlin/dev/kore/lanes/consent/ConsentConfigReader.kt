@@ -26,13 +26,17 @@ object ConsentConfigReader {
                 val startTimeStr = configData["startTime"] as? String ?: continue
                 val endTimeStr = configData["endTime"] as? String ?: continue
 
-                if (highest > 25) {
+                if (highest > 25 || highest < 1) {
                     continue
                 }
 
                 try {
                     val startTime = Instant.parse(startTimeStr)
                     val endTime = Instant.parse(endTimeStr)
+
+                    if (!isConsentValid(startTime, endTime)) {
+                        continue
+                    }
 
                     result[number] = ConsentConfig(
                         consentNumber = number,
@@ -50,5 +54,11 @@ object ConsentConfigReader {
         } catch (e: Exception) {
             emptyMap()
         }
+    }
+
+    private fun isConsentValid(startTime: Instant, endTime: Instant): Boolean {
+        val durationSeconds = endTime.epochSecond - startTime.epochSecond
+        val sevenDaysInSeconds = 7L * 24 * 60 * 60
+        return durationSeconds <= sevenDaysInSeconds
     }
 }

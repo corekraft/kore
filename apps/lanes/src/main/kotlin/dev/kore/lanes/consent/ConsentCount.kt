@@ -10,10 +10,15 @@ class ConsentCount(
         consentNumber: String,
         clientId: String,
         requestId: String,
-        time: Instant
+        time: Instant,
+        ticketNumber: String = ""
     ): ConsentCheckResult {
         val consentConfig = config[consentNumber]
             ?: return ConsentCheckResult.NoConsent
+
+        if (!isConsentValid(consentConfig)) {
+            return ConsentCheckResult.NoConsent
+        }
 
         if (consentConfig.highest > 25) {
             return ConsentCheckResult.HighestNumberTooLarge
@@ -23,7 +28,7 @@ class ConsentCount(
             return ConsentCheckResult.ClientNotNamed
         }
 
-        if (requestId.isEmpty()) {
+        if (requestId.isEmpty() || requestId.isBlank()) {
             return ConsentCheckResult.ClientNotNamed
         }
 
@@ -35,12 +40,27 @@ class ConsentCount(
             return ConsentCheckResult.EndTimePassed
         }
 
-        val storeResult = store.checkAndIncrement(consentNumber, clientId, requestId, consentConfig.highest)
+        val storeResult = store.checkAndIncrement(consentNumber, clientId, requestId, ticketNumber, consentConfig.highest)
         return when (storeResult) {
             StoreCheckResult.Allowed -> ConsentCheckResult.Allowed
+            StoreCheckResult.AlreadyCounted -> ConsentCheckResult.AlreadyCounted
             StoreCheckResult.Full -> ConsentCheckResult.CountExceeded
             StoreCheckResult.Stopped -> ConsentCheckResult.Stopped
             StoreCheckResult.NoDurableStore -> ConsentCheckResult.NoDurableStore
         }
+    }
+
+    private fun isConsentValid(consentConfig: ConsentConfig): Boolean {
+        if (consentConfig.highest < 1) {
+            return false
+        }
+
+        val durationSeconds = consentConfig.endTime.epochSecond - consentConfig.startTime.epochSecond
+        val sevenDaysInSeconds = 7L * 24 * 60 * 60
+        if (durationSeconds > sevenDaysInSeconds) {
+            return false
+        }
+
+        return true
     }
 }
