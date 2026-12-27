@@ -6,11 +6,13 @@ import {
   openbaoSnapshotWiringOf,
   runOpenBaoSnapshotFromFlags,
 } from "./backup-openbao-wiring.js";
+import { openbaoFetchFor } from "./backup-openbao-tls.js";
 import { fakeRunner } from "./cluster-support.js";
 
 vi.mock("../config/index.js");
 vi.mock("./backup-config.js");
 vi.mock("./backup-openbao.js");
+vi.mock("./backup-openbao-tls.js");
 vi.mock("./backup-s3.js");
 vi.mock("./backup-freshness-api.js");
 
@@ -53,7 +55,7 @@ test("the snapshot job runs with the names, seal key id and recipients it is giv
     },
     FLAGS,
   );
-  expect(openbaoClient).toHaveBeenCalledWith(ADDRESS);
+  expect(openbaoClient).toHaveBeenCalledWith(ADDRESS, undefined);
   expect(runOpenBaoSnapshot).toHaveBeenCalledWith(expect.anything(), {
     environment: "vps",
     namespace: "openbao",
@@ -128,4 +130,29 @@ test("a command that is not the openbao-snapshot mode reads no features", async 
     openbaoSnapshotWiringOf({ ...FLAGS, mode: "backup" }),
   ).resolves.toBeUndefined();
   expect(loadRepository).not.toHaveBeenCalled();
+});
+
+const HTTPS_ADDRESS = "https://openbao.example:8200";
+const CA_FILE = "/var/run/secrets/openbao-ca/ca.crt";
+
+test("an https address reads OpenBao through the transport that the TLS module gives for its CA file", async () => {
+  const transport = vi.fn();
+  vi.mocked(openbaoFetchFor).mockReturnValueOnce(transport);
+  await runOpenBaoSnapshotFromFlags(
+    {
+      env: {
+        KORE_OPENBAO_ADDR: HTTPS_ADDRESS,
+        KORE_OPENBAO_TOKEN_PATH: TOKEN_PATH,
+        KORE_OPENBAO_CA_FILE: CA_FILE,
+      },
+      runner: fakeRunner().runner,
+      now: NOW,
+    },
+    FLAGS,
+  );
+  expect(openbaoFetchFor).toHaveBeenCalledWith(
+    HTTPS_ADDRESS,
+    expect.objectContaining({ KORE_OPENBAO_CA_FILE: CA_FILE }),
+  );
+  expect(openbaoClient).toHaveBeenCalledWith(HTTPS_ADDRESS, transport);
 });

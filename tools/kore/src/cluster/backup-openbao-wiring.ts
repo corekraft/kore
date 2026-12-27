@@ -2,14 +2,14 @@ import { readFile } from "node:fs/promises";
 import { loadRepository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { backupConfigFromEnv, type BackupConfig } from "./backup-config.js";
-import { inClusterFreshnessStore } from "./backup-freshness-api.js";
-import { openbaoSnapshotRecordOf } from "./backup-freshness.js";
+import { openbaoSnapshotRecorderOf } from "./backup-freshness-api.js";
 import {
   openbaoClient,
   runOpenBaoSnapshot,
   type OpenBaoSnapshotDeps,
   type OpenBaoSnapshotOutcome,
 } from "./backup-openbao.js";
+import { openbaoFetchFor } from "./backup-openbao-tls.js";
 import { s3ObjectStore } from "./backup-s3.js";
 
 export const openbaoSnapshotMode = "openbao-snapshot";
@@ -31,16 +31,6 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function openbaoSnapshotRecorder(
-  env: NodeJS.ProcessEnv,
-): NonNullable<OpenBaoSnapshotDeps["record"]> {
-  const store = inClusterFreshnessStore(env);
-  return async (manifest, body) => {
-    const record = openbaoSnapshotRecordOf(manifest, body);
-    await store.put(record.database, JSON.stringify(record));
-  };
-}
-
 function openbaoSnapshotDepsOf(
   env: NodeJS.ProcessEnv,
   runner: Runner,
@@ -59,7 +49,7 @@ function openbaoSnapshotDepsOf(
     );
   }
   return {
-    openbao: openbaoClient(address),
+    openbao: openbaoClient(address, openbaoFetchFor(address, env)),
     readJwt: async () => {
       try {
         return (await readFile(tokenPath, "utf8")).trim();
@@ -74,7 +64,7 @@ function openbaoSnapshotDepsOf(
       target: config.target,
       credentials: config.credentials,
     }),
-    record: openbaoSnapshotRecorder(env),
+    record: openbaoSnapshotRecorderOf(env),
   };
 }
 

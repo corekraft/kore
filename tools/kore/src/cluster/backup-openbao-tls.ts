@@ -1,0 +1,57 @@
+import { readFileSync } from "node:fs";
+import { request } from "node:https";
+
+type Fetch = typeof globalThis.fetch;
+
+export const openbaoCaVariable = "KORE_OPENBAO_CA_FILE";
+
+export function openbaoFetchFor(
+  address: string,
+  env: NodeJS.ProcessEnv,
+): Fetch | undefined {
+  if (!address.startsWith("https://")) {
+    return undefined;
+  }
+  const caFile = env[openbaoCaVariable];
+  if (!caFile) {
+    throw new Error(
+      `${openbaoCaVariable} is not set: the OpenBao address is https, so set it to the CA file that signs the OpenBao listener certificate, then run the snapshot again; nothing was read`,
+    );
+  }
+  return trustingFetch(caFile);
+}
+
+export function trustingFetch(caFile: string): Fetch {
+  return (input, init) =>
+    new Promise<Response>((resolve, reject) => {
+      const ca = readFileSync(caFile, "utf8");
+      const headers = init?.headers as Record<string, string> | undefined;
+      const req = request(
+        new URL(String(input)),
+        {
+          method: init?.method ?? "GET",
+          headers,
+          ca,
+          rejectUnauthorized: true,
+        },
+        (response) => {
+          const chunks: Buffer[] = [];
+          response.on("data", (chunk: Buffer) => chunks.push(chunk));
+          response.on("end", () => {
+            const status = response.statusCode ?? 0;
+            if (init?.redirect === "error" && status >= 300 && status < 400) {
+              reject(
+                new Error(
+                  `OpenBao answered with a redirect (HTTP ${status}), which the job refuses so the token never follows it; nothing was read`,
+                ),
+              );
+              return;
+            }
+            resolve(new Response(Buffer.concat(chunks), { status }));
+          });
+        },
+      );
+      req.on("error", reject);
+      req.end(init?.body as string | undefined);
+    });
+}
