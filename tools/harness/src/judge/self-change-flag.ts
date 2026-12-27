@@ -31,7 +31,7 @@ export async function localFlagOn(
       throw error;
     }
     throw new JudgeError(
-      `The ${flag} flag cannot be read from the local overlay: ${error.message}`,
+      `The ${flag} flag cannot be read from the local overlay: ${error.message}. Restore infra/environments/local/environment.yaml in the main checkout to its last readable version, then rerun the command.`,
     );
   }
 }

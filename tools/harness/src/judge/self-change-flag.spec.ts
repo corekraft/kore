@@ -64,7 +64,7 @@ describe("a local overlay flag", () => {
   it("names the flag it could not read", async () => {
     vi.mocked(environments).mockRejectedValue(new FlagError("bad overlay"));
     await expect(localFlagOn(fs, "/main", "a-flag")).rejects.toThrow(
-      "The a-flag flag cannot be read from the local overlay: bad overlay",
+      "The a-flag flag cannot be read from the local overlay: bad overlay. Restore infra/environments/local/environment.yaml in the main checkout to its last readable version, then rerun the command.",
     );
   });
 });
