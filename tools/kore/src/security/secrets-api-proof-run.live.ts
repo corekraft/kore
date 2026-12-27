@@ -25,6 +25,7 @@ import {
   provision,
   type ProofState,
 } from "./secrets-api-proof-steps.live.js";
+import { waitForOpenBao } from "./secrets-api-proof-wait.live.js";
 
 export interface ProofRunOptions {
   runner: Runner;
@@ -68,6 +69,7 @@ async function prove(
   );
   const policy = renderSuborgPolicy(template, proofSuborg);
   await provision(cluster, names, keys, rootToken, state);
+  await waitForOpenBao(cluster, names, options.report);
   await configureOpenBao(cluster, names, rootToken, seeded, policy);
   await installServer(cluster, options.files, options.root, runDir, names);
   const answers = await askServer(cluster, names, keys, refused, rootToken);
