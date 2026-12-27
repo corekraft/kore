@@ -229,6 +229,18 @@ describe("the claude processes the role check reads", () => {
     );
   });
 
+  it("says the detail of a read that fails, then the fix", async () => {
+    const broken = table(shell, judge);
+    broken.startValues = () =>
+      Promise.reject(new Error("Reading /proc/102/environ failed: EMFILE."));
+
+    const message = await refusal({ processes: broken }, "merge");
+
+    expect(message).toBe(
+      "Not allowed to merge this pull request: the processes above this command cannot be read. Reading /proc/102/environ failed: EMFILE. Only a session with the role judge may. Rerun the command. If it fails again, run it on the Linux host.",
+    );
+  });
+
   it.each(ACTS)(
     "refuses to %s when a process above cannot be read",
     async (act) => {

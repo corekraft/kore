@@ -17,7 +17,8 @@ const oneLine = (text: string) => `${text.replaceAll(/\s+/g, " ")}\n`;
 function lineOf(act: RoleCheckAct, { role, fault }: Finding): string {
   if (fault !== undefined) {
     const detail = fault.detail === undefined ? "" : ` ${fault.detail}`;
-    return `${PREFIX} ${act}: would refuse: yes: ${fault.cause}${detail}`;
+    const fix = fault.fix === undefined ? "" : ` ${fault.fix}`;
+    return `${PREFIX} ${act}: would refuse: yes: ${fault.cause}${detail}${fix}`;
   }
   const found =
     role === undefined

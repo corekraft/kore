@@ -48,9 +48,11 @@ describe("the claude processes above the command", () => {
     const processes = table(own, claude);
     processes.startValues.mockRejectedValue(new Error("EMFILE"));
 
-    await expect(claudeStartsAbove(processes)).resolves.toMatchObject({
+    await expect(claudeStartsAbove(processes)).resolves.toEqual({
       code: "processes-unreadable",
+      cause: "the processes above this command cannot be read.",
       detail: "EMFILE",
+      fix: "Rerun the command. If it fails again, run it on the Linux host.",
     });
   });
 });

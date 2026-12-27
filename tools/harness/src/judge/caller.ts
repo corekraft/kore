@@ -114,12 +114,16 @@ async function findingOf(
   return fault === undefined ? { role } : { role, fault };
 }
 
+const CHECK_FAILED_FIX =
+  "Rerun the command. If it fails again, report the message above to the one who started this session.";
+
 async function observe(deps: Deps, main: string, act: JudgeAct): Promise<void> {
   const finding = await findingOf(deps, main, act).catch(
     (error: unknown): Finding => ({
       fault: {
         code: "check-failed",
         cause: `the check failed (${(error as Error).message}).`,
+        fix: CHECK_FAILED_FIX,
       },
     }),
   );
@@ -132,8 +136,9 @@ function refusal(act: JudgeAct, fault: Fault): string {
     return `${head}. ${fault.cause}`;
   }
   const { roles, start } = RULES[act];
-  const next = fault.detail ?? fault.fix ?? start;
-  return `${head}: ${fault.cause} Only a session with the role ${roles.join(" or ")} may. ${next}`;
+  const detail = fault.detail === undefined ? "" : ` ${fault.detail}`;
+  const next = fault.fix ?? start;
+  return `${head}: ${fault.cause}${detail} Only a session with the role ${roles.join(" or ")} may. ${next}`;
 }
 
 export async function requireJudge(deps: Deps, act: JudgeAct): Promise<void> {

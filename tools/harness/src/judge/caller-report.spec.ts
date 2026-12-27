@@ -162,3 +162,28 @@ describe("the causes the report names while the flag is off", () => {
     expect(LEDGER).toContain("ledger.jsonl");
   });
 });
+
+describe("the fix the report names with each fault, in its line", () => {
+  it("says the fix of a process table that cannot be read", async () => {
+    const { lines } = await observed({ processes: table(undefined) });
+
+    expect(lines).toEqual([
+      "judge-role-check reports only: merge: would refuse: yes: the processes above this command cannot be read. Rerun the command. If it fails again, run it on the Linux host.\n",
+    ]);
+  });
+
+  it("says the fix of a check that fails", async () => {
+    const values = new Map<string, string>();
+    values.get = () => {
+      throw new Error("broken values");
+    };
+
+    const { lines } = await observed({
+      processes: table({ name: "claude", values }),
+    });
+
+    expect(lines).toEqual([
+      "judge-role-check reports only: merge: would refuse: yes: the check failed (broken values). Rerun the command. If it fails again, report the message above to the one who started this session.\n",
+    ]);
+  });
+});
