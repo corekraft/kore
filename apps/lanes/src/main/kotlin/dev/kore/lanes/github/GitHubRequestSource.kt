@@ -25,11 +25,19 @@ class GitHubRequestSource(
     private val now: () -> Instant,
     private val client: HttpClient = HttpClient.newHttpClient(),
 ) : RequestSource {
+    private var rateLimitResetTime: Instant? = null
+
     override fun read(): RequestRead {
         if (!isOn(FLAG, flags)) {
             return RequestRead.Refused(
                 code = "not-enabled",
                 message = "The request reader reads nothing while the flag $FLAG is off. Turn $FLAG on, then read again.",
+            )
+        }
+        if (rateLimitResetTime != null && now() < rateLimitResetTime) {
+            return RequestRead.Refused(
+                code = "rate-limited",
+                message = "GitHub's rate limit is spent. Wait until GitHub resets the limit, then read again.",
             )
         }
         val readAt = now()
@@ -86,11 +94,15 @@ class GitHubRequestSource(
         val status = failure.status
         val remaining = failure.headers?.firstValue(RATE_LIMIT_REMAINING)?.orElse(null)
         return when {
-            status == 403 && remaining == "0" ->
+            status == 403 && remaining == "0" -> {
+                failure.headers?.firstValue(RATE_LIMIT_RESET)?.orElse(null)?.toLongOrNull()?.let {
+                    rateLimitResetTime = Instant.ofEpochSecond(it)
+                }
                 RequestRead.Refused(
                     code = "rate-limited",
                     message = "GitHub's rate limit is spent. Wait until GitHub resets the limit, then read again.",
                 )
+            }
             credential != null && (status == 401 || status == 403) ->
                 RequestRead.Refused(
                     code = "credential-refused",
@@ -152,6 +164,7 @@ class GitHubRequestSource(
         const val PAGE_SIZE = 100
         const val PAGE_LIMIT = 50
         const val RATE_LIMIT_REMAINING = "x-ratelimit-remaining"
+        const val RATE_LIMIT_RESET = "x-ratelimit-reset"
         val LIVE_WINDOW: Duration = Duration.ofDays(7)
     }
 }

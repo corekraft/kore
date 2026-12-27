@@ -296,6 +296,51 @@ class GitHubRequestSourceTest {
         }
     }
 
+    @Test
+    fun `makes no second call when the reset time has not passed after a rate limit answer`() {
+        val resetTime = start.plusSeconds(3600)
+        RequestListingStub { target ->
+            StubAnswer(403, """{"message":"rate limit"}""", mapOf("x-ratelimit-remaining" to "0", "x-ratelimit-reset" to "${resetTime.epochSecond}"))
+        }.use { stub ->
+            val source = reader(stub)
+
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = start.plusSeconds(1800)
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `makes a call after the reset time has passed following a rate limit answer`() {
+        val resetTime = start.plusSeconds(3600)
+        var callCount = 0
+        RequestListingStub { target ->
+            callCount++
+            when {
+                callCount == 1 -> StubAnswer(403, """{"message":"rate limit"}""", mapOf("x-ratelimit-remaining" to "0", "x-ratelimit-reset" to "${resetTime.epochSecond}"))
+                else -> StubAnswer(200, "[]")
+            }
+        }.use { stub ->
+            val source = reader(stub)
+
+            assertThat(source.read()).isInstanceOfSatisfying(RequestRead.Refused::class.java) { refusal ->
+                assertThat(refusal.code).isEqualTo("rate-limited")
+            }
+            assertThat(stub.hits).hasSize(1)
+
+            clock = resetTime.plusSeconds(1)
+            assertThat(source.read()).isInstanceOf(RequestRead.Done::class.java)
+            assertThat(stub.hits).hasSize(2)
+        }
+    }
+
     private val mapper = JsonMapper.builder().build()
 
     private fun pageOf(target: String): Int = target.substringAfterLast("page=").toInt()
