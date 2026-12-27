@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { expect, test } from "vitest";
 import {
   findRoot,
@@ -98,6 +98,20 @@ test("with platform-dns off kore hands the prober no local CA, and the chart sti
   const args = await proberInstall(false);
   expect(valueArgs(args).join(" ")).not.toContain("localCa");
   expect(cronJob((await run("helm", args)).stdout)).not.toContain("local-ca");
+});
+
+test("no file in the canary-prober chart names the retired flag platform-dns", async () => {
+  const chart = join(await findRoot(), "infra/charts/canary-prober");
+  const files = (await readdir(chart, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  const named: string[] = [];
+  for (const file of files) {
+    if ((await readFile(file, "utf8")).includes("platform-dns")) {
+      named.push(relative(chart, file));
+    }
+  }
+  expect(named).toStrictEqual([]);
 });
 
 test("values.schema.json describes localCa and refuses an unknown key inside it", async () => {

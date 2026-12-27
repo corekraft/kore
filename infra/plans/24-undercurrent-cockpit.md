@@ -1,7 +1,7 @@
 ---
 status: active
-summary: Drafted 2026-12-16 from the cockpit grilling. Twelve steps build the Undercurrent cockpit. The cockpit shows its own plan first, then keeps history in append-only records, then adds the idea, activation, uptime, deploy proof and lane views. The activation source sits behind one interface, and no step builds a feature flagging system.
-last-verified: 2026-12-16
+summary: Drafted 2026-12-16 from the cockpit grilling and widened 2026-12-18. Twelve steps build the Undercurrent cockpit, and six more make Undercurrent a platform service that keeps the records of every subject Kore runs, agents included, with a factory band, agent statistics and spend. The activation source sits behind one interface, and no step builds a feature flagging system.
+last-verified: 2026-12-18
 ---
 
 # Undercurrent Cockpit Plan
@@ -199,6 +199,44 @@ The target of [Undercurrent on corekraft.ca Plan](23-undercurrent-on-corekraft.m
 
 Done when: the collapsed line and the opened view show the lanes of a live run with no path and no inbox text.
 
+### Step 12: Undercurrent Is A Platform Service
+
+Undercurrent moves into the Kore repository at `apps/undercurrent`, as the flagger did, and into the platform catalog, so that `platform up` installs it in each environment. The prod instance is the single view of the factory. It takes records from nonprod, prod and the agent hosts. The nonprod instance proves only the changes of Undercurrent itself. It runs with more than one replica, a backed-up database with a tested restore (Step 7), and Argo CD self-heal. Every read needs sign-in through the identity service, for a person and for an agent.
+
+Tickets come from the lane that takes this mandate, through `/to-spec` and `/to-tickets`.
+
+Done when: a `platform up` on kore-nonprod installs Undercurrent from the catalog, a killed pod comes back without a person, and a read without sign-in is refused.
+
+### Step 13: An Outside Prober Watches Undercurrent
+
+A small prober outside the cluster watches Undercurrent. When Undercurrent is unreachable, the existing alert email says so, with the last verdict and its time. Undercurrent is a subject of itself and shows on its own card.
+
+Done when: a stopped Undercurrent on kore-nonprod sends the alert email within the promised time, and the card of Undercurrent shows its own uptime.
+
+### Step 14: Owners Register Their Subjects
+
+A subject joins Undercurrent when its owner pushes its registration through one registration API. Undercurrent never scans. The first subject kinds are service, agent, lane, feature, idea, plan, step, database, backup and drill. A service registers when its repository registers with Kore: today from its record in `infra/services/`, later from the Kore API, behind one reader. Argo CD pushes the deploy state of each service. A subject that misses its promised report turns grey.
+
+Done when: a new service record on kore-nonprod shows on the screen with no step for Undercurrent, and a stopped publisher turns its subjects grey.
+
+### Step 15: Agents Register And Report Through OpenTelemetry
+
+Each agent registers at spawn with its role, lane, product and work item. Its activity comes as OpenTelemetry through a collector, and Undercurrent derives its agent state: working, waiting, blocked, silent, done or failed. Undercurrent keeps state changes only. Each state change links to its telemetry window, and raw telemetry stays in the telemetry stack.
+
+Done when: a live lane on the agent host shows each agent with its state, and an agent that stops reporting shows silent.
+
+### Step 16: The Factory Band And The Agent Statistics
+
+Above the cards, the factory band shows services, agents, features in flight, backups and drills, Main and spend. Each count opens its filtered view. Below it, the agent statistics show for each lane the activity (tool calls, tokens, turns, sessions), the quality (send-back rate, merged PRs per hour, ready to merge) and the spend. The look-first list ranks a prod outage, a red main, spend past the line, blocked or silent agents, an overdue proof, a nonprod outage and a stale source, in that order, and the order may change after use. The first screen follows the [Undercurrent first screen mockup](https://claude.ai/artifact/NcGmsoMfLQWJ2TkS4U4XGc).
+
+Done when: a live run on kore-nonprod shows the band and the agent statistics from real records.
+
+### Step 17: Spend
+
+The band shows the spend of today and the projection to midnight at the current rate. The detail opens by service, capability and agent: an agent's work item names its capability. The line that turns the verdict to Needs you is a money decision of the owner. Until the owner names it, the projection shows and never raises Needs you.
+
+Done when: a live run shows the spend of today, its projection and the detail down to one agent.
+
 ## How The Plan Changed On 2026-12-15
 
 This is the first history of the plan. The cockpit shows it as a change mark when the plan file changes. The owner decided items 2 to 5. Item 1 is a review by owner-main.
@@ -220,9 +258,23 @@ The notes come from the review of the prototype by owner-main. They are not deci
 | No top-level answer                      | A summary bar with one verdict and three look-first items sits above the cards. The cards sort by worst state. Step 6 builds it.                 |
 | Lanes are not on the screen              | Each card has the line Agents now. Step 11 builds the full view, and the factory files its ticket.                                               |
 | Down 3 minutes reads as down now         | The chip shows the state now. A separate strip shows history. Step 9 builds it.                                                                  |
-| Deploys against down minutes shows n/a   | Step 10 is its own step with a first ticket.                                                                                                      |
+| Deploys against down minutes shows n/a   | Step 10 is its own step with a first ticket.                                                                                                     |
 | Plain words                              | Ready, not proven, test failed, Worked, Did not work, Unclear. The glossary maps each to its delivery term.                                      |
 | Waiting for owner appears only for money | The chip Needs your money OK shows only for a money ask or an active `hold all`. Any other wait shows as Blocked, because it is a process fault. |
+
+## How The Plan Changed On 2026-12-18
+
+The owner widened the mandate in a grilling on 2026-12-18. It is the same product. The decision is [Undercurrent is a platform service that keeps the records of every subject Kore runs](../../docs/decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md).
+
+| Change                                | What it did to the plan                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Undercurrent is a platform service | Step 12 moves it to `apps/undercurrent` and into the platform catalog, with the prod instance as the single view.                |
+| 2. It must not go down                | Step 12 adds replicas and self-heal. Step 13 adds a prober outside the cluster.                                                  |
+| 3. Everything Kore runs registers     | Step 14 widens the unit from a registered service to a subject of a closed list of kinds. Owners push; Undercurrent never scans. |
+| 4. Agents are subjects                | Step 15 registers each agent at spawn and derives its state from OpenTelemetry. Lane is a kind of its own.                       |
+| 5. The factory is glanceable          | Step 16 adds the factory band, the agent statistics and the look-first order.                                                    |
+| 6. Spend is visible after the fact    | Step 17 shows the projection and the detail by capability. The line is a money item of the owner.                                |
+| 7. Observe only, for now              | No step adds an action. Filing a ticket from a fault stays.                                                                      |
 
 ## How The Review Of 2026-12-15 Settled
 

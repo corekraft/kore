@@ -40,6 +40,7 @@ const CANARY: CanaryCheckDeps = {
   restore: vi.fn(),
 };
 const EVIDENCE: DrillEvidence = { append: vi.fn(), read: vi.fn() };
+const PROBE = vi.fn(async () => {});
 const FLAG_ON = { "database-backups": true };
 const PASSED = {
   verdict: "passed" as const,
@@ -66,7 +67,12 @@ function drillProgram(
       env: {},
       runner,
       now: NOW,
-      weeklyDrill: { features, canary: CANARY, evidence: EVIDENCE },
+      weeklyDrill: {
+        features,
+        canary: CANARY,
+        evidence: EVIDENCE,
+        refuseOutsidePrefix: PROBE,
+      },
     }),
     run,
   };
@@ -99,6 +105,7 @@ test("with database-backups on, the weekly drill runs on the job's names, its dr
       drillRecipient: "age1drill",
     },
     canary: CANARY,
+    refuseOutsidePrefix: PROBE,
     environment: { name: "vps", features: FLAG_ON },
     evidence: EVIDENCE,
     now: NOW,

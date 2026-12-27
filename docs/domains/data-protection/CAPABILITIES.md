@@ -173,7 +173,7 @@ capabilities:
       id: ledger-copy,
       title: "The stage ledger copied daily, encrypted, to the target",
       status: decided,
-      flag: database-backups,
+      flag: ledger-offsite-copy,
       products: [data-protection, factory],
       items: [1664],
       decided-by: [155],
@@ -489,7 +489,7 @@ ticket.
 - **Decided by**
   [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
-- **Flag:** `database-backups`.
+- **Flag:** `ledger-offsite-copy`.
 - **Products:** Data protection and recovery itself; Factory.
 - **Items:** #1664.
 - **Environments:** none activated.

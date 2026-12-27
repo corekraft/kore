@@ -74,18 +74,20 @@ jobs:
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
-          install_args: node npm opa gator helm promtool opentofu trufflehog
+          install_args: node npm opa gator helm promtool opentofu trufflehog age
           cache: true
       - name: Install harness dependencies
         run: npm ci --prefix tools/harness
       - name: Build harness bundle from main
         run: mise run harness-build
+      - name: Install kore dependencies
+        run: npm ci --prefix tools/kore --ignore-scripts
       - name: Build the kore CLI for a contract profile
         if: steps.pull.outputs.contract == 'true'
-        run: |
-          npm ci --prefix tools/kore
-          npm --prefix tools/kore run build
+        run: npm --prefix tools/kore run build
       - name: Fetch the pull request head
         run: git fetch --no-tags origin "refs/pull/${PR}/head"
       - name: Write the evidence
+        env:
+          KORE_HARNESS_BUNDLE: ${{ github.workspace }}/skills/bin/harness.mjs
         run: node skills/bin/harness.mjs pr evidence "$PR" --args-json "$EVIDENCE_ARGS"

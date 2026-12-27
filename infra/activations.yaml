@@ -77,6 +77,36 @@
       "environment": "vps",
       "activatedAt": "2026-12-11T18:45:58.620Z",
       "proof": "0217"
+    },
+    {
+      "flag": "app-delivery-queue",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-18T09:01:59.004Z",
+      "proof": "0341"
+    },
+    {
+      "flag": "app-delivery-revert",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-18T15:38:30.770Z",
+      "proof": "0342"
+    },
+    {
+      "flag": "app-delivery-bump-checklist",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-18T17:51:27.474Z",
+      "proof": "0343"
+    },
+    {
+      "flag": "drill-setup",
+      "environment": "local",
+      "activatedAt": "2026-12-18T19:53:37.201Z",
+      "proof": "0344"
+    },
+    {
+      "flag": "kore-cockpit-mandates",
+      "environment": "nonprod",
+      "activatedAt": "2026-12-19T10:37:11.688Z",
+      "proof": "0348"
     }
   ]
 }

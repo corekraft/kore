@@ -236,6 +236,37 @@ test("a registered Service's organization is the one its record names", async ()
   );
 });
 
+test("a registration in block style names the same organization as the same registration in JSON", async () => {
+  records[join(root, "infra/services/checkout.yaml")] = [
+    "apiVersion: platform.kore.dev/v1alpha1",
+    "kind: Service",
+    "metadata:",
+    "  name: checkout",
+    "spec:",
+    "  organization: canary",
+    "  environments:",
+    "    - local",
+    "",
+  ].join("\n");
+  vi.mocked(registrationPaths).mockResolvedValue(
+    new Map([["checkout", "infra/services/checkout.yaml"]]),
+  );
+  expect(await registeredServiceOrganization(root, "local", "checkout")).toBe(
+    "canary",
+  );
+});
+
+test("a registration with a YAML syntax fault is refused, and the error names the file and the fault", async () => {
+  records[join(root, "infra/services/checkout.yaml")] =
+    "kind: Service\n  x: [\n";
+  vi.mocked(registrationPaths).mockResolvedValue(
+    new Map([["checkout", "infra/services/checkout.yaml"]]),
+  );
+  await expect(registrationOrganizationErrors(root)).rejects.toThrow(
+    /^infra\/services\/checkout\.yaml: a registration must be valid YAML, in block or flow style: .*line \d+/,
+  );
+});
+
 test("a Service with no registration file is refused, and the error names the Service and the directory to add it to", async () => {
   vi.mocked(registrationPaths).mockResolvedValue(new Map());
   await expect(

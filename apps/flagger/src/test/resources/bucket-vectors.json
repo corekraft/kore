@@ -1,0 +1,95 @@
+{
+  "note": "The formula does not escape a colon. The flag key screen:a with the targeting key b and the flag key screen with the targeting key a:b both hash the string screen:a:b, so both give bucket 9782. Whether a flag name may hold a colon is open for the owner of the flag service. The formula is pinned, so do not change it to fix this.",
+  "vectors": [
+    {
+      "case": "the first digest byte is 0x80, so a signed read gives a wrong bucket",
+      "flag_key": "screen",
+      "targeting_key": "user-a",
+      "bucket": 5373
+    },
+    {
+      "case": "plain ASCII",
+      "flag_key": "screen",
+      "targeting_key": "user-b",
+      "bucket": 176
+    },
+    {
+      "case": "the same targeting key with another flag gives another bucket",
+      "flag_key": "new-nav",
+      "targeting_key": "user-a",
+      "bucket": 2361
+    },
+    {
+      "case": "the flag key is case sensitive",
+      "flag_key": "Screen",
+      "targeting_key": "user-a",
+      "bucket": 5707
+    },
+    {
+      "case": "the targeting key is not trimmed",
+      "flag_key": "screen",
+      "targeting_key": "user-a ",
+      "bucket": 4009
+    },
+    {
+      "case": "a long targeting key of 64 characters",
+      "flag_key": "screen",
+      "targeting_key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bucket": 1605
+    },
+    {
+      "case": "two byte UTF-8 characters",
+      "flag_key": "screen",
+      "targeting_key": "Zoë-ñ",
+      "bucket": 313
+    },
+    {
+      "case": "three byte UTF-8 characters",
+      "flag_key": "screen",
+      "targeting_key": "用户-1",
+      "bucket": 4766
+    },
+    {
+      "case": "a four byte UTF-8 character, the emoji U+1F600",
+      "flag_key": "screen",
+      "targeting_key": "😀",
+      "bucket": 1845
+    },
+    {
+      "case": "a decomposed e with a combining acute accent is not normalized",
+      "flag_key": "screen",
+      "targeting_key": "é",
+      "bucket": 8912
+    },
+    {
+      "case": "a composed e with an acute accent is not normalized",
+      "flag_key": "screen",
+      "targeting_key": "é",
+      "bucket": 2080
+    },
+    {
+      "case": "the lowest bucket",
+      "flag_key": "screen",
+      "targeting_key": "user-3707",
+      "bucket": 0
+    },
+    {
+      "case": "the highest bucket",
+      "flag_key": "screen",
+      "targeting_key": "user-13610",
+      "bucket": 9999
+    },
+    {
+      "case": "bucket 99 is in at 1 percent, because 99 is below 100",
+      "flag_key": "screen",
+      "targeting_key": "user-413",
+      "bucket": 99
+    },
+    {
+      "case": "bucket 100 is out at 1 percent and in at 2 percent",
+      "flag_key": "screen",
+      "targeting_key": "user-9771",
+      "bucket": 100
+    }
+  ]
+}

@@ -22,6 +22,11 @@ const ghCalls = (h: Harness) =>
   h.runner.calls.filter((c) => c.command === "gh").map((c) => c.args.join(" "));
 const merges = (h: Harness) =>
   ghCalls(h).filter((c) => c.startsWith("pr merge"));
+const SQUASH_BODY = /--body (.*) --match-head-commit/s;
+const withBodyPlaceholder = (call: string): string =>
+  call.replace(SQUASH_BODY, "--body <body> --match-head-commit");
+const trailerOf = (call: string): string => SQUASH_BODY.exec(call)?.[1] ?? "";
+
 const events = (h: Harness) =>
   (h.files.get(LEDGER) ?? "")
     .trim()
@@ -35,9 +40,12 @@ describe("judge merge squash-merges only when the precheck passes", () => {
   it("squash-merges the verified head commit of the named repository when every check passes", async () => {
     const h = scenario();
     expect(await merge(h)).toBe(0);
-    expect(merges(h)).toEqual([
-      `pr merge 42 --repo ${REPO} --squash --match-head-commit ${HEAD}`,
+    expect(merges(h).map(withBodyPlaceholder)).toEqual([
+      `pr merge 42 --repo ${REPO} --squash --body <body> --match-head-commit ${HEAD}`,
     ]);
+    expect(trailerOf(merges(h)[0] ?? "")).toMatch(
+      /\n\nSafety-pattern: no-behaviour-change$/,
+    );
     expect(JSON.parse(h.out())).toMatchObject({ pr: 42, merged: true });
   });
 

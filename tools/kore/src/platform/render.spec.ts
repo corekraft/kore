@@ -1,7 +1,12 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
-import { absolute, orderedComponents } from "../config/index.js";
+import {
+  absolute,
+  featureEnabled,
+  orderedComponents,
+  renderSkipsFlagOffFlag,
+} from "../config/index.js";
 import {
   envOption,
   helmEnv,
@@ -21,7 +26,9 @@ import {
 vi.mock("node:fs/promises", () => ({ mkdir: vi.fn(), writeFile: vi.fn() }));
 vi.mock("../config/index.js", () => ({
   absolute: vi.fn(),
+  featureEnabled: vi.fn(() => true),
   orderedComponents: vi.fn(),
+  renderSkipsFlagOffFlag: "render-skips-flag-off",
 }));
 vi.mock("./helm.js", () => ({
   envOption: vi.fn(),
@@ -64,7 +71,7 @@ test("the render composes the Kore URL before it renders, so a read-only render 
   await platformRender(repository, runner);
 
   expect(composeSuborgDelivery).toHaveBeenCalledWith(repository, runner);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart, false);
+  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart, false, {});
 });
 
 test("a chart is written to the output directory only after it is redacted, with owner-only permissions", async () => {
@@ -208,6 +215,54 @@ test("an offline render skips a manifest component, which only a kubectl dry-run
   expect(run).not.toHaveBeenCalled();
 });
 
+function featureOn(...on: string[]) {
+  return (_environment: unknown, flag: string) => on.includes(flag);
+}
+
+test("with render-skips-flag-off on, a component whose feature flag is off is neither templated, validated nor written", async () => {
+  const gated = fakeComponent({ name: "openbao", featureFlag: "openbao" });
+  vi.mocked(orderedComponents).mockReturnValue([gated]);
+  vi.mocked(featureEnabled).mockImplementation(
+    featureOn(renderSkipsFlagOffFlag),
+  );
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner, "rendered");
+
+  expect(run).not.toHaveBeenCalled();
+  expect(writeFile).not.toHaveBeenCalled();
+});
+
+test("with render-skips-flag-off off, a component whose feature flag is off is still rendered, as on main", async () => {
+  const gated = fakeComponent({ name: "openbao", featureFlag: "openbao" });
+  vi.mocked(orderedComponents).mockReturnValue([gated]);
+  vi.mocked(featureEnabled).mockImplementation(featureOn());
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner);
+
+  expect(run.mock.calls.map(([command]) => command)).toEqual([
+    "helm",
+    "kubectl",
+  ]);
+});
+
+test("with render-skips-flag-off on, a component whose feature flag is on is still rendered", async () => {
+  const flagged = fakeComponent({ name: "openbao", featureFlag: "openbao" });
+  vi.mocked(orderedComponents).mockReturnValue([flagged]);
+  vi.mocked(featureEnabled).mockImplementation(
+    featureOn(renderSkipsFlagOffFlag, "openbao"),
+  );
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner);
+
+  expect(run.mock.calls.map(([command]) => command)).toEqual([
+    "helm",
+    "kubectl",
+  ]);
+});
+
 test("an offline render still composes the Kore URL before it renders", async () => {
   const composed = {
     ...repository,
@@ -220,5 +275,5 @@ test("an offline render still composes the Kore URL before it renders", async ()
   await platformRender(repository, runner, undefined, { offline: true });
 
   expect(composeSuborgDelivery).toHaveBeenCalledWith(repository, runner);
-  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart, false);
+  expect(helmTemplateArgs).toHaveBeenCalledWith(composed, chart, false, {});
 });

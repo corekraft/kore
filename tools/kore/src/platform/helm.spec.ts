@@ -13,9 +13,9 @@ import {
   helmTemplateArgs,
   helmUpgradeArgs,
   manifestSource,
-  patchFailure,
   withAbsoluteChart,
 } from "./helm.js";
+import { patchFailure } from "./helm-patch.js";
 import { configAnswers } from "./helm-support.js";
 import { applyProbePatches } from "./patches.js";
 import {

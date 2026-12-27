@@ -221,13 +221,6 @@ test("a registration that is not a Service manifest fails, naming the file", asy
   );
 });
 
-test("a registration that is not JSON-compatible YAML fails, naming the file", async () => {
-  files = { "/repo/infra/services/shop.yaml": "kind: Service" };
-  await expect(loadServiceRegistrations("/repo", "local")).rejects.toThrow(
-    "infra/services/shop.yaml: registrations must use JSON-compatible YAML",
-  );
-});
-
 test("with platform-portal on, the observability chart is handed the names, asking the flag of the environment", () => {
   vi.mocked(featureEnabled).mockReturnValue(true);
   const environment = { features: { "platform-portal": true } };

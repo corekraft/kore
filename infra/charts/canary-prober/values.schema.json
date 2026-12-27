@@ -39,7 +39,7 @@
     },
     "localCa": {
       "type": "object",
-      "description": "The ConfigMap, in this namespace, that carries the local CA the prober trusts (key bundle.crt), which kore passes only while platform-dns is on. Without it nothing is mounted.",
+      "description": "The ConfigMap, in this namespace, that carries the local CA the prober trusts (key bundle.crt). kore passes it when the environment has a local CA. Without it nothing is mounted.",
       "required": ["configMap"],
       "additionalProperties": false,
       "properties": {

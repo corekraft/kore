@@ -38,6 +38,10 @@
   "features":
     {
       "application-admission-deny": false,
+      "render-skips-flag-off": false,
+      "config-delivery-composer": false,
+      "keychain-secret-read": false,
+      "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
       "judge-queue": false,
       "loop-scorecard": true,
@@ -71,7 +75,8 @@
       "kore-scorecard-timer": false,
       "kore-ledger-copy-timer": true,
       "kore-cockpit-publish-timer": false,
-      "gh-reader-wrapper": false,
+      "kore-cockpit-mandates": false,
+      "undercurrent-images": false,
       "owner-writer": true,
       "light-path": false,
       "merge-stage-split": false,
@@ -103,6 +108,7 @@
       "service-listener-sets": false,
       "suborg-gateway-listeners": true,
       "external-gateway-static-listener": false,
+      "acme-one-certificate": false,
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
@@ -110,6 +116,12 @@
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
+      "backup-request-hook": false,
+      "ledger-offsite-copy": false,
+      "kore-api-restore-gate": false,
+      "kore-api-attachment": false,
+      "drill-setup": true,
+      "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": false,
@@ -152,6 +164,7 @@
       "flag-proof-kube-context": true,
       "judge-evidence-valid": true,
       "pr-declaration-blocks": true,
+      "capability-line-blocks": false,
       "evidence-on-actions": true,
       "evidence-in-ci": true,
       "type-aware-lint-in-ci": true,
@@ -223,6 +236,7 @@
       "judge-close-tickets": false,
       "judge-expand-proof": false,
       "flag-cleanup-tickets": false,
+      "runtime-proof-checks": false,
       "flag-retire-local": true,
       "nonprod-clears-prod": true,
       "decision-advisor": true
@@ -241,8 +255,6 @@
       "kore-registry": "The registry serves the signatures the verifier needs, so enrolling it would make a registry restart depend on the registry (ADR 0056)."
     },
   "platform": { "domain": "kore.internal", "organizationId": "platform" },
-  "gateway":
-    { "namespace": "kore-system", "name": "kore-gateway", "port": 8443 },
   "gateways":
     {
       "internal":

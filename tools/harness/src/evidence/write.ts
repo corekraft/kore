@@ -205,7 +205,7 @@ async function proofOf(
     { pr: input.pr, root: input.root },
     view.headRefOid,
     mergeBase,
-    { paths: view.paths, setup: input.commands, tests },
+    { setup: input.commands, tests },
   );
 }
 

@@ -7,7 +7,8 @@ import {
   fakeRunner,
 } from "./platform-support.js";
 
-vi.mock("../config/index.js", () => ({
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
   serviceRegistrationsDirectory: "infra/services",
   servicesDirectory: (environment: string) =>
     `infra/environments/${environment}/services`,

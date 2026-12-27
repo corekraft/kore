@@ -141,6 +141,45 @@ test("with database-backups on and no backup facts handed in, the namespaces are
   }
 });
 
+test("with database-backups on the values carry backupRequests, so the AppProject admits the BackupRequest CustomResourceDefinition kind; off they carry none, so the project is unchanged", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "database-backups",
+  );
+  try {
+    expect(chartDeliveryValues(repository, lock())).toMatchObject({
+      backupRequests: true,
+    });
+  } finally {
+    vi.mocked(featureEnabled).mockReset();
+  }
+  expect(chartDeliveryValues(repository, lock())).not.toHaveProperty(
+    "backupRequests",
+  );
+});
+
+test("the values carry backupWatcher only while database-backups and backup-request-hook are both on", () => {
+  const values = (flags: string[]) => {
+    vi.mocked(featureEnabled).mockImplementation(
+      (environment, flag) =>
+        environment === repository.environment && flags.includes(flag),
+    );
+    return chartDeliveryValues(repository, lock());
+  };
+  try {
+    expect(values(["database-backups", "backup-request-hook"])).toMatchObject({
+      backupWatcher: true,
+    });
+    expect(featureEnabled).toHaveBeenCalledWith(
+      repository.environment,
+      "backup-request-hook",
+    );
+    expect(values(["database-backups"])).not.toHaveProperty("backupWatcher");
+    expect(values(["backup-request-hook"])).not.toHaveProperty("backupWatcher");
+  } finally {
+    vi.mocked(featureEnabled).mockReset();
+  }
+});
+
 test("the delivery arguments hand the chart the database-backups flag and its namespaces only while it is on", () => {
   const base: ChartDeliveryValues = {
     charts: {},

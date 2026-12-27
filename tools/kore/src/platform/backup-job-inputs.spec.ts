@@ -8,7 +8,8 @@ import type {
 import { platformOwnedClaims } from "../config/index.js";
 import { backupJobInputs } from "./backup-job-inputs.js";
 
-vi.mock("../config/index.js", () => ({
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
   isAgeRecipient: (value: string) => value.startsWith("age1"),
   PLACEHOLDER_RECIPIENT: "AGE-RECIPIENT-MUST-BE-CONFIGURED",
   platformOwnedClaims: vi.fn(),

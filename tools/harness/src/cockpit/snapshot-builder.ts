@@ -6,12 +6,14 @@ import {
 } from "./plan-block.js";
 import { findSecrets } from "./redaction.js";
 import { checkSnapshot } from "./snapshot-check.js";
+import type { MandateRow } from "./mandates.js";
 import { UNDERCURRENT_SERVICE, type UptimeField } from "./uptime-publish.js";
 
 export interface SnapshotInput {
   observedAt: string;
   plans: PlanBlockInput[];
   uptime?: { environment: string; field: UptimeField } | undefined;
+  mandates?: MandateRow[] | undefined;
 }
 
 export interface ServiceSnapshot {
@@ -28,6 +30,7 @@ export interface CockpitSnapshot {
   services: ServiceSnapshot[];
   plans: PlanBlock[];
   changes: never[];
+  mandates?: MandateRow[];
 }
 
 export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
@@ -55,6 +58,7 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
           : {},
     })),
     changes: [],
+    ...(input.mandates === undefined ? {} : { mandates: input.mandates }),
   };
   const secrets = findSecrets(snapshot);
   if (secrets.length > 0) {

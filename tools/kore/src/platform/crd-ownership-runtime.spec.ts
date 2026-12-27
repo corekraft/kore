@@ -56,3 +56,11 @@ test("every Gateway API CRD the standard install applies is owned by kore-gatewa
     );
   }
 });
+
+test("the BackupRequest CRD is owned by kore-platform-config", async () => {
+  const { catalog } = await loadRepository("local");
+  assert.deepEqual(
+    crdOwners(catalog.components, "backuprequests.backup.kore.dev"),
+    ["kore-platform-config"],
+  );
+});

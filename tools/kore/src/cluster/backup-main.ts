@@ -1,10 +1,9 @@
 import { parseArgs } from "node:util";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
 import { backupConfigFromEnv } from "./backup-config.js";
-import {
-  runWeeklyRestoreDrill,
-  type WeeklyRestoreDrillInputs,
-  type WeeklyRestoreDrillVerdict,
+import type {
+  WeeklyRestoreDrillInputs,
+  WeeklyRestoreDrillVerdict,
 } from "./backup-drill.js";
 import {
   NotBuiltError,
@@ -24,7 +23,7 @@ import { dumpDatabase, encryptDump, readPassword } from "./backup-tools.js";
 
 export type WeeklyDrillDeps = Pick<
   WeeklyRestoreDrillInputs,
-  "canary" | "evidence"
+  "canary" | "evidence" | "refuseOutsidePrefix"
 > & { features: Record<string, boolean> };
 
 export interface BackupProgramInput {
@@ -33,7 +32,7 @@ export interface BackupProgramInput {
   runner: Runner;
   now: Date;
   clock?: () => Date;
-  weeklyDrill?: WeeklyDrillDeps;
+  weeklyDrill?: WeeklyDrillDeps | undefined;
 }
 
 const passwordDirWithoutDatabases =
@@ -103,6 +102,11 @@ async function backupDatabases(
       "--databases cannot be mixed with --namespace, --cluster or --database: the list names every database the run backs up",
     );
   }
+  if (values.canary !== undefined || values["drill-recipient"] !== undefined) {
+    throw new Error(
+      "--canary and --drill-recipient cannot be given with --databases: each entry in the list names its own drillRecipient",
+    );
+  }
   const environment = requiredFlag(values.environment, "environment");
   const passwordDir = requiredFlag(values["password-dir"], "password-dir");
   const list = parseBatchDatabases(databases);
@@ -134,9 +138,9 @@ async function backupDatabases(
         cluster: database.cluster,
         database: database.postgresDatabase,
         kind: config.kind,
-        canary: values.canary ?? false,
+        canary: database.drillRecipient !== undefined,
         recipients: values.recipient ?? [],
-        drillRecipient: values["drill-recipient"],
+        drillRecipient: database.drillRecipient,
         now: clock(),
       },
     );
@@ -157,6 +161,7 @@ async function weeklyRestoreDrill(
     throw new Error(passwordDirWithoutDatabases);
   }
   const environment = requiredFlag(values.environment, "environment");
+  const { runWeeklyRestoreDrill } = await import("./backup-drill.js");
   return await runWeeklyRestoreDrill({
     job: {
       environment,
@@ -169,6 +174,7 @@ async function weeklyRestoreDrill(
       ),
     },
     canary: drill.canary,
+    refuseOutsidePrefix: drill.refuseOutsidePrefix,
     environment: { name: environment, features: drill.features },
     evidence: drill.evidence,
     now: input.now,
@@ -221,6 +227,31 @@ export async function backupProgram(
   );
 }
 
+export type BackupMainInput = Omit<BackupProgramInput, "weeklyDrill">;
+
+async function loadWeeklyDrill(
+  input: BackupMainInput,
+  values: BackupArgs,
+): Promise<WeeklyDrillDeps | undefined> {
+  const { weeklyDrillDepsOf } = await import("./backup-drill-wiring.js");
+  return await weeklyDrillDepsOf({
+    environment: requiredFlag(values.environment, "environment"),
+    env: input.env,
+    runner: input.runner,
+  });
+}
+
+export async function backupMain(
+  input: BackupMainInput,
+): Promise<BackupOutcome | BackupBatch | WeeklyRestoreDrillVerdict> {
+  const values = parseBackupArgs(input.argv);
+  const weeklyDrill =
+    values.mode === "weekly-restore-drill"
+      ? await loadWeeklyDrill(input, values)
+      : undefined;
+  return await backupProgram({ ...input, weeklyDrill });
+}
+
 export function reportBackup(
   outcome: BackupOutcome | BackupBatch | WeeklyRestoreDrillVerdict,
   output: Pick<Console, "log" | "error">,
@@ -245,7 +276,7 @@ export function reportBackup(
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  backupProgram({
+  backupMain({
     argv: process.argv.slice(2),
     env: process.env,
     runner: new ProcessRunner(),

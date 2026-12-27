@@ -56,6 +56,8 @@ with the rebuild in [The box is rebuilt from git, GHCR and backups under a recov
 The backup job is not built yet. The controller's credential apply and prune are
 built dark behind `database-backups`, and both backup flags are off in every
 overlay, so nothing here runs until a live proof turns a flag on.
+The owner steps for the interim SeaweedFS credentials and the drill identities are
+in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
 
 - **What is backed up.** Each PostgreSQL database that opts in with `backup: true`
   on its entry in the app record, which requires `retentionPolicy: Retain`.
@@ -107,7 +109,7 @@ overlay, so nothing here runs until a live proof turns a flag on.
 - **Stage ledger copy.** `kore backup ledger-copy --environment vps` reads the
   stage ledger from stdin, encrypts it to the environment's recipients and stores
   it with the write-only credential. It takes the environment lock, and it refuses
-  while `database-backups` is off, before it reads stdin or decrypts anything.
+  while `ledger-offsite-copy` is off, before it reads stdin or decrypts anything.
   On the R2 target, the copy writes to its own bucket, `kore-stage-ledger`, with
   its own Object Read & Write key, so the database backups and the ledger copy
   never share a key.

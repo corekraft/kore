@@ -1,0 +1,9 @@
+features:
+  acme-one-certificate: false
+zone: ""
+issuer: ""
+suborgs: []
+foreignNames: []
+acmeChallenge:
+  labelKey: platform.kore.dev/acme-challenge
+  labelValue: http01

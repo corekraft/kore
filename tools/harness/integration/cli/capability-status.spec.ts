@@ -244,7 +244,7 @@ describe("evidence through the command table", () => {
     expect(first.writes[0]?.text).toBe(
       DOCUMENT.replace(
         'status: "decided", flag: none',
-        'status: "built", flag: none',
+        'status: "built-dark", flag: none',
       ),
     );
     const second = depsOf(files, runnerOf());
@@ -252,22 +252,18 @@ describe("evidence through the command table", () => {
     expect(second.writes).toEqual([]);
   });
 
-  it("refuses every mode, naming the capability, when its decision is not evidenced, and writes nothing", async () => {
+  it("holds a capability that no decision has settled yet as decided, with no refusal, and --write records it as decided", async () => {
     ledgerWith([]);
     const undecided = DOCUMENT.replace("decided-by: [193]", "decided-by: []");
-    for (const argv of [
-      ["capability", "status"],
-      ["capability", "status", "--check"],
-      ["capability", "status", "--write"],
-    ]) {
-      const { deps, writes, err } = depsOf(
-        { ...FILES, [CAPABILITIES]: undecided },
-        runnerOf(),
-      );
-      expect(await run(argv, deps)).toBe(1);
-      expect(err()).toContain("capability kb-check has no decided evidence");
-      expect(writes).toEqual([]);
-    }
+    const read = depsOf({ ...FILES, [CAPABILITIES]: undecided }, runnerOf());
+    expect(await run(["capability", "status"], read.deps)).toBe(0);
+    expect(read.err()).not.toContain("has no decided evidence");
+    const write = depsOf({ ...FILES, [CAPABILITIES]: undecided }, runnerOf());
+    expect(await run(["capability", "status", "--write"], write.deps)).toBe(0);
+    expect(write.writes).toHaveLength(1);
+    expect(write.writes[0]?.text).toContain(
+      'id: "kb-check", title: "Knowledge health check", status: "decided"',
+    );
   });
 });
 

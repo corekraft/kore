@@ -1,3 +1,5 @@
+import { canaryClaim } from "./canary-claim.js";
+
 export interface DatabaseEntry {
   name: string;
   version: number;
@@ -10,7 +12,10 @@ export interface ServiceDatabases {
   databases?: readonly DatabaseEntry[];
 }
 
-export const platformOwnedDatabases: readonly string[] = ["keycloak-db"];
+export const platformOwnedDatabases: readonly string[] = [
+  "keycloak-db",
+  canaryClaim.name,
+];
 
 export function backedUpDatabases(spec: ServiceDatabases): DatabaseEntry[] {
   return (spec.databases ?? []).filter(

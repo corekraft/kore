@@ -34,6 +34,8 @@ vi.mock("./judge-merge-verdict.js", () => ({
   repoHint: vi.fn(() => ""),
   carryLines: vi.fn(() => ""),
   carryJson: vi.fn(() => ({})),
+  squashBodyOf: async () =>
+    "Adds the change.\n\nSafety-pattern: feature-flagged",
 }));
 vi.mock("./judge-send-back-commands.js", () => ({ sendBackCommand: {} }));
 vi.mock("./judge-merge-release.js", () => ({
@@ -91,6 +93,8 @@ describe("harness judge merge", () => {
           "--repo",
           REPO,
           "--squash",
+          "--body",
+          "Adds the change.\n\nSafety-pattern: feature-flagged",
           "--match-head-commit",
           "abc1234",
         ],

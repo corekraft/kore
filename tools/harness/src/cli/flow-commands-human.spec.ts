@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildReport } from "../flow/index.js";
+import { SEND_BACK_CATEGORIES } from "../ledger/index.js";
 import { flowCommands } from "./flow-commands.js";
 import { EMPTY_VIOLATION_LINES } from "./flow-commands-merged-support.js";
 import { contextOf, emptyReport, ledgerOf } from "./flow-commands-support.js";
@@ -28,6 +29,8 @@ const EMPTY_WRITING_LINES = [
   "    Per idea, a size, of one week's ceiling: not read, 0 idea(s), 5 needed",
 ];
 
+const ZERO_CATEGORIES = SEND_BACK_CATEGORIES.map((c) => `${c} 0`).join(", ");
+
 const EMPTY_HUMAN_TEXT = [
   "Flow report as of 2026-01-02T03:04:05Z: 2 of 3 ideas completed",
   "Covering the whole ledger",
@@ -37,9 +40,9 @@ const EMPTY_HUMAN_TEXT = [
   "Escalations per idea: insufficient history, 1 of 6 closed ideas",
   "Send-backs per idea: insufficient history, 1 of 6 closed ideas",
   "Friction events per idea: insufficient history, 1 of 6 closed ideas",
-  "Send-backs by category, per PR head: declaration 0, pattern-mismatch 0, failed-check 0, conflict 0, missing-proof 0, rule-break 0, scope 0, wrong-statement 0, other 0; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 0; no categorised send-backs",
-  "Send-backs by category, per merged change: declaration 0, pattern-mismatch 0, failed-check 0, conflict 0, missing-proof 0, rule-break 0, scope 0, wrong-statement 0, other 0; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 0; no categorised send-backs",
-  "Send-backs by category, unlinked row (0 merged changes with no writer tier): declaration 0, pattern-mismatch 0, failed-check 0, conflict 0, missing-proof 0, rule-break 0, scope 0, wrong-statement 0, other 0; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 0; no categorised send-backs; rework not read, no writer tier",
+  `Send-backs by category, per PR head: ${ZERO_CATEGORIES}; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 0; no categorised send-backs`,
+  `Send-backs by category, per merged change: ${ZERO_CATEGORIES}; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 0; no categorised send-backs`,
+  `Send-backs by category, unlinked row (0 merged changes with no writer tier): ${ZERO_CATEGORIES}; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 0; no categorised send-backs; rework not read, no writer tier`,
   "Failed review rounds and review coverage, unlinked row (0 merged changes with no writer tier): failed review rounds 0; rework not read, no writer tier; review coverage 0 of 0 merged changes, not read",
   ...EMPTY_VIOLATION_LINES,
   "Passed reviews later sent back for a rule break: no recorded reviews in this range",

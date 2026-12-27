@@ -1,7 +1,7 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { writePlatformState } from "./platform-state.js";
+import { lastRolledOutTag, writePlatformState } from "./platform-state.js";
 import { fakeRepository } from "./platform-support.js";
 
 vi.mock("node:fs/promises");
@@ -57,4 +57,45 @@ test("a failed directory create stops the write and reports the failure", async 
     "EACCES: state",
   );
   expect(writeFile).not.toHaveBeenCalled();
+});
+
+test("a rollout records its tag in the environment's state file beside the status", async () => {
+  await writePlatformState(repository, "ready", "v1.4.0");
+  expect(writeFile).toHaveBeenCalledWith(
+    "/repo/.kore/state/local.json",
+    expect.stringContaining('"rolledOutTag": "v1.4.0"'),
+  );
+});
+
+test("a state file without a tag, and a write without a tag, carry no rolledOutTag key", async () => {
+  await writePlatformState(repository, "ready");
+  expect(vi.mocked(writeFile).mock.calls[0]?.[1]).not.toContain("rolledOutTag");
+});
+
+test("the last rolled-out tag is read from the environment's state file", async () => {
+  vi.mocked(readFile).mockResolvedValueOnce(
+    '{"environment":"local","status":"ready","rolledOutTag":"v1.4.0"}',
+  );
+  expect(await lastRolledOutTag(repository)).toBe("v1.4.0");
+  expect(readFile).toHaveBeenCalledWith("/repo/.kore/state/local.json", "utf8");
+});
+
+test("no state file means no rolled-out tag, so the gate has no BEFORE to read", async () => {
+  vi.mocked(readFile).mockRejectedValueOnce(
+    Object.assign(new Error("ENOENT: state"), { code: "ENOENT" }),
+  );
+  expect(await lastRolledOutTag(repository)).toBeUndefined();
+});
+
+test("a state file with no tag, or text that is not JSON, means no rolled-out tag", async () => {
+  vi.mocked(readFile).mockResolvedValueOnce('{"status":"ready"}');
+  expect(await lastRolledOutTag(repository)).toBeUndefined();
+  vi.mocked(readFile).mockResolvedValueOnce("not json");
+  expect(await lastRolledOutTag(repository)).toBeUndefined();
+});
+
+test("a state file that cannot be read for another reason is rethrown, not read as no tag", async () => {
+  const error = Object.assign(new Error("EIO: state"), { code: "EIO" });
+  vi.mocked(readFile).mockRejectedValueOnce(error);
+  await expect(lastRolledOutTag(repository)).rejects.toBe(error);
 });

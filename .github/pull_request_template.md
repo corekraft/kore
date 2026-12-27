@@ -8,6 +8,17 @@ by the merge ([An outcome issue closes on recorded proof, not on merge](../docs/
 When unsure, use `Refs`.
 -->
 
+## Capability
+
+<!--
+Write the capability of the ticket on the line below, as `<domain>/<slug>`.
+Developer tooling names a capability of the factory domain. Integration work of
+a cross-domain product names `<product>/integration`. The capabilities are
+listed in [factory capabilities](../docs/domains/factory/CAPABILITIES.md).
+-->
+
+Capability: <domain>/<slug>
+
 ## Safety pattern
 
 <!--

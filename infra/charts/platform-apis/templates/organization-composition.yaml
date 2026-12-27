@@ -174,8 +174,16 @@ spec:
               destinations:
                 - server: https://kubernetes.default.svc
                   namespace: {{ $suborg.metadata.name }}
-              clusterResourceWhitelist: []
-            {{- end }}`}}
+              clusterResourceWhitelist: []`}}
+{{- if .Values.maintenanceHold }}
+              syncWindows:
+                - kind: deny
+                  schedule: "* * * * *"
+                  duration: 24h
+                  applications:
+                    - "*"
+{{- end }}
+            {{`{{- end }}`}}
 {{- end }}
 {{- if index $features "suborg-network-policy" }}
 {{- $net := .Values.suborgNetwork | default dict }}

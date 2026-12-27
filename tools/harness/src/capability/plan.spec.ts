@@ -115,20 +115,49 @@ it("reads no flag facts for a flag: none capability", () => {
   expect(factsOf).toHaveBeenCalledWith(none, [], ADRS, NO_FLAG, AS_OF);
 });
 
-it("makes a capability with no decided evidence a problem, with no status and no rung computed", () => {
-  const undecided = capability("kb-check", { line: 9 });
+it("holds a capability that no decision has settled yet as decided, with no problem and no rung computed", () => {
+  const undecided = capability("capability-list", { line: 9 });
   vi.mocked(decidedOf).mockReturnValue(false);
 
   const plan = planStatuses([undecided], ADRS, FACTS, AS_OF);
 
-  expect(plan.statuses).toEqual([]);
-  expect(plan.problems).toEqual([
-    {
-      file: "docs/domains/knowledge/CAPABILITIES.md",
-      line: 9,
-      message: "capability kb-check has no decided evidence",
-      fix: expect.stringContaining("shape:decision"),
-    },
+  expect(plan.statuses).toEqual([
+    { capability: undecided, computed: "decided" },
   ]);
+  expect(plan.problems).toEqual([]);
   expect(capabilityRung).not.toHaveBeenCalled();
+});
+
+it("holds the rung of a capability that a decision has settled, with no problem", () => {
+  const settled = capability("capability-list", { decidedBy: [315] });
+  vi.mocked(decidedOf).mockReturnValue(true);
+  vi.mocked(factsOf).mockReturnValue({
+    items: [],
+    acceptedAdrs: [],
+    proofs: [],
+    activations: [],
+  });
+  vi.mocked(capabilityRung).mockReturnValue("built");
+
+  const plan = planStatuses([settled], ADRS, FACTS, AS_OF);
+
+  expect(plan.statuses).toEqual([{ capability: settled, computed: "built" }]);
+  expect(plan.problems).toEqual([]);
+});
+
+it("holds a decided capability whose rung is not reached yet as decided, with no problem", () => {
+  const settled = capability("capability-list", { decidedBy: [315] });
+  vi.mocked(decidedOf).mockReturnValue(true);
+  vi.mocked(factsOf).mockReturnValue({
+    items: [],
+    acceptedAdrs: [],
+    proofs: [],
+    activations: [],
+  });
+  vi.mocked(capabilityRung).mockReturnValue(undefined);
+
+  const plan = planStatuses([settled], ADRS, FACTS, AS_OF);
+
+  expect(plan.statuses).toEqual([{ capability: settled, computed: "decided" }]);
+  expect(plan.problems).toEqual([]);
 });

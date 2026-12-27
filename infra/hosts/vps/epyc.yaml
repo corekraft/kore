@@ -55,6 +55,8 @@
 
 - name: Converge the agent runner VM
   hosts: kore-agent-runner
+  vars_files:
+    - roles/k3s/defaults/main.yaml
   roles:
     - base
     - sshd
@@ -64,3 +66,4 @@
     - role: epyc-guest-keys
       vars:
         epyc_guest_keys_users: [debian, agent]
+    - agent-runner-spike

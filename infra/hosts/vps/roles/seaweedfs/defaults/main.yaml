@@ -13,3 +13,8 @@ seaweedfs_pool: default
 seaweedfs_volume: seaweedfs-data
 seaweedfs_volume_size: 200GiB
 seaweedfs_data_dir: /var/lib/seaweedfs
+seaweedfs_vps_environment: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml') | from_yaml }}"
+seaweedfs_identities_secret: "{{ seaweedfs_vps_environment.backup.target.credentials.secret }}"
+seaweedfs_identities_dir: /etc/kore/seaweedfs
+seaweedfs_identities_path: "{{ seaweedfs_identities_dir }}/{{ seaweedfs_identities_secret }}.json"
+seaweedfs_identities_container_path: /etc/seaweedfs/identities.json

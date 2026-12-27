@@ -9,6 +9,8 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 6](../../../../infra/plans/2-implementation.md#step-6-repository-and-local-cluster-foundation)
 
+Refined by: [The Service records are read as block-style YAML through one pinned module](0321-the-service-records-are-read-as-block-style-yaml-through-one-pinned-module.md)
+
 ## Context
 
 Kore needs a cross-platform, testable command that coordinates Minikube, Helm,

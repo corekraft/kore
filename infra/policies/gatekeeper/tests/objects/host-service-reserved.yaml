@@ -1,0 +1,6 @@
+apiVersion: platform.kore.dev/v1alpha1
+kind: Service
+metadata: { name: argocd }
+spec:
+  organization: suborg-y
+  hostnames: [argocd.apps.example.com]

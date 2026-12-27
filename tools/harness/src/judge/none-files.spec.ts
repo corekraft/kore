@@ -1,12 +1,88 @@
 import { describe, expect, it } from "vitest";
 import type { ChangedFile } from "./diff.js";
-import { addsSource, unreadable } from "./none-files.js";
+import {
+  addedFailures,
+  addsSource,
+  titleFailures,
+  unreadable,
+  uncheckedFailures,
+} from "./none-files.js";
 import { file } from "./tooling.fixtures.js";
 
 const as = (
   changed: ChangedFile,
   status: ChangedFile["status"],
 ): ChangedFile => ({ ...changed, status });
+
+const FIXTURE = "tools/harness/src/cli/flag-app-help.fixture.txt";
+const NEW_FIXTURE = "tools/harness/src/cli/new.fixture.txt";
+const RERUN = "Check `gh auth status`, then rerun the precheck.";
+const TITLE_FAIL = (title: string) =>
+  `the title "${title}" is not a fix title (type fix, no !)`;
+const UNCHECKED = (paths: string) =>
+  `the diff changes a file that the none rule cannot read: ${paths}. None reads only TypeScript, JavaScript and markdown outside the prompt paths (.claude/, skills/, docs/agents/, docs/principles/, CLAUDE.md, AGENTS.md). Declare a safety pattern that fits the file, or take it out of the change`;
+const ADDED = (paths: string) =>
+  `the diff adds, copies or renames a file that is neither a test nor markdown outside the prompt paths: ${paths}. Declare a safety pattern that fits it, or take the file out of the change`;
+
+describe("titleFailures: a tooling-only diff is not held to the fix title", () => {
+  it("passes a feat title when the diff is tooling-only", () => {
+    expect(
+      titleFailures({ toolingOnly: true, title: "feat: add a flag" }),
+    ).toEqual([]);
+  });
+
+  it("names a feat title when the diff is not tooling-only", () => {
+    expect(
+      titleFailures({ toolingOnly: false, title: "feat: add a flag" }),
+    ).toEqual([TITLE_FAIL("feat: add a flag")]);
+  });
+
+  it("names an unreadable title, with how to fix it, when the diff is not tooling-only", () => {
+    expect(titleFailures({ toolingOnly: false })).toEqual([
+      `the pull request title could not be read. ${RERUN}`,
+    ]);
+  });
+});
+
+describe("uncheckedFailures: a tooling-only diff may change a file the none rule cannot read", () => {
+  it("passes a .txt fixture when the diff is tooling-only", () => {
+    expect(
+      uncheckedFailures({ toolingOnly: true, uncheckedFiles: [FIXTURE] }),
+    ).toEqual([]);
+  });
+
+  it("names the unreadable file when the diff is not tooling-only", () => {
+    expect(
+      uncheckedFailures({ toolingOnly: false, uncheckedFiles: [FIXTURE] }),
+    ).toEqual([UNCHECKED(FIXTURE)]);
+  });
+
+  it("names the unreadable file list, with how to fix it, when the list cannot be read", () => {
+    expect(uncheckedFailures({})).toEqual([
+      `the files the diff changes could not be read. ${RERUN}`,
+    ]);
+  });
+});
+
+describe("addedFailures: a tooling-only diff may add a file that is neither a test nor markdown", () => {
+  it("passes an added .txt fixture when the diff is tooling-only", () => {
+    expect(
+      addedFailures({ toolingOnly: true, addedSourceFiles: [NEW_FIXTURE] }),
+    ).toEqual([]);
+  });
+
+  it("names the added file when the diff is not tooling-only", () => {
+    expect(
+      addedFailures({ toolingOnly: false, addedSourceFiles: [NEW_FIXTURE] }),
+    ).toEqual([ADDED(NEW_FIXTURE)]);
+  });
+
+  it("names the added file list, with how to fix it, when the list cannot be read", () => {
+    expect(addedFailures({})).toEqual([
+      `the files the diff adds could not be read. ${RERUN}`,
+    ]);
+  });
+});
 
 describe("addsSource: a file that is added, copied or renamed must be a test or markdown", () => {
   it("names an added TypeScript source", () => {

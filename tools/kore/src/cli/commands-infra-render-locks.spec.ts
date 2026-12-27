@@ -66,3 +66,21 @@ test("platform render given neither lock is unchanged: it renders the repository
     offline: true,
   });
 });
+
+test("platform render given a chart lock renders the composed repository with its features as composed, setting no flag in memory", async () => {
+  const features = {
+    "render-skips-flag-off": false,
+    "ingress-agentgateway": true,
+  };
+  const composed = fakeRepository({ features }, "/composed");
+  flags({ offline: true, "platform-chart-lock": "c.json" });
+  vi.mocked(composePlatformDelivery).mockResolvedValue(composed);
+  const context = fakeContext({ command: "platform", action: "render" });
+  await platformCommand(context);
+  expect(platformRender).toHaveBeenCalledWith(composed, runner, undefined, {
+    offline: true,
+  });
+  expect(
+    vi.mocked(platformRender).mock.calls[0]?.[0].environment.features,
+  ).toEqual(features);
+});

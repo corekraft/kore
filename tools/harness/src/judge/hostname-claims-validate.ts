@@ -168,6 +168,15 @@ export async function validateRefusals(run: ClaimRun): Promise<string[]> {
       await environmentsIn(scratch),
       mainSha,
     );
+    const mainFailures = [...before].flatMap(([environment, messages]) =>
+      messages.map(
+        (message) =>
+          `main fails kore validate in environment ${environment}: ${message}. This pull request cannot pass until main validates again: fix it on main, then rerun the precheck.`,
+      ),
+    );
+    if (mainFailures.length > 0) {
+      return mainFailures;
+    }
     await git(runner, scratch, [
       "fetch",
       "--quiet",
@@ -195,10 +204,7 @@ export async function validateRefusals(run: ClaimRun): Promise<string[]> {
       await environmentsIn(scratch),
       mainSha,
     );
-    return [...after].flatMap(([environment, messages]) => {
-      const onMain = new Set(before.get(environment) ?? []);
-      return messages.filter((message) => !onMain.has(message));
-    });
+    return [...after.values()].flat();
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

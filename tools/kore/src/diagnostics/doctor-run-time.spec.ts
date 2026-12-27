@@ -4,7 +4,8 @@ import { fakeRepository, fakeRunner } from "./diagnostics-support.js";
 import { runTimeChecks } from "./run-time-check.js";
 
 vi.mock("../cluster/index.js", () => ({
-  k3dClusterInfo: async () => ({ state: "running" }),
+
+  assertManagedCluster: async () => undefined,  k3dClusterInfo: async () => ({ state: "running" }),
 }));
 vi.mock("../config/index.js", () => ({ managedCluster: vi.fn() }));
 vi.mock("./token-secret-check.js", () => ({

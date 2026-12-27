@@ -4,6 +4,7 @@ import type { UptimeCheck } from "./uptime-tiles.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
 import { postSnapshotOf, requestOidcTokenOf, type Fetch } from "./ingest.js";
 import { sizeLinesOf } from "./post-size.js";
+import type { MandateRow } from "./mandates.js";
 import {
   buildSnapshot,
   SnapshotRefusal,
@@ -61,13 +62,17 @@ async function readPlans(fs: FileSystem, root: string): Promise<PlanRead> {
   return { ok: true, plans };
 }
 
-async function snapshotOf(
-  fs: FileSystem,
-  root: string,
-  observedAt: string,
-  notice: string,
-  uptime: UptimeCheck | undefined,
-): Promise<SnapshotRead> {
+interface SnapshotOptions {
+  fs: FileSystem;
+  root: string;
+  observedAt: string;
+  notice: string;
+  uptime: UptimeCheck | undefined;
+  mandates: MandateRow[] | undefined;
+}
+
+async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
+  const { fs, root, observedAt, notice, uptime, mandates } = options;
   const read = await readPlans(fs, root);
   if (!read.ok) {
     return read;
@@ -82,6 +87,7 @@ async function snapshotOf(
           uptime === undefined
             ? undefined
             : { environment: uptime.environment, field: uptime.field },
+        mandates,
       }),
     };
   } catch (error) {
@@ -110,8 +116,16 @@ export async function dryRunOf(
   root: string,
   observedAt: string,
   uptime?: UptimeCheck,
+  mandates?: MandateRow[],
 ): Promise<Outcome> {
-  const read = await snapshotOf(fs, root, observedAt, PRINTED_NOTICE, uptime);
+  const read = await snapshotOf({
+    fs,
+    root,
+    observedAt,
+    notice: PRINTED_NOTICE,
+    uptime,
+    mandates,
+  });
   if (!read.ok) {
     return read;
   }
@@ -133,6 +147,7 @@ export interface PublishInput {
   env: Readonly<Record<string, string | undefined>>;
   fetch: Fetch;
   uptime?: UptimeCheck | undefined;
+  mandates?: MandateRow[] | undefined;
 }
 
 export async function publishOf(
@@ -146,8 +161,15 @@ export async function publishOf(
 }
 
 export async function publishInputOf(input: PublishInput): Promise<Outcome> {
-  const { fs, root, observedAt, env, fetch, uptime } = input;
-  const read = await snapshotOf(fs, root, observedAt, POSTED_NOTICE, uptime);
+  const { fs, root, observedAt, env, fetch, uptime, mandates } = input;
+  const read = await snapshotOf({
+    fs,
+    root,
+    observedAt,
+    notice: POSTED_NOTICE,
+    uptime,
+    mandates,
+  });
   if (!read.ok) {
     return read;
   }

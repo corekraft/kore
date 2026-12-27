@@ -1,0 +1,133 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "vitest";
+import { parse } from "yaml";
+import { findRoot } from "../../src/config/index.js";
+
+const ROLE = "infra/hosts/vps/roles/agent-runner-spike";
+const PLAY_FILE = "infra/hosts/vps/epyc.yaml";
+const PLAY_NAME = "Converge the agent runner VM";
+const ROLE_NAME = "agent-runner-spike";
+const SNAPSHOT_DIR_VARIABLE = "{{ agent_runner_spike_snapshot_dir }}";
+const GUARD = "agent_runner_spike_snapshot | bool";
+const K3S_GUARD = "agent_runner_spike_k3s | bool";
+
+interface Task {
+  readonly name?: string;
+  readonly when?: string;
+  readonly "ansible.builtin.file"?: {
+    readonly path?: string;
+    readonly state?: string;
+    readonly owner?: string;
+    readonly group?: string;
+    readonly mode?: string;
+  };
+}
+
+interface Play {
+  readonly name?: string;
+  readonly roles?: readonly (string | { readonly role: string })[];
+}
+
+async function readYaml(path: string): Promise<unknown> {
+  const root = await findRoot();
+  return parse(await readFile(join(root, path), "utf8"));
+}
+
+function mapping(value: unknown, file: string): Record<string, unknown> {
+  assert.ok(
+    value !== null && typeof value === "object" && !Array.isArray(value),
+    `${file} must hold a YAML mapping of role variables or a YAML list`,
+  );
+  return value as Record<string, unknown>;
+}
+
+function listOf<Item>(value: unknown, file: string): Item[] {
+  assert.ok(
+    Array.isArray(value),
+    `${file} must hold a YAML list, with one item per line that starts with a dash`,
+  );
+  return value as Item[];
+}
+
+function roleName(role: string | { readonly role: string }): string {
+  return typeof role === "string" ? role : role.role;
+}
+
+function rolesOf(play: Play): string[] {
+  return (play.roles ?? []).map(roleName);
+}
+
+test("the flag agent_runner_spike_snapshot is false by default", async () => {
+  const file = `${ROLE}/defaults/main.yaml`;
+  const defaults = mapping(await readYaml(file), file);
+  assert.equal(defaults["agent_runner_spike_snapshot"], false);
+});
+
+test("the snapshot directory task has owner root, group root and mode 0700", async () => {
+  const file = `${ROLE}/tasks/main.yaml`;
+  const tasks = listOf<Task>(await readYaml(file), file);
+  const snapshot = tasks.find(
+    (task) => task["ansible.builtin.file"]?.path === SNAPSHOT_DIR_VARIABLE,
+  );
+  assert.ok(
+    snapshot,
+    `${file} needs one task that runs ansible.builtin.file on path "${SNAPSHOT_DIR_VARIABLE}"`,
+  );
+  const args = snapshot["ansible.builtin.file"];
+  assert.equal(args?.state, "directory");
+  assert.equal(args?.owner, "root");
+  assert.equal(args?.group, "root");
+  assert.equal(args?.mode, "0700");
+});
+
+test("the snapshot directory task has the guard when: agent_runner_spike_snapshot | bool", async () => {
+  const file = `${ROLE}/tasks/main.yaml`;
+  const tasks = listOf<Task>(await readYaml(file), file);
+  const snapshot = tasks.find(
+    (task) => task["ansible.builtin.file"]?.path === SNAPSHOT_DIR_VARIABLE,
+  );
+  assert.ok(
+    snapshot,
+    `${file} needs one task that runs ansible.builtin.file on path "${SNAPSHOT_DIR_VARIABLE}"`,
+  );
+  assert.equal(snapshot.when, "agent_runner_spike_snapshot | bool");
+});
+
+test("with every variable at its default, the role has no task that runs", async () => {
+  const defaultsFile = `${ROLE}/defaults/main.yaml`;
+  const defaults = mapping(await readYaml(defaultsFile), defaultsFile);
+  assert.equal(defaults["agent_runner_spike_snapshot"], false);
+  const file = `${ROLE}/tasks/main.yaml`;
+  const tasks = listOf<Task>(await readYaml(file), file);
+  assert.ok(tasks.length > 0, `${file} needs at least one task`);
+  for (const task of tasks) {
+    assert.ok(
+      task.when === GUARD || task.when === K3S_GUARD,
+      `task "${task.name}" needs the guard of one of the role's variables, when: ${GUARD} or when: ${K3S_GUARD}, so the default false skips it`,
+    );
+  }
+});
+
+test("the role is in the play Converge the agent runner VM and in no other play", async () => {
+  const plays = listOf<Play>(await readYaml(PLAY_FILE), PLAY_FILE);
+  const target = plays.filter((play) => play.name === PLAY_NAME);
+  assert.equal(
+    target.length,
+    1,
+    `${PLAY_FILE} needs exactly one play named "${PLAY_NAME}"`,
+  );
+  const roles = rolesOf(target[0] as Play);
+  assert.equal(
+    roles.at(-1),
+    ROLE_NAME,
+    `add "${ROLE_NAME}" at the end of the roles of the play "${PLAY_NAME}" in ${PLAY_FILE}`,
+  );
+  for (const play of plays.filter((other) => other.name !== PLAY_NAME)) {
+    assert.ok(
+      !rolesOf(play).includes(ROLE_NAME),
+      `remove "${ROLE_NAME}" from the play "${play.name}" in ${PLAY_FILE}; only "${PLAY_NAME}" runs it`,
+    );
+  }
+});

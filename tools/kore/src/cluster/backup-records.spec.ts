@@ -43,7 +43,7 @@ test("the freshness record holds one database's newest manifest pair, its upload
     time: string;
     uploadDigest?: string;
     uploadSizeBytes?: number;
-    drillStatus?: "passed" | "failed" | "missed";
+    drillStatus?: "passed" | "failed" | "missed" | "none";
   }>();
 });
 

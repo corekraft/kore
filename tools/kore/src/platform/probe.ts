@@ -1,4 +1,5 @@
 import type { Component, Repository } from "../config/index.js";
+import { readinessGatedOff } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
 export { externalDnsSecretVersion } from "./external-dns-token.js";
@@ -44,7 +45,11 @@ export async function assertOwnedCrdsExist(
   runner: Runner,
   component: Component,
 ): Promise<void> {
-  for (const crd of component.ownsCRDs) {
+  const waited = component.ownsCRDs.filter(
+    (crd) =>
+      !readinessGatedOff(repository.environment, component, `crd/${crd}`),
+  );
+  for (const crd of waited) {
     await runner.run(
       "kubectl",
       [

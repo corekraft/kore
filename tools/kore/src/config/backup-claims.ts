@@ -1,3 +1,4 @@
+import { canaryClaim } from "./canary-claim.js";
 import { platformOwnedDatabases } from "./database-backup.js";
 import { enabledComponents } from "./features.js";
 import type { Repository } from "./types.js";
@@ -15,6 +16,11 @@ const claimTable: Readonly<
     service: "keycloak",
     namespace: "keycloak",
     component: "kore-platform-keycloak",
+  },
+  [canaryClaim.name]: {
+    service: "canary",
+    namespace: canaryClaim.namespace,
+    component: canaryClaim.component,
   },
 };
 

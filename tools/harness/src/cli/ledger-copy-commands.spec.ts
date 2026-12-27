@@ -65,13 +65,13 @@ describe("harness ledger copy wires the vps overlay, the main checkout and kore'
   it("prints the named skip the copy returns, and exits 0", async () => {
     vi.mocked(copyStageLedger).mockResolvedValue({
       status: "skipped",
-      message: "database-backups is off in vps",
+      message: "ledger-offsite-copy is off in vps",
     });
     const h = harness();
 
     expect(await run(h.deps)).toBe(0);
     expect(h.out.join("")).toBe(
-      "stage ledger copy skipped: database-backups is off in vps\n",
+      "stage ledger copy skipped: ledger-offsite-copy is off in vps\n",
     );
   });
 
@@ -88,10 +88,24 @@ describe("harness ledger copy wires the vps overlay, the main checkout and kore'
     });
   });
 
+  it("prints the freshness warning on stderr beside the copy line, and still exits 0", async () => {
+    vi.mocked(copyStageLedger).mockResolvedValue({
+      status: "copied",
+      warning: "freshness unknown: the target denied the listing",
+    });
+    const h = harness();
+
+    expect(await run(h.deps)).toBe(0);
+    expect(h.out.join("")).toBe("stage ledger copied to vps\n");
+    expect(h.err.join("")).toBe(
+      "warning: freshness unknown: the target denied the listing\n",
+    );
+  });
+
   it("prints the skip as JSON with its message", async () => {
     vi.mocked(copyStageLedger).mockResolvedValue({
       status: "skipped",
-      message: "database-backups is off in vps",
+      message: "ledger-offsite-copy is off in vps",
     });
     const h = harness();
 
@@ -99,7 +113,7 @@ describe("harness ledger copy wires the vps overlay, the main checkout and kore'
     expect(JSON.parse(h.out.join(""))).toEqual({
       environment: "vps",
       status: "skipped",
-      message: "database-backups is off in vps",
+      message: "ledger-offsite-copy is off in vps",
     });
   });
 });

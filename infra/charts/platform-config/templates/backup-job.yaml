@@ -8,6 +8,7 @@
 {{- $cpu := required "backupJobs.resources.cpu must be set in the platform-config values while database-backups is on, for example 250m, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.resources.cpu }}
 {{- $memory := required "backupJobs.resources.memory must be set in the platform-config values while database-backups is on, for example 384Mi, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.resources.memory }}
 {{- $deadline := required "backupJobs.deadlineSeconds must be set in the platform-config values while database-backups is on, for example 3600, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.deadlineSeconds }}
+{{- $credentialSecret := required "backupJob.credentialSecret must be handed in by kore while database-backups is on: declare backup.target.credentials.secret in the environment overlay, which names the write-only Secret the job reads from the backup namespace, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" $job.credentialSecret }}
 {{- $databases := $job.databases | default list }}
 {{- $passwords := "/var/run/kore-backup/passwords" }}
 apiVersion: batch/v1
@@ -54,8 +55,8 @@ spec:
                 - {name: KORE_BACKUP_REGION, value: {{ $job.target.region | quote }}}
                 - {name: KORE_BACKUP_PATH_STYLE, value: {{ $job.target.pathStyle | quote }}}
                 - {name: KORE_BACKUP_KIND, value: {{ $job.target.kind | quote }}}
-                - {name: AWS_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: {{ $job.credentialSecret | quote }}, key: AWS_ACCESS_KEY_ID}}}
-                - {name: AWS_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: {{ $job.credentialSecret | quote }}, key: AWS_SECRET_ACCESS_KEY}}}
+                - {name: AWS_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: {{ $credentialSecret | quote }}, key: AWS_ACCESS_KEY_ID}}}
+                - {name: AWS_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: {{ $credentialSecret | quote }}, key: AWS_SECRET_ACCESS_KEY}}}
               resources:
                 requests: {cpu: {{ $cpu | quote }}, memory: {{ $memory | quote }}}
                 limits: {cpu: {{ $cpu | quote }}, memory: {{ $memory | quote }}}

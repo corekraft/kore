@@ -47,6 +47,7 @@ export interface BatchDatabase {
   postgresDatabase: string;
   host: string;
   user: string;
+  drillRecipient?: string | undefined;
 }
 
 export interface BatchFailure {
@@ -68,6 +69,22 @@ const batchFields = [
   "user",
 ] as const;
 
+function drillRecipientOf(entry: unknown, index: number): string | undefined {
+  const value: unknown =
+    typeof entry === "object" && entry !== null
+      ? Reflect.get(entry, "drillRecipient")
+      : undefined;
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "string" || value === "") {
+    throw new Error(
+      `--databases entry ${index} names a drillRecipient that is not a non-empty text: set the public recipient, or remove the field`,
+    );
+  }
+  return value;
+}
+
 function batchDatabaseOf(entry: unknown, index: number): BatchDatabase {
   const field = (name: (typeof batchFields)[number]): string => {
     const value: unknown =
@@ -87,6 +104,7 @@ function batchDatabaseOf(entry: unknown, index: number): BatchDatabase {
     postgresDatabase: field("postgresDatabase"),
     host: field("host"),
     user: field("user"),
+    drillRecipient: drillRecipientOf(entry, index),
   };
 }
 

@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   assertExpectedCluster,
+  assertManagedCluster,
   ClusterUnavailableError,
   clusterUp,
 } from "../cluster/index.js";
@@ -28,6 +29,7 @@ import {
 vi.mock("../cluster/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../cluster/index.js")>()),
   assertExpectedCluster: vi.fn(),
+  assertManagedCluster: vi.fn(),
   clusterUp: vi.fn(),
 }));
 vi.mock("../config/index.js");
@@ -51,6 +53,9 @@ beforeEach(() => {
   order = [];
   const record = (name: string) => async () => void order.push(name);
   vi.mocked(assertExpectedCluster).mockImplementation(record("cluster"));
+  vi.mocked(assertManagedCluster).mockImplementation((repo, runner) =>
+    assertExpectedCluster(repo, runner),
+  );
   vi.mocked(clusterUp).mockImplementation(record("cluster-up"));
   vi.mocked(closeExistingAdmissionGate).mockImplementation(
     record("close-gate"),

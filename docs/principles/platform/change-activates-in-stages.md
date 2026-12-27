@@ -31,7 +31,8 @@ users in this order:
 For a rule, a user is an app, a namespace or a session that the rule checks.
 
 Each stage records proof that the change was active and running for that set
-of users in that environment. For a rule, the proof also shows that the rule
+of users in that environment. For an app, that proof is a runtime proof
+([Try it, then observe it](../testing/try-it-then-observe-it.md)). For a rule, the proof also shows that the rule
 refused no action that it must let through. The next stage comes only after
 that proof. A stage can hold, or it can return to an earlier stage. If a proof
 fails, the change returns to the stage before it. A return needs no proof.

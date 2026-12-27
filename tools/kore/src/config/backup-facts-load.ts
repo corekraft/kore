@@ -1,6 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { backupFacts, type ServiceFactRecord } from "./backup-facts.js";
+import {
+  backupFacts,
+  unprotectedDatabaseNames,
+  type ServiceFactRecord,
+} from "./backup-facts.js";
 import type { BackupFacts, Environment } from "./types.js";
 
 const specSuffix = ".json";
@@ -11,19 +15,33 @@ export async function loadBackupFacts(
   environment: Environment,
 ): Promise<BackupFacts | undefined> {
   const target = environment.backup?.target;
-  if (
-    environment.features?.["database-backups"] !== true ||
-    target === undefined
-  ) {
+  if (!backupsOn(environment) || target === undefined) {
     return undefined;
   }
-  const directory = join(
-    root,
-    "infra/environments",
-    environment.name,
-    "services",
+  return backupFacts(
+    target.kind,
+    await readRecords(servicesOf(root, environment)),
   );
-  return backupFacts(target.kind, await readRecords(directory));
+}
+
+export async function loadUnprotectedDatabases(
+  root: string,
+  environment: Environment,
+): Promise<string[] | undefined> {
+  if (!backupsOn(environment) || environment.backup?.target === undefined) {
+    return undefined;
+  }
+  return unprotectedDatabaseNames(
+    await readRecords(servicesOf(root, environment)),
+  );
+}
+
+function backupsOn(environment: Environment): boolean {
+  return environment.features?.["database-backups"] === true;
+}
+
+function servicesOf(root: string, environment: Environment): string {
+  return join(root, "infra/environments", environment.name, "services");
 }
 
 async function readRecords(directory: string): Promise<ServiceFactRecord[]> {

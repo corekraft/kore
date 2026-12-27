@@ -1,0 +1,14 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: KoreBackupWatcherJob
+metadata: { name: backupwatcherjob }
+spec:
+  enforcementAction: dryrun
+  match:
+    kinds:
+      - apiGroups: [batch]
+        kinds: [Job]
+  parameters:
+    serviceAccountName: kore-backup-daily
+    watcherUsername: system:serviceaccount:kore-backup:kore-backup-watcher
+    images:
+      - ghcr.io/corekraft/kore/kore-backup@sha256:f14a740bf3c4a4e461bd8fcbf73ecb7c6cd6318c55497a02d0522fbfe17fe448

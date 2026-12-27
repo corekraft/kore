@@ -12,8 +12,9 @@ import {
 import type { CliDeps } from "../runtime/index.js";
 
 const RULE = "factory-budget";
-const PR_CAP = 200;
-const ISSUE_CAP = 1000;
+const PULLS_PATH = "repos/{owner}/{repo}/pulls?state=open&per_page=100";
+const PULLS_COMMAND = `api ${PULLS_PATH} --paginate --slurp`;
+const LABEL_PAGE = 100;
 const TICKET = /^#([1-9]\d{0,8})$/;
 
 interface Labelled {
@@ -51,21 +52,19 @@ function ticketOf(role: string, idea: string | undefined): number | undefined {
   return match === null ? undefined : Number(match[1]);
 }
 
-function listOf(stdout: string, command: string, what: string): unknown[] {
-  let rows: unknown;
+function jsonOf(stdout: string): { readonly value: unknown } | undefined {
   try {
-    rows = JSON.parse(stdout);
+    return { value: JSON.parse(stdout) };
   } catch (error) {
     if (error instanceof SyntaxError) {
-      throw unlistable(command, what);
+      return undefined;
     }
     throw error;
   }
-  if (!Array.isArray(rows)) {
-    throw unlistable(command, what);
-  }
-  return rows;
 }
+
+const objectRow = (row: unknown): row is Record<string, unknown> =>
+  typeof row === "object" && row !== null;
 
 function unlistable(command: string, what: string): FactoryReadError {
   return new FactoryReadError(
@@ -74,84 +73,123 @@ function unlistable(command: string, what: string): FactoryReadError {
   );
 }
 
-async function ghRows(
-  deps: Deps,
-  main: string,
-  args: readonly string[],
-  cap: number,
-  what: string,
-): Promise<Record<string, unknown>[]> {
-  const command = args.slice(0, 2).join(" ");
-  const done = await deps.runner.run("gh", [...args], { cwd: main });
-  if (done.code !== 0) {
-    throw new FactoryReadError(
-      `gh ${command} failed: ${done.stderr.trim() || "no output"}`,
-      `Check gh auth status and the network. ${UNRESOLVED}`,
-    );
-  }
-  const rows = listOf(done.stdout, command, what);
-  if (rows.length >= cap) {
-    throw new FactoryReadError(
-      `gh listed ${cap} ${what}, the most this read takes, so the factory share could be wrong`,
-      `Close or merge ${what} until fewer than ${cap} are open. ${UNRESOLVED}`,
-    );
-  }
-  return rows.filter(
-    (row): row is Record<string, unknown> =>
-      typeof row === "object" && row !== null,
+function unreadableGh(command: string, detail: string): FactoryReadError {
+  return new FactoryReadError(
+    `gh ${command} failed: ${detail.trim() || "no output"}`,
+    `Check gh auth status and the network. ${UNRESOLVED}`,
   );
 }
 
-async function openIssues(deps: Deps, main: string): Promise<Labelled[]> {
-  const rows = await ghRows(
-    deps,
-    main,
-    [
-      "issue",
-      "list",
-      "--state",
-      "open",
-      "--json",
-      "number,labels",
-      "--limit",
-      String(ISSUE_CAP),
-    ],
-    ISSUE_CAP,
-    "open issues",
-  );
-  return rows.flatMap(({ number, labels }) =>
-    typeof number === "number" && Array.isArray(labels)
-      ? [
-          {
-            number,
-            labels: labels.flatMap((label: unknown) => {
-              const name = (label as { name?: unknown } | null)?.name;
-              return typeof name === "string" ? [name] : [];
-            }),
-          },
-        ]
-      : [],
-  );
+function pagesOf(stdout: string): unknown[][] {
+  const parsed = jsonOf(stdout);
+  if (
+    parsed === undefined ||
+    !Array.isArray(parsed.value) ||
+    !parsed.value.every(Array.isArray)
+  ) {
+    throw unlistable(PULLS_COMMAND, "open pull requests");
+  }
+  return parsed.value;
 }
 
 async function openPullBodies(deps: Deps, main: string): Promise<string[]> {
-  const rows = await ghRows(
-    deps,
-    main,
-    [
-      "pr",
-      "list",
-      "--state",
-      "open",
-      "--json",
-      "number,body",
-      "--limit",
-      String(PR_CAP),
-    ],
-    PR_CAP,
-    "open pull requests",
+  const done = await deps.runner.run(
+    "gh",
+    ["api", PULLS_PATH, "--paginate", "--slurp"],
+    { cwd: main },
   );
-  return rows.map(({ body }) => (typeof body === "string" ? body : ""));
+  if (done.code !== 0) {
+    throw unreadableGh(PULLS_COMMAND, done.stderr);
+  }
+  return pagesOf(done.stdout)
+    .flat()
+    .filter(objectRow)
+    .map(({ body }) => (typeof body === "string" ? body : ""));
+}
+
+function labelNamesOf(labels: unknown): string[] {
+  const nodes =
+    objectRow(labels) && Array.isArray(labels["nodes"]) ? labels["nodes"] : [];
+  return nodes.flatMap((node: unknown) =>
+    objectRow(node) && typeof node["name"] === "string" ? [node["name"]] : [],
+  );
+}
+
+function issueQueryOf(numbers: readonly number[]): string {
+  const fields = numbers
+    .map(
+      (number) =>
+        `i${number}: issue(number: ${number}) { number state labels(first: ${LABEL_PAGE}) { nodes { name } } }`,
+    )
+    .join(" ");
+  return `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields} } }`;
+}
+
+function repositoryOf(done: {
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}): Record<string, unknown> {
+  const parsed = jsonOf(done.stdout);
+  if (parsed === undefined) {
+    if (done.code !== 0) {
+      throw unreadableGh("api graphql", done.stderr);
+    }
+    throw new FactoryReadError(
+      "gh api graphql printed output that is not JSON",
+      `Run \`gh api graphql\` by hand to see what it prints, and fix the cause. ${UNRESOLVED}`,
+    );
+  }
+  const body = objectRow(parsed.value) ? parsed.value : {};
+  const errors = Array.isArray(body["errors"])
+    ? body["errors"].filter(objectRow)
+    : [];
+  const fatal = errors.filter((error) => error["type"] !== "NOT_FOUND");
+  if (fatal.length > 0 || (done.code !== 0 && errors.length === 0)) {
+    throw unreadableGh(
+      "api graphql",
+      fatal.length > 0
+        ? fatal.map((error) => String(error["message"])).join("; ")
+        : done.stderr,
+    );
+  }
+  const data = objectRow(body["data"]) ? body["data"] : {};
+  if (!objectRow(data["repository"])) {
+    throw new FactoryReadError(
+      "gh api graphql printed no repository",
+      `Run \`gh api graphql\` by hand to see what it prints, and fix the cause. ${UNRESOLVED}`,
+    );
+  }
+  return data["repository"];
+}
+
+async function labelledOpenIssues(
+  deps: Deps,
+  main: string,
+  numbers: readonly number[],
+): Promise<Labelled[]> {
+  const unique = [...new Set(numbers)];
+  const done = await deps.runner.run(
+    "gh",
+    [
+      "api",
+      "graphql",
+      "-F",
+      "owner={owner}",
+      "-F",
+      "name={repo}",
+      "-f",
+      `query=${issueQueryOf(unique)}`,
+    ],
+    { cwd: main },
+  );
+  const repository = repositoryOf(done);
+  return unique.flatMap((number) => {
+    const node = repository[`i${number}`];
+    return objectRow(node) && node["state"] === "OPEN"
+      ? [{ number, labels: labelNamesOf(node["labels"]) }]
+      : [];
+  });
 }
 
 async function verdictOf(
@@ -170,14 +208,14 @@ async function verdictOf(
   if (mode !== "audit") {
     return undefined;
   }
-  const issues = await openIssues(deps, main);
+  const linked = new Set(
+    (await openPullBodies(deps, main)).flatMap((body) => linkedIssuesOf(body)),
+  );
+  const issues = await labelledOpenIssues(deps, main, [...linked, ticket]);
   const labels = issues.find(({ number }) => number === ticket)?.labels;
   if (labels === undefined) {
     return undefined;
   }
-  const linked = new Set(
-    (await openPullBodies(deps, main)).flatMap((body) => linkedIssuesOf(body)),
-  );
   const share = shareOf(issues.filter(({ number }) => linked.has(number)));
   const { refused } = applyFactoryBudget(
     [{ number: ticket }],

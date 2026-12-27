@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseEvent, SCHEMA_VERSION } from "./schema.js";
 import { SEND_BACK_CATEGORIES } from "./schema-send-back.js";
 
+const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
+
 const sendBack = {
   source: "github",
   kind: "send-back",
@@ -9,6 +11,8 @@ const sendBack = {
   number: 42,
   label: "too slow @abcdef1",
 };
+
+const intent = { ...sendBack, category: "intent-mismatch" };
 
 describe("a stored send-back line with a category this build does not know", () => {
   it("is refused naming the field, so the report counts the line as skipped", () => {
@@ -22,14 +26,13 @@ describe("a stored send-back line with a category this build does not know", () 
     expect(parseEvent(stored, "stored")).toEqual({
       ok: false,
       field: "category",
-      message:
-        'Invalid event: field "category" must be one of declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other.',
+      message: `Invalid event: field "category" must be one of ${CATEGORY_LIST}.`,
     });
   });
 });
 
 describe("the send-back category on a ledger event", () => {
-  it("lists the nine categories, in the order the judge is told them", () => {
+  it("lists the ten categories, in the order the judge is told them", () => {
     expect(SEND_BACK_CATEGORIES).toEqual([
       "declaration",
       "pattern-mismatch",
@@ -39,6 +42,7 @@ describe("the send-back category on a ledger event", () => {
       "rule-break",
       "scope",
       "wrong-statement",
+      "intent-mismatch",
       "other",
     ]);
   });
@@ -50,6 +54,10 @@ describe("the send-back category on a ledger event", () => {
       ok: true,
       event: { ...sendBack, category: "wrong-statement" },
     });
+  });
+
+  it("accepts intent-mismatch on a send-back event and keeps it as recorded", () => {
+    expect(parseEvent(intent, "input")).toEqual({ ok: true, event: intent });
   });
 
   it("is accepted on a send-back event when it names a listed category", () => {
@@ -71,8 +79,15 @@ describe("the send-back category on a ledger event", () => {
     expect(result).toEqual({
       ok: false,
       field: "category",
-      message:
-        'Invalid event: field "category" must be one of declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other.',
+      message: `Invalid event: field "category" must be one of ${CATEGORY_LIST}.`,
+    });
+  });
+
+  it("names the category missing-proof in the refusal, so a refusal still shows a real category", () => {
+    const result = parseEvent({ ...sendBack, category: "misc" }, "input");
+    expect(result).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("missing-proof"),
     });
   });
 

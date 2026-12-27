@@ -144,7 +144,8 @@ test("every approved image is used: its digest appears in a chart, values file, 
       (file) =>
         file !== "" &&
         !file.startsWith("infra/plans/") &&
-        !file.startsWith("infra/catalog/"),
+        !file.startsWith("infra/catalog/") &&
+        !file.startsWith("infra/policies/gatekeeper-backup-watcher/"),
     );
   const text = (
     await Promise.all(files.map((file) => readFile(join(root, file), "utf8")))
@@ -167,6 +168,7 @@ const KORE_BUILT_DOCKERFILES = [
   "apps/reference/Dockerfile",
   "images/backstage/Dockerfile",
   "templates/static-frontend/Dockerfile",
+  "images/keycloak/Dockerfile",
 ];
 
 test("every base image a Kore-built Dockerfile pulls is pinned by digest", async () => {

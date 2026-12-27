@@ -11,6 +11,7 @@ import {
   type Command,
   type CommandContext,
 } from "../runtime/index.js";
+import { backfillCommand } from "./capability-backfill-command.js";
 import { statusHelp } from "./capability-help.js";
 
 const RERUN = "run harness capability status --write to rewrite them";
@@ -108,6 +109,7 @@ async function run(context: CommandContext): Promise<number> {
 }
 
 export const capabilityCommands = {
+  backfill: backfillCommand,
   status: {
     help: statusHelp,
     summary:

@@ -1,9 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FlowReport, SendBackTiers } from "../flow/index.js";
+import {
+  SEND_BACK_CATEGORIES,
+  type SendBackCategory,
+} from "../ledger/index.js";
 import { sendBackTierLines } from "./flow-lines-send-back.js";
 import { sendBackTierReportLines } from "./flow-lines-send-back-split.js";
 
 vi.mock("./flow-lines-send-back.js");
+
+const NONE = Object.fromEntries(
+  SEND_BACK_CATEGORIES.map((c) => [c, 0]),
+) as Record<SendBackCategory, number>;
 
 const AT = "2026-11-16T00:00:00.000Z";
 const BASE: SendBackTiers = {
@@ -11,17 +19,7 @@ const BASE: SendBackTiers = {
   unlinked: {
     mergedChanges: 0,
     sendBacks: {
-      byCategory: {
-        declaration: 0,
-        "pattern-mismatch": 0,
-        "failed-check": 0,
-        conflict: 0,
-        "missing-proof": 0,
-        "rule-break": 0,
-        scope: 0,
-        "wrong-statement": 0,
-        other: 0,
-      },
+      byCategory: NONE,
       legacy: 0,
       uncategorised: 0,
       otherThreshold: 0.1,

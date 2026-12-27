@@ -1,0 +1,101 @@
+{
+  "service": "lanes",
+  "flags": [
+    {
+      "name": "lanes-claims",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod makes and ends a claim through the API"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-claims-mirror",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod sets and clears the assignee of a pilot leaf"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-weights",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod gives a free slot to the product with the largest gap"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-requests",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod moves a request from received to live"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-rules",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod fires each rule once for each event"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-digest",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod posts one digest comment to a test issue"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-undercurrent-push",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the lane subject on the cockpit"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-view",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the lanes page of a product"],
+        "soakHours": 24
+      }
+    }
+  ]
+}

@@ -10,6 +10,7 @@ vi.mock("./commands-infra.js", () => ({
 }));
 vi.mock("./commands-dns.js", () => ({ dnsCommand: vi.fn() }));
 vi.mock("./commands-delivery.js", () => ({
+  deliveryPassCommand: vi.fn(),
   evalCommand: vi.fn(),
   appCheckCommand: vi.fn(),
   n1Command: vi.fn(),
@@ -45,6 +46,19 @@ test("usage opens with the product name and the usage heading", () => {
 
 test("usage lists the stage-ledger copy under backup, with its environment flag", () => {
   expect(usage).toContain("kore backup ledger-copy --environment <name>");
+});
+
+test("usage says the stage-ledger copy skips while ledger-offsite-copy is off, not database-backups", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) =>
+      candidate.includes("kore backup ledger-copy --environment"),
+    );
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "while ledger-offsite-copy is off, or while no credential document exists, it prints a skipped result with a message and reads no stdin",
+  );
+  expect(line).not.toContain("database-backups");
 });
 
 test("usage says --service narrows only the wait, and the backup job still dumps every database", () => {
@@ -199,4 +213,17 @@ test("usage names app-secret, its four flags, and that its value comes on stdin 
     "kore app-secret --environment <name> --service <name> --entry <org>/<service>/<key> --name <file name>",
   );
   expect(usage).toContain("the value comes on stdin, never in argv");
+});
+
+test("usage lists kore platform compose-config-delivery with its environment, commit and output", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) =>
+      candidate.includes("kore platform compose-config-delivery"),
+    );
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "kore platform compose-config-delivery --environment <name> --commit <sha> --output <directory>",
+  );
+  expect(line).toContain("config-delivery-composer");
 });

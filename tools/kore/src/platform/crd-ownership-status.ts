@@ -5,6 +5,7 @@ import {
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { backupStatus, type BackupStatus } from "./backup-status.js";
+import { backupAuditRows, type BackupAuditRow } from "./backup-audit-rows.js";
 import { capacityStatus, type CapacityStatus } from "./capacity-status.js";
 import {
   chartVersionStatus,
@@ -112,26 +113,20 @@ export async function crdOwnershipStatus(
       };
 }
 
+type StatusRow =
+  | ComponentStatus
+  | CrdOwnershipStatus
+  | CapacityStatus
+  | BackupStatus
+  | ChartVersionStatus
+  | BackupAuditRow;
+
 export async function platformStatusReport(
   repository: Repository,
   runner: Runner,
   only?: readonly string[],
-): Promise<
-  (
-    | ComponentStatus
-    | CrdOwnershipStatus
-    | CapacityStatus
-    | BackupStatus
-    | ChartVersionStatus
-  )[]
-> {
-  const rows: (
-    | ComponentStatus
-    | CrdOwnershipStatus
-    | CapacityStatus
-    | BackupStatus
-    | ChartVersionStatus
-  )[] = await platformStatus(repository, runner, only);
+): Promise<StatusRow[]> {
+  const rows: StatusRow[] = await platformStatus(repository, runner, only);
   if (!only) {
     rows.push(await crdOwnershipStatus(repository, runner));
     rows.push(await capacityStatus(repository, runner));
@@ -139,6 +134,7 @@ export async function platformStatusReport(
     if (backups) {
       rows.push(backups);
     }
+    rows.push(...(await backupAuditRows(repository, runner)));
     rows.push(...(await chartVersionStatus(repository, runner)));
   }
   return rows;

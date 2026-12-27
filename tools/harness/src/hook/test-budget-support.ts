@@ -34,9 +34,17 @@ export function reportOf(
   return JSON.stringify(report);
 }
 
+export interface RerunAnswer {
+  code: number;
+  json?: string;
+}
+
 export interface World {
   files: Record<string, string>;
+  rerun?: (args: readonly string[]) => RerunAnswer;
 }
+
+const OUTPUT_FLAG = "--outputFile=";
 
 const notUsed = (): never => {
   throw new Error("not used by the test-budget hook");
@@ -56,15 +64,22 @@ export function gitAnswer(args: readonly string[]) {
   return { code: 0, stderr: "", stdout: "" };
 }
 
-export function depsOf({ files }: World) {
+export function depsOf({ files, rerun }: World) {
   const out: string[] = [];
   const err: string[] = [];
+  const run = vi.fn(async (command: string, args: readonly string[]) => {
+    const output = args.find((arg) => arg.startsWith(OUTPUT_FLAG));
+    if (command !== "npx" || output === undefined || rerun === undefined) {
+      return gitAnswer(args);
+    }
+    const answer = rerun(args);
+    if (answer.json !== undefined) {
+      files[output.slice(OUTPUT_FLAG.length)] = answer.json;
+    }
+    return { code: answer.code, stderr: "", stdout: "" };
+  });
   const deps: CliDeps = {
-    runner: {
-      run: vi.fn(async (_command: string, args: readonly string[]) =>
-        gitAnswer(args),
-      ),
-    },
+    runner: { run },
     clock: { now: vi.fn(notUsed), sleep: vi.fn(notUsed) },
     ids: { next: vi.fn(notUsed) },
     env: {},
@@ -82,7 +97,9 @@ export function depsOf({ files }: World) {
       writeFile: vi.fn(notUsed),
       createFile: vi.fn(notUsed),
       appendFile: vi.fn(notUsed),
-      remove: vi.fn(notUsed),
+      remove: vi.fn(async (path: string) => {
+        delete files[path];
+      }),
       readlink: vi.fn(notUsed),
       hasGlobMatch: vi.fn(notUsed),
       mtimeMs: vi.fn(notUsed),
@@ -103,7 +120,7 @@ export function depsOf({ files }: World) {
     stdout: (text: string) => out.push(text),
     stderr: (text: string) => err.push(text),
   };
-  return { deps, out: () => out.join(""), err: () => err.join("") };
+  return { deps, run, out: () => out.join(""), err: () => err.join("") };
 }
 
 export type Handler = (context: HookContext) => Promise<HookResult>;
@@ -123,11 +140,12 @@ export async function runHook(
   options: Record<string, string | boolean> = {},
   timing: { runMs?: number; workers?: number } = {},
 ) {
-  const { deps } = depsOf({
+  const { deps, run } = depsOf({
     files: {
       ...world.files,
       [`${ROOT}/report.json`]: reportOf(specs, timing.runMs, timing.workers),
     },
+    ...(world.rerun === undefined ? {} : { rerun: world.rerun }),
   });
   const result = await callHandler(handler, deps, {
     package: "tools/kore",
@@ -138,6 +156,7 @@ export async function runHook(
     code: result.code ?? 0,
     out: result.stdout ?? "",
     err: result.stderr ?? "",
+    calls: run.mock.calls,
   };
 }
 

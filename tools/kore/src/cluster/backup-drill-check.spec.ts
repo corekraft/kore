@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { beforeEach, expect, test, vi } from "vitest";
 import { MANIFEST_SUFFIX } from "./export-manifest.js";
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
 import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
 import {
   canaryRows,
+  expectedAudit,
   checkNewestCanary,
   DrillCheckError,
   RestoreFailedError,
@@ -12,6 +14,9 @@ import {
 } from "./backup-drill-check.js";
 
 vi.mock("./backup-manifest.js");
+vi.mock("./export-manifest.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./export-manifest.js")>()),
+}));
 vi.mock("./backup-restore.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./backup-restore.js")>()),
   decryptBackup: vi.fn(),
@@ -80,7 +85,7 @@ function checkDeps(
     }),
     serverMajor: vi.fn(async () => 16),
     decrypt: vi.fn(async (armored: string) => `plaintext of ${armored}`),
-    restore: vi.fn(async (_plaintext: string) => canaryRows),
+    restore: vi.fn(async () => ({ rows: canaryRows, audit: expectedAudit })),
     ...overrides,
   };
 }
@@ -106,6 +111,37 @@ beforeEach(() => {
   vi.mocked(decryptBackup).mockImplementation(
     async (_manifest, _serverMajor, ciphertext, decrypt) => decrypt(ciphertext),
   );
+});
+
+test("refuses a canary dump from another PostgreSQL major than the local server, before any decryption or restore", async () => {
+  const ciphertext = `ciphertext of ${NEWEST}`;
+  const manifest = {
+    ...manifestFor([...REAL_RECIPIENTS, DRILL_RECIPIENT]),
+    artifact: {
+      file: "2026-12-08T03-30-00Z.sql.age",
+      sha256: createHash("sha256").update(ciphertext).digest("hex"),
+      bytes: Buffer.byteLength(ciphertext),
+    },
+  };
+  const deps = checkDeps(
+    {
+      [NEWEST]: ciphertext,
+      [`${NEWEST}${MANIFEST_SUFFIX}`]: JSON.stringify(manifest),
+    },
+    { serverMajor: vi.fn(async () => 17) },
+  );
+  const actual = await vi.importActual<typeof import("./backup-restore.js")>(
+    "./backup-restore.js",
+  );
+  vi.mocked(decryptBackup).mockImplementation(actual.decryptBackup);
+
+  const refusal = await refusalOf(checkNewestCanary(JOB, deps));
+
+  expect(refusal).toBeInstanceOf(DrillCheckError);
+  expect(refusal.message).toContain("PostgreSQL 16");
+  expect(refusal.message).toContain("this server is 17");
+  expect(deps.decrypt).not.toHaveBeenCalled();
+  expect(deps.restore).not.toHaveBeenCalled();
 });
 
 test("a canary backup whose rows match the fixed rows returns its key and restores the decrypted plaintext", async () => {
@@ -242,7 +278,10 @@ test("a plain error from the decrypt step rejects with the original error, not a
 
 test("restored rows that differ from the fixed rows are refused as a drill failure that names the rows read", async () => {
   const deps = checkDeps(canaryObjects(NEWEST), {
-    restore: vi.fn(async () => [canaryRows[0]!]),
+    restore: vi.fn(async () => ({
+      rows: [canaryRows[0]!],
+      audit: expectedAudit,
+    })),
   });
 
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));

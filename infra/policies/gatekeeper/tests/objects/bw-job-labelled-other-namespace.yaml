@@ -1,0 +1,17 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kore-backup-daily-request-leads--vps
+  namespace: default
+  labels:
+    kore.dev/backup-namespace: leads--vps
+    kore.dev/backup-request: leads-backup
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: kore-backup-other
+      containers:
+        - name: backup
+          image: registry.example/other-backup@sha256:1111111111111111111111111111111111111111111111111111111111111111

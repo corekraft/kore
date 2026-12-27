@@ -1,0 +1,89 @@
+{
+  "service": "undercurrent",
+  "flags": [
+    {
+      "name": "undercurrent.cockpit-screen",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the cockpit card list"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-ingest",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run of the publisher workflow on kore-nonprod posts a snapshot that the BFF accepts"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-availability",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the availability of the application"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-heartbeat",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the box as Up while the application answers GET /api/tiles, and as Down after two failed checks"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-records",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod appends one record for a changed subject and none for an unchanged snapshot"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-snapshot",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the ideas and plans of the snapshot to a signed-in browser"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-activation-source",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod lists the stage of each flag of the undercurrent service from the flag service read call"],
+        "soakHours": 24
+      }
+    }
+  ]
+}

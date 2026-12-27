@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, expect, test } from "vitest";
+import { parseRecord } from "../../src/config/index.js";
 import { dir, fixture, type Fixture } from "./app-records-support.js";
 
 const undercurrentRecord = new URL(
@@ -21,9 +22,10 @@ interface RecordManifest {
 }
 
 async function committedRecord(): Promise<RecordManifest> {
-  return JSON.parse(
+  return (await parseRecord(
+    "infra/services/undercurrent.yaml",
     await readFile(undercurrentRecord, "utf8"),
-  ) as RecordManifest;
+  )) as RecordManifest;
 }
 
 const made: Fixture[] = [];

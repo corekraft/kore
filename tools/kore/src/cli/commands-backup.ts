@@ -15,6 +15,7 @@ import {
   runTimeVariables,
 } from "../config/index.js";
 import { terminalConfirm } from "../resolver/index.js";
+import { writeBackupWriteCredential } from "../security/index.js";
 import { ledgerCopy } from "./commands-backup-ledger.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
@@ -60,6 +61,9 @@ export async function backupCommand(
   return await mutateAction(context, {
     "ledger-copy": async (_context, runner) => {
       print(await ledgerCopy(repository, runner), json);
+    },
+    "write-credential": async (_context, runner) => {
+      print(await writeBackupWriteCredential(repository, runner), json);
     },
     prune: async (_context, runner) => {
       print(

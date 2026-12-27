@@ -16,9 +16,10 @@ vi.mock("../src/diagnostics/index.js", async () =>
 vi.mock("../src/runtime/index.js", async () =>
   (await import("./cli-dispatch-support.js")).runtimeModule(),
 );
-vi.mock("../src/platform/index.js", async () =>
-  (await import("./cli-dispatch-support.js")).platformModule(),
-);
+vi.mock("../src/platform/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/platform/index.js")>()),
+  ...(await import("./cli-dispatch-support.js")).platformModule(),
+}));
 vi.mock("../src/security/index.js", async () =>
   (await import("./cli-dispatch-support.js")).securityModule(),
 );

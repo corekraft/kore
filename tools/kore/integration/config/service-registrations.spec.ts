@@ -18,6 +18,7 @@ import {
   findRoot,
   loadRepository,
   loadServiceRegistrations,
+  parseRecord,
 } from "../../src/config/index.js";
 import { localPlatform } from "../local-platform-support.js";
 
@@ -90,8 +91,11 @@ const undercurrent = {
 };
 
 async function readRecord(root: string, file: string): Promise<Registration> {
-  const parsed: unknown = JSON.parse(await readFile(join(root, file), "utf8"));
-  assert.ok(isRegistration(parsed), `${file} is a JSON object`);
+  const parsed = await parseRecord(
+    file,
+    await readFile(join(root, file), "utf8"),
+  );
+  assert.ok(isRegistration(parsed), `${file} is a Service record object`);
   return parsed;
 }
 

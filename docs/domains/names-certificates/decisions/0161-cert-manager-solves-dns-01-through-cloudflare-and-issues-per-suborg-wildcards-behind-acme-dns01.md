@@ -2,7 +2,7 @@
 status: accepted
 summary: Behind the flag acme-dns01, vps only, cert-manager gets a Let's Encrypt staging and a production ClusterIssuer that solve DNS-01 through Cloudflare for the platform zone, with the DNS-01 self-check pointed at public resolvers so the in-cluster rewrite cannot hide the challenge; platform names get per-suborg wildcard certificates, own-zone public names of external services get one DNS-01 certificate each, foreign names get HTTP-01 per-name certificates, and the first live proof uses staging then production under one outcome.
 date: 2026-11-30
-last-verified: 2026-12-10
+last-verified: 2026-12-17
 ---
 
 # ADR 0161: cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01
@@ -136,3 +136,7 @@ Proposed on [Record the public name decisions for nonprod and prod](https://gith
 - **Tokens.** Each cluster's zone token, separate from external-dns's token, is a Sealed Secret named `cloudflare-token`. The controller certificate of that cluster seals it. Argo CD delivers it. No person applies a token by hand, and no plaintext token enters git. This bullet replaces the route of the Decision above, which applied the Secret through stdin.
 - **Issuance budget.** Three clusters issue under `corekraft.ca`: kore-vps, kore-nonprod and kore-prod. Let's Encrypt allows 50 new certificates per registered domain per 7 days, and all three clusters draw on that one limit. The figure of 25 new suborgs in the issuance section above counts one cluster only.
 - **Order.** The live proof on kore-nonprod covers the flag. Cycle 1 runs on kore-nonprod with the staging issuer. Cycle 2 runs on kore-nonprod with the production issuer. Prod follows by merge, and prod uses only the production issuer.
+
+## Refinement, 2026-12-17: one certificate per environment for public names
+
+[One ACME certificate for each environment, with the solver chosen for each name](../../name-serving/decisions/0301-one-acme-certificate-for-each-environment-with-the-solver-chosen-for-each-name.md) refines this decision for the public names of kore-nonprod and kore-prod. Those names share one Certificate for each environment, and it uses the production issuer only. The budget for each environment is one order and at most two retries in 7 days. The `acme-production` switch in the Decision never entered the flag catalog. The environment's values file names its issuer instead. The internal names keep the certificates this decision gives them. This refinement does not count [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162), the amendment of 2026-12-12, which is still proposed.

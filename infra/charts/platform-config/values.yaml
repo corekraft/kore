@@ -33,7 +33,10 @@ backupJobs:
   weeklyRestoreDrillCronJob: kore-backup-weekly-restore-drill
   freshnessNamespace: kore-backup-freshness
   freshnessConfigMap: kore-backup-freshness
+  watcherServiceAccount: kore-backup-watcher
   lastSuccessTimestampMetric: "kore:backup_last_success_timestamp_seconds"
   lastSuccessSizeMetric: "kore:backup_last_success_size_bytes"
   deadlineSeconds: 3600
   resources: { cpu: 250m, memory: 384Mi }
+  watcherProbePort: 8081
+  watcherResources: { cpu: 10m, cpuLimit: 100m, memory: 96Mi }

@@ -2,7 +2,13 @@ import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
-import { isFixTitle, type ClosedIssue } from "./none-evidence.js";
+import type { ClosedIssue } from "./none-evidence.js";
+import {
+  addedFailures,
+  RERUN,
+  titleFailures,
+  uncheckedFailures,
+} from "./none-files.js";
 import { UPSTREAM_RULE, type UpstreamGate } from "./upstream-gate.js";
 
 export { clusterFacing };
@@ -84,18 +90,6 @@ function upstreamReportOf(
 const listed = (hints: Hints, key: string): string[] =>
   (hints[key] as string[] | undefined) ?? [];
 
-const RERUN = "Check `gh auth status`, then rerun the precheck.";
-
-function titleFailures(hints: Hints): string[] {
-  const title = hints["title"];
-  if (typeof title !== "string") {
-    return [`the pull request title could not be read. ${RERUN}`];
-  }
-  return isFixTitle(title)
-    ? []
-    : [`the title "${title}" is not a fix title (type fix, no !)`];
-}
-
 const isClosedIssues = (value: unknown): value is ClosedIssue[] =>
   Array.isArray(value) &&
   value.every(
@@ -107,6 +101,9 @@ const isClosedIssues = (value: unknown): value is ClosedIssue[] =>
   );
 
 function closesFailures(hints: Hints): string[] {
+  if (hints["toolingOnly"] === true) {
+    return [];
+  }
   const issues = hints["closedIssues"];
   if (!isClosedIssues(issues)) {
     return [`the issues it closes could not be read. ${RERUN}`];
@@ -124,30 +121,6 @@ function closesFailures(hints: Hints): string[] {
       ? []
       : [`closed issue ${issue.ref} does not carry label bug`];
   });
-}
-
-function addedFailures(hints: Hints): string[] {
-  const added = hints["addedSourceFiles"];
-  if (!Array.isArray(added)) {
-    return [`the files the diff adds could not be read. ${RERUN}`];
-  }
-  return added.length === 0
-    ? []
-    : [
-        `the diff adds, copies or renames a file that is neither a test nor markdown outside the prompt paths: ${added.join(", ")}. Declare a safety pattern that fits it, or take the file out of the change`,
-      ];
-}
-
-function uncheckedFailures(hints: Hints): string[] {
-  const unchecked = hints["uncheckedFiles"];
-  if (!Array.isArray(unchecked)) {
-    return [`the files the diff changes could not be read. ${RERUN}`];
-  }
-  return unchecked.length === 0
-    ? []
-    : [
-        `the diff changes a file that the none rule cannot read: ${unchecked.join(", ")}. None reads only TypeScript, JavaScript and markdown outside the prompt paths (.claude/, skills/, docs/agents/, docs/principles/, CLAUDE.md, AGENTS.md). Declare a safety pattern that fits the file, or take it out of the change`,
-      ];
 }
 
 function overlayFailures(hints: Hints): string[] {

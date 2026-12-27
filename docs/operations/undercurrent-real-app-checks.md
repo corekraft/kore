@@ -262,6 +262,65 @@ Sign in with a browser, then see the board:
 
 The sign-in check passes when both `curl` results match and the browser reaches the board.
 
+## Anonymous visitor
+
+The owner accepts a public shell and a public board. The [home page sign-in advisor decision](https://github.com/corekraft/kore/issues/5108#issuecomment-7667966137) records this acceptance. A visitor with no session gets the shell at `/`. The board reads at `GET /api/tiles` and `GET /api/events` stay public, because the board is a public 16x16 colour grid with no personal data.
+
+The sign-in redirect is a step that the browser runs in JavaScript. The server does not redirect the visitor. The write routes refuse an anonymous visitor. A write to `/api/tiles` or `/api/events` with no session and no token gets `401`, in every flag state. The advisor decision states this rule.
+
+### Browser check
+
+Precondition: the flag `golden-path-signin` is on in the environment. The sign-in section above explains why it is off today.
+
+Open this address in a private browser window:
+
+```
+https://$HOST/
+```
+
+Expected result: the browser ends on the Keycloak sign-in form of the realm `platform`. The address starts with `https://keycloak.corekraft.ca/realms/platform` on prod, or `https://keycloak.nonprod.corekraft.ca/realms/platform` on nonprod. The form has a username field and a password field.
+
+Pass: the browser ends on that form. Take a screenshot of the running page, from the host, in a browser. The owner rule requires that screenshot as the proof for this check.
+
+- Verified by source: the Keycloak host and the realm follow the sign-in section above.
+- Assumption: the shell at `/` holds the JavaScript that starts the sign-in. The app repository holds it, and this checkout does not.
+
+### Curl check without JavaScript
+
+Request the home page with no session. Curl runs no JavaScript:
+
+```
+curl --silent --include --max-redirs 0 "https://$HOST/"
+```
+
+Expected result: the first line reads `HTTP/2 200`. The body is the shell page. The response has no `location:` header.
+
+Pass: the first line reads `HTTP/2 200`, and the body is the shell.
+
+Known limit of the redirect: this check proves only that the shell loads for an anonymous visitor. It does not prove the redirect. The redirect runs in JavaScript, and curl runs no JavaScript. So this check sees the shell and never sees the sign-in. A `200` here does not show that sign-in happens. Use the browser check for that.
+
+- Decided: the advisor decision states that the redirect is a JavaScript step.
+- Assumption: the shell markup. The app repository holds it, and this checkout does not.
+
+### Anonymous POST check, nonprod only
+
+Run this check on nonprod only. Never run it on prod. Set the variables for nonprod first.
+
+Precondition: the change that refuses anonymous writes is live on nonprod. Before that change, the BFF accepts an anonymous write and stores the tile on the nonprod board. Do not run this check before then.
+
+Send a write with no session and no token. The prober writes with its own token, and this check sends none:
+
+```
+curl --silent --include --request POST "https://$HOST/api/tiles" --header 'Content-Type: application/json' --data '{"x":3,"y":4,"color":"#1E90FF"}'
+```
+
+Expected result: the first line reads `HTTP/2 401`. The response has no `location:` header.
+
+Pass: the first line reads `HTTP/2 401`, and the response has no `location:` header. Any other status fails the check. A `403` means a valid identity without the write right, and this check sends no identity. A `200`, `201` or `302` means the BFF accepted the anonymous write.
+
+- Decided: the advisor decision sets the `401` status and the rule of no redirect. This checkout holds no gate code, so no run has shown the status yet.
+- Assumption: the write route `/api/tiles` and its body shape. The app repository holds them.
+
 ## One real page
 
 Precondition: the sign-in check above has passed. The public route opens only after it. The public name needs the external path. The flags `external-dns`, `external-gateway`, `service-listener-sets` and `platform-hostname-ownership` are off on prod. The [Undercurrent on corekraft.ca Plan](../../infra/plans/23-undercurrent-on-corekraft.md) places the public name on kore-vps.

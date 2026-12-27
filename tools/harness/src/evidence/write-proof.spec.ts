@@ -170,7 +170,7 @@ describe("writeEvidence takes the merge base of the head and the PR's base", () 
   });
 });
 
-describe("writeEvidence hands the named tests to the merge base with the head's paths", () => {
+describe("writeEvidence hands the named tests and their setup to the merge base", () => {
   it("runs the named tests at the merge base, with the head and the merge base it found", async () => {
     const runner = new FakeRunner([view()]);
     await writeEvidence(
@@ -183,7 +183,6 @@ describe("writeEvidence hands the named tests to the merge base with the head's 
       HEAD,
       MERGE_BASE,
       {
-        paths: [],
         setup: ["npm test"],
         tests: ["npx vitest run cluster"],
       },

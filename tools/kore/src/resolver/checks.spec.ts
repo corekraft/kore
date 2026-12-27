@@ -16,7 +16,8 @@ import {
 } from "./resolver.js";
 
 vi.mock("../cluster/index.js", () => ({
-  k3dClusterInfo: vi.fn(),
+
+  assertManagedCluster: async () => undefined,  k3dClusterInfo: vi.fn(),
   ClusterUnavailableError: class extends Error {},
 }));
 vi.mock("../config/index.js", () => ({

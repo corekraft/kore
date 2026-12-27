@@ -6,6 +6,16 @@ import {
   type DrillEvidenceRecord,
 } from "../src/cluster/index.js";
 
+export const healthyAudit = {
+  rows: [
+    { id: 1, label: "created" },
+    { id: 2, label: "approved" },
+    { id: 3, label: "closed" },
+  ],
+  triggers: ["canary_audit_append_only"],
+  grants: [{ grantee: "canary_auditor", privilege: "SELECT" }],
+};
+
 type CanaryDeps = Parameters<typeof runWeeklyRestoreDrill>[0]["canary"];
 
 export const NOW = new Date("2026-12-12T03:30:00.000Z");
@@ -37,6 +47,8 @@ export const VPS_ENVIRONMENT = {
 };
 
 export const CANARY_PLAINTEXT = "alpha\nbravo\ncharlie";
+
+export const REFUSED_OUTSIDE_PREFIX = async () => {};
 
 export function decryptWith(identity: string, armored: string): string {
   const [header, ...rest] = armored.split("\n");
@@ -129,7 +141,10 @@ export function canaryDeps(
     }),
     serverMajor: vi.fn(async () => 17),
     decrypt: vi.fn(async (armored: string) => decryptWith(DRILL, armored)),
-    restore: vi.fn(async (plaintext: string) => rowsOf(plaintext)),
+    restore: vi.fn(async (plaintext: string) => ({
+      rows: rowsOf(plaintext),
+      audit: healthyAudit,
+    })),
     ...overrides,
   };
 }

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseRecord } from "../config/index.js";
 
 export interface ServiceSourceRepository {
   file: string;
@@ -39,18 +40,13 @@ async function readRecord(file: string): Promise<string | undefined> {
   }
 }
 
-function sourceRepositoryOf(
+async function sourceRepositoryOf(
   file: string,
   contents: string,
-): ServiceSourceRepository {
-  let record: { spec?: { repository?: unknown } } | null;
-  try {
-    record = JSON.parse(contents) as typeof record;
-  } catch {
-    throw new Error(
-      `Service record ${file} is not valid JSON; correct the file, then set spec.repository to ${repositoryForm}`,
-    );
-  }
+): Promise<ServiceSourceRepository> {
+  const record = (await parseRecord(file, contents)) as {
+    spec?: { repository?: unknown };
+  } | null;
   const repository = record?.spec?.repository;
   if (typeof repository !== "string" || !repositoryPattern.test(repository)) {
     throw new Error(

@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
+import {
+  SEND_BACK_CATEGORIES,
+  type SendBackCategory,
+} from "../ledger/index.js";
 import { sendBackCategoryLines } from "./flow-lines.js";
 
-const ZERO = {
-  declaration: 0,
-  "pattern-mismatch": 0,
-  "failed-check": 0,
-  conflict: 0,
-  "missing-proof": 0,
-  "rule-break": 0,
-  scope: 0,
-  "wrong-statement": 0,
-  other: 0,
-} as const;
+const ZERO = Object.fromEntries(
+  SEND_BACK_CATEGORIES.map((c) => [c, 0]),
+) as Record<SendBackCategory, number>;
+
+const cats = (n: Partial<Record<SendBackCategory, number>>) =>
+  SEND_BACK_CATEGORIES.map((c) => `${c} ${n[c] ?? 0}`).join(", ");
 
 const LEGACY =
   "legacy 20 (recorded before 2026-11-16, when a category became required)";
@@ -36,8 +35,8 @@ describe("sendBackCategoryLines", () => {
         perMergedChange: { ...OVER, legacy: 0, uncategorised: 0 },
       }),
     ).toEqual([
-      `Send-backs by category, per PR head: declaration 0, pattern-mismatch 0, failed-check 2, conflict 0, missing-proof 0, rule-break 0, scope 0, wrong-statement 0, other 1; ${LEGACY}; uncategorised 3; categorised 3; other 33% of categorised, over 10%: the list may need an entry`,
-      "Send-backs by category, per merged change: declaration 0, pattern-mismatch 0, failed-check 2, conflict 0, missing-proof 0, rule-break 0, scope 0, wrong-statement 0, other 1; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 3; other 33% of categorised, over 10%: the list may need an entry",
+      `Send-backs by category, per PR head: ${cats({ "failed-check": 2, other: 1 })}; ${LEGACY}; uncategorised 3; categorised 3; other 33% of categorised, over 10%: the list may need an entry`,
+      `Send-backs by category, per merged change: ${cats({ "failed-check": 2, other: 1 })}; legacy 0 (recorded before 2026-11-16, when a category became required); uncategorised 0; categorised 3; other 33% of categorised, over 10%: the list may need an entry`,
     ]);
   });
 

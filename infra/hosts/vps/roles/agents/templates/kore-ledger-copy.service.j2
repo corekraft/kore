@@ -6,6 +6,9 @@ After=network-online.target
 [Service]
 Type=oneshot
 TimeoutStartSec=20min
+{% if agents_ledger_offsite_copy_enabled %}
+LoadCredentialEncrypted=ledger-copy-write
+{% endif %}
 User={{ agents_user }}
 WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
 Environment=HOME=/home/{{ agents_user }}

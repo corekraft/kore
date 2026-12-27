@@ -70,6 +70,7 @@ describe("the ledger barrel", () => {
       "pollSignals",
       "readCachePath",
       "readSharedPollStamp",
+      "recordStageChanged",
       "repositoryGraphql",
       "restoreArchive",
       "underReserve",

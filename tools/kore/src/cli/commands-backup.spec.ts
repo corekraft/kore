@@ -307,3 +307,24 @@ test("backup policy prefers KORE_BACKUP_ENDPOINT in the environment over the run
 
   expect(isR2Endpoint).toHaveBeenCalledWith(fromEnv);
 });
+
+test("backup policy keeps the declared placeholder when KORE_BACKUP_ENDPOINT is empty in the environment and in the run-time file", async () => {
+  process.env["KORE_BACKUP_ENDPOINT"] = "";
+  const policy = { Version: "2012-10-17", Statement: [] } as const;
+  vi.mocked(isR2Endpoint).mockReturnValue(false);
+  vi.mocked(backupJobPolicy).mockReturnValue(policy);
+  const context = fakeContext({
+    command: "backup",
+    action: "policy",
+    repository: flagged,
+    json: true,
+  });
+
+  expect(
+    await backupCommand(context, async () => ({ KORE_BACKUP_ENDPOINT: "" })),
+  ).toBe(0);
+
+  expect(isR2Endpoint).toHaveBeenCalledWith("https://s3.example.com");
+  expect(r2BackupLock).not.toHaveBeenCalled();
+  expect(print).toHaveBeenCalledWith({ type: "s3", ...policy }, true);
+});

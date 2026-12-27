@@ -19,7 +19,25 @@ import { createMutate } from "./mutation.js";
 const defaultCommandTimeoutMs = 30 * 60_000;
 const kubectlRequestTimeout = "30s";
 
+function asksForHelp(argv: readonly string[]): boolean {
+  return argv.includes("--help") || argv.includes("-h");
+}
+
+function helpText(argv: readonly string[], fullUsage: string): string {
+  const command = argv[0];
+  if (command === undefined || command.startsWith("-")) {
+    return fullUsage;
+  }
+  const prefix = `  kore ${command} `;
+  const lines = fullUsage.split("\n").filter((line) => line.startsWith(prefix));
+  return lines.length === 0 ? fullUsage : lines.join("\n");
+}
+
 export async function main(argv = process.argv.slice(2)): Promise<number> {
+  if (asksForHelp(argv)) {
+    console.log(helpText(argv, usage));
+    return 0;
+  }
   const command = argv[0],
     action = argv[1];
   if (!command || command === "help" || command === "--help") {

@@ -1,0 +1,5 @@
+agent_runner_spike_snapshot: false
+agent_runner_spike_snapshot_dir: /var/lib/kore/canary-snapshot
+agent_runner_spike_k3s: false
+agent_runner_spike_cluster_cidr: 10.242.0.0/16
+agent_runner_spike_service_cidr: 10.243.0.0/16

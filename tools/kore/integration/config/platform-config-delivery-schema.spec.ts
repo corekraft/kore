@@ -13,6 +13,8 @@ test("the delivery chart schema accepts a release for every argocd-owned catalog
     "kore-policy-sync",
     "kore-hostname-ownership-templates",
     "kore-hostname-ownership",
+    "kore-hostname-ownership-listener-sets-templates",
+    "kore-hostname-ownership-listener-sets",
   ]) {
     assert.ok(handedOver.includes(gated), `${gated} is handed to Argo CD`);
   }

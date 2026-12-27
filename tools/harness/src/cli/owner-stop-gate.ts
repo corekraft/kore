@@ -20,7 +20,7 @@ const unreadable = (cause: string): OwnerStop => ({
   error: `loop-owner-stop is on, but #${OWNER_ITEMS_ISSUE}'s comments could not be read, so the harness cannot tell whether the owner's hold all stands and changed nothing: ${cause}. Check gh auth status, then rerun.`,
 });
 
-function commentOf(value: unknown): StopComment {
+export function commentOf(value: unknown): StopComment {
   const comment = obj(value);
   return {
     login: text(obj(comment["author"])["login"]),

@@ -127,16 +127,50 @@ async function renderCommon(
   }
 }
 
-async function applicationNames(root: string): Promise<string[]> {
-  let applications: string[];
+const chartsPending = new Map<string, string>([
+  [
+    "undercurrent",
+    "its charts land in the slice of [spec(undercurrent): Steps 12 to 17 make Undercurrent a platform service and a glanceable factory view](https://github.com/corekraft/kore/issues/6771) that adds them",
+  ],
+  [
+    "lanes",
+    "its charts land in a later slice of [Map: the first slice of Lanes, all dark (claims, weights, requests, rules, the owner digest and the lanes view)](https://github.com/corekraft/kore/issues/7447) that adds them",
+  ],
+]);
+
+async function hasResourcesChart(root: string, name: string): Promise<boolean> {
   try {
-    applications = (await readdir(join(root, "apps"), { withFileTypes: true }))
+    await readFile(
+      join(root, "apps", name, "charts", "resources", "Chart.yaml"),
+      "utf8",
+    );
+    return true;
+  } catch (error) {
+    if (errorCode(error) !== "ENOENT") {
+      throw error;
+    }
+    return false;
+  }
+}
+
+async function applicationNames(root: string): Promise<string[]> {
+  let entries: string[];
+  try {
+    entries = (await readdir(join(root, "apps"), { withFileTypes: true }))
       .filter((entry) => entry.isDirectory() && /^[a-z0-9-]+$/.test(entry.name))
       .map((entry) => entry.name)
       .sort();
   } catch {
     throw new Error("portability validation requires an apps directory");
   }
+  for (const name of entries) {
+    if (chartsPending.has(name) && (await hasResourcesChart(root, name))) {
+      throw new Error(
+        `${name}: has a resources chart at apps/${name}/charts/resources/Chart.yaml, so remove it from chartsPending in tools/kore/src/diagnostics/portability.ts`,
+      );
+    }
+  }
+  const applications = entries.filter((name) => !chartsPending.has(name));
   if (!applications.length) {
     throw new Error("portability validation found no applications");
   }

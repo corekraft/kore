@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";
-import { patchFailure } from "./helm.js";
+import { patchFailure } from "./helm-patch.js";
 import { recoverRelease } from "./release-recovery.js";
 import {
   recoverUndeployedRelease,
@@ -12,7 +12,7 @@ import {
   fakeRunner,
 } from "./platform-support.js";
 
-vi.mock("./helm.js");
+vi.mock("./helm-patch.js");
 vi.mock("./release-recovery.js");
 
 const repository = fakeRepository();

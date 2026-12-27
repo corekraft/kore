@@ -5,7 +5,7 @@ import {
   removeCheckout,
   runCommands,
 } from "./checkout.js";
-import { installDependencies, touchedPackages } from "./dependencies.js";
+import { installDependencies } from "./dependencies.js";
 import { runAtMergeBase } from "./merge-base.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 import { FakeRunner, type FakeResponse } from "./write-support.js";
@@ -21,7 +21,6 @@ vi.mock("./checkout.js", () => ({
 }));
 vi.mock("./dependencies.js", () => ({
   installDependencies: vi.fn(),
-  touchedPackages: vi.fn(),
 }));
 vi.mock("./proof.js", () => ({
   testFilesOf: vi.fn(),
@@ -32,9 +31,7 @@ const SITE = { pr: 2195, root: "/repo" };
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const MERGE_BASE = "1111222233334444555566667777888899990000";
 const DIR = "/repo/.kore/evidence/pr-2195-base-111122223333";
-const PATHS = ["tools/harness/src/a.spec.ts", "tools/harness/src/a.ts"];
 const SETUP_THEN_TEST = {
-  paths: PATHS,
   setup: ["npm ci --prefix tools/harness"],
   tests: ["npx vitest run a"],
 };
@@ -63,13 +60,11 @@ beforeEach(() => {
   vi.mocked(runCommands).mockResolvedValue([]);
   vi.mocked(testFilesOf).mockReturnValue([]);
   vi.mocked(verdictOf).mockReturnValue("proves");
-  vi.mocked(touchedPackages).mockReturnValue([]);
   vi.mocked(installDependencies).mockResolvedValue(undefined);
 });
 
 describe("runAtMergeBase builds the harness bundle in the merge-base checkout before the setup and the tests run", () => {
   it("builds the bundle after the install, and before the setup and the tests", async () => {
-    vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
     const runner = new FakeRunner([lockFileProbe(true)]);
     const buildsSeen: Record<string, number> = {};
     vi.mocked(installDependencies).mockImplementation(async () => {
@@ -85,8 +80,7 @@ describe("runAtMergeBase builds the harness bundle in the merge-base checkout be
     expect(buildsSeen).toEqual({ install: 0, setup: 1 });
   });
 
-  it("installs tools/harness even when the PR touches no package, so the bundle can build", async () => {
-    vi.mocked(touchedPackages).mockReturnValue([]);
+  it("installs tools/harness when the merge base has its lock file, so the bundle can build", async () => {
     const runner = new FakeRunner([lockFileProbe(true)]);
     await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST);
     expect(installDependencies).toHaveBeenCalledWith(
@@ -153,8 +147,7 @@ describe("runAtMergeBase installs and builds the harness package only when the m
     );
   });
 
-  it("skips the harness install even when the PR touches the harness package and the merge base has no lock file", async () => {
-    vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
+  it("skips the harness install when the merge base has no lock file", async () => {
     const runner = new FakeRunner([lockFileProbe(false)]);
     await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST);
     expect(installDependencies).toHaveBeenCalledWith(
