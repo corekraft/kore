@@ -39,7 +39,6 @@ These choices are not settled by this record.
 
 - **The Data services login.** The [request(data-services): a database claim makes a login for the OpenBao database engine behind dynamic-ddl-credential](https://github.com/corekraft/kore/issues/9268) is open. The request closes when the composition passes the contract test with its flag on. The flag stays off until then.
 - **The restore role.** Data protection and recovery receives [request(data-protection): accept the restore role of the database engine's root login (request from Secrets)](https://github.com/corekraft/kore/issues/9422). The repair uses that restore role and does not wait for that answer.
-- **The unattended identity.** Option P of the [credential decision](https://github.com/corekraft/kore/issues/3454#issuecomment-7452809834) would need an unattended identity, with its own policy, lifetime and holder. No record names one. The credential decision did not choose P, so this stays open.
 
 ## Consequences
 
