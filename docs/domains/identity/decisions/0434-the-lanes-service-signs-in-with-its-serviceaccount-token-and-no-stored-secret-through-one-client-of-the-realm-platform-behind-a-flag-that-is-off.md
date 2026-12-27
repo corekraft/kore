@@ -34,7 +34,7 @@ Keycloak checks the audience of such a token against the realm issuer, `https://
 - The access token of the client has the audience `agent-runtime`. It has the claim `kore_suborg` with the home suborg of the client. On local the suborg is `factory`. The access token lives 300 seconds.
 - Lanes proves itself with a projected ServiceAccount token. Its audience is the realm issuer `https://<host>/realms/platform`. Its life is 600 seconds. Lanes sets these values in its own chart. This record does not set them.
 - Keycloak accepts the projected token more than one time until it expires. The Kubernetes identity provider permits reuse, so Keycloak checks no replay.
-- The flag `lanes-service-client` controls the whole client. It is off in local and in nonprod. With the flag off, the chart renders no client, no identity provider and no execution of the Lanes service. Turning the flag off does not end the client; setting `lanesServiceClient.disabled` to `true` does.
+- The flag `lanes-service-client` controls the whole client. It is off in local and in nonprod. With the flag off and `lanesServiceClient.disabled` false, the chart renders no client, no identity provider and no execution of the Lanes service. Turning the flag off does not end the client; setting `lanesServiceClient.disabled` to `true` does.
 - This record turns no flag on, declares no secret and permits no read of a cluster.
 - This client takes no scope and no claim `kore_product`. [The realm platform gives a caller of Lanes its scopes and names the product of a client](0435-the-realm-platform-gives-a-caller-of-lanes-its-scopes-and-names-the-product-of-a-client.md) decides them.
 
