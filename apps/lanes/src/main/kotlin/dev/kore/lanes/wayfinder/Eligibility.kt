@@ -20,18 +20,15 @@ fun eligibility(leaf: Int, port: GitHubPort): String {
         return "has-sub-issues"
     }
 
-    val hasOpenBlocker = issue.openBlockers.any { blockerNumber ->
+    for (blockerNumber in issue.openBlockers) {
         val blockerResult = port.issue(blockerNumber)
         if (blockerResult is GitHubResult.Refused) {
-            false
-        } else {
-            val blocker = (blockerResult as GitHubResult.Done).value
-            blocker.state == IssueState.OPEN
+            return "error"
         }
-    }
-
-    if (hasOpenBlocker) {
-        return "has-open-blocker"
+        val blocker = (blockerResult as GitHubResult.Done).value
+        if (blocker.state == IssueState.OPEN) {
+            return "has-open-blocker"
+        }
     }
 
     if (!issue.labels.contains("ready-for-agent")) {
@@ -39,15 +36,16 @@ fun eligibility(leaf: Int, port: GitHubPort): String {
     }
 
     val pullRequestsResult = port.openPullRequests()
-    if (pullRequestsResult is GitHubResult.Done) {
-        val pullRequests = pullRequestsResult.value
-        val hasOpenPullRequest = pullRequests.any { pr ->
-            pr.issues.any { linkedIssue -> linkedIssue.number == leaf }
-        }
+    if (pullRequestsResult is GitHubResult.Refused) {
+        return "error"
+    }
+    val pullRequests = (pullRequestsResult as GitHubResult.Done).value
+    val hasOpenPullRequest = pullRequests.any { pr ->
+        pr.issues.any { linkedIssue -> linkedIssue.number == leaf }
+    }
 
-        if (hasOpenPullRequest) {
-            return "pull-request-open"
-        }
+    if (hasOpenPullRequest) {
+        return "pull-request-open"
     }
 
     return "eligible"

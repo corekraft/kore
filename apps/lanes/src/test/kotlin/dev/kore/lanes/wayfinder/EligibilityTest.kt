@@ -139,4 +139,39 @@ class EligibilityTest {
         val result = eligibility(12, port)
         assertEquals("eligible", result)
     }
+
+    @Test
+    fun `returns error when leaf read is refused`() {
+        val result = eligibility(999, port)
+        assertEquals("error", result)
+    }
+
+    @Test
+    fun `returns error when blocker read is refused`() {
+        port.hold(
+            number = 14,
+            state = IssueState.OPEN,
+            labels = listOf("ready-for-agent"),
+            subIssueCount = 0,
+            openBlockers = listOf(15),
+        )
+
+        val result = eligibility(14, port)
+        assertEquals("error", result)
+    }
+
+    @Test
+    fun `returns error when open pull requests read is refused`() {
+        port.hold(
+            number = 16,
+            state = IssueState.OPEN,
+            labels = listOf("ready-for-agent"),
+            subIssueCount = 0,
+            openBlockers = emptyList(),
+        )
+        port.refuseOpenPullRequests()
+
+        val result = eligibility(16, port)
+        assertEquals("error", result)
+    }
 }
