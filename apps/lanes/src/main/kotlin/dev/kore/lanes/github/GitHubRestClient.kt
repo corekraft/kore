@@ -27,6 +27,28 @@ internal class GitHubRestClient(
 
     fun required(path: String): JsonNode = get(path) ?: throw GitHubRequestFailed(fullPath(path), 404)
 
+    fun graphql(query: String): JsonNode {
+        val body = """{"query":${"\""}$query${"\""}"""
+        val request = HttpRequest.newBuilder(URI.create(baseUrl + "/graphql"))
+        request.header("Accept", "application/vnd.github+json")
+        request.header("X-GitHub-Api-Version", "2022-11-28")
+        request.header("Content-Type", "application/json")
+        if (credential != null) request.header("Authorization", "Bearer $credential")
+        request.POST(HttpRequest.BodyPublishers.ofString(body))
+        return try {
+            val response = client.send(request.build(), HttpResponse.BodyHandlers.ofString())
+            when (response.statusCode()) {
+                in 200..299 -> parse("/graphql", response.body())
+                else -> throw GitHubRequestFailed("/graphql", response.statusCode(), response.headers())
+            }
+        } catch (failure: IOException) {
+            throw GitHubRequestFailed("/graphql", null)
+        } catch (failure: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw GitHubRequestFailed("/graphql", null)
+        }
+    }
+
     private fun send(path: String): HttpResponse<String> {
         val request = HttpRequest.newBuilder(URI.create(baseUrl + fullPath(path)))
         request.header("Accept", "application/vnd.github+json")

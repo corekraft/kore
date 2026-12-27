@@ -45,11 +45,62 @@ class GitHubAdapter(
 
     override fun closePullRequest(number: Int): GitHubResult<Unit> = notEnabled("closePullRequest")
 
-    override fun openPullRequests(): GitHubResult<List<PullRequestView>> =
-        GitHubResult.Refused(
-            code = "not-enabled",
-            message = "The GitHub adapter does not read pull requests yet, so openPullRequests answers not-enabled. Use the fake GitHub port in tests until a later ticket reads pull requests.",
-        )
+    override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
+        if (!isOn(CLAIMS_FLAG, flagSource)) return claimsOff()
+        return try {
+            val query =
+                """
+                query {
+                  repository(owner: "${repository.substringBefore("/")}", name: "${repository.substringAfter("/")}") {
+                    pullRequests(states: OPEN, first: 100) {
+                      nodes {
+                        number
+                        title
+                        url
+                        closingIssuesReferences(first: 100) {
+                          nodes {
+                            number
+                            title
+                            url
+                            labels(first: 100) {
+                              nodes {
+                                name
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                """.trimIndent()
+            val response = rest.graphql(query)
+            val pullRequests = mutableListOf<PullRequestView>()
+            val prsNode = response.path("data").path("repository").path("pullRequests").path("nodes")
+            for (prNode in prsNode) {
+                val prNumber = prNode.path("number").asInt()
+                val prTitle = prNode.path("title").asText()
+                val prUrl = prNode.path("url").asText()
+                val issues = mutableListOf<LinkedIssue>()
+                val issuesNode = prNode.path("closingIssuesReferences").path("nodes")
+                for (issueNode in issuesNode) {
+                    val issueNumber = issueNode.path("number").asInt()
+                    val issueTitle = issueNode.path("title").asText()
+                    val issueUrl = issueNode.path("url").asText()
+                    val labels = mutableListOf<String>()
+                    val labelsNode = issueNode.path("labels").path("nodes")
+                    for (labelNode in labelsNode) {
+                        labels += labelNode.path("name").asText()
+                    }
+                    issues += LinkedIssue(issueNumber, issueTitle, issueUrl, labels)
+                }
+                pullRequests += PullRequestView(prNumber, prTitle, prUrl, issues)
+            }
+            GitHubResult.Done(pullRequests)
+        } catch (failure: GitHubRequestFailed) {
+            unavailable(failure)
+        }
+    }
 
     private fun tooManyBlockers(number: Int): GitHubResult.Refused =
         GitHubResult.Refused(
