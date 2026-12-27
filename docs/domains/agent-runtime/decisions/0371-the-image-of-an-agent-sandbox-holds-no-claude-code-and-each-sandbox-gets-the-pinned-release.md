@@ -55,8 +55,6 @@ This amendment replaces the consequences about the start mode and about auto mod
 
 Most of the time no person is at the screen of a sandbox. In the default mode Claude Code asks before most actions, so the work waits. Auto mode is acceptable here for three reasons. The sandbox holds no token but the sign-in of the person. It reaches only the hosts of its egress list. No result enters main without a review. One risk stays: a program in the sandbox can read the sign-in.
 
-Refs #9481
-
 The managed settings set `permissions.defaultMode` to `auto`. They no longer set `disableAutoMode`. Bypass mode stays forbidden by `disableBypassPermissionsMode`. The deny rules do not change.
 
 Auto mode stops the actions that its safety checks block. It runs the other actions without a question to a person. A deny rule for a file read stops only the read tool of Claude Code. It does not stop a program that opens the same file.
