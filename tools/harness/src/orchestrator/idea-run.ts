@@ -5,7 +5,7 @@ import { judgeReadRule } from "./judge-read-rule.js";
 
 export const MAX_ROUNDS = 6;
 
-export const LIGHT_JUDGE_MODEL = "claude-sonnet-5-5";
+export const LIGHT_JUDGE_MODEL = "claude-sonnet-5-6";
 
 export interface Launch {
   role: "writer" | "judge" | "judgment" | "reader";

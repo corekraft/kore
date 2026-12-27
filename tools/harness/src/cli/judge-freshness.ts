@@ -1,6 +1,5 @@
 import { harnessFreshness, JudgeError } from "../judge/index.js";
-import type { CommandContext } from "../runtime/index.js";
-import { bundleCommit } from "./build-commit-support.js";
+import { bundleCommit, type CommandContext } from "../runtime/index.js";
 
 export async function requireFreshBundle(
   { deps }: CommandContext,

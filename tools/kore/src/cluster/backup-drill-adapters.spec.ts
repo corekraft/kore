@@ -26,6 +26,8 @@ const IDENTITY = "/var/lib/kore-drill/identity.txt";
 const ARMORED = "-----BEGIN AGE ENCRYPTED FILE-----";
 const SCRATCH = "drill_scratch";
 const TABLE = "canary_rows";
+const FLAG_OFF = { name: "vps", features: { "database-backups": false } };
+const FLAG_ON = { name: "vps", features: { "database-backups": true } };
 const STORAGE = {
   target: {
     endpoint: "https://s3.example.test",
@@ -46,8 +48,15 @@ function drillOptions(
     identity: IDENTITY,
     scratch: SCRATCH,
     table: TABLE,
+    environment: FLAG_OFF,
     ...overrides,
   };
+}
+
+function roleStatements(): string[] {
+  return target.psql.mock.calls
+    .map(([, sql]) => sql)
+    .filter((sql) => sql.includes("canary_auditor"));
 }
 
 beforeEach(() => {
@@ -203,6 +212,62 @@ test("reports a failed load as a restore failure and reads no rows", async () =>
 
   const sql = target.psql.mock.calls.map((call) => call[1]);
   expect(sql.some((statement) => statement.startsWith("SELECT"))).toBe(false);
+});
+
+test("creates the auditor role in the postgres database before the load, while database-backups is on", async () => {
+  await scratchRestore(drillOptions({ environment: FLAG_ON }))(
+    "CREATE TABLE canary_rows;",
+  );
+
+  const index = target.psql.mock.calls.findIndex(([, sql]) =>
+    sql.includes("canary_auditor"),
+  );
+  expect(index).toBeGreaterThanOrEqual(0);
+  expect(target.psql.mock.calls[index]?.[0]).toBe("postgres");
+  expect(target.psql.mock.invocationCallOrder[index]).toBeLessThan(
+    target.loadDump.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
+  );
+});
+
+test("creates the auditor role only when it is missing, as a NOLOGIN role with no password, so a retried drill does not fail on it", async () => {
+  await scratchRestore(drillOptions({ environment: FLAG_ON }))(
+    "CREATE TABLE canary_rows;",
+  );
+
+  const statements = roleStatements();
+  expect(statements).toEqual([
+    expect.stringContaining(
+      "IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'canary_auditor') THEN CREATE ROLE canary_auditor NOLOGIN;",
+    ),
+  ]);
+  expect(statements[0]).not.toMatch(/PASSWORD/i);
+});
+
+test("refuses a role that cannot be created as a restore failure that names the role, and loads nothing", async () => {
+  target.psql.mockRejectedValueOnce(
+    new Error("permission denied to create role"),
+  );
+
+  await expect(
+    scratchRestore(drillOptions({ environment: FLAG_ON }))(
+      "CREATE TABLE canary_rows;",
+    ),
+  ).rejects.toThrow(
+    "creating the role canary_auditor in canary-db failed: permission denied to create role",
+  );
+  expect(target.loadDump).not.toHaveBeenCalled();
+});
+
+test("creates no role and loads the dump as before, while database-backups is off", async () => {
+  await scratchRestore(drillOptions({ environment: FLAG_OFF }))(
+    "CREATE TABLE canary_rows;",
+  );
+
+  expect(roleStatements()).toEqual([]);
+  expect(target.loadDump).toHaveBeenCalledWith(
+    SCRATCH,
+    "CREATE TABLE canary_rows;",
+  );
 });
 
 test("refuses a scratch or table name that is not a plain name before it touches the server", () => {

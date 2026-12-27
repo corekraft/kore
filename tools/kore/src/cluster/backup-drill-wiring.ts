@@ -59,6 +59,7 @@ export async function weeklyDrillDepsOf(
       identity,
       scratch: drillScratchDatabase,
       table: drillCanaryTable,
+      environment: repository.environment,
     }),
     evidence: drillEvidenceStore(
       `${repository.root}/.kore/exports/${environment}/drill-evidence.jsonl`,

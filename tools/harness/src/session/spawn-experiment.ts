@@ -6,7 +6,7 @@ export const EXPERIMENT_DAYS_ENV = "KORE_WRITER_EXPERIMENT_DAYS";
 export const EXPERIMENT_EFFORT_ENV = "KORE_WRITER_EXPERIMENT_EFFORT";
 export const EXPERIMENT_SHARE = 0.1;
 export const EXPERIMENT_DAYS = 14;
-export const EXPERIMENT_MODEL = "claude-sonnet-5-5";
+export const EXPERIMENT_MODEL = "claude-sonnet-5-6";
 export const EXPERIMENT_REASON = "experiment";
 export const EXPERIMENT_CONTROL_REASON = "experiment-control";
 

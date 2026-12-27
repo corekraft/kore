@@ -41,7 +41,7 @@ export async function writeAppSecret(
   const { service, entry, name, value } = write;
   if (value === "") {
     throw new Error(
-      "the value read from stdin is empty: pipe a non-empty value on stdin, for example printf '%s' \"$VALUE\" | kore app-secret ..., or drop the empty pipe",
+      "the value read from stdin is empty: no command calls this writer now, because an application secret never enters git and no route exists yet. Do not write an empty value; read the runbook Enter an application secret at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/runbooks/enter-an-application-secret.md.",
     );
   }
   if (!secretNamePattern.test(name)) {

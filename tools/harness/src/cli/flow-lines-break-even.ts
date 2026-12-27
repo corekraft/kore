@@ -5,6 +5,8 @@ const TITLE = "Haiku-Sonnet break-even";
 
 const money = (value: number) => `$${value}`;
 
+const pooled = (side: { tiers: readonly string[] }) => side.tiers.join(" and ");
+
 const medianText = (group: { changes: number; median: number | null }) =>
   group.median === null
     ? "no change"
@@ -21,7 +23,7 @@ function mediansText(
   figures: Extract<BreakEven, { haiku: { noRework: unknown } }>,
 ): string {
   const { haiku, sonnet } = figures;
-  return `medians: ${haiku.tier} with no rework ${medianText(haiku.noRework)}, ${haiku.tier} with one rework round ${medianText(haiku.oneRound)}, ${sonnet.tier} ${medianText({ changes: sonnet.mergedChanges, median: sonnet.median })}`;
+  return `medians: ${haiku.tier} with no rework ${medianText(haiku.noRework)}, ${haiku.tier} with one rework round ${medianText(haiku.oneRound)}, ${pooled(sonnet)} ${medianText({ changes: sonnet.mergedChanges, median: sonnet.median })}`;
 }
 
 export function breakEvenLine(
@@ -34,12 +36,12 @@ export function breakEvenLine(
   const { haiku, sonnet } = breakEven;
   const rework = reworkText(haiku.tier, rounds);
   if (breakEven.status === "insufficient merged changes") {
-    return `${TITLE} not read: insufficient merged changes, ${haiku.tier} ${changes(haiku.mergedChanges)}, ${sonnet.tier} ${changes(sonnet.mergedChanges)}, ${breakEven.needed} needed in each tier; ${rework}`;
+    return `${TITLE} not read: insufficient merged changes, ${haiku.tier} ${changes(haiku.mergedChanges)}, ${pooled(sonnet)} ${changes(sonnet.mergedChanges)}, ${breakEven.needed} needed in each tier; ${rework}`;
   }
   if (breakEven.status === "not read") {
     return `${TITLE} not read: ${breakEven.reason}; ${rework}; ${mediansText(breakEven)}`;
   }
-  return `${TITLE}: ${breakEven.reworkRoundsPerMergedChange} rework rounds per merged change at which ${haiku.tier}'s median all-in cost reaches ${sonnet.tier}'s; ${rework}; ${mediansText(breakEven)}; one rework round adds ${money(breakEven.costPerReworkRound)}`;
+  return `${TITLE}: ${breakEven.reworkRoundsPerMergedChange} rework rounds per merged change at which ${haiku.tier}'s median all-in cost reaches ${pooled(sonnet)}'s; ${rework}; ${mediansText(breakEven)}; one rework round adds ${money(breakEven.costPerReworkRound)}`;
 }
 
 export function breakEvenReportLines({

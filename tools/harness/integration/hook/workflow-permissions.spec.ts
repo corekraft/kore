@@ -89,7 +89,7 @@ ${on}
 permissions: {}
 jobs:
   images:
-    uses: corekraft/kore/.github/workflows/app-images.yml@35f131b583f2e56a8e4cadf513b914981a5ff696
+    uses: corekraft/kore/.github/workflows/app-images.yml@b0cf702dce033b19dff40c4dfa73359fc1606c2c
     permissions:
       contents: read
       id-token: write

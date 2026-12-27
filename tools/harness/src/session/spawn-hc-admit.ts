@@ -57,7 +57,12 @@ export async function admit(
   if ("error" in parent) {
     return { error: parent.error, code: FAILED };
   }
-  const reserved = await reserve(deps, options, requested.values.name);
+  const reserved = await reserve(
+    deps,
+    options,
+    requested.values.name,
+    requested.values.role,
+  );
   if ("error" in reserved) {
     return { error: reserved.error, code: FAILED };
   }

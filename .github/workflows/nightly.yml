@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   live:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 240
     permissions:
@@ -38,7 +38,7 @@ jobs:
         run: tools/kore/scripts/nightly.sh
 
   integration:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -62,7 +62,7 @@ jobs:
         run: mise run test-integration
 
   failure-issue:
-    needs: integration
+    needs: [integration, live]
     if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -73,6 +73,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       INTEGRATION_RESULT: ${{ needs.integration.result }}
+      LIVE_RESULT: ${{ needs.live.result }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

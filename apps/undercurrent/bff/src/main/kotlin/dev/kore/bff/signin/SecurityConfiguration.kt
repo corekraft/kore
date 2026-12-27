@@ -1,6 +1,8 @@
 package dev.kore.bff.signin
 
+import dev.kore.bff.cockpit.FACTORY_PATH
 import dev.kore.bff.cockpit.INGEST_PATH
+import dev.kore.bff.cockpit.LANE_PATH
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
@@ -78,7 +80,7 @@ class SecurityConfiguration {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     fun publisherIngestFilterChain(http: HttpSecurity): SecurityFilterChain =
         http
-            .securityMatcher(INGEST_PATH)
+            .securityMatcher(INGEST_PATH, LANE_PATH, FACTORY_PATH)
             .authorizeHttpRequests { it.anyRequest().permitAll() }
             .csrf { it.disable() }
             .build()

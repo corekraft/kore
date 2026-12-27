@@ -92,6 +92,108 @@ class ClaimsContractTest {
         assertThat(texts.filter { it.contains("merge", ignoreCase = true) }).isEmpty()
     }
 
+    @Test
+    fun `gives each claim call its scope and its 401 and 403 responses`() {
+        val calls = listOf(
+            Call("post", "/claims", "make-claim"),
+            Call("get", "/claims/{key}", "read"),
+            Call("get", "/claims", "read"),
+            Call("post", "/claims/{key}/give-back", "make-claim"),
+            Call("post", "/claims/{key}/end", "write-request-state"),
+        )
+        calls.forEach { call ->
+            val operation = operation(call.method, call.path)
+            assertThat(operationScopes(operation)).describedAs("scopes of ${call.method} ${call.path}")
+                .containsExactly(call.scope)
+            assertThat(operation["responses"].asMap().keys).describedAs("responses of ${call.method} ${call.path}")
+                .contains("401", "403")
+        }
+    }
+
+    @Test
+    fun `offers GET claims by key, which returns one claim or 404 claim-not-found`() {
+        assertThat(responseRef("get", "/claims/{key}", "200")).isEqualTo("#/components/schemas/Claim")
+        assertThat(responseRef("get", "/claims/{key}", "404")).isEqualTo("#/components/schemas/Error")
+        val parameters = operation("get", "/claims/{key}")["parameters"].asList().map { it.asMap() }
+        assertThat(parameters.map { it["name"] to it["in"] }).containsExactly("key" to "path")
+    }
+
+    @Test
+    fun `gives the claim key one shared component with its pattern and maximum length`() {
+        val claimKey = dig("components", "schemas", "ClaimKey").asMap()
+        assertThat(claimKey["type"]).isEqualTo("string")
+        assertThat(claimKey["pattern"]).isEqualTo(CLAIM_KEY_PATTERN)
+        assertThat(claimKey["maxLength"]).isEqualTo(12)
+    }
+
+    @Test
+    fun `writes the claim key pattern once in the contract`() {
+        assertThat(File(CONTRACT_PATH).readText().split(CLAIM_KEY_PATTERN).size - 1).isEqualTo(1)
+    }
+
+    @Test
+    fun `refers the claim record and each claim key path to the shared ClaimKey component`() {
+        assertThat(dig("components", "schemas", "Claim", "properties", "key", "\$ref"))
+            .isEqualTo(CLAIM_KEY_REF)
+        listOf("get" to "/claims/{key}", "post" to "/claims/{key}/give-back", "post" to "/claims/{key}/end")
+            .forEach { (method, path) ->
+                val keyParameter = operation(method, path)["parameters"].asList().map { it.asMap() }
+                    .single { it["name"] == "key" }
+                assertThat(keyParameter["schema"].asMap()["\$ref"])
+                    .describedAs("key of $method $path").isEqualTo(CLAIM_KEY_REF)
+            }
+    }
+
+    @Test
+    fun `accepts the claim keys c-1 and c-4294967295 and refuses c-, x-1 and c-12345678901`() {
+        val pattern = Regex(dig("components", "schemas", "ClaimKey", "pattern").toString())
+        assertThat(listOf("c-1", "c-4294967295").filterNot { pattern.matches(it) }).isEmpty()
+        assertThat(listOf("c-", "x-1", "c-12345678901").filter { pattern.matches(it) }).isEmpty()
+    }
+
+    @Test
+    fun `offers GET claims with the open, product and leaf query, which answers 400 bad-request`() {
+        val parameters = operation("get", "/claims")["parameters"].asList().map { it.asMap() }
+        assertThat(parameters.map { it["name"] to it["in"] })
+            .containsExactlyInAnyOrder("open" to "query", "product" to "query", "leaf" to "query")
+        assertThat(responseRef("get", "/claims", "400")).isEqualTo("#/components/schemas/Error")
+    }
+
+    @Test
+    fun `returns the claims of GET claims as a list under the field claims`() {
+        assertThat(responseRef("get", "/claims", "200")).isEqualTo("#/components/schemas/ClaimList")
+        assertThat(dig("components", "schemas", "ClaimList", "required").asList()).containsExactly("claims")
+        assertThat(dig("components", "schemas", "ClaimList", "properties", "claims", "items", "\$ref").toString())
+            .isEqualTo("#/components/schemas/Claim")
+    }
+
+    @Test
+    fun `offers POST give-back with a reason, which answers 400, 404 and 409`() {
+        assertThat(dig("components", "schemas", "GiveBackRequest", "required").asList()).containsExactly("reason")
+        listOf("400", "404", "409").forEach { status ->
+            assertThat(responseRef("post", "/claims/{key}/give-back", status))
+                .describedAs("error body of $status").isEqualTo("#/components/schemas/Error")
+        }
+    }
+
+    @Test
+    fun `offers POST end with a reason of merged or sandbox-gone, which answers 400, 404 and 409`() {
+        assertThat(dig("components", "schemas", "EndRequest", "properties", "reason", "enum").asList())
+            .containsExactlyInAnyOrder("merged", "sandbox-gone")
+        listOf("400", "404", "409").forEach { status ->
+            assertThat(responseRef("post", "/claims/{key}/end", status))
+                .describedAs("error body of $status").isEqualTo("#/components/schemas/Error")
+        }
+    }
+
+    @Test
+    fun `answers the new calls with the claim record on success`() {
+        assertThat(responseRef("post", "/claims/{key}/give-back", "200")).isEqualTo("#/components/schemas/Claim")
+        assertThat(responseRef("post", "/claims/{key}/end", "200")).isEqualTo("#/components/schemas/Claim")
+    }
+
+    private data class Call(val method: String, val path: String, val scope: String)
+
     private data class Operation(val method: String, val path: String, val body: Map<String, Any?>)
 
     private fun operations(): List<Operation> =
@@ -101,6 +203,15 @@ class ClaimsContractTest {
         }
 
     private fun claimsPost(): Map<String, Any?> = dig("paths", "/claims", "post").asMap()
+
+    private fun operation(method: String, path: String): Map<String, Any?> = dig("paths", path, method).asMap()
+
+    private fun operationScopes(operation: Map<String, Any?>): List<Any?> =
+        operation["security"].asList()[0].asMap()["oauth2"].asList()
+
+    private fun responseRef(method: String, path: String, status: String): String =
+        operation(method, path)["responses"].asMap()[status].asMap()["content"].asMap()["application/json"]
+            .asMap()["schema"].asMap()["\$ref"].toString()
 
     private fun schemaRef(status: String): String =
         claimsPost()["responses"].asMap()[status].asMap()["content"].asMap()["application/json"]
@@ -137,6 +248,8 @@ class ClaimsContractTest {
 
     private companion object {
         const val CONTRACT_PATH = "api/claims.openapi.yaml"
+        const val CLAIM_KEY_PATTERN = "^c-[0-9]{1,10}\$"
+        const val CLAIM_KEY_REF = "#/components/schemas/ClaimKey"
         val HTTP_METHODS = setOf("get", "put", "post", "delete", "patch", "options", "head", "trace")
         val SCOPES = listOf("read", "set-weight", "order-queue", "write-request-state", "make-claim", "record-spend")
         val ERROR_CODES = listOf(

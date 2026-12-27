@@ -51,7 +51,7 @@ export const nextHelp: CommandHelp = {
 
 export const escalateHelp: CommandHelp = {
   purpose:
-    "Records the escalation of a PR's writer once the PR has two send-backs, one escalation per PR, and prints the spawn line that relaunches the writer on the stronger model. With --check it only counts the PR's judge send-backs and names the model to launch its writer on: the writer's declared default below two send-backs, claude-sonnet-5-5 from two.",
+    "Records the escalation of a PR's writer once the PR has two send-backs, one escalation per PR, and prints the spawn line that relaunches the writer on the stronger model. With --check it only counts the PR's judge send-backs and names the model to launch its writer on: the writer's declared default below two send-backs, claude-sonnet-5-6 from two.",
   when: "After a PR's second judge send-back, before relaunching its writer; with --check, before any relaunch, to see which model to launch it on.",
   whenNot:
     "Without --check it records, so use --check when you only want to read. Below two send-backs it refuses: relaunch the writer on its default model, which queue escalate --check names. It starts nothing itself; run the spawn line it prints.",
@@ -66,7 +66,7 @@ export const escalateHelp: CommandHelp = {
     {
       command: "harness queue escalate 746",
       shows:
-        "the escalation recorded for PR 746, and the session spawn line that relaunches its writer on claude-sonnet-5-5",
+        "the escalation recorded for PR 746, and the session spawn line that relaunches its writer on claude-sonnet-5-6",
     },
     {
       command: "harness queue escalate 746 --json",

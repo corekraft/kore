@@ -2,7 +2,7 @@ import { JudgeError, type Report } from "../judge/index.js";
 import { MODEL_VARIABLE } from "../sender/index.js";
 
 const SPAWN =
-  "harness session spawn --role judge --name <name> --model claude-sonnet-5-5 --brief-file <file>";
+  "harness session spawn --role judge --name <name> --model claude-sonnet-5-6 --brief-file <file>";
 const SONNET = /sonnet/i;
 
 function runningOf(model: string): string {

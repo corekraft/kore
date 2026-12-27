@@ -26,7 +26,7 @@ export const WINDOW_GRACE_MS = 300_000;
 export const WINDOW_PAUSE_MS = 1_000;
 
 export const WINDOW_NOTICE =
-  "sender: the reboot window (harness panes stop --window). The host reboots in the scheduled window. Finish your work and report now with harness session report; this pane is stopped when the grace period of five minutes ends.";
+  "sender: a scheduled host reboot stop (harness panes stop --window, which refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it). Finish your work and report now with harness session report; this pane is stopped when the grace period of five minutes ends.";
 
 export interface StopPorts {
   terminals: TerminalPorts;
@@ -40,7 +40,7 @@ export interface StopPorts {
 }
 
 export const WINDOW_FLAG_REFUSAL =
-  "harness panes stop --window is off: the kernel-reboot-in-window flag is off in the vps overlay (infra/environments/vps/environment.yaml), so no agent pane was notified or stopped. Leave out --window until that flag is on.";
+  "harness panes stop --window refuses while the kernel-reboot-in-window flag is off, and no window is held since the kore-vps host was removed, so no agent pane was notified or stopped. Leave out --window: run harness panes stop --yes. [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes --window.";
 
 export type StopOutcome =
   | { refused: string }
@@ -142,7 +142,7 @@ async function stopOutside(
 
 function foreignMessage(panes: PaneRef[]): string {
   const names = panes.map((pane) => `${pane.name} (${pane.terminal})`);
-  return `stop would stop ${names.join(", ")}, which this session did not create; nothing was stopped. Outside the scheduled window a session closes only the panes it created, so let each pane's creator close it. The scheduled window stops every live pane: run harness panes stop --window in the window`;
+  return `stop would stop ${names.join(", ")}, which this session did not create; nothing was stopped. Outside the scheduled window a session closes only the panes it created, so let each pane's creator close it. --window refuses until [Remove the --window path of harness panes, whose only caller is removed](https://github.com/corekraft/kore/issues/8249) removes it`;
 }
 
 function isGone(error: TerminalError): boolean {

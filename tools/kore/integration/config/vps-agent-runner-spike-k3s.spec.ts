@@ -14,6 +14,25 @@ const K3S_DEFAULTS = "roles/k3s/defaults/main.yaml";
 const FLAG = "agent_runner_spike_k3s";
 const FLAG_GUARD = "agent_runner_spike_k3s | bool";
 const SNAPSHOT_GUARD = "agent_runner_spike_snapshot | bool";
+const ACCESS_GUARD = "agent_runner_spike_access | bool";
+const KATA_GUARD = "agent_runner_spike_kata | bool";
+const KATA_REMOVE_GUARD = "agent_runner_spike_kata_remove | bool";
+const KATA_PRIVILEGED_GUARD = "agent_runner_spike_kata_privileged | bool";
+const RUNTIME_GUARDS = ["clh", "dragonball", "runsc"].flatMap((name) => [
+  `agent_runner_spike_${name} | bool`,
+  `agent_runner_spike_${name}_remove | bool`,
+]);
+const SMOLVM_GUARD = "agent_runner_spike_smolvm | bool";
+const SMOLVM_REMOVE_GUARD = "agent_runner_spike_smolvm_remove | bool";
+const AGENT_SANDBOX_GUARD = "agent_runner_spike_agent_sandbox | bool";
+const AGENT_SANDBOX_REMOVE_GUARD =
+  "agent_runner_spike_agent_sandbox_remove | bool";
+const DEVMAPPER_GUARD = "agent_runner_spike_devmapper | bool";
+const DEVMAPPER_REMOVE_GUARD = "agent_runner_spike_devmapper_remove | bool";
+const FIRECRACKER_GUARD = "agent_runner_spike_firecracker | bool";
+const FIRECRACKER_REMOVE_GUARD = "agent_runner_spike_firecracker_remove | bool";
+const REMOVAL_GUARD =
+  "agent_runner_spike_access_remove | bool and not (agent_runner_spike_access | bool)";
 const CLUSTER_CIDR = "agent_runner_spike_cluster_cidr";
 const SERVICE_CIDR = "agent_runner_spike_service_cidr";
 const INSTALLER_URL =
@@ -26,7 +45,7 @@ const TAKEN_RANGES = ["10.80.0.0/22", "172.16.0.0/12", "192.168.0.0/16"];
 
 interface Task {
   readonly name?: string;
-  readonly when?: string;
+  readonly when?: string | readonly string[];
   readonly "ansible.builtin.get_url"?: {
     readonly url?: string;
     readonly dest?: string;
@@ -161,19 +180,60 @@ test("the installer is fetched with get_url and the checksum k3s_installer_sha25
 
 test("the options disable traefik and servicelb and write the kubeconfig with mode 0600", async () => {
   const tasks = listOf<Task>(await readYaml(TASKS_FILE), TASKS_FILE);
-  assert.equal(installTask(tasks).environment?.INSTALL_K3S_EXEC, INSTALLER_EXEC);
+  assert.equal(
+    installTask(tasks).environment?.INSTALL_K3S_EXEC,
+    INSTALLER_EXEC,
+  );
 });
 
-test("with every variable at its default, the role has no task that runs", async () => {
+test("the install task sets INSTALL_K3S_SYMLINK to skip", async () => {
+  const tasks = listOf<Task>(await readYaml(TASKS_FILE), TASKS_FILE);
+  assert.equal(
+    installTask(tasks).environment?.INSTALL_K3S_SYMLINK,
+    "skip",
+    `${TASKS_FILE} needs INSTALL_K3S_SYMLINK: skip in the environment of the install task, so a later install makes no symlink to kubectl`,
+  );
+});
+
+function guardOf(task: Task): string {
+  const when = typeof task.when === "string" ? task.when : task.when?.[0];
+  return when ?? "";
+}
+
+test("with every variable at its default, no task creates anything", async () => {
   const defaults = mapping(await readYaml(DEFAULTS_FILE), DEFAULTS_FILE);
   assert.equal(defaults[FLAG], false);
   assert.equal(defaults["agent_runner_spike_snapshot"], false);
   const tasks = listOf<Task>(await readYaml(TASKS_FILE), TASKS_FILE);
   assert.ok(tasks.length > 0, `${TASKS_FILE} needs at least one task`);
+  const guards = [
+    FLAG_GUARD,
+    SNAPSHOT_GUARD,
+    ACCESS_GUARD,
+    KATA_GUARD,
+    KATA_REMOVE_GUARD,
+    KATA_PRIVILEGED_GUARD,
+    ...RUNTIME_GUARDS,
+    SMOLVM_GUARD,
+    SMOLVM_REMOVE_GUARD,
+    AGENT_SANDBOX_GUARD,
+    AGENT_SANDBOX_REMOVE_GUARD,
+    DEVMAPPER_GUARD,
+    DEVMAPPER_REMOVE_GUARD,
+    FIRECRACKER_GUARD,
+    FIRECRACKER_REMOVE_GUARD,
+    "agent_runner_spike_writer_image | bool",
+    "agent_runner_spike_writer_image_remove | bool",
+    "agent_runner_spike_uidmap | bool",
+    "agent_runner_spike_uidmap_remove | bool",
+    "agent_runner_spike_lever_reclaim_memory | bool",
+    "agent_runner_spike_max_pods | bool",
+    "agent_runner_spike_max_pods_remove | bool",
+  ];
   for (const task of tasks) {
     assert.ok(
-      task.when === FLAG_GUARD || task.when === SNAPSHOT_GUARD,
-      `task "${task.name}" needs the guard of one of the role's variables, ${FLAG_GUARD} or ${SNAPSHOT_GUARD}, so the default false skips it`,
+      guards.includes(guardOf(task)) || guardOf(task).startsWith(REMOVAL_GUARD),
+      `task "${task.name}" needs the guard of one of the role's variables, ${guards.join(" or ")}, or the removal guard ${REMOVAL_GUARD}, so the default false skips it`,
     );
   }
 });

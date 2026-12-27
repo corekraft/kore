@@ -81,6 +81,7 @@ const WRITER_COST = {
 
 const ARM_SIDE = {
   tier: "claude-haiku-5-5",
+  tiers: ["claude-haiku-5-5"],
   mergedChanges: 0,
   allInPerMergedChange: null,
   effort: {},
@@ -102,7 +103,11 @@ const WRITER_ARMS: WriterArms = {
     status: "insufficient merged changes",
     needed: 5,
     haiku: ARM_SIDE,
-    sonnet: { ...ARM_SIDE, tier: "claude-sonnet-5-5" },
+    sonnet: {
+      ...ARM_SIDE,
+      tier: "claude-sonnet-5-5",
+      tiers: ["claude-sonnet-5-5"],
+    },
   },
   strata: [],
 };

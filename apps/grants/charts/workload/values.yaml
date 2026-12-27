@@ -4,3 +4,7 @@ resources:
   limits: { cpu: 250m, memory: 256Mi }
 database:
   secretName: grants-db-app
+  connectionSecretName: grants-db-connection
+  passwordSecret: { name: grants-db-app, key: password }
+migrate:
+  activeDeadlineSeconds: 600

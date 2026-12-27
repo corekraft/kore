@@ -134,7 +134,7 @@ class CockpitIngestController(
         return when {
             json == null -> ResponseEntity.badRequest().build()
             route == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
-            else -> answerOf(route.post(json))
+            else -> answerOf(route.post(json, FACTORY_FLAG in states.onNames()))
         }
     }
 

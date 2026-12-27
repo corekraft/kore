@@ -56,3 +56,11 @@ test("a release with no live value is upgraded with the repository's arguments a
   ]);
   expect(externalDnsSecretVersionArgs).not.toHaveBeenCalled();
 });
+
+test("a setup version is one more argument, so that a new actor template changes the release", () => {
+  expect(
+    helmRuntimeArgs(fakeComponent({ name: "kore-agent-runtime" }), {
+      setupVersion: "0123456789abcdef",
+    }),
+  ).toEqual(["--set-string", "substrateSetupVersion=0123456789abcdef"]);
+});

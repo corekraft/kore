@@ -22,7 +22,6 @@ const FAKE_RUNNER_CALLS: Readonly<Record<string, number>> = {
   'tools/kore/integration/delivery/app-images-seed.spec.ts stub("git"': 1,
   'tools/kore/src/cli/commands-delivery-folder.spec.ts toHaveBeenCalledWith("git"': 1,
   'tools/kore/src/cli/commands-delivery-folder.spec.ts CommandError("git"': 1,
-  'tools/kore/src/platform/preflight-host-applied.spec.ts toHaveBeenCalledWith("git"': 1,
 };
 
 const KNOWN_UNSAFE: Readonly<Record<string, number>> = {

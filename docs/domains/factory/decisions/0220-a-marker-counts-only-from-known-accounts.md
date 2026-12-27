@@ -109,3 +109,7 @@ No ticket below is filed yet. Harness has no command that files an issue with it
 3. The judge's send-back, light-review and review-delta readers take a verdict only from known accounts.
 4. The judge's verdict readers check account type, not only login, and the self-change and challenge readers read the author's type.
 5. The idea marker is read from an issue body only when its author is a known account.
+
+## Note, 2026-12-24
+
+Dated note: `decision-default-on-silence` is off in local from the merge of [fix(flags): stop the default on silence in local until marker-known-authors is on](https://github.com/corekraft/kore/pull/8971). Verdict comments of any account count until `marker-known-authors` is on. The flag goes on again after that, by its own request.

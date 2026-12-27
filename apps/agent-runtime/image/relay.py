@@ -1,0 +1,281 @@
+import contextlib
+import fcntl
+import io
+import json
+import os
+import re
+import select
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import termios
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import ws
+
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,62}")
+PING_SECONDS = 30
+READ_SECONDS = 90
+COMMAND_SECONDS = 600
+COMMAND_DEADLINE = COMMAND_SECONDS + 30
+HC_SECONDS = 30
+STOP_SECONDS = 5
+BODY_LIMIT = 65536
+OUTPUT_LIMIT = 512 * 1024
+CONNECTIONS = 16
+
+
+class Reader(io.RawIOBase):
+    def __init__(self, stream, seconds):
+        self.stream = stream
+        self.seconds = seconds
+        self.arm()
+
+    def arm(self):
+        self.deadline = time.monotonic() + self.seconds
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        left = self.deadline - time.monotonic()
+        if left <= 0 or not select.select([self.stream], [], [], left)[0]:
+            raise TimeoutError("nothing whole arrived in %s seconds. Send whole frames, and answer the pings." % self.seconds)
+        return self.stream.recv_into(buffer)
+
+
+class Relay(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    hc = "hc"
+
+    def setup(self):
+        self.timeout = READ_SECONDS
+        super().setup()
+        self.rfile.close()
+        self.reader = Reader(self.connection, READ_SECONDS)
+        self.rfile = io.BufferedReader(self.reader)
+
+    def log_message(self, format, *args):
+        pass
+
+    def refuse(self, status, message):
+        self.answer(status, {"error": message})
+
+    def answer(self, status, body):
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(data)
+        self.close_connection = True
+
+    def do_POST(self):
+        size = length(self.headers.get("Content-Length") or "0")
+        if size is None:
+            return self.refuse(413, "Send a Content-Length from 0 to %d bytes." % BODY_LIMIT)
+        try:
+            command = json.loads(self.rfile.read(size))["command"]
+        except (ValueError, KeyError, TypeError):
+            command = None
+        if self.path != "/commands" or not isinstance(command, str):
+            return self.refuse(400, 'Send {"command": "<shell command>"} to POST /commands.')
+        start = [self.hc, "exec", "--timeout", str(COMMAND_SECONDS), "--", "sh", "-c", command]
+        self.answer(200, run(start))
+
+    def do_GET(self):
+        url = urllib.parse.urlsplit(self.path)
+        query = dict(urllib.parse.parse_qsl(url.query))
+        name = query.get("name", "main")
+        key = self.headers.get("Sec-WebSocket-Key")
+        if url.path != "/terminal" or not key:
+            return self.refuse(400, "Open a websocket on GET /terminal?name=<terminal>.")
+        if not NAME.fullmatch(name):
+            return self.refuse(400, "Send a name of 1 to 63 letters, digits, - and _ that starts with no -.")
+        failure = self.ensure(name)
+        if failure is not None:
+            return self.refuse(503, "hc did not start a shell: %s. Run hc server status in the actor." % failure)
+        self.send_response(101)
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        self.send_header("Sec-WebSocket-Accept", ws.accept_key(key))
+        self.end_headers()
+        self.close_connection = True
+        self.attach(name, number(query.get("rows"), 24), number(query.get("cols"), 80))
+
+    def ensure(self, name):
+        quiet = {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": HC_SECONDS}
+        start = [self.hc, "run", "--bg", "--no-parent", "--no-notify", "--name", name, "--", "bash"]
+        try:
+            if subprocess.run([self.hc, "get", name], **quiet).returncode == 0:
+                return None
+            ran = subprocess.run(start, **quiet)
+        except subprocess.TimeoutExpired:
+            return "no answer in %s seconds" % HC_SECONDS
+        return None if ran.returncode == 0 else ran.stderr.decode(errors="replace").strip()[-300:]
+
+    def attach(self, name, rows, cols):
+        terminal, inner = os.openpty()
+        resize(terminal, rows, cols)
+        child = subprocess.Popen(
+            ["setsid", "-c", self.hc, "attach", name],
+            stdin=inner,
+            stdout=inner,
+            stderr=inner,
+            env={**os.environ, "TERM": os.environ.get("TERM") or "xterm-256color"},
+        )
+        os.close(inner)
+        connection = ws.Connection(self.rfile, self.connection.sendall, masks=False, arm=self.reader.arm)
+        done = threading.Event()
+        threading.Thread(target=keep_alive, args=(connection, done), daemon=True).start()
+        typing = threading.Thread(target=type_into, args=(connection, terminal, child, done), daemon=True)
+        typing.start()
+        try:
+            while True:
+                data = os.read(terminal, 65536)
+                if not data:
+                    break
+                connection.send(ws.BINARY, data)
+        except OSError:
+            pass
+        try:
+            connection.send(ws.CLOSE)
+        except OSError:
+            pass
+        done.set()
+        stop(child)
+        typing.join(STOP_SECONDS)
+        with contextlib.suppress(OSError):
+            self.connection.shutdown(socket.SHUT_RD)
+        typing.join()
+        os.close(terminal)
+
+
+def type_into(connection, terminal, child, done):
+    try:
+        while True:
+            opcode, payload = connection.receive()
+            if opcode == ws.CLOSE:
+                break
+            if opcode == ws.BINARY:
+                view = memoryview(payload)
+                while view:
+                    view = view[os.write(terminal, view) :]
+            else:
+                words = payload.split()
+                if len(words) == 3 and words[0] == b"resize":
+                    resize(terminal, number(words[1], 24), number(words[2], 80))
+    except (TimeoutError, ValueError) as broken:
+        with contextlib.suppress(OSError):
+            connection.send(ws.CLOSE, struct.pack("!H", 1008) + str(broken).encode()[: ws.MAX_CONTROL - 2])
+    except OSError:
+        pass
+    finally:
+        if not done.is_set():
+            stop(child)
+
+
+def stop(child):
+    child.send_signal(signal.SIGHUP)
+    try:
+        child.wait(STOP_SECONDS)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait()
+
+
+def run(argv):
+    deadline = time.monotonic() + COMMAND_DEADLINE
+    late = False
+    cut = set()
+    with subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+        held = {child.stdout: bytearray(), child.stderr: bytearray()}
+        reading = list(held)
+        while reading and not late:
+            left = deadline - time.monotonic()
+            ready = select.select(reading, [], [], left)[0] if left > 0 else []
+            late = not ready
+            for pipe in ready:
+                data = os.read(pipe.fileno(), 65536)
+                if not data:
+                    reading.remove(pipe)
+                    continue
+                room = OUTPUT_LIMIT - len(held[pipe])
+                held[pipe] += data[:room]
+                if len(data) > room:
+                    cut.add(pipe)
+        try:
+            child.wait(0 if late else max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            late = True
+            child.kill()
+    texts = []
+    for pipe, data in held.items():
+        text = data.decode(errors="replace")
+        texts.append(text + "\n[relay: the output is cut at %d bytes. Write it to a file and read it in parts.]\n" % OUTPUT_LIMIT if pipe in cut else text)
+    if late:
+        texts[1] += "\n[relay: the command did not end in %s seconds. Run it in a terminal.]\n" % COMMAND_DEADLINE
+    return {"stdout": texts[0], "stderr": texts[1], "exitCode": child.returncode}
+
+
+def keep_alive(connection, done):
+    while not done.wait(PING_SECONDS):
+        try:
+            connection.send(ws.PING)
+        except OSError:
+            return
+
+
+def length(text):
+    return int(text) if text.isascii() and text.isdigit() and int(text) <= BODY_LIMIT else None
+
+
+def number(text, default):
+    try:
+        return max(1, min(int(text), 1000))
+    except (TypeError, ValueError):
+        return default
+
+
+def resize(terminal, rows, cols):
+    fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address, handler):
+        super().__init__(address, handler)
+        self.connections = CONNECTIONS
+        self.slots = threading.BoundedSemaphore(CONNECTIONS)
+
+    def process_request(self, request, client_address):
+        if self.slots.acquire(blocking=False):
+            return super().process_request(request, client_address)
+        error = "The relay serves %d connections at one time. Close one, then try again." % self.connections
+        body = json.dumps({"error": error}).encode()
+        head = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body)
+        with contextlib.suppress(OSError):
+            request.sendall(head.encode() + body)
+        self.shutdown_request(request)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+
+def server(address, hc):
+    handler = type("BoundRelay", (Relay,), {"hc": hc})
+    return Server(address, handler)
+
+
+if __name__ == "__main__":
+    server(("0.0.0.0", int(sys.argv[1]) if len(sys.argv) > 1 else 80), "hc").serve_forever()

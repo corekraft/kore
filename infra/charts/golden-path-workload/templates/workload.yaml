@@ -5,6 +5,42 @@
 {{- $digestEnv := .Values.imageDigestEnv }}
 {{- $primaryName := printf "%s-db" $.Values.service }}
 {{- $primary := false }}
+{{- $projectedToken := .Values.projectedToken }}
+{{- $projectedAudience := "" }}
+{{- $projectedSeconds := 0 }}
+{{- $projectedPath := "" }}
+{{- if kindIs "map" $projectedToken }}
+{{- if not .Values.serviceIdentity }}
+{{- fail "projectedToken needs serviceIdentity: the token is minted for the service's own ServiceAccount, which serviceIdentity creates; set serviceIdentity=true, or remove projectedToken" }}
+{{- end }}
+{{- if not .Values.bff }}
+{{- fail "projectedToken needs bff: the token is mounted in the BFF, and this service has no bff; add bff.image, or remove projectedToken" }}
+{{- end }}
+{{- $projectedAudience = $projectedToken.audience | default "" }}
+{{- if not (regexMatch "\\S" $projectedAudience) }}
+{{- fail "projectedToken.audience is empty: name the one audience the token is for, such as undercurrent-registration" }}
+{{- end }}
+{{- if or (regexMatch "kubernetes\\.default\\.svc" $projectedAudience) (eq $projectedAudience "k3s") }}
+{{- fail (printf "projectedToken.audience %q is the Kubernetes API's audience: name the audience of the service that reads the token, such as undercurrent-registration" $projectedAudience) }}
+{{- end }}
+{{- $projectedSeconds = int ($projectedToken.expirationSeconds | default 0) }}
+{{- if or (lt $projectedSeconds 600) (gt $projectedSeconds 3600) }}
+{{- fail (printf "projectedToken.expirationSeconds is %d: it must be from 600 (10 minutes) to 3600 (1 hour), such as 3600" $projectedSeconds) }}
+{{- end }}
+{{- $projectedPath = $projectedToken.path | default "" }}
+{{- if not (hasPrefix "/" $projectedPath) }}
+{{- fail "projectedToken.path must be an absolute path, such as /var/run/secrets/undercurrent/token" }}
+{{- end }}
+{{- if ne (clean $projectedPath) $projectedPath }}
+{{- fail (printf "projectedToken.path %q is not a clean absolute path: remove the . and .. segments, repeated slashes and a trailing slash, such as /var/run/secrets/undercurrent/token" $projectedPath) }}
+{{- end }}
+{{- if eq (dir $projectedPath) "/" }}
+{{- fail "projectedToken.path must name a file inside a directory, such as /var/run/secrets/undercurrent/token" }}
+{{- end }}
+{{- if regexMatch "^(/var)?/run/secrets/kubernetes\\.io(/|$)" $projectedPath }}
+{{- fail "projectedToken.path is under the default ServiceAccount token directory, /var/run/secrets/kubernetes.io; choose another path, such as /var/run/secrets/undercurrent/token" }}
+{{- end }}
+{{- end }}
 {{- $seenDatabases := dict }}
 {{- range .Values.databases }}
 {{- if not (or (eq .name $primaryName) (hasPrefix (printf "%s-" $primaryName) .name)) }}
@@ -239,16 +275,19 @@ spec:
               value: {{ $digest | quote }}
           {{- end }}
           {{- end }}
-          {{- if and $signin.enabled (eq $name "bff") }}
+          {{- $signinBff := and $signin.enabled (eq $name "bff") }}
+          {{- $tokenBff := and $projectedToken (eq $name "bff") }}
+          {{- if or $signinBff $flagsMount $tokenBff }}
           volumeMounts:
+          {{- if $signinBff }}
             - {name: truststore, mountPath: /truststore, readOnly: true}
+          {{- end }}
           {{- if $flagsMount }}
             - {name: flags, mountPath: /etc/kore/flags, readOnly: true}
           {{- end }}
+          {{- if $tokenBff }}
+            - {name: service-token, mountPath: {{ dir $projectedPath | quote }}, readOnly: true}
           {{- end }}
-          {{- if and $flagsMount (not (and $signin.enabled (eq $name "bff"))) }}
-          volumeMounts:
-            - {name: flags, mountPath: /etc/kore/flags, readOnly: true}
           {{- end }}
           {{- if $autoscaling.enabled }}
           resources:
@@ -273,8 +312,9 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: [ALL]
-      {{- if and $signin.enabled (eq $name "bff") }}
+      {{- if or $signinBff $flagsMount $tokenBff }}
       volumes:
+      {{- if $signinBff }}
         - name: truststore
           emptyDir: {}
         - name: bff-ca
@@ -282,17 +322,21 @@ spec:
             secretName: {{ $.Values.service }}-bff-ca
             items:
               - {key: ca.crt, path: ca.crt}
-          {{- if $flagsMount }}
-        - name: flags
-          configMap:
-            name: {{ $.Values.service }}-flags
-          {{- end }}
       {{- end }}
-      {{- if and $flagsMount (not (and $signin.enabled (eq $name "bff"))) }}
-      volumes:
+      {{- if $flagsMount }}
         - name: flags
           configMap:
             name: {{ $.Values.service }}-flags
+      {{- end }}
+      {{- if $tokenBff }}
+        - name: service-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: {{ $projectedAudience | quote }}
+                  expirationSeconds: {{ $projectedSeconds }}
+                  path: {{ base $projectedPath | quote }}
+      {{- end }}
       {{- end }}
 ---
 apiVersion: v1

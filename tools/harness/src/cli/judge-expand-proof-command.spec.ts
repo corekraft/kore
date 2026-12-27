@@ -181,7 +181,10 @@ describe("harness judge expand-proof posts nothing when a fact refuses", () => {
   });
 
   it("prints each flag refusal the flag check gives, and posts no comment", async () => {
-    const check: FlagCheck = { kind: "unverified", names: ["new-flag"] };
+    const check: FlagCheck = {
+      kind: "unverified",
+      flags: [{ name: "new-flag", environment: "local" }],
+    };
     vi.mocked(flagRefusals).mockResolvedValue(check);
     vi.mocked(refusalsOf).mockReturnValue(["the flag refusal text"]);
     const { context, run, stdout } = contextOf("42");
@@ -191,6 +194,20 @@ describe("harness judge expand-proof posts nothing when a fact refuses", () => {
     expect(stdout).toHaveBeenCalledExactlyOnceWith(
       "refused: the flag refusal text\nnothing was posted on expand PR #42.\n",
     );
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("refuses a vps-only flag with no live run, and posts no comment", async () => {
+    const check: FlagCheck = {
+      kind: "unverified",
+      flags: [{ name: "vps-flag", environment: "vps" }],
+    };
+    vi.mocked(flagRefusals).mockResolvedValue(check);
+    vi.mocked(refusalsOf).mockReturnValue(["the vps refusal text"]);
+    const { context, run } = contextOf("42");
+
+    expect(await command?.run(context)).toBe(FAILED);
+    expect(refusalsOf).toHaveBeenCalledWith(42, check);
     expect(run).not.toHaveBeenCalled();
   });
 });

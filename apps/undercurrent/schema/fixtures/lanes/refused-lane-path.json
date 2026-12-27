@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-21T16:30:00Z",
+  "name": "agent-runtime",
+  "goal": "Keep the delivery probe green on prod",
+  "now": "Reading /home/agent/x for the lane files",
+  "lastActivityAt": "2026-12-21T16:20:00Z",
+  "blockers": [],
+  "asks": [],
+  "pulls": [],
+  "writers": [],
+  "bench": []
+}

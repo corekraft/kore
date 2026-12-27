@@ -1,0 +1,28 @@
+{{- if not .Values.apiServer.cidrs }}
+{{- fail "apiServer.cidrs is empty. The certificate signer and the pool Job must reach the Kubernetes API, or no certificate is signed. Set it to the address ranges of the API server, or to [0.0.0.0/0] for each address." }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-and-dns-only
+  namespace: podcertificate-controller-system
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+  egress:
+    - to:
+        {{- range .Values.apiServer.cidrs }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        - {protocol: TCP, port: {{ .Values.apiServer.port }}}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}

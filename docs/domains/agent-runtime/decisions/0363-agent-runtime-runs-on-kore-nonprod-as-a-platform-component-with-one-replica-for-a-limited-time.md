@@ -1,0 +1,133 @@
+---
+status: accepted
+summary: "Four temporary exceptions for agent-runtime on kore-nonprod only: a platform component installs its chart, it runs one replica, with Recreate and no disruption budget, the claim of its records is in the workload release, and a person compares the GitHub ranges by hand."
+date: 2026-12-23
+last-verified: 2026-12-23
+---
+
+# ADR 0363: agent-runtime runs on kore-nonprod as a platform component with one replica, for a limited time
+
+Source: [`docs/domains/agent-runtime/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
+
+Refines: [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md), [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+
+## Context
+
+A Service record accepts only the components `frontend` and `bff`, so the golden
+path cannot deploy agent-runtime. The Substrate adapter of agent-runtime keeps
+its records in one directory, and only one instance can use that directory. The
+ticket
+[fix(agent-runtime): the Substrate adapter keeps its records through a restart](https://github.com/corekraft/kore/issues/8400)
+moved them there from memory.
+
+## Decision
+
+owner-main decided four exceptions on 2026-12-23. Each one applies to
+agent-runtime on kore-nonprod only.
+
+### A platform component installs the chart
+
+The component and its flag do not exist yet. The ticket
+[feat(agent-runtime): register the service in kore-nonprod with the flag off](https://github.com/corekraft/kore/issues/7369)
+adds them.
+
+- A platform component behind its own flag will install the chart of
+  agent-runtime. The flag will be off.
+- The component will have its own namespace.
+- The chart creates no namespace `agent-sandboxes` and grants no right on pods
+  or Secrets. Its one network policy is for the pod of the service.
+- The image will come by digest. The signature check of each other app image
+  will apply to its namespace.
+- The exception ends when the golden path can deploy a service component. The
+  ticket is [feat(app-release): the golden path deploys a service component with its own chart values, off](https://github.com/corekraft/kore/issues/8569).
+
+### The service runs one replica, with no rolling update and no budget
+
+The service does not follow three parts of
+[Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md):
+
+- It runs one replica, not two.
+- An update stops the old pod before the new pod starts (`Recreate`). No surge
+  pod starts.
+- It has no disruption budget.
+
+The reason is that only one instance can use the records.
+
+An update has these effects:
+
+- The API stops until the new pod is ready.
+- With Substrate, the records of the agent sandboxes stay on a retained volume of
+  the chart. The new pod reads them, so get, stop, the quota and the expiry sweep
+  still see the actors. No signed-in agent sandbox starts before this volume is
+  there. The platform component installs only that chart, a removal of the
+  release keeps the claim, and only a person deletes it.
+- The count against the limits of the node is in memory. The new pod does not
+  count the actors that started before the update.
+
+An update closes each open terminal. Do not update the service while a person is
+in a sign-in terminal.
+
+The exception ends when two instances can share the records. In each case it
+ends before the second lane moves to an agent sandbox, and before prod.
+
+The admission policy of the flag `workload-defaults-admission` does not read the
+namespace of this component. The policy matches only a namespace with the label
+`platform.kore.dev/activation-generation`. Only `kore app up` puts that
+label on a namespace. So the policy does not refuse the one replica or the
+missing budget, and it needs no exemption. A change that puts the label on
+this namespace adds an exemption first.
+
+### The volume of the records is in the workload release
+
+agent-runtime does not follow one part of
+[Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md).
+Its claim `agent-runtime-records` is in the workload chart, not in a resources
+release that is ready first. The reason: the platform component installs one
+chart. The data stays: the claim has `helm.sh/resource-policy: keep`, the class
+keeps the volume, and only a person deletes the claim. The exception ends when
+the golden path can deploy a service component, and in each case before prod.
+
+## The service reaches GitHub by address
+
+owner-main approved this design on 2026-12-23, for kore-nonprod and one agent
+sandbox.
+
+- The network policy of the service pod lets it send TCP 443 to four IPv4
+  ranges of GitHub. The ranges are in
+  `infra/environments/nonprod/values/agent-runtime.yaml`.
+- The policy limits addresses, not host names. GitHub holds content of other
+  persons in these ranges. The service has no list of GitHub host names yet.
+  Until that list and the refusal of redirects are on main and in the installed
+  image, no GitHub App key and no GitHub token is on kore-nonprod. See
+  [feat(agent-runtime): the service calls only the listed GitHub hosts and follows no redirect](https://github.com/corekraft/kore/issues/8924).
+  The same condition holds for the entry of the key in
+  [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md#entry-of-the-key).
+- The token issuer gets no public route. The service reads its key set from
+  Keycloak in the cluster, on port 8080.
+- Run `mise run github-ranges-compare` before each `platform up`. It fails when
+  GitHub no longer names a range. This is a manual step and an exception to
+  [It just works](../../../principles/platform/it-just-works.md), because no job
+  runs the compare yet. GitHub changes these ranges seldom, and with an old range
+  the service reaches less, not more. The exception ends when
+  [feat(agent-runtime): a scheduled job compares the GitHub ranges of kore-nonprod and reports a difference](https://github.com/corekraft/kore/issues/8893) runs, at the
+  latest on 2027-01-31.
+- Before a person signs in, a proof from the service pod on kore-nonprod shows
+  that GitHub answers. It also shows no answer from a public address outside the
+  ranges, a node address and `169.254.169.254`. It shows no answer from a pod in
+  a namespace that the policy does not name.
+- When GitHub does not answer through the four ranges, report the address. Do
+  not widen a range.
+
+## Consequences
+
+- [It just works](../../../principles/platform/it-just-works.md) and
+  [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)
+  name this exception.
+- [Data outlives its workload](../../../principles/safety/data-outlives-its-workload.md)
+  names it too.
+- The compare of the GitHub ranges by hand is a manual step until
+  [feat(agent-runtime): a scheduled job compares the GitHub ranges of kore-nonprod and reports a difference](https://github.com/corekraft/kore/issues/8893)
+  runs.
+- An update of agent-runtime on kore-nonprod is a short outage of its API, and
+  it loses the count against the limits of the node.
+- A later record supersedes this one when all four exceptions end.

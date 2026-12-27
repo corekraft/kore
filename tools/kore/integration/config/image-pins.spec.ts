@@ -20,6 +20,7 @@ const UNUSED_UNTIL_DEPLOYED: Record<string, string> = {
   "kore-backup":
     "nothing deploys the backup image until the scheduled backup job is built (ADR 0155)",
   "canary-prober": "no file hands the digest to the chart yet",
+  keycloak: "no file hands the digest to the Identity chart yet",
 };
 
 test("every platform image in the version catalog is pinned tag@sha256 digest", async () => {

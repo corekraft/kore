@@ -7,7 +7,7 @@ export const EARLIER = "2026-12-08T02:30:00.000Z";
 export const LATER = "2026-12-08T03:00:30.000Z";
 export const ADVISE = "advise-12-abcdef";
 export const CHALLENGE = "chal-12-abcdef-sonnet";
-export const SONNET = "claude-sonnet-5-5";
+export const SONNET = "claude-sonnet-5-6";
 
 export const due = (
   issue = 12,

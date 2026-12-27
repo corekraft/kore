@@ -3,7 +3,7 @@ import type { BaseOverlay, FlagConstant } from "./hints.js";
 import { nonTestSources } from "./source-kind.js";
 import type { GateTexts } from "./upstream-gate.js";
 import { fileAt } from "./hostname-claims-tree.js";
-import { featuresOf } from "./overlay-features.js";
+import { featuresOf, withAppFlags } from "./overlay-features.js";
 import { flagConstants, harnessFlagConstantsOf } from "./flag-constants.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
@@ -161,9 +161,9 @@ export interface FlagSources {
 export async function flagSources(
   api: Api,
   repo: string,
-  baseSha: string,
-  headSha: string,
+  { baseSha, headSha }: { baseSha: string; headSha: string },
   files: readonly ChangedFile[],
+  readAppFlags = false,
 ): Promise<FlagSources> {
   const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
   const [overlays, found, harness] = await Promise.all([
@@ -172,7 +172,9 @@ export async function flagSources(
     harnessFlagConstantsOf(api, repo, mergeBase, headSha, files),
   ]);
   return {
-    overlays,
+    overlays: readAppFlags
+      ? await withAppFlags(overlays, api, repo, mergeBase)
+      : overlays,
     constants: [...found.constants, ...harness],
     unreadable: found.unreadable,
   };

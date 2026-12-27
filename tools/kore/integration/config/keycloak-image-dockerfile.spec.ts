@@ -77,6 +77,20 @@ test("the keycloakVersion of the session mapper build equals the tag of the keyc
   );
 });
 
+test("the Dockerfile labels the image with the repository URL right after the FROM line, so GHCR links the package to corekraft/kore", async () => {
+  const text = await dockerfile();
+  const label = text.search(
+    /^LABEL org\.opencontainers\.image\.source="https:\/\/github\.com\/corekraft\/kore"$/m,
+  );
+  const from = text.search(/^FROM .+$/m);
+  assert.notEqual(
+    label,
+    -1,
+    'images/keycloak/Dockerfile has no LABEL org.opencontainers.image.source="https://github.com/corekraft/kore". Add it after the FROM line, as images/kore-backup/Dockerfile does',
+  );
+  assert.ok(label > from, "the LABEL line comes after the FROM line");
+});
+
 test("the Keycloak Dockerfile is linted by the hadolint task beside the other Dockerfiles", async () => {
   const mise = await readFile(join(await findRoot(), ".mise.toml"), "utf8");
   assert.match(mise, /hadolint [^"\n]*images\/keycloak\/Dockerfile/);

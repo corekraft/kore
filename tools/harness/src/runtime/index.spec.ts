@@ -40,11 +40,13 @@ it("exposes exactly the runtime entry points", () => {
     "ProcessLineStream",
     "ProcessRunner",
     "REPOSITORY_OPTIONS",
+    "bundleCommit",
     "bundleMainRoot",
     "foreignCheckout",
     "hostLocksDirectory",
     "localDate",
     "mainRoot",
+    "modelFamilyOf",
     "nodeArchiveFiles",
     "nodeFileSystem",
     "nodeLinks",
@@ -55,6 +57,7 @@ it("exposes exactly the runtime entry points", () => {
     "systemClock",
     "systemHostLoad",
     "systemIds",
+    "withoutGitEnv",
   ]);
 });
 
@@ -72,6 +75,7 @@ it("re-exports each entry point from the unit that defines it, unchanged", () =>
   expect(runtime.hostLocksDirectory).toBe(hostRoot.hostLocksDirectory);
   expect(runtime.mainRoot).toBe(mainRoot.mainRoot);
   expect(runtime.bundleMainRoot).toBe(mainRoot.bundleMainRoot);
+  expect(runtime.withoutGitEnv).toBe(mainRoot.withoutGitEnv);
   expect(runtime.foreignCheckout).toBe(foreignCheckout.foreignCheckout);
   expect(runtime.resolveRoot).toBe(root.resolveRoot);
   expect(runtime.readStdin).toBe(stdin.readStdin);

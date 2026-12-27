@@ -10,16 +10,21 @@ const HIT = JSON.stringify({
   Verified: false,
 });
 
-describe("the secret scan runs the same TruffleHog check as mise run scan-secrets", () => {
-  it("scans stdin with the scan task's flags, failing on a finding", () => {
+describe("the secret scan runs TruffleHog on its input text", () => {
+  it("scans stdin offline, and fails on a finding", () => {
     expect(SCAN_ARGS).toEqual([
       "stdin",
       "--results=verified,unknown,unverified",
       "--no-update",
+      "--no-verification",
       "--fail",
       "--no-color",
       "--json",
     ]);
+  });
+
+  it("passes --no-verification to the scanner, so the secret scan runs offline", () => {
+    expect(SCAN_ARGS).toContain("--no-verification");
   });
 });
 

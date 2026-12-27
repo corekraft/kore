@@ -46,6 +46,7 @@ const request = {
   source: checkout,
 };
 const source = "github.com/corekraft/undercurrent";
+const signingRepository = "github.com/corekraft/kore";
 const entry: AppImageService = {
   commit,
   components: {
@@ -63,6 +64,7 @@ beforeEach(() => {
   vi.mocked(readServiceSourceRepository).mockResolvedValue({
     file: "/repo/infra/environments/local/services/undercurrent.json",
     repository: source,
+    signingRepository,
   });
   vi.mocked(trustedAppSubjects).mockReturnValue([subject]);
   vi.mocked(appImageRecord).mockReturnValue(entry);
@@ -126,7 +128,7 @@ test("a service name outside [a-z0-9-]+ is refused before any record is read", a
   nothingRead();
 });
 
-test("a ready verdict reads the source repository, verifies the record against the trusted subjects, and writes it", async () => {
+test("a ready verdict builds the image path from repository, verifies the signing identity signingRepository, and writes it", async () => {
   await expect(lockAppImage(runner, repository, request)).resolves.toEqual(
     entry,
   );
@@ -142,7 +144,7 @@ test("a ready verdict reads the source repository, verifies the record against t
     runner,
     "undercurrent",
     entry,
-    source,
+    signingRepository,
     [subject],
   );
   expect(writeAppImageService).toHaveBeenCalledWith(

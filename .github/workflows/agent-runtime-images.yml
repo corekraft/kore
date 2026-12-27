@@ -1,0 +1,47 @@
+name: agent-runtime-images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/agent-runtime/**"
+      - "infra/environments/nonprod/environment.yaml"
+      - ".github/workflows/agent-runtime-images.yml"
+
+permissions: {}
+
+jobs:
+  read-flag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      enabled: ${{ steps.flag.outputs.enabled }}
+    steps:
+      - name: Check out the repository at this commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read the agent-runtime-images flag from the nonprod overlay
+        id: flag
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/nonprod/environment.yaml"
+          if ! value="$(jq -r '.features["agent-runtime-images"] | if type == "boolean" then tostring else error("not a boolean") end' "$overlay")"; then
+            echo "agent-runtime-images cannot read agent-runtime-images from $overlay: the file is missing, unreadable, not JSON, or has no JSON boolean there, so nothing is published. Set features.agent-runtime-images in $overlay to true or false and merge that change into main. The overlay is in the paths of this workflow, so the merge starts a new run. A rerun reads the same commit again." >&2
+            exit 1
+          fi
+          echo "enabled=$value" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: read-flag
+    if: needs.read-flag.outputs.enabled == 'true'
+    uses: corekraft/kore/.github/workflows/app-images.yml@7004ac19c1838f2f3d9bdfc85202f900b8a6c9c5
+    with:
+      images-folder: apps/agent-runtime
+      image-namespace: corekraft/agent-runtime
+    permissions:
+      contents: read
+      id-token: write
+      packages: write

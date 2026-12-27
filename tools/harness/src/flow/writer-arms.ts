@@ -21,6 +21,11 @@ export const ARM_TIERS = {
   sonnet: "claude-sonnet-5-5",
 } as const;
 
+export const SONNET_TIERS: readonly string[] = [
+  "claude-sonnet-5-5",
+  "claude-sonnet-5-6",
+];
+
 export const ARM_SEED = 20261117;
 export const ARM_RESAMPLES = 2000;
 export const ARM_CONFIDENCE = 0.95;
@@ -28,6 +33,7 @@ export const UNKNOWN_EFFORT = "unknown";
 
 export interface ArmSide extends ArmGuards {
   tier: string;
+  tiers: readonly string[];
   mergedChanges: number;
   allInPerMergedChange: number | null;
   effort: Record<string, number>;
@@ -174,6 +180,7 @@ function effortsOf(members: ArmChange[]): Record<string, number> {
 
 function sideOf(
   tier: string,
+  tiers: readonly string[],
   members: ArmChange[],
   { events, span }: Context,
 ): ArmSide {
@@ -181,6 +188,7 @@ function sideOf(
   const priced = members.every((m) => m.unpriced.length === 0);
   return {
     tier,
+    tiers: [...tiers],
     mergedChanges: n,
     allInPerMergedChange:
       n === 0 || !priced ? null : round(mean(members.map((m) => m.total))),
@@ -203,8 +211,8 @@ function rowOf(
   const { minMergedChanges, seed, resamples, confidence } = context.settings;
   const base = {
     label,
-    haiku: sideOf(ARM_TIERS.haiku, haiku, context),
-    sonnet: sideOf(ARM_TIERS.sonnet, sonnet, context),
+    haiku: sideOf(ARM_TIERS.haiku, [ARM_TIERS.haiku], haiku, context),
+    sonnet: sideOf(ARM_TIERS.sonnet, SONNET_TIERS, sonnet, context),
   };
   const floor = Math.max(minMergedChanges, 1);
   if (haiku.length < floor || sonnet.length < floor) {
@@ -264,12 +272,12 @@ export function writerArmsIn(
     }
     return (
       why === undefined &&
-      (c.tier === ARM_TIERS.haiku || c.tier === ARM_TIERS.sonnet)
+      (c.tier === ARM_TIERS.haiku || SONNET_TIERS.includes(c.tier))
     );
   });
   const onArm = (tier: string) => changes.filter((c) => c.tier === tier);
   const haiku = onArm(ARM_TIERS.haiku);
-  const sonnet = onArm(ARM_TIERS.sonnet);
+  const sonnet = changes.filter((c) => SONNET_TIERS.includes(c.tier));
   const labels = unique(changes.flatMap((c) => c.labels));
   return {
     seed: settings.seed,

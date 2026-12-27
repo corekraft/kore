@@ -13,7 +13,7 @@
       "containerRuntime": "containerd",
       "serviceCidr": "10.43.0.0/16",
       "cpus": 12,
-      "memoryMB": 24576,
+      "memoryMB": 32768,
       "diskSize": "60g"
     },
   "registry": { "address": "10.43.0.50:5000" },
@@ -55,6 +55,7 @@
   "features":
     {
       "application-admission-deny": false,
+      "agent-runtime-images": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
@@ -62,17 +63,22 @@
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
+      "grants-service": false,
       "acme-dns01": true,
       "acme-dns01-token-check": false,
       "acme-issuers": true,
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "agent-sandbox-runtime-classes": false,
+      "agent-substrate": false,
+      "agent-runtime-owner-client": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
       "kore-api-restore-gate": false,
       "kore-api-attachment": false,
+      "kore-login": false,
       "certificate-capture": false,
       "event-push-target": false,
       "external-dns": false,
@@ -96,6 +102,7 @@
       "app-route-external-parent": true,
       "app-env-record-filter": true,
       "observability-record-filter": true,
+      "observability-query-data": false,
       "app-delivery-bump-checklist": true,
       "app-delivery-revert": true,
       "app-delivery-queue": true,
@@ -113,6 +120,7 @@
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
       "kore-cockpit-mandates": true,
+      "local-up-skip-without-identity": false,
       "undercurrent-images": true,
       "signin-test-user-proof": false,
       "golden-path-databases": true,
@@ -157,6 +165,12 @@
     },
   "componentValues":
     {
+      "kore-agent-substrate":
+        ["infra/environments/nonprod/values/mirror/agent-substrate.yaml"],
+      "kore-agent-substrate-pools":
+        ["infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml"],
+      "kore-agent-substrate-signer":
+        ["infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
       "kore-image-policy":

@@ -1,0 +1,48 @@
+#!/bin/bash
+set -euo pipefail
+
+dir='{{ agent_runner_spike_devmapper_dir }}'
+pool='{{ agent_runner_spike_devmapper_pool }}'
+data="$dir/data.img"
+meta="$dir/metadata.img"
+changed=0
+
+loop_of() {
+  losetup --associated "$1" --noheadings --output NAME | head -n 1
+}
+
+mkdir -p "$dir"
+
+if [ ! -e "$data" ]; then
+  truncate --size='{{ agent_runner_spike_devmapper_data_size }}' "$data"
+  changed=1
+fi
+
+if [ ! -e "$meta" ]; then
+  truncate --size='{{ agent_runner_spike_devmapper_metadata_size }}' "$meta"
+  changed=1
+fi
+
+data_dev=$(loop_of "$data")
+if [ -z "$data_dev" ]; then
+  data_dev=$(losetup --find --show "$data")
+  changed=1
+fi
+
+meta_dev=$(loop_of "$meta")
+if [ -z "$meta_dev" ]; then
+  meta_dev=$(losetup --find --show "$meta")
+  changed=1
+fi
+
+if ! dmsetup info "$pool" > /dev/null 2>&1; then
+  sectors=$(( $(stat --format=%s "$data") / 512 ))
+  dmsetup create "$pool" --table "0 $sectors thin-pool $meta_dev $data_dev 128 32768 1 skip_block_zeroing"
+  changed=1
+fi
+
+if [ "$changed" -eq 0 ]; then
+  echo "no change"
+else
+  echo "changed"
+fi

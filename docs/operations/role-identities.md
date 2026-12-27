@@ -36,8 +36,8 @@ Then, from the Mac that holds the keychain items (after `bash
 tools/harness/wizards/identities.sh` has created them):
 
 ```bash
-bash tools/harness/wizards/identities.sh --transfer agent@kore-agents --dry-run
-bash tools/harness/wizards/identities.sh --transfer agent@kore-agents
+bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run
+bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner
 ```
 
 The transfer reads each item from the keychain into the wizard's memory, asks the
@@ -54,22 +54,12 @@ While the flag `judge-queue` is on in the local overlay, a `--transfer` sends no
 judge item, and it removes the judge items the host held. `--no-judge` does the
 same with the flag off. A flag that the overlay does not name is off.
 
-## Send the judge identity to the judge host
+## The judge host
 
-The judge runs on its own virtual machine, `kore-judge`, on kore-vps, and no
-agent pane can reach it ([The judge runs on its own virtual machine that no agent
-pane can reach](../domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md)).
-That machine runs no SSH server, so its identities go through kore-vps with
-`incus exec`. The VM's store is `~/.config/kore/identities.sops.json`, for the
-user `judge`:
-
-```bash
-bash tools/harness/wizards/identities.sh --judge agent@kore-vps --dry-run
-bash tools/harness/wizards/identities.sh --judge agent@kore-vps
-```
-
-The judge option sends only the four judge items. It sends no agent identity,
-and it removes nothing from kore-agents.
+The judge role was in `infra/hosts/vps/site.yaml`, behind `judge-host`. That
+playbook is removed: the host it named, kore-vps, expired. The
+`--judge` option of `identities.sh` still exists, but no judge host answers it
+until a playbook makes one.
 
 ## Create the kore-reader App
 
@@ -102,11 +92,11 @@ The wizard walks you through these steps, in order:
    ends in `/installations/<number>`, and paste it. The wizard stores it as
    `kore.reader.installation-id`.
 
-Then send the items to kore-agents, the host that runs the agents:
+Then send the items to kore-agent-runner, the host that runs the agents:
 
 ```bash
-bash tools/harness/wizards/identities.sh --transfer agent@kore-agents --dry-run
-bash tools/harness/wizards/identities.sh --transfer agent@kore-agents
+bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner --dry-run
+bash tools/harness/wizards/identities.sh --transfer agent@kore-agent-runner
 ```
 
 The transfer sends the reader items with the other agent items. It never sends

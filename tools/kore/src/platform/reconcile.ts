@@ -35,6 +35,7 @@ import {
   externalDnsSecretVersion,
   helmReleaseStatus,
   rolloutLabelArgs,
+  substrateSetupVersion,
 } from "./probe.js";
 import { waitFor } from "./readiness.js";
 import { upgradeRecovering } from "./upgrade-recovery.js";
@@ -47,12 +48,11 @@ async function helmRuntime(
   runner: Runner,
   component: Component,
 ): Promise<HelmRuntime> {
-  const secretVersion = await externalDnsSecretVersion(
-    repository,
-    runner,
-    component,
-  );
-  return secretVersion === undefined ? {} : { secretVersion };
+  const read = [repository, runner, component] as const;
+  return {
+    secretVersion: await externalDnsSecretVersion(...read),
+    setupVersion: await substrateSetupVersion(...read),
+  };
 }
 
 async function applyComponent(

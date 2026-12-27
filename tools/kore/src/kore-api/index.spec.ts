@@ -15,11 +15,13 @@ test("exports attachmentFlag as the flag name kore-api-attachment, which the app
   expect(kore.attachmentFlag).toBe("kore-api-attachment");
 });
 
-test("exports no value beyond attachmentEnabled, attachmentFlag, attachmentGate, memoryStore and serviceStatusCommand", () => {
+test("exports no value beyond the attachment values, knownDomainsUnder and ServiceRecordRequestReader", () => {
   expect(Object.keys(kore).sort()).toEqual([
+    "ServiceRecordRequestReader",
     "attachmentEnabled",
     "attachmentFlag",
     "attachmentGate",
+    "knownDomainsUnder",
     "memoryStore",
     "serviceStatusCommand",
   ]);

@@ -7,7 +7,7 @@ import {
   canaryDrillDeps,
   outsidePrefixRefusal,
 } from "./backup-drill-adapters.js";
-import type { CanaryCheckDeps } from "./backup-drill-check.js";
+import { lossWindow, type CanaryCheckDeps } from "./backup-drill-check.js";
 import { backupMain } from "./backup-main.js";
 import { fakeRepository, fakeRunner } from "./cluster-support.js";
 
@@ -162,6 +162,7 @@ test("the weekly drill entry reaches the canary and appends one line of weekly-c
   expect(verdict).toEqual({
     verdict: "failed",
     reason: expect.stringContaining("does not name the drill-only recipient"),
+    lossWindow,
     outcome: {
       recorded: true,
       record: {

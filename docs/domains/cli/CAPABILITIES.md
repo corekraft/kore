@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The capabilities the Kore CLI offers, each with its status written by harness capability status from its evidence, its flag or the reason it has none, the products it serves and its items.
-last-verified: 2026-12-09
+last-verified: 2026-12-20
 capabilities:
   [
     {
@@ -136,6 +136,16 @@ capabilities:
       decided-by: [321],
       environments: {},
     },
+    {
+      id: login,
+      title: "the device authorization grant of kore login, with the client kore-cli and no secret, is built dark behind the flag kore-login",
+      status: decided,
+      flag: kore-login,
+      products: [cli],
+      items: [7804],
+      decided-by: [325],
+      environments: {},
+    },
   ]
 ---
 
@@ -147,10 +157,11 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-None of the twelve has a flag. Each is older than flags or a read-only check,
-and none changes what a cluster runs by itself. None has a `shape:impl` item,
-so the status command does not count any as `built` yet, though each is built
-and runs today.
+Twelve of the thirteen have no flag. Each is older than flags or a read-only
+check, and none changes what a cluster runs by itself. `login` is dark: its
+flag `kore-login` is off in every environment overlay. None has a `shape:impl`
+item, so the status command does not count any as `built` yet; each of the
+twelve is built and runs today.
 
 ## kore-command
 
@@ -342,3 +353,19 @@ migrations still parse Service records as JSON.
 - **Products:** the Kore CLI itself.
 - **Items:** none yet.
 - **Environments:** none.
+
+## login
+
+The device authorization grant that `kore login` will run, with the client
+`kore-cli` and no secret, is in `tools/kore/src/cli/login-device-grant.ts`. It
+asks the issuer for a device code, polls until the person approves, and refuses
+on denial or expiry. No command calls it yet: the command, and its refusal while
+the flag is off, come in a later part.
+
+- **Decided by** [The Kore CLI logs a person in with the device authorization grant and a public client](decisions/0325-the-kore-cli-logs-a-person-in-with-the-device-authorization-grant-and-a-public-client.md#decision),
+  which records the owner-main decision on the deploy gate issue.
+- **Flag:** `kore-login`, dark. It is off in every environment overlay, and no
+  code reads it yet.
+- **Products:** the Kore CLI itself.
+- **Items:** [Capability request: kore login starts the device authorization grant and gives the deploy gate a short-lived token](https://github.com/corekraft/kore/issues/7804).
+- **Environments:** none activated.

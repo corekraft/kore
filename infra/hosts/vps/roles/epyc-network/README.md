@@ -19,6 +19,17 @@ interface. The variable has no default, so set it in the play or with `-e`.
 The render spec is `infra/hosts/vps/test/render-epyc-firewall.yaml`, and the integration
 spec that runs it is `tools/kore/integration/config/vps-epyc-public-ports.spec.ts`.
 
+## Agent sandbox node
+
+The two rules of the join sit behind `epyc_network_agent_node_flag`, which is `false`.
+With the flag on, the forward chain lets kore-nonprod start connections to
+kore-agent-runner on TCP 10250 (the kubelet) and UDP 8472 (VXLAN), and on nothing else.
+The flag adds no rule for kore-prod, so kore-prod still cannot reach kore-agent-runner.
+
+[decision(host-node): join kore-agent-runner to kore-nonprod as a tainted node](https://github.com/corekraft/kore/issues/7333)
+approves build and merge only. Nobody sets the flag on a host before a separate go of the
+owner.
+
 ## Owner steps
 
 The owner takes these steps. The role does not take them, and the flag stays off until

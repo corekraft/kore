@@ -13,6 +13,7 @@ import javax.sql.DataSource
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.mapper.RowMapper
 import org.jdbi.v3.core.transaction.TransactionIsolationLevel
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Conditional
 import org.springframework.context.annotation.Configuration
@@ -43,6 +44,10 @@ private const val LATEST_RECORDS =
 
 private const val LAST_POST = "SELECT lastPostAt FROM heartbeat WHERE source = :source"
 
+private const val BLOCK_POSTS =
+    "SELECT source, lastPostAt FROM heartbeat " +
+        "WHERE source LIKE '$LANE_SOURCE_PREFIX%' OR source = '$FACTORY_SUBJECT_KEY'"
+
 data class LatestRecord(
     val recordId: Long,
     val subjectKey: String,
@@ -54,6 +59,7 @@ data class LatestRecord(
 data class Latest(
     val records: List<LatestRecord>,
     val lastPostAt: Instant?,
+    val blockHeartbeats: Map<String, Instant> = emptyMap(),
 )
 
 interface LatestView {
@@ -78,6 +84,16 @@ class JdbcLatestView(dataSource: DataSource) : LatestView {
                     )
                     .findOne()
                     .orElse(null),
+                handle
+                    .createQuery(BLOCK_POSTS)
+                    .map(
+                        RowMapper { rs, _ ->
+                            rs.getString(1) to
+                                rs.getObject(2, OffsetDateTime::class.java).toInstant()
+                        }
+                    )
+                    .list()
+                    .toMap(),
             )
         }
 
@@ -107,10 +123,19 @@ object SnapshotBuilder {
             set("plans", plans(records))
             putArray("changes")
             mandates(records)?.let { set("mandates", it) }
+            products(records)?.let { set("products", it) }
         }
 
     private fun mandates(records: List<LatestRecord>): JsonNode? =
         records.firstOrNull { it.kind == SubjectKind.MANDATES.wire }?.body?.get("mandates")
+
+    private fun products(records: List<LatestRecord>): JsonNode? {
+        val bodies = records.filter { it.kind == SubjectKind.PRODUCT.wire }.map { it.body }
+        if (bodies.isEmpty()) return null
+        return MAPPER.createArrayNode().apply {
+            bodies.sortedBy { it.get("slug").asString() }.forEach { add(it) }
+        }
+    }
 
     private fun services(
         records: List<LatestRecord>,
@@ -128,11 +153,18 @@ object SnapshotBuilder {
             records
                 .filter { it.kind == SubjectKind.UPTIMEDAY.wire }
                 .groupBy { it.body.path("service").asString() }
+        val domains =
+            records
+                .filter { it.kind == SubjectKind.SERVICE.wire }
+                .associate { it.body.path("name").asString() to it.body.get("domain") }
         return MAPPER.createArrayNode().apply {
             (ideas.keys + planned).toSortedSet().forEach { name ->
                 add(
                     MAPPER.createObjectNode().apply {
                         put("name", name)
+                        if (name in domains) {
+                            set("domain", domains.getValue(name) ?: NullNode.instance)
+                        }
                         set(
                             "ideas",
                             MAPPER.createArrayNode().apply {
@@ -240,22 +272,52 @@ object SnapshotBuilder {
 class SnapshotController(
     private val view: LatestView?,
     private val states: FlagStates,
+    private val now: () -> Instant,
 ) {
+    @Autowired
+    constructor(view: LatestView?, states: FlagStates) : this(view, states, { Instant.now() })
+
     @GetMapping(SNAPSHOT_PATH)
     fun read(): ResponseEntity<JsonNode> =
         when {
             SNAPSHOT_FLAG !in states.onNames() -> ResponseEntity.notFound().build()
             view == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
-            else -> answerOf(view.read())
+            else -> answerOf(view.read(), states.onNames())
         }
 
-    private fun answerOf(latest: Latest): ResponseEntity<JsonNode> {
+    private fun answerOf(
+        latest: Latest,
+        onFlags: Set<String>,
+    ): ResponseEntity<JsonNode> {
+        val byKind = latest.records.groupBy { it.kind }
+        val records =
+            latest.records.filterNot {
+                it.kind == SubjectKind.LANE.wire || it.kind == SubjectKind.FACTORY.wire
+            }
+        val extras =
+            SnapshotExtras(
+                lanes = byKind[SubjectKind.LANE.wire].orEmpty().takeIf { LANE_FLAG in onFlags },
+                factory =
+                    byKind[SubjectKind.FACTORY.wire]?.singleOrNull()?.takeIf {
+                        FACTORY_FLAG in onFlags
+                    },
+                heartbeats = latest.blockHeartbeats,
+            )
         val postedAt = latest.lastPostAt
-        val hasPlan = latest.records.any { it.kind == SubjectKind.PLAN.wire }
-        return if (postedAt == null || !hasPlan) {
-            ResponseEntity.notFound().build()
-        } else {
-            ResponseEntity.ok(SnapshotBuilder.build(latest.records, postedAt))
+        val hasPlan = records.any { it.kind == SubjectKind.PLAN.wire }
+        return when {
+            postedAt != null && hasPlan -> {
+                val answer = SnapshotBuilder.build(records, postedAt)
+                ResponseEntity.ok(SnapshotBlocks.withBlocks(answer, extras, now()))
+            }
+
+            extras.records.isNotEmpty() -> {
+                ResponseEntity.ok(SnapshotBlocks.blocksOnly(extras, now()))
+            }
+
+            else -> {
+                ResponseEntity.notFound().build()
+            }
         }
     }
 }

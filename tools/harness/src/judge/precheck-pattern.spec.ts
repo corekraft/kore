@@ -165,7 +165,7 @@ describe("hintsOf adds the merge-base proof for none", () => {
 
   it("reads the flag sources for none, as for feature-flagged", async () => {
     await hintsOf("none", {} as never, "repo", VIEW, []);
-    expect(flagSources).toHaveBeenCalledWith({}, "repo", "base0", "head1", []);
+    expect(flagSources).toHaveBeenCalledWith({}, "repo", VIEW, [], false);
     expect(hintsFor).toHaveBeenCalledWith(
       "none",
       [],

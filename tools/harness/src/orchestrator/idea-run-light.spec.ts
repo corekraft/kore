@@ -30,7 +30,7 @@ describe("IdeaRun light path", () => {
     const harness = new ScriptedHarness({ light: [true] });
     await new IdeaRun(harness, undefined, true).run("0042", OUTCOME);
     expect(harness.launches.find((l) => l.role === "judge")?.model).toBe(
-      "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
     );
   });
 

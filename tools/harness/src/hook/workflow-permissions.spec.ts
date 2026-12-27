@@ -156,7 +156,7 @@ describe("permissionProblems: the other workflows", () => {
 });
 
 describe("permissionProblems: which job holds the nightly failure-issue scope", () => {
-  it("accepts the job with exactly its scopes, after integration, on the scheduled main run", () => {
+  it("accepts the job with exactly its scopes, after the integration and live jobs, on the scheduled main run", () => {
     expect(nightly(issueJob())).toEqual([]);
   });
 
@@ -186,9 +186,9 @@ describe("permissionProblems: the exact scopes of the nightly failure-issue job"
 });
 
 describe("permissionProblems: the needs and gate of the nightly failure-issue job", () => {
-  it("refuses the named job without needs: integration", () => {
+  it("refuses the named job without needs on both jobs", () => {
     expect(nightly(issueJob({ needs: null }))).toEqual([
-      "nightly.yml: job failure-issue must wait for the integration job; add `needs: integration`",
+      "nightly.yml: job failure-issue must wait for the integration and live jobs; add `needs: [integration, live]`",
     ]);
   });
 
@@ -267,12 +267,12 @@ describe("permissionProblems: the top-level and look-alike rules of nightly.yml"
   });
 
   it.each([
-    ["a flow list", "[integration, live]"],
-    ["a block list", "\n      - integration"],
-    ["another job", "live"],
-  ])("refuses needs as %s: it must be exactly integration", (_form, needs) => {
+    ["a flow list missing live", "[integration]"],
+    ["a block list missing live", "\n      - integration"],
+    ["another job only", "live"],
+  ])("refuses needs as %s, which misses a job", (_form, needs) => {
     expect(nightly(nightlyJob(sound({ needs })))).toEqual([
-      "nightly.yml: job failure-issue must wait for the integration job; add `needs: integration`",
+      "nightly.yml: job failure-issue must wait for the integration and live jobs; add `needs: [integration, live]`",
     ]);
   });
 });

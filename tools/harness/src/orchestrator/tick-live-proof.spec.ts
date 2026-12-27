@@ -178,7 +178,7 @@ describe("LiveProofs", () => {
       name: "live-proof-8",
       issue: 8,
       worktree: true,
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       brief: liveProofBrief(8),
     });
   });

@@ -1,4 +1,8 @@
-import type { FileSystem, Runner } from "../runtime/index.js";
+import {
+  modelFamilyOf,
+  type FileSystem,
+  type Runner,
+} from "../runtime/index.js";
 import { changeWriters, type ChangeCommit } from "./change-authors.js";
 import { carriedHeads, type CarryOption } from "./checks-review.js";
 import { ACTIVATION, type Pattern } from "./declaration.js";
@@ -202,11 +206,13 @@ export function selfChangeCheck(
         detail: `the challenger ${writer.session} disagrees with head ${head}; read its reason on the PR, push a new head that answers it, then have a challenger run \`harness judge challenge <pr>\` again`,
       };
     }
-    const others = models.filter((model) => model !== writer.model);
+    const others = models.filter(
+      (model) => modelFamilyOf(model) !== modelFamilyOf(writer.model),
+    );
     if (others.length === 0) {
       return {
         result: "fail",
-        detail: `the verdict for head ${head} is from session ${writer.session} on ${writer.model}, and the change was written on ${models.join(" and ")}; the challenger must be another session on a model other than ${writer.model}`,
+        detail: `the verdict for head ${head} is from session ${writer.session} on ${writer.model}, and the change was written on ${models.join(" and ")}; the challenger must be another session on a model in another model family than ${writer.model}`,
       };
     }
     others.forEach((model) => covered.add(model));
@@ -215,7 +221,7 @@ export function selfChangeCheck(
   if (uncovered.length > 0) {
     return {
       result: "missing",
-      detail: `no challenger verdict for head ${head} covers ${uncovered.join(", ")}; spawn a challenger on a model other than ${uncovered.join(" or ")} to run \`harness judge challenge <pr>\`, which posts only while the light-path or the loop-self-change flag is on`,
+      detail: `no challenger verdict for head ${head} covers ${uncovered.join(", ")}; spawn a challenger on a model in another model family than ${uncovered.join(" or ")} to run \`harness judge challenge <pr>\`, which posts only while the light-path or the loop-self-change flag is on`,
     };
   }
   return { result: "pass" };

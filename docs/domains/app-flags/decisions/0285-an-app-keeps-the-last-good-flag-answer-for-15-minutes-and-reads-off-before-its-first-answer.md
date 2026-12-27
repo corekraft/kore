@@ -35,6 +35,7 @@ The golden-path app kit owns a thin wrapper around the OFREP provider. The wrapp
 - A last good answer lives for 15 minutes after its last good reply. After that, the flag reads off.
 - Only a transport error, a timeout and a 5xx answer use the last good answer.
 - A 400, 401, 403 or 404 answer, a type mismatch and a missing targeting key read off at once. They also drop the stored answer.
+- An answer that is not JSON reads off at once and drops the stored answer, also when its status is 5xx. The OFREP provider 0.0.2 reads the body before the status and hides the status. So the wrapper cannot tell a 5xx error page from a refused read, and it fails closed. (Added on 2026-12-23.)
 - A cold start answers off until the first good reply. Every flag defaults to off in code.
 - The map holds 10,000 entries at most and drops the least recently used one.
 - The wrapper has its own health state. It does not use the ready state of the SDK. A metric and the readiness view show the state.

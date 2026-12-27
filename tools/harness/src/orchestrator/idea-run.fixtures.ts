@@ -100,7 +100,7 @@ export class ScriptedHarness implements Harness {
     return Promise.resolve({
       count,
       escalate: count >= 2,
-      model: count >= 2 ? "claude-sonnet-5-5" : "claude-haiku-5-5",
+      model: count >= 2 ? "claude-sonnet-5-6" : "claude-haiku-5-5",
     });
   }
   escalate(pr: number): Promise<void> {

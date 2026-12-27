@@ -17,6 +17,8 @@ export const CHART_SOURCES: Readonly<Record<string, string>> = {
   "kore-pvc-ownership-templates": "infra/charts/kore-pvc-ownership-templates",
   "kore-pvc-ownership": "infra/charts/kore-pvc-ownership",
   "kore-local-tls": "infra/charts/platform-certificate",
+  "kore-agent-sandbox-runtime-classes":
+    "infra/charts/platform-runtime-classes",
   "kore-platform-config": "infra/charts/platform-config",
 };
 

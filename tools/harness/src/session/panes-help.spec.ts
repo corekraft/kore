@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { restartHelp, stopHelp } from "./panes-help.js";
 
-describe("the panes help on the reboot playbook", () => {
-  it("names the host playbook and its wrapper in the stop and restart help, and does not say the playbook is unwired", () => {
+describe("the panes help on the removed host playbook", () => {
+  it("says the playbook was removed, that no playbook calls these verbs now, and names the issue that removes --window", () => {
     for (const { when } of [stopHelp, restartHelp]) {
-      expect(when).toContain("infra/hosts/vps/reboot.yaml");
-      expect(when).toContain("kore-agent-panes");
+      expect(when).toContain("was removed with the kore-vps target");
+      expect(when).toContain("no playbook calls these verbs now");
+      expect(when).toContain("https://github.com/corekraft/kore/issues/8249");
+      expect(when).not.toContain("reboot.yaml");
       expect(when).not.toMatch(/not wired|not delivered|not connected/);
     }
   });
@@ -37,11 +39,19 @@ describe("the panes stop help examples", () => {
     expect(stopHelp.purpose).toContain("notice");
   });
 
-  it("says --window refuses, sends nothing, outside the window the inventory names or when it cannot be read", () => {
-    expect(stopHelp.purpose).toContain("infra/hosts/vps/inventory.yaml");
+  it("says --window refuses, sends nothing, and names the issue that removes it, since no inventory holds a window now", () => {
     expect(stopHelp.purpose).toContain("sending nothing");
+    expect(stopHelp.purpose).toContain(
+      "https://github.com/corekraft/kore/issues/8249",
+    );
+    expect(stopHelp.purpose).not.toContain(
+      "checks that the clock is inside the window",
+    );
     expect(stopHelp.flags.window).toContain("refuses");
     expect(stopHelp.flags.window).toContain("cannot be read");
+    expect(stopHelp.flags.window).toContain(
+      "https://github.com/corekraft/kore/issues/8249",
+    );
     expect(stopHelp.exits[1]?.meaning).toContain("window");
   });
 

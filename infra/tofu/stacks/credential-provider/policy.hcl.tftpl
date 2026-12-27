@@ -1,0 +1,10 @@
+%{ if length(suborgs) == 0 ~}
+path "secret/data/kore-workers/*" {
+  capabilities = ["deny"]
+}
+%{ endif ~}
+%{ for suborg in suborgs ~}
+path "secret/data/kore-workers/${suborg}/+" {
+  capabilities = ["read"]
+}
+%{ endfor ~}

@@ -126,7 +126,7 @@ export function runWizard(box: Sandbox, args: string[], input: string) {
 export const read = (path: string) =>
   existsSync(path) ? readFileSync(path, "utf8") : "";
 
-export const HOST = "agent@kore-agents";
+export const HOST = "agent@kore-agent-runner";
 export const YES = "\ny\n";
 export const VPS = "agent@kore-vps";
 

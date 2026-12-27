@@ -2,9 +2,20 @@ import { readdir } from "node:fs/promises";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { isLocalProvider, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  isLocalProvider,
+  localUpSkipWithoutIdentityFlag,
+  type Repository,
+} from "../config/index.js";
 import { assertExpectedCluster } from "../cluster/index.js";
 import { environmentStatePath, type Runner } from "../runtime/index.js";
+import {
+  ageIdentitySources,
+  defaultSopsKeyFile,
+  identityRecipients,
+  sopsFileRecipients,
+} from "./sops-age-identity.js";
 
 export const rotationAnnotation = "platform.kore.dev/rotation-id";
 export const rotatedAtAnnotation = "platform.kore.dev/rotated-at";
@@ -146,33 +157,61 @@ async function ensureSourceNamespace(
   });
 }
 
+function skippedWithoutIdentity(file: string): string {
+  return `skipped: no matching age identity. ${file} was not decrypted or applied. Set SOPS_AGE_KEY or SOPS_AGE_KEY_FILE to an age identity that is a recipient of ${file}, or put that identity at ${defaultSopsKeyFile()}, then rerun kore local up.\n`;
+}
+
+async function isRecipientOf(
+  path: string,
+  identities: ReadonlySet<string>,
+): Promise<boolean> {
+  if (identities.size === 0) {
+    return false;
+  }
+  const recipients = await sopsFileRecipients(path);
+  return recipients.some((recipient) => identities.has(recipient));
+}
+
 async function applyEncryptedSecrets(
   repository: Repository,
   runner: Runner,
   namespace: string,
 ): Promise<number> {
-  const directory = join(
-    repository.root,
+  const relativeDirectory = join(
     "infra/environments",
     repository.environment.name,
     "secrets",
   );
+  const directory = join(repository.root, relativeDirectory);
   const files = (await readdir(directory))
     .filter((file) => file.endsWith(".enc.yaml"))
     .sort();
+  const identities = featureEnabled(
+    repository.environment,
+    localUpSkipWithoutIdentityFlag,
+  )
+    ? await identityRecipients(runner, await ageIdentitySources())
+    : undefined;
+  let applied = 0;
   for (const file of files) {
-    const decrypted = await runner.run(
-      "sops",
-      ["--decrypt", join(directory, file)],
-      { capture: true },
-    );
+    const path = join(directory, file);
+    if (identities !== undefined && !(await isRecipientOf(path, identities))) {
+      process.stderr.write(
+        skippedWithoutIdentity(join(relativeDirectory, file)),
+      );
+      continue;
+    }
+    const decrypted = await runner.run("sops", ["--decrypt", path], {
+      capture: true,
+    });
     await runner.run(
       "kubectl",
       applyArgs(repository.environment.kubeContext, namespace),
       { capture: true, input: decrypted.stdout },
     );
+    applied += 1;
   }
-  return files.length;
+  return applied;
 }
 
 async function forceReferenceResync(

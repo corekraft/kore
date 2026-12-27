@@ -116,7 +116,7 @@ test("the port table's node ports appear in no file of the network or k3s roles 
     "roles/k3s/defaults/main.yaml",
     "roles/k3s/tasks/main.yaml",
     "roles/k3s/templates/kore-host-addresses.yaml.j2",
-    "site.yaml",
+    "epyc.yaml",
   ]) {
     assert.doesNotMatch(await readHost(path), numbers, path);
   }
@@ -146,14 +146,9 @@ test("the firewall is written from the port table only while the host-published-
   assert.doesNotMatch(flagOff, /prerouting|forward|\{\{|\{%/);
 });
 
-test("the host-published-ports flag is declared in the vps overlay, on, and the playbook reads it from there", async () => {
+test("the host-published-ports flag is declared in the vps overlay, on", async () => {
   const { environment } = await loadRepository("vps");
   assert.equal(environment.features?.["host-published-ports"], true);
-  const site = await readHost("site.yaml");
-  assert.match(
-    site,
-    /kore_host_ports_flag: >-\n\s+\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/vps\/environment\.yaml'\)\n\s+\| from_yaml\)\.features\['host-published-ports'\] \| default\(false\) \}\}/,
-  );
 });
 
 test("the firewall template rewrites each published port to its node port before connection tracking and uses no NAT, so kube-proxy maps the connection", async () => {
@@ -236,14 +231,9 @@ test("the firewall still filters the input chain the same way and keeps the roll
   );
 });
 
-test("the public and tailnet addresses come from host facts in the playbook, and no role or the playbook holds an address literal", async () => {
-  const site = await readHost("site.yaml");
-  assert.match(
-    site,
-    /kore_host_addresses:\n\s+public: "\{\{ ansible_facts\['default_ipv4'\]\['address'\] \}\}"\n\s+tailnet: "\{\{ ansible_facts\['tailscale0'\]\['ipv4'\]\['address'\] \}\}"/,
-  );
+test("no role or epyc.yaml holds an address literal", async () => {
   for (const path of [
-    "site.yaml",
+    "epyc.yaml",
     "roles/network/defaults/main.yaml",
     "roles/network/tasks/main.yaml",
     "roles/network/templates/nftables.conf.j2",

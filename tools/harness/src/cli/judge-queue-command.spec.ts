@@ -22,7 +22,6 @@ const HEAD = "a".repeat(40);
 const REPORT = {
   liveJudges: 0,
   picked: { repo: "corekraft/kore", number: 7, head: HEAD },
-  holds: [{ repo: "corekraft/undercurrent", number: 3, head: HEAD }],
 };
 
 function contextOf(json = false) {

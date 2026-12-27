@@ -1,0 +1,69 @@
+- name: Show the diff of the admission policy of the privileged namespace against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-privileged-policy.yaml.j2') }}"
+  register: spike_kata_privileged_policy_diff
+  check_mode: false
+  changed_when: spike_kata_privileged_policy_diff.rc == 1
+  failed_when: spike_kata_privileged_policy_diff.rc not in [0, 1]
+  when: agent_runner_spike_kata_privileged | bool
+
+- name: Apply the admission policy and its binding of the privileged namespace
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-privileged-policy.yaml.j2') }}"
+  register: spike_kata_privileged_policy_apply
+  changed_when: "'unchanged' not in spike_kata_privileged_policy_apply.stdout"
+  when: agent_runner_spike_kata_privileged | bool
+
+- name: Read that the admission policy and its binding are served
+  ansible.builtin.command:
+    cmd: k3s kubectl get validatingadmissionpolicy/{{ agent_runner_spike_kata_privileged_policy }} validatingadmissionpolicybinding/{{ agent_runner_spike_kata_privileged_policy }} -o name
+  register: spike_kata_privileged_served
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_kata_privileged | bool
+
+- name: Fail when the admission policy or its binding is not served
+  ansible.builtin.assert:
+    that: ansible_check_mode or spike_kata_privileged_served.rc == 0
+    fail_msg: "The ValidatingAdmissionPolicy {{ agent_runner_spike_kata_privileged_policy }} or its binding is not served, so the role does not create the namespace {{ agent_runner_spike_kata_privileged_namespace }}. Run k3s kubectl get validatingadmissionpolicy,validatingadmissionpolicybinding to see what the cluster serves, then run the role again."
+    quiet: true
+  when: agent_runner_spike_kata_privileged | bool
+
+- name: Show the diff of the privileged namespace against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-privileged-namespace.yaml.j2') }}"
+  register: spike_kata_privileged_namespace_diff
+  check_mode: false
+  changed_when: spike_kata_privileged_namespace_diff.rc != 0
+  failed_when: false
+  when: agent_runner_spike_kata_privileged | bool
+
+- name: Apply the privileged namespace with the admin right of the spike
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-privileged-namespace.yaml.j2') }}"
+  register: spike_kata_privileged_namespace_apply
+  changed_when: "'unchanged' not in spike_kata_privileged_namespace_apply.stdout"
+  when: agent_runner_spike_kata_privileged | bool
+
+- name: Show the diff of the egress policy of the privileged namespace against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-privileged-egress.yaml.j2') }}"
+  register: spike_kata_privileged_egress_diff
+  check_mode: false
+  changed_when: spike_kata_privileged_egress_diff.rc != 0
+  failed_when: false
+  when: agent_runner_spike_kata_privileged | bool
+
+- name: Apply the egress policy that closes the node, the API and the private ranges to the guests of the privileged namespace
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'kata-privileged-egress.yaml.j2') }}"
+  register: spike_kata_privileged_egress_apply
+  changed_when: "'unchanged' not in spike_kata_privileged_egress_apply.stdout"
+  when: agent_runner_spike_kata_privileged | bool

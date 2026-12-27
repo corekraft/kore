@@ -41,8 +41,11 @@ sealed interface IngestResult {
 }
 
 class IngestRoute(private val appender: RecordAppender) {
-    fun post(json: JsonNode): IngestResult {
-        val errors = SchemaCheck.check(json)
+    fun post(
+        json: JsonNode,
+        runAddresses: Boolean = false,
+    ): IngestResult {
+        val errors = SchemaCheck.check(json, runAddresses)
         val secrets = findSecrets(json)
         return when {
             errors.isNotEmpty() -> IngestResult.Invalid(errors)

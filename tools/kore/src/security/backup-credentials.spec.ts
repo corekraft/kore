@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { access, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
 import type { Repository } from "../config/index.js";
@@ -7,7 +7,6 @@ import { credentialFromDocument } from "../cluster/index.js";
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner, RunResult } from "../runtime/index.js";
 import {
-  absentBackupWriteCredential,
   applyBackupCredential,
   backupWriteCredentials,
 } from "./backup-credentials.js";
@@ -211,22 +210,4 @@ test("an environment with no backup.target is refused before the write-only cred
   );
   expect(readFile).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
-});
-
-test("a write-only document that is not on disk is reported by its path, so the ledger copy can skip rather than fail", async () => {
-  vi.mocked(access).mockRejectedValue(errno("ENOENT"));
-
-  expect(await absentBackupWriteCredential(vps())).toBe(DOCUMENT);
-});
-
-test("a write-only document that is on disk is not reported as absent", async () => {
-  vi.mocked(access).mockResolvedValue(undefined);
-
-  expect(await absentBackupWriteCredential(vps())).toBeUndefined();
-});
-
-test("a write-only document that cannot be checked rethrows the error instead of reading as absent", async () => {
-  vi.mocked(access).mockRejectedValue(errno("EACCES"));
-
-  await expect(absentBackupWriteCredential(vps())).rejects.toThrow("EACCES");
 });

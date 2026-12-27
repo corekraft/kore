@@ -7,7 +7,9 @@ import { evidenceJobProblems } from "./workflow-permissions-evidence.js";
 import { issueJobProblems } from "./workflow-permissions-issue.js";
 import {
   imagesTriggerProblems,
+  namedSignerProblems,
   onValueProblems,
+  pushKeyProblems,
   triggers,
 } from "./workflow-permissions-on.js";
 
@@ -15,6 +17,13 @@ export const UNREADABLE_ON_FLAG = "workflow-permissions-unreadable-on";
 
 const RELEASE = "release.yaml";
 const IMAGES_FILE = "images.yml";
+const AGENT_RUNTIME_IMAGES_FILE = "agent-runtime-images.yml";
+const LANES_IMAGES_FILE = "lanes-images.yml";
+const IMAGES_CALLERS = [
+  IMAGES_FILE,
+  AGENT_RUNTIME_IMAGES_FILE,
+  LANES_IMAGES_FILE,
+];
 const IMAGES_JOB = "images";
 const CALLED_APP_IMAGES = "corekraft/kore/.github/workflows/app-images.yml";
 const CALLED_AT_SHA =
@@ -31,13 +40,6 @@ const SIGNING_JOBS = new Map<string, { gate: string; runsOn: string }>([
   ["charts-main", { gate: MAIN_GATE, runsOn: "main" }],
 ]);
 const SIGNING_JOB_NAMES = [...SIGNING_JOBS.keys()];
-
-const APP_IMAGES = {
-  file: "app-images.yml",
-  job: "sign",
-  platformJob: "base",
-  trigger: "workflow_call",
-} as const;
 
 type Node = { [key: string]: string | Node };
 
@@ -125,37 +127,8 @@ function writeScopes(permissions: string | Node | undefined): string[] | null {
   );
 }
 
-function appImagesSigningProblems(
-  file: string,
-  name: string,
-  signing: string[],
-  on: string[] | null,
-): string[] {
-  if (signing.length === 0) {
-    return [];
-  }
-  const refused =
-    name === APP_IMAGES.platformJob
-      ? signing.filter((scope) => scope !== "id-token")
-      : signing;
-  if (name !== APP_IMAGES.job && refused.length > 0) {
-    return refused.map(
-      (scope) =>
-        `${file}: job ${name} requests ${scope}: write; only the ${APP_IMAGES.job} job of ${file} may sign or push, so drop it`,
-    );
-  }
-  if (on === null) {
-    return [];
-  }
-  if (on.length === 1 && on[0] === APP_IMAGES.trigger) {
-    return [];
-  }
-  return [
-    `${file}: job ${name} may sign or push only when ${APP_IMAGES.trigger} is the sole trigger, but ${file} runs on ${on.join(", ") || "no trigger"}; keep only \`on: ${APP_IMAGES.trigger}\``,
-  ];
-}
-
 function imagesJobProblems(
+  file: string,
   name: string,
   uses: unknown,
   scopes: string[],
@@ -163,7 +136,7 @@ function imagesJobProblems(
   if (name !== IMAGES_JOB) {
     return scopes.map(
       (scope) =>
-        `${IMAGES_FILE}: job ${name} requests ${scope}: write; only the ${IMAGES_JOB} job of ${IMAGES_FILE} may write, so drop it`,
+        `${file}: job ${name} requests ${scope}: write; only the ${IMAGES_JOB} job of ${file} may write, so drop it`,
     );
   }
   const extra = scopes.filter((s) => !SIGNING_SCOPES.includes(s));
@@ -173,12 +146,12 @@ function imagesJobProblems(
   return [
     ...(extra.length > 0
       ? [
-          `${IMAGES_FILE}: job ${IMAGES_JOB} requests ${extra.map((s) => `${s}: write`).join(", ")}; it may request only id-token: write and packages: write, so drop the rest`,
+          `${file}: job ${IMAGES_JOB} requests ${extra.map((s) => `${s}: write`).join(", ")}; it may request only id-token: write and packages: write, so drop the rest`,
         ]
       : []),
     ...(signs && !called
       ? [
-          `${IMAGES_FILE}: job ${IMAGES_JOB} may sign or push only when it calls ${CALLED_APP_IMAGES} pinned by a full 40-hex commit SHA, as \`uses: ${CALLED_APP_IMAGES}@<40-hex commit>\`; it calls ${got}`,
+          `${file}: job ${IMAGES_JOB} may sign or push only when it calls ${CALLED_APP_IMAGES} pinned by a full 40-hex commit SHA, as \`uses: ${CALLED_APP_IMAGES}@<40-hex commit>\`; it calls ${got}`,
         ]
       : []),
   ];
@@ -204,10 +177,11 @@ function jobProblems(
   const signing = scopes.filter((s) => SIGNING_SCOPES.includes(s));
   const signer = isRelease ? SIGNING_JOBS.get(name) : undefined;
   const problems: string[] = [];
-  if (file === APP_IMAGES.file) {
-    problems.push(...appImagesSigningProblems(file, name, signing, on));
-  } else if (file === IMAGES_FILE) {
-    problems.push(...imagesJobProblems(name, job["uses"], scopes));
+  const named = namedSignerProblems(file, name, signing, on);
+  if (named !== undefined) {
+    problems.push(...named);
+  } else if (IMAGES_CALLERS.includes(file)) {
+    problems.push(...imagesJobProblems(file, name, job["uses"], scopes));
   } else if (signer === undefined) {
     for (const scope of signing) {
       problems.push(
@@ -223,7 +197,7 @@ function jobProblems(
         : `${file}: signing job ${name} must run only for ${signer.runsOn}; add \`if: ${signer.gate}\``,
     );
   }
-  if (!isRelease && file !== IMAGES_FILE) {
+  if (!isRelease && !IMAGES_CALLERS.includes(file)) {
     for (const scope of scopes.filter((s) => !SIGNING_SCOPES.includes(s))) {
       problems.push(
         `${file}: job ${name} requests ${scope}: write; only ${RELEASE} may write, so drop it`,
@@ -266,9 +240,11 @@ function fileProblems(
         jobProblems(file, name, job, on)),
     );
   }
-  if (file === IMAGES_FILE) {
+  if (IMAGES_CALLERS.includes(file)) {
+    const raw = workflow["on"] ?? workflow["true"];
     problems.push(
-      ...imagesTriggerProblems(file, on, workflow["on"] ?? workflow["true"]),
+      ...imagesTriggerProblems(file, on, raw),
+      ...pushKeyProblems(file, raw),
     );
   }
   if (file === RELEASE && on !== null) {

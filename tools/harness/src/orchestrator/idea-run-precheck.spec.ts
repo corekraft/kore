@@ -68,7 +68,7 @@ describe("IdeaRun precheck", () => {
     expect(writers.map((w) => w.model)).toEqual([
       undefined,
       undefined,
-      "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
     ]);
     expect(harness.calls.filter((c) => c === "escalate 50")).toHaveLength(1);
   });

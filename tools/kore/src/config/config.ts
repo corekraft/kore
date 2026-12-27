@@ -35,6 +35,7 @@ import type {
 export type {
   ApprovedImage,
   ApprovedImageManifest,
+  BackupDatabaseTarget,
   BackupFacts,
   Catalog,
   Component,

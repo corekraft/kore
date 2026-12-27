@@ -5,11 +5,7 @@ import { test } from "vitest";
 import { findRoot } from "./index.js";
 
 const ticket = "https://github.com/corekraft/kore/issues/7025";
-const named = [
-  "/apps/undercurrent/frontend/src/SummaryBar.test.tsx",
-  "/apps/undercurrent/frontend/src/availability-marks.test.tsx",
-  "/apps/undercurrent/schema/check.mjs",
-];
+const named = ["/apps/undercurrent/schema/check.mjs"];
 
 async function dynamicRegexpRule(): Promise<string> {
   const text = await readFile(
@@ -27,7 +23,7 @@ function excludedPaths(rule: string): string[] {
   return [...block.matchAll(/^\s+- (\S+)$/gm)].map((match) => match[1]!);
 }
 
-test("the dynamic-regexp rule excludes exactly the three named copied files of apps/undercurrent", async () => {
+test("the dynamic-regexp rule excludes exactly the one copied file of apps/undercurrent that still waits on its owner", async () => {
   const paths = excludedPaths(await dynamicRegexpRule());
   const copied = paths.filter((path) => path.startsWith("/apps/undercurrent/"));
   assert.deepEqual([...copied].sort(), [...named].sort());

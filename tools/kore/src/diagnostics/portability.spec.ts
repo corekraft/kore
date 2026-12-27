@@ -137,6 +137,18 @@ test("portability refuses the skip of lanes once it has its resources chart", as
   );
 });
 
+test("portability validates the charts of the application agent-runtime", async () => {
+  fakeFileTree({
+    ...application("example"),
+    ...application("agent-runtime"),
+  });
+  const { runner } = fakeRunner();
+  expect((await validatePortability(repository, runner)).applications).toEqual([
+    "agent-runtime",
+    "example",
+  ]);
+});
+
 test("portability still rejects a chartless application that is not on the skip list", async () => {
   fakeFileTree({
     ...application("example"),

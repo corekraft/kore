@@ -136,6 +136,10 @@ const chartsPending = new Map<string, string>([
     "lanes",
     "its charts land in a later slice of [Map: the first slice of Lanes, all dark (claims, weights, requests, rules, the owner digest and the lanes view)](https://github.com/corekraft/kore/issues/7447) that adds them",
   ],
+  [
+    "credential-provider",
+    "it has no chart yet: [the credential provider decides one fetch for one actor](https://github.com/corekraft/kore/issues/8389) starts no server and names no chart, and a later ticket adds them",
+  ],
 ]);
 
 async function hasResourcesChart(root: string, name: string): Promise<boolean> {

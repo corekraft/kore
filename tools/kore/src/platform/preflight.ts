@@ -1,7 +1,10 @@
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { hostAddressProblems } from "./preflight-host-addresses.js";
-import { hostLayerProblems } from "./preflight-host-layer.js";
+import {
+  hostLayerProblems,
+  remoteRefusalProblems,
+} from "./preflight-host-layer.js";
 import { kubeProblems } from "./preflight-kube.js";
 import { lockProblems } from "./preflight-locks.js";
 import {
@@ -41,10 +44,17 @@ export async function platformPreflight(
   const missing: MissingPrerequisite[] = [
     ...sopsProblems(repository),
     ...(await lockProblems(locks)),
-    ...(await kubeProblems(repository, runner)),
-    ...(await hostLayerProblems(repository, runner, onHost)),
-    ...(await hostAddressProblems(repository, runner)),
   ];
+  const refusal = remoteRefusalProblems(onHost);
+  if (refusal !== undefined) {
+    missing.push(...refusal);
+  } else {
+    missing.push(
+      ...(await kubeProblems(repository, runner)),
+      ...(await hostLayerProblems(repository, runner)),
+      ...(await hostAddressProblems(repository, runner)),
+    );
+  }
   if (missing.length > 0) {
     throw new Error(renderMissing(name, missing));
   }

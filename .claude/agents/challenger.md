@@ -1,7 +1,7 @@
 ---
 name: challenger
 description: "Tests one decision brief and gives its route, which two-way-door test each part passes, and its strongest counter-argument; or gives the verdict on one self-change pull request. Read-only: it never changes a file or the index, and it grants no permission."
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit

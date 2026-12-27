@@ -35,7 +35,7 @@ export function acceptReport(verdict: RangeVerdict): string {
     ...verdict.reasons.map((reason) => `held: ${reason}\n`),
   ].join("");
   if (!verdict.accepted) {
-    return `${lines}Host update held: ${verdict.held.length} commit(s) hold the range. The host applies nothing from this range, and no later commit releases it. A pending check or a failed read clears on a later run; any other hold needs \`mise run vps-apply\` from a pushed commit of ${MAIN_BRANCH} at or after the held one.\n`;
+    return `${lines}Host update held: ${verdict.held.length} commit(s) hold the range. The host applies nothing from this range, and no later commit releases it. A pending check or a failed read clears on a later run; any other hold needs a host run from a pushed commit of ${MAIN_BRANCH} at or after the held one, and no host run is possible now, because kore-vps expired.\n`;
   }
   if (named.length === 0) {
     return "No commit changes an apply path. Nothing to apply.\n";

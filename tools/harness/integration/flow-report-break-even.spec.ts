@@ -171,7 +171,12 @@ describe("flow report Haiku-Sonnet break-even (#1051)", () => {
         noRework: { changes: 3, median: 0.1 },
         oneRound: { changes: 1, median: 0.5 },
       },
-      sonnet: { tier: SONNET, mergedChanges: 3, median: 2 },
+      sonnet: {
+        tier: SONNET,
+        tiers: [SONNET, "claude-sonnet-5-6"],
+        mergedChanges: 3,
+        median: 2,
+      },
       costPerReworkRound: 0.4,
       reworkRoundsPerMergedChange: 4.75,
     });
@@ -184,7 +189,11 @@ describe("flow report Haiku-Sonnet break-even (#1051)", () => {
       status: "insufficient merged changes",
       needed: 4,
       haiku: { tier: HAIKU, mergedChanges: 4 },
-      sonnet: { tier: SONNET, mergedChanges: 3 },
+      sonnet: {
+        tier: SONNET,
+        tiers: [SONNET, "claude-sonnet-5-6"],
+        mergedChanges: 3,
+      },
     });
   });
 

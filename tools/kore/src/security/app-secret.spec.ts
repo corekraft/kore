@@ -120,3 +120,15 @@ test.each([
   expect(run).not.toHaveBeenCalled();
   expect(writeFile).not.toHaveBeenCalled();
 });
+
+test("an empty value does not tell a caller to pipe a value into kore app-secret", async () => {
+  const { runner } = sops();
+  const error = await writeAppSecret(repository, runner, {
+    ...write,
+    value: "",
+  }).catch((caught) => caught);
+  expect(String(error.message)).not.toContain("kore app-secret");
+  expect(String(error.message)).toContain(
+    "read the runbook Enter an application secret at https://github.com/corekraft/kore/blob/main/docs/domains/secrets/runbooks/enter-an-application-secret.md",
+  );
+});

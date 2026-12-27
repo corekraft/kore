@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "kind": "lane",
+  "product": "undercurrent",
+  "observedAt": "2026-12-23T06:00:00Z",
+  "stations": { "received": 1, "grilling": 0, "specced": 0, "delivering": 2, "live": 4 },
+  "requests": [
+    {
+      "key": "undercurrent-12",
+      "title": "Read /home/agent/undercurrent/notes.md first",
+      "link": "https://github.com/corekraft/kore/issues/8291",
+      "station": "delivering",
+      "spendCents": 0,
+      "currency": "USD",
+      "band": "normal",
+      "sign": "ok"
+    }
+  ]
+}

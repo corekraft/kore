@@ -5,7 +5,6 @@ import { test } from "vitest";
 import { findRoot } from "./index.js";
 
 const folder = "apps/undercurrent";
-const pinnedCommit = "fc8ee104c73fc48a199f701a17ebf485a2a46c1a";
 const tokenShape = new RegExp(["gh[pousr]", "_[A-Za-z0-9]{8,}"].join(""));
 const patShape = new RegExp(["github", "_pat_[A-Za-z0-9_]{8,}"].join(""));
 const excludedTests = [
@@ -47,11 +46,6 @@ test("names the new folder apps/undercurrent with its BFF, frontend, migrations 
   }
 });
 
-test("pins the source commit of corekraft/undercurrent in the byte check script as one full commit id", async () => {
-  const check = await read("tools/undercurrent-byte-check/check.mjs");
-  assert.match(check, new RegExp(`\\b${pinnedCommit}\\b`));
-});
-
 test("leaves the .github folder of the old repository out of the folder", async () => {
   assert.equal(await exists(`${folder}/.github`), false);
 });
@@ -70,6 +64,9 @@ const workflowsThatMayNameTheFolder = [
   "check.yml",
   "app-images.yml",
   "images.yml",
+  "cockpit-lane-post.yml",
+  "cockpit-factory-post.yml",
+  "undercurrent-pattern-check.yml",
 ];
 
 test("publishes no image from the folder: no workflow of the root names apps/undercurrent, except the workflows that carry its checks and images", async () => {

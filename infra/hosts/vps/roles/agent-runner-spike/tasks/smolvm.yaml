@@ -1,0 +1,269 @@
+- name: Read the KVM device node that smolvm needs
+  ansible.builtin.stat:
+    path: /dev/kvm
+  register: spike_smolvm_kvm
+  check_mode: false
+  when: agent_runner_spike_smolvm | bool
+
+- name: Fail when the KVM device node is absent
+  ansible.builtin.assert:
+    that: spike_smolvm_kvm.stat.exists
+    fail_msg: "/dev/kvm does not exist on this host. smolvm starts a virtual machine for each pod, so enable KVM in the firmware and the hypervisor, then run the role again."
+    quiet: true
+  when: agent_runner_spike_smolvm | bool
+
+- name: Read the containerd version of the node
+  ansible.builtin.command:
+    cmd: k3s kubectl get nodes -o 'jsonpath={.items[*].status.nodeInfo.containerRuntimeVersion}'
+  register: spike_smolvm_containerd
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_smolvm | bool
+
+- name: Fail when the containerd of the node is below 2.1 or above 2.4
+  ansible.builtin.assert:
+    that:
+      - (spike_smolvm_containerd.stdout | trim).startswith('containerd://')
+      - (spike_smolvm_containerd.stdout | trim | regex_replace('^containerd://([0-9]+\\.[0-9]+).*$', '\\1')) is version('2.1', '>=')
+      - (spike_smolvm_containerd.stdout | trim | regex_replace('^containerd://([0-9]+\\.[0-9]+).*$', '\\1')) is version('2.4', '<=')
+    fail_msg: "The containerd of the node is '{{ spike_smolvm_containerd.stdout | trim }}', and the smolvm shim runs only under containerd 2.1 to 2.4. When the text between the quotes is empty, k3s does not answer: check that the k3s service runs, or install it with agent_runner_spike_k3s. Otherwise install a k3s release whose containerd is 2.1 to 2.4 (the variable k3s_version), then run the role again."
+    quiet: true
+  when: agent_runner_spike_smolvm | bool
+
+- name: Create the cache folder of the smolvm release
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_cache_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: spike_smolvm_cache_dir
+  when: agent_runner_spike_smolvm | bool
+
+- name: Download the pinned smolvm release
+  ansible.builtin.get_url:
+    url: "{{ agent_runner_spike_smolvm_url }}"
+    dest: "{{ agent_runner_spike_smolvm_cache_dir }}/smolvm-{{ agent_runner_spike_smolvm_version }}-linux-x86_64.tar.gz"
+    checksum: "sha256:{{ agent_runner_spike_smolvm_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 300
+  when:
+    - agent_runner_spike_smolvm | bool
+    - not (ansible_check_mode and spike_smolvm_cache_dir.changed)
+
+- name: Read the version marker of the installed smolvm release
+  ansible.builtin.command:
+    cmd: cat {{ agent_runner_spike_smolvm_prefix }}/.kore-version
+  register: spike_smolvm_marker
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when: agent_runner_spike_smolvm | bool
+
+- name: Remove the unpacked smolvm release when its marker differs from the pin
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_prefix }}"
+    state: absent
+  when:
+    - agent_runner_spike_smolvm | bool
+    - (spike_smolvm_marker.stdout | trim) != agent_runner_spike_smolvm_marker
+
+- name: Remove the runtime data of the smolvm release when its marker differs from the pin
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_data_dir }}"
+    state: absent
+  when:
+    - agent_runner_spike_smolvm | bool
+    - (spike_smolvm_marker.stdout | trim) != agent_runner_spike_smolvm_marker
+
+- name: Remove the shim of the smolvm release when its marker differs from the pin
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_shim }}"
+    state: absent
+  when:
+    - agent_runner_spike_smolvm | bool
+    - (spike_smolvm_marker.stdout | trim) != agent_runner_spike_smolvm_marker
+
+- name: Create the folder of the unpacked smolvm release
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_prefix }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Unpack the smolvm release
+  ansible.builtin.command:
+    cmd: tar -xzf {{ agent_runner_spike_smolvm_cache_dir }}/smolvm-{{ agent_runner_spike_smolvm_version }}-linux-x86_64.tar.gz -C {{ agent_runner_spike_smolvm_prefix }} --strip-components=1
+    creates: "{{ agent_runner_spike_smolvm_prefix }}/containerd-shim-smolvm-v2"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Create the runtime data folder of smolvm
+  ansible.builtin.file:
+    path: "{{ agent_runner_spike_smolvm_data_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Copy the libraries of the smolvm release into the runtime data folder
+  ansible.builtin.command:
+    cmd: cp -a {{ agent_runner_spike_smolvm_prefix }}/lib {{ agent_runner_spike_smolvm_data_dir }}/
+    creates: "{{ agent_runner_spike_smolvm_data_dir }}/lib/libkrun.so"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Copy the agent rootfs of the smolvm release into the runtime data folder
+  ansible.builtin.command:
+    cmd: cp -a {{ agent_runner_spike_smolvm_prefix }}/agent-rootfs {{ agent_runner_spike_smolvm_data_dir }}/
+    creates: "{{ agent_runner_spike_smolvm_data_dir }}/agent-rootfs"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Copy smolvm-bin of the smolvm release into the runtime data folder as the boot binary smolvm-vmm
+  ansible.builtin.command:
+    cmd: install -m 0755 -o root -g root {{ agent_runner_spike_smolvm_prefix }}/smolvm-bin {{ agent_runner_spike_smolvm_data_dir }}/smolvm-vmm
+    creates: "{{ agent_runner_spike_smolvm_data_dir }}/smolvm-vmm"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Install the shim of the smolvm release
+  ansible.builtin.command:
+    cmd: install -D -m 0755 -o root -g root {{ agent_runner_spike_smolvm_prefix }}/containerd-shim-smolvm-v2 {{ agent_runner_spike_smolvm_shim }}
+    creates: "{{ agent_runner_spike_smolvm_shim }}"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Stat the shim of smolvm
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_smolvm_shim }}"
+  register: spike_smolvm_shim
+  when: agent_runner_spike_smolvm | bool
+
+- name: Stat the agent rootfs of smolvm
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_smolvm_data_dir }}/agent-rootfs"
+  register: spike_smolvm_rootfs
+  when: agent_runner_spike_smolvm | bool
+
+- name: Stat the libkrun library of smolvm
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_smolvm_data_dir }}/lib/libkrun.so"
+  register: spike_smolvm_libkrun
+  when: agent_runner_spike_smolvm | bool
+
+- name: Stat the boot binary of smolvm
+  ansible.builtin.stat:
+    path: "{{ agent_runner_spike_smolvm_data_dir }}/smolvm-vmm"
+  register: spike_smolvm_boot_binary
+  when: agent_runner_spike_smolvm | bool
+
+- name: Fail when the shim of smolvm is absent
+  ansible.builtin.assert:
+    that: spike_smolvm_shim.stat.exists
+    fail_msg: "The shim {{ agent_runner_spike_smolvm_shim }} is absent after the unpack. Remove {{ agent_runner_spike_smolvm_prefix }} and the cached archive in {{ agent_runner_spike_smolvm_cache_dir }}, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_smolvm | bool
+    - not ansible_check_mode
+
+- name: Fail when the agent rootfs of smolvm is absent
+  ansible.builtin.assert:
+    that: spike_smolvm_rootfs.stat.exists
+    fail_msg: "The agent rootfs {{ agent_runner_spike_smolvm_data_dir }}/agent-rootfs is absent after the unpack. Remove {{ agent_runner_spike_smolvm_prefix }} and {{ agent_runner_spike_smolvm_data_dir }}, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_smolvm | bool
+    - not ansible_check_mode
+
+- name: Fail when the libkrun library of smolvm is absent
+  ansible.builtin.assert:
+    that: spike_smolvm_libkrun.stat.exists
+    fail_msg: "The library {{ agent_runner_spike_smolvm_data_dir }}/lib/libkrun.so is absent after the unpack. Remove {{ agent_runner_spike_smolvm_prefix }} and {{ agent_runner_spike_smolvm_data_dir }}, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_smolvm | bool
+    - not ansible_check_mode
+
+- name: Fail when the boot binary of smolvm is absent
+  ansible.builtin.assert:
+    that: spike_smolvm_boot_binary.stat.exists
+    fail_msg: "The boot binary {{ agent_runner_spike_smolvm_data_dir }}/smolvm-vmm is absent after the unpack. Remove {{ agent_runner_spike_smolvm_prefix }} and {{ agent_runner_spike_smolvm_data_dir }}, then run the role again."
+    quiet: true
+  when:
+    - agent_runner_spike_smolvm | bool
+    - not ansible_check_mode
+
+- name: Write the version marker of the smolvm release
+  ansible.builtin.copy:
+    dest: "{{ agent_runner_spike_smolvm_prefix }}/.kore-version"
+    content: "{{ agent_runner_spike_smolvm_marker }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Create the drop-in folder of the k3s unit for smolvm
+  ansible.builtin.file:
+    path: /etc/systemd/system/k3s.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Write the k3s unit drop-in that gives the smolvm shim its environment
+  ansible.builtin.template:
+    src: smolvm-k3s-unit.conf.j2
+    dest: /etc/systemd/system/k3s.service.d/smolvm.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: spike_smolvm_k3s_unit
+  notify: Restart k3s of the agent runner spike
+  when: agent_runner_spike_smolvm | bool
+
+- name: Reload systemd when the k3s unit drop-in of smolvm changed
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - agent_runner_spike_smolvm | bool
+    - spike_smolvm_k3s_unit.changed
+
+- name: Create the drop-in folder of the k3s containerd for smolvm
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: agent_runner_spike_smolvm | bool
+
+- name: Write the containerd drop-in of the smolvm runtime
+  ansible.builtin.template:
+    src: smolvm-containerd-dropin.toml.j2
+    dest: /var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d/10-smolvm.toml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart k3s of the agent runner spike
+  when: agent_runner_spike_smolvm | bool
+
+- name: Show the diff of the smolvm RuntimeClass against the cluster
+  ansible.builtin.command:
+    cmd: k3s kubectl diff -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'smolvm-runtimeclass.yaml.j2') }}"
+  register: spike_smolvm_runtimeclass_diff
+  check_mode: false
+  changed_when: spike_smolvm_runtimeclass_diff.rc == 1
+  failed_when: spike_smolvm_runtimeclass_diff.rc not in [0, 1]
+  when: agent_runner_spike_smolvm | bool
+
+- name: Apply the smolvm RuntimeClass
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'smolvm-runtimeclass.yaml.j2') }}"
+  register: spike_smolvm_runtimeclass_apply
+  changed_when: "'unchanged' not in spike_smolvm_runtimeclass_apply.stdout"
+  when: agent_runner_spike_smolvm | bool

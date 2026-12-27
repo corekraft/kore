@@ -102,7 +102,7 @@ describe("the challenger prompt posts its verdict through decision post verdict"
   });
 
   it("keeps its model and effort", () => {
-    expect(challenger).toMatch(/^model: claude-sonnet-5-5$/m);
+    expect(challenger).toMatch(/^model: claude-sonnet-5-6$/m);
     expect(challenger).toMatch(/^effort: high$/m);
   });
 });

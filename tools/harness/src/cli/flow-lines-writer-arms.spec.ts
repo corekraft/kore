@@ -9,6 +9,7 @@ type Side = WriterArms["overall"]["haiku"];
 
 const side = (tier: string, over: Partial<Side>): Side => ({
   tier,
+  tiers: [tier],
   mergedChanges: 0,
   allInPerMergedChange: null,
   effort: {},
@@ -71,7 +72,7 @@ describe("writer arms lines: the overall figure", () => {
     const [overall] = writerArmLines(READ);
 
     expect(overall).toBe(
-      "Writer arms, all merged changes: Haiku at high minus Sonnet at high -$2.4667 all-in per merged change, 95% interval -$3 to -$1 (seed 20261117). Haiku: 2 merged changes, mean all-in $0.2, effort high 2, blocked share 0.5, send-backs per merged change 0.5, owner minutes per merged change 0.5. Sonnet: 3 merged changes, mean all-in $2.6667, effort high 3, blocked share 0.3333, send-backs per merged change 0.3333, owner minutes per merged change 1.",
+      "Writer arms, all merged changes: Haiku at high minus Sonnet at high -$2.4667 all-in per merged change, 95% interval -$3 to -$1 (seed 20261117). Haiku (claude-haiku-5-5): 2 merged changes, mean all-in $0.2, effort high 2, blocked share 0.5, send-backs per merged change 0.5, owner minutes per merged change 0.5. Sonnet (claude-sonnet-5-5): 3 merged changes, mean all-in $2.6667, effort high 3, blocked share 0.3333, send-backs per merged change 0.3333, owner minutes per merged change 1.",
     );
   });
 
@@ -93,7 +94,7 @@ describe("writer arms lines: the overall figure", () => {
     const [overall] = writerArmLines(sparse);
 
     expect(overall).toContain(
-      "Haiku: 2 merged changes, mean all-in not read, effort none, blocked share not read, send-backs per merged change not read, owner minutes per merged change not read.",
+      "Haiku (claude-haiku-5-5): 2 merged changes, mean all-in not read, effort none, blocked share not read, send-backs per merged change not read, owner minutes per merged change not read.",
     );
   });
 });
